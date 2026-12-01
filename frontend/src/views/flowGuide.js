@@ -1861,7 +1861,7 @@ export const GUIDE = [
     name: "JSON report",
     icon: { type: "tool", tool: "builtin:json_report" },
     summary:
-      "Turns any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports). It reads the data's shape: records with a few fields become a table (nested objects as columns like customer.name, lists of values as tags, lists of records as a count that opens a small table), records with many fields become cards, plain values a numbered list. In SpecWright the page takes the app's own colours, light or dark.",
+      "Turns any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports). It reads the data's shape: records with a few fields become a table (nested objects as columns like customer.name, lists of values as tags, lists of records as a count that opens a small table), records with many fields become cards, plain values a numbered list, and a single object (a config, an API response) a document: its fields, then each nested object as a section and each list of records as a table. In SpecWright the page takes the app's own colours, light or dark.",
     when: [
       "An API, a query or an AI step gave JSON and you want it readable without describing every column.",
       "The JSON is nested (orders with a customer and lines) or wide (records with many fields).",
@@ -1870,14 +1870,16 @@ export const GUIDE = [
     how: [
       "Add the JSON report step (or a Tool step with builtin:json_report) and set json to an earlier step's output: {{<step id>.buffer_output}}.",
       'Give it a title, and an intro line if it helps. Every field shows, in the order the JSON has them; columns picks and labels them: "name, customer.email as Email, total".',
-      "layout: auto (a table, or cards past 10 fields), table or cards. format markdown returns the Markdown instead of the page; both files are saved either way.",
+      "layout: auto (a table, cards past 10 fields, a document for a single object), table, cards or document. flatten: how many levels of nested objects become columns (default 2: customer.address.city; deeper ones show their JSON).",
+      "In the Markdown, each record's list of records is a small table under the main one. The plain fields beside a list (total, page) show as facts over it. format markdown returns the Markdown instead of the page; both files are saved either way.",
       "Use Formatted table instead when you need number formats, colours by thresholds, totals or sparklines on flat rows.",
     ],
     settings: [
       ["json", "The data: any JSON array, or an object holding one (items, rows, data…)."],
       ["title, intro", "Above the report."],
       ["columns", "Which fields, in order, with labels (optional)."],
-      ["layout", "auto, table or cards."],
+      ["layout", "auto, table, cards or document."],
+      ["flatten", "Levels of nested objects made columns (0–4, default 2)."],
       [
         "max_rows, format, path",
         "How many records (default 500); what it returns (html or markdown); where to save.",
@@ -1903,6 +1905,26 @@ export const GUIDE = [
         ],
         edges: chain("start", "orders", "report"),
         focus: "report",
+      },
+      {
+        title: "One document: a service's settings",
+        text: "A single object is laid out as a document: its fields, then Owner and its Lead as sections, and the endpoints as a table.",
+        nodes: [
+          sample(
+            "svc",
+            "Service settings",
+            '{"service": "orders", "version": 3, "owner": {"team": "core", "lead": {"name": "Ada", "email": "ada@example.com"}}, "endpoints": [{"path": "/orders", "methods": ["GET", "POST"]}, {"path": "/orders/{id}", "methods": ["GET"]}], "enabled": true}',
+          ),
+          {
+            id: "doc",
+            type: "tool",
+            title: "Service report",
+            tool: "builtin:json_report",
+            args: { title: "Orders service", json: "{{svc.buffer_output}}" },
+          },
+        ],
+        edges: chain("start", "svc", "doc"),
+        focus: "doc",
       },
       {
         title: "A plain list",

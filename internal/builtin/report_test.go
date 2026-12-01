@@ -105,3 +105,80 @@ func TestReportToolSavesBoth(t *testing.T) {
 		t.Fatalf("%v %q", err, md)
 	}
 }
+
+// A single object is a document: its fields first, nested objects as
+// sections with headings, lists of records as tables, keys in the JSON's
+// order at every level.
+func TestReportDocument(t *testing.T) {
+	doc := `{"service": "orders", "owner": {"team": "core", "lead": {"name": "Ada", "email": "a@x"}}, "version": 3,
+	 "endpoints": [{"path": "/orders", "methods": ["GET", "POST"]}, {"path": "/orders/{id}", "methods": ["GET"]}], "enabled": true}`
+	r := reportOf(t, map[string]any{"json": doc, "title": "Orders service"})
+	if r.Layout != "document" || r.summary() != "1 document · 5 fields" {
+		t.Fatalf("%s %q", r.Layout, r.summary())
+	}
+	md := r.Markdown(time.Time{})
+	want := "- **Service:** orders\n- **Version:** 3\n- **Enabled:** Yes\n\n## Owner\n\n- **Team:** core\n\n### Lead\n\n- **Name:** Ada\n- **Email:** a@x\n\n## Endpoints (2)\n\n| Path | Methods |\n| --- | --- |\n| /orders | GET, POST |\n| /orders/{id} | GET |"
+	if !strings.Contains(md, want) {
+		t.Fatalf("Markdown:\n%s", md)
+	}
+	page := r.HTML(time.Time{}, "")
+	for _, w := range []string{`<dl class="r-kv"><dt>Service</dt><dd>orders</dd>`, `<section class="r-sec"><h2>Owner</h2>`,
+		`<section class="r-sec"><h3>Lead</h3>`, `<h2>Endpoints <span class="r-count">2</span></h2>`, `<span class="r-chip">POST</span>`} {
+		if !strings.Contains(page, w) {
+			t.Errorf("the page has no %q", w)
+		}
+	}
+	// asked for as a table, it is one row
+	if r = reportOf(t, map[string]any{"json": doc, "layout": "table"}); r.Layout != "table" || len(r.Rows) != 1 {
+		t.Fatalf("%s", r.Layout)
+	}
+	// records asked for as documents: a section each, by name
+	r = reportOf(t, map[string]any{"json": `[{"name": "a", "x": {"y": 1}}, {"name": "b"}]`, "layout": "document"})
+	if r.Layout != "document" || !strings.Contains(r.Markdown(time.Time{}), "## a\n\n- **Name:** a\n\n### X\n\n- **Y:** 1") {
+		t.Fatalf("%s\n%s", r.Layout, r.Markdown(time.Time{}))
+	}
+}
+
+// Nested objects flatten down to two levels by default (flatten sets it);
+// deeper ones show their JSON. In Markdown each record's list of records is
+// a small table under the main one, its fields in the JSON's order.
+func TestReportNesting(t *testing.T) {
+	data := `[{"id": "A-1", "customer": {"name": "Ada", "address": {"city": "Leeds", "geo": {"lat": 53.8}}},
+	 "lines": [{"sku": "KB-1", "qty": 2, "discount": {"code": "X"}}]}]`
+	labels := func(r Report) string {
+		var l []string
+		for _, c := range r.Cols {
+			l = append(l, c.label)
+		}
+		return strings.Join(l, ",")
+	}
+	if got := labels(reportOf(t, map[string]any{"json": data})); got != "ID,Customer name,Customer address city,Customer address geo,Lines" {
+		t.Fatal(got)
+	}
+	if got := labels(reportOf(t, map[string]any{"json": data, "flatten": 1})); got != "ID,Customer name,Customer address,Lines" {
+		t.Fatal(got)
+	}
+	if got := labels(reportOf(t, map[string]any{"json": data, "flatten": 0})); got != "ID,Customer,Lines" {
+		t.Fatal(got)
+	}
+	md := reportOf(t, map[string]any{"json": data}).Markdown(time.Time{})
+	if !strings.Contains(md, "**Lines · A-1**\n\n| SKU | Qty | Discount code |\n| --- | ---: | --- |\n| KB-1 | 2 | X |") {
+		t.Fatalf("Markdown:\n%s", md)
+	}
+	page := reportOf(t, map[string]any{"json": data}).HTML(time.Time{}, "")
+	if !strings.Contains(page, `<th>SKU</th><th class="num">Qty</th><th>Discount code</th>`) {
+		t.Fatal("the nested table's columns are not in the JSON's order")
+	}
+}
+
+// The object that holds the list: its plain fields as facts over the report.
+func TestReportFacts(t *testing.T) {
+	r := reportOf(t, map[string]any{"json": `{"total": 120, "page": 2, "next": null, "meta": {"x": 1}, "items": [{"a": 1}]}`})
+	if len(r.Facts) != 3 || r.Facts[0] != [2]string{"Total", "120"} {
+		t.Fatalf("%v", r.Facts)
+	}
+	if !strings.Contains(r.Markdown(time.Time{}), "**Total:** 120 · **Page:** 2 · **Next:** —") ||
+		!strings.Contains(r.HTML(time.Time{}, ""), `<p class="r-facts"><span><b>Total</b>120</span>`) {
+		t.Fatal("facts")
+	}
+}

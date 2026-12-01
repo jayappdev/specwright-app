@@ -245,7 +245,8 @@ var registry = []Tool{
 		}, "rows")},
 	{Name: "json_report", Title: "JSON report", Group: "chart", run: reportTool,
 		Desc: "Turn any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports/<title>-<time>.html and .md, or path). " +
-			"It lays the data out by its shape: records with a few fields as a table (nested objects become columns like customer.name, lists of values a comma list, lists of records a count that opens a small table), records with many fields as one card each, plain values as a numbered list; with a summary of how many records and fields. " +
+			"It lays the data out by its shape: records with a few fields as a table (nested objects become columns like customer.name, lists of values a comma list, lists of records a count that opens a small table), records with many fields as one card each, plain values as a numbered list, and a single object (a config, an API response) as a document: its fields, then each nested object as a section with a heading and each list of records as a table. A summary says how many records and fields; the plain fields beside the list in an object that holds it (total, page) show as facts. " +
+			"Nested objects become columns down to flatten levels (default 2: customer.address.city); deeper ones show their JSON. In the Markdown, each record's list of records is a small table under the main one. Fields keep the JSON's order. " +
 			"Values are formatted by kind (numbers with separators, dates, yes/no, links, an empty value as a dash). An object that holds the list ({\"items\": [...]}) gives the list's report. " +
 			"It returns the HTML page, which SpecWright shows in the app's own colours (format markdown returns the Markdown instead; both are saved either way).",
 		Schema: obj(map[string]any{
@@ -253,7 +254,8 @@ var registry = []Tool{
 			"title":    p("string", "The report's title"),
 			"intro":    p("string", "A line or two under the title: what the data is"),
 			"columns":  map[string]any{"description": "Optional: the fields to show, in order, with labels: \"name, customer.email as Email, total\" (default: every field, in the order the JSON has them)"},
-			"layout":   map[string]any{"type": "string", "enum": []string{"auto", "table", "cards"}, "description": "auto (default: a table, or cards when records have more than 10 fields), table or cards"},
+			"layout":   map[string]any{"type": "string", "enum": []string{"auto", "table", "cards", "document"}, "description": "auto (default: a table, cards when records have more than 10 fields, a document for a single object), table, cards, or document (each record as a section)"},
+			"flatten":  p("integer", "How many levels of nested objects become columns: 0 to 4 (default 2: customer.address.city)"),
 			"max_rows": p("integer", "At most this many records (default 500)"),
 			"format":   map[string]any{"type": "string", "enum": []string{"html", "markdown"}, "description": "What it returns: html (default) or markdown; both files are saved"},
 			"path":     p("string", "Where to save, without an extension (default out/reports/<title>-<time>)"),

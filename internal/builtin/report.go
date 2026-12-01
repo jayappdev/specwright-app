@@ -5,10 +5,15 @@ package builtin
 //
 //   - records (objects) with a few fields: a table; nested objects become
 //     columns (customer.name), lists of values a comma list, lists of
-//     records a count that opens a small table (HTML) or a short summary
-//     (Markdown);
+//     records a count that opens a small table (HTML; in Markdown, small
+//     tables under the main one); nested objects are flattened down to
+//     flatten levels (default 3: customer.address.city), deeper ones shown
+//     as their JSON;
 //   - records with many fields: one card per record, its fields as a list;
 //   - plain values (strings, numbers): a numbered list;
+//   - a single object (a config, an API response): a document, its nested
+//     objects as sections and its lists of records as tables
+//     (report_doc.go);
 //
 // with a summary line (how many records, which fields) over it. Values are
 // formatted by kind: numbers right-aligned with separators, dates, yes/no,
@@ -52,50 +57,117 @@ type reportCol struct {
 
 // Report is what json_report lays out.
 type Report struct {
-	Title   string
-	Intro   string
-	Layout  string // table | cards | list
-	Total   int    // items in the data (Rows may hold fewer)
-	Rows    []map[string]any
-	Values  []any // a list of plain values
-	Cols    []reportCol
-	Skipped int // fields left out of the table (too many)
+	Title  string
+	Intro  string
+	Layout string // table | cards | list | document
+	Total  int    // items in the data (Rows may hold fewer)
+	Rows   []map[string]any
+	Values []any // a list of plain values
+	Cols   []reportCol
+	// Docs: the objects of the document layout; single: one object, not a
+	// list of records shown as documents
+	Docs   []*ordObj
+	single bool
+	// Facts: the plain fields beside the list in the object that holds it
+	// ({"total": 120, "page": 2, "items": [...]}): label, value
+	Facts   [][2]string
+	flatten int
+	ordRows []any // Rows with their keys in the JSON's order (nested lists keep it)
 }
 
-// itemsOf: the list in the data: the array itself, or the one an object
-// holds (rows, items, data, results, records, value), or the object alone.
-func itemsOf(raw []byte) ([]any, []byte, error) {
-	raw = bytes.TrimSpace(raw)
-	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, nil, fmt.Errorf("json is not JSON: %v", err)
-	}
-	if m, ok := v.(map[string]any); ok {
-		var keyed map[string]json.RawMessage
-		_ = json.Unmarshal(raw, &keyed)
-		for _, k := range []string{"rows", "items", "data", "results", "records", "value", "values"} {
-			if l, ok := m[k].([]any); ok {
-				return l, keyed[k], nil
-			}
+// ordList: a record's list of records with its keys in order (for the
+// small tables), or the plain one
+func (r Report) ordList(i int, c reportCol, plain any) any {
+	if i < len(r.ordRows) {
+		if v := lookupOrd(r.ordRows[i], c.path); v != nil {
+			return v
 		}
-		return []any{m}, append(append([]byte("["), raw...), ']'), nil
 	}
-	l, ok := v.([]any)
-	if !ok {
-		return []any{v}, append(append([]byte("["), raw...), ']'), nil
+	return plain
+}
+
+// lookupOrd: a field of an ordered record by its dotted path
+func lookupOrd(v any, path string) any {
+	for _, part := range strings.Split(path, ".") {
+		o, ok := v.(*ordObj)
+		if !ok {
+			return nil
+		}
+		v = o.vals[part]
 	}
-	return l, raw, nil
+	return v
+}
+
+// reportOpts: how to lay a report out
+type reportOpts struct {
+	title, intro, layout string
+	columns              []TableColumn
+	max                  int
+	flatten              int // levels of nested objects made columns (0: none; default 2: a.b.c)
+}
+
+const reportFlatten = 2 // a.b.c: the record's fields, and two levels below
+
+// reportData: the data, read
+type reportData struct {
+	items []any   // plain maps and values
+	list  []byte  // the list's JSON (for the fields' order)
+	ord   []any   // the same items, keys in order
+	doc   *ordObj // a single object (not a list)
+	facts [][2]string
+}
+
+var listKeys = []string{"rows", "items", "data", "results", "records", "value", "values"}
+
+// dataOf: the list in the data: the array itself, or the one an object holds
+// (rows, items, data, results, records, value), with that object's plain
+// fields as facts; or a single object, for the document layout.
+func dataOf(raw []byte) (reportData, error) {
+	ov, err := parseOrdered(bytes.TrimSpace(raw))
+	if err != nil {
+		return reportData{}, fmt.Errorf("json is not JSON: %v", err)
+	}
+	switch x := ov.(type) {
+	case *ordObj:
+		for _, k := range listKeys {
+			l, ok := x.vals[k].([]any)
+			if !ok {
+				continue
+			}
+			d := reportData{ord: l, items: plainOf(l).([]any)}
+			d.list, _ = json.Marshal(l)
+			for _, f := range x.keys {
+				switch v := x.vals[f].(type) {
+				case *ordObj, []any:
+				default:
+					d.facts = append(d.facts, [2]string{labelOf(f), valueCol(v).plain(v)})
+				}
+			}
+			return d, nil
+		}
+		d := reportData{doc: x, ord: []any{x}, items: []any{plainOf(x)}}
+		d.list, _ = json.Marshal([]any{x})
+		return d, nil
+	case []any:
+		d := reportData{ord: x, items: plainOf(x).([]any)}
+		d.list, _ = json.Marshal(x)
+		return d, nil
+	}
+	d := reportData{ord: []any{ov}, items: []any{ov}}
+	d.list, _ = json.Marshal([]any{ov})
+	return d, nil
 }
 
 // fieldOrder: the records' field paths in the order the JSON has them
-// (a nested object's fields as a.b, one level down), from the first records.
-func fieldOrder(list []byte) []string {
+// (nested objects' fields as a.b and a.b.c, down to flatten levels), from
+// the first records.
+func fieldOrder(list []byte, flatten int) []string {
 	dec := json.NewDecoder(bytes.NewReader(list))
 	dec.UseNumber()
 	var order []string
 	seen := map[string]bool{}
 	// walk reads one value; inside a record (record) at nesting level, it
-	// notes the keys of objects down to level 1
+	// notes the keys of objects down to level flatten
 	var walk func(prefix string, level int, record bool) error
 	walk = func(prefix string, level int, record bool) error {
 		t, err := dec.Token()
@@ -118,11 +190,11 @@ func fieldOrder(list []byte) []string {
 				if prefix != "" {
 					p = prefix + "." + k
 				}
-				if record && level <= 1 && !seen[p] {
+				if record && level <= flatten && !seen[p] {
 					seen[p] = true
 					order = append(order, p)
 				}
-				if err := walk(p, level+1, record && level < 1); err != nil {
+				if err := walk(p, level+1, record && level < flatten); err != nil {
 					return err
 				}
 			}
@@ -148,15 +220,29 @@ func fieldOrder(list []byte) []string {
 }
 
 // buildReport reads the data and decides the layout.
-func buildReport(raw []byte, title, intro, layout string, columns []TableColumn, max int) (Report, error) {
-	items, list, err := itemsOf(raw)
+func buildReport(raw []byte, o reportOpts) (Report, error) {
+	d, err := dataOf(raw)
 	if err != nil {
 		return Report{}, err
 	}
+	max, layout, columns := o.max, o.layout, o.columns
 	if max <= 0 {
 		max = reportMaxRows
 	}
-	r := Report{Title: title, Intro: intro, Total: len(items)}
+	items := d.items
+	r := Report{Title: o.title, Intro: o.intro, Total: len(items), Facts: d.facts, flatten: o.flatten}
+	// a single object, or records asked for as documents: the document layout
+	if (d.doc != nil && layout != "table" && layout != "cards") || layout == "document" {
+		r.Layout, r.single = "document", d.doc != nil
+		for _, it := range d.ord[:min(len(d.ord), max)] {
+			od, ok := it.(*ordObj)
+			if !ok {
+				od = &ordObj{keys: []string{"value"}, vals: map[string]any{"value": it}}
+			}
+			r.Docs = append(r.Docs, od)
+		}
+		return r, nil
+	}
 	objects := 0
 	for _, it := range items {
 		if _, ok := it.(map[string]any); ok {
@@ -167,12 +253,13 @@ func buildReport(raw []byte, title, intro, layout string, columns []TableColumn,
 		r.Layout, r.Values = "list", items[:min(len(items), max)]
 		return r, nil
 	}
-	for _, it := range items[:min(len(items), max)] {
+	for i, it := range items[:min(len(items), max)] {
 		m, ok := it.(map[string]any)
 		if !ok {
 			m = map[string]any{"value": it} // a plain value among records
 		}
 		r.Rows = append(r.Rows, m)
+		r.ordRows = append(r.ordRows, d.ord[i])
 	}
 	// the columns: as asked, or every field in the JSON's order
 	var paths []string
@@ -183,7 +270,7 @@ func buildReport(raw []byte, title, intro, layout string, columns []TableColumn,
 			labels[c.Field] = c.Label
 		}
 	} else {
-		all := fieldOrder(list)
+		all := fieldOrder(d.list, o.flatten)
 		for _, p := range all {
 			// a nested object is shown through its own fields
 			if hasChild(p, all) {
@@ -402,10 +489,11 @@ func (c reportCol) cell(v any, depth int) string {
 	return html.EscapeString(fmtCell(c.fmt, v))
 }
 
-// nestedTable: a list of records inside a cell, opened on click
-func nestedTable(x []any, summary string) string {
+// nestedTable: a list of records inside a cell, opened on click (x: the
+// list, its keys in order when it is an ordered one)
+func nestedTable(x any, summary string) string {
 	raw, _ := json.Marshal(x)
-	r, err := buildReport(raw, "", "", "table", nil, reportNestedRows)
+	r, err := buildReport(raw, reportOpts{layout: "table", max: reportNestedRows, flatten: reportFlatten})
 	if err != nil || len(r.Cols) == 0 {
 		return html.EscapeString(summary)
 	}
@@ -427,10 +515,14 @@ func (r Report) tableHTML(depth int) string {
 		b.WriteString("<th" + cls + ">" + html.EscapeString(c.label) + "</th>")
 	}
 	b.WriteString("</tr></thead><tbody>")
-	for _, row := range r.Rows {
+	for i, row := range r.Rows {
 		b.WriteString("<tr>")
 		for _, c := range r.Cols {
 			v := lookupField(row, c.path)
+			if l, ok := v.([]any); ok && c.kind == "records" && depth == 0 && len(l) > 0 {
+				b.WriteString("<td>" + nestedTable(r.ordList(i, c, l), c.plain(l)) + "</td>")
+				continue
+			}
 			cls := ""
 			switch {
 			case c.numeric():
@@ -459,7 +551,12 @@ func (r Report) cardsHTML() string {
 		}
 		b.WriteString(`<section class="r-card"><h3>` + html.EscapeString(firstStr(head, fmt.Sprintf("Record %d", i+1))) + `</h3><dl>`)
 		for _, c := range r.Cols {
-			b.WriteString("<dt>" + html.EscapeString(c.label) + "</dt><dd>" + c.cell(lookupField(row, c.path), 0) + "</dd>")
+			v := lookupField(row, c.path)
+			cell := c.cell(v, 0)
+			if l, ok := v.([]any); ok && c.kind == "records" && len(l) > 0 {
+				cell = nestedTable(r.ordList(i, c, l), c.plain(l))
+			}
+			b.WriteString("<dt>" + html.EscapeString(c.label) + "</dt><dd>" + cell + "</dd>")
 		}
 		b.WriteString("</dl></section>")
 	}
@@ -487,6 +584,17 @@ func wrapValues(vs []any) []map[string]any {
 }
 
 func (r Report) summary() string {
+	if r.Layout == "document" {
+		if r.single {
+			n := len(r.Docs[0].keys)
+			return fmt.Sprintf("1 document · %d field%s", n, map[bool]string{true: "", false: "s"}[n == 1])
+		}
+		s := fmt.Sprintf("%d %s", r.Total, map[bool]string{true: "record", false: "records"}[r.Total == 1])
+		if len(r.Docs) < r.Total {
+			s += fmt.Sprintf(" · showing the first %d", len(r.Docs))
+		}
+		return s
+	}
 	shown := len(r.Rows) + len(r.Values)
 	s := fmt.Sprintf("%d %s", r.Total, map[bool]string{true: "item", false: "items"}[r.Total == 1])
 	if r.Layout != "list" {
@@ -530,7 +638,15 @@ details.r-nested .r-wrap{max-width:640px}
 .r-card dl{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:4px 12px;margin:0;font-size:13px}
 .r-card dt{color:var(--r-muted)}.r-card dd{margin:0;min-width:0;overflow-wrap:anywhere}
 ol.r-list{margin:0;padding-left:26px}ol.r-list li{padding:2px 0}
-.r-foot{margin-top:14px;color:var(--r-muted);font-size:12px}`
+.r-foot{margin-top:14px;color:var(--r-muted);font-size:12px}
+.r-facts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 14px;font-size:13px}.r-facts b{color:var(--r-muted);font-weight:500;margin-right:5px}
+.r-kv{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:5px 16px;margin:4px 0 12px;font-size:13px}
+.r-kv dt{color:var(--r-muted)}.r-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.r-sec{margin:16px 0 0}
+.r-sec>h2{font-size:16px;margin:0 0 8px;padding-bottom:5px;border-bottom:1px solid var(--r-border)}
+.r-sec>h3{font-size:14px;margin:0 0 6px}.r-sec>h4,.r-sec>h5,.r-sec>h6{font-size:13px;margin:0 0 4px}
+.r-sec .r-sec{margin-left:2px;padding-left:12px;border-left:2px solid var(--r-border)}
+.r-count{font-weight:400;color:var(--r-muted);font-size:12px}`
 
 // HTML: the report as a page.
 func (r Report) HTML(made time.Time, files string) string {
@@ -538,6 +654,8 @@ func (r Report) HTML(made time.Time, files string) string {
 	switch r.Layout {
 	case "list":
 		body = r.listHTML()
+	case "document":
+		body = r.documentHTML()
 	case "cards":
 		body = r.cardsHTML()
 	default:
@@ -552,6 +670,13 @@ func (r Report) HTML(made time.Time, files string) string {
 	fmt.Fprintf(&b, "<h1>%s</h1><p class=\"r-sum\">%s</p>\n", html.EscapeString(title), html.EscapeString(r.summary()))
 	if r.Intro != "" {
 		b.WriteString(`<p class="r-intro">` + html.EscapeString(r.Intro) + "</p>\n")
+	}
+	if len(r.Facts) > 0 {
+		b.WriteString(`<p class="r-facts">`)
+		for _, f := range r.Facts {
+			b.WriteString("<span><b>" + html.EscapeString(f[0]) + "</b>" + html.EscapeString(f[1]) + "</span>")
+		}
+		b.WriteString("</p>\n")
 	}
 	b.WriteString(body)
 	foot := "Made " + made.Format("2 Jan 2006, 15:04")
@@ -569,10 +694,18 @@ func (r Report) Markdown(made time.Time) string {
 	if r.Intro != "" {
 		b.WriteString(r.Intro + "\n\n")
 	}
-	esc := func(t string) string { return strings.ReplaceAll(strings.ReplaceAll(t, "|", `\|`), "\n", " ") }
+	if len(r.Facts) > 0 {
+		var fs []string
+		for _, f := range r.Facts {
+			fs = append(fs, "**"+f[0]+":** "+f[1])
+		}
+		b.WriteString(strings.Join(fs, " · ") + "\n\n")
+	}
 	switch {
 	case r.Total == 0:
 		b.WriteString("The list is empty.\n")
+	case r.Layout == "document":
+		r.documentMD(&b)
 	case r.Layout == "list":
 		c := reportCol{kind: "value", fmt: TableColumn{Format: guessFormat(wrapValues(r.Values), "value")}}
 		for i, v := range r.Values {
@@ -580,36 +713,62 @@ func (r Report) Markdown(made time.Time) string {
 		}
 	case r.Layout == "cards":
 		for i, row := range r.Rows {
-			head := ""
-			for _, k := range []string{"name", "title", "label", "id", "key"} {
-				if s := cellText(row[k]); s != "" {
-					head = s
-					break
-				}
-			}
-			fmt.Fprintf(&b, "## %s\n\n", firstStr(head, fmt.Sprintf("Record %d", i+1)))
+			fmt.Fprintf(&b, "## %s\n\n", firstStr(recordName(row), fmt.Sprintf("Record %d", i+1)))
 			for _, c := range r.Cols {
-				fmt.Fprintf(&b, "- **%s:** %s\n", c.label, esc(c.plain(lookupField(row, c.path))))
+				fmt.Fprintf(&b, "- **%s:** %s\n", c.label, mdEsc(c.plain(lookupField(row, c.path))))
 			}
 			b.WriteString("\n")
+			r.mdNested(&b, row, i, 0)
 		}
 	default:
-		var head, rule []string
-		for _, c := range r.Cols {
-			head = append(head, esc(c.label))
-			rule = append(rule, map[bool]string{true: "---:", false: "---"}[c.numeric()])
-		}
-		b.WriteString("| " + strings.Join(head, " | ") + " |\n| " + strings.Join(rule, " | ") + " |\n")
-		for _, row := range r.Rows {
-			var cells []string
-			for _, c := range r.Cols {
-				cells = append(cells, esc(c.plain(lookupField(row, c.path))))
-			}
-			b.WriteString("| " + strings.Join(cells, " | ") + " |\n")
-		}
+		r.mdTable(&b, 0)
 	}
 	fmt.Fprintf(&b, "\n_Made %s._\n", made.Format("2 Jan 2006, 15:04"))
 	return b.String()
+}
+
+func mdEsc(t string) string { return strings.ReplaceAll(strings.ReplaceAll(t, "|", `\|`), "\n", " ") }
+
+// mdTable writes the records as a Markdown table, then each record's lists
+// of records as small tables under it (down to two levels)
+func (r Report) mdTable(b *strings.Builder, depth int) {
+	var head, rule []string
+	for _, c := range r.Cols {
+		head = append(head, mdEsc(c.label))
+		rule = append(rule, map[bool]string{true: "---:", false: "---"}[c.numeric()])
+	}
+	b.WriteString("| " + strings.Join(head, " | ") + " |\n| " + strings.Join(rule, " | ") + " |\n")
+	for _, row := range r.Rows {
+		var cells []string
+		for _, c := range r.Cols {
+			cells = append(cells, mdEsc(c.plain(lookupField(row, c.path))))
+		}
+		b.WriteString("| " + strings.Join(cells, " | ") + " |\n")
+	}
+	for i, row := range r.Rows {
+		r.mdNested(b, row, i, depth)
+	}
+}
+
+// mdNested: one record's lists of records, each as a small table
+func (r Report) mdNested(b *strings.Builder, row map[string]any, i, depth int) {
+	if depth >= 2 {
+		return
+	}
+	for _, c := range r.Cols {
+		if c.kind != "records" {
+			continue
+		}
+		l, ok := lookupField(row, c.path).([]any)
+		if !ok || len(l) == 0 {
+			continue
+		}
+		fmt.Fprintf(b, "\n**%s · %s**\n\n", c.label, firstStr(recordName(row), fmt.Sprintf("Record %d", i+1)))
+		raw, _ := json.Marshal(r.ordList(i, c, l))
+		if sub, err := buildReport(raw, reportOpts{layout: "table", max: reportNestedRows, flatten: r.flatten}); err == nil {
+			sub.mdTable(b, depth+1)
+		}
+	}
 }
 
 // --- the tool ---------------------------------------------------------------------------
@@ -633,14 +792,19 @@ func parseReport(a args) (Report, error) {
 		return Report{}, err
 	}
 	layout := strings.ToLower(a.str("layout"))
-	if layout != "" && layout != "auto" && layout != "table" && layout != "cards" {
-		return Report{}, errors.New("layout is auto, table or cards")
+	if layout != "" && layout != "auto" && layout != "table" && layout != "cards" && layout != "document" {
+		return Report{}, errors.New("layout is auto, table, cards or document")
 	}
-	max := 0
+	o := reportOpts{title: a.str("title"), intro: a.str("intro"), layout: layout, columns: cols, flatten: reportFlatten}
 	if n := number(a["max_rows"]); n != nil {
-		max = int(*n)
+		o.max = int(*n)
 	}
-	return buildReport(raw, a.str("title"), a.str("intro"), layout, cols, max)
+	// flatten: how many levels of nested objects become columns (0 to 4;
+	// 2: customer.address.city)
+	if n := number(a["flatten"]); n != nil {
+		o.flatten = max(0, min(4, int(*n)))
+	}
+	return buildReport(raw, o)
 }
 
 // reportColumns: "name, customer.email as Email" (or what the table tool
