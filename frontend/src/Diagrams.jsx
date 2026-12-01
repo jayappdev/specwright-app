@@ -28,10 +28,42 @@ function useDrawn(html, page) {
   return out;
 }
 
+// themed: a page the app made for its output window (json_report marks it)
+// takes the app's current colours and fonts: its CSS variables, filled in
+// from the theme. A page opened in a browser keeps its own light/dark look.
+const REPORT_MARKER = 'data-specwright-report="1"';
+const THEME_VARS = [
+  ["--r-bg", "--bg"],
+  ["--r-fg", "--fg"],
+  ["--r-muted", "--muted"],
+  ["--r-surface", "--surface"],
+  ["--r-border", "--border"],
+  ["--r-link", "--link"],
+  ["--r-ok", "--ok"],
+  ["--r-bad", "--error"],
+  ["--r-chip", "--hover"],
+  ["--r-font", "--font-ui"],
+  ["--r-mono", "--font-mono"],
+  ["--r-radius", "--radius"],
+  ["--r-size", "--font-size"],
+];
+export function themed(html) {
+  if (!html.includes(REPORT_MARKER) || typeof document === "undefined") return html;
+  const cs = getComputedStyle(document.documentElement);
+  const decl = THEME_VARS.map(([to, from]) => [to, cs.getPropertyValue(from).trim()])
+    .filter(([, v]) => v && !/[<>{}]/.test(v))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(";");
+  if (!decl) return html;
+  // after the page's own :root, so the app's values win in both schemes
+  const style = `<style>:root,:root:root{${decl}}</style>`;
+  return html.includes("</head>") ? html.replace("</head>", style + "</head>") : style + html;
+}
+
 // HtmlFrame: a page in a sandboxed frame (no scripts), diagrams drawn
 export function HtmlFrame({ html, ...props }) {
   const out = useDrawn(String(html || ""), true);
-  return <iframe sandbox="" srcDoc={out} title="HTML preview" {...props} />;
+  return <iframe sandbox="" srcDoc={themed(out)} title="HTML preview" {...props} />;
 }
 
 // MdView: Markdown as HTML, diagrams drawn (```mermaid, ```plantuml)

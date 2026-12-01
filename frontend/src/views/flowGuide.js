@@ -1857,6 +1857,72 @@ export const GUIDE = [
     ],
   },
   {
+    type: "jsonreport",
+    name: "JSON report",
+    icon: { type: "tool", tool: "builtin:json_report" },
+    summary:
+      "Turns any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports). It reads the data's shape: records with a few fields become a table (nested objects as columns like customer.name, lists of values as tags, lists of records as a count that opens a small table), records with many fields become cards, plain values a numbered list. In SpecWright the page takes the app's own colours, light or dark.",
+    when: [
+      "An API, a query or an AI step gave JSON and you want it readable without describing every column.",
+      "The JSON is nested (orders with a customer and lines) or wide (records with many fields).",
+      "You need the same result as an HTML page to share and as Markdown for a wiki, a PR or Confluence.",
+    ],
+    how: [
+      "Add the JSON report step (or a Tool step with builtin:json_report) and set json to an earlier step's output: {{<step id>.buffer_output}}.",
+      'Give it a title, and an intro line if it helps. Every field shows, in the order the JSON has them; columns picks and labels them: "name, customer.email as Email, total".',
+      "layout: auto (a table, or cards past 10 fields), table or cards. format markdown returns the Markdown instead of the page; both files are saved either way.",
+      "Use Formatted table instead when you need number formats, colours by thresholds, totals or sparklines on flat rows.",
+    ],
+    settings: [
+      ["json", "The data: any JSON array, or an object holding one (items, rows, data…)."],
+      ["title, intro", "Above the report."],
+      ["columns", "Which fields, in order, with labels (optional)."],
+      ["layout", "auto, table or cards."],
+      [
+        "max_rows, format, path",
+        "How many records (default 500); what it returns (html or markdown); where to save.",
+      ],
+    ],
+    examples: [
+      {
+        title: "Orders with a customer and lines",
+        text: "Nested objects become columns (Customer name, Customer city), the lines open as a small table, tags show as chips, paid as Yes/No.",
+        nodes: [
+          sample(
+            "orders",
+            "Orders",
+            '[{"id": "A-1001", "date": "2026-11-20", "customer": {"name": "Ada Ltd", "city": "Leeds"}, "total": 1240.5, "paid": true, "tags": ["priority", "eu"], "lines": [{"sku": "KB-1", "qty": 2}, {"sku": "MS-7", "qty": 1}]}, {"id": "A-1002", "date": "2026-11-21", "customer": {"name": "Brio GmbH", "city": "Berlin"}, "total": 89, "paid": false, "tags": [], "lines": [{"sku": "CB-3", "qty": 5}]}]',
+          ),
+          {
+            id: "report",
+            type: "tool",
+            title: "Orders report",
+            tool: "builtin:json_report",
+            args: { title: "Orders", intro: "This week's orders.", json: "{{orders.buffer_output}}" },
+          },
+        ],
+        edges: chain("start", "orders", "report"),
+        focus: "report",
+      },
+      {
+        title: "A plain list",
+        text: "A list of values (not records) becomes a numbered list.",
+        nodes: [
+          sample("names", "Names", '["checkout total", "search paging", "login works"]'),
+          {
+            id: "r",
+            type: "tool",
+            title: "Failing tests",
+            tool: "builtin:json_report",
+            args: { title: "Failing tests", json: "{{names.buffer_output}}" },
+          },
+        ],
+        edges: chain("start", "names", "r"),
+        focus: "r",
+      },
+    ],
+  },
+  {
     type: "dashboard",
     name: "Dashboard",
     icon: { type: "tool", tool: "builtin:dashboard" },

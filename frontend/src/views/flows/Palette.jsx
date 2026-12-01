@@ -30,6 +30,15 @@ const VIZ = [
     keywords: "table grid report format currency percent totals conditional sparkline",
   },
   {
+    type: "jsonreport",
+    name: "JSON report",
+    tool: "builtin:json_report",
+    title: "Report",
+    args: {},
+    help: "Any JSON array as a report: a table or cards by its shape, nested fields and lists handled; saved as HTML and Markdown",
+    keywords: "json report array records html markdown md table cards present pretty format list",
+  },
+  {
     type: "dashboard",
     name: "Dashboard",
     tool: "builtin:dashboard",

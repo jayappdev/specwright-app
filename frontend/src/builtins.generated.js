@@ -1126,6 +1126,62 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "json_report",
+    "title": "JSON report",
+    "group": "chart",
+    "description": "Turn any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports/\u003ctitle\u003e-\u003ctime\u003e.html and .md, or path). It lays the data out by its shape: records with a few fields as a table (nested objects become columns like customer.name, lists of values a comma list, lists of records a count that opens a small table), records with many fields as one card each, plain values as a numbered list; with a summary of how many records and fields. Values are formatted by kind (numbers with separators, dates, yes/no, links, an empty value as a dash). An object that holds the list ({\"items\": [...]}) gives the list's report. It returns the HTML page, which SpecWright shows in the app's own colours (format markdown returns the Markdown instead; both are saved either way).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "description": "Optional: the fields to show, in order, with labels: \"name, customer.email as Email, total\" (default: every field, in the order the JSON has them)"
+        },
+        "format": {
+          "description": "What it returns: html (default) or markdown; both files are saved",
+          "enum": [
+            "html",
+            "markdown"
+          ],
+          "type": "string"
+        },
+        "intro": {
+          "description": "A line or two under the title: what the data is",
+          "type": "string"
+        },
+        "json": {
+          "description": "The data: a JSON array (or its JSON text), e.g. {{query.buffer_output}}; any shape: records, nested records, plain values"
+        },
+        "layout": {
+          "description": "auto (default: a table, or cards when records have more than 10 fields), table or cards",
+          "enum": [
+            "auto",
+            "table",
+            "cards"
+          ],
+          "type": "string"
+        },
+        "max_rows": {
+          "description": "At most this many records (default 500)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "Where to save, without an extension (default out/reports/\u003ctitle\u003e-\u003ctime\u003e)",
+          "type": "string"
+        },
+        "title": {
+          "description": "The report's title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "json"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "dashboard",
     "title": "Dashboard",
     "group": "chart",
