@@ -7,7 +7,7 @@
 //                         what it changed runs again
 import { useEffect, useState } from "react";
 import { backend } from "../../backend.js";
-import { S, update, toast, errMsg } from "../../store.js";
+import { S, update, toast, errMsg, putFlowRun } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { LIVE, frs, openRun, showFlowRun } from "../FlowRun.jsx";
 
@@ -16,7 +16,7 @@ export const canRerun = (st, s) => !LIVE.includes(st.status) && s.type !== "star
 // startTrial: a trial run that just started, shown in Run flows
 export function startTrial(t, message) {
   const r = frs();
-  S.flowRuns[t.id] = t;
+  putFlowRun(t);
   S.loaded[t.id] = true;
   S.events[t.id] ||= [];
   r.runs = [
@@ -410,8 +410,8 @@ export function TryVersionDialog() {
     try {
       const t = await backend.TryVersionOnRun(k.flowId, k.sel);
       S.tryVersion = null;
+      putFlowRun(t);
       showFlowRun(t.id);
-      S.flowRuns[t.id] = t;
       toast("Trying the new version: steps it did not change reuse the earlier run's results.");
     } catch (e) {
       k.error = errMsg(e);

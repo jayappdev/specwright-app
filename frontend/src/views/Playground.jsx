@@ -14,7 +14,18 @@ import { ContentView } from "../ContentView.jsx";
 import { backend } from "../backend.js";
 import { EmptyState, RefreshButton, usePoll, ListHead } from "../ui.jsx";
 import { Pane } from "../Pane.jsx";
-import { S, update, toast, errMsg, usageOf, isCopilot, fmtK, fmtMs, fmtCredits } from "../store.js";
+import {
+  S,
+  update,
+  toast,
+  errMsg,
+  usageOf,
+  isCopilot,
+  fmtK,
+  fmtMs,
+  fmtCredits,
+  putFlowRun,
+} from "../store.js";
 import { Icon, Pill, Chip, Crumbs } from "../ui.jsx";
 import { mdRender } from "../markdown.js";
 import { ago } from "../time.js";
@@ -155,7 +166,7 @@ async function select(id) {
     backend
       .FlowRun(id)
       .then((st) => {
-        S.flowRuns[id] = st;
+        putFlowRun(st, id);
         update();
       })
       .catch(() => {});

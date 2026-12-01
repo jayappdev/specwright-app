@@ -1,6 +1,7 @@
 // App state. Server data (workspace, workflow, runs) comes from the backend;
 // UI preferences (appearance, current view, chosen agent) live in
 // localStorage. Components read `S` and call `update()` after mutating it.
+import { keepNewer } from "./flowstate.js";
 import { useSyncExternalStore } from "react";
 import { backend } from "./backend.js";
 
@@ -366,6 +367,15 @@ function pruneEvents() {
 let chatListener = null;
 export const setChatListener = (f) => (chatListener = f);
 
+// putFlowRun saves a flow run's state, unless the screen already has it
+// finished (flowstate.js: a fast run's last event can beat the reply that
+// started it)
+export function putFlowRun(st, id = st?.id) {
+  if (!st || !id) return S.flowRuns[id];
+  S.flowRuns[id] = keepNewer(S.flowRuns[id], st);
+  return S.flowRuns[id];
+}
+
 export function onHubEvent(e) {
   if (e.run_id && e.type !== "workflow.changed") {
     if (!S.events[e.run_id]) pruneEvents();
@@ -433,7 +443,7 @@ export function onHubEvent(e) {
       delete S.results[e.run_id];
       break;
     case "flow.state":
-      if (e.state) S.flowRuns[e.run_id] = e.state;
+      if (e.state) putFlowRun(e.state, e.run_id);
       break;
     case "chat.session":
     case "chat.text":
