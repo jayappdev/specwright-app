@@ -5090,6 +5090,10 @@ button.ctx-chip {
 .mem-recipe > .btn {
   white-space: nowrap;
 }
+.mem-recipe-next {
+  margin-top: 6px;
+  font-size: 12.5px;
+}
 .mem-args {
   display: flex;
   flex-wrap: wrap;

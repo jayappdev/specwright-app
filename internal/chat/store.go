@@ -117,6 +117,8 @@ type Message struct {
 	// Remember: preferences the person stated, saved in the Chatflow's
 	// memory (as guessed until the person keeps them)
 	Remember []RememberItem `json:"remember,omitempty"`
+	// Recipe: the saved query that answered it, without the AI (its memory id)
+	Recipe string `json:"recipe,omitempty"`
 	// what answering it took (an answer's), with which agent and model
 	Usage *Usage `json:"usage,omitempty"`
 	Agent string `json:"agent,omitempty"`

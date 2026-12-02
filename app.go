@@ -847,6 +847,11 @@ func (a *App) ChatRecipeMatch(flowID, question string) (*core.RecipeMatch, error
 	return a.hub.ChatRecipeMatch(flowID, question)
 }
 
+// FlowFromRecipe makes a new flow from a Chatflow's saved query.
+func (a *App) FlowFromRecipe(flowID, recipeID string) (string, error) {
+	return a.hub.FlowFromRecipe(flowID, recipeID)
+}
+
 // RunChatRecipe answers with a saved query, without the AI.
 func (a *App) RunChatRecipe(flowID, id, recipeID string) (chat.Message, error) {
 	return a.hub.RunChatRecipe(flowID, id, recipeID)

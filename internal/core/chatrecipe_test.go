@@ -86,11 +86,40 @@ func TestChatRecipeReplayAndOpenQuestions(t *testing.T) {
 		t.Fatalf("not counted as used again: %+v", again)
 	}
 
+	if a.Recipe != m.ID {
+		t.Fatalf("the answer does not name its saved query: %q", a.Recipe)
+	}
+
+	// a flow from the saved query: the setup step, then the query (its
+	// tables renamed), a table and a report; it runs without the chat
+	fid, err := h.FlowFromRecipe("sales-qa", m.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nf, err := h.LoadFlow(fid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nf.ChatNode() != nil || nf.Node("sales") == nil || nf.Node("query") == nil || !strings.Contains(nf.Node("query").Template, "FROM sales") ||
+		strings.Contains(nf.Node("query").Template, "setup_sales") || nf.Name != m.Question || !strings.Contains(nf.Description, "Sales Q&A") {
+		t.Fatalf("%+v", nf)
+	}
+	st, steps := runFlowTest(t, h, nf, nil)
+	if st.Status != "done" || !strings.Contains(steps["report"].Output, "# Which region has the highest sales total?") || !strings.Contains(steps["report"].Output, "| APAC | 200 |") {
+		t.Fatalf("%s %s %q", st.Status, st.Error, steps["report"].Output)
+	}
+	if again, err := h.FlowFromRecipe("sales-qa", m.ID); err != nil || again != fid+"-2" {
+		t.Fatalf("%q %v", again, err)
+	}
+
 	// another Chatflow's, or a recipe the compaction described in words: not run
 	db := h.memoryDB(ws)
 	words, _ := db.Remember(memory.Memory{Flow: "sales-qa", Family: "sales-qa", Kind: memory.Recipe, Area: "summary", Text: "Compare regions", Detail: "Group by region"})
 	if _, err := h.RunChatRecipe("sales-qa", s2.ID, words); err == nil {
 		t.Fatal("a recipe in words was run")
+	}
+	if _, err := h.FlowFromRecipe("sales-qa", words); err == nil {
+		t.Fatal("a flow was made from a recipe in words")
 	}
 	// a saved query that no longer runs says so, and asks for the question instead
 	bad, _ := db.Remember(memory.Memory{Flow: "sales-qa", Family: "sales-qa", Kind: memory.Recipe, Area: "data.query", Text: "Old report", Detail: "SELECT nope FROM gone"})

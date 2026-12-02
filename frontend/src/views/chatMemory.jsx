@@ -123,6 +123,20 @@ export function RecipeOffer({ match, onRun, onDismiss }) {
   );
 }
 
+// makeFlowFromRecipe: a new flow from a saved query (the Chatflow's setup,
+// the query, a report), opened in the designer
+export async function makeFlowFromRecipe(flowId, recipeId) {
+  try {
+    const id = await backend.FlowFromRecipe(flowId, recipeId);
+    toast(
+      "Made a flow from the saved query: run it, or give it a trigger in Flow settings to run it on a schedule.",
+    );
+    (await import("./Flows.jsx")).openFlowInDesigner(id);
+  } catch (e) {
+    toast(String(e?.message || e), "error");
+  }
+}
+
 // RememberChips: under an answer, the preferences the chat took from the
 // person's words ("Remember: amounts in €"). They are already saved as a
 // guess; Keep makes them kept, Not this forgets them (and they are not
@@ -329,6 +343,15 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
                   title={m.status === "stale" ? "It is fine: offer it again" : "Not a guess: keep it"}
                 >
                   Keep
+                </button>
+              )}
+              {m.kind === "recipe" && m.area === "data.query" && (
+                <button
+                  className="link"
+                  title="A flow from this query: the Chatflow's setup, the query and a report, to run or schedule"
+                  onClick={() => makeFlowFromRecipe(flowId, m.id)}
+                >
+                  Make a flow
                 </button>
               )}
               <button className="link" onClick={() => change({ pinned: !m.pinned })}>

@@ -201,6 +201,7 @@ const METHODS = [
   "ChatMemoryHints",
   "ChatRecipeMatch",
   "RunChatRecipe",
+  "FlowFromRecipe",
   "ChatMemory",
   "UpdateChatMemory",
   "ChatSummaries",

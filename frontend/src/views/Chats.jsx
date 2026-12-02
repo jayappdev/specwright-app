@@ -38,6 +38,7 @@ import {
   OpenQuestions,
   useRecipeMatch,
   RecipeOffer,
+  makeFlowFromRecipe,
 } from "./chatMemory.jsx";
 
 const cs = () =>
@@ -443,6 +444,17 @@ function Message({ m, s, last, onAsk }) {
         )}
         {m.error && <div className="banner error chat-err">{m.error}</div>}
         {m.role === "assistant" && <RememberChips flowId={s?.flow} items={m.remember} />}
+        {m.role === "assistant" && m.recipe && (
+          <div className="mem-recipe-next">
+            <button
+              className="link"
+              title="A flow from this query: the Chatflow's setup, the query and a report, to run or schedule"
+              onClick={() => makeFlowFromRecipe(s.flow, m.recipe)}
+            >
+              Make a flow from this saved query
+            </button>
+          </div>
+        )}
         {last && (m.followups || []).length > 0 && (
           <div className="chat-follow">
             {m.followups.map((q) => (

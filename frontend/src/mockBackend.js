@@ -1828,6 +1828,13 @@ export function createMockBackend(methods) {
     "json-to-csv": { name: "JSON → CSV", group: "Convert" },
     "md-to-html": { name: "Markdown → HTML", group: "Convert" },
     "html-to-text": { name: "HTML → text", group: "Convert" },
+    sql: {
+      name: "Query with SQL",
+      group: "Data",
+      help: "One read-only query (SELECT or WITH, SQLite) over the steps before it: each step whose result is a table (CSV, a JSON array, a Markdown table) is a table named after its id. {{…}} is not filled in. The result is a JSON array of rows (at most 1,000).",
+      template: true,
+      data: true,
+    },
     ai: {
       name: "Ask AI to transform",
       group: "AI",
@@ -6852,6 +6859,69 @@ export function createMockBackend(methods) {
         }
       return null;
     },
+    // a flow from a saved query (as the Go side builds it: the setup, the
+    // query, a table, a report)
+    async FlowFromRecipe(flow, recipeId) {
+      const src = db.flows[flow];
+      if (!src) throw new Error("no flow " + flow);
+      const c = db.chats || { sessions: [], messages: {} };
+      const s = c.sessions.find((x) => "recipe-" + x.id === recipeId);
+      const q = (c.messages[flow + "/" + (s?.id || "")] || []).find((m) => m.role === "user")?.text;
+      if (!q) throw new Error("that saved query is not this Chatflow's");
+      const chat = (src.nodes || []).find((n) => n.type === "chat");
+      const setup = new Set(["start"]);
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const e of src.edges || [])
+          if ((e.to === chat?.id || setup.has(e.to)) && !setup.has(e.from) && e.from !== chat?.id) {
+            setup.add(e.from);
+            grew = true;
+          }
+      }
+      const steps = [...setup].filter((x) => x !== "start");
+      const nodes = (src.nodes || []).filter((n) => setup.has(n.id));
+      const maxX = Math.max(0, ...nodes.map((n) => n.x || 0));
+      const f = await this.SaveFlow({
+        name: q.slice(0, 80),
+        description: `Made from a saved query of the Chatflow “${src.name}”: its setup steps, then the query, as a report.`,
+        inputs: src.inputs || [],
+        context: src.context,
+        skills: src.skills || [],
+        nodes: [
+          ...nodes,
+          {
+            id: "query",
+            type: "transform",
+            op: "sql",
+            title: "Query",
+            x: maxX + 240,
+            y: 120,
+            template:
+              "SELECT region, sum(amount) AS total FROM " +
+              (steps[0] || "sales") +
+              " GROUP BY region ORDER BY total DESC",
+          },
+          { id: "table", type: "transform", op: "json-md-table", title: "Table", x: maxX + 480, y: 120 },
+          {
+            id: "report",
+            type: "output",
+            format: "md",
+            title: "Report",
+            x: maxX + 720,
+            y: 120,
+            template: "# " + q + "\n\n{{steps.table}}\n",
+            actions: [{ type: "save", path: "out/report.md" }, { type: "show" }],
+          },
+        ],
+        edges: [
+          ...(src.edges || []).filter((e) => setup.has(e.from) && setup.has(e.to)),
+          ...steps.map((x) => ({ from: x, to: "query" })),
+          { from: "query", to: "table" },
+          { from: "table", to: "report" },
+        ],
+      });
+      return f.flow?.id || f.id;
+    },
     async RunChatRecipe(flow, id, recipeId) {
       const c = db.chats;
       const sess = c?.sessions.find((s) => s.flow === flow && s.id === id);
@@ -6867,6 +6937,7 @@ export function createMockBackend(methods) {
         at: now(),
         text: "Answered with a saved query, without the AI.\n\n| region | total |\n| --- | --- |\n| EU | 182400 |\n| US | 161000 |\n| APAC | 98200 |\n",
         steps: [{ tool: "data.query", title: "Run the saved query", durationMs: 12 }],
+        recipe: recipeId,
         usage: { dataRuns: 1, recipes: 1, durationMs: 12 },
       });
       sess.messages += 2;

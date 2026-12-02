@@ -14,6 +14,7 @@ import (
 
 	"codegen/internal/bus"
 	"codegen/internal/chat"
+	"codegen/internal/flow"
 	"codegen/internal/memory"
 )
 
@@ -134,7 +135,7 @@ func (h *Hub) RunChatRecipe(flowID, id, recipeID string) (chat.Message, error) {
 		m.Text = "The saved query did not run on this session's data: " + h.Store.Redactor().String(run.Error) +
 			"\n\nIt is marked “needs a check” in Memory and is not offered again. Ask the question in your own words and the AI will work it out again."
 	} else {
-		m.Usage.Recipes = 1
+		m.Usage.Recipes, m.Recipe = 1, r.ID
 		m.Text = "Answered with a saved query, without the AI.\n\n" + csvMarkdown(out, replayRows)
 		_, _ = db.Remember(memory.Memory{Flow: f.ID, Family: r.Family, Session: s.ID, Kind: memory.Recipe, Area: r.Area,
 			ArgsSig: memory.ArgsSig(s.Inputs), Topic: r.Topic, Text: r.Text, Detail: r.Detail}) // used again
@@ -209,4 +210,78 @@ func openHints(db *memory.DB, fam string, n int) []OpenHint {
 		}
 	}
 	return out
+}
+
+// FlowFromRecipe makes a new flow from a Chatflow's saved query
+// (docs/design/2026-12-02-chat-to-flow.md, step 2): the Chatflow's inputs,
+// context and setup steps, then Query (the saved SQL over them), Table
+// and Report. Nothing runs and nothing is scheduled. It returns the new
+// flow's id.
+func (h *Hub) FlowFromRecipe(flowID, recipeID string) (string, error) {
+	_, root, err := h.chatStore()
+	if err != nil {
+		return "", err
+	}
+	f, err := h.chatflow(root, flowID)
+	if err != nil {
+		return "", err
+	}
+	r, err := h.memoryDB(root).Get(recipeID)
+	if err != nil || r.Family != flowFamily(f) || r.Kind != memory.Recipe || r.Area != "data.query" || strings.TrimSpace(r.Detail) == "" {
+		return "", errors.New("that saved query is not this Chatflow's")
+	}
+	setup := map[string]bool{}
+	var steps []string // the setup steps (their outputs are the chat's tables)
+	for _, id := range f.ChatSetup() {
+		setup[id] = true
+		if id != "start" {
+			steps = append(steps, id)
+		}
+	}
+	if len(steps) == 0 {
+		return "", errors.New("this Chatflow has no setup steps: there is nothing for the query to read")
+	}
+	question := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(r.Text, "{{", "{ {"), "}}", "} }"))
+	name := clipLine(question, 80)
+	id := flow.Slug(name)
+	if id == "" {
+		id = "query"
+	}
+	for base, i := id, 2; ; i++ { // an id of its own
+		if _, err := flow.Load(root, id); err != nil {
+			break
+		}
+		id = fmt.Sprintf("%s-%d", base, i)
+	}
+	nf := flow.New(id, name)
+	nf.Description = fmt.Sprintf("Made from a saved query of the Chatflow “%s”: its setup steps, then the query, as a report.", firstNonEmpty(f.Name, f.ID))
+	nf.Group, nf.Tags = f.Group, append([]string{}, f.Tags...)
+	nf.Inputs, nf.Context, nf.Skills = f.Inputs, f.Context, f.Skills
+	nf.Nodes = nil
+	maxX, sumY := 0.0, 0.0
+	for _, n := range f.Nodes {
+		if setup[n.ID] {
+			nf.Nodes = append(nf.Nodes, n)
+			maxX, sumY = max(maxX, n.X), sumY+n.Y
+		}
+	}
+	for _, e := range f.Edges {
+		if setup[e.From] && setup[e.To] {
+			nf.Edges = append(nf.Edges, e)
+		}
+	}
+	y := sumY / float64(len(nf.Nodes))
+	nf.Nodes = append(nf.Nodes,
+		flow.Node{ID: "query", Type: "transform", Op: "sql", Title: "Query", Template: sqlChatTables(strings.TrimSpace(r.Detail), steps), X: maxX + 240, Y: y},
+		flow.Node{ID: "table", Type: "transform", Op: "json-md-table", Title: "Table", X: maxX + 480, Y: y},
+		flow.Node{ID: "report", Type: "output", Format: "md", Title: "Report", Template: "# " + question + "\n\n{{steps.table}}\n",
+			Actions: []flow.Action{{Type: "save", Path: "out/" + id + ".md"}, {Type: "show"}}, X: maxX + 720, Y: y})
+	for _, s := range steps {
+		nf.Edges = append(nf.Edges, flow.Edge{From: s, To: "query"})
+	}
+	nf.Edges = append(nf.Edges, flow.Edge{From: "query", To: "table"}, flow.Edge{From: "table", To: "report"})
+	if _, err := h.SaveFlow(*nf); err != nil {
+		return "", err
+	}
+	return id, nil
 }
