@@ -1,7 +1,6 @@
 // The Flow designer's inspector: flow settings, inputs (incl. secret sources),
 // each step type's settings, decisions, filters, aggregates, connections, the
 // data panel (what a step gets and gives) and variable chips.
-import { HtmlFrame } from "../../Diagrams.jsx";
 import { LessonsEditor } from "./Lessons.jsx";
 import { TagEditor, allTags, allGroups } from "../../flowLists.jsx";
 import { HeadingPicker } from "../../listLayout.jsx";
@@ -40,7 +39,6 @@ import {
   STEP_TYPES,
   StepIcon,
   ToolOptions,
-  ancestors,
   changed,
   copySteps,
   feedFor,
@@ -50,14 +48,13 @@ import {
   parentsOf,
   pasteAsNewFlow,
   pasteSteps,
-  refreshShapes,
   removeSelected,
   renameNode,
   selectedIds,
   setSelection,
   togglePane,
   tools,
-} from "../Flows.jsx";
+} from "./model.jsx";
 import { AggregateInspector, DecisionInspector, EdgeInspector, FilterInspector } from "./Conditions.jsx";
 import {
   PASSWORD_PARAM,
@@ -69,16 +66,10 @@ import {
   lastField,
   track,
 } from "./Fields.jsx";
+import { Field, Preview } from "./parts.jsx";
+export { loopFromInputs } from "./model.jsx";
 
 // --- inspector ----------------------------------------------------------------------------
-
-export const Field = ({ label, hint, children }) => (
-  <label className="field fl-field">
-    <span className="muted">{label}</span>
-    {children}
-    {hint && <small className="muted">{hint}</small>}
-  </label>
-);
 
 // InspSection: a folding group of the inspector's fields, its title and a
 // one-line summary of what it holds; open or not is kept per section
@@ -779,79 +770,6 @@ function requestExample(t) {
   if (/test/.test(s)) return "e.g. Run the tests for the package that handles refunds";
   if (/search|find|grep|todo/.test(s)) return "e.g. Everything still marked TODO in the checkout code";
   return "Describe what this call should achieve; AI works out the arguments";
-}
-
-export function Preview({ node }) {
-  const f = fl(),
-    flow = f.flow;
-  const parents = parentsOf(flow, node.id).filter((p) => p !== "start");
-  const key = flow.id,
-    sm = (f.samples[key] ||= { inputs: {}, steps: {} });
-  const res = f.preview[node.id];
-  const run = async () => {
-    f.preview[node.id] = { busy: true };
-    update();
-    const steps = { ...sm.steps };
-    for (const id of ancestors(flow, node.id)) if (!(id in steps)) steps[id] = "";
-    const r = await backend
-      .PreviewFlowStep(flow, node.id, {
-        inputs: sm.inputs,
-        steps,
-        context: flow.context.text || "",
-        skills: flow.skills.map((s) => s.path).join("\n"),
-      })
-      .catch((e) => ({ error: errMsg(e) }));
-    f.preview[node.id] = r;
-    await refreshShapes(); // sample data teaches the shapes of steps that do not declare one
-    update();
-  };
-  const usesInputs = flow.inputs.filter((i) => JSON.stringify(node).includes("inputs." + i.name));
-  return (
-    <details className="fl-preview" open={!!res}>
-      <summary>
-        <b>Try it with sample data</b>
-      </summary>
-      {parents.map((p) => (
-        <Field key={p} label={"Sample output of " + (nodeOf(p)?.title || p)}>
-          <textarea
-            rows={3}
-            value={sm.steps[p] || ""}
-            placeholder={'e.g. {"summary": "Place order"}'}
-            onChange={(e) => {
-              sm.steps[p] = e.target.value;
-              update();
-            }}
-          />
-        </Field>
-      ))}
-      {usesInputs.map((i) => (
-        <Field key={i.name} label={"Sample " + (i.label || i.name)}>
-          <input
-            value={sm.inputs[i.name] || ""}
-            onChange={(e) => {
-              sm.inputs[i.name] = e.target.value;
-              update();
-            }}
-          />
-        </Field>
-      ))}
-      <button className="btn secondary" onClick={run} disabled={res?.busy}>
-        {res?.busy ? "Running…" : "Preview"}
-      </button>
-      {res && !res.busy && (
-        <>
-          {res.error && <div className="banner error">{res.error}</div>}
-          {res.output != null &&
-            res.output !== "" &&
-            (node.type === "output" && node.format === "html" ? (
-              <HtmlFrame className="fl-html" html={res.output} />
-            ) : (
-              <pre className="code fl-out">{res.output}</pre>
-            ))}
-        </>
-      )}
-    </details>
-  );
 }
 
 function StepInspector({ n }) {
@@ -1993,21 +1911,6 @@ function FlowInterface() {
 }
 
 // --- a loop's list ------------------------------------------------------------------
-
-// A Loop connected to the Inputs step gets all the inputs as one JSON object:
-// take the list from the input that holds one (several lines, picks, files).
-export function loopFromInputs(a, n) {
-  if (a?.type !== "start" || n?.type !== "loop" || (n.field || "").trim() || (n.source || "").trim())
-    return "";
-  const ins = fl().flow.inputs || [];
-  if (!ins.length) return "";
-  const i =
-    ins.find((x) => ["multiline", "multichoice", "files"].includes(x.type)) ||
-    ins.find((x) => x.type !== "secret");
-  if (!i) return "";
-  n.field = i.name;
-  return `The loop goes through the input “${i.label || i.name}”, one item per line. Change it in “List from”.`;
-}
 
 function LoopListFrom({ n, set }) {
   const f = fl(),

@@ -6,7 +6,7 @@ import { ContentView } from "../../ContentView.jsx";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, fmtMs } from "../../store.js";
 import { Icon, Pill, Crumbs } from "../../ui.jsx";
-import { StepIcon } from "../Flows.jsx";
+import { StepIcon } from "../flows/model.jsx";
 import { RunPanel } from "../../components/RunPanel.jsx";
 import { continueInPlayground } from "../Playground.jsx";
 import { ResultsLink } from "../../RunResults.jsx";
@@ -16,7 +16,8 @@ import { CopyButton } from "../../CopyButton.jsx";
 import { REVIEW_HINT } from "./Setup.jsx";
 import { StepFixPanel, TrialBanner, canFix, openFix } from "./StepFix.jsx";
 import { canRerun, openRerun, RerunPanel, openEdit, EditStepPanel } from "./Rerun.jsx";
-import { LIVE, STATUS_LABEL, decide, frs, pill } from "../FlowRun.jsx";
+import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../../labels.js";
+import { LIVE, decide, frs, pill } from "./model.jsx";
 import { RunSimple } from "./RunSimple.jsx";
 import { openChatSession } from "../Chats.jsx";
 

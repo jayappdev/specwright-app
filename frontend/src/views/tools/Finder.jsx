@@ -5,7 +5,7 @@ import { EmptyState, Icon } from "../../ui.jsx";
 import { S, update, toast, errMsg } from "../../store.js";
 import { builtinsVisible, selectBuiltin } from "../Builtins.jsx";
 import { ToolTile, ToolGrid } from "../../ToolTile.jsx";
-import { newTool, openTool } from "../Tools.jsx";
+import { newTool, openTool } from "./model.jsx";
 import {
   HeadingActions,
   addHeading,

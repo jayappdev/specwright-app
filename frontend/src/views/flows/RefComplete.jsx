@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { S } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { stepRef } from "../../flowNames.js";
-import { ancestors, fl, nodeOf } from "../Flows.jsx";
+import { ancestors, fl, nodeOf } from "./model.jsx";
 import { varsFor } from "./Fields.jsx";
 import { refQuery, jsonRefs, rankRefs, applyRef } from "./refcomplete.js";
 

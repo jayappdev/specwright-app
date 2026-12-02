@@ -6,7 +6,7 @@ import { backend } from "../backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg } from "../store.js";
 import { GUIDE, exampleFlow, hasToolGuide, toolGuideSection } from "./flowGuide.js";
-import { StepIcon, openFlowInDesigner } from "./Flows.jsx";
+import { StepIcon, openFlowInDesigner } from "./flows/model.jsx";
 import { RenderPreview, chartOf } from "../ContentView.jsx";
 import { Icon, ListHead, LearnMore } from "../ui.jsx";
 

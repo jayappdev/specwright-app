@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../../backend.js";
 import { toast, errMsg } from "../../store.js";
-import { fl } from "../Flows.jsx";
+import { fl } from "./model.jsx";
 import { ago } from "../../time.js";
 
 const FROM = {

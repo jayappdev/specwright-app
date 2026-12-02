@@ -3,7 +3,7 @@ import { backend } from "../backend.js";
 import { Linkify } from "../FileLinks.jsx";
 import { S, update, saveProfile, toast, call, saveText, openWorkspace } from "../store.js";
 import { Icon, Seg, Chip, Card } from "../ui.jsx";
-import { newTool, openTool } from "./Tools.jsx";
+import { newTool, openTool } from "./tools/model.jsx";
 import { RichText } from "../RichEditor.jsx";
 import { mdToRules, rulesToMd, rulesToHtmlDoc } from "../richtext.js";
 import { openRuleDrawer, openBulkEditor } from "./RulesEditors.jsx";

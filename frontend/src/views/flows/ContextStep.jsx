@@ -2,7 +2,7 @@
 // sources, its budget, and whether the AI condenses it. The steps connected
 // into it are sources too. The run view shows what it kept (ContextReport).
 import { Icon } from "../../ui.jsx";
-import { changed } from "../Flows.jsx";
+import { changed } from "./model.jsx";
 
 const KINDS = [
   ["files", "Files", "Project files matching patterns: their contents"],
