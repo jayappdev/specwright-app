@@ -151,10 +151,10 @@ func parseToolFile(data string) (ToolBundle, error) {
 		return ToolBundle{}, fmt.Errorf("not a tool file: %v", err)
 	}
 	if b.Format != ToolBundleFormat {
-		return ToolBundle{}, errors.New("not a SpecWright tool file (format " + fmt.Sprintf("%q", b.Format) + ")")
+		return ToolBundle{}, errors.New("not a FlowWright tool file (format " + fmt.Sprintf("%q", b.Format) + ")")
 	}
 	if b.Version > 1 {
-		return ToolBundle{}, fmt.Errorf("this tool file is version %d; update SpecWright to import it", b.Version)
+		return ToolBundle{}, fmt.Errorf("this tool file is version %d; update FlowWright to import it", b.Version)
 	}
 	if len(b.Tools) == 0 && len(b.Extensions) == 0 {
 		return ToolBundle{}, errors.New("the file has no tools")

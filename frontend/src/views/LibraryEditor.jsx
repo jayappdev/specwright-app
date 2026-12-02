@@ -138,7 +138,7 @@ export async function deleteSkillFile(skill, file, scope = "project") {
     !(await confirmDialog(
       g
         ? "The corporate skill is signed and published again without it, and it is removed from every project. Update any link to it in SKILL.md."
-        : "It moves to SpecWright's trash and can be recovered from there. Update any link to it in SKILL.md.",
+        : "It moves to FlowWright's trash and can be recovered from there. Update any link to it in SKILL.md.",
       { title: `Delete ${file} from ${skill}?`, ok: g ? "Delete and publish" : "Delete", danger: true },
     ))
   )
@@ -160,7 +160,7 @@ export async function deleteLibrary(scope, lib) {
     !(await confirmDialog(
       managed
         ? "It is removed from every project on this computer."
-        : "It moves to SpecWright's trash and can be recovered from there.",
+        : "It moves to FlowWright's trash and can be recovered from there.",
       {
         title: managed ? `Retire the corporate skill ${lib.name}?` : `Delete ${lib.name}?`,
         ok: managed ? "Retire" : "Delete",

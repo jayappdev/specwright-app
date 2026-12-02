@@ -673,13 +673,13 @@ func Compose(w *Workflow, i int, p *Profile, libs []Library, tools []ToolRef, fe
 	return b.String()
 }
 
-// ContextDoc is the project context SpecWright keeps in the agent's
+// ContextDoc is the project context FlowWright keeps in the agent's
 // instruction file (CLAUDE.md, .github/copilot-instructions.md), so the
 // Spec Kit commands get it however they are run: the selected corporate and
 // project skills, the chosen rules and tools, and the input diagrams.
 func ContextDoc(w *Workflow, p *Profile, libs []Library, tools []ToolRef) string {
 	var b strings.Builder
-	b.WriteString("## Project context (from SpecWright)\n\n")
+	b.WriteString("## Project context (from FlowWright)\n\n")
 	b.WriteString("This project follows spec-driven development with GitHub Spec Kit (`.specify/`). Run one `speckit-*` step at a time and keep to its scope; the constitution is `.specify/memory/constitution.md` and feature specs live in `specs/`.\n")
 	fmt.Fprintf(&b, "\nLanguage: %s · build: %s\n", p.Lang, p.Build)
 	var rules []Rule
@@ -727,7 +727,7 @@ func ContextDoc(w *Workflow, p *Profile, libs []Library, tools []ToolRef) string
 		}
 	}
 	if len(ext) > 0 {
-		b.WriteString("\n### Project tools\nWhen SpecWright runs a step they are offered through the `extension_managed` tool of the MCP server agentbridge.\n")
+		b.WriteString("\n### Project tools\nWhen FlowWright runs a step they are offered through the `extension_managed` tool of the MCP server agentbridge.\n")
 		for _, t := range ext {
 			fmt.Fprintf(&b, "- %s: %s\n", t.Name, t.Desc)
 		}

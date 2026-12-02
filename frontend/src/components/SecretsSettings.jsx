@@ -1,6 +1,6 @@
 // Settings › Secrets: the values flow templates read from outside the flow.
 //   {{project_secret.NAME}}  encrypted in the project (this computer's key)
-//   {{keychain.NAME}}        the system keychain (SpecWright's entries)
+//   {{keychain.NAME}}        the system keychain (FlowWright's entries, service "SpecWright")
 //   {{env.NAME}}             the flow's variables, then the environment
 // Values are typed in and saved; they never come back to the screen.
 import { useEffect, useState } from "react";
@@ -269,8 +269,9 @@ function KeychainSecrets({ uses, reloadUses }) {
       <h3>Keychain</h3>
       <p className="wf-desc">
         Your computer's keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). A step
-        reads SpecWright's entry <i>NAME</i> as <code className="inline-code">{"{{keychain.NAME}}"}</code>.
-        Good for your own passwords: they stay with you, not with the project.
+        reads FlowWright's entry <i>NAME</i> (keychain service SpecWright) as{" "}
+        <code className="inline-code">{"{{keychain.NAME}}"}</code>. Good for your own passwords: they stay
+        with you, not with the project.
       </p>
       {avail === false && <div className="banner warn">This computer has no keychain the app can use.</div>}
       {kcUses.length > 0 && (

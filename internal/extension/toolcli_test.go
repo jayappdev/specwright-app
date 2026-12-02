@@ -3,12 +3,12 @@ package extension
 import "testing"
 
 func TestOwnToolCommand(t *testing.T) {
-	t.Setenv(ToolEnv, "/Applications/SpecWright.app/Contents/MacOS/SpecWright")
+	t.Setenv(ToolEnv, "/Applications/FlowWright.app/Contents/MacOS/FlowWright")
 	ok := []string{
 		`"$CODEGEN_TOOL" tool list`,
 		`$CODEGEN_TOOL tool save_flow '{"flow": {"name": "A; B | C", "nodes": []}}'`,
 		`"${CODEGEN_TOOL}" tool read_file '{"path":"README.md"}'`,
-		`/Applications/SpecWright.app/Contents/MacOS/SpecWright tool list`,
+		`/Applications/FlowWright.app/Contents/MacOS/FlowWright tool list`,
 		`"$CODEGEN_TOOL" tool save_tool -`,
 	}
 	for _, c := range ok {

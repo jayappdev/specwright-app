@@ -13,7 +13,7 @@ import (
 // PermissionHook answers one Copilot CLI "permissionRequest" hook.
 //
 // Copilot runs without a person at the keyboard (-p), so a tool call that
-// would need approval is denied. The SpecWright plugin for a run registers
+// would need approval is denied. The FlowWright plugin for a run registers
 // this program as the run's permissionRequest hook: it forwards the request
 // to the app over the bridge, where the user answers in the same dialog
 // Claude's permission prompts use, and prints Copilot's answer:
@@ -28,7 +28,7 @@ func PermissionHook(in io.Reader, out io.Writer) error {
 		return err
 	}
 	tool, input := hookRequest(raw)
-	// SpecWright's own tools (agentbridge: its built-ins, save_flow, and the
+	// FlowWright's own tools (agentbridge: its built-ins, save_flow, and the
 	// project tools the user approved): allowed, as they are for Claude
 	// (--allowedTools mcp__agentbridge). Copilot's --allow-tool agentbridge
 	// does not match them, so every call used to ask the user.
@@ -99,12 +99,12 @@ func hookRequest(raw []byte) (string, map[string]any) {
 	return tool, input
 }
 
-// ownTool reports whether a Copilot tool name is one of SpecWright's
+// ownTool reports whether a Copilot tool name is one of FlowWright's
 // agentbridge tools ("agentbridge/read_file" in hooks, "agentbridge-…" in
 // events).
 func ownTool(tool string) bool {
 	return strings.HasPrefix(tool, "agentbridge/") || strings.HasPrefix(tool, "agentbridge-") ||
-		strings.HasPrefix(tool, "specwright_") // the same tools, as SpecWright's Copilot extension (copilotself.go)
+		strings.HasPrefix(tool, "specwright_") // the same tools, as FlowWright's Copilot extension (copilotself.go)
 }
 
 // describeCopilotTool says in words what Copilot's own extension tools
@@ -193,7 +193,7 @@ func editInside(tool string, input map[string]any, dirs []string) bool {
 }
 
 // AutoAllowCopilot says whether a Copilot tool call needs no question:
-// SpecWright's own tools, and file edits inside dirs (the run's folders).
+// FlowWright's own tools, and file edits inside dirs (the run's folders).
 // The -p hook and the SDK-hosted session (agent/copilot_sdk.go) share it.
 func AutoAllowCopilot(tool string, input map[string]any, dirs []string) bool {
 	return ownTool(tool) || ownToolCommand(tool, input) || editInside(tool, input, dirs)

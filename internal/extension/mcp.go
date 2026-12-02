@@ -89,7 +89,7 @@ func handleMCP(c *bridgeClient, req rpcReq) (any, *rpcErr) {
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "agentbridge", "version": "1.0.0"},
-			"instructions":    "SpecWright's built-in workspace tools: read_file, list_directory, file_search, text_search, find_usages, workspace_changes, create_file, create_directory, edit_file, move_path, delete_path, run_command, get_command_output, get_problems, fetch_webpage and todo_list. Paths are relative to the workspace root. Prefer read_file/text_search/edit_file over shell equivalents. Call extension_managed to run a project or admin tool the user approved.",
+			"instructions":    "FlowWright's built-in workspace tools: read_file, list_directory, file_search, text_search, find_usages, workspace_changes, create_file, create_directory, edit_file, move_path, delete_path, run_command, get_command_output, get_problems, fetch_webpage and todo_list. Paths are relative to the workspace root. Prefer read_file/text_search/edit_file over shell equivalents. Call extension_managed to run a project or admin tool the user approved.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -115,7 +115,7 @@ func handleMCP(c *bridgeClient, req rpcReq) (any, *rpcErr) {
 			return map[string]any{"tools": out}, nil
 		}
 		tools, err := c.list()
-		desc := "Run a tool the user approved for this project, or one of SpecWright's own tools."
+		desc := "Run a tool the user approved for this project, or one of FlowWright's own tools."
 		var names []string
 		if err != nil {
 			desc += " (The tool list is unavailable: " + err.Error() + ")"
@@ -145,11 +145,11 @@ func handleMCP(c *bridgeClient, req rpcReq) (any, *rpcErr) {
 			}
 			desc = b.String()
 		}
-		// SpecWright's own tools, for agents that reach tools only through
+		// FlowWright's own tools, for agents that reach tools only through
 		// extension_managed (a Copilot extension's, say)
 		if len(apps) > 0 {
 			var b strings.Builder
-			b.WriteString(desc + "\nSpecWright's own tools (also their own MCP tools; give their arguments as described there):\n")
+			b.WriteString(desc + "\nFlowWright's own tools (also their own MCP tools; give their arguments as described there):\n")
 			for _, a := range apps {
 				names = append(names, a.Name)
 				fmt.Fprintf(&b, "- %s: %s\n", a.Name, clipDesc(a.Description, 300))
@@ -321,7 +321,7 @@ type BuiltinInfo struct {
 	InputSchema map[string]any `json:"inputSchema"`
 	ReadOnly    bool           `json:"readOnly"`
 	Group       string         `json:"group"`
-	// App: one of SpecWright's own tools (save_flow, run_flow, …). Agents
+	// App: one of FlowWright's own tools (save_flow, run_flow, …). Agents
 	// can also call it through extension_managed, by its name.
 	App bool `json:"app,omitempty"`
 }

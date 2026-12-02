@@ -75,7 +75,7 @@ func (h *Hub) SaveAttachment(name, dataB64 string) (Attachment, error) {
 		return Attachment{}, err
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".gitignore")); err != nil {
-		_ = os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("# files attached to SpecWright test questions\n*\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("# files attached to FlowWright test questions\n*\n"), 0o644)
 	}
 	file := time.Now().Format("20060102-150405") + "-" + base
 	for i := 2; ; i++ {

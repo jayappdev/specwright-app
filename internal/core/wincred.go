@@ -37,7 +37,7 @@ func wincredBlob(v string) []byte {
 }
 
 // wincredValue decodes a credential blob: UTF-16LE (Windows tools, and
-// SpecWright) or UTF-8 (some cross-platform tools, e.g. git's).
+// FlowWright) or UTF-8 (some cross-platform tools, e.g. git's).
 func wincredValue(b []byte) string {
 	if len(b) == 0 {
 		return ""

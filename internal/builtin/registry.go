@@ -94,7 +94,7 @@ var registry = []Tool{
 			"overwrite": p("boolean", "Replace an existing destination"),
 		}, "from", "to")},
 	{Name: "delete_path", Title: "Delete", Group: "edit", run: deletePath,
-		Desc: "Delete a file or directory in the workspace. Deleted items are moved to SpecWright's trash, so they can be recovered. Non-empty directories need recursive=true.",
+		Desc: "Delete a file or directory in the workspace. Deleted items are moved to FlowWright's trash, so they can be recovered. Non-empty directories need recursive=true.",
 		Schema: obj(map[string]any{
 			"path":      p("string", "Path relative to the workspace root"),
 			"recursive": p("boolean", "Allow deleting a non-empty directory"),
@@ -202,7 +202,7 @@ var registry = []Tool{
 			"Give labels and series ([{name, values}]), or rows (a JSON array of objects, e.g. a tool's or a query's result) with x (the label field) and y (the number field or fields; empty: every number field). " +
 			"pie and donut draw the first series, a slice per label. scatter needs numbers on x (name the x field). heatmap: rows with x (the columns), y (the rows) and value, or labels (columns) and series (rows). " +
 			"kpi, gauge and bullet: bands are the thresholds between bad, so-so and good (e.g. [90, 98]; lower_is_better turns them round), unit is written with the values ($, %, \" ms\"), min and max set the scale. sparklines from long rows: x (the points), y (the field naming each line) and value. " +
-			"show_values writes each value on its bar, point, slice or cell. It returns the chart as SVG, which SpecWright shows as a picture (with Export PNG); format png or both also saves a PNG.",
+			"show_values writes each value on its bar, point, slice or cell. It returns the chart as SVG, which FlowWright shows as a picture (with Export PNG); format png or both also saves a PNG.",
 		Schema: obj(map[string]any{
 			"type":            map[string]any{"type": "string", "enum": []string{"bar", "hbar", "stacked_bar", "line", "multiline", "area", "stacked_area", "scatter", "pie", "donut", "heatmap", "kpi", "gauge", "bullet", "sparklines"}, "description": "The kind of chart (default bar)"},
 			"show_values":     p("boolean", "Write each value on its bar, point, slice or cell"),
@@ -230,7 +230,7 @@ var registry = []Tool{
 			"columns picks and orders them (names, or objects {field, label, format, decimals, unit, align, bands, lower_is_better, rules, total}); formats: number, integer, percent, currency, date, datetime, bytes, duration_ms, bar (a data bar), sparkline (a list of numbers drawn as a small line), json, text (default: guessed). " +
 			"sort by a field (-field or \"field desc\" for largest first); totals: true sums the number columns, or {\"field\": \"sum|avg|min|max|count\"}. " +
 			"Colours: bands on a number column (good/so-so/bad), or rules [{op: > >= < <= = != contains empty, value, color: good|warn|bad|info|#hex, row: true to colour the row}]. " +
-			"It returns the page (SpecWright shows it; opened in a browser, its headers sort); format markdown returns a Markdown table instead.",
+			"It returns the page (FlowWright shows it; opened in a browser, its headers sort); format markdown returns a Markdown table instead.",
 		Schema: obj(map[string]any{
 			"rows":     map[string]any{"description": "A JSON array of objects (or its JSON text), e.g. {{query.buffer_output}}"},
 			"columns":  map[string]any{"description": "The columns: [\"region\", {\"field\": \"revenue\", \"format\": \"currency\", \"bands\": [1000, 5000]}, {\"field\": \"trend\", \"format\": \"sparkline\"}] or \"region, revenue\" (default: every field)"},
@@ -248,7 +248,7 @@ var registry = []Tool{
 			"It lays the data out by its shape: records with a few fields as a table (nested objects become columns like customer.name, lists of values a comma list, lists of records a count that opens a small table), records with many fields as one card each, plain values as a numbered list, and a single object (a config, an API response) as a document: its fields, then each nested object as a section with a heading and each list of records as a table. A summary says how many records and fields; the plain fields beside the list in an object that holds it (total, page) show as facts. " +
 			"Nested objects become columns down to flatten levels (default 2: customer.address.city); deeper ones show their JSON. In the Markdown, each record's list of records is a small table under the main one. Fields keep the JSON's order. " +
 			"Values are formatted by kind (numbers with separators, dates, yes/no, links, an empty value as a dash). An object that holds the list ({\"items\": [...]}) gives the list's report. " +
-			"It returns the HTML page, which SpecWright shows in the app's own colours (format markdown returns the Markdown instead; both are saved either way).",
+			"It returns the HTML page, which FlowWright shows in the app's own colours (format markdown returns the Markdown instead; both are saved either way).",
 		Schema: obj(map[string]any{
 			"json":     map[string]any{"description": "The data: a JSON array (or its JSON text), e.g. {{query.buffer_output}}; any shape: records, nested records, plain values"},
 			"title":    p("string", "The report's title"),
@@ -262,7 +262,7 @@ var registry = []Tool{
 		}, "json")},
 	{Name: "dashboard", Title: "Dashboard", Group: "chart", run: dashboardTool,
 		Desc: "Put several results on one HTML page and save it (out/dashboards/…, or path): panel_1 … panel_8 are earlier steps' outputs (e.g. {{revenue_chart.buffer_output}}): charts, formatted tables, JSON rows (shown as a table), Markdown or text. " +
-			"They are laid out in a grid (columns, default 2; wide lists the panels that take a whole row; wide tables do by themselves) under the title, an intro (Markdown) and when it was made. It returns the page, which SpecWright shows.",
+			"They are laid out in a grid (columns, default 2; wide lists the panels that take a whole row; wide tables do by themselves) under the title, an intro (Markdown) and when it was made. It returns the page, which FlowWright shows.",
 		Schema: obj(map[string]any{
 			"title":   p("string", "The dashboard's title"),
 			"intro":   p("string", "Markdown under the title, e.g. what it shows and for whom"),
@@ -282,7 +282,7 @@ var registry = []Tool{
 	// --- plan -------------------------------------------------------------
 	{Name: "ask_user", Title: "Ask the user", Group: "plan", ReadOnly: true, run: askUser,
 		Desc: "Ask a person multiple-choice questions and wait for their answers: give questions, each with options and the recommended answer (and why). " +
-			"SpecWright shows them in a dialog with the recommendations chosen; the person changes what they want (or writes their own answer, when allowOther) and sends. " +
+			"FlowWright shows them in a dialog with the recommendations chosen; the person changes what they want (or writes their own answer, when allowOther) and sends. " +
 			"The answers come back as JSON (answers[].selected, other, followed_recommended) and are recorded with the run. " +
 			"When nobody answers within timeout_seconds the recommended answers are taken (if_no_answer: recommended) or the call fails (fail). " +
 			"Use it when a decision is the person's: which option, which scope, whether to go ahead.",

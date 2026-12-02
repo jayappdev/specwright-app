@@ -540,7 +540,7 @@ func deletePath(_ context.Context, b *Box, a args) (string, error) {
 	dest := filepath.Join(b.trash, time.Now().Format("20060102-150405.000"), filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err == nil {
 		if err := os.Rename(abs, dest); err == nil {
-			return fmt.Sprintf("Deleted %s (moved to the SpecWright trash: %s)", rel, dest), nil
+			return fmt.Sprintf("Deleted %s (moved to the FlowWright trash: %s)", rel, dest), nil
 		}
 	}
 	if err := os.RemoveAll(abs); err != nil {

@@ -384,7 +384,7 @@ export function HistoryDBCard() {
             </span>
           </div>
           <p className="muted fl-help" style={{ overflowWrap: "anywhere" }}>
-            Copies are in {info.folder}. To go back to one, quit SpecWright and put it in place of history.db.
+            Copies are in {info.folder}. To go back to one, quit FlowWright and put it in place of history.db.
           </p>
         </>
       )}

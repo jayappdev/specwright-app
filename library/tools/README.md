@@ -40,7 +40,7 @@ attached read-only: Postgres, MySQL, SQLite, SQL Server, Oracle, DuckDB.
   each with its own connect string (key=value, URL or JDBC) or its parts
   (host, port, database / service / sid, user, password). Give each its own
   password as `${DB_<NAME>}`: the tool declares the secret family `DB_*`, so
-  SpecWright resolves any `DB_…` name a call uses (session, environment,
+  FlowWright resolves any `DB_…` name a call uses (session, environment,
   keychain, or asks once), and lists them on Run flows before a run so they
   can be saved for scheduled runs. Values are quoted for the connect string
   and kept out of error messages.

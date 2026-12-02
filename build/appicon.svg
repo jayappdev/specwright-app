@@ -1,49 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="t">
-  <title id="t">SpecWright</title>
+  <title id="t">FlowWright</title>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#1f6feb"/>
       <stop offset="1" stop-color="#6e40c9"/>
     </linearGradient>
-    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#e8ecf2"/>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f6feb"/>
+      <stop offset="1" stop-color="#8250df"/>
     </linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#0d1117" flood-opacity=".35"/>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#0d1117" flood-opacity=".32"/>
     </filter>
   </defs>
 
-  <!-- macOS icon grid: 824×824 tile with continuous-ish corners -->
+  <!-- macOS icon grid: 824×824 tile -->
   <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#bg)"/>
-  <!-- soft light from the top -->
   <path d="M100 290 C100 175 175 100 290 100 H734 C849 100 924 175 924 290 V420 C760 360 300 360 100 470 Z" fill="#ffffff" opacity=".08"/>
 
-  <!-- the spec page, folded corner top right -->
+  <!-- the flow: from a start, through an AI step, to a chat -->
+  <path d="M262 700 C400 700 392 512 512 512 S628 330 752 330" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" opacity=".92"/>
+
   <g filter="url(#shadow)">
-    <path d="M292 214 H604 L732 342 V770 a40 40 0 0 1 -40 40 H292 a40 40 0 0 1 -40 -40 V254 a40 40 0 0 1 40 -40 Z" fill="url(#page)"/>
-    <path d="M604 214 V302 a40 40 0 0 0 40 40 H732 Z" fill="#c9d1d9"/>
-  </g>
+    <!-- start -->
+    <circle cx="262" cy="700" r="82" fill="#ffffff"/>
+    <circle cx="262" cy="700" r="34" fill="#1f6feb"/>
 
-  <!-- spec: prose lines -->
-  <g stroke-linecap="round" stroke-width="26">
-    <path d="M318 300 H540" stroke="#8c959f"/>
-    <path d="M318 360 H588" stroke="#afb8c1"/>
-    <path d="M318 420 H500" stroke="#afb8c1"/>
-  </g>
+    <!-- the AI step: a rounded square with a spark -->
+    <rect x="417" y="417" width="190" height="190" rx="48" fill="#ffffff"/>
+    <path d="M512 452 C522 494 530 502 572 512 C530 522 522 530 512 572 C502 530 494 522 452 512 C494 502 502 494 512 452 Z" fill="url(#spark)"/>
 
-  <!-- …becoming code -->
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="30">
-    <path d="M374 520 L322 572 L374 624" stroke="#1f6feb"/>
-    <path d="M470 504 L430 640" stroke="#8250df"/>
-    <path d="M526 520 L578 572 L526 624" stroke="#1f6feb"/>
-  </g>
-  <path d="M318 712 H452" stroke="#afb8c1" stroke-width="26" stroke-linecap="round"/>
-
-  <!-- the approval gate: a diamond with a check -->
-  <g transform="translate(700 700)">
-    <rect x="-118" y="-118" width="236" height="236" rx="40" transform="rotate(45)" fill="#ffffff"/>
-    <rect x="-96" y="-96" width="192" height="192" rx="30" transform="rotate(45)" fill="#2da44e"/>
-    <path d="M-54 2 L-14 42 L58 -40" fill="none" stroke="#ffffff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- the chat: a bubble with a tail -->
+    <path d="M688 236 H822 a50 50 0 0 1 50 50 V376 a50 50 0 0 1 -50 50 H722 L672 470 L680 426 a50 50 0 0 1 -42 -50 V286 a50 50 0 0 1 50 -50 Z" fill="#ffffff"/>
+    <g fill="#6e40c9">
+      <circle cx="700" cy="331" r="18"/>
+      <circle cx="755" cy="331" r="18"/>
+      <circle cx="810" cy="331" r="18"/>
+    </g>
   </g>
 </svg>

@@ -13,7 +13,7 @@ import (
 func TestCopilotPermissionPlugin(t *testing.T) {
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "mcp-1.json")
-	os.WriteFile(cfg, []byte(`{"mcpServers":{"agentbridge":{"command":"/app/SpecWright","args":["agentbridge"],
+	os.WriteFile(cfg, []byte(`{"mcpServers":{"agentbridge":{"command":"/app/FlowWright","args":["agentbridge"],
 		"env":{"CODEGEN_BRIDGE_URL":"http://127.0.0.1:9","CODEGEN_BRIDGE_TOKEN":"tok"}}}}`), 0o600)
 
 	plugin, done := permissionPlugin(cfg)
@@ -34,7 +34,7 @@ func TestCopilotPermissionPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := hooks.Hooks["permissionRequest"]
-	if hooks.Version != 1 || len(h) != 1 || h[0].Exec != "/app/SpecWright" || !slices.Equal(h[0].Args, []string{"copilot-hook", "permission"}) ||
+	if hooks.Version != 1 || len(h) != 1 || h[0].Exec != "/app/FlowWright" || !slices.Equal(h[0].Args, []string{"copilot-hook", "permission"}) ||
 		h[0].Env["CODEGEN_BRIDGE_TOKEN"] != "tok" || !strings.HasPrefix(h[0].Env["CODEGEN_AGENT_ID"], "copilot-") || h[0].Timeout < 300 {
 		t.Fatalf("hook: %+v", hooks)
 	}

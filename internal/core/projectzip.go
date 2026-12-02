@@ -17,7 +17,7 @@ import (
 // The finished project can be downloaded as one zip: the Spec Kit project
 // folder (constitution, specs, plans, tasks and the code), with build
 // output, dependency folders and version control left out. With context,
-// the SpecWright skills, rules and diagrams the project uses go in too, at
+// the FlowWright skills, rules and diagrams the project uses go in too, at
 // the same place relative to the project, so its links keep working after
 // unzipping.
 
@@ -34,7 +34,7 @@ type ZipResult struct {
 var zipSkipDirs = map[string]bool{".git": true, "node_modules": true, "target": true, "build": true, "dist": true, "out": true, ".gradle": true,
 	".idea": true, "__pycache__": true, ".venv": true, "venv": true, ".pytest_cache": true, ".mypy_cache": true, "bin": true, "obj": true, ".next": true, "coverage": true}
 
-// zipSkipCodegen are SpecWright's own working folders (history, caches).
+// zipSkipCodegen are FlowWright's own working folders (history, caches).
 var zipSkipCodegen = []string{".codegen/runs", ".codegen/cache", ".codegen/archive", ".codegen/attachments", ".codegen/tools/project", ".codegen/tools/global"}
 
 const (

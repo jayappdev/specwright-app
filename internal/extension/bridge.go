@@ -126,7 +126,7 @@ func (b *Bridge) Env() []string {
 
 // LastContact is when an agent last asked the bridge for or ran a tool (its
 // MCP server listing them as it starts, or the tool command): a run with
-// no contact never had SpecWright's tools.
+// no contact never had FlowWright's tools.
 func (b *Bridge) LastContact() time.Time {
 	return time.Unix(0, b.contact.Load())
 }
@@ -314,8 +314,8 @@ func (b *Bridge) handleCall(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, res)
 }
 
-// appTool runs one of SpecWright's own tools (save_flow, …) called through
-// extension_managed: some agents reach SpecWright only that way. A project
+// appTool runs one of FlowWright's own tools (save_flow, …) called through
+// extension_managed: some agents reach FlowWright only that way. A project
 // tool of the same name wins. As when it is called as its own MCP tool, the
 // tool choice of a spec step (which covers project tools) does not apply.
 func (b *Bridge) appTool(ctx context.Context, name string, args map[string]any) (RunResult, bool) {

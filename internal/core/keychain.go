@@ -15,15 +15,15 @@ import (
 
 // The system keychain stores secret values the user chose to keep between
 // sessions: the macOS Keychain (security), the Secret Service on Linux
-// (secret-tool, from libsecret) or Windows Credential Manager (wincred.go). SpecWright's own entries use the service
-// "SpecWright" and the secret's name as the account. A flow's secret input
+// (secret-tool, from libsecret) or Windows Credential Manager (wincred.go). FlowWright's own entries use the service
+// "FlowWright" and the secret's name as the account. A flow's secret input
 // can also read any other entry by service (or, for internet passwords, the
 // server) and account; macOS asks the first time before the security
 // command reads an entry another app made. Windows has no command-line reader, so
 // the keychain is unavailable there.
 //
 // Values never appear on a command line (where other processes could list
-// them): reads print them to SpecWright only, and saves go through
+// them): reads print them to FlowWright only, and saves go through
 // security's interactive mode (macOS) or secret-tool's standard input.
 
 const keychainService = flow.DefaultKeychainService
@@ -68,11 +68,11 @@ var keychainWrite = func(ref flow.KeychainRef, value string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	label := "SpecWright: " + ref.Account
+	label := "FlowWright: " + ref.Account
 	switch runtime.GOOS {
 	case "darwin":
 		if ref.Kind == "internet" {
-			return errors.New("SpecWright saves passwords as keychain passwords (generic), not internet passwords")
+			return errors.New("FlowWright saves passwords as keychain passwords (generic), not internet passwords")
 		}
 		// interactive mode reads the command from standard input, so the
 		// value is not in the process list; -U updates an existing entry
@@ -126,7 +126,7 @@ var keychainRemove = func(ref flow.KeychainRef) error {
 	return errors.New("the system keychain is not supported on " + runtime.GOOS)
 }
 
-// SpecWright's own entry for a tool secret.
+// FlowWright's own entry for a tool secret.
 func ownRef(name string) flow.KeychainRef {
 	return flow.KeychainRef{Service: keychainService, Account: name}
 }
@@ -238,7 +238,7 @@ func (h *Hub) CheckKeychain(ref flow.KeychainRef) KeychainStatus {
 	return st
 }
 
-// SaveToKeychain stores value at ref (SpecWright's entries or any generic
+// SaveToKeychain stores value at ref (FlowWright's entries or any generic
 // password the user names).
 func (h *Hub) SaveToKeychain(ref flow.KeychainRef, value string) error {
 	ref = ref.Normalized("")

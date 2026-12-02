@@ -212,7 +212,7 @@ func clipText(s string, n int) string {
 	return s
 }
 
-const designRules = `You design automation flows for the SpecWright Flow designer. A flow is a graph of steps; data flows along the connections (edges), each step getting the output of the steps connected into it.
+const designRules = `You design automation flows for the FlowWright Flow designer. A flow is a graph of steps; data flows along the connections (edges), each step getting the output of the steps connected into it.
 
 Design rules, in order of preference:
 1. Use the project's existing TOOLS first. Wire them by their contracts: give each tool argument a value ({{inputs.<name>}}, {{<step id>.buffer_output}}, {{<step id>.buffer_output.json.<path>}} or {{input_file}}), and read a tool's JSON output by the fields of its output shape.

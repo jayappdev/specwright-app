@@ -18,7 +18,7 @@ import (
 // exact arguments. Before the tool runs, the agent investigates the project
 // — schema files, migrations, models, docs — and may call the tool itself
 // to explore (for example to list a database's tables), then answers with
-// the arguments as JSON. SpecWright checks them and runs the tool with
+// the arguments as JSON. FlowWright checks them and runs the tool with
 // them, so the step's output is the tool's real output. Arguments the user
 // filled in stay fixed.
 

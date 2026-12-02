@@ -42,7 +42,7 @@ func TestSDKPermissionAsksAndAttributes(t *testing.T) {
 		AutoAllow: func(tool string, _ map[string]any) bool { return tool == "agentbridge/read_file" },
 	}
 	h := sdkPermission(context.Background(), req, "copilot-sdk-1", func(Event) {})
-	// SpecWright's own tool: allowed without a question
+	// FlowWright's own tool: allowed without a question
 	d, _ := h(rpc.PermissionRequestMCP{ServerName: "agentbridge", ToolName: "read_file"}, copilot.PermissionInvocation{})
 	if _, ok := d.(*rpc.PermissionDecisionApproveOnce); !ok || len(asked) != 0 {
 		t.Fatalf("%T %v", d, asked)
@@ -120,7 +120,7 @@ func TestSDKHandshakeLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Stop()
-	s, err := client.CreateSession(ctx, &copilot.CreateSessionOptions{ClientName: "SpecWright", WorkingDirectory: t.TempDir(),
+	s, err := client.CreateSession(ctx, &copilot.CreateSessionOptions{ClientName: "FlowWright", WorkingDirectory: t.TempDir(),
 		Permissions: copilot.SessionPermissionOptions{OnRequest: sdkPermission(ctx, Request{AskPermission: func(context.Context, string, string, map[string]any) (bool, string) { return false, "no" }}, "t", func(Event) {})}})
 	if err != nil {
 		t.Fatal(err)

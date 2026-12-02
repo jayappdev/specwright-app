@@ -6,7 +6,7 @@ import "./styles.css";
 
 // the last line of defence: never an empty window
 createRoot(document.getElementById("root")).render(
-  <ErrorBoundary name="SpecWright" full>
+  <ErrorBoundary name="FlowWright" full>
     <App />
   </ErrorBoundary>,
 );

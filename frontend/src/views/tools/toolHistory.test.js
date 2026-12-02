@@ -64,7 +64,7 @@ describe("tool history", () => {
       "list todos",
       "the folder has spaces",
     );
-    expect(p).toContain('SpecWright tool "find-todos"');
+    expect(p).toContain('FlowWright tool "find-todos"');
     expect(p).toContain("Fix attempt 1 → revision 3; the AI changed: quoted");
     expect(p).toContain("No such file");
     expect(p).toMatch(/## What I want\nthe folder has spaces$/);

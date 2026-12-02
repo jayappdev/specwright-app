@@ -18,11 +18,11 @@ func TestRunnerWindowCommand(t *testing.T) {
 	h.mu.Lock()
 	h.token, h.model = "tok-secret", "gpt-x"
 	h.mu.Unlock()
-	cmd, err := h.runnerCommand("/app/SpecWright", "report")
+	cmd, err := h.runnerCommand("/app/FlowWright", "report")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/app/SpecWright", "runner", "--workspace", ws, "--flow", "report", "--agent", "mock", "--model", "gpt-x"}
+	want := []string{"/app/FlowWright", "runner", "--workspace", ws, "--flow", "report", "--agent", "mock", "--model", "gpt-x"}
 	if !slices.Equal(cmd.Args, want) {
 		t.Fatalf("%q", cmd.Args)
 	}
@@ -33,7 +33,7 @@ func TestRunnerWindowCommand(t *testing.T) {
 	if cmd.SysProcAttr == nil {
 		t.Fatal("the runner window outlives this one")
 	}
-	if _, err := h.runnerCommand("/app/SpecWright", "nope"); err == nil {
+	if _, err := h.runnerCommand("/app/FlowWright", "nope"); err == nil {
 		t.Fatal("an unknown flow is refused")
 	}
 }

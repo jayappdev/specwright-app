@@ -14,7 +14,7 @@ import (
 )
 
 // Built-in tools as flow steps. A tool step (or an output's "call a tool"
-// action) can run one of SpecWright's built-in tools directly — read a
+// action) can run one of FlowWright's built-in tools directly — read a
 // file, search the code, list changes, run a command, fetch a web page —
 // without the AI. In a flow they are named "builtin:<name>"; project tool
 // names cannot contain ":", so the two never collide. Tools switched off

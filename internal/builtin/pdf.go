@@ -416,7 +416,7 @@ func (d *pdfDoc) bytes(title string) ([]byte, error) {
 	for _, f := range []string{"Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique", "Courier"} {
 		obj("<< /Type /Font /Subtype /Type1 /BaseFont /" + f + " /Encoding /WinAnsiEncoding >>")
 	}
-	obj(fmt.Sprintf("<< /Title %s /Producer (SpecWright) /CreationDate (D:%s) >>", pdfStr(encodeAnsi(title)), time.Now().UTC().Format("20060102150405Z")))
+	obj(fmt.Sprintf("<< /Title %s /Producer (FlowWright) /CreationDate (D:%s) >>", pdfStr(encodeAnsi(title)), time.Now().UTC().Format("20060102150405Z")))
 	fonts := "<< /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R >>"
 	for i, p := range d.pages {
 		num := encodeAnsi(fmt.Sprintf("%d", i+1))

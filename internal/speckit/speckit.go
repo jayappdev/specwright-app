@@ -1,6 +1,6 @@
 // Package speckit sets a project up with GitHub Spec Kit.
 //
-// SpecWright does not ship Spec Kit. It downloads it on this computer the
+// FlowWright does not ship Spec Kit. It downloads it on this computer the
 // first time it is needed (when proxies are first set up, or at the first
 // "Set up Spec Kit"), through the configured proxy, CA and package index,
 // by running Spec Kit's own CLI from its GitHub release:
@@ -41,7 +41,7 @@ const DefaultVersion = "1.4.0"
 // Repo is where Spec Kit comes from.
 const Repo = "github/spec-kit"
 
-// Integrations are the agent integrations SpecWright sets up.
+// Integrations are the agent integrations FlowWright sets up.
 var Integrations = []string{"claude", "copilot"}
 
 // Constitution is the project constitution; Init never overwrites one
@@ -179,7 +179,7 @@ func LatestRelease(ctx context.Context, n Net) string {
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/repos/"+Repo+"/releases/latest", nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "SpecWright")
+	req.Header.Set("User-Agent", "FlowWright")
 	resp, err := cl.Do(req)
 	if err != nil {
 		return DefaultVersion

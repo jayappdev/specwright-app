@@ -6,7 +6,7 @@
 // databases attached by connection: Postgres, MySQL, SQLite, SQL Server,
 // Oracle, DuckDB files. Extensions are installed and loaded as needed.
 //
-// Arguments: by name from SpecWright (the JSON in $SPECWRIGHT_ARGS), or
+// Arguments: by name from FlowWright (the JSON in $SPECWRIGHT_ARGS), or
 // positional in this order when run by hand:
 //   sql          the query; several statements run in turn, the last one's
 //                rows are the result
@@ -28,7 +28,7 @@
 //                password are added to it. "schema" limits a Postgres
 //                connection to one schema; "read_only": false allows writes.
 //                ${NAME} is filled from the environment: a DB_* secret
-//                (SpecWright asks for DB_SALES the first time) or any variable
+//                (FlowWright asks for DB_SALES the first time) or any variable
 //                set; values are quoted for the connect string.
 //                "auth": "kerberos" logs in with a Kerberos ticket instead of a
 //                password (see kerberos below).

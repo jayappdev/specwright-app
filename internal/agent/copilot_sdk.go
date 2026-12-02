@@ -4,14 +4,14 @@ package agent
 //
 // `copilot -p` runs with nobody at the keyboard: a tool call that needs
 // approval (a shell command, an edit outside the project) is denied unless
-// SpecWright's permissionRequest hook answers, and where managed settings
+// FlowWright's permissionRequest hook answers, and where managed settings
 // block plugin hooks, or require a person's answer, the CLI answers
 // "user not available" itself.
 //
-// For a run a person is watching (the Playground), SpecWright instead hosts
+// For a run a person is watching (the Playground), FlowWright instead hosts
 // the session: it starts the user's own Copilot CLI as an SDK runtime and
 // owns the session, so every permission question and every question to
-// the user comes to SpecWright over the session connection (no MCP, no
+// the user comes to FlowWright over the session connection (no MCP, no
 // hooks). The app asks the person; their answer is attributed to them
 // (human_response from the owning connection), which managed policy
 // accepts. When the runtime cannot be started (an older CLI), the run falls
@@ -129,7 +129,7 @@ func person() *rpc.PermissionDecisionContext {
 		Surface: copilot.PermissionDecisionSurfaceSDK, Outcome: copilot.PermissionDecisionOutcomePromptedUser}
 }
 
-// sdkPermission answers Copilot's permission questions: SpecWright's own
+// sdkPermission answers Copilot's permission questions: FlowWright's own
 // tools and edits inside the run's folders are allowed (unless managed
 // policy wants a person); everything else is asked in the app.
 func sdkPermission(ctx context.Context, req Request, agentID string, emit func(Event)) copilot.PermissionHandlerFunc {
@@ -164,7 +164,7 @@ func sdkUserInput(ctx context.Context, req Request) copilot.AttributedUserInputH
 	}
 }
 
-// mcpServers reads the run's MCP config (SpecWright's agentbridge) for the
+// mcpServers reads the run's MCP config (FlowWright's agentbridge) for the
 // session; where MCP is not allowed, the CLI ignores them.
 func mcpServers(path string) map[string]copilot.MCPServerConfig {
 	if path == "" {
@@ -230,12 +230,12 @@ func (c *Copilot) runSDK(ctx context.Context, bin string, req Request, emit func
 	agentID := fmt.Sprintf("copilot-sdk-%d", time.Now().UnixNano())
 	yes := true
 	p := &copilotJSON{emit: emit, names: map[string]string{}, started: map[string]time.Time{}, model: modelOr(req.Model, "copilot/default")}
-	opts := &copilot.CreateSessionOptions{ClientName: "SpecWright", Model: req.Model, WorkingDirectory: req.Dir,
+	opts := &copilot.CreateSessionOptions{ClientName: "FlowWright", Model: req.Model, WorkingDirectory: req.Dir,
 		Filesystem:  copilot.CreateSessionFilesystemOptions{AdditionalDirectories: req.AddDirs},
 		Permissions: copilot.SessionPermissionOptions{OnRequest: sdkPermission(ctx, req, agentID, emit)},
 		Interaction: copilot.SessionInteractionOptions{OnAttributedUserInputRequest: sdkUserInput(ctx, req)},
 		MCP:         copilot.SessionMCPOptions{Servers: mcpServers(req.MCPConfig)},
-		// Copilot extensions: the project's, and SpecWright's own (its tools
+		// Copilot extensions: the project's, and FlowWright's own (its tools
 		// where MCP is not allowed), as -p loads them
 		Extensions: copilot.SessionExtensionOptions{Enabled: &yes},
 	}
@@ -257,7 +257,7 @@ func (c *Copilot) runSDK(ctx context.Context, bin string, req Request, emit func
 	p.res.SessionID = session.SessionID
 	defer func() { _ = session.Disconnect() }()
 	started = true
-	emit(Event{Type: "agent.log", Summary: "Copilot is hosted by SpecWright: its questions come to you in the app", Data: map[string]any{"line": "copilot sdk session"}})
+	emit(Event{Type: "agent.log", Summary: "Copilot is hosted by FlowWright: its questions come to you in the app", Data: map[string]any{"line": "copilot sdk session"}})
 	emit(Event{Type: "model.request", Summary: "Request → Copilot", Data: map[string]any{"input_tokens": 0, "model": p.model}})
 	// the session's events are the ones -p prints with --output-format json
 	off := session.On(func(ev copilot.SessionEvent) {

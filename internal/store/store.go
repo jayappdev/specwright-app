@@ -45,7 +45,7 @@ type Run struct {
 	Parents []string `json:"parents,omitempty"`
 	Results string   `json:"results,omitempty"`
 	// Owner is the process running it while it is live: a run whose
-	// owner is still alive (another SpecWright window) is not interrupted
+	// owner is still alive (another FlowWright window) is not interrupted
 	// when this app starts (MarkInterrupted).
 	Owner int `json:"owner,omitempty"`
 	// Archived runs are hidden from the Playground and History lists until
@@ -364,7 +364,7 @@ func (s *Store) MarkInterrupted() int {
 	for _, r := range runs {
 		if liveState(r.State) {
 			if r.Owner != 0 && r.Owner != os.Getpid() && processAlive(r.Owner) {
-				continue // another SpecWright window is running it
+				continue // another FlowWright window is running it
 			}
 			r.State, r.Reason, r.Ended = "interrupted", "the app closed during the run", time.Now()
 			if s.SaveRun(r) == nil {

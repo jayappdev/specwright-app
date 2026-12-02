@@ -339,7 +339,7 @@ function BuiltinsCard({ a }) {
       }
     >
       <p className="wf-desc">
-        Compiled into SpecWright, so they cannot be modified by anyone, and attached to every workflow step
+        Compiled into FlowWright, so they cannot be modified by anyone, and attached to every workflow step
         and playground prompt. Only admins see them here and on the Tools screen; regular users never browse
         them, but their agents always use them. To switch one off on a computer, IT adds it to{" "}
         <code className="inline-code">"disabledBuiltinTools"</code> in{" "}

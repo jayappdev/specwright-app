@@ -103,7 +103,7 @@ function compose(text, kind) {
     c = f.compile,
     p = S.ws.profile || {};
   const parts = [
-    `You are helping in SpecWright's file browser for the project "${S.ws.name}" (${p.lang || "unknown language"}, built with ${p.build || "its usual build tool"}). Work only inside the workspace.`,
+    `You are helping in FlowWright's file browser for the project "${S.ws.name}" (${p.lang || "unknown language"}, built with ${p.build || "its usual build tool"}). Work only inside the workspace.`,
   ];
   if (f.sel) parts.push(`The user has ${f.sel} open${f.line ? ` at line ${f.line}` : ""}.`);
   if (c && !c.running && c.out)

@@ -79,7 +79,7 @@ func writeProjectSecrets(root string, pf projectSecretFile) error {
 	}
 	ign := filepath.Join(dir, ".gitignore")
 	if _, err := os.Stat(ign); err != nil {
-		_ = os.WriteFile(ign, []byte("# project secrets (SpecWright): encrypted with this computer's key; not shared\n*\n"), 0o644)
+		_ = os.WriteFile(ign, []byte("# project secrets (FlowWright): encrypted with this computer's key; not shared\n*\n"), 0o644)
 	}
 	b, _ := json.MarshalIndent(pf, "", "  ")
 	tmp := projectSecretsPath(root) + ".tmp"

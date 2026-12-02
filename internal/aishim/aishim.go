@@ -1,11 +1,11 @@
-// Package aishim lets SpecWright count the AI that a tool uses itself.
+// Package aishim lets FlowWright count the AI that a tool uses itself.
 //
 // A tool may call an agent CLI on its own (`claude -p …`, `copilot -p …`).
-// Those calls happen outside SpecWright's agent drivers, so their tokens,
+// Those calls happen outside FlowWright's agent drivers, so their tokens,
 // cost and premium requests would be missing from the activity log and
-// the usage totals. While a tool runs, SpecWright puts a folder at the
+// the usage totals. While a tool runs, FlowWright puts a folder at the
 // front of its PATH with small `claude` and `copilot` launchers that start
-// this executable as `SpecWright aishim <cli> <args…>`. The shim runs the
+// this executable as `FlowWright aishim <cli> <args…>`. The shim runs the
 // real CLI with the tool's own arguments, asks it for its usage, writes
 // one line per call to $SPECWRIGHT_AI_USAGE, and gives the tool exactly
 // the output it would have got:
