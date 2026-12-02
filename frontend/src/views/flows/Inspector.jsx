@@ -1305,7 +1305,36 @@ function StepInspector({ n }) {
                   />
                 </Field>
               )}
-              {op.template && (
+              {op.template && op.data && (
+                <>
+                  <Field label="SQL query">
+                    <textarea
+                      value={n.template || ""}
+                      placeholder={
+                        "SELECT region, sum(amount) AS total\nFROM sales\nGROUP BY region\nORDER BY total DESC"
+                      }
+                      style={{ fontFamily: "var(--font-mono)" }}
+                      rows={8}
+                      spellCheck={false}
+                      onChange={(e) => set("template", e.target.value)}
+                    />
+                  </Field>
+                  <small className="muted">
+                    Tables:{" "}
+                    {[...ancestors(fl().flow, n.id)]
+                      .filter((id) => id !== "start")
+                      .map((id) => (
+                        <code key={id} className="inline-code">
+                          {tableName(id)}
+                        </code>
+                      ))
+                      .reduce((a, x) => (a.length ? [...a, ", ", x] : [x]), []) ||
+                      "none yet: connect steps before it"}
+                    . Each step before it whose result is a table (CSV, a JSON array, a Markdown table).
+                  </small>
+                </>
+              )}
+              {op.template && !op.data && (
                 <>
                   <Field label={op.ai ? "Instruction for the AI" : "Template"}>
                     <textarea
@@ -1329,18 +1358,20 @@ function StepInspector({ n }) {
                   />
                 </>
               )}
-              <details>
-                <summary className="muted">Input (default: the output of the step before)</summary>
-                <Field label="Use instead">
-                  <input
-                    value={n.source || ""}
-                    placeholder="{{steps.…}}"
-                    {...track}
-                    onChange={(e) => set("source", e.target.value)}
-                  />
-                </Field>
-              </details>
-              {!op.ai && <Preview node={n} />}
+              {!op.data && (
+                <details>
+                  <summary className="muted">Input (default: the output of the step before)</summary>
+                  <Field label="Use instead">
+                    <input
+                      value={n.source || ""}
+                      placeholder="{{steps.…}}"
+                      {...track}
+                      onChange={(e) => set("source", e.target.value)}
+                    />
+                  </Field>
+                </details>
+              )}
+              {!op.ai && !op.data && <Preview node={n} />}
             </>
           )}
           {n.type === "output" && (
@@ -1996,6 +2027,15 @@ function FlowInterface() {
 
 // A Loop connected to the Inputs step gets all the inputs as one JSON object:
 // take the list from the input that holds one (several lines, picks, files).
+
+// tableName: the table a step is in a Query with SQL step (chat.TableBase)
+function tableName(id) {
+  const b = id
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  return !b || /^[0-9]/.test(b) || b.startsWith("sw_") || b.startsWith("sqlite") ? "t_" + b : b;
+}
 export function loopFromInputs(a, n) {
   if (a?.type !== "start" || n?.type !== "loop" || (n.field || "").trim() || (n.source || "").trim())
     return "";
