@@ -33,7 +33,7 @@ func historySearchInfo() extension.BuiltinInfo {
 		Title:    "Search run history",
 		Group:    "flows",
 		ReadOnly: true,
-		Description: "Search SpecWright's run history of this project: earlier workflow steps, flow runs and playground prompts, by the words in their titles, inputs, steps, tool output and reviews. " +
+		Description: "Search FlowWright's run history of this project: earlier workflow steps, flow runs and playground prompts, by the words in their titles, inputs, steps, tool output and reviews. " +
 			"Use it to see what was done before (how a similar problem was fixed, what a flow produced last time, what a review asked for) before repeating work. " +
 			"Give query for a list of matching runs (newest relevant first, with the matching text); give run_id to read one run's recorded text (inputs, steps, outputs). Secrets are never in it.",
 		InputSchema: map[string]any{

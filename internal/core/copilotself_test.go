@@ -12,9 +12,9 @@ import (
 	"codegen/internal/extension"
 )
 
-// SpecWright's own Copilot extension: written into the user's Copilot
-// folder, kept out of SpecWright's own lists, and, run as Copilot would
-// (the SDK stubbed), it registers SpecWright's tools and calls the app.
+// FlowWright's own Copilot extension: written into the user's Copilot
+// folder, kept out of FlowWright's own lists, and, run as Copilot would
+// (the SDK stubbed), it registers FlowWright's tools and calls the app.
 func TestCopilotSelfExtension(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("COPILOT_HOME", home)
@@ -32,7 +32,7 @@ func TestCopilotSelfExtension(t *testing.T) {
 	}
 	for _, x := range extension.ListCopilotExts("") {
 		if x.Name == extension.SelfCopilotExt {
-			t.Fatal("SpecWright's own extension is listed with the user's")
+			t.Fatal("FlowWright's own extension is listed with the user's")
 		}
 	}
 	if _, err := exec.LookPath("node"); err != nil {
@@ -52,9 +52,9 @@ func TestCopilotSelfExtension(t *testing.T) {
 		}
 		return out.String()
 	}
-	// outside SpecWright: no tools
+	// outside FlowWright: no tools
 	if out := node([]string{"CODEGEN_BRIDGE_URL=", "CODEGEN_BRIDGE_TOKEN="}, "list", entry); strings.Contains(out, "specwright_") {
-		t.Fatalf("tools outside a SpecWright run: %s", out)
+		t.Fatalf("tools outside a FlowWright run: %s", out)
 	}
 	h, _ := flowHub(t)
 	// an agent saving a tool is asked first (agentactions.go): yes here

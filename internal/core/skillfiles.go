@@ -113,7 +113,7 @@ func (h *Hub) SaveSkillFile(r SkillFileSave) ([]workflow.Library, error) {
 	return h.Libraries()
 }
 
-// DeleteSkillFile moves a file of a project skill to SpecWright's trash.
+// DeleteSkillFile moves a file of a project skill to FlowWright's trash.
 func (h *Hub) DeleteSkillFile(skill, file string) ([]workflow.Library, error) {
 	root, err := h.need()
 	if err != nil {

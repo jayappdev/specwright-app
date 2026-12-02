@@ -1145,7 +1145,7 @@ export const GUIDE = [
     how: [
       "Add a Tool step and choose duckdb_data_query (an admin publishes it to every project from library/tools; Admin › Import a tool file to publish).",
       'sql is the query. Name the inputs: sources ({"orders": "data/orders.csv"}; globs, s3:// paths, and folders ending in / — every data file under it, sub-folders too, as one table with a filename column, year=2026/ folders as columns), connections ([{"name": "pg", "type": "postgres", "dsn": "…"}], read-only unless "read_only": false), and input: {{input_file}} makes the previous step\'s output the table input.',
-      'Passwords never go in the flow: give each connection its own as ${DB_<NAME>} ("password": "${DB_SALES}"): SpecWright asks for it once and keeps it as a secret (Run flows lists them, to save in the keychain for scheduled runs). PGPASSWORD and MYSQL_PWD are read by the drivers when a connection gives none. S3 uses AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY when set, otherwise your AWS profile or SSO; AWS_REGION, and AWS_ENDPOINT_URL for S3-compatible storage (MinIO, R2, Ceph).',
+      'Passwords never go in the flow: give each connection its own as ${DB_<NAME>} ("password": "${DB_SALES}"): FlowWright asks for it once and keeps it as a secret (Run flows lists them, to save in the keychain for scheduled runs). PGPASSWORD and MYSQL_PWD are read by the drivers when a connection gives none. S3 uses AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY when set, otherwise your AWS profile or SSO; AWS_REGION, and AWS_ENDPOINT_URL for S3-compatible storage (MinIO, R2, Ceph).',
       "format: json (default; numbers stay numbers), csv or markdown. save_to also writes the whole result to .csv, .json, .jsonl or .parquet, locally or on s3://; save_mode append adds the rows to what the file already holds, so a scheduled flow builds up a history; max_rows (default 1000) caps what the next step gets.",
       "Extensions (S3, Postgres, Excel, Oracle…) install the first time they are needed. Where the network blocks them, set DUCKDB_EXTENSION_REPOSITORY (a mirror) or DUCKDB_HTTP_PROXY.",
     ],
@@ -1779,7 +1779,7 @@ export const GUIDE = [
     name: "Formatted table",
     icon: { type: "tool", tool: "builtin:table" },
     summary:
-      "Turns rows (a query's or a tool's JSON) into a formatted HTML table: chosen columns with labels, numbers, currency, percent, dates, bytes and durations formatted, sorted, with a totals row, cells coloured by thresholds or rules, data bars and sparklines. A tool step with builtin:table; saved under out/tables and shown in SpecWright (opened in a browser, its headers sort).",
+      "Turns rows (a query's or a tool's JSON) into a formatted HTML table: chosen columns with labels, numbers, currency, percent, dates, bytes and durations formatted, sorted, with a totals row, cells coloured by thresholds or rules, data bars and sparklines. A tool step with builtin:table; saved under out/tables and shown in FlowWright (opened in a browser, its headers sort).",
     when: [
       "A report needs the rows themselves, readable: money as money, shares as %, the worst ones red.",
       "Show a ranking with data bars (revenue by customer) or a trend per row (a sparkline of the last 30 days).",
@@ -1861,7 +1861,7 @@ export const GUIDE = [
     name: "JSON report",
     icon: { type: "tool", tool: "builtin:json_report" },
     summary:
-      "Turns any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports). It reads the data's shape: records with a few fields become a table (nested objects as columns like customer.name, lists of values as tags, lists of records as a count that opens a small table), records with many fields become cards, plain values a numbered list, and a single object (a config, an API response) a document: its fields, then each nested object as a section and each list of records as a table. In SpecWright the page takes the app's own colours, light or dark.",
+      "Turns any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports). It reads the data's shape: records with a few fields become a table (nested objects as columns like customer.name, lists of values as tags, lists of records as a count that opens a small table), records with many fields become cards, plain values a numbered list, and a single object (a config, an API response) a document: its fields, then each nested object as a section and each list of records as a table. In FlowWright the page takes the app's own colours, light or dark.",
     when: [
       "An API, a query or an AI step gave JSON and you want it readable without describing every column.",
       "The JSON is nested (orders with a customer and lines) or wide (records with many fields).",
@@ -1949,7 +1949,7 @@ export const GUIDE = [
     name: "Dashboard",
     icon: { type: "tool", tool: "builtin:dashboard" },
     summary:
-      "Puts several results on one HTML page: charts, formatted tables, JSON rows (shown as a table), Markdown and text, in a grid under a title, an intro and when it was made. A tool step with builtin:dashboard; saved under out/dashboards and shown in SpecWright.",
+      "Puts several results on one HTML page: charts, formatted tables, JSON rows (shown as a table), Markdown and text, in a grid under a title, an intro and when it was made. A tool step with builtin:dashboard; saved under out/dashboards and shown in FlowWright.",
     when: [
       "A weekly or daily report: KPI tiles, a trend, a table and a few notes on one page.",
       "Bring the results of a flow's branches together for a person to read.",

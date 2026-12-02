@@ -1,6 +1,6 @@
 package main
 
-// `SpecWright runner --workspace DIR --flow ID [--agent NAME] [--model M]`:
+// `FlowWright runner --workspace DIR --flow ID [--agent NAME] [--model M]`:
 // a window of its own for one flow (core/runner.go). The main window opens
 // these with "Open in its own window".
 
@@ -49,7 +49,7 @@ func runnerMain(args []string) error {
 		return err
 	}
 	return wails.Run(&options.App{
-		Title:            f.Name + " · SpecWright",
+		Title:            f.Name + " · FlowWright",
 		Width:            1040,
 		Height:           820,
 		MinWidth:         720,

@@ -1,6 +1,6 @@
 package extension
 
-// SpecWright's tools without MCP. Where an agent's CLI does not load the
+// FlowWright's tools without MCP. Where an agent's CLI does not load the
 // agentbridge MCP server (a company policy for MCP servers, say), the agent
 // runs them with its own shell instead:
 //
@@ -27,23 +27,23 @@ import (
 // ToolEnv names this program for agents: "$CODEGEN_TOOL" tool …
 const ToolEnv = "CODEGEN_TOOL"
 
-// RunToolCLI implements `SpecWright tool …` and returns the exit code.
+// RunToolCLI implements `FlowWright tool …` and returns the exit code.
 func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	url, tok := os.Getenv("CODEGEN_BRIDGE_URL"), os.Getenv("CODEGEN_BRIDGE_TOKEN")
 	if url == "" || tok == "" {
-		fmt.Fprintln(stderr, "SpecWright tool: run it from an agent that SpecWright started (CODEGEN_BRIDGE_URL is not set)")
+		fmt.Fprintln(stderr, "FlowWright tool: run it from an agent that FlowWright started (CODEGEN_BRIDGE_URL is not set)")
 		return 2
 	}
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		fmt.Fprintln(stdout, `Usage:
-  "$CODEGEN_TOOL" tool list                       SpecWright's tools and the project's tools
+  "$CODEGEN_TOOL" tool list                       FlowWright's tools and the project's tools
   "$CODEGEN_TOOL" tool <name> '<arguments JSON>'  run one (arguments: a JSON object; - reads it from stdin)`)
 		return 0
 	}
 	c := &bridgeClient{url: url, tok: tok, hc: &http.Client{Timeout: 15 * time.Minute}, agent: firstNonBlank(os.Getenv("CODEGEN_AGENT_ID"), agentID())}
 	bs, err := c.builtins()
 	if err != nil {
-		fmt.Fprintln(stderr, "SpecWright tool: the app does not answer:", err)
+		fmt.Fprintln(stderr, "FlowWright tool: the app does not answer:", err)
 		return 2
 	}
 	if args[0] == "list" {
@@ -113,7 +113,7 @@ func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	res, err := c.call(name, a) // a project tool (or SpecWright's, by extension_managed's rules)
+	res, err := c.call(name, a) // a project tool (or FlowWright's, by extension_managed's rules)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

@@ -276,7 +276,7 @@ export function Appearance() {
                 </label>
               </div>
               <div className="font-preview">
-                <span>SpecWright turns specs into working code — 0123456789</span>
+                <span>FlowWright designs and runs AI flows — 0123456789</span>
                 <code>
                   func (o Order) Total() float64 {"{"} return o.Price {"}"}
                 </code>

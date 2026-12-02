@@ -1,4 +1,4 @@
-// Package builtin is SpecWright's set of built-in agent tools: fast,
+// Package builtin is FlowWright's set of built-in agent tools: fast,
 // workspace-confined file, search, edit, command and web operations,
 // modelled on the editor tools agents expect (read a file, edit a file,
 // search text, list a directory, …). They are compiled into the app, so no
@@ -108,7 +108,7 @@ func (b *Box) Call(ctx context.Context, name string, raw map[string]any) (string
 		return "", fmt.Errorf("unknown built-in tool %q", name)
 	}
 	if b.Root() == "" {
-		return "", errors.New("no workspace is open in SpecWright")
+		return "", errors.New("no workspace is open in FlowWright")
 	}
 	if raw == nil {
 		raw = map[string]any{}

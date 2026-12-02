@@ -1,10 +1,10 @@
 package extension
 
-// SpecWright's tools as a GitHub Copilot extension (copilotself.mjs), in
+// FlowWright's tools as a GitHub Copilot extension (copilotself.mjs), in
 // the user's Copilot folder (~/.copilot/extensions/specwright). Where
-// Copilot loads extensions but not SpecWright's MCP server, its agents
+// Copilot loads extensions but not FlowWright's MCP server, its agents
 // still get save_flow and the rest (as specwright_save_flow, …). Outside
-// a SpecWright run the extension registers nothing. SpecWright lists the
+// a FlowWright run the extension registers nothing. FlowWright lists the
 // user's extensions without it.
 
 import (
@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 )
 
-// SelfCopilotExt is the folder name of SpecWright's own Copilot extension.
+// SelfCopilotExt is the folder name of FlowWright's own Copilot extension.
 const SelfCopilotExt = "specwright"
 
 //go:embed copilotself.mjs
@@ -24,11 +24,11 @@ var copilotSelfPkg = []byte(`{
   "name": "specwright-tools",
   "private": true,
   "type": "module",
-  "description": "SpecWright's tools for GitHub Copilot (written by SpecWright; changes are overwritten)"
+  "description": "FlowWright's tools for GitHub Copilot (written by FlowWright; changes are overwritten)"
 }
 `)
 
-// EnsureCopilotSelfExt writes (or brings up to date) SpecWright's Copilot
+// EnsureCopilotSelfExt writes (or brings up to date) FlowWright's Copilot
 // extension in the user's Copilot folder; it changes nothing when it is
 // already current.
 func EnsureCopilotSelfExt() (string, error) {

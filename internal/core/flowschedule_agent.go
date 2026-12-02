@@ -26,7 +26,7 @@ func scheduleFlowInfo() extension.BuiltinInfo {
 		Name:  ScheduleFlowTool,
 		Title: "Schedule a flow",
 		Group: "flows",
-		Description: "List, set or remove the triggers of a SpecWright flow (the Flow Designer sets them up on its Inputs step): ways it runs by itself. " +
+		Description: "List, set or remove the triggers of a FlowWright flow (the Flow Designer sets them up on its Inputs step): ways it runs by itself. " +
 			"kind schedule (the default): once at a time, every N minutes/hours/days, daily or weekly at a time of day; it can end on a date (until) or after a number of runs (count). " +
 			"kind flow: after a run of another flow ends (after.flow, after.on: done | failed | stopped; default done), to chain flows (loops and chains over 5 flows are refused). " +
 			"kind files: when project files matching after patterns change (files.paths like src/**/*.java, files.ignore, files.ops: created | modified | deleted, files.wait: seconds of quiet, default 5). " +

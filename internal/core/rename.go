@@ -99,7 +99,7 @@ func renameFlowRefs(g *flow.Flow, from, to string) bool {
 	return changed
 }
 
-// RenameTool gives a tool written in SpecWright (a project script tool) a
+// RenameTool gives a tool written in FlowWright (a project script tool) a
 // new name: its script follows, and the flows that call it, its tags and
 // its approval go with it.
 func (h *Hub) RenameTool(old, name string) (extension.Extension, error) {

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// a run another SpecWright window is running is not marked interrupted;
+// a run another FlowWright window is running is not marked interrupted;
 // one whose window is gone is
 func TestMarkInterruptedSkipsLiveOwners(t *testing.T) {
 	s, err := Open(t.TempDir())

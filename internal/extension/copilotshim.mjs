@@ -1,4 +1,4 @@
-// SpecWright: run a GitHub Copilot CLI extension's tools without Copilot.
+// FlowWright: run a GitHub Copilot CLI extension's tools without Copilot.
 //
 //   node copilot-shim.mjs list <extension.mjs>
 //   node copilot-shim.mjs call <extension.mjs> <tool> '<arguments JSON>'

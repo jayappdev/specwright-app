@@ -338,8 +338,8 @@ function ToolCall({ c, n, runId }) {
 }
 
 const TOOL_GROUPS = [
-  ["flows", "SpecWright: flows and history"],
-  ["tools", "SpecWright: tools"],
+  ["flows", "FlowWright: flows and history"],
+  ["tools", "FlowWright: tools"],
   ["read", "Read"],
   ["search", "Search"],
   ["edit", "Edit"],
@@ -354,7 +354,7 @@ async function loadAgentTools() {
   update();
 }
 
-// AgentToolsList: what the agent gets in a Playground run: SpecWright's own
+// AgentToolsList: what the agent gets in a Playground run: FlowWright's own
 // tools (save_flow, run_flow, …), the built-ins and, with "Also offer
 // project and admin tools", the project's tools through extension_managed.
 // Names as the agent's CLI shows them, so a prompt can name them.
@@ -378,8 +378,8 @@ function AgentToolsList({ withProject }) {
       {open && (
         <div className="pg-agenttools-body">
           <p className="muted">
-            On SpecWright&apos;s agentbridge MCP server, named as {cop ? "GitHub Copilot" : "the agent"} sees
-            them. SpecWright&apos;s own tools can also be called through extension_managed by their name.
+            On FlowWright&apos;s agentbridge MCP server, named as {cop ? "GitHub Copilot" : "the agent"} sees
+            them. FlowWright&apos;s own tools can also be called through extension_managed by their name.
           </p>
           {!S.agentTools && <span className="spinner" />}
           {TOOL_GROUPS.map(([g, label]) => {

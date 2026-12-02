@@ -7,7 +7,7 @@ package flow
 //	{{project_secret.NAME}}  a secret kept encrypted for this project
 //	                         (Settings › Secrets)
 //	{{keychain.NAME}}        a secret in the system keychain (SpecWright's
-//	                         entries: service "SpecWright", account NAME)
+//	                         entries: service "FlowWright", account NAME)
 //
 // The secrets are looked up when the run starts (a missing one stops it
 // before any step runs) and hidden from every output, event and saved file.

@@ -100,7 +100,7 @@ func (w FileWatch) Quiet() time.Duration {
 }
 
 // Matches says whether a change counts: rel is its path relative to the
-// project ("" for a file outside it), abs its absolute path. SpecWright's
+// project ("" for a file outside it), abs its absolute path. FlowWright's
 // own folder (.codegen: flows, run results) never counts, so a flow's
 // results do not start it again.
 func (w FileWatch) Matches(rel, abs, op string) bool {

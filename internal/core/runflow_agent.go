@@ -32,7 +32,7 @@ func runFlowInfo() extension.BuiltinInfo {
 		Name:  RunFlowTool,
 		Title: "Run a flow",
 		Group: "flows",
-		Description: "Run one of this project's SpecWright flows and get its outputs: give flow_id and its inputs (by input name; secret inputs come from the Keychain or are asked for). " +
+		Description: "Run one of this project's FlowWright flows and get its outputs: give flow_id and its inputs (by input name; secret inputs come from the Keychain or are asked for). " +
 			"It waits for the run (up to timeout_seconds) and answers with the status, each output (cut to a readable size) and the results folder. " +
 			"Give run_id instead to read a run's result again. Use it to reuse a flow someone built instead of redoing its work. " +
 			"The run has no review pauses unless review is \"ai\". It counts like any run: its AI steps use the model, and its commands and outgoing calls need their approvals.",

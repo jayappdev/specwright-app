@@ -39,7 +39,7 @@ func TestParamTakesScalars(t *testing.T) {
 	if !p[1].Required || p[0].Required || !p[5].Required || p[5].Desc != "a file" || p[5].Type != "string" {
 		t.Fatalf("%+v", p)
 	}
-	// a parameter written by SpecWright reads back the same
+	// a parameter written by FlowWright reads back the same
 	b, _ := json.Marshal(p[3])
 	var back Param
 	if err := json.Unmarshal(b, &back); err != nil || back.Default != p[3].Default || back.Name != "filter" {

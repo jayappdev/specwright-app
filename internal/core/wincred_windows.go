@@ -86,7 +86,7 @@ func wincredWrite(ref flow.KeychainRef, value string) error {
 	if err != nil {
 		return err
 	}
-	c, err := syscall.UTF16PtrFromString("Saved by SpecWright")
+	c, err := syscall.UTF16PtrFromString("Saved by FlowWright")
 	if err != nil {
 		return err
 	}

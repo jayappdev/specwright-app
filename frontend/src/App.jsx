@@ -340,8 +340,8 @@ export function App() {
         <nav className="activity" aria-label="Views">
           <button
             className="brand-mark"
-            title="SpecWright · Home"
-            aria-label="SpecWright home"
+            title="FlowWright · Home"
+            aria-label="FlowWright home"
             onClick={() => {
               S.view = "home";
               update();
@@ -465,7 +465,7 @@ export function App() {
         <footer className="statusbar">
           <span className="status-item status-brand">
             <Logo size={18} />
-            <b>SpecWright</b>
+            <b>FlowWright</b>
           </span>
           <span className="status-item">
             <Pill s={runState} />

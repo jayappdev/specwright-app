@@ -21,7 +21,7 @@ package core
 // A) or a chain longer than maxTriggerChain is refused. A "files" trigger
 // collects the project's file changes that match it (noteFileChanges) and
 // starts one run once they have been quiet for a few seconds; changes
-// while the flow itself is running, and SpecWright's own .codegen folder,
+// while the flow itself is running, and FlowWright's own .codegen folder,
 // do not count, so a flow does not start itself again. A pattern for a
 // folder outside the project (/Users/me/Downloads/in/**) gets a watcher of
 // its own while a trigger needs it (syncExternalWatches); a folder that is

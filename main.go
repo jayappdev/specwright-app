@@ -1,10 +1,10 @@
-// Command SpecWright is the desktop app: a Wails shell around core.Hub.
+// Command FlowWright is the desktop app: a Wails shell around core.Hub.
 //
-//	SpecWright             start the desktop app
-//	SpecWright agentbridge run the agentbridge MCP server on stdio (started by the agent CLIs)
-//	SpecWright aishim <cli> run claude/copilot for a tool and record the AI it uses
-//	SpecWright devserver   serve the real backend to the browser preview (development)
-//	SpecWright copilot-hook permission   Copilot CLI permission hook (asks in the app)
+//	FlowWright             start the desktop app
+//	FlowWright agentbridge run the agentbridge MCP server on stdio (started by the agent CLIs)
+//	FlowWright aishim <cli> run claude/copilot for a tool and record the AI it uses
+//	FlowWright devserver   serve the real backend to the browser preview (development)
+//	FlowWright copilot-hook permission   Copilot CLI permission hook (asks in the app)
 package main
 
 import (
@@ -41,7 +41,7 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) > 1 && os.Args[1] == "tool" { // SpecWright's tools without MCP (agents' shell)
+	if len(os.Args) > 1 && os.Args[1] == "tool" { // FlowWright's tools without MCP (agents' shell)
 		os.Exit(extension.RunToolCLI(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "agentbridge" {
@@ -64,7 +64,7 @@ func main() {
 		os.Exit(1)
 	}
 	err = wails.Run(&options.App{
-		Title:            "SpecWright",
+		Title:            "FlowWright",
 		Width:            1360,
 		Height:           880,
 		MinWidth:         900,
@@ -76,7 +76,7 @@ func main() {
 		Bind:             []interface{}{app},
 		Mac: &mac.Options{
 			TitleBar: mac.TitleBarDefault(),
-			About:    &mac.AboutInfo{Title: "SpecWright", Message: "Turns specs into working code with Claude or GitHub Copilot."},
+			About:    &mac.AboutInfo{Title: "FlowWright", Message: "Design, run and chat with AI flows, with Claude or GitHub Copilot. Formerly SpecWright."},
 		},
 	})
 	if err != nil {

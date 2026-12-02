@@ -93,7 +93,7 @@ func (h *Hub) agentOutwardAllowed(ctx context.Context, name string, args map[str
 		return nil
 	}
 	agent := h.askingAgent(ctx)
-	input := map[string]any{"description": "SpecWright's " + name + " would " + desc}
+	input := map[string]any{"description": "FlowWright's " + name + " would " + desc}
 	for k, v := range args {
 		if k != "json" && k != "body" && k != "message" {
 			input[k] = v

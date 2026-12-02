@@ -26,7 +26,7 @@ import (
 	"codegen/internal/flow"
 )
 
-const triggerKeyAccount = "SpecWright trigger secrets key"
+const triggerKeyAccount = "FlowWright trigger secrets key"
 
 // secretKeyAAD binds the sealed key to its purpose.
 const secretKeyAAD = "specwright-secrets-key"

@@ -1197,7 +1197,7 @@ func ChartFromSVG(svg string) (ChartSpec, error) {
 	var s ChartSpec
 	m := chartMetaRE.FindStringSubmatch(svg)
 	if m == nil {
-		return s, errors.New("this is not a SpecWright chart (no chart data in it)")
+		return s, errors.New("this is not a FlowWright chart (no chart data in it)")
 	}
 	if err := json.Unmarshal([]byte(html.UnescapeString(m[1])), &s); err != nil {
 		return s, fmt.Errorf("the chart's data cannot be read: %v", err)

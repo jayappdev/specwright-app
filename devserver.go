@@ -2,7 +2,7 @@ package main
 
 // Dev server: the real backend for the browser preview.
 //
-//	SpecWright devserver [-addr 127.0.0.1:5174] [-workspace DIR] [-store DIR]
+//	FlowWright devserver [-addr 127.0.0.1:5174] [-workspace DIR] [-store DIR]
 //
 // It runs core.Hub without the desktop window and serves the App methods the
 // UI calls, so `npm run dev` (http://localhost:5173) can work against the real
@@ -123,7 +123,7 @@ func devServer(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "SpecWright dev server on http://%s\nOpen the preview with the real backend:\n  %s/#devbackend=http://%s&token=%s\n", ln.Addr(), previewOrigin, ln.Addr(), token)
+	fmt.Fprintf(os.Stderr, "FlowWright dev server on http://%s\nOpen the preview with the real backend:\n  %s/#devbackend=http://%s&token=%s\n", ln.Addr(), previewOrigin, ln.Addr(), token)
 	return http.Serve(ln, mux)
 }
 

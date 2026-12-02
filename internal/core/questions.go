@@ -61,7 +61,7 @@ func (h *Hub) askQuestions(ctx context.Context, r builtin.AskRequest) (builtin.A
 	title := firstNonEmpty(q.Title, fmt.Sprintf("%d question%s for you", len(q.Questions), map[bool]string{true: "", false: "s"}[len(q.Questions) == 1]))
 	h.Bus.Publish(bus.Event{Type: "question.request", RunID: q.RunID, Step: q.Step, Summary: title,
 		Data: map[string]any{"id": q.ID, "title": q.Title, "intro": q.Intro, "questions": q.Questions, "deadline": q.Deadline.UTC().Format(time.RFC3339)}})
-	_ = h.desktopNotify("SpecWright has questions for you", title, "")
+	_ = h.desktopNotify("FlowWright has questions for you", title, "")
 	resolved := func(by string) {
 		h.Bus.Publish(bus.Event{Type: "question.resolved", RunID: q.RunID, Step: q.Step, Summary: "Questions answered (" + by + ")", Data: map[string]any{"id": q.ID, "by": by}})
 	}
