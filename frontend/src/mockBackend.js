@@ -6867,10 +6867,15 @@ export function createMockBackend(methods) {
         at: now(),
         text: "Answered with a saved query, without the AI.\n\n| region | total |\n| --- | --- |\n| EU | 182400 |\n| US | 161000 |\n| APAC | 98200 |\n",
         steps: [{ tool: "data.query", title: "Run the saved query", durationMs: 12 }],
-        usage: { dataRuns: 1, durationMs: 12 },
+        usage: { dataRuns: 1, recipes: 1, durationMs: 12 },
       });
       sess.messages += 2;
       sess.updated = now();
+      sess.usage = {
+        ...(sess.usage || {}),
+        dataRuns: (sess.usage?.dataRuns || 0) + 1,
+        recipes: (sess.usage?.recipes || 0) + 1,
+      };
       persist();
       emit({ type: "chat.message", flow, session: id, summary: "Answered" });
       return clone(msgs[msgs.length - 1]);

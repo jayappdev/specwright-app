@@ -134,6 +134,7 @@ type Usage struct {
 	CostUSD         float64 `json:"costUsd,omitempty"`
 	ToolRuns        int     `json:"toolRuns,omitempty"`   // the Chatflow's tools (its branches) run
 	DataRuns        int     `json:"dataRuns,omitempty"`   // data.query / data.search runs
+	Recipes         int     `json:"recipes,omitempty"`    // answers from a saved query, without the AI
 	ToolErrors      int     `json:"toolErrors,omitempty"` // of those, the ones that did not run
 	AgentTools      int     `json:"agentTools,omitempty"` // tools the AI used on its own side
 	DurationMS      int64   `json:"durationMs,omitempty"`
@@ -150,6 +151,7 @@ func (u *Usage) Add(o Usage) {
 	u.CostUSD += o.CostUSD
 	u.ToolRuns += o.ToolRuns
 	u.DataRuns += o.DataRuns
+	u.Recipes += o.Recipes
 	u.ToolErrors += o.ToolErrors
 	u.AgentTools += o.AgentTools
 	u.DurationMS += o.DurationMS

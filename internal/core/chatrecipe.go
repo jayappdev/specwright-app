@@ -33,7 +33,8 @@ type RecipeMatch struct {
 // replayable: a recipe the app can run again by itself (a data.query
 // with its SQL), not one the compaction described in words
 func replayable(r memory.Memory) bool {
-	return r.Kind == memory.Recipe && r.Area == "data.query" && strings.TrimSpace(r.Detail) != "" && r.Status != memory.Forgotten
+	return r.Kind == memory.Recipe && r.Area == "data.query" && strings.TrimSpace(r.Detail) != "" &&
+		r.Status != memory.Forgotten && r.Status != memory.Stale
 }
 
 // matchRecipe: the saved query whose question has most of this question's
@@ -128,9 +129,12 @@ func (h *Hub) RunChatRecipe(flowID, id, recipeID string) (chat.Message, error) {
 	m := chat.Message{Role: "assistant", Steps: []chat.StepRun{run}, Usage: &chat.Usage{DataRuns: 1, DurationMS: run.DurationMS}}
 	if run.Error != "" {
 		m.Usage.ToolErrors = 1
+		stale := memory.Stale
+		_ = db.Set(r.ID, &stale, nil, nil) // not offered again until it runs or the person keeps it
 		m.Text = "The saved query did not run on this session's data: " + h.Store.Redactor().String(run.Error) +
-			"\n\nAsk the question in your own words and the AI will work it out again."
+			"\n\nIt is marked “needs a check” in Memory and is not offered again. Ask the question in your own words and the AI will work it out again."
 	} else {
+		m.Usage.Recipes = 1
 		m.Text = "Answered with a saved query, without the AI.\n\n" + csvMarkdown(out, replayRows)
 		_, _ = db.Remember(memory.Memory{Flow: f.ID, Family: r.Family, Session: s.ID, Kind: memory.Recipe, Area: r.Area,
 			ArgsSig: memory.ArgsSig(s.Inputs), Topic: r.Topic, Text: r.Text, Detail: r.Detail}) // used again

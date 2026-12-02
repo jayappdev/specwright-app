@@ -74,7 +74,7 @@ func TestChatRecipeReplayAndOpenQuestions(t *testing.T) {
 		t.Fatalf("%+v", ms)
 	}
 	if !strings.Contains(a.Text, "without the AI") || !strings.Contains(a.Text, "| region | total |") || !strings.Contains(a.Text, "| APAC | 200 |") ||
-		len(a.Steps) != 1 || a.Steps[0].Data == "" || a.Usage == nil || a.Usage.DataRuns != 1 || a.Usage.Prompts != 0 {
+		len(a.Steps) != 1 || a.Steps[0].Data == "" || a.Usage == nil || a.Usage.DataRuns != 1 || a.Usage.Recipes != 1 || a.Usage.Prompts != 0 {
 		t.Fatalf("%q %+v", a.Text, a)
 	}
 	ag.mu.Lock()
@@ -95,8 +95,30 @@ func TestChatRecipeReplayAndOpenQuestions(t *testing.T) {
 	// a saved query that no longer runs says so, and asks for the question instead
 	bad, _ := db.Remember(memory.Memory{Flow: "sales-qa", Family: "sales-qa", Kind: memory.Recipe, Area: "data.query", Text: "Old report", Detail: "SELECT nope FROM gone"})
 	b, err := h.RunChatRecipe("sales-qa", s2.ID, bad)
-	if err != nil || !strings.Contains(b.Text, "did not run") || b.Usage.ToolErrors != 1 {
+	if err != nil || !strings.Contains(b.Text, "did not run") || !strings.Contains(b.Text, "needs a check") || b.Usage.ToolErrors != 1 || b.Usage.Recipes != 0 {
 		t.Fatalf("%+v %v", b, err)
+	}
+	// it needs a check: not offered or run again, not suggested to the AI
+	if r, _ := db.Get(bad); r.Status != memory.Stale {
+		t.Fatalf("status %q", r.Status)
+	}
+	if m, _ := h.ChatRecipeMatch("sales-qa", "old report"); m != nil {
+		t.Fatalf("a stale query was offered: %+v", m)
+	}
+	if _, err := h.RunChatRecipe("sales-qa", s2.ID, bad); err == nil {
+		t.Fatal("a stale query was run")
+	}
+	if hint := recipeHint(db, "sales-qa", "old report"); hint != "" {
+		t.Fatalf("a stale query was suggested: %q", hint)
+	}
+	// the AI's query works again: it is kept again
+	_, _ = db.Remember(memory.Memory{Flow: "sales-qa", Family: "sales-qa", Kind: memory.Recipe, Area: "data.query", Text: "Old report", Detail: "SELECT nope FROM gone"})
+	if r, _ := db.Get(bad); r.Status != memory.Kept {
+		t.Fatalf("status %q", r.Status)
+	}
+	// the session counts what was answered from saved queries
+	if s, _ := h.ChatSession("sales-qa", s2.ID); s.Usage.Recipes != 1 || s.Usage.DataRuns != 2 || s.Usage.Prompts != 0 {
+		t.Fatalf("%+v", s.Usage)
 	}
 
 	// open questions: the newest first, no repeats

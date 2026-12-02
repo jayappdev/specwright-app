@@ -291,6 +291,15 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
       <div className="mem-meta">
         <small className="muted">
           {m.status === "guessed" && "guessed · "}
+          {m.status === "stale" && (
+            <span
+              className="badge badge-warn"
+              title="The saved query did not run last time: it is not offered until it works again"
+            >
+              needs a check
+            </span>
+          )}
+          {m.status === "stale" && " · "}
           {m.uses > 1 && m.uses + "× · "}
           {ago(m.lastUsed)}
           {m.session && onOpenSession && (
@@ -313,11 +322,11 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
             </button>
           ) : (
             <>
-              {m.status === "guessed" && (
+              {(m.status === "guessed" || m.status === "stale") && (
                 <button
                   className="link"
                   onClick={() => change({ status: "kept" })}
-                  title="Not a guess: keep it"
+                  title={m.status === "stale" ? "It is fine: offer it again" : "Not a guess: keep it"}
                 >
                   Keep
                 </button>
@@ -472,7 +481,7 @@ export async function memoryNote(flowId) {
             .slice(0, 10)
             .map(
               (m) =>
-                `- ${m.text}${m.status === "guessed" ? " _(guessed)_" : ""}${m.pinned ? " _(pinned)_" : ""}`,
+                `- ${m.text}${m.status === "guessed" ? " _(guessed)_" : ""}${m.status === "stale" ? " _(needs a check)_" : ""}${m.pinned ? " _(pinned)_" : ""}`,
             )
             .join("\n"),
       );

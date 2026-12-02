@@ -39,6 +39,9 @@ const (
 	Kept      = "kept"
 	Guessed   = "guessed"
 	Forgotten = "forgotten"
+	// Stale: a saved query that no longer runs ("needs a check"): not offered
+	// or suggested until it runs again or the person keeps it
+	Stale = "stale"
 )
 
 // Memory is one thing remembered.
@@ -555,8 +558,8 @@ func (d *DB) Set(id string, status *string, pinned *bool, text *string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if status != nil {
-		if *status != Kept && *status != Guessed && *status != Forgotten {
-			return fmt.Errorf("status is kept, guessed or forgotten")
+		if *status != Kept && *status != Guessed && *status != Forgotten && *status != Stale {
+			return fmt.Errorf("status is kept, guessed, stale or forgotten")
 		}
 		if _, err := d.db.Exec(`UPDATE memories SET status = ? WHERE id = ?`, *status, id); err != nil {
 			return err
