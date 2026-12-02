@@ -3,6 +3,8 @@
 // flows), and the questions asked most, offered as starters.
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
+import { toast } from "../store.js";
+import { ago } from "../time.js";
 
 // useMemoryHints: a Chatflow's recent arguments and frequent questions
 export function useMemoryHints(flowId, when = true) {
@@ -98,6 +100,7 @@ export function RememberChips({ flowId, items }) {
       .UpdateChatMemory(flowId, it.id, { status })
       .then(() => {
         decided.set(it.id, status);
+        memoryChanged();
         redraw((n) => n + 1);
       })
       .catch((e) => setErr(String(e?.message || e)));
@@ -131,4 +134,258 @@ export function RememberChips({ flowId, items }) {
       {err && <span className="err-text">{err}</span>}
     </div>
   );
+}
+
+// --- the Memory section of the Context panel (step 4) ------------------------------
+
+// the kinds shown, in this order (arguments show in the start form instead)
+export const MEMORY_KINDS = [
+  ["preference", "Preferences"],
+  ["recipe", "Recipes"],
+  ["action", "Often run"],
+  ["suggestion", "Follow-ups used"],
+  ["question", "Questions asked"],
+];
+
+// memoryChanged: memory was changed elsewhere (a chip, a command): the
+// Memory section reads it again
+const CHANGED = "codegen:chatmemory";
+export function memoryChanged() {
+  window.dispatchEvent(new Event(CHANGED));
+}
+
+// useChatMemory: a Chatflow's memories (or those a search finds) and its
+// session summaries, read again when `version` changes
+export function useChatMemory(flowId, query, version) {
+  const [st, setSt] = useState({ items: null, sums: [], err: "" });
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const on = () => setN((x) => x + 1);
+    window.addEventListener(CHANGED, on);
+    return () => window.removeEventListener(CHANGED, on);
+  }, []);
+  useEffect(() => {
+    if (!flowId || !backend.ChatMemory) return;
+    let live = true;
+    const t = setTimeout(
+      () =>
+        Promise.all([backend.ChatMemory(flowId, query), query ? [] : backend.ChatSummaries(flowId)])
+          .then(([items, sums]) => live && setSt({ items: items || [], sums: sums || [], err: "" }))
+          .catch((e) => live && setSt({ items: [], sums: [], err: String(e?.message || e) })),
+      query ? 250 : 0,
+    );
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [flowId, query, version, n]);
+  return { ...st, reload: () => setN((x) => x + 1) };
+}
+
+function MemoryItem({ m, flowId, onChange }) {
+  const [edit, setEdit] = useState(null);
+  const change = (c) =>
+    backend
+      .UpdateChatMemory(flowId, m.id, c)
+      .then(onChange)
+      .catch((e) => toast(String(e?.message || e), "error"));
+  if (edit !== null)
+    return (
+      <form
+        className="mem-item mem-edit"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (edit.trim() && edit.trim() !== m.text) change({ text: edit.trim() });
+          setEdit(null);
+        }}
+      >
+        <input
+          aria-label="What is remembered"
+          value={edit}
+          autoFocus
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setEdit(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setEdit(null)}
+        />
+        <button className="link" type="submit">
+          Save
+        </button>
+      </form>
+    );
+  const forgotten = m.status === "forgotten";
+  return (
+    <div className={"mem-item" + (forgotten ? " mem-forgotten" : "")}>
+      <div className="mem-text" title={m.detail || m.text}>
+        {m.pinned && <span className="badge">pinned</span>} {m.text}
+      </div>
+      <div className="mem-meta">
+        <small className="muted">
+          {m.status === "guessed" && "guessed · "}
+          {m.uses > 1 && m.uses + "× · "}
+          {ago(m.lastUsed)}
+        </small>
+        <span className="mem-acts">
+          {forgotten ? (
+            <button className="link" onClick={() => change({ status: "kept" })}>
+              Restore
+            </button>
+          ) : (
+            <>
+              {m.status === "guessed" && (
+                <button
+                  className="link"
+                  onClick={() => change({ status: "kept" })}
+                  title="Not a guess: keep it"
+                >
+                  Keep
+                </button>
+              )}
+              <button className="link" onClick={() => change({ pinned: !m.pinned })}>
+                {m.pinned ? "Unpin" : "Pin"}
+              </button>
+              <button className="link" onClick={() => setEdit(m.text)}>
+                Edit
+              </button>
+              <button
+                className="link"
+                onClick={() => change({ status: "forgotten" })}
+                title="Forgotten items are not sent or learned again"
+              >
+                Forget
+              </button>
+            </>
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// MemorySection: what this Chatflow remembers, grouped by kind, with a
+// search ("revenue", "kind:recipe year:2026"), earlier sessions' summaries
+// and the AI summaries setting
+export function MemorySection({ flowId, version, onOpenSession }) {
+  const [q, setQ] = useState("");
+  const [showForgotten, setShowForgotten] = useState(false);
+  const [settings, setSettings] = useState(null);
+  const { items, sums, err, reload } = useChatMemory(flowId, q.trim(), version);
+  useEffect(() => {
+    backend.ChatMemorySettings?.().then(setSettings, () => {});
+  }, []);
+  const live = (items || []).filter((m) => m.status !== "forgotten" && m.kind !== "args");
+  const gone = (items || []).filter((m) => m.status === "forgotten");
+  return (
+    <div className="mem-section">
+      <input
+        className="mem-search"
+        type="search"
+        placeholder="Search: words, or kind:recipe year:2026"
+        aria-label="Search the memory"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      {err && <small className="err-text">{err}</small>}
+      {items === null && <small className="muted">Loading…</small>}
+      {items && !live.length && !sums.length && (
+        <small className="muted">
+          {q ? "Nothing found." : "Nothing yet: it fills as you chat (preferences, recipes, what you run)."}
+        </small>
+      )}
+      {MEMORY_KINDS.map(([kind, title]) => {
+        const list = live.filter((m) => m.kind === kind);
+        return list.length ? (
+          <div key={kind} className="mem-group">
+            <div className="ctx-sub">{title}</div>
+            {list.map((m) => (
+              <MemoryItem key={m.id} m={m} flowId={flowId} onChange={reload} />
+            ))}
+          </div>
+        ) : null;
+      })}
+      {sums.length > 0 && (
+        <div className="mem-group">
+          <div className="ctx-sub">Earlier sessions</div>
+          {sums.slice(0, 5).map((s) => (
+            <button
+              key={s.session}
+              className="mem-sum"
+              onClick={() => onOpenSession?.(s.flow, s.session)}
+              title="Open that session"
+            >
+              <small className="muted">
+                {ago(s.updated)}
+                {s.argsSig ? " · " + s.argsSig.replaceAll(";", " · ").replaceAll("=", " ") : ""}
+              </small>
+              <span>{s.summary}</span>
+              {(s.openQuestions || []).length > 0 && (
+                <small className="muted">Left open: {s.openQuestions.join("; ")}</small>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {gone.length > 0 && (
+        <div className="mem-group">
+          <button className="link" onClick={() => setShowForgotten((x) => !x)}>
+            {showForgotten ? "Hide" : "Show"} forgotten ({gone.length})
+          </button>
+          {showForgotten &&
+            gone.map((m) => <MemoryItem key={m.id} m={m} flowId={flowId} onChange={reload} />)}
+        </div>
+      )}
+      {settings && (
+        <label className="mem-setting" title="One call with the agent's fastest model when a session ends">
+          <input
+            type="checkbox"
+            checked={settings.aiSummaries}
+            onChange={(e) =>
+              backend
+                .SaveChatMemorySettings({ aiSummaries: e.target.checked })
+                .then(setSettings)
+                .catch((x) => toast(String(x?.message || x), "error"))
+            }
+          />{" "}
+          Sum up ended sessions with AI (all Chatflows)
+        </label>
+      )}
+    </div>
+  );
+}
+
+// memoryNote: /memory, as a note in the chat
+export async function memoryNote(flowId) {
+  const items = ((await backend.ChatMemory(flowId, "")) || []).filter(
+    (m) => m.status !== "forgotten" && m.kind !== "args",
+  );
+  if (!items.length) return "Nothing remembered yet for this Chatflow.";
+  const parts = [];
+  for (const [kind, title] of MEMORY_KINDS) {
+    const list = items.filter((m) => m.kind === kind);
+    if (list.length)
+      parts.push(
+        `**${title}**\n\n` +
+          list
+            .slice(0, 10)
+            .map(
+              (m) =>
+                `- ${m.text}${m.status === "guessed" ? " _(guessed)_" : ""}${m.pinned ? " _(pinned)_" : ""}`,
+            )
+            .join("\n"),
+      );
+  }
+  return (
+    parts.join("\n\n") + "\n\nChange it in the Memory section of the Context panel, or `/forget <words>`."
+  );
+}
+
+// forgetMatching: /forget <words>: forgets the items that contain the words
+export async function forgetMatching(flowId, words) {
+  const w = words.trim().toLowerCase();
+  if (!w) return [];
+  const found = ((await backend.ChatMemory(flowId, words)) || []).filter(
+    (m) => m.status !== "forgotten" && m.kind !== "args" && m.text.toLowerCase().includes(w),
+  );
+  for (const m of found) await backend.UpdateChatMemory(flowId, m.id, { status: "forgotten" });
+  if (found.length) memoryChanged();
+  return found.map((m) => m.text);
 }

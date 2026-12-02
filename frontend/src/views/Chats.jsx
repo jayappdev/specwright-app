@@ -27,7 +27,15 @@ import {
   setPanelOpen,
 } from "../components/ContextPanel.jsx";
 import { contextWindow } from "./askai.js";
-import { useMemoryHints, RecentArgs, RememberChips, starters } from "./chatMemory.jsx";
+import {
+  useMemoryHints,
+  RecentArgs,
+  RememberChips,
+  MemorySection,
+  memoryNote,
+  forgetMatching,
+  starters,
+} from "./chatMemory.jsx";
 
 const cs = () =>
   (S.chat ||= {
@@ -449,6 +457,8 @@ const SLASH = [
   ["/refresh", "Run the setup again: fresh data for the rest of the session"],
   ["/data", "What this session holds"],
   ["/steps", "What the chat can run"],
+  ["/memory", "What this Chatflow remembers"],
+  ["/forget", "Forget what contains the words: /forget test accounts"],
   ["/help", "These commands"],
 ];
 
@@ -510,7 +520,23 @@ function Conversation({ s, f }) {
                 .join("\n")
           : "This Chatflow has nothing to run: only the setup's data.",
       );
-    else note(SLASH.map(([a, b]) => `- \`${a}\` ${b}`).join("\n"));
+    else if (cmd === "/memory")
+      memoryNote(s.flow)
+        .then(note)
+        .catch((e) => toast(errMsg(e), "error"));
+    else if (cmd === "/forget") {
+      const words = t.slice(cmd.length).trim();
+      if (!words) return note("Say what to forget: `/forget test accounts`.");
+      forgetMatching(s.flow, words)
+        .then((gone) =>
+          note(
+            gone.length
+              ? "Forgotten (not sent or learned again):\n\n" + gone.map((x) => "- " + x).join("\n")
+              : `Nothing remembered contains “${words}”.`,
+          ),
+        )
+        .catch((e) => toast(errMsg(e), "error"));
+    } else note(SLASH.map(([a, b]) => `- \`${a}\` ${b}`).join("\n"));
   };
   const send = async (text) => {
     const t = (text ?? c.draft).trim();
@@ -968,6 +994,22 @@ function Panel({ s, f }) {
                 </Rule>
               </ul>
             </>
+          ),
+        },
+        {
+          id: "memory",
+          title: "Memory",
+          children: (
+            <MemorySection
+              flowId={s.flow}
+              version={s.messages + "/" + (s.updated || "")}
+              onOpenSession={(flow, id) => {
+                if (c.sessions.some((x) => x.flow === flow && x.id === id)) {
+                  select(flow, id);
+                  update();
+                } else toast("That session was deleted.");
+              }}
+            />
           ),
         },
         {

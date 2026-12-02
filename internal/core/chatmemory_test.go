@@ -235,6 +235,17 @@ func TestChatCompaction(t *testing.T) {
 	if n := h.compactEnded(time.Now()); n != 0 {
 		t.Fatalf("compacted a live session: %d", n)
 	}
+	// turned off: no AI call
+	if !h.ChatMemorySettings().AISummaries {
+		t.Fatal("AI summaries are on by default")
+	}
+	if st, err := h.SaveChatMemorySettings(ChatMemorySettings{AISummaries: false}); err != nil || st.AISummaries {
+		t.Fatal(err)
+	}
+	if n := h.compactEnded(time.Now().Add(time.Hour)); n != 0 {
+		t.Fatalf("compacted while off: %d", n)
+	}
+	_, _ = h.SaveChatMemorySettings(ChatMemorySettings{AISummaries: true})
 	if n := h.compactEnded(time.Now().Add(time.Hour)); n != 1 {
 		t.Fatalf("compacted %d", n)
 	}
@@ -248,6 +259,9 @@ func TestChatCompaction(t *testing.T) {
 	sum, ok, _ := db.GetSummary(s1.ID)
 	if !ok || !strings.Contains(sum.Summary, "EU leads") || sum.Through != ms[3].ID || len(sum.Open) != 1 || sum.ArgsSig != "year=2026" {
 		t.Fatalf("%+v", sum)
+	}
+	if sums, err := h.ChatSummaries("sales-qa"); err != nil || len(sums) != 1 || sums[0].Session != s1.ID {
+		t.Fatalf("%+v %v", sums, err)
 	}
 	prefs, _ := h.ChatMemory("sales-qa", "kind:preference")
 	if len(prefs) != 1 || prefs[0].Text != "Amounts in €" || prefs[0].Status != memory.Guessed {

@@ -841,6 +841,19 @@ func (a *App) ChatMemory(flowID, query string) ([]memory.Memory, error) {
 	return ok(a.hub.ChatMemory(flowID, query))
 }
 
+// ChatSummaries lists a Chatflow's latest session summaries.
+func (a *App) ChatSummaries(flowID string) ([]memory.Summary, error) {
+	return ok(a.hub.ChatSummaries(flowID))
+}
+
+// ChatMemorySettings: whether ended sessions are summed up by the AI.
+func (a *App) ChatMemorySettings() core.ChatMemorySettings { return val(a.hub.ChatMemorySettings()) }
+
+// SaveChatMemorySettings stores them.
+func (a *App) SaveChatMemorySettings(s core.ChatMemorySettings) (core.ChatMemorySettings, error) {
+	return ok(a.hub.SaveChatMemorySettings(s))
+}
+
 // UpdateChatMemory keeps, forgets, pins or rewords one of them.
 func (a *App) UpdateChatMemory(flowID, id string, c core.MemoryChange) (memory.Memory, error) {
 	return ok(a.hub.UpdateChatMemory(flowID, id, c))

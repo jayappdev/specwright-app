@@ -12,6 +12,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -48,6 +50,9 @@ func (h *Hub) compactLoop() {
 // compactEnded compacts the sessions that ended (idle or archived) and
 // have messages their summary does not cover yet; it returns how many.
 func (h *Hub) compactEnded(now time.Time) int {
+	if !h.ChatMemorySettings().AISummaries {
+		return 0
+	}
 	st, root, err := h.chatStore()
 	if err != nil {
 		return 0
@@ -419,3 +424,49 @@ func stem4(w string) string {
 }
 
 func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// ChatMemorySettings: whether ended sessions are summed up by the AI (on
+// unless turned off; the memory taken without AI is kept either way). An
+// app setting, in the app's data folder.
+type ChatMemorySettings struct {
+	AISummaries bool `json:"aiSummaries"`
+}
+
+func (h *Hub) chatMemorySettingsPath() string { return filepath.Join(h.Store.Dir(), "chatmemory.json") }
+
+// ChatMemorySettings returns the settings.
+func (h *Hub) ChatMemorySettings() ChatMemorySettings {
+	var f struct {
+		AISummaries *bool `json:"aiSummaries"`
+	}
+	if b, err := os.ReadFile(h.chatMemorySettingsPath()); err == nil {
+		_ = json.Unmarshal(b, &f)
+	}
+	return ChatMemorySettings{AISummaries: f.AISummaries == nil || *f.AISummaries}
+}
+
+// SaveChatMemorySettings stores them.
+func (h *Hub) SaveChatMemorySettings(s ChatMemorySettings) (ChatMemorySettings, error) {
+	b, _ := json.MarshalIndent(s, "", "  ")
+	if err := os.WriteFile(h.chatMemorySettingsPath(), b, 0o600); err != nil {
+		return s, err
+	}
+	return h.ChatMemorySettings(), nil
+}
+
+// ChatSummaries lists a Chatflow's latest session summaries (newest first).
+func (h *Hub) ChatSummaries(flowID string) ([]memory.Summary, error) {
+	_, root, err := h.chatStore()
+	if err != nil {
+		return nil, err
+	}
+	f, err := h.chatflow(root, flowID)
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.memoryDB(root).Summaries(flowFamily(f), "", 20)
+	if out == nil {
+		out = []memory.Summary{}
+	}
+	return out, err
+}

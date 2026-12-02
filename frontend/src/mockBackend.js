@@ -6829,18 +6829,74 @@ export function createMockBackend(methods) {
     // memories the mock keeps (preferences only): ChatMemory / UpdateChatMemory
     async ChatMemory(flow, query = "") {
       const fam = flow.replace(/-v\d+$/, "");
-      const words = query
-        .toLowerCase()
-        .split(/\s+/)
-        .filter((w) => w && !w.includes(":"));
+      const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const kinds = terms.filter((w) => w.startsWith("kind:")).map((w) => w.slice(5));
+      const words = terms.filter((w) => !w.includes(":"));
+      // the questions asked, as the Go side records them
+      const asked = new Map();
+      for (const x of (db.chats?.sessions || []).filter((x) => x.flow === flow))
+        for (const m of db.chats.messages[flow + "/" + x.id] || [])
+          if (m.role === "user" && m.text && !m.text.startsWith("/")) {
+            const q = asked.get(m.text) || { uses: 0, lastUsed: m.at };
+            asked.set(m.text, { uses: q.uses + 1, lastUsed: m.at });
+          }
+      const mem = (db.memories ||= []);
+      for (const [text, q] of asked) {
+        let m = mem.find((x) => x.family === fam && x.kind === "question" && x.text === text);
+        if (!m)
+          mem.push(
+            (m = {
+              id: "memq" + mem.length + Date.now(),
+              family: fam,
+              flow,
+              kind: "question",
+              text,
+              status: "kept",
+              created: q.lastUsed,
+            }),
+          );
+        Object.assign(m, q);
+      }
       return clone(
-        (db.memories || []).filter(
-          (m) =>
-            m.family === fam &&
-            m.status !== "forgotten" &&
-            words.every((w) => m.text.toLowerCase().includes(w)),
-        ),
+        mem
+          .filter(
+            (m) =>
+              m.family === fam &&
+              (!terms.length || m.status !== "forgotten") &&
+              (!kinds.length || kinds.includes(m.kind)) &&
+              words.every((w) => m.text.toLowerCase().includes(w)),
+          )
+          .map((m) => ({ uses: 1, lastUsed: m.created, ...m }))
+          .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.uses || 0) - (a.uses || 0)),
       );
+    },
+    // a summary for each session with an answer (the Go side writes them at session end)
+    async ChatSummaries(flow) {
+      const ss = (db.chats?.sessions || []).filter((x) => x.flow === flow && x.messages >= 2);
+      return ss
+        .sort((a, b) => String(b.updated).localeCompare(String(a.updated)))
+        .map((x) => ({
+          session: x.id,
+          flow,
+          family: flow,
+          argsSig: Object.entries(x.inputs || {})
+            .filter(([, v]) => v)
+            .map(([k, v]) => k + "=" + v)
+            .sort()
+            .join(";"),
+          summary: `Asked “${x.title}”; EU leads on revenue (€182,400), the US follows (€161,000).`,
+          topics: ["revenue by region"],
+          openQuestions: x.messages > 2 ? ["Why did the US slow down?"] : [],
+          updated: x.updated,
+        }));
+    },
+    async ChatMemorySettings() {
+      return { aiSummaries: db.memorySettings?.aiSummaries ?? true };
+    },
+    async SaveChatMemorySettings(st) {
+      db.memorySettings = { aiSummaries: !!st.aiSummaries };
+      persist();
+      return clone(db.memorySettings);
     },
     async UpdateChatMemory(flow, id, c = {}) {
       const m = (db.memories || []).find((x) => x.id === id && x.family === flow.replace(/-v\d+$/, ""));

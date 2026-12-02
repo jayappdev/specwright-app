@@ -869,7 +869,7 @@ func (h *Hub) ArchiveChatSession(flowID, id string, archived bool) (chat.Session
 	}
 	s, err := st.Update(flowID, id, func(s *chat.Session) { s.Archived = archived })
 	h.chatPublish(s, map[bool]string{true: "Archived", false: "Restored"}[archived])
-	if err == nil && archived && !h.answering(s) { // the session has ended: remember it now
+	if err == nil && archived && !h.answering(s) && h.ChatMemorySettings().AISummaries { // the session has ended: remember it now
 		if f, ferr := h.chatflow(root, flowID); ferr == nil {
 			go func() { _, _ = h.compactSession(root, f, s) }()
 		}
