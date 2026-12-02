@@ -22,6 +22,8 @@ import { Setup } from "./flowrun/Setup.jsx";
 import { runProgress, workSteps } from "./flowrun/RunSimple.jsx";
 import { RunView } from "./flowrun/RunView.jsx";
 import { LIVE, frs, loadAll, FLOWRUN_POLL, loadFlow, openRun, pill } from "./flowrun/model.jsx";
+// what other screens open through this view (some by a dynamic import)
+export { openFlowRunner, showFlowRun } from "./flowrun/model.jsx";
 
 // --- sidebar ------------------------------------------------------------------------
 

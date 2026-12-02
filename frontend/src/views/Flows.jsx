@@ -39,6 +39,8 @@ import {
   newFlow,
   pasteFromClipboard,
 } from "./flows/model.jsx";
+// what other screens open through this view (some by a dynamic import)
+export { createFlow, openFlowInDesigner } from "./flows/model.jsx";
 
 function Issues() {
   const f = fl(),
