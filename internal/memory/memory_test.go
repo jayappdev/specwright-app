@@ -180,3 +180,57 @@ func TestMigrateFromVersion1(t *testing.T) {
 		t.Fatal("after reopening")
 	}
 }
+
+// Summaries: one per session (replaced), the same arguments first, then the newest.
+func TestSummaries(t *testing.T) {
+	d := open(t)
+	put := func(s Summary) {
+		t.Helper()
+		if err := d.PutSummary(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(Summary{Session: "s1", Flow: "f", Family: "f", ArgsSig: "year=2025", Summary: "old", Through: "m1"})
+	put(Summary{Session: "s2", Flow: "f", Family: "f", ArgsSig: "year=2026", Summary: "same args", Topics: []string{"revenue"}, Open: []string{"why?"}, Through: "m2"})
+	put(Summary{Session: "s3", Flow: "f", Family: "f", ArgsSig: "year=2024", Summary: "newest", Through: "m3"})
+	put(Summary{Session: "s1", Flow: "f", Family: "f", ArgsSig: "year=2025", Summary: "old, extended", Through: "m9"})
+	put(Summary{Session: "x", Flow: "g", Family: "g", Summary: "another flow", Through: "m1"})
+	ss, err := d.Summaries("f", "year=2026", 3)
+	if err != nil || len(ss) != 3 || ss[0].Session != "s2" || ss[1].Session != "s1" || ss[2].Session != "s3" {
+		t.Fatalf("%+v %v", ss, err)
+	}
+	if ss[0].Topics[0] != "revenue" || ss[0].Open[0] != "why?" || ss[1].Summary != "old, extended" || ss[1].Through != "m9" {
+		t.Fatalf("%+v", ss)
+	}
+	if s, ok, _ := d.GetSummary("s3"); !ok || s.Summary != "newest" {
+		t.Fatal("GetSummary")
+	}
+	if _, ok, _ := d.GetSummary("none"); ok {
+		t.Fatal("a summary for no session")
+	}
+}
+
+// Rewording a memory gives it a new key: saying the new words again merges
+// with it; words already remembered are refused.
+func TestSetTextRekeys(t *testing.T) {
+	d := open(t)
+	id, _ := d.Remember(Memory{Flow: "f", Family: "f", Session: "s1", Kind: Preference, Text: "Amounts in euros", Status: Guessed})
+	other, _ := d.Remember(Memory{Flow: "f", Family: "f", Session: "s1", Kind: Preference, Text: "Round numbers", Status: Guessed})
+	t2 := "Amounts in €"
+	if err := d.Set(id, nil, nil, &t2); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := d.Remember(Memory{Flow: "f", Family: "f", Session: "s2", Kind: Preference, Text: "amounts in €", Status: Guessed}); again != id {
+		t.Fatalf("not merged: %s %s", again, id)
+	}
+	if m, _ := d.Get(id); m.Status != Kept || m.Uses != 2 {
+		t.Fatalf("%+v", m)
+	}
+	if err := d.Set(other, nil, nil, &t2); err == nil {
+		t.Fatal("two memories with the same words")
+	}
+	open, _ := d.BySession("f", "s1", Preference, Guessed, 10)
+	if len(open) != 1 || open[0].ID != other {
+		t.Fatalf("%+v", open)
+	}
+}

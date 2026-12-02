@@ -79,6 +79,9 @@ type Hub struct {
 	memMu   sync.Mutex
 	mem     *memory.DB
 	memRoot string
+	// sessions being compacted (chatcompact.go)
+	compactMu  sync.Mutex
+	compacting map[string]bool
 	// Spec Kit download (see speckit.go)
 	sk        skDownload      // the Spec Kit download in progress (speckit.go)
 	perms     permissionState // permission prompts (permissions.go)
@@ -137,6 +140,7 @@ func New(o Options) (*Hub, error) {
 	h.reportStoreErrors()
 	if o.Runner == "" {
 		go h.autoArchiveLoop()
+		go h.compactLoop()
 	}
 	h.Bus.SetFilter(func(e *bus.Event) { st.Redactor().Event(e) })
 	br, err := extension.StartBridge(h)

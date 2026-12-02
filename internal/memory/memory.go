@@ -568,7 +568,16 @@ func (d *DB) Set(id string, status *string, pinned *bool, text *string) error {
 		}
 	}
 	if text != nil && strings.TrimSpace(*text) != "" {
-		if _, err := d.db.Exec(`UPDATE memories SET text = ? WHERE id = ?`, strings.TrimSpace(*text), id); err != nil {
+		// new words, a new key: the same text said again is merged with it
+		var kind, detail string
+		if err := d.db.QueryRow(`SELECT kind, detail FROM memories WHERE id = ?`, id).Scan(&kind, &detail); err != nil {
+			return err
+		}
+		t := strings.TrimSpace(*text)
+		if _, err := d.db.Exec(`UPDATE memories SET text = ?, mkey = ? WHERE id = ?`, t, key(Memory{Kind: kind, Text: t, Detail: detail}), id); err != nil {
+			if strings.Contains(err.Error(), "UNIQUE") {
+				return errors.New("the same is already remembered")
+			}
 			return err
 		}
 	}
@@ -607,4 +616,116 @@ func newID() string {
 	n := idSeq.n
 	idSeq.Unlock()
 	return fmt.Sprintf("m%s%04d", time.Now().UTC().Format("20060102150405.000000"), n%10000)
+}
+
+// BySession lists what one session added of a kind and status (its guessed
+// preferences, which the compaction settles), oldest first.
+func (d *DB) BySession(family, session, kind, status string, n int) ([]Memory, error) {
+	if d == nil {
+		return nil, nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	rows, err := d.db.Query(`SELECT `+cols+` FROM memories WHERE family = ? AND session = ? AND kind = ? AND status = ?
+		ORDER BY created LIMIT ?`, family, session, kind, status, max(1, n))
+	if err != nil {
+		return nil, err
+	}
+	return scan(rows)
+}
+
+// --- summaries ---------------------------------------------------------------------
+
+// Summary is what one session was about, written when it is compacted.
+type Summary struct {
+	Session string   `json:"session"`
+	Flow    string   `json:"flow"`
+	Family  string   `json:"family"`
+	ArgsSig string   `json:"argsSig,omitempty"`
+	Summary string   `json:"summary"`
+	Topics  []string `json:"topics,omitempty"`
+	Open    []string `json:"openQuestions,omitempty"`
+	// Through is the last message the summary covers; a session that goes
+	// on is compacted again from there
+	Through string    `json:"compactedThrough"`
+	Updated time.Time `json:"updated"`
+}
+
+// PutSummary saves a session's summary (replacing the one before).
+func (d *DB) PutSummary(s Summary) error {
+	if d == nil {
+		return errors.New("no memory")
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	_, err := d.db.Exec(`INSERT INTO summaries(session, flow, family, args_sig, summary, topics, open_questions, compacted_through, updated)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(session) DO UPDATE SET flow = excluded.flow, family = excluded.family, args_sig = excluded.args_sig,
+			summary = excluded.summary, topics = excluded.topics, open_questions = excluded.open_questions,
+			compacted_through = excluded.compacted_through, updated = excluded.updated`,
+		s.Session, s.Flow, s.Family, s.ArgsSig, s.Summary, strings.Join(s.Topics, "\n"), strings.Join(s.Open, "\n"), s.Through,
+		time.Now().UTC().Format(time.RFC3339Nano))
+	return err
+}
+
+const sumCols = `session, flow, family, args_sig, summary, topics, open_questions, compacted_through, updated`
+
+func scanSummaries(rows *sql.Rows) ([]Summary, error) {
+	defer rows.Close()
+	var out []Summary
+	for rows.Next() {
+		var s Summary
+		var topics, open, updated string
+		if err := rows.Scan(&s.Session, &s.Flow, &s.Family, &s.ArgsSig, &s.Summary, &topics, &open, &s.Through, &updated); err != nil {
+			return nil, err
+		}
+		s.Topics, s.Open = lines(topics), lines(open)
+		s.Updated, _ = time.Parse(time.RFC3339Nano, updated)
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func lines(s string) []string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// GetSummary is a session's summary (ok false when it has none yet).
+func (d *DB) GetSummary(session string) (Summary, bool, error) {
+	if d == nil {
+		return Summary{}, false, nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	rows, err := d.db.Query(`SELECT `+sumCols+` FROM summaries WHERE session = ?`, session)
+	if err != nil {
+		return Summary{}, false, err
+	}
+	ss, err := scanSummaries(rows)
+	if err != nil || len(ss) == 0 {
+		return Summary{}, false, err
+	}
+	return ss[0], true, nil
+}
+
+// Summaries lists a family's latest summaries, those with the same
+// arguments first (an index on family and updated, and a LIMIT).
+func (d *DB) Summaries(family, argsSig string, n int) ([]Summary, error) {
+	if d == nil {
+		return nil, nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	rows, err := d.db.Query(`SELECT `+sumCols+` FROM (SELECT * FROM summaries WHERE family = ? ORDER BY updated DESC LIMIT 50)
+		ORDER BY (args_sig = ? AND args_sig != '') DESC, updated DESC LIMIT ?`, family, argsSig, max(1, n))
+	if err != nil {
+		return nil, err
+	}
+	return scanSummaries(rows)
 }

@@ -604,7 +604,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	data := h.openChatData(st, s)
 	defer data.close()
 	// what was attached, and the passages of large documents that match the question
-	question += data.attachments(files) + data.passages(question)
+	question += data.attachments(files) + data.passages(question) + recipeHint(h.memoryDB(root), flowFamily(f), asked)
 	key := chatKey(s.Flow, s.ID)
 	defer func() {
 		cancel()
@@ -624,7 +624,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		soFarLast = chat.Usage{}
 	}
 	req := agent.Request{Purpose: "chat", Step: "chat", Dir: root, Model: s.Model, Env: h.childEnv(), ReadOnly: true}
-	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+h.chatMemoryText(root, f))
+	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+h.chatMemoryText(root, f, s))
 	if s.Refreshed && s.AgentSession != "" { // the setup ran again: the AI gets the new data
 		question = "THE SESSION DATA WAS REFRESHED (it replaces what you had):" + data.text(true) + "\n\n" + question
 	}
@@ -863,12 +863,17 @@ func (h *Hub) RefreshChatSession(flowID, id string) (chat.Session, error) {
 // ArchiveChatSession puts a session away (or back): it stays on disk,
 // listed only when archived sessions are shown.
 func (h *Hub) ArchiveChatSession(flowID, id string, archived bool) (chat.Session, error) {
-	st, _, err := h.chatStore()
+	st, root, err := h.chatStore()
 	if err != nil {
 		return chat.Session{}, err
 	}
 	s, err := st.Update(flowID, id, func(s *chat.Session) { s.Archived = archived })
 	h.chatPublish(s, map[bool]string{true: "Archived", false: "Restored"}[archived])
+	if err == nil && archived && !h.answering(s) { // the session has ended: remember it now
+		if f, ferr := h.chatflow(root, flowID); ferr == nil {
+			go func() { _, _ = h.compactSession(root, f, s) }()
+		}
+	}
 	return s, err
 }
 
