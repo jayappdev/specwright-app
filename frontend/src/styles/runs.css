@@ -5061,6 +5061,35 @@ button.ctx-chip {
 }
 
 /* ---- Chatflow memory: arguments used before (views/chatMemory.jsx) ---------------- */
+.mem-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font-size: 12.5px;
+}
+.mem-recipe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2, var(--bg));
+  font-size: 12.5px;
+}
+.mem-recipe {
+  flex-wrap: wrap;
+}
+.mem-recipe > span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.mem-recipe > .btn {
+  white-space: nowrap;
+}
 .mem-args {
   display: flex;
   flex-wrap: wrap;

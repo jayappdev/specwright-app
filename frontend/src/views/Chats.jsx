@@ -35,6 +35,9 @@ import {
   memoryNote,
   forgetMatching,
   starters,
+  OpenQuestions,
+  useRecipeMatch,
+  RecipeOffer,
 } from "./chatMemory.jsx";
 
 const cs = () =>
@@ -54,6 +57,7 @@ const cs = () =>
     archived: false, // archived sessions are listed too
     preview: null, // { title, text }: a data item shown over the screen
     draft: "",
+    recipeOff: {}, // "<flow>/<id>" → the saved query whose offer was turned down there
   });
 const keyOf = (s) => s.flow + "/" + s.id;
 
@@ -483,6 +487,18 @@ function Conversation({ s, f }) {
   // frequent questions as starters, read while the chat is empty
   const hints = useMemoryHints(s.flow, !(c.messages[keyOf(s)] || []).length);
   const answering = live !== undefined || (msgs.length && msgs[msgs.length - 1].role === "user");
+  // a saved query for the question being typed (it runs without the AI)
+  const recipe = useRecipeMatch(s.flow, c.draft, s.status === "ready" && !answering);
+  const offer = recipe && c.recipeOff[k] !== recipe.id ? recipe : null;
+  const runRecipe = async () => {
+    try {
+      c.draft = "";
+      update();
+      await backend.RunChatRecipe(s.flow, s.id, recipe.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" }); // it returns a promise in some browsers: not a clean-up
   }, [msgs.length, live, notes.length]);
@@ -668,6 +684,7 @@ function Conversation({ s, f }) {
                 {q}
               </button>
             ))}
+            <OpenQuestions hints={hints} onAsk={send} />
           </div>
         )}
         {rows}
@@ -715,6 +732,11 @@ function Conversation({ s, f }) {
             ))}
           </div>
         )}
+        <RecipeOffer
+          match={offer}
+          onRun={runRecipe}
+          onDismiss={() => ((c.recipeOff[k] = recipe.id), update())}
+        />
         <div className="chat-compose-card">
           <SessionChips s={s} />
           {files.length > 0 && (

@@ -6817,7 +6817,12 @@ export function createMockBackend(methods) {
         for (const m of c.messages[flow + "/" + x.id] || [])
           if (m.role === "user" && m.text && !m.text.startsWith("/"))
             qs.set(m.text, (qs.get(m.text) || 0) + 1);
+      const open = ss
+        .filter((x) => x.messages > 2)
+        .slice(0, 1)
+        .map((x) => ({ text: "Why did the US slow down?", session: x.id, when: x.updated }));
       return {
+        open,
         args: [...args.values()].sort((a, b) => b.uses - a.uses).slice(0, 5),
         questions: [...qs]
           .filter(([, n]) => n >= 2)
@@ -6825,6 +6830,50 @@ export function createMockBackend(methods) {
           .slice(0, 6)
           .map(([q]) => q),
       };
+    },
+    // a saved query: a question asked in another session that shares two
+    // longer words with this one (the Go side matches the recipes' words)
+    async ChatRecipeMatch(flow, question) {
+      const c = db.chats || { sessions: [], messages: {} };
+      const words = (t) => new Set(t.toLowerCase().match(/[a-z]{4,}/g) || []);
+      const qw = words(question);
+      for (const x of c.sessions.filter((x) => x.flow === flow))
+        for (const m of c.messages[flow + "/" + x.id] || []) {
+          if (m.role !== "user" || m.text.trim() === question.trim()) continue;
+          const n = [...words(m.text)].filter((w) => qw.has(w)).length;
+          if (n >= 2)
+            return {
+              id: "recipe-" + x.id,
+              question: m.text,
+              sql: "SELECT region, sum(amount) AS total FROM setup_sales GROUP BY region ORDER BY total DESC",
+              uses: 1,
+              lastUsed: m.at,
+            };
+        }
+      return null;
+    },
+    async RunChatRecipe(flow, id, recipeId) {
+      const c = db.chats;
+      const sess = c?.sessions.find((s) => s.flow === flow && s.id === id);
+      if (!sess) throw new Error("no session " + id);
+      const src = c.sessions.find((x) => "recipe-" + x.id === recipeId);
+      const q = (c.messages[flow + "/" + (src?.id || "")] || []).find((m) => m.role === "user");
+      if (!q) throw new Error("that saved query is not this Chatflow's");
+      const msgs = (c.messages[flow + "/" + id] ||= []);
+      msgs.push({ id: "m" + Date.now(), role: "user", text: q.text, at: now() });
+      msgs.push({
+        id: "m" + (Date.now() + 1),
+        role: "assistant",
+        at: now(),
+        text: "Answered with a saved query, without the AI.\n\n| region | total |\n| --- | --- |\n| EU | 182400 |\n| US | 161000 |\n| APAC | 98200 |\n",
+        steps: [{ tool: "data.query", title: "Run the saved query", durationMs: 12 }],
+        usage: { dataRuns: 1, durationMs: 12 },
+      });
+      sess.messages += 2;
+      sess.updated = now();
+      persist();
+      emit({ type: "chat.message", flow, session: id, summary: "Answered" });
+      return clone(msgs[msgs.length - 1]);
     },
     // memories the mock keeps (preferences only): ChatMemory / UpdateChatMemory
     async ChatMemory(flow, query = "") {

@@ -842,6 +842,16 @@ func (a *App) ChatMemory(flowID, query string) ([]memory.Memory, error) {
 }
 
 // ChatSummaries lists a Chatflow's latest session summaries.
+// ChatRecipeMatch finds a saved query that answers a question being typed.
+func (a *App) ChatRecipeMatch(flowID, question string) (*core.RecipeMatch, error) {
+	return a.hub.ChatRecipeMatch(flowID, question)
+}
+
+// RunChatRecipe answers with a saved query, without the AI.
+func (a *App) RunChatRecipe(flowID, id, recipeID string) (chat.Message, error) {
+	return a.hub.RunChatRecipe(flowID, id, recipeID)
+}
+
 func (a *App) ChatSummaries(flowID string) ([]memory.Summary, error) {
 	return ok(a.hub.ChatSummaries(flowID))
 }

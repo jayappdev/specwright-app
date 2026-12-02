@@ -199,6 +199,8 @@ const METHODS = [
   "SecretRefUses",
   "StartChatSession",
   "ChatMemoryHints",
+  "ChatRecipeMatch",
+  "RunChatRecipe",
   "ChatMemory",
   "UpdateChatMemory",
   "ChatSummaries",

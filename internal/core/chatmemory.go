@@ -175,6 +175,8 @@ func (h *Hub) chatMemory(root string, f *flow.Flow, s chat.Session) (string, cha
 type ChatMemoryHints struct {
 	Args      []ArgsHint `json:"args"`
 	Questions []string   `json:"questions"`
+	// Open: what the latest sessions left open (chatrecipe.go)
+	Open []OpenHint `json:"open"`
 }
 
 // ArgsHint is one set of arguments used before.
@@ -187,7 +189,7 @@ type ArgsHint struct {
 // ChatMemoryHints lists a Chatflow's recent arguments (most used first)
 // and its frequent questions (asked in two sessions or more).
 func (h *Hub) ChatMemoryHints(flowID string) (ChatMemoryHints, error) {
-	out := ChatMemoryHints{Args: []ArgsHint{}, Questions: []string{}}
+	out := ChatMemoryHints{Args: []ArgsHint{}, Questions: []string{}, Open: []OpenHint{}}
 	_, root, err := h.chatStore()
 	if err != nil {
 		return out, err
@@ -206,6 +208,7 @@ func (h *Hub) ChatMemoryHints(flowID string) (ChatMemoryHints, error) {
 			}
 		}
 	}
+	out.Open = openHints(db, fam, 4)
 	qs, _ := db.Top(fam, memory.Question, 2, 6)
 	for _, q := range qs {
 		out.Questions = append(out.Questions, q.Text)

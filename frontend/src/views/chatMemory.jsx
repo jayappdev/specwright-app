@@ -53,6 +53,76 @@ export function starters(own = [], hints) {
   return [...own, ...(hints?.questions || []).filter((q) => !seen.has(q.trim().toLowerCase()))].slice(0, 8);
 }
 
+// OpenQuestions: what the latest sessions left open, as questions to ask
+// now (an empty chat)
+export function OpenQuestions({ hints, onAsk }) {
+  const open = hints?.open || [];
+  if (!open.length) return null;
+  return (
+    <div className="mem-open" role="group" aria-label="Left open in earlier sessions">
+      <span className="muted">Left open last time:</span>
+      {open.map((q) => (
+        <button
+          key={q.text}
+          className="chip"
+          title={"Left open " + ago(q.when) + ": ask it now"}
+          onClick={() => onAsk(q.text)}
+        >
+          {q.text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// useRecipeMatch: while a question is typed, a saved query that answered
+// a similar one (looked up once typing pauses)
+export function useRecipeMatch(flowId, text, on = true) {
+  const [match, setMatch] = useState(null);
+  const q = (text || "").trim();
+  useEffect(() => {
+    if (!on || !flowId || q.length < 8 || q.startsWith("/") || !backend.ChatRecipeMatch) {
+      setMatch(null);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      backend
+        .ChatRecipeMatch(flowId, q)
+        .then((m) => live && setMatch(m || null))
+        .catch(() => live && setMatch(null));
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [flowId, q, on]);
+  return match;
+}
+
+// RecipeOffer: "A saved query answered … before · Run it, no AI"
+export function RecipeOffer({ match, onRun, onDismiss }) {
+  if (!match) return null;
+  return (
+    <div className="mem-recipe" role="status">
+      <span title={match.sql}>
+        A saved query answered <b>“{match.question}”</b>
+        {match.uses > 1 ? ` (${match.uses}×)` : ""} before.
+      </span>
+      <button
+        className="btn secondary btn-sm"
+        onClick={onRun}
+        title="Runs the saved query on this session's data: no AI call"
+      >
+        Run it, no AI
+      </button>
+      <button className="icon-btn" aria-label="Not now" title="Not now" onClick={onDismiss}>
+        ×
+      </button>
+    </div>
+  );
+}
+
 // RememberChips: under an answer, the preferences the chat took from the
 // person's words ("Remember: amounts in €"). They are already saved as a
 // guess; Keep makes them kept, Not this forgets them (and they are not
