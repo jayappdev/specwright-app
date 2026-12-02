@@ -182,7 +182,7 @@ export function useChatMemory(flowId, query, version) {
   return { ...st, reload: () => setN((x) => x + 1) };
 }
 
-function MemoryItem({ m, flowId, onChange }) {
+function MemoryItem({ m, flowId, onChange, onOpenSession }) {
   const [edit, setEdit] = useState(null);
   const change = (c) =>
     backend
@@ -223,6 +223,18 @@ function MemoryItem({ m, flowId, onChange }) {
           {m.status === "guessed" && "guessed · "}
           {m.uses > 1 && m.uses + "× · "}
           {ago(m.lastUsed)}
+          {m.session && onOpenSession && (
+            <>
+              {" · "}
+              <button
+                className="link"
+                title="Open the session it last came from"
+                onClick={() => onOpenSession(m.flow || flowId, m.session)}
+              >
+                from a session
+              </button>
+            </>
+          )}
         </small>
         <span className="mem-acts">
           {forgotten ? (
@@ -317,7 +329,7 @@ export function MemorySection({ flowId, version, used, started, onOpenSession })
           <div key={kind} className="mem-group">
             <div className="ctx-sub">{title}</div>
             {list.map((m) => (
-              <MemoryItem key={m.id} m={m} flowId={flowId} onChange={reload} />
+              <MemoryItem key={m.id} m={m} flowId={flowId} onChange={reload} onOpenSession={onOpenSession} />
             ))}
           </div>
         ) : null;
@@ -350,7 +362,9 @@ export function MemorySection({ flowId, version, used, started, onOpenSession })
             {showForgotten ? "Hide" : "Show"} forgotten ({gone.length})
           </button>
           {showForgotten &&
-            gone.map((m) => <MemoryItem key={m.id} m={m} flowId={flowId} onChange={reload} />)}
+            gone.map((m) => (
+              <MemoryItem key={m.id} m={m} flowId={flowId} onChange={reload} onOpenSession={onOpenSession} />
+            ))}
         </div>
       )}
       {settings && (

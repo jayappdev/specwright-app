@@ -6838,7 +6838,7 @@ export function createMockBackend(methods) {
         for (const m of db.chats.messages[flow + "/" + x.id] || [])
           if (m.role === "user" && m.text && !m.text.startsWith("/")) {
             const q = asked.get(m.text) || { uses: 0, lastUsed: m.at };
-            asked.set(m.text, { uses: q.uses + 1, lastUsed: m.at });
+            asked.set(m.text, { uses: q.uses + 1, lastUsed: m.at, session: x.id });
           }
       const mem = (db.memories ||= []);
       for (const [text, q] of asked) {

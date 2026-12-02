@@ -224,7 +224,7 @@ func key(m Memory) string {
 }
 
 // Remember saves a memory, or, when the same one is there, counts it as
-// used again (a guess seen again becomes kept, and its tags gain the new
+// used again (a guess seen again in a later session becomes kept, and its tags gain the new
 // ones). A forgotten memory is not learned again. It returns the memory's id.
 func (d *DB) Remember(m Memory) (string, error) {
 	if d == nil || strings.TrimSpace(m.Text) == "" || m.Family == "" || m.Kind == "" {
@@ -242,8 +242,8 @@ func (d *DB) Remember(m Memory) (string, error) {
 		return "", err
 	}
 	defer tx.Rollback()
-	var id, status, had string
-	err = tx.QueryRow(`SELECT id, status, tags FROM memories WHERE family = ? AND kind = ? AND mkey = ?`, m.Family, m.Kind, key(m)).Scan(&id, &status, &had)
+	var id, status, had, last string
+	err = tx.QueryRow(`SELECT id, status, tags, session FROM memories WHERE family = ? AND kind = ? AND mkey = ?`, m.Family, m.Kind, key(m)).Scan(&id, &status, &had, &last)
 	switch {
 	case err == sql.ErrNoRows:
 		id = m.ID
@@ -259,7 +259,7 @@ func (d *DB) Remember(m Memory) (string, error) {
 		next := status
 		switch {
 		case status == Forgotten:
-		case status == Guessed || m.Status == Kept:
+		case m.Status == Kept, status == Guessed && m.Session != last: // a guess seen again in a later session
 			next = Kept
 		}
 		_, err = tx.Exec(`UPDATE memories SET uses = uses + 1, last_used = ?, session = ?, flow = ?, status = ?, tags = ? WHERE id = ?`,

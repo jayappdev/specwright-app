@@ -33,15 +33,16 @@ func TestRememberMerges(t *testing.T) {
 	if len(top) != 2 || top[0].Uses != 3 || top[0].Detail != `{"region":"EU"}` {
 		t.Fatalf("%+v", top)
 	}
-	// a guess, seen again, is kept
-	_, _ = d.Remember(Memory{Family: "sales-qa", Flow: "sales-qa", Kind: Preference, Text: "Amounts in €", Status: Guessed})
+	// a guess, seen again in the same session, is still a guess; in a later session, it is kept
+	_, _ = d.Remember(Memory{Family: "sales-qa", Flow: "sales-qa", Session: "s1", Kind: Preference, Text: "Amounts in €", Status: Guessed})
+	_, _ = d.Remember(Memory{Family: "sales-qa", Flow: "sales-qa", Session: "s1", Kind: Preference, Text: "Amounts in €", Status: Guessed})
 	p, _ := d.Top("sales-qa", Preference, 1, 5)
-	if p[0].Status != Guessed {
-		t.Fatal(p[0].Status)
+	if p[0].Status != Guessed || p[0].Uses != 2 {
+		t.Fatalf("%+v", p[0])
 	}
-	_, _ = d.Remember(Memory{Family: "sales-qa", Flow: "sales-qa", Kind: Preference, Text: "amounts  in €", Status: Guessed})
+	_, _ = d.Remember(Memory{Family: "sales-qa", Flow: "sales-qa", Session: "s2", Kind: Preference, Text: "amounts  in €", Status: Guessed})
 	p, _ = d.Top("sales-qa", Preference, 1, 5)
-	if len(p) != 1 || p[0].Status != Kept || p[0].Uses != 2 {
+	if len(p) != 1 || p[0].Status != Kept || p[0].Uses != 3 || p[0].Session != "s2" {
 		t.Fatalf("%+v", p)
 	}
 	// forgotten: not listed, not learned again
