@@ -550,6 +550,77 @@ func (d *DB) Get(id string) (Memory, error) {
 	return ms[0], nil
 }
 
+// Everywhere is the family of what applies to every Chatflow of the
+// project (a preference the person chose to use in all of them).
+const Everywhere = "*"
+
+// Move gives a memory to another family (Everywhere, or a Chatflow's): the
+// same one already there absorbs it (its uses add up). It returns the id
+// the memory has now.
+func (d *DB) Move(id, family, flow string) (string, error) {
+	if d == nil {
+		return "", errors.New("no memory")
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	tx, err := d.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	var kind, mkey, old, tags, status string
+	var uses int
+	if err := tx.QueryRow(`SELECT kind, mkey, family, tags, status, uses FROM memories WHERE id = ?`, id).Scan(&kind, &mkey, &old, &tags, &status, &uses); err != nil {
+		return "", err
+	}
+	if old == family {
+		return id, nil
+	}
+	var there, thereStatus string
+	switch err := tx.QueryRow(`SELECT id, status FROM memories WHERE family = ? AND kind = ? AND mkey = ?`, family, kind, mkey).Scan(&there, &thereStatus); {
+	case err == nil: // merged with the one there
+		next := thereStatus
+		if status == Kept && thereStatus == Guessed {
+			next = Kept
+		}
+		if _, err := tx.Exec(`UPDATE memories SET uses = uses + ?, status = ?, last_used = max(last_used, (SELECT last_used FROM memories WHERE id = ?)) WHERE id = ?`, uses, next, id, there); err != nil {
+			return "", err
+		}
+		if _, err := tx.Exec(`DELETE FROM memories WHERE id = ?`, id); err != nil {
+			return "", err
+		}
+		id = there
+	case err == sql.ErrNoRows:
+		var kept []string
+		for _, t := range strings.Fields(tags) {
+			if !strings.HasPrefix(t, "fam_") {
+				kept = append(kept, t)
+			}
+		}
+		if w := tagWord(family); w != "" {
+			kept = append(kept, "fam_"+w)
+		}
+		if _, err := tx.Exec(`UPDATE memories SET family = ?, flow = ?, tags = ? WHERE id = ?`, family, flow, strings.Join(kept, " "), id); err != nil {
+			return "", err
+		}
+	default:
+		return "", err
+	}
+	return id, tx.Commit()
+}
+
+// Has: the id of the memory with this text in a family, or ""
+func (d *DB) Has(family, kind, text string) string {
+	if d == nil {
+		return ""
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var id string
+	_ = d.db.QueryRow(`SELECT id FROM memories WHERE family = ? AND kind = ? AND mkey = ? AND status != 'forgotten'`, family, kind, key(Memory{Kind: kind, Text: text})).Scan(&id)
+	return id
+}
+
 // Set changes a memory: its status, its pin, or its text.
 func (d *DB) Set(id string, status *string, pinned *bool, text *string) error {
 	if d == nil {

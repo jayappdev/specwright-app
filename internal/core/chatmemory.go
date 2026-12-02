@@ -17,8 +17,10 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -270,13 +272,23 @@ func (h *Hub) rememberPreferences(root string, f *flow.Flow, s chat.Session, que
 			continue
 		}
 		p = h.Store.Redactor().String(p)
-		id, err := db.Remember(memory.Memory{Flow: f.ID, Family: flowFamily(f), Session: s.ID, Kind: memory.Preference,
+		id, err := db.Remember(memory.Memory{Flow: f.ID, Family: prefFamily(db, flowFamily(f), p), Session: s.ID, Kind: memory.Preference,
 			ArgsSig: memory.ArgsSig(s.Inputs), Text: p, Status: memory.Guessed})
 		if err == nil && id != "" {
 			out = append(out, chat.RememberItem{ID: id, Text: p})
 		}
 	}
 	return out
+}
+
+// prefFamily: where a preference said in a Chatflow goes: to the
+// preferences for all Chatflows when it is already one of them (counted as
+// used again, not stored twice), else to the Chatflow's
+func prefFamily(db *memory.DB, fam, text string) string {
+	if db.Has(memory.Everywhere, memory.Preference, text) != "" {
+		return memory.Everywhere
+	}
+	return fam
 }
 
 // guessedFor: how long a guessed preference keeps being used without being
@@ -287,6 +299,9 @@ const guessedFor = 60 * 24 * time.Hour
 // pinned first, then guesses seen in the last 60 days
 func preferencesText(db *memory.DB, fam string) string {
 	prefs, _ := db.Top(fam, memory.Preference, 1, 20)
+	all, _ := db.Top(memory.Everywhere, memory.Preference, 1, 20) // for every Chatflow
+	prefs = append(prefs, all...)
+	sort.SliceStable(prefs, func(i, j int) bool { return prefs[i].Pinned && !prefs[j].Pinned })
 	var b strings.Builder
 	n := 0
 	for _, p := range prefs {
@@ -312,6 +327,8 @@ type MemoryChange struct {
 	Status string `json:"status,omitempty"` // kept | forgotten
 	Pinned *bool  `json:"pinned,omitempty"`
 	Text   string `json:"text,omitempty"`
+	// Everywhere: a preference for every Chatflow (true), or for this one only
+	Everywhere *bool `json:"everywhere,omitempty"`
 }
 
 // ChatMemory lists a Chatflow's memories, or those a search finds
@@ -327,9 +344,17 @@ func (h *Hub) ChatMemory(flowID, query string) ([]memory.Memory, error) {
 	}
 	q := memory.ParseQuery(query)
 	q.Limit = 200
-	out, err := h.memoryDB(root).Find(flowFamily(f), q)
+	db := h.memoryDB(root)
+	out, err := db.Find(flowFamily(f), q)
 	if out == nil {
 		out = []memory.Memory{}
+	}
+	// the preferences for every Chatflow, when the search is for preferences too
+	if err == nil && (len(q.Kinds) == 0 || slices.Contains(q.Kinds, memory.Preference)) {
+		qa := q
+		qa.Kinds = []string{memory.Preference}
+		all, _ := db.Find(memory.Everywhere, qa)
+		out = append(out, all...)
 	}
 	return out, err
 }
@@ -346,8 +371,20 @@ func (h *Hub) UpdateChatMemory(flowID, id string, c MemoryChange) (memory.Memory
 	}
 	db := h.memoryDB(root)
 	m, err := db.Get(id)
-	if err != nil || m.Family != flowFamily(f) {
+	if err != nil || (m.Family != flowFamily(f) && m.Family != memory.Everywhere) {
 		return memory.Memory{}, fmt.Errorf("%s has no memory %s", f.Name, id)
+	}
+	if c.Everywhere != nil { // a preference for every Chatflow, or for this one only
+		if m.Kind != memory.Preference {
+			return memory.Memory{}, errors.New("only a preference can apply to every Chatflow")
+		}
+		fam := flowFamily(f)
+		if *c.Everywhere {
+			fam = memory.Everywhere
+		}
+		if id, err = db.Move(id, fam, f.ID); err != nil {
+			return memory.Memory{}, err
+		}
 	}
 	var status, text *string
 	if c.Status != "" {

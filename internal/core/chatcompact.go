@@ -238,7 +238,7 @@ func (h *Hub) saveCompaction(db *memory.DB, f *flow.Flow, s chat.Session, news [
 			continue
 		}
 		if fromPerson(t, said.String()) { // a new one, from the person's words
-			_, _ = db.Remember(memory.Memory{Flow: f.ID, Family: fam, Session: s.ID, Kind: memory.Preference, ArgsSig: sig,
+			_, _ = db.Remember(memory.Memory{Flow: f.ID, Family: prefFamily(db, fam, t), Session: s.ID, Kind: memory.Preference, ArgsSig: sig,
 				Topic: topic, Text: t, Status: memory.Guessed})
 		}
 	}

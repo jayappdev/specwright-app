@@ -170,3 +170,66 @@ func TestCSVMarkdown(t *testing.T) {
 		t.Error("more rows than asked")
 	}
 }
+
+// A preference can apply to every Chatflow: their first prompts and Memory
+// sections have it, said again in another Chatflow it counts as used again,
+// and it can go back to one Chatflow.
+func TestPreferencesForAllChatflows(t *testing.T) {
+	h, ws := flowHub(t)
+	for _, id := range []string{"sales-qa", "ops-qa"} {
+		f := flow.New(id, strings.ToUpper(id))
+		f.Nodes = append(f.Nodes, flow.Node{ID: "chat", Type: "chat", Instructions: "Answer."})
+		f.Edges = []flow.Edge{{From: "start", To: "chat"}}
+		if err := flow.Save(ws, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db := h.memoryDB(ws)
+	euro, _ := db.Remember(memory.Memory{Flow: "sales-qa", Family: "sales-qa", Kind: memory.Preference, Text: "Amounts in €"})
+	act, _ := db.Remember(memory.Memory{Flow: "sales-qa", Family: "sales-qa", Kind: memory.Action, Text: "Query sales"})
+	yes, no := true, false
+	if _, err := h.UpdateChatMemory("sales-qa", act, MemoryChange{Everywhere: &yes}); err == nil {
+		t.Fatal("an action was made to apply everywhere")
+	}
+	m, err := h.UpdateChatMemory("sales-qa", euro, MemoryChange{Everywhere: &yes})
+	if err != nil || m.Family != memory.Everywhere {
+		t.Fatalf("%+v %v", m, err)
+	}
+	ops, _ := h.chatflow(ws, "ops-qa")
+	if txt := h.chatMemoryText(ws, ops, chat.Session{}); !strings.Contains(txt, "- Preference: Amounts in €") {
+		t.Fatalf("not in the other Chatflow's prompt:\n%s", txt)
+	}
+	if ms, _ := h.ChatMemory("ops-qa", ""); len(ms) != 1 || ms[0].ID != euro {
+		t.Fatalf("%+v", ms)
+	}
+	if ms, _ := h.ChatMemory("ops-qa", "kind:action"); len(ms) != 0 {
+		t.Fatalf("%+v", ms)
+	}
+	// said again in the other Chatflow: the same one, used again
+	got := h.rememberPreferences(ws, ops, chat.Session{ID: "s9", Flow: "ops-qa"}, "Show amounts in € please", []string{"amounts in €"})
+	if len(got) != 1 || got[0].ID != euro || db.Has("ops-qa", memory.Preference, "Amounts in €") != "" {
+		t.Fatalf("%+v", got)
+	}
+	if m, _ := db.Get(euro); m.Uses != 2 {
+		t.Fatalf("uses %d", m.Uses)
+	}
+	// back to one Chatflow (the one where that was done)
+	if m, err := h.UpdateChatMemory("ops-qa", euro, MemoryChange{Everywhere: &no}); err != nil || m.Family != "ops-qa" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	sales, _ := h.chatflow(ws, "sales-qa")
+	if strings.Contains(h.chatMemoryText(ws, sales, chat.Session{}), "Amounts") {
+		t.Fatal("still in the first Chatflow")
+	}
+	// the same preference in two Chatflows, both made general: one, uses added up
+	a, _ := db.Remember(memory.Memory{Flow: "sales-qa", Family: "sales-qa", Kind: memory.Preference, Text: "Round to thousands"})
+	b, _ := db.Remember(memory.Memory{Flow: "ops-qa", Family: "ops-qa", Kind: memory.Preference, Text: "round to  thousands", Status: memory.Guessed})
+	_, _ = h.UpdateChatMemory("ops-qa", b, MemoryChange{Everywhere: &yes})
+	m, err = h.UpdateChatMemory("sales-qa", a, MemoryChange{Everywhere: &yes})
+	if err != nil || m.ID != b || m.Uses != 2 || m.Status != memory.Kept {
+		t.Fatalf("%+v %v", m, err)
+	}
+	if _, err := db.Get(a); err == nil {
+		t.Fatal("two copies")
+	}
+}

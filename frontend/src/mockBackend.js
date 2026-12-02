@@ -6986,7 +6986,7 @@ export function createMockBackend(methods) {
         mem
           .filter(
             (m) =>
-              m.family === fam &&
+              (m.family === fam || (m.family === "*" && m.kind === "preference")) &&
               (!terms.length || m.status !== "forgotten") &&
               (!kinds.length || kinds.includes(m.kind)) &&
               words.every((w) => m.text.toLowerCase().includes(w)),
@@ -7024,8 +7024,14 @@ export function createMockBackend(methods) {
       return clone(db.memorySettings);
     },
     async UpdateChatMemory(flow, id, c = {}) {
-      const m = (db.memories || []).find((x) => x.id === id && x.family === flow.replace(/-v\d+$/, ""));
+      const fam = flow.replace(/-v\d+$/, "");
+      const m = (db.memories || []).find((x) => x.id === id && (x.family === fam || x.family === "*"));
       if (!m) throw new Error("no memory " + id + " in this Chatflow");
+      if (c.everywhere !== undefined && c.everywhere !== null) {
+        if (m.kind !== "preference") throw new Error("only a preference can apply to every Chatflow");
+        m.family = c.everywhere ? "*" : fam;
+        m.flow = flow;
+      }
       if (c.status) m.status = c.status;
       if (c.pinned !== undefined && c.pinned !== null) m.pinned = c.pinned;
       if (c.text) m.text = c.text;

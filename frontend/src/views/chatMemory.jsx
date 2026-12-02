@@ -300,7 +300,13 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
   return (
     <div className={"mem-item" + (forgotten ? " mem-forgotten" : "")}>
       <div className="mem-text" title={m.detail || m.text}>
-        {m.pinned && <span className="badge">pinned</span>} {m.text}
+        {m.pinned && <span className="badge">pinned</span>}{" "}
+        {m.family === "*" && (
+          <span className="badge" title="Used in every Chatflow of this project">
+            all Chatflows
+          </span>
+        )}{" "}
+        {m.text}
       </div>
       <div className="mem-meta">
         <small className="muted">
@@ -357,6 +363,19 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
               <button className="link" onClick={() => change({ pinned: !m.pinned })}>
                 {m.pinned ? "Unpin" : "Pin"}
               </button>
+              {m.kind === "preference" && (
+                <button
+                  className="link"
+                  title={
+                    m.family === "*"
+                      ? "Use it in this Chatflow only"
+                      : "Every Chatflow of this project gets this preference"
+                  }
+                  onClick={() => change({ everywhere: m.family !== "*" })}
+                >
+                  {m.family === "*" ? "Only this Chatflow" : "Use in all Chatflows"}
+                </button>
+              )}
               <button className="link" onClick={() => setEdit(m.text)}>
                 Edit
               </button>
@@ -504,7 +523,7 @@ export async function memoryNote(flowId) {
             .slice(0, 10)
             .map(
               (m) =>
-                `- ${m.text}${m.status === "guessed" ? " _(guessed)_" : ""}${m.status === "stale" ? " _(needs a check)_" : ""}${m.pinned ? " _(pinned)_" : ""}`,
+                `- ${m.text}${m.family === "*" ? " _(all Chatflows)_" : ""}${m.status === "guessed" ? " _(guessed)_" : ""}${m.status === "stale" ? " _(needs a check)_" : ""}${m.pinned ? " _(pinned)_" : ""}`,
             )
             .join("\n"),
       );
