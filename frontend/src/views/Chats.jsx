@@ -27,6 +27,7 @@ import {
   setPanelOpen,
 } from "../components/ContextPanel.jsx";
 import { contextWindow } from "./askai.js";
+import { useMemoryHints, RecentArgs, starters } from "./chatMemory.jsx";
 
 const cs = () =>
   (S.chat ||= {
@@ -196,6 +197,7 @@ export function onChatEvent(e) {
 
 function StartForm({ f }) {
   const c = cs();
+  const hints = useMemoryHints(f.id);
   const set = (k, v) => {
     c.inputs[k] = v;
     update();
@@ -217,6 +219,13 @@ function StartForm({ f }) {
       {f.issues?.length > 0 && (
         <div className="banner error">Fix the Chatflow in the Flow designer first: {f.issues.join(" ")}</div>
       )}
+      <RecentArgs
+        hints={hints}
+        onPick={(a) => {
+          c.inputs = { ...c.inputs, ...a };
+          update();
+        }}
+      />
       {f.inputs.map((i) => {
         const v = c.inputs[i.name] ?? i.default ?? "";
         const label = (
@@ -460,6 +469,8 @@ function Conversation({ s, f }) {
     files = c.attach[k] || [],
     end = useRef(null),
     picker = useRef(null);
+  // frequent questions as starters, read while the chat is empty
+  const hints = useMemoryHints(s.flow, !(c.messages[keyOf(s)] || []).length);
   const answering = live !== undefined || (msgs.length && msgs[msgs.length - 1].role === "user");
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" }); // it returns a promise in some browsers: not a clean-up
@@ -625,7 +636,7 @@ function Conversation({ s, f }) {
         {!msgs.length && s.status === "ready" && (
           <div className="chat-empty">
             <p className="muted">Ask anything about this session's data. Type / for commands.</p>
-            {(f?.starters || []).map((q) => (
+            {starters(f?.starters, hints).map((q) => (
               <button key={q} className="chip" onClick={() => send(q)}>
                 {q}
               </button>

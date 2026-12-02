@@ -373,6 +373,7 @@ func (h *Hub) startChat(root string, f *flow.Flow, o FlowRunOptions) (chat.Sessi
 	if err != nil {
 		return chat.Session{}, FlowRunState{}, err
 	}
+	h.rememberSessionArgs(root, f, sess) // chatmemory.go
 	key := chatKey(f.ID, sess.ID)
 	h.chats.mu.Lock()
 	h.chats.ready()
@@ -578,6 +579,7 @@ func (h *Hub) SendChatMessage(flowID, id, text string, files []string) (chat.Mes
 		return chat.Message{}, err
 	}
 	s, _ = st.Get(flowID, id)
+	h.rememberQuestion(root, f, s, text, history) // chatmemory.go
 	h.chatPublish(s, "Question")
 	go h.answerChat(ctx, cancel, root, f, s, history, text, files)
 	return q, nil
@@ -596,6 +598,7 @@ func (h *Hub) StopChatMessage(flowID, id string) error {
 }
 
 func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root string, f *flow.Flow, s chat.Session, history []chat.Message, question string, files []string) {
+	asked := question // as the person typed it (memory: recipes)
 	st := chat.New(root)
 	data := h.openChatData(st, s)
 	defer data.close()
@@ -620,7 +623,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		soFarLast = chat.Usage{}
 	}
 	req := agent.Request{Purpose: "chat", Step: "chat", Dir: root, Model: s.Model, Env: h.childEnv(), ReadOnly: true}
-	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText()))
+	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+h.chatMemoryText(root, f))
 	if s.Refreshed && s.AgentSession != "" { // the setup ran again: the AI gets the new data
 		question = "THE SESSION DATA WAS REFRESHED (it replaces what you had):" + data.text(true) + "\n\n" + question
 	}
@@ -744,6 +747,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		m.Error = "The AI gave no answer."
 	}
 	_, _ = st.Append(s.Flow, s.ID, m)
+	h.rememberAnswer(root, f, s, asked, m) // chatmemory.go
 	upd, _ := st.Update(s.Flow, s.ID, func(x *chat.Session) {
 		if res.SessionID != "" && err == nil {
 			x.AgentSession, x.Agent = res.SessionID, agentName

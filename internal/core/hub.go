@@ -22,6 +22,7 @@ import (
 	"codegen/internal/aishim"
 	"codegen/internal/bus"
 	"codegen/internal/extension"
+	"codegen/internal/memory"
 	"codegen/internal/safeenv"
 	"codegen/internal/session"
 	"codegen/internal/speckit"
@@ -74,6 +75,10 @@ type Hub struct {
 	libs      *extension.LibraryStore // corporate (global) libraries
 	tools     *builtin.Box            // built-in agent tools (read_file, edit_file, …)
 	aiShimDir string                  // claude/copilot launchers put first on tools' PATH ("" = off)
+	// Chatflow memory: the open project's .codegen/memory.db (chatmemory.go)
+	memMu   sync.Mutex
+	mem     *memory.DB
+	memRoot string
 	// Spec Kit download (see speckit.go)
 	sk        skDownload      // the Spec Kit download in progress (speckit.go)
 	perms     permissionState // permission prompts (permissions.go)
@@ -146,6 +151,7 @@ func New(o Options) (*Hub, error) {
 // Close stops the watcher, cancels live runs and closes the bridge.
 func (h *Hub) Close() {
 	h.tools.Close()
+	h.closeMemory()
 	h.mu.Lock()
 	h.closing = true
 	if h.stopWatch != nil {

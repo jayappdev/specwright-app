@@ -6794,6 +6794,38 @@ export function createMockBackend(methods) {
               };
         });
     },
+    // Chatflow memory (Go: chatmemory.go): from the mock's own sessions
+    async ChatMemoryHints(flow) {
+      const c = db.chats || { sessions: [], messages: {} };
+      const ss = c.sessions.filter((x) => x.flow === flow);
+      const label = (inp) =>
+        Object.keys(inp || {})
+          .filter((k) => String(inp[k] || "").trim())
+          .sort()
+          .map((k) => k + " " + String(inp[k]).trim().slice(0, 40))
+          .join(" · ");
+      const args = new Map();
+      for (const x of ss) {
+        const l = label(x.inputs);
+        if (!l) continue;
+        const a = args.get(l) || { inputs: { ...x.inputs }, label: l, uses: 0 };
+        a.uses++;
+        args.set(l, a);
+      }
+      const qs = new Map();
+      for (const x of ss)
+        for (const m of c.messages[flow + "/" + x.id] || [])
+          if (m.role === "user" && m.text && !m.text.startsWith("/"))
+            qs.set(m.text, (qs.get(m.text) || 0) + 1);
+      return {
+        args: [...args.values()].sort((a, b) => b.uses - a.uses).slice(0, 5),
+        questions: [...qs]
+          .filter(([, n]) => n >= 2)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 6)
+          .map(([q]) => q),
+      };
+    },
     async StartChatSession(flow, inputs = {}) {
       const info = (await api.Chatflows()).find((f) => f.id === flow);
       if (!info) throw new Error(flow + " is not a Chatflow");

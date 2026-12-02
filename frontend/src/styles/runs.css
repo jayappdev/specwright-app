@@ -5059,3 +5059,13 @@ button.ctx-chip {
 .ref-hint kbd {
   font-size: 10px;
 }
+
+/* ---- Chatflow memory: arguments used before (views/chatMemory.jsx) ---------------- */
+.mem-args {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}

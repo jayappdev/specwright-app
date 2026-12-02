@@ -834,6 +834,12 @@ func (a *App) ChatData(flowID, id, name string) (string, error) {
 }
 
 // StartChatSession starts a chat session with the Chatflow's inputs.
+// ChatMemoryHints: a Chatflow's arguments used before and its frequent
+// questions (chatmemory.go)
+func (a *App) ChatMemoryHints(flowID string) (core.ChatMemoryHints, error) {
+	return ok(a.hub.ChatMemoryHints(flowID))
+}
+
 func (a *App) StartChatSession(flowID string, inputs map[string]string) (chat.Session, error) {
 	return ok(a.hub.StartChatSession(flowID, inputs))
 }
