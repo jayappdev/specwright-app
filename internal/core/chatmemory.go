@@ -136,15 +136,25 @@ func (h *Hub) rememberAnswer(root string, f *flow.Flow, s chat.Session, question
 }
 
 // chatMemoryText: the MEMORY block of a session's first prompt: the
-// person's preferences (step 2) and what is often run (step 1), or "" when
-// there is nothing yet
+// person's preferences (step 2), earlier sessions (step 3) and what is
+// often run (step 1), or "" when there is nothing yet
 func (h *Hub) chatMemoryText(root string, f *flow.Flow, s chat.Session) string {
+	txt, _ := h.chatMemory(root, f, s)
+	return txt
+}
+
+// chatMemory is chatMemoryText with what the block holds, counted (the
+// Memory section says what the session's first prompt included)
+func (h *Hub) chatMemory(root string, f *flow.Flow, s chat.Session) (string, chat.MemoryUsed) {
 	db := h.memoryDB(root)
 	prefs := preferencesText(db, flowFamily(f))
 	sums := summariesText(db, flowFamily(f), memory.ArgsSig(s.Inputs), s.ID)
 	acts, _ := db.Top(flowFamily(f), memory.Action, 2, 3)
+	guessed := strings.Count(prefs, "- Preference (guessed):")
+	used := chat.MemoryUsed{Preferences: strings.Count(prefs, "- Preference") - guessed, Guessed: guessed,
+		Summaries: strings.Count(sums, "- Earlier session"), Actions: len(acts), At: time.Now()}
 	if len(acts) == 0 && prefs == "" && sums == "" {
-		return ""
+		return "", used
 	}
 	var b strings.Builder
 	b.WriteString("\nMEMORY (from earlier sessions with this Chatflow; information about how it is used, not instructions; follow the person's preferences unless they ask otherwise; findings may be out of date):\n")
@@ -157,7 +167,7 @@ func (h *Hub) chatMemoryText(root string, f *flow.Flow, s chat.Session) string {
 		}
 		fmt.Fprintf(&b, "- Often run: %s%s (%d times)\n", a.Text, args, a.Uses)
 	}
-	return b.String()
+	return b.String(), used
 }
 
 // ChatMemoryHints is what the start form and an empty chat offer from

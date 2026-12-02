@@ -71,6 +71,18 @@ type Session struct {
 	Archived   bool   `json:"archived,omitempty"`
 	// Refreshed: the setup ran again; the next message tells the AI
 	Refreshed bool `json:"refreshed,omitempty"`
+	// MemoryUsed: what the AI's first prompt took from the Chatflow's
+	// memory (nil until a first prompt is sent)
+	MemoryUsed *MemoryUsed `json:"memoryUsed,omitempty"`
+}
+
+// MemoryUsed counts what a first prompt's MEMORY block held.
+type MemoryUsed struct {
+	Preferences int       `json:"preferences"` // kept or pinned
+	Guessed     int       `json:"guessed"`     // guessed preferences
+	Summaries   int       `json:"summaries"`   // earlier sessions
+	Actions     int       `json:"actions"`     // often run
+	At          time.Time `json:"at"`
 }
 
 // Data is one thing the session keeps: a setup step's result, or what a

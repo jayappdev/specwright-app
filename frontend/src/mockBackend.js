@@ -6956,6 +6956,21 @@ export function createMockBackend(methods) {
       if (sess.status !== "ready") throw new Error("the session is still setting up");
       const k = flow + "/" + id;
       const msgs = (c.messages[k] ||= []);
+      if (!sess.memoryUsed) {
+        // what the first prompt takes from memory, as the Go side counts it
+        const fam = flow.replace(/-v\d+$/, "");
+        const prefs = (db.memories || []).filter(
+          (m) => m.family === fam && m.kind === "preference" && m.status !== "forgotten",
+        );
+        const earlier = c.sessions.filter((x) => x.flow === flow && x.id !== id && x.messages >= 2);
+        sess.memoryUsed = {
+          preferences: prefs.filter((m) => m.status !== "guessed").length,
+          guessed: prefs.filter((m) => m.status === "guessed").length,
+          summaries: Math.min(3, earlier.length),
+          actions: 0,
+          at: now(),
+        };
+      }
       const q = { id: "m" + Date.now(), role: "user", text: text.trim(), at: now(), files };
       msgs.push(q);
       sess.messages++;

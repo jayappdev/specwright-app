@@ -1003,6 +1003,8 @@ function Panel({ s, f }) {
             <MemorySection
               flowId={s.flow}
               version={s.messages + "/" + (s.updated || "")}
+              used={s.memoryUsed}
+              started={s.messages > 0}
               onOpenSession={(flow, id) => {
                 if (c.sessions.some((x) => x.flow === flow && x.id === id)) {
                   select(flow, id);

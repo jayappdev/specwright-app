@@ -261,10 +261,27 @@ function MemoryItem({ m, flowId, onChange }) {
   );
 }
 
+// memoryUsedText: what a session's first prompt took from memory
+// (session.memoryUsed), as one line
+export function memoryUsedText(u, started) {
+  if (!u && started) return "Not recorded for this session's first prompt.";
+  if (!u) return "This session's first question will send what is remembered.";
+  const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : "");
+  const parts = [
+    n(u.preferences, "preference", "preferences"),
+    n(u.guessed, "guessed preference", "guessed preferences"),
+    n(u.summaries, "earlier session", "earlier sessions"),
+    n(u.actions, "often-run action", "often-run actions"),
+  ].filter(Boolean);
+  if (!parts.length) return "This session's first prompt included nothing from memory.";
+  const list = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0];
+  return `This session's first prompt included ${list}.`;
+}
+
 // MemorySection: what this Chatflow remembers, grouped by kind, with a
 // search ("revenue", "kind:recipe year:2026"), earlier sessions' summaries
-// and the AI summaries setting
-export function MemorySection({ flowId, version, onOpenSession }) {
+// and the AI summaries setting; used: what this session's first prompt took
+export function MemorySection({ flowId, version, used, started, onOpenSession }) {
   const [q, setQ] = useState("");
   const [showForgotten, setShowForgotten] = useState(false);
   const [settings, setSettings] = useState(null);
@@ -276,6 +293,9 @@ export function MemorySection({ flowId, version, onOpenSession }) {
   const gone = (items || []).filter((m) => m.status === "forgotten");
   return (
     <div className="mem-section">
+      <small className="muted mem-used" title={used?.at ? "Sent " + ago(used.at) : undefined}>
+        {memoryUsedText(used, started)}
+      </small>
       <input
         className="mem-search"
         type="search"

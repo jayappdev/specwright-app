@@ -153,6 +153,15 @@ func TestChatMemoryPreferences(t *testing.T) {
 	if !strings.Contains(first, "- Preference (guessed): Amounts in €") || !strings.Contains(first, "Remember: <the preference") {
 		t.Fatalf("first prompt:\n%s", first)
 	}
+	// the session says what its first prompt took from memory; the first session had none
+	waitChat(t, h, "sales-qa", s2.ID, func(x chat.Session) bool {
+		u := x.MemoryUsed
+		return u != nil && u.Guessed == 1 && u.Preferences == 0 && u.Summaries == 0 && !u.At.IsZero()
+	})
+	waitChat(t, h, "sales-qa", s1.ID, func(x chat.Session) bool {
+		u := x.MemoryUsed
+		return u != nil && u.Guessed == 0 && u.Preferences == 0 && u.Summaries == 0 && u.Actions == 0
+	})
 	// kept: no longer a guess; another flow's memory cannot be changed through this one
 	if _, err := h.UpdateChatMemory("sales-qa", mems[0].ID, MemoryChange{Status: memory.Kept}); err != nil {
 		t.Fatal(err)
@@ -290,6 +299,7 @@ func TestChatCompaction(t *testing.T) {
 	if !strings.Contains(first, "- Earlier session (") || !strings.Contains(first, "year=2026): Compared revenue") || !strings.Contains(first, "Left open: Why did the US slow down?") {
 		t.Fatalf("first prompt:\n%s", first)
 	}
+	waitChat(t, h, "sales-qa", s2.ID, func(x chat.Session) bool { return x.MemoryUsed != nil && x.MemoryUsed.Summaries == 1 })
 	_, _ = h.SendChatMessage("sales-qa", s2.ID, "Compare the revenue by region again", nil)
 	waitAnswer(t, h, "sales-qa", s2.ID, 4)
 	ag.mu.Lock()
