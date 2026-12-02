@@ -25,6 +25,7 @@ import { hasToolGuide } from "../flowGuide.js";
 const GUIDE_TOOLS = {
   "builtin:chart": "visualization",
   "builtin:table": "formattedtable",
+  "builtin:json_report": "jsonreport",
   "builtin:dashboard": "dashboard",
   duckdb_data_query: "dataquery",
 };
