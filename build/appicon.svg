@@ -1,40 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="t">
   <title id="t">FlowWright</title>
   <defs>
-    <linearGradient id="neon" x1="0" y1="1" x2="1" y2="0">
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#11131c"/>
+      <stop offset="1" stop-color="#08090e"/>
+    </linearGradient>
+    <linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="230" y1="740" x2="840" y2="250">
       <stop offset="0" stop-color="#22d3ee"/>
       <stop offset=".55" stop-color="#a78bfa"/>
       <stop offset="1" stop-color="#f472b6"/>
     </linearGradient>
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="22" result="wide"/>
-      <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="near"/>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="12" result="soft"/>
+      <feColorMatrix in="soft" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .7 0" result="halo"/>
       <feMerge>
-        <feMergeNode in="wide"/>
-        <feMergeNode in="wide"/>
-        <feMergeNode in="near"/>
+        <feMergeNode in="halo"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
   </defs>
 
-  <!-- macOS icon grid: 824×824 tile, near black with a faint edge -->
-  <rect x="100" y="100" width="824" height="824" rx="190" fill="#0a0b12"/>
-  <rect x="104" y="104" width="816" height="816" rx="186" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="8"/>
+  <!-- macOS icon grid: 824×824 tile, near black with a hairline edge -->
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#tile)"/>
+  <rect x="102" y="102" width="820" height="820" rx="188" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="3"/>
 
-  <!-- the flow, as neon tubes: a start, an AI step, a chat -->
-  <g filter="url(#glow)" fill="none" stroke="url(#neon)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M320 700 C392 700 392 512 430 512"/>
-    <path d="M594 512 C636 512 646 470 674 470"/>
-    <circle cx="262" cy="700" r="58"/>
-    <rect x="430" y="430" width="164" height="164" rx="42"/>
-    <path d="M512 466 C520 500 526 506 558 512 C526 518 520 524 512 558 C504 524 498 518 466 512 C498 506 504 500 512 466 Z" stroke-width="18"/>
-    <path d="M700 250 H806 a52 52 0 0 1 52 52 V378 a52 52 0 0 1 -52 52 H724 L674 470 L680 426 a52 52 0 0 1 -32 -48 V302 a52 52 0 0 1 52 -52 Z"/>
+  <!-- the flow: a start, an AI step, a chat -->
+  <g filter="url(#glow)" fill="none" stroke="url(#neon)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M318 700 C392 700 384 512 424 512"/>
+    <path d="M600 512 C640 512 648 470 676 470"/>
+    <circle cx="262" cy="700" r="56"/>
+    <rect x="424" y="424" width="176" height="176" rx="44"/>
+    <path d="M512 460 C520 498 526 504 564 512 C526 520 520 526 512 564 C504 526 498 520 460 512 C498 504 504 498 512 460 Z" stroke-width="12"/>
+    <path d="M700 244 H812 a54 54 0 0 1 54 54 V380 a54 54 0 0 1 -54 54 H726 L676 470 L682 430 a54 54 0 0 1 -36 -50 V298 a54 54 0 0 1 54 -54 Z"/>
   </g>
   <g fill="#f9a8d4" filter="url(#glow)">
-    <circle cx="704" cy="340" r="16"/>
-    <circle cx="752" cy="340" r="16"/>
-    <circle cx="800" cy="340" r="16"/>
+    <circle cx="710" cy="339" r="11"/>
+    <circle cx="756" cy="339" r="11"/>
+    <circle cx="802" cy="339" r="11"/>
   </g>
-  <circle cx="262" cy="700" r="16" fill="#a5f3fc" filter="url(#glow)"/>
+  <circle cx="262" cy="700" r="14" fill="#67e8f9" filter="url(#glow)"/>
 </svg>
