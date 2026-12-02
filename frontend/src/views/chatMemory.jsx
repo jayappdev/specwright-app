@@ -50,3 +50,85 @@ export function starters(own = [], hints) {
   const seen = new Set(own.map((q) => q.trim().toLowerCase()));
   return [...own, ...(hints?.questions || []).filter((q) => !seen.has(q.trim().toLowerCase()))].slice(0, 8);
 }
+
+// RememberChips: under an answer, the preferences the chat took from the
+// person's words ("Remember: amounts in €"). They are already saved as a
+// guess; Keep makes them kept, Not this forgets them (and they are not
+// learned again).
+const decided = new Map(); // memory id -> "kept" | "forgotten"
+const looked = new Map(); // flow + ids -> the lookup of their status (one per answer)
+function lookUp(flowId, ids) {
+  const k = flowId + "|" + ids;
+  if (!looked.has(k))
+    looked.set(
+      k,
+      backend
+        .ChatMemory(flowId, "kind:preference")
+        .then((ms) => new Map((ms || []).map((m) => [m.id, m.status])))
+        .catch(() => null),
+    );
+  return looked.get(k);
+}
+export function RememberChips({ flowId, items }) {
+  const [, redraw] = useState(0);
+  const [err, setErr] = useState("");
+  const ids = (items || []).map((it) => it.id).join(",");
+  // a reload: what was chosen before (not listed = forgotten)
+  useEffect(() => {
+    if (!ids || !flowId || !backend.ChatMemory) return;
+    let live = true;
+    lookUp(flowId, ids).then((st) => {
+      if (!st || !live) return;
+      for (const id of ids.split(","))
+        if (!decided.has(id)) {
+          const v = st.get(id);
+          if (!v) decided.set(id, "forgotten");
+          else if (v === "kept") decided.set(id, "kept");
+        }
+      redraw((n) => n + 1);
+    });
+    return () => {
+      live = false;
+    };
+  }, [flowId, ids]);
+  if (!items?.length) return null;
+  const set = (it, status) => {
+    setErr("");
+    backend
+      .UpdateChatMemory(flowId, it.id, { status })
+      .then(() => {
+        decided.set(it.id, status);
+        redraw((n) => n + 1);
+      })
+      .catch((e) => setErr(String(e?.message || e)));
+  };
+  const shown = items.filter((it) => decided.get(it.id) !== "forgotten");
+  if (!shown.length) return null;
+  return (
+    <div className="mem-remember" role="group" aria-label="Preferences to remember">
+      {shown.map((it) => (
+        <div key={it.id} className="mem-pref">
+          <span className="mem-pref-text">
+            <span className="muted">Remember:</span> {it.text}
+          </span>
+          {decided.get(it.id) === "kept" ? (
+            <span className="muted">Kept</span>
+          ) : (
+            <span className="mem-pref-acts">
+              <span className="muted" title="Saved as a guess until you choose">
+                guessed
+              </span>
+              <button type="button" className="btn secondary small" onClick={() => set(it, "kept")}>
+                Keep
+              </button>
+              <button type="button" className="btn secondary small" onClick={() => set(it, "forgotten")}>
+                Not this
+              </button>
+            </span>
+          )}
+        </div>
+      ))}
+      {err && <span className="err-text">{err}</span>}
+    </div>
+  );
+}

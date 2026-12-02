@@ -518,6 +518,7 @@ func chatPrompt(f *flow.Flow, data *chatData, s chat.Session, history []chat.Mes
 	}
 	b.WriteString(tools)
 	b.WriteString(untrustedRule + "\n")
+	b.WriteString(rememberRule)
 	b.WriteString("\nEnd every answer with one last line: `Follow-ups: <question> | <question> | <question>`: two or three short questions the person may want to ask next.\n")
 	if len(history) > 0 {
 		b.WriteString("\nTHE CONVERSATION SO FAR:\n")
@@ -736,6 +737,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	}
 	used.DurationMS = time.Since(t0).Milliseconds()
 	answer, followups := splitFollowups(answer)
+	answer, prefs := splitRemember(answer) // chatmemory.go
 	m := chat.Message{Role: "assistant", Text: h.Store.Redactor().String(answer), Steps: steps, Followups: followups,
 		Usage: &used, Agent: agentName, Model: model}
 	switch {
@@ -745,6 +747,9 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		m.Error = h.Store.Redactor().String(err.Error())
 	case answer == "":
 		m.Error = "The AI gave no answer."
+	}
+	if m.Error == "" {
+		m.Remember = h.rememberPreferences(root, f, s, asked, prefs) // chatmemory.go
 	}
 	_, _ = st.Append(s.Flow, s.ID, m)
 	h.rememberAnswer(root, f, s, asked, m) // chatmemory.go

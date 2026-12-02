@@ -6826,6 +6826,31 @@ export function createMockBackend(methods) {
           .map(([q]) => q),
       };
     },
+    // memories the mock keeps (preferences only): ChatMemory / UpdateChatMemory
+    async ChatMemory(flow, query = "") {
+      const fam = flow.replace(/-v\d+$/, "");
+      const words = query
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((w) => w && !w.includes(":"));
+      return clone(
+        (db.memories || []).filter(
+          (m) =>
+            m.family === fam &&
+            m.status !== "forgotten" &&
+            words.every((w) => m.text.toLowerCase().includes(w)),
+        ),
+      );
+    },
+    async UpdateChatMemory(flow, id, c = {}) {
+      const m = (db.memories || []).find((x) => x.id === id && x.family === flow.replace(/-v\d+$/, ""));
+      if (!m) throw new Error("no memory " + id + " in this Chatflow");
+      if (c.status) m.status = c.status;
+      if (c.pinned !== undefined && c.pinned !== null) m.pinned = c.pinned;
+      if (c.text) m.text = c.text;
+      persist();
+      return clone(m);
+    },
     async StartChatSession(flow, inputs = {}) {
       const info = (await api.Chatflows()).find((f) => f.id === flow);
       if (!info) throw new Error(flow + " is not a Chatflow");
@@ -6933,6 +6958,29 @@ export function createMockBackend(methods) {
           1000,
         );
       }
+      // a lasting wish in the question ("in euros", "always …") becomes a
+      // guessed preference, as the Go side does from the answer's Remember: line
+      const remember = [];
+      const pref = /\b(in euros|always|never|from now on|leave out|prefer)\b/i.exec(text);
+      if (pref) {
+        const m = {
+          id: "mem" + Date.now(),
+          flow,
+          family: flow.replace(/-v\d+$/, ""),
+          session: id,
+          kind: "preference",
+          text: /euros/i.test(text)
+            ? "Amounts in €"
+            : text
+                .trim()
+                .replace(/[.!]+$/, "")
+                .slice(0, 120),
+          status: "guessed",
+          created: now(),
+        };
+        (db.memories ||= []).push(m);
+        remember.push({ id: m.id, text: m.text });
+      }
       const t0 = tool ? 1100 : 400;
       const parts = answer.split("\n\n");
       parts.forEach((p, i) =>
@@ -6963,6 +7011,7 @@ export function createMockBackend(methods) {
             at: now(),
             steps,
             followups: ["Why is EU ahead?", "How about last year?", "Chart it by region"],
+            remember,
             usage,
             agent: copilot ? "copilot" : "claude",
             model: copilot ? "gpt-5" : "claude-sonnet",

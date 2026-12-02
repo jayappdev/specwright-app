@@ -27,7 +27,7 @@ import {
   setPanelOpen,
 } from "../components/ContextPanel.jsx";
 import { contextWindow } from "./askai.js";
-import { useMemoryHints, RecentArgs, starters } from "./chatMemory.jsx";
+import { useMemoryHints, RecentArgs, RememberChips, starters } from "./chatMemory.jsx";
 
 const cs = () =>
   (S.chat ||= {
@@ -430,6 +430,7 @@ function Message({ m, s, last, onAsk }) {
           </div>
         )}
         {m.error && <div className="banner error chat-err">{m.error}</div>}
+        {m.role === "assistant" && <RememberChips flowId={s?.flow} items={m.remember} />}
         {last && (m.followups || []).length > 0 && (
           <div className="chat-follow">
             {m.followups.map((q) => (

@@ -199,6 +199,8 @@ const METHODS = [
   "SecretRefUses",
   "StartChatSession",
   "ChatMemoryHints",
+  "ChatMemory",
+  "UpdateChatMemory",
   "SendChatMessage",
   "StopChatMessage",
   "RenameChatSession",

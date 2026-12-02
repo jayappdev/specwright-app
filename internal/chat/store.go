@@ -84,6 +84,12 @@ type Data struct {
 	At    time.Time `json:"at"`
 }
 
+// RememberItem is a preference an answer saved in memory: its memory id.
+type RememberItem struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
 // Message is one turn of the conversation.
 type Message struct {
 	ID   string    `json:"id"`
@@ -96,6 +102,9 @@ type Message struct {
 	Error string    `json:"error,omitempty"`
 	// Followups: questions the assistant suggests next
 	Followups []string `json:"followups,omitempty"`
+	// Remember: preferences the person stated, saved in the Chatflow's
+	// memory (as guessed until the person keeps them)
+	Remember []RememberItem `json:"remember,omitempty"`
 	// what answering it took (an answer's), with which agent and model
 	Usage *Usage `json:"usage,omitempty"`
 	Agent string `json:"agent,omitempty"`
