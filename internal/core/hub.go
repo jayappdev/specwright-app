@@ -166,13 +166,32 @@ func (h *Hub) Close() {
 		r.Cancel()
 		live = append(live, r)
 	}
+	flows := make([]*flowRun, 0, len(h.flowRuns))
+	for _, fr := range h.flowRuns {
+		flows = append(flows, fr)
+	}
 	h.mu.Unlock()
+	for _, fr := range flows { // flow runs still going stop (a finished one: nothing to do)
+		if fr.cancel != nil {
+			fr.cancel()
+		}
+	}
 	h.cancel()
 	waitTimeout(&h.sched, 3*time.Second) // the scheduler and its folder watchers stop
 	for _, r := range live {             // let runs record their end before we return
 		select {
 		case <-r.Done():
 		case <-time.After(3 * time.Second):
+		}
+	}
+	wait := time.After(3 * time.Second) // flow runs too: they write their record and files last
+	for _, fr := range flows {
+		if fr.done == nil {
+			continue
+		}
+		select {
+		case <-fr.done:
+		case <-wait:
 		}
 	}
 	if h.Bridge != nil {
