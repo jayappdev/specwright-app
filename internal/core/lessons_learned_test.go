@@ -45,7 +45,7 @@ func TestLessonsBudget(t *testing.T) {
 		t.Fatalf("people's lessons first:\n%s", note)
 	}
 	// learned ones are pruned to the newest few per step
-	fr := &flowRun{flow: &flow.Flow{ID: "notes"}}
+	fr := &flowRun{Flow: &flow.Flow{ID: "notes"}}
 	h.pruneLearned(fr, "write", "judge")
 	ls, _ := h.FlowLessons("notes")
 	n := 0

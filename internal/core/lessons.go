@@ -46,10 +46,10 @@ const (
 
 // learnFromReview keeps a reviewer's request as a lesson for the step.
 func (h *Hub) learnFromReview(fr *flowRun, step, text, source string) {
-	if strings.TrimSpace(text) == "" || fr.flow == nil || fr.flow.ID == "" {
+	if strings.TrimSpace(text) == "" || fr.Flow == nil || fr.Flow.ID == "" {
 		return
 	}
-	if _, err := h.Store.AddLesson(store.Lesson{Workspace: h.Root(), Flow: fr.flow.ID, Step: step, Text: text, Source: source, RunID: fr.st.ID}); err == nil {
+	if _, err := h.Store.AddLesson(store.Lesson{Workspace: h.Root(), Flow: fr.Flow.ID, Step: step, Text: text, Source: source, RunID: fr.St.ID}); err == nil {
 		h.flowPublish(fr, "flow.lesson", "Kept for later runs of this step: "+clipText(text, 160), map[string]any{"_step": step, "text": text})
 	}
 }
@@ -74,8 +74,8 @@ func (h *Hub) learnFromJudge(fr *flowRun, step, reason string) {
 }
 
 func (h *Hub) pruneLearned(fr *flowRun, step, source string) {
-	if fr.flow != nil {
-		_ = h.Store.PruneLessons(h.Root(), fr.flow.ID, step, source, keepLearned)
+	if fr.Flow != nil {
+		_ = h.Store.PruneLessons(h.Root(), fr.Flow.ID, step, source, keepLearned)
 	}
 }
 

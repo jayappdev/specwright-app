@@ -19,21 +19,21 @@ import (
 )
 
 func (h *Hub) execFlow(ctx context.Context, root string, fr *flowRun) {
-	defer close(fr.done)
-	defer fr.cancel()
-	o := fr.st.Options
+	defer close(fr.Done)
+	defer fr.Cancel()
+	o := fr.St.Options
 	final, reason := "done", ""
 	defer func() {
-		fr.update(func(st *FlowRunState) {
+		fr.Update(func(st *FlowRunState) {
 			st.Status, st.Error, st.Ended, st.Review = final, reason, time.Now(), nil
 			st.Usage.DurationMS = time.Since(st.Started).Milliseconds()
 		})
-		st := fr.snapshot()
+		st := fr.Snapshot()
 		h.flowPublish(fr, "run.usage", fmt.Sprintf("Usage: %d in · %d out · %d tools · %d AI calls", st.Usage.InputTokens, st.Usage.OutputTokens, st.Usage.ToolCalls, st.Usage.ModelCalls),
 			map[string]any{"input_tokens": st.Usage.InputTokens, "output_tokens": st.Usage.OutputTokens, "cost_usd": st.Usage.CostUSD, "premium_requests": st.Usage.PremiumRequests, "tool_calls": st.Usage.ToolCalls})
 		h.flowState(fr)
 		h.flowPublish(fr, "run.end", "Flow "+final, map[string]any{"state": final, "reason": reason})
-		_ = h.Store.SaveRun(store.Run{ID: st.ID, Workspace: root, Workflow: st.FlowID, Step: "flow", Agent: st.Agent, Model: st.Model, State: final, Reason: reason, Started: st.Started, Ended: st.Ended, Events: fr.seq, Usage: st.Usage,
+		_ = h.Store.SaveRun(store.Run{ID: st.ID, Workspace: root, Workflow: st.FlowID, Step: "flow", Agent: st.Agent, Model: st.Model, State: final, Reason: reason, Started: st.Started, Ended: st.Ended, Events: fr.Seq, Usage: st.Usage,
 			Kind: "flow", Title: st.FlowName, Ask: flowAsk(st.Options.Inputs), Trigger: triggerTag(st.Options.Trigger), TriggerName: triggerName(st.Options.Trigger)})
 		minutes := 0
 		if final == "done" {
@@ -47,7 +47,7 @@ func (h *Hub) execFlow(ctx context.Context, root string, fr *flowRun) {
 	}()
 
 	if !o.StartAt.IsZero() && time.Until(o.StartAt) > 0 {
-		fr.update(func(st *FlowRunState) { st.Status = "scheduled" })
+		fr.Update(func(st *FlowRunState) { st.Status = "scheduled" })
 		h.flowState(fr)
 		h.flowPublish(fr, "flow.scheduled", "Starts at "+o.StartAt.Local().Format("15:04, Jan 2"), nil)
 		select {
@@ -55,19 +55,19 @@ func (h *Hub) execFlow(ctx context.Context, root string, fr *flowRun) {
 		case <-ctx.Done():
 			final, reason = "stopped", "stopped before it started"
 			return
-		case d := <-fr.decide:
+		case d := <-fr.Decide:
 			if d.Action == "stop" {
 				final, reason = "stopped", "stopped before it started"
 				return
 			}
 		}
-		fr.update(func(st *FlowRunState) { st.Status = "running" })
+		fr.Update(func(st *FlowRunState) { st.Status = "running" })
 	}
 	if err := h.promptSecrets(ctx, fr); err != nil {
 		final, reason = "failed", err.Error()
 		return
 	}
-	o = fr.st.Options
+	o = fr.St.Options
 
 	items, err := flowItems(o)
 	if err != nil {
@@ -75,11 +75,11 @@ func (h *Hub) execFlow(ctx context.Context, root string, fr *flowRun) {
 		return
 	}
 	passes := max(1, min(o.Repeat, 50))
-	fr.update(func(st *FlowRunState) { st.Passes, st.Items = passes, len(items) })
+	fr.Update(func(st *FlowRunState) { st.Passes, st.Items = passes, len(items) })
 	failed := false
 	for pass := 1; pass <= passes; pass++ {
 		for i, item := range items {
-			inputs := o.values()
+			inputs := o.Values()
 			label := ""
 			if item != nil {
 				inputs[o.ForEach.Input] = *item
@@ -88,9 +88,9 @@ func (h *Hub) execFlow(ctx context.Context, root string, fr *flowRun) {
 					label = label[:60] + "…"
 				}
 			}
-			fr.update(func(st *FlowRunState) {
+			fr.Update(func(st *FlowRunState) {
 				st.Pass, st.Item, st.ItemLabel, st.Status = pass, i+1, label, "running"
-				st.Steps = stepStates(fr.flow)
+				st.Steps = stepStates(fr.Flow)
 			})
 			if passes > 1 || len(items) > 1 {
 				h.flowPublish(fr, "flow.pass", passLabel(pass, passes, i+1, len(items), label), nil)
@@ -200,14 +200,14 @@ func flowItems(o FlowRunOptions) ([]*string, error) {
 }
 
 func (h *Hub) execPass(ctx context.Context, root string, fr *flowRun, inputs map[string]string, item string) error {
-	f := fr.flow
+	f := fr.Flow
 	order, err := f.Order()
 	if err != nil {
 		return err
 	}
 	li, _ := f.Loops()
 	d := flow.Data{Inputs: inputs, Steps: map[string]string{}, Context: h.flowContext(f), Skills: h.flowSkills(f), Flow: f.Name,
-		Files: map[string]string{}, Branches: map[string][]string{}, Env: flowEnv(f, fr.st.Options), Secrets: fr.refSecrets}
+		Files: map[string]string{}, Branches: map[string][]string{}, Env: flowEnv(f, fr.St.Options), Secrets: fr.RefSecrets}
 	stopped := false
 	return h.runNodes(ctx, root, fr, order, li, &d, map[string]string{}, item, &stopped)
 }
@@ -215,8 +215,8 @@ func (h *Hub) execPass(ctx context.Context, root string, fr *flowRun, inputs map
 // runNodes runs steps ids (in run order) with data d. A Loop step runs the
 // steps inside it once per item (runLoop); they are skipped here.
 func (h *Hub) runNodes(ctx context.Context, root string, fr *flowRun, ids []string, li flow.LoopInfo, d *flow.Data, status map[string]string, item string, stopped *bool) error {
-	f := fr.flow
-	o := fr.st.Options
+	f := fr.Flow
+	o := fr.St.Options
 	skip := map[string]bool{}
 	for _, s := range o.Skip {
 		skip[s] = true
@@ -236,8 +236,8 @@ func (h *Hub) runNodes(ctx context.Context, root string, fr *flowRun, ids []stri
 		if ps := f.Parents(id); len(ps) > 0 {
 			live = f.LiveParents(id, func(p string) bool { return status[p] == "off" }, d.Branches)
 			if len(live) == 0 && !slices.ContainsFunc(ps, func(p string) bool { return status[p] == "failed" }) {
-				fr.update(func(st *FlowRunState) {
-					s := fr.step(id)
+				fr.Update(func(st *FlowRunState) {
+					s := fr.Step(id)
 					s.Status, s.Error = "skipped", "not on the path the flow took"
 				})
 				status[id] = "off"
@@ -249,14 +249,14 @@ func (h *Hub) runNodes(ctx context.Context, root string, fr *flowRun, ids []stri
 		fixing := n.Type == "improve" && flow.ImprovePair(n) == "before" // it runs a failed tool again
 		for _, p := range f.Parents(id) {
 			ran := false // the tool ran and failed (not skipped because a step before it failed)
-			fr.update(func(st *FlowRunState) { s := fr.step(p); ran = s != nil && s.Status == "failed" })
+			fr.Update(func(st *FlowRunState) { s := fr.Step(p); ran = s != nil && s.Status == "failed" })
 			if status[p] == "failed" && !(fixing && ran) {
 				blocked = "a step before it failed"
 			}
 		}
 		if skip[id] || blocked != "" {
 			why := firstNonEmpty(blocked, "skipped by you")
-			fr.update(func(st *FlowRunState) { s := fr.step(id); s.Status = "skipped"; s.Error = why })
+			fr.Update(func(st *FlowRunState) { s := fr.Step(id); s.Status = "skipped"; s.Error = why })
 			status[id] = "skipped"
 			if blocked != "" || n.Type == "loop" {
 				status[id] = "failed" // keep blocking the steps after it
@@ -301,8 +301,8 @@ func (h *Hub) runNodes(ctx context.Context, root string, fr *flowRun, ids []stri
 				if p := h.flowOutputFile(fr, x, out); p != "" {
 					d.Files[x] = p
 				}
-				fr.update(func(st *FlowRunState) {
-					s := fr.step(x)
+				fr.Update(func(st *FlowRunState) {
+					s := fr.Step(x)
 					s.Status, s.Output, s.Notes = "done", "", []string{"reused from the earlier run"}
 					s.Output, s.Truncated = clip(out)
 					if x == id && n.Type == "decision" {
@@ -343,26 +343,26 @@ func (h *Hub) runNodes(ctx context.Context, root string, fr *flowRun, ids []stri
 		dd.Live = live
 		out, err := h.runFlowStep(ctx, root, fr, &n, dd, item)
 		if partner != "" { // the paired tool's last run is its result
-			fr.mu.Lock()
-			pr, ok := fr.paired[partner]
-			delete(fr.paired, partner)
-			fr.mu.Unlock()
+			fr.Mu.Lock()
+			pr, ok := fr.Paired[partner]
+			delete(fr.Paired, partner)
+			fr.Mu.Unlock()
 			if ok {
-				d.Steps[partner] = pr.out
-				if p := h.flowOutputFile(fr, partner, pr.out); p != "" {
+				d.Steps[partner] = pr.Out
+				if p := h.flowOutputFile(fr, partner, pr.Out); p != "" {
 					d.Files[partner] = p
 				}
 			}
 			status[partner] = map[bool]string{true: "failed", false: "done"}[err != nil]
 			if err == nil {
-				fr.update(func(st *FlowRunState) {
-					if s := fr.step(partner); s != nil && s.Status == "failed" {
+				fr.Update(func(st *FlowRunState) {
+					if s := fr.Step(partner); s != nil && s.Status == "failed" {
 						s.Status = "done" // its error was the Improve step's to fix
 					}
 				})
 			} else if flow.ImprovePair(n) == "after" {
-				fr.update(func(st *FlowRunState) {
-					if s := fr.step(partner); s != nil && s.Status == "pending" {
+				fr.Update(func(st *FlowRunState) {
+					if s := fr.Step(partner); s != nil && s.Status == "pending" {
 						s.Status, s.Error = "skipped", firstNonEmpty(n.Title, n.ID)+" failed"
 					}
 				})
@@ -376,7 +376,7 @@ func (h *Hub) runNodes(ctx context.Context, root string, fr *flowRun, ids []stri
 		}
 		if err == nil && n.Type == "decision" { // the paths it took
 			var bs []string
-			fr.update(func(st *FlowRunState) { bs = fr.step(id).Branches })
+			fr.Update(func(st *FlowRunState) { bs = fr.Step(id).Branches })
 			d.Branches = maps.Clone(d.Branches)
 			if d.Branches == nil {
 				d.Branches = map[string][]string{}
@@ -402,12 +402,12 @@ func (h *Hub) runNodes(ctx context.Context, root string, fr *flowRun, ids []stri
 			d.Files[id] = p // {{<step>.output_file}}
 		}
 		if d.ItemCount > 0 { // each item's result is kept too
-			_, _ = h.writeRunFile(fmt.Sprintf("%s/items/%03d.%s", stepFilesDir(fr.st.ID, id), d.ItemIndex, contentExt(out)), out)
+			_, _ = h.writeRunFile(fmt.Sprintf("%s/items/%03d.%s", stepFilesDir(fr.St.ID, id), d.ItemIndex, contentExt(out)), out)
 		}
 		status[id] = "done"
 		if o.StopAfter != "" && o.StopAfter == id {
 			// mark the rest as skipped
-			fr.update(func(st *FlowRunState) {
+			fr.Update(func(st *FlowRunState) {
 				for i := range st.Steps {
 					if st.Steps[i].Status == "pending" {
 						st.Steps[i].Status, st.Steps[i].Error = "skipped", "the run stops after "+firstNonEmpty(n.Title, n.ID)
@@ -425,12 +425,12 @@ func (h *Hub) runNodes(ctx context.Context, root string, fr *flowRun, ids []stri
 // runLoop splits the loop's list into items, runs body once per item and
 // gathers the results with the Gather step g.
 func (h *Hub) runLoop(ctx context.Context, root string, fr *flowRun, n *flow.Node, body []string, g string, li flow.LoopInfo, d *flow.Data, status map[string]string, item string, stopped *bool) error {
-	f := fr.flow
+	f := fr.Flow
 	start := time.Now()
 	title := firstNonEmpty(n.Title, n.ID)
 	setLoop := func(fn func(s *FlowStepState)) {
-		fr.update(func(st *FlowRunState) {
-			if s := fr.step(n.ID); s != nil {
+		fr.Update(func(st *FlowRunState) {
+			if s := fr.Step(n.ID); s != nil {
 				fn(s)
 			}
 		})
@@ -448,8 +448,8 @@ func (h *Hub) runLoop(ctx context.Context, root string, fr *flowRun, n *flow.Nod
 			}
 		}
 		status[g] = "failed"
-		fr.update(func(st *FlowRunState) {
-			if s := fr.step(g); s != nil && (s.Status == "pending" || s.Status == "") {
+		fr.Update(func(st *FlowRunState) {
+			if s := fr.Step(g); s != nil && (s.Status == "pending" || s.Status == "") {
 				s.Status, s.Error = "skipped", "the loop "+title+" failed"
 			}
 		})
@@ -548,12 +548,12 @@ func (h *Hub) runLoop(ctx context.Context, root string, fr *flowRun, n *flow.Nod
 
 	// gather
 	gn := *f.Node(g)
-	fr.mu.Lock()
-	if fr.gathered == nil {
-		fr.gathered = map[string][]flow.ItemResult{}
+	fr.Mu.Lock()
+	if fr.Gathered == nil {
+		fr.Gathered = map[string][]flow.ItemResult{}
 	}
-	fr.gathered[g] = results
-	fr.mu.Unlock()
+	fr.Gathered[g] = results
+	fr.Mu.Unlock()
 	out, err := h.runFlowStep(ctx, root, fr, &gn, *d, item)
 	if err != nil {
 		status[g] = "failed"
@@ -579,13 +579,13 @@ func fixedNext(f *flow.Flow, id string) bool {
 }
 
 func (h *Hub) wantsReview(fr *flowRun, n *flow.Node, inLoop bool) bool {
-	if fr.noReview || n.Type == "start" || n.Type == "gather" || n.Type == "improve" { // an Improve step asks for approval itself
+	if fr.NoReview || n.Type == "start" || n.Type == "gather" || n.Type == "improve" { // an Improve step asks for approval itself
 		return false
 	}
-	if inLoop && fr.st.Options.Review != "each" { // once per item would be too many: only marked steps
-		return n.Review && fr.st.Options.Review != "none"
+	if inLoop && fr.St.Options.Review != "each" { // once per item would be too many: only marked steps
+		return n.Review && fr.St.Options.Review != "none"
 	}
-	switch fr.st.Options.Review {
+	switch fr.St.Options.Review {
 	case "none":
 		return false
 	case "each":
@@ -599,8 +599,8 @@ func (h *Hub) wantsReview(fr *flowRun, n *flow.Node, inLoop bool) bool {
 // runFlowStep runs one step and records its state.
 func (h *Hub) runFlowStep(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, item string) (string, error) {
 	start := time.Now()
-	fr.update(func(st *FlowRunState) {
-		s := fr.step(n.ID)
+	fr.Update(func(st *FlowRunState) {
+		s := fr.Step(n.ID)
 		s.Status, s.Started, s.Error, s.Attempts = "running", start, "", s.Attempts+1
 		if d.ItemCount > 0 {
 			s.Iteration, s.Iterations = d.ItemIndex, d.ItemCount
@@ -614,8 +614,8 @@ func (h *Hub) runFlowStep(ctx context.Context, root string, fr *flowRun, n *flow
 	if err != nil {
 		err = errors.New(h.Store.Redactor().String(err.Error()))
 	}
-	fr.update(func(st *FlowRunState) {
-		s := fr.step(n.ID)
+	fr.Update(func(st *FlowRunState) {
+		s := fr.Step(n.ID)
 		s.Ended, s.DurationMS = time.Now(), time.Since(start).Milliseconds()
 		s.Usage.Add(u)
 		st.Usage.Add(u)

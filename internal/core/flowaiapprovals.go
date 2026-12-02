@@ -167,8 +167,8 @@ func (h *Hub) callerRun(ctx context.Context) (runID, flowID, root string) {
 	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	if fr := h.flowRuns[runID]; fr != nil && fr.flow != nil {
-		return runID, fr.flow.ID, h.root
+	if fr := h.flowRuns[runID]; fr != nil && fr.Flow != nil {
+		return runID, fr.Flow.ID, h.root
 	}
 	return runID, "", ""
 }

@@ -252,7 +252,7 @@ func (h *Hub) SaveTrialAsVersion(runID string) (FlowState, error) {
 	fr := h.flowRuns[runID]
 	h.mu.RUnlock()
 	if fr != nil {
-		fr.update(func(s *FlowRunState) {
+		fr.Update(func(s *FlowRunState) {
 			s.Trial.Applied = true
 			s.Trial.SavedAs = res.Flow.ID
 			s.Changes = append(s.Changes, "saved "+strings.Join(names, ", ")+" as a new version")

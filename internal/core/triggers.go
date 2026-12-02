@@ -53,19 +53,6 @@ import (
 	"codegen/internal/watch"
 )
 
-// RunTrigger says what started a run.
-type RunTrigger struct {
-	Kind string `json:"kind"` // schedule | flow | files
-	ID   string `json:"id"`
-	Name string `json:"name,omitempty"`
-	// Chain: the flows whose runs led to this one ("flow" triggers)
-	Chain []string `json:"chain,omitempty"`
-	// Attempt: a retry after a failed run (1, 2, …); Vars: what started the
-	// run ({{trigger.x}}), kept so a retry gets the same values
-	Attempt int               `json:"attempt,omitempty"`
-	Vars    map[string]string `json:"vars,omitempty"`
-}
-
 // maxTriggeredRuns is how many runs triggers may have going at once in a
 // project; maxQueued how many runs one trigger may have waiting.
 const (
@@ -692,7 +679,7 @@ func (h *Hub) flowRunning(flowID string) bool {
 	}
 	h.mu.RUnlock()
 	for _, fr := range runs {
-		if st := fr.snapshot(); st.FlowID == flowID && st.Trial == nil && slicesContains(flowLive, st.Status) {
+		if st := fr.Snapshot(); st.FlowID == flowID && st.Trial == nil && slicesContains(flowLive, st.Status) {
 			return true
 		}
 	}

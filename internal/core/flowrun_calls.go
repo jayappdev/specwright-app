@@ -46,11 +46,11 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 	h.flowPublish(fr, "tool.call", name+" "+argSummary(args), map[string]any{"_step": step, "tool": name, "args": args, "id": id})
 	called := time.Now()
 	flowID := ""
-	if fr.flow != nil {
-		flowID = fr.flow.ID
+	if fr.Flow != nil {
+		flowID = fr.Flow.ID
 	}
 	record := func(ok bool, ms int64, msg string) { // tool reliability (toolstats.go)
-		h.recordToolCall(store.ToolCall{Workspace: root, Tool: name, Source: "flow", OK: ok, DurationMS: ms, Error: msg, Args: args, RunID: fr.st.ID, Flow: flowID, Step: strings.TrimSuffix(step, "-out")})
+		h.recordToolCall(store.ToolCall{Workspace: root, Tool: name, Source: "flow", OK: ok, DurationMS: ms, Error: msg, Args: args, RunID: fr.St.ID, Flow: flowID, Step: strings.TrimSuffix(step, "-out")})
 	}
 	fail := func(err error) (string, error) {
 		h.flowPublish(fr, "tool.result", name+" failed", map[string]any{"_step": step, "tool": name, "id": id, "ok": false, "output": err.Error()})
@@ -103,9 +103,9 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 				if in.file != "" {
 					env = append(env, "SPECWRIGHT_INPUT_FILE="+in.file)
 				}
-				env = append(env, "SPECWRIGHT_STEP="+step, "SPECWRIGHT_RUN="+fr.st.ID)
+				env = append(env, "SPECWRIGHT_STEP="+step, "SPECWRIGHT_RUN="+fr.St.ID)
 			}
-			for k, v := range fr.st.Options.Env { // a Chatflow's variables and secrets
+			for k, v := range fr.St.Options.Env { // a Chatflow's variables and secrets
 				env = append(env, k+"="+v)
 			}
 			return extension.ExecInput(ctx, root, *e, args, secrets, env, timeout, stdin), nil
@@ -117,9 +117,9 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 	}
 	// the AI the tool used itself (its own claude / copilot calls)
 	if au, ev, used := toolAIUsage(name, res.AI); used {
-		fr.update(func(st *FlowRunState) {
+		fr.Update(func(st *FlowRunState) {
 			st.Usage.Add(au)
-			if s := fr.step(strings.TrimSuffix(step, "-out")); s != nil {
+			if s := fr.Step(strings.TrimSuffix(step, "-out")); s != nil {
 				s.Usage.Add(au)
 			}
 		})
@@ -128,10 +128,10 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 	}
 	// keep what the tool was called with and what it returned
 	files := map[string]any{}
-	base := stepFilesDir(fr.st.ID, strings.TrimSuffix(step, "-out"))
+	base := stepFilesDir(fr.St.ID, strings.TrimSuffix(step, "-out"))
 	prefix := ""
-	fr.update(func(st *FlowRunState) {
-		if fs := fr.step(step); fs == nil || fs.Type == "output" {
+	fr.Update(func(st *FlowRunState) {
+		if fs := fr.Step(step); fs == nil || fs.Type == "output" {
 			prefix = unsafeFile.ReplaceAllString(name, "_") + "-" // an output action's tool
 		}
 	})
@@ -143,8 +143,8 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 	if rel, err := h.writeRunFile(base+"/"+prefix+"output."+contentExt(res.Output), res.Output); err == nil {
 		files["output_file"] = rel
 		if prefix == "" {
-			fr.update(func(st *FlowRunState) {
-				if s := fr.step(step); s != nil {
+			fr.Update(func(st *FlowRunState) {
+				if s := fr.Step(step); s != nil {
 					s.OutputFile = rel
 				}
 			})
@@ -247,7 +247,7 @@ func (h *Hub) flowAgent(ctx context.Context, root string, fr *flowRun, step, pro
 	}
 	// a bridge token of this run's own: its calls are matched to this flow's
 	// pre-approved AI actions (flowaiapprovals.go)
-	scoped, endScope := h.Bridge.NewScope(fr.st.ID)
+	scoped, endScope := h.Bridge.NewScope(fr.St.ID)
 	defer endScope()
 	mcp, done, err := h.mcpConfigToken(true, scoped)
 	if err != nil {
@@ -264,7 +264,7 @@ func (h *Hub) flowAgent(ctx context.Context, root string, fr *flowRun, step, pro
 			u.CachedTokens += toInt(ev.Data["cached_tokens"])
 			u.ModelCalls++
 			if m, _ := ev.Data["model"].(string); m != "" {
-				fr.update(func(st *FlowRunState) { st.Model = m })
+				fr.Update(func(st *FlowRunState) { st.Model = m })
 			}
 		case "model.response":
 			u.OutputTokens += toInt(ev.Data["output_tokens"])

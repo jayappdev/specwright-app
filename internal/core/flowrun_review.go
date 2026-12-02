@@ -15,36 +15,36 @@ import (
 func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, item, out string) (string, error) {
 	for {
 		clipped, _ := clip(out)
-		fr.update(func(st *FlowRunState) {
+		fr.Update(func(st *FlowRunState) {
 			st.Status = "review"
 			st.Review = &FlowReview{Step: n.ID, Title: firstNonEmpty(n.Title, n.ID), Type: n.Type, Output: clipped}
-			s := fr.step(n.ID)
+			s := fr.Step(n.ID)
 			s.Status, s.Output = "review", clipped
 		})
 		h.flowState(fr)
 		h.flowPublish(fr, "flow.review", "Waiting for your review of "+firstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID, "node": n.ID})
 		var dec FlowDecision
 		select {
-		case dec = <-fr.decide:
+		case dec = <-fr.Decide:
 		case <-ctx.Done():
 			return "", ctx.Err()
 		}
-		fr.update(func(st *FlowRunState) { st.Status, st.Review = "running", nil })
+		fr.Update(func(st *FlowRunState) { st.Status, st.Review = "running", nil })
 		note := ""
 		switch dec.Action {
 		case "continue", "":
-			fr.update(func(st *FlowRunState) { fr.step(n.ID).Status = "done" })
+			fr.Update(func(st *FlowRunState) { fr.Step(n.ID).Status = "done" })
 			h.flowPublish(fr, "gate.approved", "Accepted "+firstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID})
 			h.flowState(fr)
 			return out, nil
 		case "no-more-reviews":
-			fr.noReview = true
-			fr.update(func(st *FlowRunState) { fr.step(n.ID).Status = "done" })
+			fr.NoReview = true
+			fr.Update(func(st *FlowRunState) { fr.Step(n.ID).Status = "done" })
 			h.flowPublish(fr, "gate.approved", "Accepted; no more reviews in this run", map[string]any{"_step": n.ID})
 			h.flowState(fr)
 			return out, nil
 		case "stop":
-			fr.update(func(st *FlowRunState) { fr.step(n.ID).Status = "done" })
+			fr.Update(func(st *FlowRunState) { fr.Step(n.ID).Status = "done" })
 			h.flowPublish(fr, "gate.rejected", "Stopped at "+firstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID})
 			return "", errFlowStopped
 		case "edit":
@@ -59,12 +59,12 @@ func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.
 			h.flowPublish(fr, "gate.changes", "Refining with AI: "+fb, map[string]any{"_step": n.ID, "feedback": fb})
 			var prompt string
 			if n.Type == "ai" {
-				prompt = flow.Render(n.Prompt, d) + "\n\nYour previous answer:\n" + out + "\n\nRevise it: " + fb + h.aiSuffix(fr.flow, n, d)
+				prompt = flow.Render(n.Prompt, d) + "\n\nYour previous answer:\n" + out + "\n\nRevise it: " + fb + h.aiSuffix(fr.Flow, n, d)
 			} else {
-				prompt = fb + "\n\nData:\n```\n" + out + "\n```\n\nReturn only the revised data, with no explanation and no code fences." + h.aiSuffix(fr.flow, n, d)
+				prompt = fb + "\n\nData:\n```\n" + out + "\n```\n\nReturn only the revised data, with no explanation and no code fences." + h.aiSuffix(fr.Flow, n, d)
 			}
-			got, u, err := h.flowAgent(withFlowStep(ctx, fr.st.ID, n.ID), root, fr, n.ID, prompt, fr.st.Options.Model)
-			fr.update(func(st *FlowRunState) { st.Usage.Add(u); fr.step(n.ID).Usage.Add(u) })
+			got, u, err := h.flowAgent(withFlowStep(ctx, fr.St.ID, n.ID), root, fr, n.ID, prompt, fr.St.Options.Model)
+			fr.Update(func(st *FlowRunState) { st.Usage.Add(u); fr.Step(n.ID).Usage.Add(u) })
 			if err != nil {
 				h.flowPublish(fr, "error", "Refining failed: "+err.Error(), map[string]any{"_step": n.ID})
 				continue
@@ -108,7 +108,7 @@ func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.
 		}
 		if note != "" {
 			clipped, _ := clip(out)
-			fr.update(func(st *FlowRunState) { s := fr.step(n.ID); s.Notes = append(s.Notes, note); s.Output = clipped })
+			fr.Update(func(st *FlowRunState) { s := fr.Step(n.ID); s.Notes = append(s.Notes, note); s.Output = clipped })
 		}
 	}
 }
@@ -116,7 +116,7 @@ func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.
 // saveImprovement writes an improvement into the saved flow (the running
 // copy already has the new output).
 func (h *Hub) saveImprovement(root string, fr *flowRun, n *flow.Node, kind, text string) {
-	f, err := flow.Load(root, fr.flow.ID)
+	f, err := flow.Load(root, fr.Flow.ID)
 	if err != nil {
 		return
 	}
@@ -150,7 +150,7 @@ func (h *Hub) saveImprovement(root string, fr *flowRun, n *flow.Node, kind, text
 	if err := flow.Save(root, f); err != nil {
 		return
 	}
-	fr.update(func(st *FlowRunState) { st.Changes = append(st.Changes, msg) })
+	fr.Update(func(st *FlowRunState) { st.Changes = append(st.Changes, msg) })
 	h.flowPublish(fr, "flow.saved", "Saved to the flow: "+msg, map[string]any{"_step": n.ID})
 }
 

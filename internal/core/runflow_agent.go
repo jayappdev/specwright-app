@@ -59,7 +59,7 @@ func (h *Hub) agentRunsLive() int {
 	h.mu.RUnlock()
 	n := 0
 	for _, fr := range runs {
-		if st := fr.snapshot(); st.Options.Trigger != nil && st.Options.Trigger.Kind == "agent" && slicesContains(flowLive, st.Status) {
+		if st := fr.Snapshot(); st.Options.Trigger != nil && st.Options.Trigger.Kind == "agent" && slicesContains(flowLive, st.Status) {
 			n++
 		}
 	}

@@ -26,16 +26,6 @@ import (
 	"codegen/internal/store"
 )
 
-// ImproveRound is one round of an Improve step, as the run shows it.
-type ImproveRound struct {
-	Round   int    `json:"round"`
-	By      string `json:"by"` // ai | person
-	Done    bool   `json:"done"`
-	Reason  string `json:"reason,omitempty"`  // the AI's verdict, or the person's feedback
-	Changes string `json:"changes,omitempty"` // what it changed for the next round
-	File    string `json:"file,omitempty"`    // the round's result, in the run's results folder
-}
-
 // How much of each text goes into a round's prompt (bytes).
 const (
 	improveResultBudget = 24 << 10
@@ -74,7 +64,7 @@ type improvePair struct {
 
 func (h *Hub) runImprove(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, parents int) (string, store.Usage, error) {
 	var u store.Usage
-	f := fr.flow
+	f := fr.Flow
 	pid, err := f.ImprovePartner(*n)
 	if err != nil {
 		return "", u, err
@@ -83,26 +73,26 @@ func (h *Hub) runImprove(ctx context.Context, root string, fr *flowRun, n *flow.
 	p := &improvePair{n: n, t: &t, after: flow.ImprovePair(*n) == "after"}
 	limit := flow.ImproveRounds(*n)
 	title := firstNonEmpty(n.Title, n.ID)
-	model := firstNonEmpty(n.Model, fr.st.Options.Model)
+	model := firstNonEmpty(n.Model, fr.St.Options.Model)
 	ask := func(prompt string) (string, error) {
 		actx, cancel := context.WithTimeout(ctx, improveAITimeout)
 		defer cancel()
 		out, uu, err := h.flowAgent(actx, root, fr, n.ID, prompt, model)
 		u.Add(uu)
-		fr.update(func(st *FlowRunState) { st.Usage.Add(uu) })
+		fr.Update(func(st *FlowRunState) { st.Usage.Add(uu) })
 		return out, err
 	}
 	defer func() { // the tool step's last result goes on as its output
-		res := pairedResult{out: p.check, err: p.toolErr}
+		res := pairedResult{Out: p.check, Err: p.toolErr}
 		if !p.after {
-			res.out = p.result
+			res.Out = p.result
 		}
-		fr.mu.Lock()
-		if fr.paired == nil {
-			fr.paired = map[string]pairedResult{}
+		fr.Mu.Lock()
+		if fr.Paired == nil {
+			fr.Paired = map[string]pairedResult{}
 		}
-		fr.paired[pid] = res
-		fr.mu.Unlock()
+		fr.Paired[pid] = res
+		fr.Mu.Unlock()
 	}()
 
 	if p.after {
@@ -123,24 +113,24 @@ func (h *Hub) runImprove(ctx context.Context, root string, fr *flowRun, n *flow.
 			ins = append(ins, d.Steps[q])
 		}
 		p.input = strings.Join(ins, "\n\n")
-		fr.mu.Lock()
-		p.args = maps.Clone(fr.toolArgs[pid])
-		fr.mu.Unlock()
-		fr.update(func(st *FlowRunState) {
-			if s := fr.step(pid); s != nil && s.Status == "failed" {
+		fr.Mu.Lock()
+		p.args = maps.Clone(fr.ToolArgs[pid])
+		fr.Mu.Unlock()
+		fr.Update(func(st *FlowRunState) {
+			if s := fr.Step(pid); s != nil && s.Status == "failed" {
 				p.toolErr = s.Error
 			}
 		})
 	}
 
 	approve := flow.ImproveApproval(*n)
-	if fr.noReview || fr.st.Options.Review == "none" {
+	if fr.NoReview || fr.St.Options.Review == "none" {
 		approve = "none"
 	}
 	for round := 1; ; round++ {
 		p.file = h.improveFile(fr, n.ID, round, p.result)
-		fr.update(func(st *FlowRunState) {
-			s := fr.step(n.ID)
+		fr.Update(func(st *FlowRunState) {
+			s := fr.Step(n.ID)
 			s.Iteration, s.Iterations = round, limit
 		})
 		h.flowState(fr)
@@ -189,7 +179,7 @@ func (h *Hub) runImprove(ctx context.Context, root string, fr *flowRun, n *flow.
 			switch dec.Action {
 			case "continue", "", "no-more-reviews":
 				if dec.Action == "no-more-reviews" {
-					fr.noReview, approve = true, "none"
+					fr.NoReview, approve = true, "none"
 				}
 				h.improveNote(fr, n.ID, fmt.Sprintf("Approved by you after round %d", round))
 				return final, u, nil
@@ -348,8 +338,8 @@ func (h *Hub) improveRerun(ctx context.Context, root string, fr *flowRun, p *imp
 func (h *Hub) improveToolRun(ctx context.Context, root string, fr *flowRun, p *improvePair, d flow.Data) (string, error) {
 	start := time.Now()
 	id := p.t.ID
-	fr.update(func(st *FlowRunState) {
-		s := fr.step(id)
+	fr.Update(func(st *FlowRunState) {
+		s := fr.Step(id)
 		s.Status, s.Started, s.Error, s.Attempts = "running", start, "", s.Attempts+1
 	})
 	h.flowState(fr)
@@ -358,8 +348,8 @@ func (h *Hub) improveToolRun(ctx context.Context, root string, fr *flowRun, p *i
 	if err != nil {
 		err = errors.New(h.Store.Redactor().String(err.Error()))
 	}
-	fr.update(func(st *FlowRunState) {
-		s := fr.step(id)
+	fr.Update(func(st *FlowRunState) {
+		s := fr.Step(id)
 		s.Ended, s.DurationMS = time.Now(), time.Since(start).Milliseconds()
 		s.Usage.ToolCalls++
 		st.Usage.ToolCalls++
@@ -414,7 +404,7 @@ func parseVerdict(s string) (improveVerdict, error) {
 // and findings, a short record of the earlier rounds, and the reply format.
 // Long texts are cut to their budgets, so rounds stay the same size.
 func (h *Hub) improvePrompt(fr *flowRun, p *improvePair, d flow.Data, round, limit int) string {
-	f := fr.flow
+	f := fr.Flow
 	n, t := p.n, p.t
 	var b strings.Builder
 	if p.after {
@@ -524,7 +514,7 @@ func fitText(s string, n int, file string) string {
 
 // improveFile saves a round's result in the run's results folder.
 func (h *Hub) improveFile(fr *flowRun, step string, round int, s string) string {
-	rel, err := h.writeRunFile(fmt.Sprintf("%s/rounds/%02d.%s", stepFilesDir(fr.st.ID, step), round, contentExt(s)), s)
+	rel, err := h.writeRunFile(fmt.Sprintf("%s/rounds/%02d.%s", stepFilesDir(fr.St.ID, step), round, contentExt(s)), s)
 	if err != nil {
 		return ""
 	}
@@ -536,36 +526,36 @@ func (h *Hub) improveFile(fr *flowRun, step string, round int, s string) string 
 func (h *Hub) improveReview(ctx context.Context, fr *flowRun, p *improvePair, round, limit int, verdict, reason, out string) (FlowDecision, error) {
 	n := p.n
 	clipped, _ := clip(out)
-	fr.update(func(st *FlowRunState) {
+	fr.Update(func(st *FlowRunState) {
 		st.Status = "review"
 		st.Review = &FlowReview{Step: n.ID, Title: firstNonEmpty(n.Title, n.ID), Type: n.Type, Output: clipped,
 			Round: round, Rounds: limit, Verdict: verdict, Reason: reason, History: slices.Clone(p.history)}
-		fr.step(n.ID).Status = "review"
+		fr.Step(n.ID).Status = "review"
 	})
 	h.flowState(fr)
 	h.flowPublish(fr, "flow.review", fmt.Sprintf("Waiting for you: %s, round %d (%s)", firstNonEmpty(n.Title, n.ID), round, verdict), map[string]any{"_step": n.ID, "node": n.ID})
 	var dec FlowDecision
 	select {
-	case dec = <-fr.decide:
+	case dec = <-fr.Decide:
 	case <-ctx.Done():
 		return dec, ctx.Err()
 	}
-	fr.update(func(st *FlowRunState) {
+	fr.Update(func(st *FlowRunState) {
 		st.Status, st.Review = "running", nil
-		fr.step(n.ID).Status = "running"
+		fr.Step(n.ID).Status = "running"
 	})
 	h.flowState(fr)
 	return dec, nil
 }
 
 func (h *Hub) improveState(fr *flowRun, p *improvePair) {
-	fr.update(func(st *FlowRunState) { fr.step(p.n.ID).Rounds = slices.Clone(p.history) })
+	fr.Update(func(st *FlowRunState) { fr.Step(p.n.ID).Rounds = slices.Clone(p.history) })
 	h.flowState(fr)
 }
 
 func (h *Hub) improveNote(fr *flowRun, step, note string) {
-	fr.update(func(st *FlowRunState) {
-		if s := fr.step(step); s != nil {
+	fr.Update(func(st *FlowRunState) {
+		if s := fr.Step(step); s != nil {
 			s.Notes = append(s.Notes, note)
 		}
 	})
