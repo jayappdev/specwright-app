@@ -2,7 +2,7 @@ package builtin
 
 // ask_user: ask a person multiple-choice questions and get their answers.
 // The caller (an agent, a flow step, the Playground) gives the questions,
-// each with its options and the recommended answer; SpecWright shows them
+// each with its options and the recommended answer; FlowWright shows them
 // in a dialog (Config.Ask), the person chooses (or writes their own when
 // allowed) and sends; the answers come back as JSON and are recorded with
 // the run. When nobody answers in time, the recommended answers are taken

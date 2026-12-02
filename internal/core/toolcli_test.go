@@ -11,7 +11,7 @@ import (
 	"codegen/internal/extension"
 )
 
-// Without MCP, an agent runs SpecWright's tools with its shell:
+// Without MCP, an agent runs FlowWright's tools with its shell:
 // "$CODEGEN_TOOL" tool <name> '<json>'.
 func TestToolCommandWithoutMCP(t *testing.T) {
 	h, _ := flowHub(t)
@@ -51,7 +51,7 @@ func TestToolCommandWithoutMCP(t *testing.T) {
 	}
 }
 
-// noMCP is an agent whose CLI never loads SpecWright's MCP server.
+// noMCP is an agent whose CLI never loads FlowWright's MCP server.
 type noMCP struct{}
 
 func (noMCP) Name() string { return "nomcp" }
@@ -63,7 +63,7 @@ func (noMCP) Run(_ context.Context, req agent.Request, emit func(agent.Event)) (
 	return agent.Result{Text: "done"}, nil
 }
 
-// A run whose agent never reached SpecWright's tools says so, and its
+// A run whose agent never reached FlowWright's tools says so, and its
 // prompt told the agent about the tool command.
 func TestRunWarnsWhenToolsDidNotReachTheAgent(t *testing.T) {
 	h, _ := newHub(t)

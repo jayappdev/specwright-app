@@ -35,7 +35,7 @@ import (
 // Which admin keys are trusted:
 //   - the machine policy file, which regular users cannot write (deployed by
 //     IT/MDM):  macOS /Library/Application Support/SpecWright/policy.json,
-//     Linux /etc/specwright/policy.json, Windows %ProgramData%\SpecWright\policy.json
+//     Linux /etc/specwright/policy.json, Windows %ProgramData%\FlowWright\policy.json
 //     {"admins":[{"name":"…","publicKey":"<base64>"}],"allowLocalTrust":false}
 //   - unless the policy sets allowLocalTrust to false, also the user's own
 //     list in <store>/trusted-admins.json (for single-user machines).

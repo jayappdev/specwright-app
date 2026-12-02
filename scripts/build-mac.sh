@@ -8,7 +8,9 @@
 #   1. $SPECWRIGHT_SIGN_IDENTITY (a name or SHA-1 from
 #      `security find-identity -p codesigning -v`)
 #   2. an "Apple Development" certificate (free: Xcode › Settings › Accounts)
-#   3. a certificate named "SpecWright Local" (self-signed, see the README)
+#   3. a certificate named "SpecWright Local" (self-signed, see the README;
+#      the name from before the app was renamed: keeping it keeps the signature,
+#      so macOS does not ask for keychain access again)
 # With none, the app stays ad-hoc signed and the script says so.
 #
 #   scripts/build-mac.sh            build and sign

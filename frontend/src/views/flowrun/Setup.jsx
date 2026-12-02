@@ -669,7 +669,7 @@ export function Setup() {
           {!S.runner && (
             <button
               className="btn secondary"
-              title="Run and watch this flow in a SpecWright window of its own (you can open several)"
+              title="Run and watch this flow in a FlowWright window of its own (you can open several)"
               onClick={() => openRunnerWindow(f.id)}
             >
               <Icon.panelR /> Open in its own window

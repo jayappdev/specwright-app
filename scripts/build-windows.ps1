@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-  Builds SpecWright for Windows: build\bin\SpecWright.exe, and optionally an
+  Builds FlowWright for Windows: build\bin\FlowWright.exe, and optionally an
   installer and a code signature.
 
 .DESCRIPTION
   Run it on Windows from any folder (PowerShell 5.1 or 7):
 
-    scripts\build-windows.ps1                  build SpecWright.exe
+    scripts\build-windows.ps1                  build FlowWright.exe
     scripts\build-windows.ps1 -Installer       also build the NSIS installer
     scripts\build-windows.ps1 -Arch arm64      for Windows on ARM
     scripts\build-windows.ps1 -SignOnly        sign the existing build only
@@ -47,7 +47,7 @@ Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $bin = Join-Path $root "build\bin"
-$exe = Join-Path $bin "SpecWright.exe"
+$exe = Join-Path $bin "FlowWright.exe"
 
 function Need([string] $cmd, [string] $how) {
   if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
@@ -104,7 +104,7 @@ if (-not $signArgs) {
   if (-not $signtool) { throw "signtool.exe was not found: install the Windows SDK (Signing Tools for Desktop Apps)" }
   $ts = if ($env:SPECWRIGHT_TIMESTAMP_URL) { $env:SPECWRIGHT_TIMESTAMP_URL } else { "http://timestamp.digicert.com" }
   foreach ($t in $targets) {
-    & $signtool sign @signArgs /fd SHA256 /tr $ts /td SHA256 /d "SpecWright" $t
+    & $signtool sign @signArgs /fd SHA256 /tr $ts /td SHA256 /d "FlowWright" $t
     if ($LASTEXITCODE -ne 0) { throw "signing ${t} failed (exit $LASTEXITCODE)" }
     & $signtool verify /pa /q $t
     if ($LASTEXITCODE -ne 0) { Write-Warning "${t} is signed, but Windows does not trust the certificate yet (a self-signed one, for example)." }

@@ -42,7 +42,7 @@ export function SecretSourceEditor({ i }) {
     [st, setSt] = useState(null),
     [val, setVal] = useState("");
   const ref = () => ({
-    service: k.service || "SpecWright",
+    service: k.service || "FlowWright",
     account: k.account || i.name,
     kind: k.kind || "",
   });
@@ -109,7 +109,7 @@ export function SecretSourceEditor({ i }) {
           <div className="fl-row">
             {isWindows() ? (
               <p className="muted fl-help">
-                Credential Manager › Windows Credentials. SpecWright's entries are named{" "}
+                Credential Manager › Windows Credentials. FlowWright's entries are named{" "}
                 <code className="inline-code" data-nofile>
                   service/account
                 </code>
@@ -135,7 +135,7 @@ export function SecretSourceEditor({ i }) {
             <Field label={k.kind === "internet" ? "Server" : "Service"}>
               <input
                 value={k.service || ""}
-                placeholder={k.kind === "internet" ? "github.com" : "SpecWright"}
+                placeholder={k.kind === "internet" ? "github.com" : "FlowWright"}
                 onChange={(e) => setK({ service: e.target.value.trim() })}
               />
             </Field>
@@ -178,7 +178,7 @@ export function SecretSourceEditor({ i }) {
               </button>
             </div>
           )}
-          {!isWindows() && k.kind !== "internet" && (k.service || "SpecWright") !== "SpecWright" && (
+          {!isWindows() && k.kind !== "internet" && (k.service || "FlowWright") !== "FlowWright" && (
             <p className="muted fl-help">
               macOS asks once before reading an item another app saved (the prompt names{" "}
               <code className="inline-code" data-nofile>
@@ -230,7 +230,7 @@ export function SecretPick({ args, p }) {
     }
     if (v === "+keychain") {
       askText("Keychain entry", {
-        message: `The name of SpecWright's entry in the ${kcName()} (add or check it in Settings › Secrets).`,
+        message: `The name of FlowWright's entry in the ${kcName()} (add or check it in Settings › Secrets).`,
         placeholder: p.name.toUpperCase(),
       }).then((n) => {
         if (n && n.trim()) {
@@ -320,7 +320,7 @@ export function SecretRefPick({ fill, label = "Stored secret…" }) {
     if (!v) return;
     if (v === "+keychain") {
       const name = await askText("Keychain entry", {
-        message: `The name of SpecWright's entry in the ${kcName()} (add or check it in Settings › Secrets).`,
+        message: `The name of FlowWright's entry in the ${kcName()} (add or check it in Settings › Secrets).`,
         placeholder: "DB_PASSWORD",
       });
       if (name && name.trim()) put(`{{keychain.${name.trim()}}}`);

@@ -36,7 +36,7 @@ func saveFlowInfo() extension.BuiltinInfo {
 		Name:  SaveFlowTool,
 		Title: "Save a flow (Flow Designer format)",
 		Group: "flows",
-		Description: "Change a SpecWright flow: give the complete flow JSON (name, inputs, nodes, edges) and the id of the flow it changes (base_flow_id). " +
+		Description: "Change a FlowWright flow: give the complete flow JSON (name, inputs, nodes, edges) and the id of the flow it changes (base_flow_id). " +
 			"It is checked against the Flow Designer format and saved as a NEW VERSION of that flow (the original stays); the answer lists problems to fix. " +
 			"To fix the version you saved, call it again with update_version_id. Never edit .codegen/flows/*.json directly.\n\nFLOW FORMAT:\n" + rules,
 		InputSchema: map[string]any{

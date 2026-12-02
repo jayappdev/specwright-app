@@ -56,7 +56,7 @@ func (c *Claude) Args(req Request) []string {
 		args = append(args, append([]string{"--add-dir"}, req.AddDirs...)...)
 	}
 	if req.MCPConfig != "" {
-		// SpecWright's run_command replaces Claude's own Bash: in -p mode
+		// FlowWright's run_command replaces Claude's own Bash: in -p mode
 		// Bash can only run pre-approved read-only commands, so builds and
 		// package installs would stop at a permission prompt nobody sees.
 		// run_command runs in the workspace with the proxy/registry

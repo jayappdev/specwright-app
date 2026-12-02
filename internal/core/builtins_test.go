@@ -141,7 +141,7 @@ func TestBuiltinsAdminOnlyInUI(t *testing.T) {
 	}
 }
 
-// Agents that reach SpecWright only through extension_managed (a Copilot
+// Agents that reach FlowWright only through extension_managed (a Copilot
 // extension's) can call its own tools too, by name or with the CLI's prefix.
 func TestAppToolsThroughExtensionManaged(t *testing.T) {
 	usePolicy(t, "")
@@ -181,7 +181,7 @@ func TestAppToolsThroughExtensionManaged(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	for _, want := range []string{`"save_flow"`, `"schedule_flow"`, `"run_flow"`, `"save_tool"`, "SpecWright's own tools"} {
+	for _, want := range []string{`"save_flow"`, `"schedule_flow"`, `"run_flow"`, `"save_tool"`, "FlowWright's own tools"} {
 		if !strings.Contains(lines[0], want) {
 			t.Fatalf("extension_managed does not offer %s:\n%s", want, lines[0])
 		}

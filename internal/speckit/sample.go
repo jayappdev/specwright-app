@@ -7,7 +7,7 @@ import (
 )
 
 // WriteSample writes a small project shaped like `specify init` output into
-// dir, for tests (SpecWright's own and those of packages using it).
+// dir, for tests (FlowWright's own and those of packages using it).
 func WriteSample(dir, integration, version string) error {
 	agent := map[string]string{"claude": ".claude/skills", "copilot": ".github/skills"}[integration]
 	files := map[string]string{

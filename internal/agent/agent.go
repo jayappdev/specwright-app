@@ -61,7 +61,7 @@ type Request struct {
 	// AskPermission asks the person in the app whether the agent may use a
 	// tool (Copilot hosted through its SDK, in an interactive run); agentID
 	// scopes "allow for this run". AutoAllow says which calls need no
-	// question (SpecWright's own tools, edits inside the run's folders).
+	// question (FlowWright's own tools, edits inside the run's folders).
 	AskPermission func(ctx context.Context, agentID, tool string, input map[string]any) (allow bool, message string)
 	AutoAllow     func(tool string, input map[string]any) bool
 	// AskUser puts the agent's question to the person (choices, or their

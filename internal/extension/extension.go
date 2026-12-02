@@ -458,7 +458,7 @@ type RunResult struct {
 	// Truncated: the tool printed more than MaxToolOutput; Output is cut
 	Truncated bool `json:"truncated,omitempty"`
 	// AI is what the tool spent on AI itself (claude / copilot calls it
-	// made), when SpecWright's AI launchers were on its PATH.
+	// made), when FlowWright's AI launchers were on its PATH.
 	AI []aishim.Record `json:"ai,omitempty"`
 }
 

@@ -142,7 +142,7 @@ export function Palette() {
       )}
       <div
         className="tree-folder"
-        title="Built into SpecWright: they run directly in the project, without the AI"
+        title="Built into FlowWright: they run directly in the project, without the AI"
       >
         Built-in tools · {builtinTools().length}
       </div>

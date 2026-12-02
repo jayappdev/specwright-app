@@ -431,7 +431,7 @@ const slugName = (s) =>
     .replace(/^[^a-z0-9]+|-+$/g, "")
     .slice(0, 64);
 
-// the Spec Kit download (SpecWright does not ship it): poll while it runs
+// the Spec Kit download (FlowWright does not ship it): poll while it runs
 async function refreshSpecKit() {
   try {
     S.ws = { ...S.ws, speckit: { ...(S.ws.speckit || {}), ...(await backend.SpecKitInfo()) } };
@@ -698,7 +698,7 @@ function SpecKitCard() {
               Download it now
             </button>
             <LearnMore>
-              SpecWright doesn't ship Spec Kit. It downloads the latest release from{" "}
+              FlowWright doesn't ship Spec Kit. It downloads the latest release from{" "}
               <code className="inline-code">github.com/github/spec-kit</code> through the proxy under
               Development wizard › Packages & proxy, either when you first save the proxy settings or at the
               first setup. It runs Spec Kit's own CLI with uv, pipx or Python.
@@ -730,7 +730,7 @@ function SpecKitCard() {
           </li>
           <li>
             <b>The project context:</b> the corporate and project skills, rules, tools and diagrams chosen
-            below, in a SpecWright section of <code className="inline-code">{integ[2]}</code>. The rest of
+            below, in a FlowWright section of <code className="inline-code">{integ[2]}</code>. The rest of
             that file is kept, and the section is refreshed before every step.
           </li>
           <li>

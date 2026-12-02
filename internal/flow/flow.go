@@ -1,4 +1,4 @@
-// Package flow is SpecWright's flow model: user-designed pipelines that
+// Package flow is FlowWright's flow model: user-designed pipelines that
 // string tools together. A flow has inputs (free text, files, clipboard),
 // a custom context, skill files, steps (tools, AI prompts, merges and
 // transforms) connected by edges, and one or more outputs, each with a
@@ -135,7 +135,7 @@ type KeychainRef struct {
 	Kind    string `json:"kind,omitempty"` // generic | internet
 }
 
-// Normalized fills in the defaults: SpecWright's service, and account as
+// Normalized fills in the defaults: FlowWright's service, and account as
 // the account when none is given.
 func (r KeychainRef) Normalized(account string) KeychainRef {
 	r.Service, r.Account, r.Kind = strings.TrimSpace(r.Service), strings.TrimSpace(r.Account), strings.TrimSpace(r.Kind)
@@ -1332,7 +1332,7 @@ func Import(root string, data []byte) (*Flow, []string, error) {
 	if b.Format != bundleFormat || b.Flow == nil {
 		f, err := Parse(data) // a bare flow
 		if err != nil || len(f.Nodes) == 0 || f.Name == "" {
-			return nil, nil, errors.New("not a SpecWright flow (export one from the Flow designer)")
+			return nil, nil, errors.New("not a FlowWright flow (export one from the Flow designer)")
 		}
 		b = Bundle{Flow: f}
 	}

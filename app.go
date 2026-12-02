@@ -75,7 +75,7 @@ func (a *App) DetectCredentials() []core.CredentialSource { return val(a.hub.Det
 func (a *App) SetAgent(name, token, model string) error   { return a.hub.SetAgent(name, token, model) }
 func (a *App) ClearToken()                                { a.hub.ClearToken() }
 
-// OpenRunnerWindow opens a flow in a SpecWright window of its own, where
+// OpenRunnerWindow opens a flow in a FlowWright window of its own, where
 // it can be run and watched apart from the rest of the app.
 func (a *App) OpenRunnerWindow(flowID string) error { return a.hub.OpenRunnerWindow(flowID) }
 
@@ -260,7 +260,7 @@ func (a *App) RenameFlow(id, name string) (core.FlowState, error) {
 	return ok(a.hub.RenameFlow(id, name))
 }
 
-// RenameTool renames a project tool written in SpecWright.
+// RenameTool renames a project tool written in FlowWright.
 func (a *App) RenameTool(old, name string) (extension.Extension, error) {
 	return ok(a.hub.RenameTool(old, name))
 }
@@ -722,7 +722,7 @@ func (a *App) ExportProjectZip(withContext bool) (core.ZipResult, error) {
 }
 
 // BuiltinTools lists the built-in tools for the UI, in admin mode only.
-// AgentTools lists the built-in and SpecWright tools agents are offered.
+// AgentTools lists the built-in and FlowWright tools agents are offered.
 func (a *App) AgentTools() []core.AgentTool { return val(a.hub.AgentTools()) }
 
 func (a *App) BuiltinTools() []core.BuiltinTool {

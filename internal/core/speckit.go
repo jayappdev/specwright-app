@@ -17,7 +17,7 @@ import (
 	"codegen/internal/workflow"
 )
 
-// Spec Kit setup. SpecWright carries Spec Kit's project template
+// Spec Kit setup. FlowWright carries Spec Kit's project template
 // (internal/speckit) and sets a project up with it — no `specify` CLI or
 // network needed — then keeps the project ready for the Spec workflow:
 //
@@ -64,7 +64,7 @@ func (h *Hub) SpecKitInfo() speckit.Info {
 
 // --- downloading Spec Kit ---------------------------------------------------------------
 
-// SpecWright does not ship Spec Kit: it is downloaded on this computer,
+// FlowWright does not ship Spec Kit: it is downloaded on this computer,
 // through the configured proxy, the first time it is needed.
 
 func (h *Hub) skCache() speckit.Cache {
@@ -205,7 +205,7 @@ var ProjectNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 // InitSpecKit creates the Spec Kit project folder project in the workspace
 // (like `specify init <project>`; "" = the folder chosen before, or the
 // workspace itself for projects set up that way), installs the bundled
-// template for integration (claude | copilot; "" = the agent SpecWright
+// template for integration (claude | copilot; "" = the agent FlowWright
 // runs) and writes the project context for the agent.
 func (h *Hub) InitSpecKit(project, integration string) (SpecKitSetup, error) {
 	root, err := h.need()
@@ -259,14 +259,14 @@ func (h *Hub) InitSpecKit(project, integration string) (SpecKitSetup, error) {
 }
 
 const (
-	ctxBegin = "<!-- SPECWRIGHT:BEGIN — managed by SpecWright (Choose input); edits inside this block are replaced -->"
+	ctxBegin = "<!-- SPECWRIGHT:BEGIN — managed by FlowWright (Choose input); edits inside this block are replaced -->"
 	ctxEnd   = "<!-- SPECWRIGHT:END -->"
 )
 
 // agentFiles are the instruction files of each integration.
 var agentFiles = map[string]string{"claude": "CLAUDE.md", "copilot": ".github/copilot-instructions.md"}
 
-// writeAgentContext refreshes the SpecWright block in the instruction file
+// writeAgentContext refreshes the FlowWright block in the instruction file
 // of every installed integration. It does nothing for a project without
 // Spec Kit.
 func (h *Hub) writeAgentContext() ([]string, error) {
@@ -285,7 +285,7 @@ func (h *Hub) writeAgentContext() ([]string, error) {
 		libs, p := rebased(project, h.libsFor(root, prof), prof)
 		doc = workflow.ContextDoc(wf, p, libs, h.toolRefs())
 		if project != "" {
-			doc += "\nSpecWright's skills, rules and inputs live in the workspace one level up (`../.codegen/`); this project folder is `" + project + "/`.\n"
+			doc += "\nFlowWright's skills, rules and inputs live in the workspace one level up (`../.codegen/`); this project folder is `" + project + "/`.\n"
 		}
 	}
 	h.mu.RUnlock()
@@ -315,7 +315,7 @@ func (h *Hub) writeAgentContext() ([]string, error) {
 	return written, errors.Join(errs...)
 }
 
-// upsertBlock puts body between the SpecWright markers of file, keeping
+// upsertBlock puts body between the FlowWright markers of file, keeping
 // everything else; it reports whether the file changed.
 func upsertBlock(file, body string) (bool, error) {
 	block := ctxBegin + "\n" + strings.TrimSpace(body) + "\n" + ctxEnd + "\n"
@@ -383,7 +383,7 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 		g = append(g, sc)
 	}
 	if project != "" {
-		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is): keep every spec, plan and source file inside it. SpecWright's skills and inputs are one level up, in `../.codegen/`.")
+		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is): keep every spec, plan and source file inside it. FlowWright's skills and inputs are one level up, in `../.codegen/`.")
 	}
 	g = append(g, "You run without a person at the keyboard: where the command would ask and wait, use the input above or make a reasonable assumption and say so.")
 	s.Guide = strings.Join(g, "\n")

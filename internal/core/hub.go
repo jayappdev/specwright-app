@@ -103,7 +103,7 @@ type Options struct {
 	// Runner: this app is a runner window for one flow (the flow's id):
 	// it runs and shows that flow only, and leaves the background work
 	// (schedules and triggers, archiving, marking interrupted runs) to the
-	// main SpecWright window.
+	// main FlowWright window.
 	Runner string
 }
 

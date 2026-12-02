@@ -28,7 +28,7 @@ type CopilotLoadResult struct {
 // LoadCopilotExtension copies one of your Copilot extensions into the
 // project's .github/extensions/<name> (node_modules left out), so it goes
 // with the project. replace swaps an existing project copy (the old one
-// goes to SpecWright's trash); install runs npm install there for its
+// goes to FlowWright's trash); install runs npm install there for its
 // packages, through the proxy and registries set under Packages & proxy.
 func (h *Hub) LoadCopilotExtension(name string, replace, install bool) (CopilotLoadResult, error) {
 	root, err := h.need()

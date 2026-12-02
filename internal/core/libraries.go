@@ -279,7 +279,7 @@ func (h *Hub) syncGlobalLibraries(root string, p *workflow.Profile) error {
 	_ = os.WriteFile(filepath.Join(dir, managedMarker), append(b, '\n'), 0o644)
 	// the copies come from the app's catalog; keep them out of git
 	var gi strings.Builder
-	gi.WriteString("# Corporate skills published by a SpecWright admin. They are copied here\n# from the app's catalog and overwritten when they change: edit them on the\n# Development wizard in admin mode, not here.\n" + managedMarker + "\n")
+	gi.WriteString("# Corporate skills published by a FlowWright admin. They are copied here\n# from the app's catalog and overwritten when they change: edit them on the\n# Development wizard in admin mode, not here.\n" + managedMarker + "\n")
 	for _, n := range names {
 		gi.WriteString("/" + n + "/\n")
 	}
@@ -471,7 +471,7 @@ func (h *Hub) SaveProjectLibrary(r LibrarySave) ([]workflow.Library, error) {
 	return h.Libraries()
 }
 
-// DeleteProjectLibrary moves a project skill or script to SpecWright's trash.
+// DeleteProjectLibrary moves a project skill or script to FlowWright's trash.
 func (h *Hub) DeleteProjectLibrary(path string) ([]workflow.Library, error) {
 	root, err := h.need()
 	if err != nil {
@@ -525,7 +525,7 @@ func (h *Hub) removeProjectLibrary(root, rel string) error {
 	return h.toTrash(abs)
 }
 
-// toTrash moves a file or folder into SpecWright's trash (recoverable).
+// toTrash moves a file or folder into FlowWright's trash (recoverable).
 func (h *Hub) toTrash(abs string) error {
 	if _, err := os.Stat(abs); err != nil {
 		return err

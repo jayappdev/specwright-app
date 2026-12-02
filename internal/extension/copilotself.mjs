@@ -1,9 +1,9 @@
-// SpecWright's tools for GitHub Copilot, as a Copilot extension: for
-// machines where Copilot does not load SpecWright's MCP server (agentbridge),
-// a company policy for MCP servers, say. SpecWright writes this file and
+// FlowWright's tools for GitHub Copilot, as a Copilot extension: for
+// machines where Copilot does not load FlowWright's MCP server (agentbridge),
+// a company policy for MCP servers, say. FlowWright writes this file and
 // keeps it up to date: changes to it are overwritten.
 //
-// It forwards to the SpecWright app that started the Copilot run (the
+// It forwards to the FlowWright app that started the Copilot run (the
 // CODEGEN_BRIDGE_URL / _TOKEN it set). Copilot run on its own has neither,
 // and then this extension registers no tools.
 import { joinSession } from "@github/copilot-sdk/extension";
@@ -17,7 +17,7 @@ async function bridge(path, body) {
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!r.ok) throw new Error(`SpecWright answered ${r.status}`);
+  if (!r.ok) throw new Error(`FlowWright answered ${r.status}`);
   return r.json();
 }
 
@@ -39,7 +39,7 @@ if (url && token) {
     for (const b of builtins.filter((x) => x.app)) {
       tools.push({
         name: "specwright_" + b.name,
-        description: b.description + " (SpecWright's " + b.name + ", the same tool as agentbridge-" + b.name + ".)",
+        description: b.description + " (FlowWright's " + b.name + ", the same tool as agentbridge-" + b.name + ".)",
         parameters: b.inputSchema || { type: "object" },
         handler: async (args) => answer(await bridge("/builtin", { name: b.name, arguments: args || {} })),
       });
@@ -54,7 +54,7 @@ if (url && token) {
     tools.push({
       name: "specwright_tool",
       description:
-        "Run one of SpecWright's other tools by name, with its arguments as an object. Built-ins: " +
+        "Run one of FlowWright's other tools by name, with its arguments as an object. Built-ins: " +
         others.join(", ") +
         (project.length ? ". The project's tools: " + project.join(", ") : "") +
         ". (The same tools as agentbridge-<name> and agentbridge-extension_managed.)",
@@ -72,7 +72,7 @@ if (url && token) {
           : answer(await bridge("/call", { name, arguments: args || {}, agent: "copilot" })),
     });
   } catch {
-    /* SpecWright is not answering: no tools */
+    /* FlowWright is not answering: no tools */
   }
 }
 

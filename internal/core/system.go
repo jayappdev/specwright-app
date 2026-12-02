@@ -518,7 +518,7 @@ func (h *Hub) Compile() (BuildResult, error) {
 
 // classicWarn explains what happens with a classic GitHub token (ghp_…) in
 // these variables: the Copilot CLI rejects it, and it would win over the
-// `copilot` login, so SpecWright leaves it out when it starts Copilot.
+// `copilot` login, so FlowWright leaves it out when it starts Copilot.
 func classicWarn(names ...string) string {
 	var classic []string
 	for _, n := range names {
@@ -529,5 +529,5 @@ func classicWarn(names ...string) string {
 	if len(classic) == 0 {
 		return ""
 	}
-	return strings.Join(classic, " and ") + " holds a classic token (ghp_…), which the Copilot CLI rejects. SpecWright leaves it out when it starts Copilot, so Copilot uses your `copilot` login or a fine-grained token (github_pat_…) pasted here."
+	return strings.Join(classic, " and ") + " holds a classic token (ghp_…), which the Copilot CLI rejects. FlowWright leaves it out when it starts Copilot, so Copilot uses your `copilot` login or a fine-grained token (github_pat_…) pasted here."
 }

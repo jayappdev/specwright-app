@@ -1076,7 +1076,7 @@ export function createMockBackend(methods) {
     };
   }
   const CTX_BEGIN =
-      "<!-- SPECWRIGHT:BEGIN — managed by SpecWright (Choose input); edits inside this block are replaced -->",
+      "<!-- SPECWRIGHT:BEGIN — managed by FlowWright (Choose input); edits inside this block are replaced -->",
     CTX_END = "<!-- SPECWRIGHT:END -->";
   function writeAgentContext() {
     const info = skInfo();
@@ -1086,7 +1086,7 @@ export function createMockBackend(methods) {
       has = (l, v) => !l || l.includes(v),
       libs = libraries();
     const lines = [
-      "## Project context (from SpecWright)",
+      "## Project context (from FlowWright)",
       "",
       "This project follows spec-driven development with GitHub Spec Kit (`.specify/`). Run one `speckit-*` step at a time and keep to its scope; the constitution is `.specify/memory/constitution.md` and feature specs live in `specs/`.",
       "",
@@ -1115,7 +1115,7 @@ export function createMockBackend(methods) {
     if (pd())
       lines.push(
         "",
-        `SpecWright's skills, rules and inputs live in the workspace one level up (\`../.codegen/\`); this project folder is \`${pd()}\`.`,
+        `FlowWright's skills, rules and inputs live in the workspace one level up (\`../.codegen/\`); this project folder is \`${pd()}\`.`,
       );
     const block = CTX_BEGIN + "\n" + lines.join("\n") + "\n" + CTX_END + "\n",
       out = [];
@@ -1656,7 +1656,7 @@ export function createMockBackend(methods) {
           `This is the Spec Kit command \`${cmd}\`: read \`${skill}\` and follow it exactly, with the text after the command above as its input ($ARGUMENTS).`,
         SK_SCOPE[st.id],
         pd() &&
-          `Your working directory is the project folder \`${pd()}\` (where \`.specify/\` is): keep every spec, plan and source file inside it. SpecWright's skills and inputs are one level up, in \`../.codegen/\`.`,
+          `Your working directory is the project folder \`${pd()}\` (where \`.specify/\` is): keep every spec, plan and source file inside it. FlowWright's skills and inputs are one level up, in \`../.codegen/\`.`,
         "You run without a person at the keyboard: where the command would ask and wait, use the input above or make a reasonable assumption and say so.",
       ]
         .filter(Boolean)
@@ -3778,18 +3778,18 @@ export function createMockBackend(methods) {
   const kcStore = {};
   const kcOther = {}; // other services' items, by "kind service/account"
   const kcNorm = (ref = {}, account = "") => ({
-    service: (ref?.service || "").trim() || "SpecWright",
+    service: (ref?.service || "").trim() || "FlowWright",
     account: (ref?.account || "").trim() || account,
     kind: ref?.kind === "internet" ? "internet" : "",
   });
   const kcWhere = (r) =>
     (r.kind === "internet" ? "Keychain internet password · " : "Keychain · ") + r.service + " / " + r.account;
   const kcGetRef = (r) =>
-    r.service === "SpecWright" && !r.kind
+    r.service === "FlowWright" && !r.kind
       ? kcStore[r.account]
       : kcOther[`${r.kind} ${r.service}/${r.account}`];
   const kcSetRef = (r, v) => {
-    if (r.service === "SpecWright" && !r.kind) kcStore[r.account] = v;
+    if (r.service === "FlowWright" && !r.kind) kcStore[r.account] = v;
     else kcOther[`${r.kind} ${r.service}/${r.account}`] = v;
   };
   const flowLive = new Map();
@@ -5800,7 +5800,7 @@ export function createMockBackend(methods) {
         };
         setTimeout(() => emit({ type: "question.request", ...pendingQs[id] }), 300);
       }
-      if (/^Help me improve the SpecWright tool "/.test(q)) {
+      if (/^Help me improve the FlowWright tool "/.test(q)) {
         const js = (q.match(/```json\n([\s\S]*?)\n```/) || [])[1];
         let d = {};
         try {
@@ -5839,7 +5839,7 @@ export function createMockBackend(methods) {
         });
       }
       if (
-        /^You are helping in SpecWright's file browser/.test(q) &&
+        /^You are helping in FlowWright's file browser/.test(q) &&
         /packages|dependenc|build errors|Compile the project/i.test(req)
       ) {
         const pk = /packages|dependenc/i.test(req);
@@ -6362,7 +6362,7 @@ export function createMockBackend(methods) {
       } catch (e) {
         throw new Error("not a tool file: " + e.message);
       }
-      if (b.format !== "specwright-tools") throw new Error("not a SpecWright tool file");
+      if (b.format !== "specwright-tools") throw new Error("not a FlowWright tool file");
       if (!b.tools?.length && !b.extensions?.length) throw new Error("the file has no tools");
       const free = (n) => {
         for (let k = 2; ; k++)
@@ -7660,7 +7660,7 @@ export function createMockBackend(methods) {
     // chart (builtin/chart.go): a PNG of a chart, saved in the project
     async ChartPNG(svg, path) {
       if (!/data-specwright-chart="1"/.test(svg || ""))
-        throw new Error("this is not a SpecWright chart (no chart data in it)");
+        throw new Error("this is not a FlowWright chart (no chart data in it)");
       const title = ((svg.match(/<title>([^<]*)<\/title>/) || [])[1] || "chart")
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
@@ -7789,7 +7789,7 @@ export function createMockBackend(methods) {
         throw new Error("not a flow file: " + e.message);
       }
       const f = b.format === "specwright-flow" ? b.flow : b;
-      if (!f?.nodes || !f.name) throw new Error("not a SpecWright flow (export one from the Flow designer)");
+      if (!f?.nodes || !f.name) throw new Error("not a FlowWright flow (export one from the Flow designer)");
       f.id = uniqueFlowId(f.id || slug(f.name));
       f.updated = new Date().toISOString();
       db.flows[f.id] = f;

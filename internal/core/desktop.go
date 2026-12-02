@@ -51,7 +51,7 @@ var notifyCommand = func(title, message string) error {
 		if _, err := exec.LookPath("notify-send"); err != nil {
 			return err
 		}
-		return exec.Command("notify-send", "--app-name=SpecWright", "--", title, msg).Run()
+		return exec.Command("notify-send", "--app-name=FlowWright", "--", title, msg).Run()
 	case "windows":
 		// PowerShell would join extra arguments into the command, so the
 		// text goes in as single-quoted literals (a quote doubled) and the
@@ -61,7 +61,7 @@ var notifyCommand = func(title, message string) error {
 			`[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; ` +
 			`$x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); ` +
 			`$n = $x.GetElementsByTagName('text'); $n.Item(0).AppendChild($x.CreateTextNode($t)) > $null; $n.Item(1).AppendChild($x.CreateTextNode($m)) > $null; ` +
-			`[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('SpecWright').Show([Windows.UI.Notifications.ToastNotification]::new($x))`
+			`[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('FlowWright').Show([Windows.UI.Notifications.ToastNotification]::new($x))`
 		u := utf16.Encode([]rune(ps))
 		raw := make([]byte, 0, 2*len(u))
 		for _, c := range u {

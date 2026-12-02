@@ -78,8 +78,8 @@ export const kindWord = (h) => KIND_WORD[h.kind] + (h.kind === "fix" && h.attemp
 export function playgroundPrompt(draft, history, test, question, ask) {
   const d = draftForAI(draft);
   const lines = [
-    `Help me improve the SpecWright tool "${d.name || "new tool"}". Talk it through with me: you may read the project's files and try commands to find the cause.`,
-    `When you change the tool, hand it to me with SpecWright's save_tool tool (agentbridge-save_tool in GitHub Copilot, mcp__agentbridge__save_tool in Claude Code; if you see only its name, load it with your tool search): give the WHOLE revised tool in the same shape as below (name, desc, lang, command, script, params, secrets, deps) and "why", what you changed and why. It does not save or run anything: I apply it to the tool and test it again. If you cannot call it, end your answer with the whole tool as one JSON object in a \`\`\`json fence instead. Do not edit .codegen/extensions.json or the tool's files.`,
+    `Help me improve the FlowWright tool "${d.name || "new tool"}". Talk it through with me: you may read the project's files and try commands to find the cause.`,
+    `When you change the tool, hand it to me with FlowWright's save_tool tool (agentbridge-save_tool in GitHub Copilot, mcp__agentbridge__save_tool in Claude Code; if you see only its name, load it with your tool search): give the WHOLE revised tool in the same shape as below (name, desc, lang, command, script, params, secrets, deps) and "why", what you changed and why. It does not save or run anything: I apply it to the tool and test it again. If you cannot call it, end your answer with the whole tool as one JSON object in a \`\`\`json fence instead. Do not edit .codegen/extensions.json or the tool's files.`,
     "",
     `## The tool now (revision ${d.revision || 1})`,
     "```json",
