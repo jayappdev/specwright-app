@@ -16,7 +16,18 @@ import { backend } from "../backend.js";
 import { openFlowGuide } from "./FlowGuide.jsx";
 import { EmptyState, RefreshButton, usePoll, ListHead, Skeleton } from "../ui.jsx";
 import { Pane } from "../Pane.jsx";
-import { S, update, toast, errMsg, usageOf, fmtK, fmtMs, isCopilot, refreshExtensions } from "../store.js";
+import {
+  S,
+  update,
+  toast,
+  errMsg,
+  usageOf,
+  fmtK,
+  fmtMs,
+  isCopilot,
+  refreshExtensions,
+  putFlowRun,
+} from "../store.js";
 import { Icon, Pill } from "../ui.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { ago } from "../time.js";
@@ -220,7 +231,7 @@ export async function start(mode) {
   }
   try {
     const st = await backend.RunFlow(f.id, opts);
-    S.flowRuns[st.id] = st;
+    putFlowRun(st);
     S.loaded[st.id] = true;
     S.events[st.id] ||= [];
     r.runId = st.id;
