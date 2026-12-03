@@ -172,6 +172,7 @@ const METHODS = [
   "WizardLoad",
   "WizardDelete",
   "WizardStart",
+  "WizardStartWith",
   "WizardUpdate",
   "WizardClarify",
   "WizardPlan",

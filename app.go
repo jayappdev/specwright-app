@@ -481,6 +481,12 @@ func (a *App) WizardStart(request, model string) (core.WizardSession, error) {
 	return ok(a.hub.WizardStart(request, model))
 }
 
+// WizardStartWith starts a session with the start page's answers (how
+// often it runs, without AI, chat afterwards).
+func (a *App) WizardStartWith(request, model string, in core.WizIntent) (core.WizardSession, error) {
+	return ok(a.hub.WizardStartWith(request, model, in))
+}
+
 // WizardUpdate saves edits (answers, requirements, plan…) without the AI.
 func (a *App) WizardUpdate(id string, e core.WizardEdit) (core.WizardSession, error) {
 	return ok(a.hub.WizardUpdate(id, e))

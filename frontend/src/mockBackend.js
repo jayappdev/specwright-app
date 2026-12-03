@@ -7414,9 +7414,13 @@ export function createMockBackend(methods) {
       delete wizards()[id];
       persist();
     },
-    async WizardStart(request, model) {
+    async WizardStartWith(request, model, intent) {
+      return this.WizardStart(request, model, intent);
+    },
+    async WizardStart(request, model, intent) {
       if (!String(request || "").trim()) throw new Error("describe what the flow should do");
       const s = {
+        ...(intent ? { intent } : {}),
         id: new Date().toISOString().replace(/\D/g, "").slice(0, 14) + "-" + slug(request.slice(0, 40)),
         title: request.slice(0, 80),
         created: now(),

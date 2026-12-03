@@ -43,6 +43,8 @@ type DesignRequest struct {
 	Base *flow.Flow `json:"-"`
 	// Min: the fewest options (default 2); the wizard asks for one revision
 	Min int `json:"-"`
+	// NoAI: it must run without AI (flowintent.go)
+	NoAI bool `json:"-"`
 }
 
 // FlowOption is one design to choose from.
@@ -131,6 +133,9 @@ func (h *Hub) DesignFlows(r DesignRequest) (DesignResult, error) {
 		}
 	}
 	res.Options = h.checkDesigns(opts, base, tools, &res.Notes)
+	for i := range res.Options {
+		intentIssues(r, &res.Options[i])
+	}
 	// one repair round for the options that do not validate
 	var bad []int
 	for i, o := range res.Options {
@@ -150,6 +155,9 @@ func (h *Hub) DesignFlows(r DesignRequest) (DesignResult, error) {
 		} else {
 			{
 				fixedOpts := h.checkDesigns(fixed, base, tools, &res.Notes)
+				for i := range fixedOpts {
+					intentIssues(r, &fixedOpts[i])
+				}
 				for k, i := range bad {
 					if k < len(fixedOpts) && fixedOpts[k].Errors <= res.Options[i].Errors {
 						res.Options[i] = fixedOpts[k]
@@ -303,7 +311,11 @@ This is a FIX of the current flow, not a new design. Each option must be the cur
 Give up to %d different fixed or improved versions of it.`, r.Options)
 	} else {
 		fmt.Fprintf(&b, "\nWHAT THE USER WANTS:\n%s\n", r.Prompt)
-		fmt.Fprintf(&b, "\nGive %d different options: if possible one with no ai steps at all, and one that uses AI where it clearly helps.", r.Options)
+		if r.NoAI {
+			fmt.Fprintf(&b, "\nGive %d different options, NONE with an ai, improve or context step, an Ask AI transform or a field the AI fills: it must run when no AI is available.", r.Options)
+		} else {
+			fmt.Fprintf(&b, "\nGive %d different options: if possible one with no ai steps at all, and one that uses AI where it clearly helps.", r.Options)
+		}
 	}
 	b.WriteString(`
 

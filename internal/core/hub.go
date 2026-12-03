@@ -896,6 +896,9 @@ type PromptOptions struct {
 	// (on by default in the Playground): Copilot asks before editing files
 	// outside the project or running commands, instead of refusing them.
 	Interactive bool `json:"interactive,omitempty"`
+	// Memory: add the preferences learned in chats for every Chatflow
+	// (the Flow designer's start page answers with them)
+	Memory bool `json:"memory,omitempty"`
 }
 
 // RunPrompt sends a free-form prompt to the chosen agent in the workspace
@@ -920,6 +923,9 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 	}
 	if root, err := h.need(); err == nil {
 		prompt += h.preferencesBlock(root, nil, false) // preferences.go: the question in history stays as asked
+		if o.Memory {
+			prompt += h.everywhereMemory(root) // flowintent.go
+		}
 	}
 	h.mu.RLock()
 	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(o.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: !o.Tools,

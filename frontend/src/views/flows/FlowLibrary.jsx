@@ -89,7 +89,7 @@ export function FlowLibrary({ list, actions }) {
     <section className="fl-lib" aria-label="Flows">
       <header className="fl-lib-head">
         <div>
-          <h1>Flows</h1>
+          <h2>Your flows</h2>
           <p className="muted">
             {n ? `${n} flow${n === 1 ? "" : "s"} in this project. ` : ""}
             Steps on a canvas: inputs → tools, AI and transforms → outputs. A Chat step makes a Chatflow.

@@ -573,7 +573,8 @@
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
 }
-.fl-lib-head h1 {
+.fl-lib-head h1,
+.fl-lib-head h2 {
   margin: 0 0 4px;
   font-size: 20px;
   font-weight: 600;
@@ -812,4 +813,175 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* What's on your mind (FlowIntro.jsx): the Flow designer's start page */
+.fi {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 28px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fi h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.fi > p {
+  margin: 0 0 6px;
+  text-align: center;
+}
+.fi-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--input-border, var(--border));
+  border-radius: calc(var(--radius) * 2);
+  background: var(--input-bg, var(--surface));
+}
+.fi-box:focus-within {
+  border-color: var(--focus);
+}
+.fi-box textarea {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  resize: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--fg);
+  outline: none;
+  min-height: 3.6em;
+}
+.fi-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.fi-examples .chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fi-examples .chip:hover {
+  background: var(--hover);
+}
+.fi-asked {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--surface);
+}
+.fi-asked-text {
+  flex: 1;
+  font-weight: 500;
+  white-space: pre-wrap;
+}
+.fi-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fi-follow {
+  display: flex;
+  gap: 8px;
+}
+.fi-follow input {
+  flex: 1;
+}
+.fi-acts,
+.fi-turn-acts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fi-turn-acts {
+  margin-top: 6px;
+}
+.fi-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fi-q {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fi-q legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 2px;
+}
+.fi-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+.fi-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 10px 34px;
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--surface);
+  cursor: pointer;
+}
+.fi-opt:hover {
+  background: var(--hover);
+}
+.fi-opt.on {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.fi-opt input {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  margin: 0;
+}
+.fi-opt span {
+  font-size: 12px;
+}
+.fi + .fl-lib {
+  padding-top: 8px;
+}
+.fwz-intent {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .fi {
+    padding: 24px 16px 4px;
+  }
+}
+.fi-asked.is-chat {
+  border: 0;
+  background: none;
+  padding: 0;
+  justify-content: flex-end;
+}
+.fi-asked.is-chat .fi-asked-text {
+  display: none;
 }

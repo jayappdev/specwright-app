@@ -1,0 +1,38 @@
+import { describe, it, expect } from "vitest";
+import { routeOf, intentOf, answerOf, endOf } from "./intro.js";
+
+describe("routeOf", () => {
+  it("answers questions at once", () => {
+    expect(routeOf("What is a Chatflow?")).toBe("answer");
+    expect(routeOf("explain the difference between merge and gather")).toBe("answer");
+  });
+  it("builds work that repeats or runs on its own", () => {
+    expect(routeOf("Every morning, list the blocking issues")).toBe("build");
+    expect(routeOf("Notify me when a new ticket is assigned to me")).toBe("build");
+    expect(routeOf("How do I get a weekly sales report?")).toBe("build");
+  });
+  it("asks when unsure, and is empty for nothing", () => {
+    expect(routeOf("Rename the screenshots in Downloads by date")).toBe("ask");
+    expect(routeOf("  ")).toBe("");
+  });
+});
+
+describe("intentOf", () => {
+  it("maps the answers, many times by default", () => {
+    expect(intentOf({})).toEqual({ often: "many", noAI: false, chat: false });
+    expect(intentOf({ often: "once", noAI: true, chat: true })).toEqual({
+      often: "once",
+      noAI: true,
+      chat: true,
+    });
+  });
+});
+
+describe("answers", () => {
+  it("joins the model's text and reads the end", () => {
+    const evs = [{ type: "model.text", text: "a" }, { type: "tool.call" }, { type: "model.text", text: "b" }];
+    expect(answerOf(evs)).toBe("a\n\nb");
+    expect(endOf(evs)).toBe("");
+    expect(endOf([...evs, { type: "run.end", state: "done" }])).toBe("done");
+  });
+});
