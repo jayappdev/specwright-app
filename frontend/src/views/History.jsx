@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
 import { RUN_KIND, runKind } from "../labels.js";
+import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
+
+const RUN_STATE = {
+  running: "Running",
+  done: "Completed",
+  failed: "Failed",
+  cancelled: "Stopped",
+  paused: "Waiting",
+};
 import { backend } from "../backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg, fmtK } from "../store.js";
@@ -244,45 +253,78 @@ export function History() {
           </EmptyState>
         )}
         {h.runs.length > 0 && <RunListBar area="history" runs={h.runs} />}
+        {h.runs.length > 0 && (
+          <>
+            <FilterChips
+              label="Status"
+              value={h.fState}
+              total={h.runs.length}
+              options={countBy(h.runs, (r) => r.state, RUN_STATE)}
+              onChange={(v) => ((h.fState = v), update())}
+            />
+            <FilterChips
+              label="Kind"
+              value={h.fKind}
+              total={h.runs.length}
+              options={countBy(h.runs, runKind, RUN_KIND)}
+              onChange={(v) => ((h.fKind = v), update())}
+            />
+          </>
+        )}
         <ContentHits q={hk("history").q || ""} />
-        {visibleRuns(
-          "history",
-          h.runs,
-          (r) => (r.title || "") + " " + (r.ask || "") + " " + (r.workflow || "") + " " + (r.step || ""),
-        ).map(([g, list]) => (
-          <RunGroup key={g || "-"} area="history" name={g} count={list.length}>
-            {list.map((r) => (
-              <button
-                key={r.id}
-                className={"run-item" + (r.id === h.sel ? " active" : "")}
-                onClick={() => select(r.id)}
-              >
-                <PickBox area="history" id={r.id} />
-                <span className="run-item-top">
-                  <span className="hist-title">
-                    <span className={"pg-turn-kind k-" + runKind(r)}>{RUN_KIND[runKind(r)]}</span>{" "}
-                    <b>{r.title || (runKind(r) === "flow" ? r.workflow : r.step)}</b>
-                    {r.trigger && (
-                      <span
-                        className="badge badge-sched"
-                        style={{ marginLeft: 6 }}
-                        title={"Started by " + (r.triggerName || "a trigger")}
-                      >
-                        {r.trigger}
+        {(() => {
+          const runs = h.runs.filter(
+            (r) => (!h.fState || r.state === h.fState) && (!h.fKind || runKind(r) === h.fKind),
+          );
+          const { groups, pg } = pageGroups(
+            "history",
+            visibleRuns(
+              "history",
+              runs,
+              (r) => (r.title || "") + " " + (r.ask || "") + " " + (r.workflow || "") + " " + (r.step || ""),
+            ).map((g) => [...g, g[1].length]),
+            [h.fState, h.fKind, hk("history").q, hk("history").view].join("|"),
+          );
+          return (
+            <>
+              {groups.map(([g, list, all]) => (
+                <RunGroup key={g || "-"} area="history" name={g} count={all}>
+                  {list.map((r) => (
+                    <button
+                      key={r.id}
+                      className={"run-item" + (r.id === h.sel ? " active" : "")}
+                      onClick={() => select(r.id)}
+                    >
+                      <PickBox area="history" id={r.id} />
+                      <span className="run-item-top">
+                        <span className="hist-title">
+                          <span className={"pg-turn-kind k-" + runKind(r)}>{RUN_KIND[runKind(r)]}</span>{" "}
+                          <b>{r.title || (runKind(r) === "flow" ? r.workflow : r.step)}</b>
+                          {r.trigger && (
+                            <span
+                              className="badge badge-sched"
+                              style={{ marginLeft: 6 }}
+                              title={"Started by " + (r.triggerName || "a trigger")}
+                            >
+                              {r.trigger}
+                            </span>
+                          )}
+                        </span>
+                        <Pill s={r.state} />
                       </span>
-                    )}
-                  </span>
-                  <Pill s={r.state} />
-                </span>
-                <small title={new Date(r.started).toLocaleString()}>
-                  {ago(r.started)} · {r.agent}
-                  {r.model ? " · " + r.model : ""}
-                </small>
-                <small>{usageLine(r)}</small>
-              </button>
-            ))}
-          </RunGroup>
-        ))}
+                      <small title={new Date(r.started).toLocaleString()}>
+                        {ago(r.started)} · {r.agent}
+                        {r.model ? " · " + r.model : ""}
+                      </small>
+                      <small>{usageLine(r)}</small>
+                    </button>
+                  ))}
+                </RunGroup>
+              ))}
+              <Pager pg={pg} compact noun="runs" />
+            </>
+          );
+        })()}
       </nav>
       <div className="fview">
         {run ? (

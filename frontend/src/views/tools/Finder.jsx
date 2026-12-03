@@ -8,6 +8,19 @@ import { builtinsVisible, selectBuiltin } from "../Builtins.jsx";
 import { ToolTile, ToolGrid } from "../../ToolTile.jsx";
 import { newTool, openTool } from "./model.jsx";
 import { CATEGORIES, categoryOf } from "../../toolCategories.js";
+import { Pager, FilterChips, countBy, pageGroups } from "../../Pager.jsx";
+
+// a tool's state, for the Status filter
+const TOOL_STATE = {
+  tested: "Tested",
+  untested: "Untested",
+  "needs approval": "Needs approval",
+  "in review": "In review",
+  "built-in": "Built-in",
+  off: "Off",
+  managed: "Managed",
+};
+const stateOf = (t) => (t.scope === "managed" && t.status === "tested" ? "tested" : t.status || "untested");
 import {
   HeadingActions,
   addHeading,
@@ -23,7 +36,7 @@ import {
 const tf = () => (S.tf ||= { q: "", tag: "", groupBy: "category" });
 export const finding = () => {
   const f = tf();
-  return !!(f.q.trim() || f.tag || f.cat || ["tag", "heading", "category"].includes(f.groupBy));
+  return !!(f.q.trim() || f.tag || f.cat || f.state || ["tag", "heading", "category"].includes(f.groupBy));
 };
 
 // loadToolCats: every tool's category (toolCategories.js), again when the
@@ -125,7 +138,7 @@ export function ToolFinder() {
 export function FoundTools({ exts }) {
   const f = tf(),
     q = f.q.trim().toLowerCase().replace(/^#/, "");
-  const items = [
+  const all = [
     ...(builtinsVisible() ? S.builtins || [] : []).map((t) => ({
       name: t.name,
       key: "builtin:" + t.name,
@@ -147,14 +160,14 @@ export function FoundTools({ exts }) {
         openTool(t);
       },
     })),
-  ]
-    .map((t) => ({ ...t, tags: tagsOf(t.key) }))
-    .filter(
-      (t) =>
-        (!f.tag || t.tags.includes(f.tag)) &&
-        (!f.cat || categoryOf(S.toolCats, t.key) === f.cat) &&
-        (!q || (t.name + " " + (t.desc || "") + " " + t.tags.join(" ")).toLowerCase().includes(q)),
-    );
+  ].map((t) => ({ ...t, tags: tagsOf(t.key) }));
+  const items = all.filter(
+    (t) =>
+      (!f.tag || t.tags.includes(f.tag)) &&
+      (!f.cat || categoryOf(S.toolCats, t.key) === f.cat) &&
+      (!f.state || stateOf(t) === f.state) &&
+      (!q || (t.name + " " + (t.desc || "") + " " + t.tags.join(" ")).toLowerCase().includes(q)),
+  );
   const SRC = [
     ["builtin", "Built-in"],
     ["managed", "Managed by admin"],
@@ -180,16 +193,32 @@ export function FoundTools({ exts }) {
             ...SRC.map(([s, l]) => [l, items.filter((x) => x.scope === s)]),
             ["Other", items.filter((x) => !SRC.some(([s]) => s === x.scope))],
           ];
-  // headings show even when empty (a place to drop tools on)
-  const shown = groups.filter(
+  // headings show even when empty (a place to drop tools on): not paged
+  const kept = groups.filter(
     ([l, list]) => list.length || (byHeading && (headingsOf("tools").includes(l) || !q)),
   );
+  const paged = byHeading
+    ? { groups: kept, pg: null }
+    : pageGroups(
+        "tools",
+        kept.map(([l, list, hint]) => [l, list, hint, list.length]),
+        [f.q, f.tag, f.cat, f.state, f.groupBy].join("|"),
+      );
+  const shown = paged.groups;
   return (
     <>
-      {shown.map(([l, list, hint]) => (
+      <FilterChips
+        label="Status"
+        value={f.state}
+        total={all.length}
+        options={countBy(all, stateOf, TOOL_STATE)}
+        onChange={(v) => ((f.state = v), update())}
+      />
+      {shown.map(([l, list, hint, n]) => (
         <ToolGrid
           key={l}
           title={l}
+          count={n}
           hint={hint}
           compact
           tools={list}
@@ -210,6 +239,7 @@ export function FoundTools({ exts }) {
           )}
         />
       ))}
+      {paged.pg && <Pager pg={paged.pg} compact noun="tools" />}
       {!shown.length && (
         <EmptyState
           compact

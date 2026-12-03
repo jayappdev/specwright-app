@@ -5,6 +5,7 @@
 // results open in the content viewer (tables, charts with Export PNG);
 // charts show at once. Files can be attached; suggested follow-ups and
 // /refresh, /data and /steps work in the message box.
+import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ContentView, chartOf, RenderPreview } from "../ContentView.jsx";
 import { FileLink } from "../FileLinks.jsx";
@@ -1139,96 +1140,156 @@ export function Chats() {
             Show archived sessions
           </label>
         )}
-        {flows
-          .filter((f) => !S.runner || f.id === S.runner)
-          .map((f) => {
-            const ss = c.sessions.filter((x) => x.flow === f.id && (c.archived || !x.archived));
-            return (
-              <div key={f.id} className="chat-flow">
-                <div className="tree-folder">
-                  <span className="chat-flow-name">
-                    <Icon.chat /> {f.name}
-                  </span>
-                  <span className="chat-flow-acts">
-                    {!S.runner && (
-                      <button
-                        className="icon-btn"
-                        title="Open this Chatflow in a window of its own (for people who only chat)"
-                        aria-label={"Open " + f.name + " in its own window"}
-                        onClick={() => openRunnerWindow(f.id)}
-                      >
-                        <Icon.panelR />
-                      </button>
-                    )}
-                    <button
-                      className="link"
-                      onClick={() => {
-                        c.starting = f.id;
-                        c.sel = null;
-                        c.inputs = {};
-                        update();
-                      }}
-                    >
-                      <Icon.plus /> New session
-                    </button>
-                  </span>
-                </div>
-                {ss.map((x) => (
-                  <div key={x.id} className="chat-sess-row">
-                    <button
-                      className={
-                        "run-item chat-sess" + (c.sel?.id === x.id && c.sel?.flow === x.flow ? " active" : "")
-                      }
-                      onClick={() => select(x.flow, x.id)}
-                    >
-                      <span className="run-item-top">
-                        <b>{x.title || "New session"}</b>
-                        {x.status !== "ready" && <span className="badge">{x.status}</span>}
-                        {x.archived && <span className="badge">archived</span>}
+        {c.flows && c.sessions.length > 0 && !S.runner && (
+          <>
+            <input
+              className="chat-search"
+              type="search"
+              value={c.q || ""}
+              placeholder="Search sessions"
+              aria-label="Search sessions"
+              onChange={(e) => ((c.q = e.target.value), update())}
+            />
+            <FilterChips
+              label="Chatflow"
+              value={c.fFlow}
+              total={c.sessions.filter((x) => c.archived || !x.archived).length}
+              options={countBy(
+                c.sessions.filter((x) => c.archived || !x.archived),
+                (x) => x.flow,
+                Object.fromEntries(flows.map((f) => [f.id, f.name])),
+              )}
+              onChange={(v) => ((c.fFlow = v), update())}
+            />
+            <FilterChips
+              label="Status"
+              value={c.fStatus}
+              total={c.sessions.filter((x) => c.archived || !x.archived).length}
+              options={countBy(
+                c.sessions.filter((x) => c.archived || !x.archived),
+                (x) => (x.archived ? "archived" : x.status || "ready"),
+                { ready: "Ready", starting: "Starting", failed: "Failed", archived: "Archived" },
+              )}
+              onChange={(v) => ((c.fStatus = v), update())}
+            />
+          </>
+        )}
+        {(() => {
+          const q = (c.q || "").trim().toLowerCase();
+          const fs = flows.filter((f) => (!S.runner || f.id === S.runner) && (!c.fFlow || f.id === c.fFlow));
+          const match = (x) =>
+            (c.archived || !x.archived) &&
+            (!c.fStatus || (x.archived ? "archived" : x.status || "ready") === c.fStatus) &&
+            (!q || (x.title || "New session").toLowerCase().includes(q));
+          const groups = fs
+            .map((f) => [f.id, c.sessions.filter((x) => x.flow === f.id && match(x)), f])
+            .filter(([, ss]) => ss.length);
+          const { groups: paged, pg } = pageGroups(
+            "chats",
+            groups,
+            [q, c.fFlow, c.fStatus, c.archived].join("|"),
+          );
+          // Chatflows with no sessions yet: on the first page, to start one
+          const empty =
+            pg.page === 1 && !q && !c.fStatus
+              ? fs.filter((f) => !c.sessions.some((x) => x.flow === f.id && (c.archived || !x.archived)))
+              : [];
+          const rows = [...paged.map(([, ss, f]) => [f, ss]), ...empty.map((f) => [f, []])];
+          return (
+            <>
+              {rows.map(([f, ss]) => {
+                return (
+                  <div key={f.id} className="chat-flow">
+                    <div className="tree-folder">
+                      <span className="chat-flow-name">
+                        <Icon.chat /> {f.name}
                       </span>
-                      <small className="muted">
-                        {x.messages || 0} messages · {ago(x.updated)}
-                      </small>
-                    </button>
-                    <span className="chat-sess-acts">
-                      <button
-                        className="icon-btn"
-                        title="Rename"
-                        aria-label="Rename"
-                        onClick={() => renameSession(x)}
-                      >
-                        <Icon.pencil />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title="Export as Markdown (out/chats)"
-                        aria-label="Export"
-                        onClick={() => exportSession(x)}
-                      >
-                        <Icon.download />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title={x.archived ? "Restore" : "Archive"}
-                        aria-label={x.archived ? "Restore" : "Archive"}
-                        onClick={() => archiveSession(x)}
-                      >
-                        {x.archived ? <Icon.undo /> : <Icon.archive />}
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title="Delete"
-                        aria-label="Delete"
-                        onClick={() => deleteSession(x)}
-                      >
-                        <Icon.trash />
-                      </button>
-                    </span>
+                      <span className="chat-flow-acts">
+                        {!S.runner && (
+                          <button
+                            className="icon-btn"
+                            title="Open this Chatflow in a window of its own (for people who only chat)"
+                            aria-label={"Open " + f.name + " in its own window"}
+                            onClick={() => openRunnerWindow(f.id)}
+                          >
+                            <Icon.panelR />
+                          </button>
+                        )}
+                        <button
+                          className="link"
+                          onClick={() => {
+                            c.starting = f.id;
+                            c.sel = null;
+                            c.inputs = {};
+                            update();
+                          }}
+                        >
+                          <Icon.plus /> New session
+                        </button>
+                      </span>
+                    </div>
+                    {ss.map((x) => (
+                      <div key={x.id} className="chat-sess-row">
+                        <button
+                          className={
+                            "run-item chat-sess" +
+                            (c.sel?.id === x.id && c.sel?.flow === x.flow ? " active" : "")
+                          }
+                          onClick={() => select(x.flow, x.id)}
+                        >
+                          <span className="run-item-top">
+                            <b>{x.title || "New session"}</b>
+                            {x.status !== "ready" && <span className="badge">{x.status}</span>}
+                            {x.archived && <span className="badge">archived</span>}
+                          </span>
+                          <small className="muted">
+                            {x.messages || 0} messages · {ago(x.updated)}
+                          </small>
+                        </button>
+                        <span className="chat-sess-acts">
+                          <button
+                            className="icon-btn"
+                            title="Rename"
+                            aria-label="Rename"
+                            onClick={() => renameSession(x)}
+                          >
+                            <Icon.pencil />
+                          </button>
+                          <button
+                            className="icon-btn"
+                            title="Export as Markdown (out/chats)"
+                            aria-label="Export"
+                            onClick={() => exportSession(x)}
+                          >
+                            <Icon.download />
+                          </button>
+                          <button
+                            className="icon-btn"
+                            title={x.archived ? "Restore" : "Archive"}
+                            aria-label={x.archived ? "Restore" : "Archive"}
+                            onClick={() => archiveSession(x)}
+                          >
+                            {x.archived ? <Icon.undo /> : <Icon.archive />}
+                          </button>
+                          <button
+                            className="icon-btn"
+                            title="Delete"
+                            aria-label="Delete"
+                            onClick={() => deleteSession(x)}
+                          >
+                            <Icon.trash />
+                          </button>
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            );
-          })}
+                );
+              })}
+              {q && !rows.length && <p className="muted chat-none">No session matches.</p>}
+              <Pager pg={pg} compact noun="sessions" />
+            </>
+          );
+        })()}
       </nav>
       <section className="view chat-view">
         {startF ? (
