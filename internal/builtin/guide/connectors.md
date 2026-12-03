@@ -2,10 +2,23 @@
 
 A **connector** (a **source**) is something a conversation is connected
 to so the AI can use it: your files, a database, a web page, a project
-tool that reaches an API. On **Flows › Start**, the **Sources** row shows
-them; **+ Connect** adds one. They stay connected for the whole
-conversation (every turn carries them), and the AI uses them quietly
-when they help; each answer lists the tools it used.
+tool that reaches an API. On **Flows › Start**, the **+** button in the
+message box opens the context menu:
+
+- **Upload files** from this computer (or paste them into the box): saved
+  in the project (`.codegen/attachments`) and connected.
+- **Web page…**
+- **Project files or folders…**, **Database or data files…**, **Project
+  tools** (pick one or more).
+- Switches: **FlowWright guide**, **Your preferences**, **Memory**, **Web
+  access** (off: no web pages but the connected ones), **All project
+  tools** (on: the AI may pick any approved tool).
+
+What is connected shows as chips next to the **+** (× removes one); a
+switch turned away from its default shows as a chip too ("No memory"),
+which turns it back. Everything stays connected for the whole
+conversation (every turn carries it), and the AI uses it quietly when it
+helps; each answer lists the tools it used.
 
 ## Kinds
 

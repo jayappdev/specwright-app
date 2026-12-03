@@ -7,10 +7,11 @@
 //                                  that starts the flow wizard with the
 //                                  answers (intro.js routes)
 // It is the Flows section's first tab (Start · Library · Runs).
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../../store.js";
 import { askText } from "../../Dialog.jsx";
+import { attachBlob } from "../../Attachments.jsx";
 import { Icon } from "../../ui.jsx";
 import { mdRender } from "../../markdown.js";
 import { CopyButton } from "../../CopyButton.jsx";
@@ -39,13 +40,15 @@ const blank = () => ({
   prefs: true,
   memory: true,
   guide: true, // the FlowWright guide (app_guide)
+  web: true, // the AI may fetch web pages
+  allTools: false, // every approved project tool, not only the connected ones
 });
 const fi = () => (S.flIntro ||= blank());
 
 // a new question keeps the sources and the switches
 function reset() {
-  const { sources, prefs, memory, guide } = fi();
-  S.flIntro = { ...blank(), sources, prefs, memory, guide };
+  const { sources, prefs, memory, guide, web, allTools } = fi();
+  S.flIntro = { ...blank(), sources, prefs, memory, guide, web, allTools };
   update();
 }
 
@@ -70,8 +73,8 @@ async function ask(q, task = false) {
   task = task || x.task;
   const parents = x.turns.length ? [x.turns[x.turns.length - 1].id] : [];
   try {
-    const id = await backend.RunPrompt(q + sourcesBlock(x.sources, { guide: x.guide }), {
-      tools: task || x.sources.some((s) => s.kind === "tool"),
+    const id = await backend.RunPrompt(q + sourcesBlock(x.sources, { guide: x.guide, web: x.web }), {
+      tools: task || x.allTools || x.sources.some((s) => s.kind === "tool"),
       interactive: task,
       memory: x.memory,
       noPreferences: !x.prefs,
@@ -200,6 +203,14 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big }
         value={value}
         disabled={disabled}
         onChange={(e) => (onChange(e.target.value), update())}
+        onPaste={(e) => {
+          // pasted files and images are uploaded and connected
+          const files = [...(e.clipboardData?.files || [])];
+          if (files.length) {
+            e.preventDefault();
+            uploadFiles(files);
+          }
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
@@ -354,13 +365,15 @@ const SRC_ICON = {
   tool: Icon.tool,
 };
 const srcLabel = (x) =>
-  x.kind === "url"
+  x.label ||
+  (x.kind === "url"
     ? x.value.replace(/^https?:\/\//, "").slice(0, 40)
-    : x.value.split("/").slice(-2).join("/");
+    : x.value.split("/").slice(-2).join("/"));
 
-function addSource(kind, value) {
+function addSource(kind, value, label) {
   const x = fi();
-  if (!x.sources.some((s) => s.kind === kind && s.value === value)) x.sources.push({ kind, value });
+  if (!x.sources.some((s) => s.kind === kind && s.value === value))
+    x.sources.push({ kind, value, ...(label ? { label } : {}) });
   update();
 }
 
@@ -376,34 +389,42 @@ async function addWebPage() {
   addSource("url", v);
 }
 
-// the sources that are switches: [state key, icon, label, title on, title off]
+// uploadFiles: files from this computer, saved in the project
+// (.codegen/attachments) and connected as files
+async function uploadFiles(files) {
+  const tmp = [];
+  for (const f of [...files]) {
+    const a = await attachBlob(tmp, f);
+    if (a?.path) addSource("file", a.path, a.name);
+  }
+}
+
+// the switches: [state key, icon, label, what it does, default]
 const SWITCHES = [
-  [
-    "guide",
-    Icon.book,
-    "FlowWright guide",
-    "The app's own guide is connected: ask how FlowWright works",
-    "The FlowWright guide is left out",
-  ],
-  ["prefs", Icon.user, "Your preferences", "Your preferences are included", "Your preferences are left out"],
-  ["memory", Icon.history, "Memory", "What memory learned in chats is included", "Memory is left out"],
+  ["guide", Icon.book, "FlowWright guide", "Answer questions about the app from its guide", true],
+  ["prefs", Icon.user, "Your preferences", "How you like answers (Settings › Your preferences)", true],
+  ["memory", Icon.history, "Memory", "What chats have learned", true],
+  ["web", Icon.search, "Web access", "Fetch web pages when it helps", true],
+  ["allTools", Icon.pkg, "All project tools", "Let the AI pick any approved tool", false],
 ];
 
-// Sources: the conversation's sources, kept for every turn: your
-// preferences and memory (switches), and the files, folders, databases,
-// web pages and project tools connected to it
+// Sources: the + menu (add files, web pages, folders, databases and tools;
+// switches for the guide, preferences, memory, web and tools) and chips for
+// what is connected, or switched away from its default
 function Sources() {
   const x = fi();
+  const [open, setOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const wrap = useRef(null),
+    upload = useRef(null);
   useEffect(() => {
     if (S.ws && !S.ws.extensions) refreshExtensions();
   }, [S.ws?.root]);
-  const tools = (S.ws?.extensions || []).filter((e) => e.approved || /managed/.test(e.scope || ""));
-  // the menu closes on a click outside it, or Escape
-  const menuRef = useRef(null);
+  // closes on a click outside, or Escape
   useEffect(() => {
+    if (!open) return;
     const close = (e) => {
-      const d = menuRef.current;
-      if (d?.open && (e.type === "keydown" ? e.key === "Escape" : !d.contains(e.target))) d.open = false;
+      if (e.type === "keydown" ? e.key === "Escape" : !wrap.current?.contains(e.target)) setOpen(false);
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", close);
@@ -411,31 +432,133 @@ function Sources() {
       document.removeEventListener("mousedown", close);
       document.removeEventListener("keydown", close);
     };
-  }, []);
-  const menu = (fn) => (e) => {
-    e.currentTarget.closest("details").open = false;
+  }, [open]);
+  // open where there is room: right or left, below or above, and no
+  // taller than the space it has (it scrolls)
+  useLayoutEffect(() => {
+    const w = wrap.current,
+      m = w?.querySelector(".fi-add-menu");
+    if (!open || !m) return;
+    w.classList.remove("to-left", "to-top", "to-bottom");
+    m.style.maxHeight = "";
+    if (m.getBoundingClientRect().right > window.innerWidth - 8) w.classList.add("to-left");
+    const b = w.getBoundingClientRect(),
+      below = window.innerHeight - b.bottom - 16,
+      above = b.top - 16,
+      need = m.scrollHeight;
+    const up = need > below && above > below;
+    w.classList.add(up ? "to-top" : "to-bottom");
+    m.style.maxHeight = Math.max(160, Math.min(need, up ? above : below)) + "px";
+  }, [open, toolsOpen]);
+  const tools = (S.ws?.extensions || []).filter((e) => e.approved || /managed/.test(e.scope || ""));
+  const act = (fn) => () => {
+    setOpen(false);
     fn();
   };
+  const off = SWITCHES.filter(([k, , , , def]) => !!x[k] !== def);
   return (
-    <div className="fi-sources" aria-label="Sources in this conversation">
-      {SWITCHES.map(([k, I, label, on, off]) => (
+    <div className="fi-sources" aria-label="Context of this conversation">
+      <div className={"fi-add" + (open ? " is-open" : "")} ref={wrap}>
         <button
-          key={k}
-          className={"fi-src fi-src-switch" + (x[k] ? " on" : "")}
-          aria-pressed={!!x[k]}
-          title={x[k] ? on + " (click to leave out)" : off}
-          onClick={() => ((x[k] = !x[k]), update())}
+          className="fi-plus"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          title="Add context: files, web pages, folders, databases, tools"
+          onClick={() => setOpen(!open)}
         >
-          <I /> {label}
+          <Icon.plus />
         </button>
-      ))}
+        <input
+          ref={upload}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            const f = e.target.files;
+            e.target.value = "";
+            if (f?.length) uploadFiles(f);
+          }}
+        />
+        {open && (
+          <div className="fi-add-menu" role="menu" aria-label="Add context">
+            <button role="menuitem" onClick={act(() => upload.current?.click())}>
+              <Icon.clip /> Upload files
+            </button>
+            <button role="menuitem" onClick={act(addWebPage)}>
+              <Icon.link /> Web page…
+            </button>
+            <hr />
+            <button
+              role="menuitem"
+              onClick={act(() =>
+                openFilePicker({ onPick: addSource, title: "Connect a project file or folder" }),
+              )}
+            >
+              <Icon.folder /> Project files or folders…
+            </button>
+            <button
+              role="menuitem"
+              onClick={act(() =>
+                openFilePicker({
+                  onPick: (_, f) => addSource("data", f),
+                  only: DATA_FILES,
+                  title: "Connect a database",
+                  message:
+                    "An SQLite file, or CSV, TSV or JSON files (a folder for several). The AI queries them read-only.",
+                }),
+              )}
+            >
+              <Icon.metrics /> Database or data files…
+            </button>
+            <button role="menuitem" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>
+              <Icon.tool /> Project tools
+              <span className={"fi-menu-chev" + (toolsOpen ? " on" : "")} aria-hidden="true">
+                ›
+              </span>
+            </button>
+            {toolsOpen && (
+              <div className="fi-menu-sub" role="group" aria-label="Project tools">
+                {tools.length ? (
+                  tools.slice(0, 20).map((t) => (
+                    <button
+                      key={t.name}
+                      role="menuitemcheckbox"
+                      aria-checked={x.sources.some((s) => s.kind === "tool" && s.value === t.name)}
+                      title={t.desc}
+                      onClick={act(() => addSource("tool", t.name))}
+                    >
+                      {t.name}
+                    </button>
+                  ))
+                ) : (
+                  <p className="muted">None yet: make one on the Tools screen (an API, a database…).</p>
+                )}
+              </div>
+            )}
+            <hr />
+            {SWITCHES.map(([k, I, label, hint]) => (
+              <label key={k} className="fi-menu-switch" title={hint}>
+                <I />
+                <span>{label}</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={!!x[k]}
+                  onChange={(e) => ((x[k] = e.target.checked), update())}
+                />
+                <i className="fi-toggle" aria-hidden="true" />
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
       {x.sources.map((s, i) => {
         const I = SRC_ICON[s.kind] || Icon.file;
         return (
           <span key={s.kind + s.value} className="fi-src" title={s.value}>
             <I /> <span>{srcLabel(s)}</span>
             <button
-              aria-label={"Disconnect " + s.value}
+              aria-label={"Remove " + srcLabel(s)}
               onClick={() => ((x.sources = x.sources.filter((_, j) => j !== i)), update())}
             >
               <Icon.x />
@@ -443,67 +566,16 @@ function Sources() {
           </span>
         );
       })}
-      <details
-        className="fi-add"
-        ref={menuRef}
-        onToggle={(e) => {
-          // open towards whichever side has room
-          const d = e.currentTarget,
-            m = d.querySelector(".fi-add-menu");
-          if (!d.open || !m) return;
-          d.classList.remove("to-left");
-          if (m.getBoundingClientRect().right > window.innerWidth - 8) d.classList.add("to-left");
-        }}
-      >
-        <summary
-          className="fi-src fi-src-add"
-          title="Connect files, a database, a web page or a project tool to this conversation"
+      {off.map(([k, I, label, , def]) => (
+        <button
+          key={k}
+          className="fi-src fi-src-off"
+          title={(def ? label + " is off" : label + " is on") + " (click to undo)"}
+          onClick={() => ((x[k] = def), update())}
         >
-          <Icon.plus /> Connect
-        </summary>
-        <div className="fi-add-menu" role="menu">
-          <button
-            role="menuitem"
-            onClick={menu(() => openFilePicker({ onPick: addSource, title: "Connect a file or folder" }))}
-          >
-            <Icon.folder /> File or folder…
-          </button>
-          <button
-            role="menuitem"
-            onClick={menu(() =>
-              openFilePicker({
-                onPick: (_, f) => addSource("data", f),
-                only: DATA_FILES,
-                title: "Connect a database",
-                message:
-                  "An SQLite file, or CSV, TSV or JSON files (a folder for several). The AI queries them read-only.",
-              }),
-            )}
-          >
-            <Icon.metrics /> Database or data files…
-          </button>
-          <button role="menuitem" onClick={menu(addWebPage)}>
-            <Icon.link /> Web page…
-          </button>
-          <div className="fi-add-group muted">Project tools</div>
-          {tools.length ? (
-            tools.slice(0, 12).map((t) => (
-              <button
-                key={t.name}
-                role="menuitem"
-                title={t.desc}
-                onClick={menu(() => addSource("tool", t.name))}
-              >
-                <Icon.tool /> {t.name}
-              </button>
-            ))
-          ) : (
-            <div className="fi-add-group muted">
-              None yet: make one on the Tools screen (an API, a database…)
-            </div>
-          )}
-        </div>
-      </details>
+          <I /> {def ? "No " + label.toLowerCase().replace("flowwright ", "") : label}
+        </button>
+      ))}
     </div>
   );
 }

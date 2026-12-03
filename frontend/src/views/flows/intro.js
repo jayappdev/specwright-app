@@ -40,9 +40,14 @@ export const DATA_FILES = /\.(db|sqlite|sqlite3|db3|csv|tsv|json|jsonl)$/i;
 // with every turn so they stay in context for the whole conversation.
 // sources: [{kind: file|folder|url|data|tool, value}]
 // guide: the FlowWright guide is connected (questions about the app)
-export function sourcesBlock(sources = [], { guide = false } = {}) {
+// web false: no web pages but the connected ones
+export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
   if (guide) sources = [{ kind: "guide", value: "FlowWright guide" }, ...sources];
-  if (!sources.length) return "";
+  const noWeb = web
+    ? ""
+    : "\nDo not fetch web pages or search the web" +
+      (sources.some((s) => s.kind === "url") ? ", except the web pages above." : ".");
+  if (!sources.length) return noWeb ? "\n\n---" + noWeb : "";
   const line = (x) =>
     ({
       file: `- File: ${x.value} (read it with read_file)`,
@@ -56,6 +61,7 @@ export function sourcesBlock(sources = [], { guide = false } = {}) {
   return (
     "\n\n---\nSOURCES connected to this conversation. Use them quietly whenever they help answer (no need to ask " +
     "first); read and query them, do not change them unless the person asks:\n" +
-    sources.map(line).join("\n")
+    sources.map(line).join("\n") +
+    noWeb
   );
 }

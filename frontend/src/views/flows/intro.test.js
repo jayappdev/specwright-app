@@ -40,6 +40,13 @@ describe("answers", () => {
 describe("sourcesBlock", async () => {
   const { sourcesBlock } = await import("./intro.js");
   it("is empty without sources", () => expect(sourcesBlock([])).toBe(""));
+  it("keeps the AI off the web when web access is off", () => {
+    expect(sourcesBlock([], { web: false })).toContain("Do not fetch web pages or search the web.");
+    expect(sourcesBlock([{ kind: "url", value: "https://x.test" }], { web: false })).toContain(
+      "except the web pages above",
+    );
+    expect(sourcesBlock([])).toBe("");
+  });
   it("names the FlowWright guide when it is on", () => {
     expect(sourcesBlock([], { guide: true })).toContain(
       "FlowWright guide: this app's own documentation (app_guide)",
