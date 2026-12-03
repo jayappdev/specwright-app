@@ -842,6 +842,20 @@ func (a *App) ChatMemory(flowID, query string) ([]memory.Memory, error) {
 }
 
 // ChatSummaries lists a Chatflow's latest session summaries.
+// ChatMemoryOff reports whether memory is off for a Chatflow.
+func (a *App) ChatMemoryOff(flowID string) (bool, error) { return a.hub.ChatMemoryOff(flowID) }
+
+// SetChatMemoryOff turns a Chatflow's memory off or on.
+func (a *App) SetChatMemoryOff(flowID string, off bool) error {
+	return a.hub.SetChatMemoryOff(flowID, off)
+}
+
+// ClearChatMemory deletes everything a Chatflow remembers.
+func (a *App) ClearChatMemory(flowID string) (int, error) { return a.hub.ClearChatMemory(flowID) }
+
+// ExportChatMemory is what a Chatflow remembers, as Markdown.
+func (a *App) ExportChatMemory(flowID string) (string, error) { return a.hub.ExportChatMemory(flowID) }
+
 // ChatRecipeMatch finds a saved query that answers a question being typed.
 func (a *App) ChatRecipeMatch(flowID, question string) (*core.RecipeMatch, error) {
 	return a.hub.ChatRecipeMatch(flowID, question)

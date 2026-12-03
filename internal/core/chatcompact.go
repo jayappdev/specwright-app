@@ -127,6 +127,9 @@ type compactResult struct {
 // compactSession sums up one session's new messages; ok is false when
 // there was nothing to do (or it is being compacted already).
 func (h *Hub) compactSession(root string, f *flow.Flow, s chat.Session) (bool, error) {
+	if h.memoryOff(root, f) { // memory is off for this Chatflow: nothing to learn
+		return false, nil
+	}
 	key := chatKey(s.Flow, s.ID)
 	h.compactMu.Lock()
 	if h.compacting == nil {

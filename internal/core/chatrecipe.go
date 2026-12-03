@@ -66,6 +66,9 @@ func (h *Hub) ChatRecipeMatch(flowID, question string) (*RecipeMatch, error) {
 	if err != nil {
 		return nil, err
 	}
+	if h.memoryOff(root, f) {
+		return nil, nil
+	}
 	r, ok := matchRecipe(h.memoryDB(root), flowFamily(f), question)
 	if !ok {
 		return nil, nil
@@ -91,6 +94,9 @@ func (h *Hub) RunChatRecipe(flowID, id, recipeID string) (chat.Message, error) {
 	}
 	if s.Status != "ready" {
 		return chat.Message{}, errors.New("the session is not ready")
+	}
+	if h.memoryOff(root, f) {
+		return chat.Message{}, errors.New("memory is off for this Chatflow")
 	}
 	db := h.memoryDB(root)
 	r, err := db.Get(recipeID)

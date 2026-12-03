@@ -5094,6 +5094,11 @@ button.ctx-chip {
   margin-top: 6px;
   font-size: 12.5px;
 }
+.mem-tools {
+  display: flex;
+  gap: 14px;
+  font-size: 12.5px;
+}
 .mem-args {
   display: flex;
   flex-wrap: wrap;

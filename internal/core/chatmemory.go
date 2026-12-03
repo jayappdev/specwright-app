@@ -93,6 +93,9 @@ func (h *Hub) rememberSessionArgs(root string, f *flow.Flow, s chat.Session) {
 // rememberQuestion: a question, and the follow-up it was when the person
 // clicked one the chat offered
 func (h *Hub) rememberQuestion(root string, f *flow.Flow, s chat.Session, text string, history []chat.Message) {
+	if h.memoryOff(root, f) {
+		return
+	}
 	text = strings.TrimSpace(text)
 	if text == "" || strings.HasPrefix(text, "/") || len(text) > 300 {
 		return
@@ -115,6 +118,9 @@ func (h *Hub) rememberQuestion(root string, f *flow.Flow, s chat.Session, text s
 // rememberAnswer: the tools an answer ran (that worked), and its data
 // queries as recipes for the question
 func (h *Hub) rememberAnswer(root string, f *flow.Flow, s chat.Session, question string, m chat.Message) {
+	if h.memoryOff(root, f) {
+		return
+	}
 	if m.Error != "" {
 		return
 	}
@@ -148,6 +154,9 @@ func (h *Hub) chatMemoryText(root string, f *flow.Flow, s chat.Session) string {
 // chatMemory is chatMemoryText with what the block holds, counted (the
 // Memory section says what the session's first prompt included)
 func (h *Hub) chatMemory(root string, f *flow.Flow, s chat.Session) (string, chat.MemoryUsed) {
+	if h.memoryOff(root, f) {
+		return "", chat.MemoryUsed{At: time.Now()}
+	}
 	db := h.memoryDB(root)
 	prefs := preferencesText(db, flowFamily(f))
 	sums := summariesText(db, flowFamily(f), memory.ArgsSig(s.Inputs), s.ID)
@@ -199,6 +208,9 @@ func (h *Hub) ChatMemoryHints(flowID string) (ChatMemoryHints, error) {
 	f, err := h.chatflow(root, flowID)
 	if err != nil {
 		return out, err
+	}
+	if h.memoryOff(root, f) {
+		return out, nil
 	}
 	db := h.memoryDB(root)
 	fam := flowFamily(f)
@@ -265,6 +277,9 @@ func fromPerson(pref, question string) bool {
 // (the person keeps or drops them under the answer), and returns them for
 // the message.
 func (h *Hub) rememberPreferences(root string, f *flow.Flow, s chat.Session, question string, prefs []string) []chat.RememberItem {
+	if h.memoryOff(root, f) {
+		return nil
+	}
 	var out []chat.RememberItem
 	db := h.memoryDB(root)
 	for _, p := range prefs {
@@ -275,7 +290,13 @@ func (h *Hub) rememberPreferences(root string, f *flow.Flow, s chat.Session, que
 		id, err := db.Remember(memory.Memory{Flow: f.ID, Family: prefFamily(db, flowFamily(f), p), Session: s.ID, Kind: memory.Preference,
 			ArgsSig: memory.ArgsSig(s.Inputs), Text: p, Status: memory.Guessed})
 		if err == nil && id != "" {
-			out = append(out, chat.RememberItem{ID: id, Text: p})
+			it := chat.RememberItem{ID: id, Text: p}
+			if m, err := db.Get(id); err == nil {
+				if o, ok := clashWith(db, flowFamily(f), m); ok { // chatclash.go: the person chooses
+					it.ClashID, it.ClashText = o.ID, o.Text
+				}
+			}
+			out = append(out, it)
 		}
 	}
 	return out
@@ -301,6 +322,7 @@ func preferencesText(db *memory.DB, fam string) string {
 	prefs, _ := db.Top(fam, memory.Preference, 1, 20)
 	all, _ := db.Top(memory.Everywhere, memory.Preference, 1, 20) // for every Chatflow
 	prefs = append(prefs, all...)
+	prefs = withoutClashes(prefs) // of two that clash, the chosen one, else the newer (chatclash.go)
 	sort.SliceStable(prefs, func(i, j int) bool { return prefs[i].Pinned && !prefs[j].Pinned })
 	var b strings.Builder
 	n := 0
