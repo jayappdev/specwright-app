@@ -43,6 +43,7 @@ type chatCall struct {
 	Message string            `json:"message"`
 	Why     string            `json:"why"`
 	args    map[string]string // Args as text
+	result  string            // {{chat.result}}: the rows of the session's last data.query, as JSON
 }
 
 var runBlockRE = regexp.MustCompile("(?s)```specwright-run\\s*\\n(.*?)```")
@@ -146,6 +147,9 @@ func (h *Hub) chatToolsText(f *flow.Flow, builtins string) string {
 				fmt.Fprintf(&b, "\n    %s: %s", k, firstNonEmpty(fields[k], "text"))
 			}
 		}
+		if usesChatResult(f, t) {
+			b.WriteString("\n  (it works on the rows of your last data.query: run that query first, with the columns it needs, e.g. one row per region with its total)")
+		}
 		if !h.chatToolReadOnly(f, t) {
 			b.WriteString("\n  (it changes things: the person is asked before it runs)")
 		}
@@ -215,9 +219,10 @@ func chatToolFlow(f *flow.Flow, t flow.ChatTool, c chatCall) *flow.Flow {
 	keep[chatID] = true
 	g := *f
 	g.Name, g.Triggers, g.Nodes, g.Edges = f.Name+" · "+t.Title, nil, nil, nil
-	msg := firstNonEmpty(c.Message, c.Why)
+	msg := firstNonEmpty(c.Message, c.Why, t.Title) // never empty: the Message step needs a text
 	fill := func(s string) string {
 		s = strings.ReplaceAll(s, "{{chat.message}}", msg)
+		s = strings.ReplaceAll(s, "{{chat.result}}", c.result)
 		return strings.ReplaceAll(s, "{{session.", "{{steps.")
 	}
 	for _, n := range f.Nodes {
@@ -305,6 +310,7 @@ func (h *Hub) runChatTool(ctx context.Context, root string, f *flow.Flow, s chat
 		h.chats.env[key], h.chats.envSec[key] = env, envSec
 		h.chats.mu.Unlock()
 	}
+	c.result = lastQueryRows(st, sess) // {{chat.result}}
 	inputs := map[string]string{}
 	for k, v := range sess.Inputs {
 		inputs[k] = v
@@ -385,4 +391,74 @@ func chatToolResult(root string, t flow.ChatTool, res FlowRunState) string {
 func chatStepEvent(s chat.Session, r chat.StepRun, status string) bus.Event {
 	return bus.Event{Type: "chat.step", Summary: r.Title + ": " + status,
 		Data: map[string]any{"flow": s.Flow, "session": s.ID, "tool": r.Tool, "title": r.Title, "status": status, "durationMs": r.DurationMS, "error": r.Error, "data": r.Data}}
+}
+
+// lastQueryRows: {{chat.result}}, the rows of the session's latest
+// data.query (this answer's or an earlier one's), as a JSON array of
+// objects with plain numbers as numbers; "" when none ran
+func lastQueryRows(st *chat.Store, s chat.Session) string {
+	var last chat.Data
+	for _, d := range s.Data {
+		if d.Step == "data.query" && strings.HasSuffix(d.Name, ".csv") && !d.At.Before(last.At) {
+			last = d
+		}
+	}
+	if last.Name == "" {
+		return ""
+	}
+	content, err := st.GetData(s.Flow, s.ID, last.Name)
+	if err != nil {
+		return ""
+	}
+	if i := strings.Index(content, "\n("); i >= 0 { // "(no rows)", "(only the first … rows …)"
+		content = content[:i+1]
+	}
+	cols, rows, ok := chat.ParseTable(content)
+	if !ok {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("[")
+	for i, r := range rows {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		b.WriteString("{")
+		for j, c := range cols {
+			if j > 0 {
+				b.WriteString(",")
+			}
+			k, _ := json.Marshal(c)
+			b.Write(k)
+			b.WriteString(":")
+			v := ""
+			if j < len(r) {
+				v = r[j]
+			}
+			b.Write(jsonValue(v)) // flowsql.go
+		}
+		b.WriteString("}")
+	}
+	b.WriteString("]")
+	return b.String()
+}
+
+// usesChatResult: whether one of the tool's steps reads {{chat.result}}
+func usesChatResult(f *flow.Flow, t flow.ChatTool) bool {
+	for _, id := range t.Steps {
+		n := f.Node(id)
+		if n == nil {
+			continue
+		}
+		texts := []string{n.Template, n.Prompt, n.Source, n.Instruction}
+		for _, v := range n.Args {
+			texts = append(texts, v)
+		}
+		for _, x := range texts {
+			if strings.Contains(x, "{{chat.result}}") {
+				return true
+			}
+		}
+	}
+	return false
 }
