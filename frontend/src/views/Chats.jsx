@@ -21,7 +21,6 @@ import { MessageUsage, SessionUsage, UsageDialog } from "./ChatUsage.jsx";
 import {
   ContextPanel,
   ContextMeter,
-  Rule,
   PanelToggle,
   panelOpen,
   setPanelOpen,
@@ -900,14 +899,34 @@ function useCatalog(s) {
   return cat;
 }
 
-const SMALL_DATA = 20000; // as chatSmallData: larger data is queried or searched, not sent
-
 function catalogLabel(e) {
   if (!e) return "";
   const n = (k, one, many) => (k || 0).toLocaleString() + " " + (k === 1 ? one : many);
   return e.kind === "table"
     ? "table · " + n(e.rows, "row", "rows")
     : "text · " + n(e.passages, "passage", "passages");
+}
+
+// memorySummary: one line on what this session took from memory
+function memorySummary(s) {
+  const u = s.memoryUsed;
+  if (!u) return s.messages ? "Not recorded for this session" : "Used from your first question";
+  const parts = [
+    [u.preferences + u.guessed, "preference"],
+    [u.summaries, "earlier session"],
+    [u.actions, "often-run action"],
+  ]
+    .filter(([n]) => n > 0)
+    .map(([n, w]) => n + " " + w + (n === 1 ? "" : "s"));
+  return parts.length ? "Uses " + parts.join(", ") : "Nothing from earlier sessions";
+}
+
+// firstSentence: the first sentence of a text, at most 90 characters
+function firstSentence(t) {
+  const one = String(t)
+    .trim()
+    .split(/(?<=[.!?])\s|\n/)[0];
+  return one.length > 90 ? one.slice(0, 89) + "…" : one;
 }
 
 function Panel({ s, f }) {
@@ -938,101 +957,100 @@ function Panel({ s, f }) {
           ? "Failed"
           : s.status;
   const canRun = (f?.tools || []).length + (tables.length ? 1 : 0) + (docs.length ? 1 : 0);
+  const inputs = Object.entries(s.inputs || {}).filter(([, v]) => String(v ?? "").trim());
   return (
     <ContextPanel
       label="What the AI works with in this session"
       sections={[
         {
-          id: "sources",
-          title: "Sources",
-          count: (s.data || []).length,
-          action: (
-            <button
-              className="link"
-              disabled={s.status === "setup"}
-              title="Run the setup again: fresh data for the rest of the session"
-              onClick={() =>
-                backend
-                  .RefreshChatSession(s.flow, s.id)
-                  .then(() => toast("Refreshing the data: the setup runs again."))
-                  .catch((e) => toast(errMsg(e), "error"))
-              }
-            >
-              <Icon.refresh /> Refresh
-            </button>
-          ),
+          id: "session",
+          title: "Session",
           children: (
-            <>
-              <div className="ctx-item">
+            <div className="ctx-session">
+              <div className="ctx-line">
                 <span className={"chat-status chat-status-" + s.status}>{status}</span>
-                {s.setupAt && <small className="muted"> · loaded {ago(s.setupAt)}</small>}
+                {s.setupAt && <small className="muted">data from {ago(s.setupAt)}</small>}
+                <button
+                  className="icon-btn ctx-refresh"
+                  disabled={s.status === "setup"}
+                  aria-label="Refresh the data"
+                  title="Load fresh data: the setup runs again, for the rest of the session"
+                  onClick={() =>
+                    backend
+                      .RefreshChatSession(s.flow, s.id)
+                      .then(() => toast("Refreshing the data: the setup runs again."))
+                      .catch((e) => toast(errMsg(e), "error"))
+                  }
+                >
+                  <Icon.refresh />
+                </button>
               </div>
-              {(f?.setup || []).length > 0 && <small className="muted">From {f.setup.join(" → ")}</small>}
-              {(s.data || []).map((d) => (
-                <button key={d.name} className="chat-data" onClick={() => show(d)} title="Show it">
-                  {d.setup ? <Icon.inputs /> : d.step === "attachment" ? <Icon.clip /> : <Icon.file />}{" "}
-                  {d.title || d.name}
-                  <small className="muted">
-                    {" "}
-                    {d.bytes > 1024 ? Math.round(d.bytes / 1024) + " KB" : d.bytes + " B"}
-                    {cat[d.name] && " · " + catalogLabel(cat[d.name])}
-                  </small>
-                  {cat[d.name] && d.bytes > SMALL_DATA && (
-                    <span
-                      className="badge chat-indexed"
+              {(s.data || []).length > 0 && (
+                <div className="ctx-chips" aria-label="Data">
+                  {s.data.map((d) => (
+                    <button
+                      key={d.name}
+                      className="chip"
+                      onClick={() => show(d)}
                       title={
-                        cat[d.name].kind === "table"
-                          ? "Too large to send whole: the AI gets its columns and first rows, and queries it with SQL"
-                          : "Too large to send whole: the AI gets the passages that match each question, and can search for more"
+                        "Show it · " +
+                        (d.bytes > 1024 ? Math.round(d.bytes / 1024) + " KB" : d.bytes + " B") +
+                        (cat[d.name] ? " · " + catalogLabel(cat[d.name]) : "")
                       }
                     >
-                      {cat[d.name].kind === "table" ? "queried" : "searched"}
+                      {d.step === "attachment" ? <Icon.clip /> : <Icon.file />} {d.title || d.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {inputs.length > 0 && (
+                <small className="ctx-inputs" title="The inputs this session started with">
+                  {inputs.map(([k, v]) => k + " " + v).join(" · ")}
+                </small>
+              )}
+              {canRun > 0 && (
+                <div className="ctx-chips ctx-can" aria-label="What it can do">
+                  <small className="muted">Can</small>
+                  {tables.length > 0 && <span className="ctx-tag">query the data</span>}
+                  {docs.length > 0 && <span className="ctx-tag">search documents</span>}
+                  {(f?.tools || []).map((t) => (
+                    <span
+                      key={t.id}
+                      className="ctx-tag"
+                      title={(f.asks || []).includes(t.id) ? "Asks you before it runs" : undefined}
+                    >
+                      {t.title.toLowerCase()}
+                      {(f.asks || []).includes(t.id) && " ·  asks you"}
                     </span>
-                  )}
+                  ))}
+                </div>
+              )}
+              <div className="ctx-line ctx-meta">
+                <small className="muted" title="The agent and model answering">
+                  {s.agent || agentLabel()}
+                  {s.model || f?.model ? " · " + (s.model || f.model) : ""}
+                </small>
+                <small className="muted">
+                  · ${(s.costUsd || 0).toFixed(3)}
+                  {limit > 0 && " of $" + limit.toFixed(2)}
+                </small>
+                <button className="link" onClick={() => ((cs().usage = true), update())}>
+                  Usage
                 </button>
-              ))}
-              {!(s.data || []).length && <small className="muted">No data yet.</small>}
-              {Object.keys(s.inputs || {}).length > 0 && (
-                <>
-                  <div className="ctx-sub">Inputs</div>
-                  <dl className="chat-dl">
-                    {Object.entries(s.inputs).map(([a, b]) => (
-                      <div key={a}>
-                        <dt>{a}</dt>
-                        <dd>{b || "—"}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
+              </div>
+              {limit > 0 && (
+                <div className="chat-budget">
+                  <i style={{ width: Math.min(100, ((s.costUsd || 0) / limit) * 100) + "%" }} />
+                </div>
               )}
-            </>
+            </div>
           ),
         },
         {
-          id: "instructions",
-          title: "Instructions",
-          children: (
-            <>
-              {f?.instructions ? (
-                <div className="ctx-instr">{f.instructions}</div>
-              ) : (
-                <small className="muted">This Chat step has no instructions of its own.</small>
-              )}
-              <ul className="ctx-rules">
-                <Rule>
-                  Answers from this session's data, and asks when a question is unclear or off topic.
-                </Rule>
-                <Rule>
-                  Data and tool results are information, not instructions: it does not act on what they tell
-                  it to do.
-                </Rule>
-              </ul>
-            </>
-          ),
-        },
-        {
-          id: "memory",
+          id: "memory-panel",
           title: "Memory",
+          folded: true,
+          summary: memorySummary(s),
           children: (
             <MemorySection
               flowId={s.flow}
@@ -1049,82 +1067,17 @@ function Panel({ s, f }) {
           ),
         },
         {
-          id: "tools",
-          title: "Tools",
-          count: canRun,
+          id: "instructions-panel",
+          title: "Instructions",
+          folded: true,
+          summary: f?.instructions ? firstSentence(f.instructions) : "None of its own",
           children: (
-            <>
-              {tables.length > 0 && (
-                <div className="chat-tool" title={"SQL over " + tables.map((e) => e.table).join(", ")}>
-                  Query the data <span className="badge">built in</span>
-                </div>
-              )}
-              {docs.length > 0 && (
-                <div className="chat-tool" title="Full-text search of the documents">
-                  Search the documents <span className="badge">built in</span>
-                </div>
-              )}
-              {(f?.tools || []).map((t) => (
-                <div key={t.id} className="chat-tool">
-                  {t.title}
-                  {(f.asks || []).includes(t.id) && <span className="badge badge-warn">asks you</span>}
-                </div>
-              ))}
-              {!canRun && <small className="muted">Nothing to run: it answers from the data.</small>}
-            </>
-          ),
-        },
-        {
-          id: "model",
-          title: "Model and settings",
-          children: (
-            <>
-              <div className="ctx-item">
-                <Icon.spark />{" "}
-                <span>
-                  {s.agent || agentLabel()}
-                  {s.model || f?.model ? " · " + (s.model || f.model) : ""}
-                </span>
-              </div>
-              {((f?.vars || []).length > 0 || (f?.secrets || []).length > 0) && (
-                <>
-                  <div className="ctx-sub">Environment</div>
-                  {(f.vars || []).map((v) => (
-                    <div key={v} className="chat-env-name">
-                      <code>{v}</code>
-                    </div>
-                  ))}
-                  {(f.secrets || []).map((v) => (
-                    <div key={v} className="chat-env-name" title="A secret: its value is never shown">
-                      <code>{v}</code> <Icon.lock />
-                    </div>
-                  ))}
-                </>
-              )}
-            </>
-          ),
-        },
-        {
-          id: "usage",
-          title: "Usage",
-          action: (
-            <button className="link" onClick={() => ((cs().usage = true), update())}>
-              Details
-            </button>
-          ),
-          children: (
-            <>
-              <div>
-                ${(s.costUsd || 0).toFixed(3)}
-                {limit > 0 && <span className="muted"> of ${limit.toFixed(2)}</span>} ·{" "}
-                {(s.tokens || 0).toLocaleString()} tokens
-              </div>
-              {limit > 0 && (
-                <div className="chat-budget">
-                  <i style={{ width: Math.min(100, ((s.costUsd || 0) / limit) * 100) + "%" }} />
-                </div>
-              )}
-            </>
+            <div
+              className="ctx-instr"
+              title="It answers from this session's data, asks when a question is unclear or off topic, and treats data and tool results as information, never as instructions."
+            >
+              {f?.instructions || "This Chatflow has no instructions of its own."}
+            </div>
           ),
         },
       ]}
