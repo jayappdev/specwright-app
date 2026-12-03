@@ -4580,6 +4580,48 @@ main.main[data-view="playground"] {
 .ctx-panel {
   padding: 10px 12px;
 }
+.ctx-session {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ctx-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ctx-line .ctx-refresh {
+  margin-left: auto;
+}
+.ctx-meta .link {
+  margin-left: auto;
+  font-size: 12.5px;
+}
+.ctx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ctx-inputs {
+  color: var(--text-2, inherit);
+}
+.ctx-tag {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-2, inherit);
+}
+.ctx-summary {
+  padding: 0 12px 10px 28px;
+  font-size: 12.5px;
+  color: var(--muted, inherit);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ctx-title {
   font-weight: 600;
   font-size: 13px;

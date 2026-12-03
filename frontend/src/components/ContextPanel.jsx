@@ -20,12 +20,15 @@ function readFolded() {
   }
 }
 
-// sections: [{ id, title, count?, action?, children }]; a section with no
-// children is left out
+// sections: [{ id, title, count?, action?, children, folded?, summary? }];
+// a section with no children is left out. folded: folded until the person
+// opens it; summary: one line shown while it is folded
 export function ContextPanel({ label, sections }) {
   const [folded, setFolded] = useState(readFolded);
-  const toggle = (id) => {
-    const next = { ...folded, [id]: !folded[id] };
+  // folded: what the person chose, else the section's default
+  const isFolded = (s) => folded[s.id] ?? !!s.folded;
+  const toggle = (s) => {
+    const next = { ...folded, [s.id]: !isFolded(s) };
     setFolded(next);
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
@@ -39,13 +42,13 @@ export function ContextPanel({ label, sections }) {
       {sections
         .filter((s) => s && s.children)
         .map((s) => (
-          <section key={s.id} className={"ctx-sec" + (folded[s.id] ? " folded" : "")}>
+          <section key={s.id} className={"ctx-sec" + (isFolded(s) ? " folded" : "")}>
             <h4 className="ctx-h">
               <button
                 className="ctx-fold"
-                aria-expanded={!folded[s.id]}
+                aria-expanded={!isFolded(s)}
                 aria-controls={"ctx-" + s.id}
-                onClick={() => toggle(s.id)}
+                onClick={() => toggle(s)}
               >
                 <span className="ctx-caret" aria-hidden="true">
                   ▸
@@ -55,7 +58,9 @@ export function ContextPanel({ label, sections }) {
               </button>
               {s.action}
             </h4>
-            {!folded[s.id] && (
+            {isFolded(s) ? (
+              s.summary && <div className="ctx-summary">{s.summary}</div>
+            ) : (
               <div id={"ctx-" + s.id} className="ctx-body">
                 {s.children}
               </div>
