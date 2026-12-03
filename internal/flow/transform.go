@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -162,9 +163,9 @@ func lookup(v string, d Data) (string, bool) {
 	case "flow":
 		return d.Flow, true
 	case "date":
-		return time.Now().Format("2006-01-02"), true
+		return Now().Format("2006-01-02"), true
 	case "now":
-		return time.Now().Format(time.RFC3339), true
+		return Now().Format(time.RFC3339), true
 	}
 	// {{<loop id>.item}} …
 	if IsLoopField(rest) {
@@ -1120,4 +1121,20 @@ func HTMLToText(h string) string {
 		lines[i] = strings.TrimRight(strings.Join(strings.Fields(lines[i]), " "), " ")
 	}
 	return strings.TrimSpace(reBlank.ReplaceAllString(strings.Join(lines, "\n"), "\n\n")) + "\n"
+}
+
+// location is the timezone {{date}} and {{now}} use (the person's, from
+// Settings › Your preferences; nil: this computer's)
+var location atomic.Pointer[time.Location]
+
+// SetLocation sets the timezone {{date}} and {{now}} use; nil is this
+// computer's.
+func SetLocation(l *time.Location) { location.Store(l) }
+
+// Now is the time in the person's timezone.
+func Now() time.Time {
+	if l := location.Load(); l != nil {
+		return time.Now().In(l)
+	}
+	return time.Now()
 }

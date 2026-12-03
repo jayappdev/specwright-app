@@ -5255,3 +5255,25 @@ button.ctx-chip {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Settings › Your preferences */
+.prefs-card textarea {
+  width: 100%;
+  font: inherit;
+}
+.prefs-row {
+  display: flex;
+  justify-content: flex-end;
+}
+.prefs-zone {
+  max-width: 420px;
+}
+.prefs-card .check {
+  display: block;
+  margin: 4px 0;
+}
+.prefs-project {
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow: auto;
+}

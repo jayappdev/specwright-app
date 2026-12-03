@@ -138,6 +138,7 @@ func New(o Options) (*Hub, error) {
 	}
 	h.watchRunEnds()
 	h.reportStoreErrors()
+	h.applyTimezone() // {{date}} and {{now}} in the person's timezone (preferences.go)
 	if o.Runner == "" {
 		go h.autoArchiveLoop()
 		go h.compactLoop()
@@ -916,6 +917,9 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 			return "", err
 		}
 		prompt = ctx + prompt
+	}
+	if root, err := h.need(); err == nil {
+		prompt += h.preferencesBlock(root, nil, false) // preferences.go: the question in history stays as asked
 	}
 	h.mu.RLock()
 	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(o.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: !o.Tools,
