@@ -10,6 +10,13 @@
   project, built-in or managed.
 - **Connector / source**: something a conversation is connected to:
   files, a database, a web page, a project tool, preferences, memory.
+- **Tool category**: Connector (fetch or post data: web, APIs,
+  databases), Data transformer (diagrams ⇄ text, Markdown → HTML,
+  charts), Knowledge (find and read what the project knows) or Action
+  (edit, run).
+- **Knowledge base**: named, indexed sources (folders, web pages, a
+  connector's export) the AI searches with `search_knowledge`.
+- **Skill**: a file of instructions agents follow.
 - **Trigger**: what starts a flow by itself: a schedule, another flow
   finishing, files changing.
 - **Run**: one execution (of a flow, a prompt or a workflow step), with a

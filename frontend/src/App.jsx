@@ -41,6 +41,7 @@ import { KeysSheet, openKeysSheet } from "./KeysSheet.jsx";
 import { needsYou } from "./attention.js";
 import { Appearance } from "./views/Appearance.jsx";
 import { Flows } from "./views/Flows.jsx";
+import { Knowledge } from "./views/Knowledge.jsx";
 import { FlowStart } from "./views/flows/FlowIntro.jsx";
 import { FlowRun } from "./views/FlowRun.jsx";
 import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
@@ -71,6 +72,7 @@ const VIEWS = [
   { id: "chats", label: "Chats", icon: Icon.chat, C: Chats },
   { id: "playground", label: "Ask AI", icon: Icon.playground, C: Playground },
   { id: "tools", label: "Tools", icon: Icon.tool, C: Tools },
+  { id: "knowledge", label: "Knowledge", icon: Icon.book, C: Knowledge },
   { id: "files", label: "Files", icon: Icon.files, C: Files },
   { id: "history", label: "History", icon: Icon.history, C: History },
   { id: "flowguide", label: "Flow step guide", icon: Icon.book, C: FlowGuide },
@@ -97,7 +99,7 @@ const GROUPS = [
   {
     id: "work",
     title: "Work",
-    items: ["home", "spec", "flowsec", "chats", "playground", "tools", "files", "history"],
+    items: ["home", "spec", "flowsec", "chats", "playground", "tools", "knowledge", "files", "history"],
   },
   { id: "more", title: "Settings and admin", bottom: true, items: ["metrics", "appearance", "admin"] },
 ];

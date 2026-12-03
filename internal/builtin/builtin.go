@@ -57,6 +57,8 @@ type Box struct {
 	notify   func(title, message, link string) error
 	ask      func(ctx context.Context, r AskRequest) (AskReply, error)
 	guides   func() []GuidePage // app_guide's pages from the app (tools' guides)
+	// knowledge: the knowledge bases search_knowledge searches
+	knowledge func() []KnowledgeInfo
 }
 
 // Config wires a Box to the app.
@@ -78,11 +80,13 @@ type Config struct {
 	Ask func(ctx context.Context, r AskRequest) (AskReply, error)
 	// Guides adds pages to app_guide: the guides of the project's tools.
 	Guides func() []GuidePage
+	// Knowledge lists the knowledge bases search_knowledge searches.
+	Knowledge func() []KnowledgeInfo
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

@@ -32,8 +32,17 @@ var registry = []Tool{
 		Desc: "The FlowWright guide and help: how this app works, with examples — flows (workflows), Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary; the Flow step guide (every step type: when and how to use it, its settings, worked examples); and the open project's tools with their own guides. Use it whenever the person asks about FlowWright, a flow step or a project tool. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
 		Schema: obj(map[string]any{
 			"query":        p("string", "What to look up, in words, e.g. \"difference between a flow and a Chatflow\""),
-			"topic":        p("string", "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, project-tools, memory-preferences, start-page, spec-and-runs, glossary)"),
+			"topic":        p("string", "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, knowledge, project-tools, memory-preferences, start-page, spec-and-runs, glossary)"),
 			"max_sections": p("integer", "Default 4, at most 8"),
+		})},
+	{Name: "search_knowledge", Title: "Search knowledge bases", Group: "read", ReadOnly: true, run: searchKnowledge,
+		Desc: "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from; `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
+		Schema: obj(map[string]any{
+			"query":       p("string", "What to look for, in words"),
+			"kb":          p("string", "One knowledge base (its id or name); default: all"),
+			"sql":         p("string", "One SELECT over a knowledge base's tables (needs kb)"),
+			"max_results": p("integer", "Passages to return, default 6, at most 15"),
+			"max_rows":    p("integer", "Rows for sql, default 200, at most 1000"),
 		})},
 	// --- search -----------------------------------------------------------
 	{Name: "file_search", Title: "Find files", Group: "search", ReadOnly: true, run: fileSearch,

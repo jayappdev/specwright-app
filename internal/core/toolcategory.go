@@ -98,7 +98,9 @@ type ToolCategory struct {
 	Set      bool   `json:"set,omitempty"` // chosen, not worked out
 }
 
-func (h *Hub) toolCategoriesPath() string { return filepath.Join(h.Store.Dir(), "tool-categories.json") }
+func (h *Hub) toolCategoriesPath() string {
+	return filepath.Join(h.Store.Dir(), "tool-categories.json")
+}
 
 func (h *Hub) chosenCategories() map[string]string {
 	out := map[string]string{}

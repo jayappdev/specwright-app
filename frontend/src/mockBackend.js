@@ -5978,6 +5978,50 @@ export function createMockBackend(methods) {
     async ToolTags() {
       return clone((db.toolTags ||= {}));
     },
+    async KnowledgeBases() {
+      return clone(db.kbs || []);
+    },
+    async SaveKnowledgeBase(kb) {
+      const name = String(kb.name || "").trim();
+      if (!name) throw new Error("name the knowledge base");
+      const sources = (kb.sources || []).filter((x) => String(x.value || "").trim());
+      if (!sources.length) throw new Error("add at least one source: a folder, a file, a web page or a tool");
+      db.kbs ||= [];
+      const i = db.kbs.findIndex((k) => k.id === kb.id);
+      let id = kb.id || slug(name) || "knowledge";
+      if (!kb.id) for (let n = 2; db.kbs.some((k) => k.id === id); n++) id = slug(name) + "-" + n;
+      const next = {
+        stats: { documents: 0, passages: 0, tables: 0, bytes: 0 },
+        ...(i >= 0 ? db.kbs[i] : {}),
+        ...kb,
+        id,
+        name,
+        sources,
+      };
+      if (i >= 0) db.kbs[i] = next;
+      else db.kbs.push(next);
+      persist();
+      return clone(next);
+    },
+    async IndexKnowledgeBase(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      await wait(900);
+      const docs = kb.sources.reduce((n, x) => n + (x.kind === "folder" ? 12 : 1), 0);
+      kb.stats = {
+        documents: docs,
+        passages: docs * 7,
+        tables: kb.sources.some((x) => /\.(csv|json)$/.test(x.value)) ? 1 : 0,
+        bytes: docs * 4200,
+      };
+      kb.indexed = now();
+      persist();
+      return clone(kb);
+    },
+    async DeleteKnowledgeBase(id) {
+      db.kbs = (db.kbs || []).filter((k) => k.id !== id);
+      persist();
+    },
     async ToolCategories() {
       const chosen = db.toolCats || {};
       const out = {};

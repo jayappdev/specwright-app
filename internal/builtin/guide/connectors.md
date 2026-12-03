@@ -9,7 +9,8 @@ message box opens the context menu:
   in the project (`.codegen/attachments`) and connected.
 - **Web page…**
 - **Project files or folders…**, **Database or data files…**, **Project
-  tools** (pick one or more).
+  tools** (grouped by category; pick one or more), **Knowledge bases**
+  (see Knowledge bases and skills), **Skills**.
 - Switches: **FlowWright guide**, **Your preferences**, **Memory**, **Web
   access** (off: no web pages but the connected ones), **All project
   tools** (on: the AI may pick any approved tool).

@@ -1621,3 +1621,175 @@
   gap: 4px;
   flex-wrap: wrap;
 }
+
+/* Knowledge (Knowledge.jsx): knowledge bases and skills, in the Start
+   page's card look */
+.kn-view {
+  overflow: auto;
+  height: 100%;
+}
+.kn {
+  --fi-radius: 14px;
+  --fi-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -16px rgb(0 0 0 / 0.25);
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px 28px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.kn-head h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.kn-head p {
+  margin: 0;
+  max-width: 680px;
+}
+.kn-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kn-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kn-section-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.kn-section-desc {
+  margin: 0;
+  font-size: 13px;
+}
+.kn-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.kn-card,
+.kn-editor,
+.kn-empty {
+  border: 1px solid var(--border);
+  border-radius: var(--fi-radius);
+  background: var(--surface);
+  box-shadow: var(--fi-shadow);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kn-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kn-card-desc,
+.kn-stats {
+  margin: 0;
+  font-size: 13px;
+}
+.kn-stats {
+  font-size: 12px;
+}
+.kn-srcs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kn-card-acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.kn .btn-sm {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.kn-empty {
+  align-items: center;
+  text-align: center;
+  padding: 28px;
+  color: var(--muted);
+}
+.kn-empty svg {
+  width: 26px;
+  height: 26px;
+}
+.kn-empty p {
+  margin: 0;
+  max-width: 460px;
+}
+.kn-editor {
+  border-color: color-mix(in srgb, var(--focus) 55%, var(--border));
+  gap: 12px;
+}
+.kn-editor .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kn-editor .field > span {
+  font-weight: 600;
+  font-size: 13px;
+}
+.kn-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kn-add .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.kn-toolpick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.kn-tool {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.kn-tool:hover {
+  background: var(--hover);
+}
+.kn-tool .muted {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kn-card .fi-src span,
+.kn-editor .fi-src span {
+  max-width: 260px;
+}
+@media (max-width: 600px) {
+  .kn {
+    padding: 20px 16px 32px;
+  }
+}

@@ -103,7 +103,41 @@ export const BUILTINS = [
           "type": "string"
         },
         "topic": {
-          "description": "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, project-tools, memory-preferences, start-page, spec-and-runs, glossary)",
+          "description": "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, knowledge, project-tools, memory-preferences, start-page, spec-and-runs, glossary)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "search_knowledge",
+    "title": "Search knowledge bases",
+    "group": "read",
+    "description": "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from; `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "kb": {
+          "description": "One knowledge base (its id or name); default: all",
+          "type": "string"
+        },
+        "max_results": {
+          "description": "Passages to return, default 6, at most 15",
+          "type": "integer"
+        },
+        "max_rows": {
+          "description": "Rows for sql, default 200, at most 1000",
+          "type": "integer"
+        },
+        "query": {
+          "description": "What to look for, in words",
+          "type": "string"
+        },
+        "sql": {
+          "description": "One SELECT over a knowledge base's tables (needs kb)",
           "type": "string"
         }
       },

@@ -55,6 +55,8 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
       url: `- Web page: ${x.value} (fetch_webpage)`,
       data: `- Database: ${x.value} (query_data: first with only source to see the tables, then with sql)`,
       tool: `- Project tool: ${x.value} (call it through extension_managed)`,
+      kb: `- Knowledge base: ${x.label || x.value} (search_knowledge with kb "${x.value}": search it first for questions it may answer)`,
+      skill: `- Skill: ${x.value} (read it with read_file before you answer, and follow it)`,
       guide:
         "- FlowWright guide: this app's own documentation (app_guide); use it for any question about FlowWright, its concepts and screens",
     })[x.kind] || `- ${x.value}`;

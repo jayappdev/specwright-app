@@ -61,6 +61,12 @@ describe("sourcesBlock", async () => {
     expect(b).toContain("Database: data/shop.db (query_data");
     expect(b).toContain("Folder: docs/");
     expect(b).toContain("Project tool: jira-search");
+    const k = sourcesBlock([
+      { kind: "kb", value: "support-docs", label: "Support docs" },
+      { kind: "skill", value: ".codegen/skills/project/tone/SKILL.md" },
+    ]);
+    expect(k).toContain('Knowledge base: Support docs (search_knowledge with kb "support-docs"');
+    expect(k).toContain("Skill: .codegen/skills/project/tone/SKILL.md (read it with read_file");
     expect(b).toContain("Use them quietly");
   });
 });

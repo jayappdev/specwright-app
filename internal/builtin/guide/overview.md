@@ -19,7 +19,9 @@ computer, and the app asks you before anything risky.
 - **Chats**: conversations with Chatflows.
 - **Ask AI**: a free conversation with the AI about the project.
 - **Tools**: the project's tools (scripts, APIs, commands) and the
-  built-in ones.
+  built-in ones, in categories: Connectors, Data transformers, Knowledge,
+  Actions.
+- **Knowledge**: knowledge bases the AI searches, and skills it follows.
 - **Files**: the project's files, with Ask AI on a file.
 - **History**: every run (prompts, flow runs, workflow steps).
 - **Metrics**: runs, AI usage, cost and time saved.

@@ -21,6 +21,7 @@ import { NeedWorkspace } from "../Wizard.jsx";
 import { routeOf, intentOf, answerOf, endOf, sourcesBlock, DATA_FILES } from "./intro.js";
 import { groupByCategory } from "../../toolCategories.js";
 import { loadToolCats } from "../tools/Finder.jsx";
+import { loadKnowledge } from "../Knowledge.jsx";
 
 const EXAMPLES = [
   "What is the difference between a flow and a Chatflow?",
@@ -365,6 +366,8 @@ const SRC_ICON = {
   url: Icon.link,
   data: Icon.metrics,
   tool: Icon.tool,
+  kb: Icon.book,
+  skill: Icon.spark,
 };
 const srcLabel = (x) =>
   x.label ||
@@ -417,12 +420,22 @@ function Sources() {
   const x = fi();
   const [open, setOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [sub, setSub] = useState(""); // the open list: kb | skill
   const wrap = useRef(null),
     upload = useRef(null);
   useEffect(() => {
     if (S.ws && !S.ws.extensions) refreshExtensions();
     if (S.ws && !S.toolCats) loadToolCats();
   }, [S.ws?.root]);
+  // the knowledge bases and skills to connect, when the menu opens
+  useEffect(() => {
+    if (!open || !S.ws) return;
+    loadKnowledge();
+    backend
+      .Libraries?.()
+      .then((l) => ((S.knSkills = (l || []).filter((x) => x.kind === "skill")), update()))
+      .catch(() => {});
+  }, [open]);
   // closes on a click outside, or Escape
   useEffect(() => {
     if (!open) return;
@@ -452,7 +465,7 @@ function Sources() {
     const up = need > below && above > below;
     w.classList.add(up ? "to-top" : "to-bottom");
     m.style.maxHeight = Math.max(160, Math.min(need, up ? above : below)) + "px";
-  }, [open, toolsOpen]);
+  }, [open, toolsOpen, sub]);
   const tools = (S.ws?.extensions || []).filter((e) => e.approved || /managed/.test(e.scope || ""));
   const act = (fn) => () => {
     setOpen(false);
@@ -541,6 +554,61 @@ function Sources() {
                 ) : (
                   <p className="muted">None yet: make one on the Tools screen (an API, a database…).</p>
                 )}
+              </div>
+            )}
+            <button
+              role="menuitem"
+              aria-expanded={sub === "kb"}
+              onClick={() => setSub(sub === "kb" ? "" : "kb")}
+            >
+              <Icon.book /> Knowledge bases
+              <span className={"fi-menu-chev" + (sub === "kb" ? " on" : "")} aria-hidden="true">
+                ›
+              </span>
+            </button>
+            {sub === "kb" && (
+              <div className="fi-menu-sub" role="group" aria-label="Knowledge bases">
+                {(S.kn?.list || [])
+                  .filter((kb) => kb.indexed)
+                  .map((kb) => (
+                    <button
+                      key={kb.id}
+                      role="menuitemcheckbox"
+                      aria-checked={x.sources.some((s) => s.kind === "kb" && s.value === kb.id)}
+                      title={kb.desc}
+                      onClick={act(() => addSource("kb", kb.id, kb.name))}
+                    >
+                      {kb.name}
+                    </button>
+                  ))}
+                {!(S.kn?.list || []).some((kb) => kb.indexed) && <p className="muted">None indexed yet.</p>}
+                <button onClick={act(() => ((S.view = "knowledge"), update()))}>Manage knowledge…</button>
+              </div>
+            )}
+            <button
+              role="menuitem"
+              aria-expanded={sub === "skill"}
+              onClick={() => setSub(sub === "skill" ? "" : "skill")}
+            >
+              <Icon.spark /> Skills
+              <span className={"fi-menu-chev" + (sub === "skill" ? " on" : "")} aria-hidden="true">
+                ›
+              </span>
+            </button>
+            {sub === "skill" && (
+              <div className="fi-menu-sub" role="group" aria-label="Skills">
+                {(S.knSkills || []).map((sk) => (
+                  <button
+                    key={sk.path}
+                    role="menuitemcheckbox"
+                    aria-checked={x.sources.some((s) => s.kind === "skill" && s.value === sk.path)}
+                    title={sk.note || sk.path}
+                    onClick={act(() => addSource("skill", sk.path, sk.name))}
+                  >
+                    {sk.name}
+                  </button>
+                ))}
+                {!(S.knSkills || []).length && <p className="muted">No skills yet.</p>}
               </div>
             )}
             <hr />
