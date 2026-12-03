@@ -76,3 +76,16 @@ func TestSQLChatTables(t *testing.T) {
 		t.Fatalf("\n got %s\nwant %s", got, want)
 	}
 }
+
+// The designer and the guide preview it on sample outputs: it only reads.
+func TestFlowSQLPreview(t *testing.T) {
+	h, _ := flowHub(t)
+	f := flow.New("p", "P")
+	f.Nodes = append(f.Nodes, flow.Node{ID: "sales", Type: "transform", Op: "template"},
+		flow.Node{ID: "query", Type: "transform", Op: "sql", Template: "SELECT region, sum(amount) AS total FROM sales GROUP BY region ORDER BY total DESC"})
+	f.Edges = []flow.Edge{{From: "start", To: "sales"}, {From: "sales", To: "query"}}
+	p := h.PreviewFlowStep(*f, "query", flow.Data{Steps: map[string]string{"sales": "region,amount\nEU,10\nUS,7\nEU,5\n"}})
+	if p.Error != "" || !strings.Contains(p.Output, `"total": 15`) {
+		t.Fatalf("%+v", p)
+	}
+}

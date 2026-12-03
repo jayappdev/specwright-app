@@ -7932,6 +7932,8 @@ export function createMockBackend(methods) {
       const n = f.nodes.find((x) => x.id === id),
         parents = f.edges.filter((e) => e.to === id).map((e) => e.from);
       const input = parents.map((p) => d.steps?.[p] ?? "").join("\n\n");
+      if (n.type === "transform" && n.op === "sql")
+        return { error: "the browser preview has no database: the app runs the query on the sample data" };
       try {
         if (n.type === "context") return { output: mockContext(f, n, parents, d, (t) => render(t, d)).pack };
         if (n.type === "merge") {

@@ -892,7 +892,9 @@ function StepInspector({ n }) {
                   GUIDE_TOOLS[n.tool] ||
                     (hasToolGuide(n.type === "tool" && tools().find((x) => x.name === n.tool))
                       ? "tool:" + n.tool
-                      : n.type),
+                      : n.type === "transform" && n.op === "sql"
+                        ? "sqlquery"
+                        : n.type),
                 )
               }
             >
@@ -1371,7 +1373,7 @@ function StepInspector({ n }) {
                   </Field>
                 </details>
               )}
-              {!op.ai && !op.data && <Preview node={n} />}
+              {!op.ai && <Preview node={n} />}
             </>
           )}
           {n.type === "output" && (
