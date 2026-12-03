@@ -391,6 +391,7 @@ type Op struct {
 	Tpl   bool   `json:"template,omitempty"`
 	AI    bool   `json:"ai,omitempty"`   // needs the agent (runs only in a real run)
 	Exec  bool   `json:"exec,omitempty"` // runs a command (only in a real run)
+	Data  bool   `json:"data,omitempty"` // queries the earlier steps' tables (only in a real run)
 	check func(n Node) error
 	apply func(in string, n Node, d Data) (string, error)
 }
@@ -420,12 +421,19 @@ var Ops = map[string]Op{
 	"md-to-html":      {Name: "Markdown → HTML", Group: "Convert", apply: func(in string, _ Node, _ Data) (string, error) { return MarkdownToHTML(in), nil }},
 	"html-to-text":    {Name: "HTML → text", Group: "Convert", apply: func(in string, _ Node, _ Data) (string, error) { return HTMLToText(in), nil }},
 	"command":         {Name: "Run a command", Group: "Command", Help: "A shell command run in the project; the data arrives on stdin and stdout is the result (e.g. jq '.items', sort -u).", Expr: "Command", Exec: true, check: needExpr},
+	"sql":             {Name: "Query with SQL", Group: "Data", Help: "One read-only query (SELECT or WITH, SQLite) over the steps before it: each step whose result is a table (CSV, a JSON array, a Markdown table) is a table named after its id. {{…}} is not filled in. The result is a JSON array of rows (at most 1,000).", Tpl: true, Data: true, check: needSQL},
 	"ai":              {Name: "Ask AI to transform", Group: "AI", Help: "Describe the change; {{input}} is the data. Runs with the agent when the flow runs.", Tpl: true, AI: true, check: needTemplate},
 }
 
 func needTemplate(n Node) error {
 	if strings.TrimSpace(n.Template) == "" {
 		return errors.New("write the template")
+	}
+	return nil
+}
+func needSQL(n Node) error {
+	if strings.TrimSpace(n.Template) == "" {
+		return errors.New("write the query")
 	}
 	return nil
 }
@@ -469,6 +477,9 @@ func Transform(n Node, in string, d Data) (string, error) {
 	}
 	if op.Exec {
 		return "", errors.New("commands run when the flow runs")
+	}
+	if op.Data {
+		return "", errors.New("SQL queries run when the flow runs")
 	}
 	d.Input = in
 	return op.apply(in, n, d)

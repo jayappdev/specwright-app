@@ -27,6 +27,19 @@ import {
   setPanelOpen,
 } from "../components/ContextPanel.jsx";
 import { contextWindow } from "./askai.js";
+import {
+  useMemoryHints,
+  RecentArgs,
+  RememberChips,
+  MemorySection,
+  memoryNote,
+  forgetMatching,
+  starters,
+  OpenQuestions,
+  useRecipeMatch,
+  RecipeOffer,
+  makeFlowFromRecipe,
+} from "./chatMemory.jsx";
 
 const cs = () =>
   (S.chat ||= {
@@ -45,6 +58,7 @@ const cs = () =>
     archived: false, // archived sessions are listed too
     preview: null, // { title, text }: a data item shown over the screen
     draft: "",
+    recipeOff: {}, // "<flow>/<id>" → the saved query whose offer was turned down there
   });
 const keyOf = (s) => s.flow + "/" + s.id;
 
@@ -196,6 +210,7 @@ export function onChatEvent(e) {
 
 function StartForm({ f }) {
   const c = cs();
+  const hints = useMemoryHints(f.id);
   const set = (k, v) => {
     c.inputs[k] = v;
     update();
@@ -217,6 +232,13 @@ function StartForm({ f }) {
       {f.issues?.length > 0 && (
         <div className="banner error">Fix the Chatflow in the Flow designer first: {f.issues.join(" ")}</div>
       )}
+      <RecentArgs
+        hints={hints}
+        onPick={(a) => {
+          c.inputs = { ...c.inputs, ...a };
+          update();
+        }}
+      />
       {f.inputs.map((i) => {
         const v = c.inputs[i.name] ?? i.default ?? "";
         const label = (
@@ -421,6 +443,18 @@ function Message({ m, s, last, onAsk }) {
           </div>
         )}
         {m.error && <div className="banner error chat-err">{m.error}</div>}
+        {m.role === "assistant" && <RememberChips flowId={s?.flow} items={m.remember} />}
+        {m.role === "assistant" && m.recipe && (
+          <div className="mem-recipe-next">
+            <button
+              className="link"
+              title="A flow from this query: the Chatflow's setup, the query and a report, to run or schedule"
+              onClick={() => makeFlowFromRecipe(s.flow, m.recipe)}
+            >
+              Make a flow from this saved query
+            </button>
+          </div>
+        )}
         {last && (m.followups || []).length > 0 && (
           <div className="chat-follow">
             {m.followups.map((q) => (
@@ -439,6 +473,8 @@ const SLASH = [
   ["/refresh", "Run the setup again: fresh data for the rest of the session"],
   ["/data", "What this session holds"],
   ["/steps", "What the chat can run"],
+  ["/memory", "What this Chatflow remembers"],
+  ["/forget", "Forget what contains the words: /forget test accounts"],
   ["/help", "These commands"],
 ];
 
@@ -460,7 +496,21 @@ function Conversation({ s, f }) {
     files = c.attach[k] || [],
     end = useRef(null),
     picker = useRef(null);
+  // frequent questions as starters, read while the chat is empty
+  const hints = useMemoryHints(s.flow, !(c.messages[keyOf(s)] || []).length);
   const answering = live !== undefined || (msgs.length && msgs[msgs.length - 1].role === "user");
+  // a saved query for the question being typed (it runs without the AI)
+  const recipe = useRecipeMatch(s.flow, c.draft, s.status === "ready" && !answering);
+  const offer = recipe && c.recipeOff[k] !== recipe.id ? recipe : null;
+  const runRecipe = async () => {
+    try {
+      c.draft = "";
+      update();
+      await backend.RunChatRecipe(s.flow, s.id, recipe.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" }); // it returns a promise in some browsers: not a clean-up
   }, [msgs.length, live, notes.length]);
@@ -498,7 +548,23 @@ function Conversation({ s, f }) {
                 .join("\n")
           : "This Chatflow has nothing to run: only the setup's data.",
       );
-    else note(SLASH.map(([a, b]) => `- \`${a}\` ${b}`).join("\n"));
+    else if (cmd === "/memory")
+      memoryNote(s.flow)
+        .then(note)
+        .catch((e) => toast(errMsg(e), "error"));
+    else if (cmd === "/forget") {
+      const words = t.slice(cmd.length).trim();
+      if (!words) return note("Say what to forget: `/forget test accounts`.");
+      forgetMatching(s.flow, words)
+        .then((gone) =>
+          note(
+            gone.length
+              ? "Forgotten (not sent or learned again):\n\n" + gone.map((x) => "- " + x).join("\n")
+              : `Nothing remembered contains “${words}”.`,
+          ),
+        )
+        .catch((e) => toast(errMsg(e), "error"));
+    } else note(SLASH.map(([a, b]) => `- \`${a}\` ${b}`).join("\n"));
   };
   const send = async (text) => {
     const t = (text ?? c.draft).trim();
@@ -625,11 +691,12 @@ function Conversation({ s, f }) {
         {!msgs.length && s.status === "ready" && (
           <div className="chat-empty">
             <p className="muted">Ask anything about this session's data. Type / for commands.</p>
-            {(f?.starters || []).map((q) => (
+            {starters(f?.starters, hints).map((q) => (
               <button key={q} className="chip" onClick={() => send(q)}>
                 {q}
               </button>
             ))}
+            <OpenQuestions hints={hints} onAsk={send} />
           </div>
         )}
         {rows}
@@ -677,6 +744,11 @@ function Conversation({ s, f }) {
             ))}
           </div>
         )}
+        <RecipeOffer
+          match={offer}
+          onRun={runRecipe}
+          onDismiss={() => ((c.recipeOff[k] = recipe.id), update())}
+        />
         <div className="chat-compose-card">
           <SessionChips s={s} />
           {files.length > 0 && (
@@ -956,6 +1028,24 @@ function Panel({ s, f }) {
                 </Rule>
               </ul>
             </>
+          ),
+        },
+        {
+          id: "memory",
+          title: "Memory",
+          children: (
+            <MemorySection
+              flowId={s.flow}
+              version={s.messages + "/" + (s.updated || "")}
+              used={s.memoryUsed}
+              started={s.messages > 0}
+              onOpenSession={(flow, id) => {
+                if (c.sessions.some((x) => x.flow === flow && x.id === id)) {
+                  select(flow, id);
+                  update();
+                } else toast("That session was deleted.");
+              }}
+            />
           ),
         },
         {

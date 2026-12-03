@@ -22,6 +22,7 @@ import (
 	"codegen/internal/aishim"
 	"codegen/internal/bus"
 	"codegen/internal/extension"
+	"codegen/internal/memory"
 	"codegen/internal/safeenv"
 	"codegen/internal/session"
 	"codegen/internal/speckit"
@@ -74,6 +75,13 @@ type Hub struct {
 	libs      *extension.LibraryStore // corporate (global) libraries
 	tools     *builtin.Box            // built-in agent tools (read_file, edit_file, …)
 	aiShimDir string                  // claude/copilot launchers put first on tools' PATH ("" = off)
+	// Chatflow memory: the open project's .codegen/memory.db (chatmemory.go)
+	memMu   sync.Mutex
+	mem     *memory.DB
+	memRoot string
+	// sessions being compacted (chatcompact.go)
+	compactMu  sync.Mutex
+	compacting map[string]bool
 	// Spec Kit download (see speckit.go)
 	sk        skDownload      // the Spec Kit download in progress (speckit.go)
 	perms     permissionState // permission prompts (permissions.go)
@@ -132,6 +140,7 @@ func New(o Options) (*Hub, error) {
 	h.reportStoreErrors()
 	if o.Runner == "" {
 		go h.autoArchiveLoop()
+		go h.compactLoop()
 	}
 	h.Bus.SetFilter(func(e *bus.Event) { st.Redactor().Event(e) })
 	br, err := extension.StartBridge(h)
@@ -146,6 +155,7 @@ func New(o Options) (*Hub, error) {
 // Close stops the watcher, cancels live runs and closes the bridge.
 func (h *Hub) Close() {
 	h.tools.Close()
+	h.closeMemory()
 	h.mu.Lock()
 	h.closing = true
 	if h.stopWatch != nil {
@@ -156,13 +166,32 @@ func (h *Hub) Close() {
 		r.Cancel()
 		live = append(live, r)
 	}
+	flows := make([]*flowRun, 0, len(h.flowRuns))
+	for _, fr := range h.flowRuns {
+		flows = append(flows, fr)
+	}
 	h.mu.Unlock()
+	for _, fr := range flows { // flow runs still going stop (a finished one: nothing to do)
+		if fr.cancel != nil {
+			fr.cancel()
+		}
+	}
 	h.cancel()
 	waitTimeout(&h.sched, 3*time.Second) // the scheduler and its folder watchers stop
 	for _, r := range live {             // let runs record their end before we return
 		select {
 		case <-r.Done():
 		case <-time.After(3 * time.Second):
+		}
+	}
+	wait := time.After(3 * time.Second) // flow runs too: they write their record and files last
+	for _, fr := range flows {
+		if fr.done == nil {
+			continue
+		}
+		select {
+		case <-fr.done:
+		case <-wait:
 		}
 	}
 	if h.Bridge != nil {

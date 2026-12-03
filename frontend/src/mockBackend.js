@@ -1828,6 +1828,13 @@ export function createMockBackend(methods) {
     "json-to-csv": { name: "JSON → CSV", group: "Convert" },
     "md-to-html": { name: "Markdown → HTML", group: "Convert" },
     "html-to-text": { name: "HTML → text", group: "Convert" },
+    sql: {
+      name: "Query with SQL",
+      group: "Data",
+      help: "One read-only query (SELECT or WITH, SQLite) over the steps before it: each step whose result is a table (CSV, a JSON array, a Markdown table) is a table named after its id. {{…}} is not filled in. The result is a JSON array of rows (at most 1,000).",
+      template: true,
+      data: true,
+    },
     ai: {
       name: "Ask AI to transform",
       group: "AI",
@@ -6794,6 +6801,243 @@ export function createMockBackend(methods) {
               };
         });
     },
+    // Chatflow memory (Go: chatmemory.go): from the mock's own sessions
+    async ChatMemoryHints(flow) {
+      const c = db.chats || { sessions: [], messages: {} };
+      const ss = c.sessions.filter((x) => x.flow === flow);
+      const label = (inp) =>
+        Object.keys(inp || {})
+          .filter((k) => String(inp[k] || "").trim())
+          .sort()
+          .map((k) => k + " " + String(inp[k]).trim().slice(0, 40))
+          .join(" · ");
+      const args = new Map();
+      for (const x of ss) {
+        const l = label(x.inputs);
+        if (!l) continue;
+        const a = args.get(l) || { inputs: { ...x.inputs }, label: l, uses: 0 };
+        a.uses++;
+        args.set(l, a);
+      }
+      const qs = new Map();
+      for (const x of ss)
+        for (const m of c.messages[flow + "/" + x.id] || [])
+          if (m.role === "user" && m.text && !m.text.startsWith("/"))
+            qs.set(m.text, (qs.get(m.text) || 0) + 1);
+      const open = ss
+        .filter((x) => x.messages > 2)
+        .slice(0, 1)
+        .map((x) => ({ text: "Why did the US slow down?", session: x.id, when: x.updated }));
+      return {
+        open,
+        args: [...args.values()].sort((a, b) => b.uses - a.uses).slice(0, 5),
+        questions: [...qs]
+          .filter(([, n]) => n >= 2)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 6)
+          .map(([q]) => q),
+      };
+    },
+    // a saved query: a question asked in another session that shares two
+    // longer words with this one (the Go side matches the recipes' words)
+    async ChatRecipeMatch(flow, question) {
+      const c = db.chats || { sessions: [], messages: {} };
+      const words = (t) => new Set(t.toLowerCase().match(/[a-z]{4,}/g) || []);
+      const qw = words(question);
+      for (const x of c.sessions.filter((x) => x.flow === flow))
+        for (const m of c.messages[flow + "/" + x.id] || []) {
+          if (m.role !== "user" || m.text.trim() === question.trim()) continue;
+          const n = [...words(m.text)].filter((w) => qw.has(w)).length;
+          if (n >= 2)
+            return {
+              id: "recipe-" + x.id,
+              question: m.text,
+              sql: "SELECT region, sum(amount) AS total FROM setup_sales GROUP BY region ORDER BY total DESC",
+              uses: 1,
+              lastUsed: m.at,
+            };
+        }
+      return null;
+    },
+    // a flow from a saved query (as the Go side builds it: the setup, the
+    // query, a table, a report)
+    async FlowFromRecipe(flow, recipeId) {
+      const src = db.flows[flow];
+      if (!src) throw new Error("no flow " + flow);
+      const c = db.chats || { sessions: [], messages: {} };
+      const s = c.sessions.find((x) => "recipe-" + x.id === recipeId);
+      const q = (c.messages[flow + "/" + (s?.id || "")] || []).find((m) => m.role === "user")?.text;
+      if (!q) throw new Error("that saved query is not this Chatflow's");
+      const chat = (src.nodes || []).find((n) => n.type === "chat");
+      const setup = new Set(["start"]);
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const e of src.edges || [])
+          if ((e.to === chat?.id || setup.has(e.to)) && !setup.has(e.from) && e.from !== chat?.id) {
+            setup.add(e.from);
+            grew = true;
+          }
+      }
+      const steps = [...setup].filter((x) => x !== "start");
+      const nodes = (src.nodes || []).filter((n) => setup.has(n.id));
+      const maxX = Math.max(0, ...nodes.map((n) => n.x || 0));
+      const f = await this.SaveFlow({
+        name: q.slice(0, 80),
+        description: `Made from a saved query of the Chatflow “${src.name}”: its setup steps, then the query, as a report.`,
+        inputs: src.inputs || [],
+        context: src.context,
+        skills: src.skills || [],
+        nodes: [
+          ...nodes,
+          {
+            id: "query",
+            type: "transform",
+            op: "sql",
+            title: "Query",
+            x: maxX + 240,
+            y: 120,
+            template:
+              "SELECT region, sum(amount) AS total FROM " +
+              (steps[0] || "sales") +
+              " GROUP BY region ORDER BY total DESC",
+          },
+          { id: "table", type: "transform", op: "json-md-table", title: "Table", x: maxX + 480, y: 120 },
+          {
+            id: "report",
+            type: "output",
+            format: "md",
+            title: "Report",
+            x: maxX + 720,
+            y: 120,
+            template: "# " + q + "\n\n{{steps.table}}\n",
+            actions: [{ type: "save", path: "out/report.md" }, { type: "show" }],
+          },
+        ],
+        edges: [
+          ...(src.edges || []).filter((e) => setup.has(e.from) && setup.has(e.to)),
+          ...steps.map((x) => ({ from: x, to: "query" })),
+          { from: "query", to: "table" },
+          { from: "table", to: "report" },
+        ],
+      });
+      return f.flow?.id || f.id;
+    },
+    async RunChatRecipe(flow, id, recipeId) {
+      const c = db.chats;
+      const sess = c?.sessions.find((s) => s.flow === flow && s.id === id);
+      if (!sess) throw new Error("no session " + id);
+      const src = c.sessions.find((x) => "recipe-" + x.id === recipeId);
+      const q = (c.messages[flow + "/" + (src?.id || "")] || []).find((m) => m.role === "user");
+      if (!q) throw new Error("that saved query is not this Chatflow's");
+      const msgs = (c.messages[flow + "/" + id] ||= []);
+      msgs.push({ id: "m" + Date.now(), role: "user", text: q.text, at: now() });
+      msgs.push({
+        id: "m" + (Date.now() + 1),
+        role: "assistant",
+        at: now(),
+        text: "Answered with a saved query, without the AI.\n\n| region | total |\n| --- | --- |\n| EU | 182400 |\n| US | 161000 |\n| APAC | 98200 |\n",
+        steps: [{ tool: "data.query", title: "Run the saved query", durationMs: 12 }],
+        recipe: recipeId,
+        usage: { dataRuns: 1, recipes: 1, durationMs: 12 },
+      });
+      sess.messages += 2;
+      sess.updated = now();
+      sess.usage = {
+        ...(sess.usage || {}),
+        dataRuns: (sess.usage?.dataRuns || 0) + 1,
+        recipes: (sess.usage?.recipes || 0) + 1,
+      };
+      persist();
+      emit({ type: "chat.message", flow, session: id, summary: "Answered" });
+      return clone(msgs[msgs.length - 1]);
+    },
+    // memories the mock keeps (preferences only): ChatMemory / UpdateChatMemory
+    async ChatMemory(flow, query = "") {
+      const fam = flow.replace(/-v\d+$/, "");
+      const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const kinds = terms.filter((w) => w.startsWith("kind:")).map((w) => w.slice(5));
+      const words = terms.filter((w) => !w.includes(":"));
+      // the questions asked, as the Go side records them
+      const asked = new Map();
+      for (const x of (db.chats?.sessions || []).filter((x) => x.flow === flow))
+        for (const m of db.chats.messages[flow + "/" + x.id] || [])
+          if (m.role === "user" && m.text && !m.text.startsWith("/")) {
+            const q = asked.get(m.text) || { uses: 0, lastUsed: m.at };
+            asked.set(m.text, { uses: q.uses + 1, lastUsed: m.at, session: x.id });
+          }
+      const mem = (db.memories ||= []);
+      for (const [text, q] of asked) {
+        let m = mem.find((x) => x.family === fam && x.kind === "question" && x.text === text);
+        if (!m)
+          mem.push(
+            (m = {
+              id: "memq" + mem.length + Date.now(),
+              family: fam,
+              flow,
+              kind: "question",
+              text,
+              status: "kept",
+              created: q.lastUsed,
+            }),
+          );
+        Object.assign(m, q);
+      }
+      return clone(
+        mem
+          .filter(
+            (m) =>
+              (m.family === fam || (m.family === "*" && m.kind === "preference")) &&
+              (!terms.length || m.status !== "forgotten") &&
+              (!kinds.length || kinds.includes(m.kind)) &&
+              words.every((w) => m.text.toLowerCase().includes(w)),
+          )
+          .map((m) => ({ uses: 1, lastUsed: m.created, ...m }))
+          .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.uses || 0) - (a.uses || 0)),
+      );
+    },
+    // a summary for each session with an answer (the Go side writes them at session end)
+    async ChatSummaries(flow) {
+      const ss = (db.chats?.sessions || []).filter((x) => x.flow === flow && x.messages >= 2);
+      return ss
+        .sort((a, b) => String(b.updated).localeCompare(String(a.updated)))
+        .map((x) => ({
+          session: x.id,
+          flow,
+          family: flow,
+          argsSig: Object.entries(x.inputs || {})
+            .filter(([, v]) => v)
+            .map(([k, v]) => k + "=" + v)
+            .sort()
+            .join(";"),
+          summary: `Asked “${x.title}”; EU leads on revenue (€182,400), the US follows (€161,000).`,
+          topics: ["revenue by region"],
+          openQuestions: x.messages > 2 ? ["Why did the US slow down?"] : [],
+          updated: x.updated,
+        }));
+    },
+    async ChatMemorySettings() {
+      return { aiSummaries: db.memorySettings?.aiSummaries ?? true };
+    },
+    async SaveChatMemorySettings(st) {
+      db.memorySettings = { aiSummaries: !!st.aiSummaries };
+      persist();
+      return clone(db.memorySettings);
+    },
+    async UpdateChatMemory(flow, id, c = {}) {
+      const fam = flow.replace(/-v\d+$/, "");
+      const m = (db.memories || []).find((x) => x.id === id && (x.family === fam || x.family === "*"));
+      if (!m) throw new Error("no memory " + id + " in this Chatflow");
+      if (c.everywhere !== undefined && c.everywhere !== null) {
+        if (m.kind !== "preference") throw new Error("only a preference can apply to every Chatflow");
+        m.family = c.everywhere ? "*" : fam;
+        m.flow = flow;
+      }
+      if (c.status) m.status = c.status;
+      if (c.pinned !== undefined && c.pinned !== null) m.pinned = c.pinned;
+      if (c.text) m.text = c.text;
+      persist();
+      return clone(m);
+    },
     async StartChatSession(flow, inputs = {}) {
       const info = (await api.Chatflows()).find((f) => f.id === flow);
       if (!info) throw new Error(flow + " is not a Chatflow");
@@ -6843,6 +7087,21 @@ export function createMockBackend(methods) {
       if (sess.status !== "ready") throw new Error("the session is still setting up");
       const k = flow + "/" + id;
       const msgs = (c.messages[k] ||= []);
+      if (!sess.memoryUsed) {
+        // what the first prompt takes from memory, as the Go side counts it
+        const fam = flow.replace(/-v\d+$/, "");
+        const prefs = (db.memories || []).filter(
+          (m) => m.family === fam && m.kind === "preference" && m.status !== "forgotten",
+        );
+        const earlier = c.sessions.filter((x) => x.flow === flow && x.id !== id && x.messages >= 2);
+        sess.memoryUsed = {
+          preferences: prefs.filter((m) => m.status !== "guessed").length,
+          guessed: prefs.filter((m) => m.status === "guessed").length,
+          summaries: Math.min(3, earlier.length),
+          actions: 0,
+          at: now(),
+        };
+      }
       const q = { id: "m" + Date.now(), role: "user", text: text.trim(), at: now(), files };
       msgs.push(q);
       sess.messages++;
@@ -6901,6 +7160,29 @@ export function createMockBackend(methods) {
           1000,
         );
       }
+      // a lasting wish in the question ("in euros", "always …") becomes a
+      // guessed preference, as the Go side does from the answer's Remember: line
+      const remember = [];
+      const pref = /\b(in euros|always|never|from now on|leave out|prefer)\b/i.exec(text);
+      if (pref) {
+        const m = {
+          id: "mem" + Date.now(),
+          flow,
+          family: flow.replace(/-v\d+$/, ""),
+          session: id,
+          kind: "preference",
+          text: /euros/i.test(text)
+            ? "Amounts in €"
+            : text
+                .trim()
+                .replace(/[.!]+$/, "")
+                .slice(0, 120),
+          status: "guessed",
+          created: now(),
+        };
+        (db.memories ||= []).push(m);
+        remember.push({ id: m.id, text: m.text });
+      }
       const t0 = tool ? 1100 : 400;
       const parts = answer.split("\n\n");
       parts.forEach((p, i) =>
@@ -6931,6 +7213,7 @@ export function createMockBackend(methods) {
             at: now(),
             steps,
             followups: ["Why is EU ahead?", "How about last year?", "Chart it by region"],
+            remember,
             usage,
             agent: copilot ? "copilot" : "claude",
             model: copilot ? "gpt-5" : "claude-sonnet",
@@ -7649,6 +7932,8 @@ export function createMockBackend(methods) {
       const n = f.nodes.find((x) => x.id === id),
         parents = f.edges.filter((e) => e.to === id).map((e) => e.from);
       const input = parents.map((p) => d.steps?.[p] ?? "").join("\n\n");
+      if (n.type === "transform" && n.op === "sql")
+        return { error: "the browser preview has no database: the app runs the query on the sample data" };
       try {
         if (n.type === "context") return { output: mockContext(f, n, parents, d, (t) => render(t, d)).pack };
         if (n.type === "merge") {

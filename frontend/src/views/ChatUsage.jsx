@@ -110,6 +110,7 @@ export function MessageUsage({ m }) {
                   (u.toolErrors ? `, ${u.toolErrors} failed` : "")
                 : "none",
             ],
+            u.recipes ? ["Saved query", "answered without the AI"] : null,
             ["Time", secs(u.durationMs)],
           ]}
         />
@@ -149,6 +150,7 @@ export function SessionUsage({ s, msgs, onOpen }) {
                 (t.toolErrors ? `, ${t.toolErrors} failed` : "")
               : "none",
           ],
+          t.recipes ? ["Saved queries", `${t.recipes} answered without the AI`] : null,
           tokensOf(su) || su.durationMs
             ? ["Setup", `${kfmt(tokensOf(su))} tokens · ${secs(su.durationMs)}`]
             : null,
@@ -239,6 +241,7 @@ export function UsageDialog({ s, msgs, onClose }) {
       `- Tokens: ${totalTokens} (in ${all.inputTokens || 0}, out ${all.outputTokens || 0}, cached ${all.cachedTokens || 0})`,
       `- Cost: ${usd(all.costUsd)}`,
       `- Tool calls: ${toolsOf(all)} (${all.toolRuns || 0} Chatflow tools, ${all.dataRuns || 0} data, ${all.toolErrors || 0} failed)`,
+      `- Answered from saved queries (no AI): ${all.recipes || 0}`,
       "",
       "| # | Question | Prompts | Tools | Tokens | Premium | Cost | Time |",
       "|---|---|---|---|---|---|---|---|",
@@ -301,7 +304,10 @@ export function UsageDialog({ s, msgs, onClose }) {
           <Card
             label="Tool calls"
             value={toolsOf(all).toLocaleString()}
-            sub={`${all.toolRuns || 0} Chatflow · ${all.dataRuns || 0} data · ${all.toolErrors || 0} failed`}
+            sub={
+              `${all.toolRuns || 0} Chatflow · ${all.dataRuns || 0} data · ${all.toolErrors || 0} failed` +
+              (all.recipes ? ` · ${all.recipes} from saved queries, no AI` : "")
+            }
           />
         </div>
 

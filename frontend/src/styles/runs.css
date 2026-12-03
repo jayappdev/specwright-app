@@ -5059,3 +5059,152 @@ button.ctx-chip {
 .ref-hint kbd {
   font-size: 10px;
 }
+
+/* ---- Chatflow memory: arguments used before (views/chatMemory.jsx) ---------------- */
+.mem-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font-size: 12.5px;
+}
+.mem-recipe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2, var(--bg));
+  font-size: 12.5px;
+}
+.mem-recipe {
+  flex-wrap: wrap;
+}
+.mem-recipe > span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.mem-recipe > .btn {
+  white-space: nowrap;
+}
+.mem-recipe-next {
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+.mem-args {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}
+
+/* Remember: a preference taken from the person's words, under an answer */
+.mem-remember {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.mem-pref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+}
+.mem-pref-text {
+  flex: 1 1 160px;
+}
+.mem-pref-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Memory section of the Context panel (views/chatMemory.jsx) */
+.mem-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mem-search {
+  width: 100%;
+}
+.mem-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mem-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.mem-item:last-child {
+  border-bottom: 0;
+}
+.mem-text {
+  overflow-wrap: anywhere;
+}
+.mem-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mem-acts {
+  display: inline-flex;
+  gap: 8px;
+}
+.mem-acts .link,
+.mem-group > .link {
+  font-size: 12px;
+}
+.mem-forgotten .mem-text {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.mem-edit {
+  flex-direction: row;
+  align-items: center;
+}
+.mem-edit input {
+  flex: 1;
+  min-width: 0;
+}
+.mem-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.mem-sum:hover {
+  background: var(--hover);
+}
+.mem-setting {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
