@@ -61,6 +61,32 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "query_data",
+    "title": "Query data",
+    "group": "read",
+    "description": "Query a database in the project with read-only SQL: an SQLite file (.db, .sqlite), or CSV, TSV, JSON or JSON-lines files (one file, or a folder of them: each file is a table named after it). Call it with only `source` first to see the tables, their columns and row counts; then with `sql` (one SELECT). Returns {columns, rows, count, more} as JSON.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_rows": {
+          "description": "Default 200, at most 1000",
+          "type": "integer"
+        },
+        "source": {
+          "description": "The database file, data file or folder, relative to the workspace root",
+          "type": "string"
+        },
+        "sql": {
+          "description": "One SELECT (or WITH … SELECT) query; leave it out to list the tables",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "file_search",
     "title": "Find files",
     "group": "search",

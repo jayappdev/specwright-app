@@ -21,6 +21,13 @@ var registry = []Tool{
 			"depth":           p("integer", "Levels below the directory to show, 1-6 (default 1); folders at the last level are marked \"not expanded\""),
 			"include_ignored": p("boolean", "Also show ignored and dependency folders"),
 		})},
+	{Name: "query_data", Title: "Query data", Group: "read", ReadOnly: true, run: queryData,
+		Desc: "Query a database in the project with read-only SQL: an SQLite file (.db, .sqlite), or CSV, TSV, JSON or JSON-lines files (one file, or a folder of them: each file is a table named after it). Call it with only `source` first to see the tables, their columns and row counts; then with `sql` (one SELECT). Returns {columns, rows, count, more} as JSON.",
+		Schema: obj(map[string]any{
+			"source":   p("string", "The database file, data file or folder, relative to the workspace root"),
+			"sql":      p("string", "One SELECT (or WITH … SELECT) query; leave it out to list the tables"),
+			"max_rows": p("integer", "Default 200, at most 1000"),
+		})},
 	// --- search -----------------------------------------------------------
 	{Name: "file_search", Title: "Find files", Group: "search", ReadOnly: true, run: fileSearch,
 		Desc: "Find files by glob pattern, e.g. `**/*.java`, `src/**/Order*.{ts,tsx}`, `pom.xml`. A pattern without `/` matches file names anywhere. Returns workspace-relative paths.",

@@ -32,3 +32,26 @@ export const answerOf = (evs = []) =>
 
 // ended: a run's end state, or "" while it runs
 export const endOf = (evs = []) => [...evs].reverse().find((e) => e.type === "run.end")?.state || "";
+
+// DATA_FILES: what query_data reads (a database, or data files)
+export const DATA_FILES = /\.(db|sqlite|sqlite3|db3|csv|tsv|json|jsonl)$/i;
+
+// sourcesBlock: the sources connected to a conversation, for the AI; sent
+// with every turn so they stay in context for the whole conversation.
+// sources: [{kind: file|folder|url|data|tool, value}]
+export function sourcesBlock(sources = []) {
+  if (!sources.length) return "";
+  const line = (x) =>
+    ({
+      file: `- File: ${x.value} (read it with read_file)`,
+      folder: `- Folder: ${x.value}/ (list_directory, file_search, text_search, read_file)`,
+      url: `- Web page: ${x.value} (fetch_webpage)`,
+      data: `- Database: ${x.value} (query_data: first with only source to see the tables, then with sql)`,
+      tool: `- Project tool: ${x.value} (call it through extension_managed)`,
+    })[x.kind] || `- ${x.value}`;
+  return (
+    "\n\n---\nSOURCES connected to this conversation. Use them quietly whenever they help answer (no need to ask " +
+    "first); read and query them, do not change them unless the person asks:\n" +
+    sources.map(line).join("\n")
+  );
+}

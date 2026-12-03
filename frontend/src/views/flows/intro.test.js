@@ -36,3 +36,19 @@ describe("answers", () => {
     expect(endOf([...evs, { type: "run.end", state: "done" }])).toBe("done");
   });
 });
+
+describe("sourcesBlock", async () => {
+  const { sourcesBlock } = await import("./intro.js");
+  it("is empty without sources", () => expect(sourcesBlock([])).toBe(""));
+  it("names each source and the tool that reads it", () => {
+    const b = sourcesBlock([
+      { kind: "data", value: "data/shop.db" },
+      { kind: "folder", value: "docs" },
+      { kind: "tool", value: "jira-search" },
+    ]);
+    expect(b).toContain("Database: data/shop.db (query_data");
+    expect(b).toContain("Folder: docs/");
+    expect(b).toContain("Project tool: jira-search");
+    expect(b).toContain("Use them quietly");
+  });
+});

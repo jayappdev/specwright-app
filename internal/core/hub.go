@@ -899,6 +899,9 @@ type PromptOptions struct {
 	// Memory: add the preferences learned in chats for every Chatflow
 	// (the Flow designer's start page answers with them)
 	Memory bool `json:"memory,omitempty"`
+	// NoPreferences leaves the person's preferences out (a conversation
+	// that turned them off)
+	NoPreferences bool `json:"noPreferences,omitempty"`
 }
 
 // RunPrompt sends a free-form prompt to the chosen agent in the workspace
@@ -922,7 +925,9 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 		prompt = ctx + prompt
 	}
 	if root, err := h.need(); err == nil {
-		prompt += h.preferencesBlock(root, nil, false) // preferences.go: the question in history stays as asked
+		if !o.NoPreferences {
+			prompt += h.preferencesBlock(root, nil, false) // preferences.go: the question in history stays as asked
+		}
 		if o.Memory {
 			prompt += h.everywhereMemory(root) // flowintent.go
 		}

@@ -1209,3 +1209,56 @@
     animation: none;
   }
 }
+/* the conversation's sources (FlowIntro.jsx Sources) */
+.fi-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.fi-sources-label {
+  font-weight: 600;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.fi-src-toggle {
+  cursor: pointer;
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.fi-src-toggle.on {
+  opacity: 1;
+  text-decoration: none;
+}
+.fi-add > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.fi-add > summary::-webkit-details-marker {
+  display: none;
+}
+.fi-sources .pg-add-menu {
+  bottom: auto;
+  top: calc(100% + 4px);
+  max-height: 320px;
+  overflow: auto;
+}
+.fi-add-group {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+}
+.fi-used {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  margin-bottom: 6px;
+}
+.fi-used svg {
+  width: 12px;
+  height: 12px;
+}

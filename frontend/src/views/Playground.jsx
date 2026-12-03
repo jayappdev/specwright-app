@@ -761,8 +761,11 @@ async function addWebPage() {
   if (!/^https?:\/\/\S+$/i.test(v)) return toast("That is not a web address (http:// or https://).", "error");
   addCtx("url", v);
 }
-async function openFilePicker() {
-  S.pgFiles = { q: "", files: null };
+// openFilePicker: the project's files and folders to pick from; by default
+// a pick is added to the Ask AI question (o.onPick, o.only, o.title and
+// o.message change that: the Flows start page adds sources with it)
+export async function openFilePicker(o = {}) {
+  S.pgFiles = { q: "", files: null, ...o };
   update();
   const files = (await backend.ListFiles().catch(() => [])) || [];
   if (S.pgFiles) {
@@ -786,7 +789,7 @@ function AddMenu() {
       </summary>
       <div className="pg-add-menu" role="menu">
         {[
-          [<Icon.file key="f" />, "File or folder from the project…", openFilePicker],
+          [<Icon.file key="f" />, "File or folder from the project…", () => openFilePicker()],
           [<Icon.link key="l" />, "Web page…", addWebPage],
           [<Icon.history key="h" />, "Earlier runs…", () => openPicker()],
         ].map(([ic, text, fn]) => (
@@ -849,7 +852,7 @@ export function FilePicker() {
     update();
   };
   // the app's own folder (runs, results) is not project context
-  const all = (k.files || []).filter((f) => !/^\.(codegen|git)\//.test(f));
+  const all = (k.files || []).filter((f) => !/^\.(codegen|git)\//.test(f) && (!k.only || k.only.test(f)));
   const folders = [
     ...new Set(
       all.flatMap((f) =>
@@ -868,8 +871,10 @@ export function FilePicker() {
   return (
     <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="dlg pg-filepick" role="dialog" aria-modal="true" aria-label="Add a file or folder">
-        <h3>Add a file or folder</h3>
-        <p className="dlg-msg">The AI reads it before answering, for the rest of this conversation.</p>
+        <h3>{k.title || "Add a file or folder"}</h3>
+        <p className="dlg-msg">
+          {k.message || "The AI reads it before answering, for the rest of this conversation."}
+        </p>
         <input
           autoFocus
           value={k.q}
@@ -890,7 +895,8 @@ export function FilePicker() {
               role="option"
               aria-selected="false"
               onClick={() => {
-                addCtx(kind, f);
+                if (k.onPick) k.onPick(kind, f);
+                else addCtx(kind, f);
                 close();
               }}
             >

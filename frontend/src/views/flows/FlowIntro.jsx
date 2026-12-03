@@ -9,14 +9,15 @@
 // It is the Flows section's first tab (Start · Library · Runs).
 import { useEffect, useRef } from "react";
 import { backend } from "../../backend.js";
-import { S, update, toast, errMsg } from "../../store.js";
+import { S, update, toast, errMsg, refreshExtensions } from "../../store.js";
+import { askText } from "../../Dialog.jsx";
 import { Icon } from "../../ui.jsx";
 import { mdRender } from "../../markdown.js";
 import { CopyButton } from "../../CopyButton.jsx";
-import { continueInPlayground } from "../Playground.jsx";
+import { continueInPlayground, openFilePicker } from "../Playground.jsx";
 import { FlowWizard, startWizardWith, wz } from "./FlowWizard.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
-import { routeOf, intentOf, answerOf, endOf } from "./intro.js";
+import { routeOf, intentOf, answerOf, endOf, sourcesBlock, DATA_FILES } from "./intro.js";
 
 const EXAMPLES = [
   "What is the difference between a flow and a Chatflow?",
@@ -31,13 +32,19 @@ const blank = () => ({
   turns: [],
   ans: {},
   follow: "",
-  tools: false,
+  task: false,
   auto: { open: false, step: 0, req: "" },
+  // what the conversation is connected to, kept for every turn
+  sources: [],
+  prefs: true,
+  memory: true,
 });
 const fi = () => (S.flIntro ||= blank());
 
+// a new question keeps the sources and the switches
 function reset() {
-  S.flIntro = blank();
+  const { sources, prefs, memory } = fi();
+  S.flIntro = { ...blank(), sources, prefs, memory };
   update();
 }
 
@@ -52,17 +59,30 @@ function openAuto(open = true) {
     }, 60);
 }
 
-// ask: one turn of the quick chat, continuing the turns before it
-async function ask(q, tools) {
+// ask: one turn of the quick chat, continuing the turns before it. Every
+// turn carries the conversation's sources (intro.js sourcesBlock), the
+// memory and the preferences, so they stay in context throughout; the AI
+// uses its read tools quietly. A task ("Once, now") may also change things
+// and asks first.
+async function ask(q, task = false) {
   const x = fi();
+  task = task || x.task;
   const parents = x.turns.length ? [x.turns[x.turns.length - 1].id] : [];
   try {
-    const id = await backend.RunPrompt(q, { tools, interactive: tools, memory: true, parents });
+    const id = await backend.RunPrompt(q + sourcesBlock(x.sources), {
+      tools: task || x.sources.some((s) => s.kind === "tool"),
+      interactive: task,
+      memory: x.memory,
+      noPreferences: !x.prefs,
+      parents,
+      ask: q,
+      title: q.split("\n")[0].slice(0, 100),
+    });
     S.loaded[id] = true;
     S.events[id] ||= [];
     x.turns.push({ q, id });
     x.stage = "answer";
-    x.tools = tools;
+    x.task = task;
     update();
   } catch (e) {
     toast(errMsg(e), "error");
@@ -123,6 +143,7 @@ export function FlowIntro() {
               <Icon.send />
             </button>
           </div>
+          <Sources />
           <div className="fi-examples">
             {EXAMPLES.map((e) => (
               <button
@@ -177,13 +198,14 @@ function QuickChat({ busy }) {
     const q = x.follow.trim();
     if (!q || busy) return;
     x.follow = "";
-    ask(q, x.tools);
+    ask(q);
   };
   return (
     <div className="fi-chat">
       {x.turns.map((t, i) => (
         <Turn key={t.id} t={t} first={i === 0} />
       ))}
+      <Sources />
       <div className="fi-follow">
         <input
           aria-label="Ask a follow-up"
@@ -216,6 +238,7 @@ function Turn({ t }) {
   const answer = answerOf(evs),
     state = endOf(evs);
   const problem = evs.find((e) => ["error", "budget.exceeded"].includes(e.type));
+  const used = toolsUsed(evs);
   return (
     <>
       <div className="chat-msg chat-user">
@@ -231,6 +254,11 @@ function Turn({ t }) {
           <Icon.spark />
         </div>
         <div className="chat-bubble" aria-live="polite">
+          {used && (
+            <div className="fi-used muted" title="Tools the AI used for this answer">
+              <Icon.tool /> {used}
+            </div>
+          )}
           {problem && (
             <div className="banner error">{problem.summary || problem.message || "It failed."}</div>
           )}
@@ -256,6 +284,159 @@ function Turn({ t }) {
   );
 }
 
+// toolsUsed: "query_data ×2 · read_file" for a turn, or ""
+function toolsUsed(evs) {
+  const n = new Map();
+  for (const e of evs)
+    if (e.type === "tool.call") {
+      const name = String(e.tool || "tool")
+        .split("__")
+        .pop();
+      n.set(name, (n.get(name) || 0) + 1);
+    }
+  return [...n].map(([k, c]) => (c > 1 ? `${k} ×${c}` : k)).join(" · ");
+}
+
+// --- sources: what the conversation is connected to ---------------------------------------------
+
+const SRC_ICON = {
+  file: Icon.file,
+  folder: Icon.folder,
+  url: Icon.link,
+  data: Icon.metrics,
+  tool: Icon.tool,
+};
+const srcLabel = (x) =>
+  x.kind === "url"
+    ? x.value.replace(/^https?:\/\//, "").slice(0, 40)
+    : x.value.split("/").slice(-2).join("/");
+
+function addSource(kind, value) {
+  const x = fi();
+  if (!x.sources.some((s) => s.kind === kind && s.value === value)) x.sources.push({ kind, value });
+  update();
+}
+
+async function addWebPage() {
+  const u = await askText("Connect a web page", {
+    message: "The AI fetches it when it helps, for the rest of this conversation.",
+    placeholder: "https://…",
+    ok: "Connect",
+  });
+  const v = (u || "").trim();
+  if (!v) return;
+  if (!/^https?:\/\/\S+$/i.test(v)) return toast("That is not a web address (http:// or https://).", "error");
+  addSource("url", v);
+}
+
+// Sources: the conversation's sources, kept for every turn: your
+// preferences and memory (switches), and the files, folders, databases,
+// web pages and project tools connected to it
+function Sources() {
+  const x = fi();
+  useEffect(() => {
+    if (S.ws && !S.ws.extensions) refreshExtensions();
+  }, [S.ws?.root]);
+  const tools = (S.ws?.extensions || []).filter((e) => e.approved || /managed/.test(e.scope || ""));
+  const menu = (fn) => (e) => {
+    e.currentTarget.closest("details").open = false;
+    fn();
+  };
+  return (
+    <div className="fi-sources" aria-label="Sources in this conversation">
+      <span className="fi-sources-label" title="Kept in context for the whole conversation">
+        Sources
+      </span>
+      <button
+        className={"ctx-chip fi-src-toggle" + (x.prefs ? " on" : "")}
+        aria-pressed={x.prefs}
+        title={
+          x.prefs
+            ? "Your preferences are included (click to leave them out)"
+            : "Your preferences are left out"
+        }
+        onClick={() => ((x.prefs = !x.prefs), update())}
+      >
+        <Icon.user /> Your preferences
+      </button>
+      <button
+        className={"ctx-chip fi-src-toggle" + (x.memory ? " on" : "")}
+        aria-pressed={x.memory}
+        title={
+          x.memory ? "What memory learned in chats is included (click to leave it out)" : "Memory is left out"
+        }
+        onClick={() => ((x.memory = !x.memory), update())}
+      >
+        <Icon.book /> Memory
+      </button>
+      {x.sources.map((s, i) => {
+        const I = SRC_ICON[s.kind] || Icon.file;
+        return (
+          <span key={s.kind + s.value} className="ctx-chip" title={s.value}>
+            <I /> <span>{srcLabel(s)}</span>
+            <button
+              aria-label={"Disconnect " + s.value}
+              onClick={() => ((x.sources = x.sources.filter((_, j) => j !== i)), update())}
+            >
+              <Icon.x />
+            </button>
+          </span>
+        );
+      })}
+      <details className="pg-add fi-add">
+        <summary
+          className="link"
+          title="Connect files, a database, a web page or a project tool to this conversation"
+        >
+          <Icon.plus /> Connect
+        </summary>
+        <div className="pg-add-menu" role="menu">
+          <button
+            role="menuitem"
+            onClick={menu(() => openFilePicker({ onPick: addSource, title: "Connect a file or folder" }))}
+          >
+            <Icon.folder /> File or folder…
+          </button>
+          <button
+            role="menuitem"
+            onClick={menu(() =>
+              openFilePicker({
+                onPick: (_, f) => addSource("data", f),
+                only: DATA_FILES,
+                title: "Connect a database",
+                message:
+                  "An SQLite file, or CSV, TSV or JSON files (a folder for several). The AI queries them read-only.",
+              }),
+            )}
+          >
+            <Icon.metrics /> Database or data files…
+          </button>
+          <button role="menuitem" onClick={menu(addWebPage)}>
+            <Icon.link /> Web page…
+          </button>
+          <div className="fi-add-group muted">Project tools</div>
+          {tools.length ? (
+            tools.slice(0, 12).map((t) => (
+              <button
+                key={t.name}
+                role="menuitem"
+                title={t.desc}
+                onClick={menu(() => addSource("tool", t.name))}
+              >
+                <Icon.tool /> {t.name}
+              </button>
+            ))
+          ) : (
+            <div className="fi-add-group muted">
+              None yet: make one on the Tools screen (an API, a database…)
+            </div>
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
+
 // --- route 2: automate it -------------------------------------------------------------------
 
 // the quick wizard's questions: [key, step label, question, hint, options [value, title, detail, icon]]
@@ -265,7 +446,7 @@ const QUESTIONS = {
     "How often will this run?",
     "",
     [
-      ["once", "Once, now", "The AI does it here, right away", Icon.spark],
+      ["once", "Once, now", "The AI does it here, in this conversation", Icon.spark],
       ["many", "Again and again", "On demand or on a schedule: it becomes a flow", Icon.history],
     ],
   ],
@@ -289,13 +470,9 @@ const QUESTIONS = {
   ],
 };
 
-// stepsOf: the quick wizard's steps (after an answer it is not once)
-const stepsOf = (x) =>
-  x.stage === "answer"
-    ? ["noAI", "chat", "review"]
-    : x.ans.often === "once"
-      ? ["often", "review"]
-      : ["often", "noAI", "chat", "review"];
+// stepsOf: the quick wizard's steps ("Once, now" ends it at the first: the
+// AI does it in this conversation)
+const stepsOf = () => ["often", "noAI", "chat", "review"];
 
 function Automate({ busy }) {
   const x = fi(),
@@ -315,7 +492,8 @@ function Automate({ busy }) {
         <span className="fi-auto-title">
           <b>Automate this as a flow</b>
           <span className="muted">
-            Run it on demand or on a schedule. A few quick questions, then the flow wizard builds it with you.
+            Run it on demand or on a schedule. Three quick questions, then the flow wizard builds it with you.
+            Or have the AI do it once, here.
           </span>
         </span>
         <span className="fi-auto-chev" aria-hidden="true">
@@ -337,10 +515,16 @@ function QuickWizard() {
   const goTo = (n) => ((au.step = Math.max(0, Math.min(n, steps.length - 1))), update());
   const choose = (k, v) => {
     x.ans = { ...x.ans, [k]: v };
+    if (k === "often" && v === "once") {
+      // once: no flow, no wizard; the AI does it now, in this conversation
+      au.open = false;
+      const req = (au.req || x.text).trim();
+      ask(x.turns.length ? "Do it now, here: " + req : req, true);
+      return;
+    }
     update();
     setTimeout(() => goTo(stepsOf(x).indexOf(k) + 1), 160); // quick: on to the next question
   };
-  const once = x.stage !== "answer" && a.often === "once";
   const req = au.req ?? "";
   return (
     <div className="fi-qw">
@@ -369,34 +553,26 @@ function QuickWizard() {
         ) : (
           <div className="fi-qw-review">
             <label className="fi-qw-req">
-              <span>{once ? "What should the AI do?" : "What should the flow do?"}</span>
+              <span>What should the flow do?</span>
               <textarea
                 rows={3}
                 value={req}
                 placeholder="e.g. Every Monday at 9, list last week's blocking issues grouped by file"
                 onChange={(e) => ((au.req = e.target.value), update())}
               />
-              {!once && (
-                <small className="muted">Say when it runs and where the result goes, if you know.</small>
-              )}
+              <small className="muted">Say when it runs and where the result goes, if you know.</small>
             </label>
             <ul className="fi-qw-summary">
-              {x.stage !== "answer" && (
-                <li>
-                  <Icon.history /> {once ? "Runs once, now" : "Runs again and again"}
-                </li>
-              )}
-              {!once && (
-                <>
-                  <li>
-                    {a.noAI ? <Icon.tool /> : <Icon.spark />} {a.noAI ? "Works without AI" : "AI may help"}
-                  </li>
-                  <li>
-                    {a.chat ? <Icon.chat /> : <Icon.check />}{" "}
-                    {a.chat ? "Also a Chatflow to ask about the results" : "Results only"}
-                  </li>
-                </>
-              )}
+              <li>
+                <Icon.history /> Runs again and again
+              </li>
+              <li>
+                {a.noAI ? <Icon.tool /> : <Icon.spark />} {a.noAI ? "Works without AI" : "AI may help"}
+              </li>
+              <li>
+                {a.chat ? <Icon.chat /> : <Icon.check />}{" "}
+                {a.chat ? "Also a Chatflow to ask about the results" : "Results only"}
+              </li>
             </ul>
           </div>
         )}
@@ -411,14 +587,6 @@ function QuickWizard() {
         {key !== "review" ? (
           <button className="btn secondary" disabled={a[key] === undefined} onClick={() => goTo(step + 1)}>
             Next
-          </button>
-        ) : once ? (
-          <button
-            className="btn primary"
-            disabled={!req.trim()}
-            onClick={() => ((au.open = false), ask(req.trim(), true))}
-          >
-            <Icon.spark /> Do it now
           </button>
         ) : (
           <button
