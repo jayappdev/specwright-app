@@ -869,7 +869,12 @@
 .fi-card {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+}
+.fi-card > :first-child {
+  border-radius: var(--fi-radius) var(--fi-radius) 0 0;
+}
+.fi-card > :last-child {
+  border-radius: 0 0 var(--fi-radius) var(--fi-radius);
 }
 .fi-card-head {
   display: flex;
@@ -1023,19 +1028,80 @@
 }
 .fi-src-add {
   cursor: pointer;
-  text-decoration: none;
   list-style: none;
   color: var(--link);
   border-style: dashed;
+  text-decoration: none;
+  user-select: none;
 }
-.fi-src-add::-webkit-details-marker {
+.fi-src-add::-webkit-details-marker,
+.fi-src-add::marker {
   display: none;
+  content: "";
 }
-.fi-sources .pg-add-menu {
-  bottom: auto;
+.fi-add[open] > .fi-src-add {
+  border-style: solid;
+  border-color: var(--focus);
+  background: var(--hover);
+}
+/* the Connect menu: its own styles (the Start page's layer cannot change
+   Ask AI's menu, which a later layer styles) */
+.fi-add-menu {
+  position: absolute;
+  z-index: 40;
   top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  min-width: 250px;
+  max-width: min(320px, 80vw);
   max-height: 340px;
   overflow: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.45);
+}
+.fi-add.to-left .fi-add-menu {
+  left: auto;
+  right: 0;
+}
+/* in a conversation the composer is at the bottom: the menu opens upwards */
+.fi-card-foot .fi-add-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.fi-add-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fi-add-menu button:hover,
+.fi-add-menu button:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+.fi-add-menu svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
 }
 .fi-add-group {
   padding: 8px 10px 2px;

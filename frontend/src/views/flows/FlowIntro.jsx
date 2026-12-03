@@ -398,6 +398,20 @@ function Sources() {
     if (S.ws && !S.ws.extensions) refreshExtensions();
   }, [S.ws?.root]);
   const tools = (S.ws?.extensions || []).filter((e) => e.approved || /managed/.test(e.scope || ""));
+  // the menu closes on a click outside it, or Escape
+  const menuRef = useRef(null);
+  useEffect(() => {
+    const close = (e) => {
+      const d = menuRef.current;
+      if (d?.open && (e.type === "keydown" ? e.key === "Escape" : !d.contains(e.target))) d.open = false;
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
   const menu = (fn) => (e) => {
     e.currentTarget.closest("details").open = false;
     fn();
@@ -429,14 +443,25 @@ function Sources() {
           </span>
         );
       })}
-      <details className="pg-add fi-add">
+      <details
+        className="fi-add"
+        ref={menuRef}
+        onToggle={(e) => {
+          // open towards whichever side has room
+          const d = e.currentTarget,
+            m = d.querySelector(".fi-add-menu");
+          if (!d.open || !m) return;
+          d.classList.remove("to-left");
+          if (m.getBoundingClientRect().right > window.innerWidth - 8) d.classList.add("to-left");
+        }}
+      >
         <summary
-          className="link"
+          className="fi-src fi-src-add"
           title="Connect files, a database, a web page or a project tool to this conversation"
         >
           <Icon.plus /> Connect
         </summary>
-        <div className="pg-add-menu" role="menu">
+        <div className="fi-add-menu" role="menu">
           <button
             role="menuitem"
             onClick={menu(() => openFilePicker({ onPick: addSource, title: "Connect a file or folder" }))}
