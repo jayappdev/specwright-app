@@ -6873,6 +6873,30 @@ export function createMockBackend(methods) {
       persist();
       return before - db.memories.length;
     },
+    // Settings › Your preferences (the Go side: preferences.go)
+    async UserPreferences() {
+      return clone(db.userPrefs || { text: "", timezone: "", chats: true, flows: true });
+    },
+    async SaveUserPreferences(p) {
+      const text = String(p.text || "").trim();
+      if ([...text].length > 2000)
+        throw new Error("keep it under 2000 characters: it goes into every prompt");
+      db.userPrefs = { text, timezone: String(p.timezone || "").trim(), chats: !!p.chats, flows: !!p.flows };
+      persist();
+      return clone(db.userPrefs);
+    },
+    async ProjectPreferences() {
+      return { path: ".codegen/preferences.md", text: "", exists: false };
+    },
+    async MoveToUserPreferences(flow, id) {
+      const m = (db.memories || []).find((x) => x.id === id && x.kind === "preference");
+      if (!m) throw new Error("only a preference can be moved to your preferences");
+      const p = await this.UserPreferences();
+      if (!p.text.split("\n").some((l) => l.trim().toLowerCase() === m.text.toLowerCase()))
+        p.text = (p.text + "\n" + m.text).trim();
+      m.status = "forgotten";
+      return this.SaveUserPreferences(p);
+    },
     async ChatRecipeMatch(flow, question) {
       const c = db.chats || { sessions: [], messages: {} };
       const words = (t) => new Set(t.toLowerCase().match(/[a-z]{4,}/g) || []);

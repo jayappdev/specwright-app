@@ -630,7 +630,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	}
 	req := agent.Request{Purpose: "chat", Step: "chat", Dir: root, Model: s.Model, Env: h.childEnv(), ReadOnly: true}
 	memText, memUsed := h.chatMemory(root, f, s)
-	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+memText, !h.memoryOff(root, f))
+	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+memText+h.preferencesBlock(root, f, false), !h.memoryOff(root, f))
 	sentFirst := s.AgentSession == ""        // this round sends the first prompt (and its memory)
 	if s.Refreshed && s.AgentSession != "" { // the setup ran again: the AI gets the new data
 		question = "THE SESSION DATA WAS REFRESHED (it replaces what you had):" + data.text(true) + "\n\n" + question

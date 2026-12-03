@@ -394,6 +394,23 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
               {m.kind === "preference" && (
                 <button
                   className="link"
+                  title="Add it to Settings › Your preferences: every chat, Ask AI and flow, in every project (it is forgotten here)"
+                  onClick={() =>
+                    backend
+                      .MoveToUserPreferences(flowId, m.id)
+                      .then(() => {
+                        toast("Moved to Your preferences (Settings).");
+                        onChange?.();
+                      })
+                      .catch((e) => toast(String(e?.message || e), "error"))
+                  }
+                >
+                  Move to Your preferences
+                </button>
+              )}
+              {m.kind === "preference" && (
+                <button
+                  className="link"
                   title={
                     m.family === "*"
                       ? "Use it in this Chatflow only"

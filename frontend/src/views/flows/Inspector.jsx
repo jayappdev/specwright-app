@@ -260,6 +260,20 @@ function FlowSettings() {
             changed();
           }}
         />
+        <label
+          className="check"
+          title="Settings › Your preferences, and the project's .codegen/preferences.md"
+        >
+          <input
+            type="checkbox"
+            checked={!flow.noPreferences}
+            onChange={(e) => {
+              flow.noPreferences = !e.target.checked;
+              changed();
+            }}
+          />{" "}
+          Use the person's preferences (off for a flow that must not depend on who runs it)
+        </label>
       </InspSection>
       <InspSection
         id="flow:skills"

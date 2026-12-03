@@ -842,6 +842,24 @@ func (a *App) ChatMemory(flowID, query string) ([]memory.Memory, error) {
 }
 
 // ChatSummaries lists a Chatflow's latest session summaries.
+// UserPreferences returns the person's preferences (Settings › Your preferences).
+func (a *App) UserPreferences() core.UserPreferences { return a.hub.UserPreferences() }
+
+// SaveUserPreferences stores them.
+func (a *App) SaveUserPreferences(p core.UserPreferences) (core.UserPreferences, error) {
+	return a.hub.SaveUserPreferences(p)
+}
+
+// ProjectPreferences reads the open project's .codegen/preferences.md.
+func (a *App) ProjectPreferences() (core.ProjectPreferences, error) {
+	return a.hub.ProjectPreferences()
+}
+
+// MoveToUserPreferences moves a Chatflow preference to the person's preferences.
+func (a *App) MoveToUserPreferences(flowID, id string) (core.UserPreferences, error) {
+	return a.hub.MoveToUserPreferences(flowID, id)
+}
+
 // ChatMemoryOff reports whether memory is off for a Chatflow.
 func (a *App) ChatMemoryOff(flowID string) (bool, error) { return a.hub.ChatMemoryOff(flowID) }
 
