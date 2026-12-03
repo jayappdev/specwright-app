@@ -69,8 +69,8 @@ const VIEWS = [
   { id: "flowstart", label: "What's on your mind", tab: "Start", icon: Icon.spark, C: FlowStart },
   { id: "flows", label: "Flow designer", tab: "Library", icon: Icon.flow, C: Flows },
   { id: "flowrun", label: "Run flows", tab: "Runs", icon: Icon.run, C: FlowRun },
-  { id: "chats", label: "Chats", icon: Icon.chat, C: Chats },
-  { id: "playground", label: "Ask AI", icon: Icon.playground, C: Playground },
+  { id: "chats", label: "Chats", tab: "Chats", icon: Icon.chat, C: Chats },
+  { id: "playground", label: "Ask AI", tab: "Ask AI", icon: Icon.playground, C: Playground },
   { id: "tools", label: "Tools", icon: Icon.tool, C: Tools },
   { id: "knowledge", label: "Knowledge", icon: Icon.book, C: Knowledge },
   { id: "files", label: "Files", icon: Icon.files, C: Files },
@@ -90,7 +90,12 @@ export const SECTIONS = {
     views: ["wizard", "inputs", "workflow"],
     first: "workflow",
   },
-  flowsec: { label: "Flows", icon: Icon.flow, views: ["flowstart", "flows", "flowrun"], first: "flowstart" },
+  flowsec: {
+    label: "Flows",
+    icon: Icon.flow,
+    views: ["flowstart", "flows", "flowrun", "chats", "playground"],
+    first: "flowstart",
+  },
 };
 const sectionOf = (view) => Object.keys(SECTIONS).find((k) => SECTIONS[k].views.includes(view)) || "";
 
@@ -99,7 +104,7 @@ const GROUPS = [
   {
     id: "work",
     title: "Work",
-    items: ["home", "spec", "flowsec", "chats", "playground", "tools", "knowledge", "files", "history"],
+    items: ["home", "spec", "flowsec", "tools", "knowledge", "files", "history"],
   },
   { id: "more", title: "Settings and admin", bottom: true, items: ["metrics", "appearance", "admin"] },
 ];
@@ -117,7 +122,7 @@ const NAV = [
       group: g.title,
     })),
   ),
-  ...["wizard", "inputs", "flows", "flowrun", "flowguide"].map((id) => ({
+  ...["wizard", "inputs", "flows", "flowrun", "chats", "playground", "flowguide"].map((id) => ({
     id,
     label: viewOf(id).label,
     group: SECTIONS[sectionOf(id)]?.label || "Help",
@@ -635,7 +640,7 @@ export function App() {
 }
 
 // SectionTabs: a section's screens as tabs (Spec workflow: Setup · Input ·
-// Run; Flows: Start · Library · Runs), with what each needs at a glance
+// Run; Flows: Start · Library · Runs · Chats · Ask AI), with what each needs at a glance
 function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
   return (
     <nav className="section-tabs" aria-label={sec.label}>

@@ -16,8 +16,10 @@ computer, and the app asks you before anything risky.
     or describe work that repeats (it becomes a flow).
   - **Library**: the project's flows and samples; open one in the designer.
   - **Runs**: run a flow, see its runs and history.
-- **Chats**: conversations with Chatflows.
-- **Ask AI**: a free conversation with the AI about the project.
+  - **Chats**: conversations with Chatflows.
+  - **Ask AI**: free conversations with the AI about the project, with a
+    list of earlier ones, the Context panel (sources, instructions,
+    tools, model, usage) and the composer.
 - **Tools**: the project's tools (scripts, APIs, commands) and the
   built-in ones, in categories: Connectors, Data transformers, Knowledge,
   Actions.

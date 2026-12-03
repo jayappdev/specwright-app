@@ -38,7 +38,17 @@ export function ContextPanel({ label, sections }) {
   };
   return (
     <aside className="chat-panel ctx-panel" aria-label={label}>
-      <div className="ctx-title">Context</div>
+      <div className="ctx-title">
+        Context
+        <button
+          className="icon-btn ctx-close"
+          aria-label="Hide the Context panel"
+          title="Hide the Context panel"
+          onClick={() => setPanelOpen(false)}
+        >
+          <Icon.x />
+        </button>
+      </div>
       {sections
         .filter((s) => s && s.children)
         .map((s) => (

@@ -5277,3 +5277,317 @@ button.ctx-chip {
   max-height: 220px;
   overflow: auto;
 }
+
+/* ---- Ask AI: one finished look (views/Playground.jsx) -----------------------------
+   The Start page's design: hairline borders, soft shadows, one radius, the
+   accent gradient for the AI; a calm list pane, a clear header, a centred
+   thread and the composer card. Scoped to Ask AI (Chats keeps its own). */
+.files.askai {
+  --ask-radius: 12px;
+  --ask-accent: linear-gradient(135deg, #22d3ee, #a78bfa 55%, #f472b6);
+  --ask-tint: color-mix(in srgb, var(--focus) 10%, var(--bg));
+  --ask-line: color-mix(in srgb, var(--focus) 22%, var(--border));
+  background: var(--bg);
+}
+
+/* the conversation list */
+.files.askai > .ftree {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 0 0 12px;
+}
+.files.askai > .ftree .list-head,
+.files.askai > .ftree > header {
+  padding: 12px 12px 8px;
+}
+.files.askai .run-item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  margin: 2px 8px;
+  width: calc(100% - 16px);
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  border-radius: 10px;
+  row-gap: 2px;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+.files.askai .run-item:hover {
+  background: var(--hover);
+}
+.files.askai .run-item.active {
+  background: var(--ask-tint);
+  border-color: var(--ask-line);
+  color: var(--fg);
+}
+.files.askai .run-item > :first-child:not(.ask-item-icon) {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  margin-right: 6px;
+}
+.ask-item-icon {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+}
+.ask-item-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.run-item.active .ask-item-icon {
+  border-color: transparent;
+  background: var(--ask-accent);
+  color: #fff;
+}
+.ask-item-icon.is-flow {
+  color: var(--link);
+}
+.files.askai .run-item .run-item-top,
+.files.askai .run-item > small {
+  grid-column: 3;
+  min-width: 0;
+}
+.files.askai .run-item .pg-item-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 13px;
+}
+.files.askai .run-item > small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+/* the header */
+.files.askai .chat-head {
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 70%, var(--bg));
+}
+.files.askai .chat-head h2 {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin: 2px 0;
+}
+.files.askai .chat-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.files.askai .chat-head-meta > span {
+  padding: 1px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* the thread */
+.files.askai .chat-scroll {
+  padding: 28px 24px 16px;
+  gap: 26px;
+}
+.files.askai .chat-avatar-assistant {
+  border-radius: 9px;
+  background: var(--ask-accent);
+}
+.files.askai .chat-avatar-user {
+  border-radius: 9px;
+}
+.files.askai .chat-user .chat-bubble {
+  background: var(--ask-tint);
+  color: var(--fg);
+  border: 1px solid var(--ask-line);
+}
+.files.askai .chat-assistant .chat-bubble {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.files.askai .chat-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.files.askai .pg-calls > summary.chat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.files.askai .pg-calls > summary.chat-chip:hover {
+  color: var(--fg);
+  border-color: var(--ask-line);
+}
+.files.askai .pg-tools {
+  border: 1px solid var(--border);
+  border-radius: var(--ask-radius);
+  padding: 6px;
+  background: var(--surface);
+}
+.files.askai .pg-turn-acts {
+  color: var(--muted);
+}
+.files.askai .pg-thread {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--ask-radius);
+  background: var(--surface);
+  padding: 10px 14px;
+}
+
+/* the composer */
+.files.askai .chat-composer {
+  padding: 10px 24px 20px;
+  background: linear-gradient(to bottom, transparent, var(--bg) 30%);
+}
+.files.askai .chat-compose-card {
+  border-radius: 14px;
+}
+.files.askai .chat-send {
+  border-radius: 10px;
+}
+
+/* the empty conversation */
+.ask-empty {
+  width: 100%;
+  max-width: 720px;
+  margin: 6vh auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.ask-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, #22d3ee, #a78bfa 55%, #f472b6);
+  box-shadow: 0 10px 30px -12px #a78bfa;
+}
+.ask-empty-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.ask-empty h3 {
+  margin: 6px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.ask-empty > p {
+  margin: 0;
+  max-width: 560px;
+}
+.ask-suggest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+}
+.ask-suggest-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.ask-suggest-card:hover {
+  border-color: color-mix(in srgb, var(--focus) 50%, var(--border));
+  transform: translateY(-1px);
+}
+.ask-suggest-card svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--link);
+}
+.ctx-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ctx-close svg {
+  width: 14px;
+  height: 14px;
+}
+/* narrower windows: the Context panel floats over the conversation
+   instead of squeezing it, and below 860px the list sits above it */
+@media (max-width: 1180px) {
+  .files.askai.with-panel {
+    grid-template-columns: var(--pane-l, 260px) minmax(0, 1fr);
+  }
+  .files.askai.with-panel > .ctx-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(320px, 90%);
+    z-index: 15;
+    background: var(--bg);
+    border-left: 1px solid var(--border);
+    box-shadow: -16px 0 40px -24px rgb(0 0 0 / 0.45);
+  }
+}
+@media (max-width: 860px) {
+  .files.askai,
+  .files.askai.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .files.askai > .ftree {
+    max-height: 168px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .files.askai > .pane-handle {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .files.askai .chat-head,
+  .files.askai .chat-scroll,
+  .files.askai .chat-composer {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}

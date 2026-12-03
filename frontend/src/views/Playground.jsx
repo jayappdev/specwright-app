@@ -26,7 +26,7 @@ import {
   fmtCredits,
   putFlowRun,
 } from "../store.js";
-import { Icon, Pill, Chip, Crumbs } from "../ui.jsx";
+import { Icon, Pill, Crumbs } from "../ui.jsx";
 import { mdRender } from "../markdown.js";
 import { ago } from "../time.js";
 import { InfoTip } from "./ChatUsage.jsx";
@@ -1238,6 +1238,12 @@ export function Playground() {
                   onClick={() => select(x.kind === "flow" ? x.id : x.last.id)}
                 >
                   <PickBox area="playground" id={x.id} />
+                  <span
+                    className={"ask-item-icon" + (x.kind === "flow" ? " is-flow" : "")}
+                    aria-hidden="true"
+                  >
+                    {x.kind === "flow" ? <Icon.flow /> : <Icon.chat />}
+                  </span>
                   <span className="run-item-top">
                     {x.kind === "flow" ? (
                       <span className="pg-item-text">
@@ -1326,25 +1332,33 @@ export function Playground() {
           </header>
           <div className="chat-scroll">
             {!turns.length && (
-              <div className="chat-empty pg-empty">
+              <div className="ask-empty">
+                <span className="ask-empty-icon" aria-hidden="true">
+                  <Icon.spark />
+                </span>
                 <h3>Ask AI about this project</h3>
                 <p className="muted">
                   The AI reads, searches and edits the project's files and runs commands, asking you before
                   anything risky. Follow-up questions continue the same conversation.
                 </p>
-                <div className="chips">
-                  {EXAMPLES.map((x) => (
-                    <Chip
-                      key={x}
-                      onClick={() => {
-                        p.prompt = x;
-                        update();
-                        box.current?.focus();
-                      }}
-                    >
-                      {x}
-                    </Chip>
-                  ))}
+                <div className="ask-suggest">
+                  {EXAMPLES.map((x, i) => {
+                    const I = [Icon.search, Icon.file, Icon.tool, Icon.spark][i % 4];
+                    return (
+                      <button
+                        key={x}
+                        className="ask-suggest-card"
+                        onClick={() => {
+                          p.prompt = x;
+                          update();
+                          box.current?.focus();
+                        }}
+                      >
+                        <I />
+                        <span>{x}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
