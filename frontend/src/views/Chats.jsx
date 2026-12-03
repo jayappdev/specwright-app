@@ -966,43 +966,52 @@ function Panel({ s, f }) {
           id: "session",
           title: "Session",
           children: (
-            <div className="ctx-session">
-              <div className="ctx-line">
-                <span className={"chat-status chat-status-" + s.status}>{status}</span>
-                {s.setupAt && <small className="muted">data from {ago(s.setupAt)}</small>}
+            <div className="ctx-line">
+              <span
+                className={"chat-status chat-status-" + s.status}
+                title={s.setupAt ? "Data from " + ago(s.setupAt) : undefined}
+              >
+                {status}
+              </span>
+              {(s.data || []).map((d) => (
                 <button
-                  className="icon-btn ctx-refresh"
-                  disabled={s.status === "setup"}
-                  aria-label="Refresh the data"
-                  title="Load fresh data: the setup runs again, for the rest of the session"
-                  onClick={() =>
-                    backend
-                      .RefreshChatSession(s.flow, s.id)
-                      .then(() => toast("Refreshing the data: the setup runs again."))
-                      .catch((e) => toast(errMsg(e), "error"))
+                  key={d.name}
+                  className="chip"
+                  onClick={() => show(d)}
+                  title={
+                    "Show it · " +
+                    (d.bytes > 1024 ? Math.round(d.bytes / 1024) + " KB" : d.bytes + " B") +
+                    (cat[d.name] ? " · " + catalogLabel(cat[d.name]) : "")
                   }
                 >
-                  <Icon.refresh />
+                  {d.step === "attachment" ? <Icon.clip /> : <Icon.file />} {d.title || d.name}
                 </button>
-              </div>
-              {(s.data || []).length > 0 && (
-                <div className="ctx-chips" aria-label="Data">
-                  {s.data.map((d) => (
-                    <button
-                      key={d.name}
-                      className="chip"
-                      onClick={() => show(d)}
-                      title={
-                        "Show it · " +
-                        (d.bytes > 1024 ? Math.round(d.bytes / 1024) + " KB" : d.bytes + " B") +
-                        (cat[d.name] ? " · " + catalogLabel(cat[d.name]) : "")
-                      }
-                    >
-                      {d.step === "attachment" ? <Icon.clip /> : <Icon.file />} {d.title || d.name}
-                    </button>
-                  ))}
-                </div>
-              )}
+              ))}
+              <button
+                className="icon-btn ctx-refresh"
+                disabled={s.status === "setup"}
+                aria-label="Refresh the data"
+                title="Load fresh data: the setup runs again, for the rest of the session"
+                onClick={() =>
+                  backend
+                    .RefreshChatSession(s.flow, s.id)
+                    .then(() => toast("Refreshing the data: the setup runs again."))
+                    .catch((e) => toast(errMsg(e), "error"))
+                }
+              >
+                <Icon.refresh />
+              </button>
+            </div>
+          ),
+        },
+        {
+          id: "details-panel",
+          title: "Details",
+          folded: true,
+          summary: (s.agent || agentLabel()) + " · $" + (s.costUsd || 0).toFixed(3),
+          children: (
+            <div className="ctx-session">
+              {s.setupAt && <small className="muted">Data loaded {ago(s.setupAt)}</small>}
               {inputs.length > 0 && (
                 <small className="ctx-inputs" title="The inputs this session started with">
                   {inputs.map(([k, v]) => k + " " + v).join(" · ")}
@@ -1020,7 +1029,7 @@ function Panel({ s, f }) {
                       title={(f.asks || []).includes(t.id) ? "Asks you before it runs" : undefined}
                     >
                       {t.title.toLowerCase()}
-                      {(f.asks || []).includes(t.id) && " ·  asks you"}
+                      {(f.asks || []).includes(t.id) && " · asks you"}
                     </span>
                   ))}
                 </div>
