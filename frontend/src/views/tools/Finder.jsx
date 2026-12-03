@@ -1,4 +1,5 @@
-// Tools: finding tools — search, #tags, grouping, and the tags bar of a tool.
+// Tools: finding tools — search, #tags, grouping (by category, heading,
+// source or tag), and the category and tags bar of a tool.
 import { useState } from "react";
 import { backend } from "../../backend.js";
 import { EmptyState, Icon } from "../../ui.jsx";
@@ -6,6 +7,7 @@ import { S, update, toast, errMsg } from "../../store.js";
 import { builtinsVisible, selectBuiltin } from "../Builtins.jsx";
 import { ToolTile, ToolGrid } from "../../ToolTile.jsx";
 import { newTool, openTool } from "./model.jsx";
+import { CATEGORIES, categoryOf } from "../../toolCategories.js";
 import {
   HeadingActions,
   addHeading,
@@ -18,11 +20,18 @@ import {
 
 // --- finding tools: search, tags, grouping --------------------------------------------
 
-const tf = () => (S.tf ||= { q: "", tag: "", groupBy: "source" });
+const tf = () => (S.tf ||= { q: "", tag: "", groupBy: "category" });
 export const finding = () => {
   const f = tf();
-  return !!(f.q.trim() || f.tag || f.groupBy === "tag" || f.groupBy === "heading");
+  return !!(f.q.trim() || f.tag || ["tag", "heading", "category"].includes(f.groupBy));
 };
+
+// loadToolCats: every tool's category (toolCategories.js), again when the
+// tools change
+export async function loadToolCats() {
+  S.toolCats = (await backend.ToolCategories?.().catch(() => null)) || {};
+  update();
+}
 
 export async function loadToolTags() {
   if (S.toolTags) return;
@@ -53,6 +62,7 @@ export function ToolFinder() {
         <span className="muted">Group by</span>
         <div className="seg" role="group" aria-label="Group by">
           {[
+            ["category", "Category"],
             ["heading", "Heading"],
             ["source", "Source"],
             ["tag", "Tag"],
@@ -141,27 +151,30 @@ export function FoundTools({ exts }) {
         ...headingsOf("tools").map((h) => [h, items.filter((x) => headingOf("tools", x.key) === h)]),
         ["Not under a heading", items.filter((x) => !headingOf("tools", x.key))],
       ]
-    : f.groupBy === "tag"
-      ? [
-          ...allTags()
-            .filter((t) => !f.tag || t === f.tag)
-            .map((t) => ["#" + t, items.filter((x) => x.tags.includes(t))]),
-          ["Not tagged", items.filter((x) => !x.tags.length)],
-        ]
-      : [
-          ...SRC.map(([s, l]) => [l, items.filter((x) => x.scope === s)]),
-          ["Other", items.filter((x) => !SRC.some(([s]) => s === x.scope))],
-        ];
+    : f.groupBy === "category"
+      ? CATEGORIES.map((c) => [c.label, items.filter((x) => categoryOf(S.toolCats, x.key) === c.id), c.desc])
+      : f.groupBy === "tag"
+        ? [
+            ...allTags()
+              .filter((t) => !f.tag || t === f.tag)
+              .map((t) => ["#" + t, items.filter((x) => x.tags.includes(t))]),
+            ["Not tagged", items.filter((x) => !x.tags.length)],
+          ]
+        : [
+            ...SRC.map(([s, l]) => [l, items.filter((x) => x.scope === s)]),
+            ["Other", items.filter((x) => !SRC.some(([s]) => s === x.scope))],
+          ];
   // headings show even when empty (a place to drop tools on)
   const shown = groups.filter(
     ([l, list]) => list.length || (byHeading && (headingsOf("tools").includes(l) || !q)),
   );
   return (
     <>
-      {shown.map(([l, list]) => (
+      {shown.map(([l, list, hint]) => (
         <ToolGrid
           key={l}
           title={l}
+          hint={hint}
           compact
           tools={list}
           empty={byHeading ? "Drag tools here" : undefined}
@@ -203,6 +216,45 @@ export function FoundTools({ exts }) {
 }
 
 // The open tool's tags.
+// ToolCategoryPicker: a tool's category; a built-in's is fixed, a project
+// tool's is worked out until chosen
+function ToolCategoryPicker({ name }) {
+  const c = S.toolCats?.[name];
+  if (!c) return null;
+  const builtin = name.startsWith("builtin:");
+  const label = CATEGORIES.find((x) => x.id === c.category)?.one || c.category;
+  if (builtin)
+    return (
+      <span className="tt-cat" title={CATEGORIES.find((x) => x.id === c.category)?.desc}>
+        <span className="muted">Category</span> <b>{label}</b>
+      </span>
+    );
+  return (
+    <label className="tt-cat" title={CATEGORIES.find((x) => x.id === c.category)?.desc}>
+      <span className="muted">Category</span>
+      <select
+        value={c.set ? c.category : ""}
+        aria-label="Category"
+        onChange={async (e) => {
+          try {
+            S.toolCats = await backend.SetToolCategory(name, e.target.value);
+            update();
+          } catch (err) {
+            toast(errMsg(err), "error");
+          }
+        }}
+      >
+        <option value="">{label} (worked out)</option>
+        {CATEGORIES.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.one}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function ToolTagsBar({ name }) {
   const tags = tagsOf(name),
     [text, setText] = useState("");
@@ -224,6 +276,7 @@ export function ToolTagsBar({ name }) {
   };
   return (
     <div className="tt-tagbar">
+      <ToolCategoryPicker name={name} />
       <span className="muted">Tags</span>
       {tags.map((t) => (
         <span key={t} className="tt-tag">

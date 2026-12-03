@@ -324,14 +324,14 @@ export function ToolTile({ t, active, onOpen, action, compact, drag }) {
 
 // A titled grid of tiles; shows `empty` when there are none.
 // zone: props making the group a drop target; actions: shown after the title
-export function ToolGrid({ title, tools, compact, empty = "None yet", render, zone, actions }) {
+export function ToolGrid({ title, hint, tools, compact, empty = "None yet", render, zone, actions }) {
   return (
     <section
       className={"tool-group" + (compact ? " compact" : "") + (zone ? " drop-zone" : "")}
       {...(zone || {})}
     >
       {title && (
-        <div className="tree-folder">
+        <div className="tree-folder" title={hint}>
           {title} · {tools.length}
           {actions}
         </div>

@@ -102,6 +102,8 @@ const METHODS = [
   "SaveHousekeeping",
   "ToolTags",
   "SetToolTags",
+  "ToolCategories",
+  "SetToolCategory",
   "FlowOps",
   "RunFlow",
   "FlowRun",

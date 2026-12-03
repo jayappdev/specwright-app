@@ -22,6 +22,7 @@ func (h *Hub) toolGuidePages() []builtin.GuidePage {
 	if err != nil {
 		return nil
 	}
+	cats := h.ToolCategories()
 	var b strings.Builder
 	b.WriteString("# The project's tools\n\nThe tools this project can run (its own, global and managed ones), with their guides: what each is for, when and how to use it, and worked examples. Agents call them through extension_managed; flows use them as Tool steps.\n")
 	n := 0
@@ -34,7 +35,7 @@ func (h *Hub) toolGuidePages() []builtin.GuidePage {
 		if g == nil {
 			g = &extension.ToolGuide{}
 		}
-		fmt.Fprintf(&b, "\n## Tool %s\n\n%s\n", e.Name, strings.TrimSpace(firstNonEmpty(g.Summary, e.Desc)))
+		fmt.Fprintf(&b, "\n## Tool %s\n\nCategory: %s. %s\n", e.Name, catLabel[cats[e.Name].Category], strings.TrimSpace(firstNonEmpty(g.Summary, e.Desc)))
 		if g.Summary != "" && e.Desc != "" && e.Desc != g.Summary {
 			fmt.Fprintf(&b, "\n%s\n", strings.TrimSpace(e.Desc))
 		}
@@ -70,3 +71,5 @@ func (h *Hub) toolGuidePages() []builtin.GuidePage {
 	}
 	return []builtin.GuidePage{{Name: "project-tools", Text: b.String()}}
 }
+
+var catLabel = map[string]string{CatConnector: "Connector", CatTransformer: "Data transformer", CatKnowledge: "Knowledge", CatAction: "Action"}

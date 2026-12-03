@@ -12,7 +12,15 @@ import { BuiltinList, BuiltinView, builtinsVisible } from "./Builtins.jsx";
 import { CopilotExtList, CopilotExtView, CopilotToolReview } from "./CopilotExts.jsx";
 import { ToolTile, ToolGrid } from "../ToolTile.jsx";
 import { ManagedBanner } from "./tools/Cards.jsx";
-import { FoundTools, ToolFinder, ToolTagsBar, finding, loadToolTags, withTags } from "./tools/Finder.jsx";
+import {
+  FoundTools,
+  ToolFinder,
+  ToolTagsBar,
+  finding,
+  loadToolCats,
+  loadToolTags,
+  withTags,
+} from "./tools/Finder.jsx";
 import { tbDefaults, STAGES, newTool, openTool } from "./tools/model.jsx";
 import { DescribeStage } from "./tools/DescribeStage.jsx";
 import { ReviewStage } from "./tools/ReviewStage.jsx";
@@ -28,6 +36,9 @@ export function Tools() {
   useEffect(() => {
     loadLayout();
   }, [S.ws?.root]);
+  useEffect(() => {
+    if (S.ws) loadToolCats();
+  }, [S.ws?.root, (S.ws?.extensions || []).map((e) => e.name + e.desc).join("|")]);
   if (!S.ws) return <NeedWorkspace what="tools" />;
   if (!S.tb) S.tb = tbDefaults();
   const tb = S.tb,

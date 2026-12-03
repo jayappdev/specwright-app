@@ -20,6 +20,7 @@ import {
   liveParents,
 } from "./flowRows.js";
 import { BUILTINS } from "./builtins.generated.js";
+import { builtinCategory, guessCategory } from "./toolCategories.js";
 
 // built-in tools as flow tools ("builtin:<name>"), shaped like project tools (mirrors core.FlowBuiltinTools)
 const NOT_IN_FLOWS = new Set(["todo_list", "get_command_output"]);
@@ -5976,6 +5977,24 @@ export function createMockBackend(methods) {
     },
     async ToolTags() {
       return clone((db.toolTags ||= {}));
+    },
+    async ToolCategories() {
+      const chosen = db.toolCats || {};
+      const out = {};
+      for (const b of BUILTINS) out["builtin:" + b.name] = { category: builtinCategory(b.name) };
+      for (const e of extensions())
+        out[e.name] = chosen[e.name]
+          ? { category: chosen[e.name], set: true }
+          : { category: guessCategory(e.name, e.desc) };
+      return out;
+    },
+    async SetToolCategory(tool, category) {
+      if (String(tool).startsWith("builtin:")) throw new Error("a built-in tool's category is fixed");
+      db.toolCats ||= {};
+      if (category) db.toolCats[tool] = category;
+      else delete db.toolCats[tool];
+      persist();
+      return this.ToolCategories();
     },
     async SetToolTags(tool, tags) {
       const clean = [

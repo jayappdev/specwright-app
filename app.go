@@ -595,6 +595,15 @@ func (a *App) SetToolTags(tool string, tags []string) (map[string][]string, erro
 	return ok(a.hub.SetToolTags(tool, tags))
 }
 
+// ToolCategories returns every tool's category (Connector, Data
+// transformer, Knowledge, Action), worked out or chosen.
+func (a *App) ToolCategories() map[string]core.ToolCategory { return a.hub.ToolCategories() }
+
+// SetToolCategory chooses a project tool's category ("" works it out again).
+func (a *App) SetToolCategory(tool, category string) (map[string]core.ToolCategory, error) {
+	return ok(a.hub.SetToolCategory(tool, category))
+}
+
 // FlowOps lists the designer's transformations, merge modes and formats.
 func (a *App) FlowOps() map[string]any { return val(a.hub.FlowOps()) }
 

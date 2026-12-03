@@ -4,6 +4,32 @@ A **tool** is something the AI and flows can run: a script, a command, an
 API call. Tools have parameters, an output (often JSON with a declared
 shape) and are tested before use.
 
+## Categories
+
+Every tool belongs to one of four categories; the Tools screen, the Flow
+designer's palette and the Start page's + menu group tools by them.
+
+- **Connectors** reach systems outside the project to **fetch or post
+  data**: web pages, APIs (Jira, GitHub, a CRM), databases (Postgres,
+  MySQL, Snowflake, BigQuery…), files in S3. Built in: `fetch_webpage`,
+  `http_request`, `query_data`, `notify`.
+- **Data transformers** turn data into another form: a diagram into text
+  or text into a diagram, Markdown into HTML, rows into a table, chart or
+  document. Built in: `chart`, `table`, `dashboard`, `json_report`,
+  `export_doc`, `file_compare`.
+- **Knowledge** finds and reads what the project knows: files, docs,
+  knowledge bases, the FlowWright guide. Built in: `read_file`,
+  `list_directory`, `file_search`, `text_search`, `find_usages`, `git`,
+  `app_guide`.
+- **Actions** change the workspace or run something: edit files, run
+  commands and tests.
+
+A project tool's category is worked out from its name, description and
+parameters ("orders-db: runs SQL on Postgres" is a Connector); change it
+on the tool's page (Category, next to Tags). Built-in tools' categories
+are fixed. A category is a label: it does not change what a tool may do
+or its approval.
+
 ## Kinds
 
 - **Project tools** (Tools screen): made by you or the AI (Node.js, Go,

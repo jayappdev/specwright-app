@@ -19,6 +19,8 @@ import { continueInPlayground, openFilePicker } from "../Playground.jsx";
 import { FlowWizard, startWizardWith, wz } from "./FlowWizard.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
 import { routeOf, intentOf, answerOf, endOf, sourcesBlock, DATA_FILES } from "./intro.js";
+import { groupByCategory } from "../../toolCategories.js";
+import { loadToolCats } from "../tools/Finder.jsx";
 
 const EXAMPLES = [
   "What is the difference between a flow and a Chatflow?",
@@ -419,6 +421,7 @@ function Sources() {
     upload = useRef(null);
   useEffect(() => {
     if (S.ws && !S.ws.extensions) refreshExtensions();
+    if (S.ws && !S.toolCats) loadToolCats();
   }, [S.ws?.root]);
   // closes on a click outside, or Escape
   useEffect(() => {
@@ -519,16 +522,21 @@ function Sources() {
             {toolsOpen && (
               <div className="fi-menu-sub" role="group" aria-label="Project tools">
                 {tools.length ? (
-                  tools.slice(0, 20).map((t) => (
-                    <button
-                      key={t.name}
-                      role="menuitemcheckbox"
-                      aria-checked={x.sources.some((s) => s.kind === "tool" && s.value === t.name)}
-                      title={t.desc}
-                      onClick={act(() => addSource("tool", t.name))}
-                    >
-                      {t.name}
-                    </button>
+                  groupByCategory(tools, S.toolCats, (t) => t.name).map(([c, list]) => (
+                    <div key={c.id} className="fi-menu-cat">
+                      <small title={c.desc}>{c.label}</small>
+                      {list.slice(0, 12).map((t) => (
+                        <button
+                          key={t.name}
+                          role="menuitemcheckbox"
+                          aria-checked={x.sources.some((s) => s.kind === "tool" && s.value === t.name)}
+                          title={t.desc}
+                          onClick={act(() => addSource("tool", t.name))}
+                        >
+                          {t.name}
+                        </button>
+                      ))}
+                    </div>
                   ))
                 ) : (
                   <p className="muted">None yet: make one on the Tools screen (an API, a database…).</p>

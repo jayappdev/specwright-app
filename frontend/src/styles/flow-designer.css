@@ -1137,6 +1137,14 @@
   margin-left: auto;
   color: var(--focus);
 }
+.fi-menu-cat small {
+  display: block;
+  padding: 6px 10px 2px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
 .fi-menu-sub p {
   margin: 4px 10px 6px;
   font-size: 12px;
