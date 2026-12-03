@@ -45,7 +45,8 @@ func (h *Hub) newToolbox() *builtin.Box {
 		},
 		Secret: h.secretByName, // http_request, notify (desktop.go)
 		Notify: h.desktopNotify,
-		Ask:    h.askQuestions, // ask_user (questions.go)
+		Ask:    h.askQuestions,   // ask_user (questions.go)
+		Guides: h.toolGuidePages, // app_guide's page about the project's tools (appguide.go)
 		Problems: func(ctx context.Context) (string, string, error) {
 			res, err := h.Compile()
 			if err != nil {

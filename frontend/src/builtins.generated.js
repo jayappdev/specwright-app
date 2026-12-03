@@ -90,7 +90,7 @@ export const BUILTINS = [
     "name": "app_guide",
     "title": "FlowWright guide",
     "group": "read",
-    "description": "The FlowWright guide: how this app works, with examples — flows (workflows), steps, Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary. Use it whenever the person asks about FlowWright itself. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
+    "description": "The FlowWright guide and help: how this app works, with examples — flows (workflows), Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary; the Flow step guide (every step type: when and how to use it, its settings, worked examples); and the open project's tools with their own guides. Use it whenever the person asks about FlowWright, a flow step or a project tool. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -103,7 +103,7 @@ export const BUILTINS = [
           "type": "string"
         },
         "topic": {
-          "description": "A page name (overview, flows, steps, chatflows, connectors, tools, memory-preferences, start-page, spec-and-runs, glossary)",
+          "description": "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, project-tools, memory-preferences, start-page, spec-and-runs, glossary)",
           "type": "string"
         }
       },

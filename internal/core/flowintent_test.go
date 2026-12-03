@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"codegen/internal/extension"
 	"codegen/internal/flow"
 	"codegen/internal/memory"
 )
@@ -95,5 +96,26 @@ func TestEverywhereMemory(t *testing.T) {
 	got := h.everywhereMemory(root)
 	if !strings.Contains(got, "Amounts in €") || strings.Contains(got, "Only EU rows") {
 		t.Fatal(got)
+	}
+}
+
+func TestToolGuidePages(t *testing.T) {
+	h, _ := designHub(t) // gate-scan, approved
+	exts, _ := h.Extensions()
+	for _, e := range exts {
+		if e.Name == "gate-scan" {
+			e.Guide = &extension.ToolGuide{Summary: "Lists the quality gate's issues.", When: []string{"Before a release"},
+				Examples: []extension.ToolExample{{Title: "Blockers only", Args: map[string]string{"severity": "BLOCKER"}, Result: "[]"}}}
+			if _, err := h.SaveExtension(e); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.ApproveExtension("gate-scan"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	p := h.toolGuidePages()
+	if len(p) != 1 || !strings.Contains(p[0].Text, "## Tool gate-scan") || !strings.Contains(p[0].Text, "Before a release") || !strings.Contains(p[0].Text, "Example: Blockers only") {
+		t.Fatalf("%+v", p)
 	}
 }

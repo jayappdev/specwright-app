@@ -29,10 +29,10 @@ var registry = []Tool{
 			"max_rows": p("integer", "Default 200, at most 1000"),
 		})},
 	{Name: "app_guide", Title: "FlowWright guide", Group: "read", ReadOnly: true, run: appGuide,
-		Desc: "The FlowWright guide: how this app works, with examples — flows (workflows), steps, Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary. Use it whenever the person asks about FlowWright itself. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
+		Desc: "The FlowWright guide and help: how this app works, with examples — flows (workflows), Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary; the Flow step guide (every step type: when and how to use it, its settings, worked examples); and the open project's tools with their own guides. Use it whenever the person asks about FlowWright, a flow step or a project tool. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
 		Schema: obj(map[string]any{
 			"query":        p("string", "What to look up, in words, e.g. \"difference between a flow and a Chatflow\""),
-			"topic":        p("string", "A page name (overview, flows, steps, chatflows, connectors, tools, memory-preferences, start-page, spec-and-runs, glossary)"),
+			"topic":        p("string", "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, project-tools, memory-preferences, start-page, spec-and-runs, glossary)"),
 			"max_sections": p("integer", "Default 4, at most 8"),
 		})},
 	// --- search -----------------------------------------------------------

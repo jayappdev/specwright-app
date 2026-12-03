@@ -28,3 +28,27 @@ func TestAppGuide(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestAppGuideHelpAndTools(t *testing.T) {
+	b, _ := box(t)
+	// the Flow step guide (generated from the app's help) is indexed
+	out := call(t, b, "app_guide", map[string]any{"query": "Aggregate group by running sum example"})
+	if !strings.Contains(out, "page step-guide") || !strings.Contains(out, "Aggregate") {
+		t.Fatalf("the step guide answers step questions:\n%s", out[:min(400, len(out))])
+	}
+	// the app adds its own pages: the project's tools
+	b.guides = func() []GuidePage {
+		return []GuidePage{{Name: "project-tools", Text: "# The project's tools\n\n## Tool orders-db\n\nRuns a read-only SQL query against the orders Postgres database.\n\nExample: Top customers. Arguments: `{\"sql\":\"SELECT …\"}`\n"}}
+	}
+	out = call(t, b, "app_guide", map[string]any{"query": "how do I use the orders-db tool"})
+	if !strings.HasPrefix(out, "## The project's tools › Tool orders-db") {
+		t.Fatalf("a tool's guide is found:\n%s", out[:min(400, len(out))])
+	}
+	if toc := call(t, b, "app_guide", map[string]any{}); !strings.Contains(toc, "- project-tools:") || !strings.Contains(toc, "- step-guide:") {
+		t.Fatal(toc)
+	}
+	// long sections are cut, with a way to read the rest
+	if out := call(t, b, "app_guide", map[string]any{"query": "AI prompt step settings"}); len(out) > 4*guideSectionMax+2000 {
+		t.Fatal("sections are clipped")
+	}
+}

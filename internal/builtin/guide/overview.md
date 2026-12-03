@@ -42,3 +42,10 @@ preferences are kept with the app, for every project.
   quick questions, and the flow wizard builds it with you.
 - Chat about data: make a Chatflow (a flow with a Chat step), then use
   **Chats**.
+
+## Asking about the app
+
+Any chat (the Start page, Ask AI, Chats) can answer questions about
+FlowWright: the AI reads this guide, the **Flow step guide** (every step
+type with settings and worked examples, as in Help) and the guides of
+the project's own tools, through `app_guide`.
