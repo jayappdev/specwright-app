@@ -815,201 +815,384 @@
   gap: 8px;
 }
 
-/* What's on your mind (FlowIntro.jsx): the Flow designer's start page */
+/* What's on your mind (FlowIntro.jsx): the Flows Start tab. One look for
+   every card on it: a hairline border, a soft shadow, the same radius and
+   spacing; the composer (box, sources, send) is the same at the top and in
+   a conversation. */
 .fi {
+  --fi-radius: 14px;
+  --fi-pad: 16px;
+  --fi-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -16px rgb(0 0 0 / 0.25);
+  --fi-accent: linear-gradient(135deg, #22d3ee, #a78bfa 55%, #f472b6);
   width: 100%;
-  max-width: 760px;
+  max-width: 800px;
   margin: 0 auto;
-  padding: 40px 28px 8px;
+  padding: 44px 28px 48px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
-.fi h1 {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+.fi.is-going {
+  padding-top: 24px;
+}
+.fi-hero {
   text-align: center;
-}
-.fi > p {
-  margin: 0 0 6px;
-  text-align: center;
-}
-.fi-box {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--input-border, var(--border));
-  border-radius: calc(var(--radius) * 2);
-  background: var(--input-bg, var(--surface));
 }
-.fi-box:focus-within {
+.fi-hero h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.fi.is-going .fi-hero h1 {
+  font-size: 18px;
+  text-align: left;
+}
+.fi-hero p {
+  margin: 0 auto;
+  max-width: 560px;
+  font-size: 14px;
+}
+
+/* cards */
+.fi-card,
+.fi-composer,
+.fi-auto {
+  border: 1px solid var(--border);
+  border-radius: var(--fi-radius);
+  background: var(--surface);
+  box-shadow: var(--fi-shadow);
+}
+.fi-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.fi-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px var(--fi-pad);
+  border-bottom: 1px solid var(--border);
+}
+.fi-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.fi-card-title small {
+  font-weight: 400;
+}
+.fi-card-acts {
+  display: inline-flex;
+  gap: 6px;
+}
+.fi .btn-sm {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.fi-card-foot {
+  padding: 12px var(--fi-pad) var(--fi-pad);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.fi-request-text {
+  margin: 0;
+  padding: 12px var(--fi-pad) 14px;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+
+/* the composer */
+.fi-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 8px 14px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.fi-card-foot .fi-composer {
+  box-shadow: none;
+}
+.fi-composer:focus-within {
   border-color: var(--focus);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent),
+    var(--fi-shadow);
 }
-.fi-box textarea {
-  flex: 1;
+.fi-composer textarea {
   border: 0;
   background: transparent;
   resize: none;
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--fg);
   outline: none;
-  min-height: 3.6em;
+  padding: 4px 0;
+  min-height: 1.6em;
 }
+.fi-composer.is-big textarea {
+  font-size: 15px;
+  min-height: 4.4em;
+}
+.fi-composer-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.fi-send {
+  margin-left: auto;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+
+/* sources: switches and connected chips, in the composer */
+.fi-sources {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fi-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  max-width: 220px;
+}
+.fi-src span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fi-src svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.fi-src > button {
+  all: unset;
+  display: grid;
+  place-items: center;
+  margin-right: -4px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.fi-src > button:hover {
+  color: var(--fg);
+}
+.fi-src-switch {
+  cursor: pointer;
+  color: var(--muted);
+  border-style: dashed;
+}
+.fi-src-switch.on {
+  color: var(--fg);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--focus) 45%, var(--border));
+  background: color-mix(in srgb, var(--focus) 8%, var(--bg));
+}
+.fi-src-switch:hover,
+.fi-src-add:hover {
+  background: var(--hover);
+}
+.fi-add {
+  position: relative;
+}
+.fi-src-add {
+  cursor: pointer;
+  text-decoration: none;
+  list-style: none;
+  color: var(--link);
+  border-style: dashed;
+}
+.fi-src-add::-webkit-details-marker {
+  display: none;
+}
+.fi-sources .pg-add-menu {
+  bottom: auto;
+  top: calc(100% + 6px);
+  max-height: 340px;
+  overflow: auto;
+}
+.fi-add-group {
+  padding: 8px 10px 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* examples and links under the first composer */
 .fi-examples {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   justify-content: center;
+  align-items: center;
+  font-size: 12px;
 }
-.fi-examples .chip {
+.fi-chip {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--fg);
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 5px 12px;
+  font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
-.fi-examples .chip:hover {
+.fi-chip:hover {
   background: var(--hover);
 }
-.fi-asked {
-  display: flex;
-  align-items: baseline;
+.fi-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) * 2);
-  background: var(--surface);
+  margin-top: 12px;
 }
-.fi-asked-text {
-  flex: 1;
-  font-weight: 500;
-  white-space: pre-wrap;
-}
-.fi-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.fi-follow {
-  display: flex;
-  gap: 8px;
-}
-.fi-follow input {
-  flex: 1;
-}
-.fi-acts,
-.fi-turn-acts {
+.fi-link-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--fi-radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: var(--fi-shadow);
 }
-.fi-turn-acts {
-  margin-top: 6px;
+.fi-link-card:hover {
+  border-color: color-mix(in srgb, var(--focus) 45%, var(--border));
 }
-.fi-q {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.fi-link-card > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
 }
-.fi-q legend {
-  font-weight: 600;
-  padding: 0;
-  margin-bottom: 2px;
-}
-.fi-opts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px;
-}
-.fi-opt {
+.fi-link-card span {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px 10px 34px;
-  position: relative;
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) * 1.5);
-  background: var(--surface);
-  cursor: pointer;
 }
-.fi-opt:hover {
-  background: var(--hover);
-}
-.fi-opt.on {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 1px var(--focus);
-}
-.fi-opt input {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  margin: 0;
-}
-.fi-opt span {
+.fi-link-card small {
   font-size: 12px;
 }
-.fi + .fl-lib {
-  padding-top: 8px;
+
+/* the conversation */
+.fi-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 18px var(--fi-pad);
 }
-.fwz-intent {
-  display: inline-flex;
-  gap: 4px;
-  flex-wrap: wrap;
+.fi-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-@media (max-width: 600px) {
-  .fi {
-    padding: 24px 16px 4px;
-  }
-}
-.fi-asked.is-chat {
-  border: 0;
-  background: none;
-  padding: 0;
+.fi-msg-user {
+  display: flex;
   justify-content: flex-end;
 }
-.fi-asked.is-chat .fi-asked-text {
-  display: none;
+.fi-msg-bubble {
+  max-width: 78%;
+  padding: 9px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: color-mix(in srgb, var(--focus) 12%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--focus) 22%, var(--border));
+  white-space: pre-wrap;
+  font-size: 14px;
 }
-
-/* the Start tab: the page itself scrolls */
-.fi-view .fi {
-  padding-bottom: 40px;
-}
-.fi-links {
+.fi-msg-ai {
   display: flex;
-  justify-content: center;
-  gap: 22px;
-  margin-top: 18px;
+  gap: 12px;
+  align-items: flex-start;
 }
-.fi-links .link {
+.fi-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--fi-accent);
+}
+.fi-avatar svg {
+  width: 16px;
+  height: 16px;
+}
+.fi-msg-body {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.fi-msg-body .rich > :first-child {
+  margin-top: 0;
+}
+.fi-msg-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.fi-used {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
 }
+.fi-used svg {
+  width: 11px;
+  height: 11px;
+}
+.fi-turn-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
 /* Automate this as a flow: a heading that opens the quick wizard */
 .fi-auto {
-  margin-top: 6px;
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) * 2);
-  background: var(--surface);
   overflow: hidden;
   transition:
     border-color 0.2s,
     box-shadow 0.2s;
 }
 .fi-auto.is-open {
-  border-color: var(--focus);
-  box-shadow: 0 6px 24px -12px var(--focus);
+  border-color: color-mix(in srgb, var(--focus) 55%, var(--border));
 }
 .fi-auto-head {
   all: unset;
@@ -1018,7 +1201,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 16px;
+  padding: 14px var(--fi-pad);
   cursor: pointer;
 }
 .fi-auto-head:hover {
@@ -1040,7 +1223,7 @@
   flex: none;
   border-radius: 10px;
   color: #fff;
-  background: linear-gradient(135deg, #22d3ee, #a78bfa 55%, #f472b6);
+  background: var(--fi-accent);
 }
 .fi-auto-title {
   flex: 1;
@@ -1064,7 +1247,7 @@
 }
 .fi-qw {
   border-top: 1px solid var(--border);
-  padding: 16px;
+  padding: var(--fi-pad);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1134,6 +1317,54 @@
   animation: fi-slide 0.22s ease-out;
   min-height: 132px;
 }
+.fi-q {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fi-q legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 2px;
+}
+.fi-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.fi-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 12px 12px 36px;
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.fi-opt:hover {
+  border-color: color-mix(in srgb, var(--focus) 45%, var(--border));
+}
+.fi-opt.on {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.fi-opt input {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  margin: 0;
+}
+.fi-opt span {
+  font-size: 12px;
+}
 .fi-opt-icon {
   display: grid;
   place-items: center;
@@ -1145,7 +1376,7 @@
 }
 .fi-opt.on .fi-opt-icon {
   color: #fff;
-  background: linear-gradient(135deg, #22d3ee, #a78bfa);
+  background: var(--fi-accent);
 }
 .fi-qw-review {
   display: flex;
@@ -1163,6 +1394,7 @@
 .fi-qw-req textarea {
   font: inherit;
   resize: vertical;
+  border-radius: 10px;
 }
 .fi-qw-summary {
   list-style: none;
@@ -1185,6 +1417,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 .fi-qw-count {
   flex: 1;
@@ -1209,56 +1443,19 @@
     animation: none;
   }
 }
-/* the conversation's sources (FlowIntro.jsx Sources) */
-.fi-sources {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
+@media (max-width: 600px) {
+  .fi {
+    padding: 24px 16px 32px;
+  }
+  .fi-card-head {
+    flex-wrap: wrap;
+  }
+  .fi-msg-bubble {
+    max-width: 92%;
+  }
 }
-.fi-sources-label {
-  font-weight: 600;
-  color: var(--muted);
-  margin-right: 2px;
-}
-.fi-src-toggle {
-  cursor: pointer;
-  opacity: 0.55;
-  text-decoration: line-through;
-}
-.fi-src-toggle.on {
-  opacity: 1;
-  text-decoration: none;
-}
-.fi-add > summary {
+.fwz-intent {
   display: inline-flex;
-  align-items: center;
   gap: 4px;
-  cursor: pointer;
-  list-style: none;
-}
-.fi-add > summary::-webkit-details-marker {
-  display: none;
-}
-.fi-sources .pg-add-menu {
-  bottom: auto;
-  top: calc(100% + 4px);
-  max-height: 320px;
-  overflow: auto;
-}
-.fi-add-group {
-  padding: 6px 8px 2px;
-  font-size: 11px;
-}
-.fi-used {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  margin-bottom: 6px;
-}
-.fi-used svg {
-  width: 12px;
-  height: 12px;
+  flex-wrap: wrap;
 }

@@ -5770,7 +5770,7 @@ export function createMockBackend(methods) {
       const startRun0 = startRun;
       const startRunP = (st) => startRun0({ ...st, ...meta, rawPrompt: ctxText + (st.rawPrompt || "") });
       const q = prompt.trim(),
-        req = (q.match(/\nRequest: (.*)/) || [])[1] || q,
+        req = (q.match(/\nRequest: (.*)/) || [])[1] || o.ask || q,
         short = req.length > 80 ? req.slice(0, 80) + "…" : req;
       if (/ask_user|ask me/i.test(q)) {
         // the agent asks you multiple-choice questions (ask_user)

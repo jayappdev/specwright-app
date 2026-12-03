@@ -38,13 +38,14 @@ const blank = () => ({
   sources: [],
   prefs: true,
   memory: true,
+  guide: true, // the FlowWright guide (app_guide)
 });
 const fi = () => (S.flIntro ||= blank());
 
 // a new question keeps the sources and the switches
 function reset() {
-  const { sources, prefs, memory } = fi();
-  S.flIntro = { ...blank(), sources, prefs, memory };
+  const { sources, prefs, memory, guide } = fi();
+  S.flIntro = { ...blank(), sources, prefs, memory, guide };
   update();
 }
 
@@ -69,7 +70,7 @@ async function ask(q, task = false) {
   task = task || x.task;
   const parents = x.turns.length ? [x.turns[x.turns.length - 1].id] : [];
   try {
-    const id = await backend.RunPrompt(q + sourcesBlock(x.sources), {
+    const id = await backend.RunPrompt(q + sourcesBlock(x.sources, { guide: x.guide }), {
       tools: task || x.sources.some((s) => s.kind === "tool"),
       interactive: task,
       memory: x.memory,
@@ -113,74 +114,112 @@ export function FlowStart() {
 
 export function FlowIntro() {
   const x = fi();
-  const box = useRef(null);
   const busy = x.turns.some((t) => !endOf(S.events[t.id]));
   return (
-    <section className="fi" aria-label="What's on your mind">
-      <h1>What's on your mind?</h1>
-      <p className="muted">
-        Ask something, or describe work you want done. A question gets an answer here; work that repeats
-        becomes a flow.
-      </p>
-      {!x.stage ? (
+    <section className={"fi" + (x.stage ? " is-going" : "")} aria-label="What's on your mind">
+      <header className="fi-hero">
+        <h1>What's on your mind?</h1>
+        {!x.stage && (
+          <p className="muted">
+            Ask something, or describe work you want done. A question gets an answer here; work that repeats
+            becomes a flow.
+          </p>
+        )}
+      </header>
+      {!x.stage && (
         <>
-          <div className="fi-box">
-            <textarea
-              ref={box}
-              rows={3}
-              aria-label="What's on your mind"
-              placeholder="e.g. Every morning, tell me which orders failed overnight"
-              value={x.text}
-              onChange={(e) => ((x.text = e.target.value), update())}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  go();
-                }
-              }}
-            />
-            <button className="btn primary" disabled={!x.text.trim()} onClick={go} aria-label="Go">
-              <Icon.send />
-            </button>
-          </div>
-          <Sources />
+          <Composer
+            big
+            value={x.text}
+            onChange={(v) => (x.text = v)}
+            onSend={go}
+            label="What's on your mind"
+            placeholder="Ask anything, or describe work: “Every morning, tell me which orders failed overnight”"
+          />
           <div className="fi-examples">
+            <span className="muted">Try</span>
             {EXAMPLES.map((e) => (
               <button
                 key={e}
-                className="chip"
+                className="fi-chip"
                 onClick={() => {
                   x.text = e;
                   update();
-                  box.current?.focus();
+                  document.querySelector(".fi-composer textarea")?.focus();
                 }}
               >
                 {e}
               </button>
             ))}
           </div>
+          <nav className="fi-links" aria-label="More in Flows">
+            <button className="fi-link-card" onClick={() => ((S.view = "flows"), update())}>
+              <Icon.flow />
+              <span>
+                <b>Your flows</b>
+                <small className="muted">The project's flows and samples</small>
+              </span>
+            </button>
+            <button className="fi-link-card" onClick={() => ((S.view = "flowrun"), update())}>
+              <Icon.history />
+              <span>
+                <b>Runs and history</b>
+                <small className="muted">Run a flow, see what ran</small>
+              </span>
+            </button>
+          </nav>
         </>
-      ) : (
-        <div className={"fi-asked" + (x.stage === "build" ? "" : " is-chat")}>
-          <span className="fi-asked-text">{x.stage === "build" ? x.text : ""}</span>
-          <button className="link" disabled={busy} onClick={reset}>
-            {x.stage === "build" ? "Start over" : "New question"}
-          </button>
+      )}
+      {x.stage === "build" && (
+        <div className="fi-card fi-request">
+          <div className="fi-card-head">
+            <span className="fi-card-title">
+              <Icon.spark /> Your request
+            </span>
+            <button className="btn secondary btn-sm" onClick={reset}>
+              Start over
+            </button>
+          </div>
+          <p className="fi-request-text">{x.text}</p>
         </div>
       )}
       {x.stage === "answer" && <QuickChat busy={busy} />}
       {x.stage && <Automate busy={busy} />}
-      {!x.stage && (
-        <nav className="fi-links" aria-label="More in Flows">
-          <button className="link" onClick={() => ((S.view = "flows"), update())}>
-            <Icon.flow /> Your flows and samples
-          </button>
-          <button className="link" onClick={() => ((S.view = "flowrun"), update())}>
-            <Icon.history /> Runs and history
-          </button>
-        </nav>
-      )}
     </section>
+  );
+}
+
+// Composer: the message box, with the conversation's sources and Send under it
+function Composer({ value, onChange, onSend, label, placeholder, disabled, big }) {
+  return (
+    <div className={"fi-composer" + (big ? " is-big" : "")}>
+      <textarea
+        rows={big ? 3 : 1}
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => (onChange(e.target.value), update())}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            if (!disabled && value.trim()) onSend();
+          }
+        }}
+      />
+      <div className="fi-composer-bar">
+        <Sources />
+        <button
+          className="btn primary fi-send"
+          disabled={disabled || !value.trim()}
+          onClick={onSend}
+          aria-label="Send"
+          title="Send (Enter; Shift+Enter for a new line)"
+        >
+          <Icon.send />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -201,33 +240,42 @@ function QuickChat({ busy }) {
     ask(q);
   };
   return (
-    <div className="fi-chat">
-      {x.turns.map((t, i) => (
-        <Turn key={t.id} t={t} first={i === 0} />
-      ))}
-      <Sources />
-      <div className="fi-follow">
-        <input
-          aria-label="Ask a follow-up"
-          placeholder={busy ? "Answering…" : "Ask a follow-up"}
-          value={x.follow}
-          disabled={busy}
-          onChange={(e) => ((x.follow = e.target.value), update())}
-          onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && follow()}
-        />
-        <button className="btn secondary" disabled={busy || !x.follow.trim()} onClick={follow}>
-          Ask
-        </button>
+    <div className="fi-card fi-convo">
+      <div className="fi-card-head">
+        <span className="fi-card-title">
+          <Icon.chat /> Conversation
+          <small className="muted">
+            {x.turns.length} question{x.turns.length === 1 ? "" : "s"}
+          </small>
+        </span>
+        <span className="fi-card-acts">
+          <button
+            className="btn secondary btn-sm"
+            disabled={!last}
+            title="Continue this conversation on the Ask AI screen (tools, files, history)"
+            onClick={() => continueInPlayground([last.id])}
+          >
+            Continue in Ask AI
+          </button>
+          <button className="btn secondary btn-sm" disabled={busy} onClick={reset}>
+            New question
+          </button>
+        </span>
       </div>
-      <div className="fi-acts" ref={end}>
-        <button
-          className="link"
-          disabled={!last}
-          title="Continue this conversation on the Ask AI screen (tools, files, history)"
-          onClick={() => continueInPlayground([last.id])}
-        >
-          Continue in Ask AI
-        </button>
+      <div className="fi-thread">
+        {x.turns.map((t) => (
+          <Turn key={t.id} t={t} />
+        ))}
+      </div>
+      <div className="fi-card-foot" ref={end}>
+        <Composer
+          value={x.follow}
+          onChange={(v) => (x.follow = v)}
+          onSend={follow}
+          disabled={busy}
+          label="Ask a follow-up"
+          placeholder={busy ? "Answering…" : "Ask a follow-up"}
+        />
       </div>
     </div>
   );
@@ -240,25 +288,24 @@ function Turn({ t }) {
   const problem = evs.find((e) => ["error", "budget.exceeded"].includes(e.type));
   const used = toolsUsed(evs);
   return (
-    <>
-      <div className="chat-msg chat-user">
-        <div className="chat-avatar chat-avatar-user" aria-hidden="true">
-          <Icon.user />
-        </div>
-        <div className="chat-bubble">
-          <div className="chat-q">{t.q}</div>
-        </div>
+    <div className="fi-turn">
+      <div className="fi-msg fi-msg-user">
+        <div className="fi-msg-bubble">{t.q}</div>
       </div>
-      <div className="chat-msg chat-assistant">
-        <div className="chat-avatar chat-avatar-assistant" aria-hidden="true">
+      <div className="fi-msg fi-msg-ai">
+        <div className="fi-avatar" aria-hidden="true">
           <Icon.spark />
         </div>
-        <div className="chat-bubble" aria-live="polite">
-          {used && (
-            <div className="fi-used muted" title="Tools the AI used for this answer">
-              <Icon.tool /> {used}
-            </div>
-          )}
+        <div className="fi-msg-body" aria-live="polite">
+          <div className="fi-msg-meta">
+            <b>Assistant</b>
+            {used && (
+              <span className="fi-used" title="Tools the AI used for this answer">
+                <Icon.tool /> {used}
+              </span>
+            )}
+            {!state && <span className="muted">{answer ? "writing…" : "working…"}</span>}
+          </div>
           {problem && (
             <div className="banner error">{problem.summary || problem.message || "It failed."}</div>
           )}
@@ -280,7 +327,7 @@ function Turn({ t }) {
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -329,6 +376,19 @@ async function addWebPage() {
   addSource("url", v);
 }
 
+// the sources that are switches: [state key, icon, label, title on, title off]
+const SWITCHES = [
+  [
+    "guide",
+    Icon.book,
+    "FlowWright guide",
+    "The app's own guide is connected: ask how FlowWright works",
+    "The FlowWright guide is left out",
+  ],
+  ["prefs", Icon.user, "Your preferences", "Your preferences are included", "Your preferences are left out"],
+  ["memory", Icon.history, "Memory", "What memory learned in chats is included", "Memory is left out"],
+];
+
 // Sources: the conversation's sources, kept for every turn: your
 // preferences and memory (switches), and the files, folders, databases,
 // web pages and project tools connected to it
@@ -344,35 +404,21 @@ function Sources() {
   };
   return (
     <div className="fi-sources" aria-label="Sources in this conversation">
-      <span className="fi-sources-label" title="Kept in context for the whole conversation">
-        Sources
-      </span>
-      <button
-        className={"ctx-chip fi-src-toggle" + (x.prefs ? " on" : "")}
-        aria-pressed={x.prefs}
-        title={
-          x.prefs
-            ? "Your preferences are included (click to leave them out)"
-            : "Your preferences are left out"
-        }
-        onClick={() => ((x.prefs = !x.prefs), update())}
-      >
-        <Icon.user /> Your preferences
-      </button>
-      <button
-        className={"ctx-chip fi-src-toggle" + (x.memory ? " on" : "")}
-        aria-pressed={x.memory}
-        title={
-          x.memory ? "What memory learned in chats is included (click to leave it out)" : "Memory is left out"
-        }
-        onClick={() => ((x.memory = !x.memory), update())}
-      >
-        <Icon.book /> Memory
-      </button>
+      {SWITCHES.map(([k, I, label, on, off]) => (
+        <button
+          key={k}
+          className={"fi-src fi-src-switch" + (x[k] ? " on" : "")}
+          aria-pressed={!!x[k]}
+          title={x[k] ? on + " (click to leave out)" : off}
+          onClick={() => ((x[k] = !x[k]), update())}
+        >
+          <I /> {label}
+        </button>
+      ))}
       {x.sources.map((s, i) => {
         const I = SRC_ICON[s.kind] || Icon.file;
         return (
-          <span key={s.kind + s.value} className="ctx-chip" title={s.value}>
+          <span key={s.kind + s.value} className="fi-src" title={s.value}>
             <I /> <span>{srcLabel(s)}</span>
             <button
               aria-label={"Disconnect " + s.value}

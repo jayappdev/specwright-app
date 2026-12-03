@@ -39,7 +39,9 @@ export const DATA_FILES = /\.(db|sqlite|sqlite3|db3|csv|tsv|json|jsonl)$/i;
 // sourcesBlock: the sources connected to a conversation, for the AI; sent
 // with every turn so they stay in context for the whole conversation.
 // sources: [{kind: file|folder|url|data|tool, value}]
-export function sourcesBlock(sources = []) {
+// guide: the FlowWright guide is connected (questions about the app)
+export function sourcesBlock(sources = [], { guide = false } = {}) {
+  if (guide) sources = [{ kind: "guide", value: "FlowWright guide" }, ...sources];
   if (!sources.length) return "";
   const line = (x) =>
     ({
@@ -48,6 +50,8 @@ export function sourcesBlock(sources = []) {
       url: `- Web page: ${x.value} (fetch_webpage)`,
       data: `- Database: ${x.value} (query_data: first with only source to see the tables, then with sql)`,
       tool: `- Project tool: ${x.value} (call it through extension_managed)`,
+      guide:
+        "- FlowWright guide: this app's own documentation (app_guide); use it for any question about FlowWright, its concepts and screens",
     })[x.kind] || `- ${x.value}`;
   return (
     "\n\n---\nSOURCES connected to this conversation. Use them quietly whenever they help answer (no need to ask " +

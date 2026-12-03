@@ -40,6 +40,11 @@ describe("answers", () => {
 describe("sourcesBlock", async () => {
   const { sourcesBlock } = await import("./intro.js");
   it("is empty without sources", () => expect(sourcesBlock([])).toBe(""));
+  it("names the FlowWright guide when it is on", () => {
+    expect(sourcesBlock([], { guide: true })).toContain(
+      "FlowWright guide: this app's own documentation (app_guide)",
+    );
+  });
   it("names each source and the tool that reads it", () => {
     const b = sourcesBlock([
       { kind: "data", value: "data/shop.db" },

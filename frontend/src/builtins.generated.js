@@ -87,6 +87,32 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "app_guide",
+    "title": "FlowWright guide",
+    "group": "read",
+    "description": "The FlowWright guide: how this app works, with examples — flows (workflows), steps, Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary. Use it whenever the person asks about FlowWright itself. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_sections": {
+          "description": "Default 4, at most 8",
+          "type": "integer"
+        },
+        "query": {
+          "description": "What to look up, in words, e.g. \"difference between a flow and a Chatflow\"",
+          "type": "string"
+        },
+        "topic": {
+          "description": "A page name (overview, flows, steps, chatflows, connectors, tools, memory-preferences, start-page, spec-and-runs, glossary)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "file_search",
     "title": "Find files",
     "group": "search",
