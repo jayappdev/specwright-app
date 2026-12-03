@@ -100,6 +100,9 @@ type Data struct {
 type RememberItem struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
+	// Clash: an earlier preference it differs from (the person chooses)
+	ClashID   string `json:"clashId,omitempty"`
+	ClashText string `json:"clashText,omitempty"`
 }
 
 // Message is one turn of the conversation.

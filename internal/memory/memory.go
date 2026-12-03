@@ -126,6 +126,8 @@ var schema = []string{
 		compacted_through TEXT NOT NULL DEFAULT '',
 		updated           TEXT NOT NULL)`,
 	`CREATE INDEX IF NOT EXISTS summaries_find ON summaries(family, updated)`,
+	// families whose memory is off (nothing learned, nothing sent)
+	`CREATE TABLE IF NOT EXISTS off(family TEXT PRIMARY KEY)`,
 }
 
 // Open opens (making it the first time) the project's memory.
@@ -548,6 +550,64 @@ func (d *DB) Get(id string) (Memory, error) {
 		return Memory{}, sql.ErrNoRows
 	}
 	return ms[0], nil
+}
+
+// Off reports whether a family's memory is off: nothing is learned from
+// its sessions or sent to its AI (what it holds stays, to see or clear).
+func (d *DB) Off(family string) bool {
+	if d == nil {
+		return false
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var n int
+	_ = d.db.QueryRow(`SELECT count(*) FROM off WHERE family = ?`, family).Scan(&n)
+	return n > 0
+}
+
+// SetOff turns a family's memory off or on.
+func (d *DB) SetOff(family string, off bool) error {
+	if d == nil {
+		return errors.New("no memory")
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var err error
+	if off {
+		_, err = d.db.Exec(`INSERT OR IGNORE INTO off(family) VALUES (?)`, family)
+	} else {
+		_, err = d.db.Exec(`DELETE FROM off WHERE family = ?`, family)
+	}
+	return err
+}
+
+// Clear deletes everything a family remembers, its session summaries
+// included (not what applies to every Chatflow). It returns how many
+// memories and summaries went.
+func (d *DB) Clear(family string) (int, error) {
+	if d == nil {
+		return 0, errors.New("no memory")
+	}
+	if family == "" || family == Everywhere {
+		return 0, errors.New("name the Chatflow")
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	tx, err := d.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	n := 0
+	for _, q := range []string{`DELETE FROM memories WHERE family = ?`, `DELETE FROM summaries WHERE family = ?`} {
+		r, err := tx.Exec(q, family)
+		if err != nil {
+			return 0, err
+		}
+		k, _ := r.RowsAffected()
+		n += int(k)
+	}
+	return n, tx.Commit()
 }
 
 // Everywhere is the family of what applies to every Chatflow of the

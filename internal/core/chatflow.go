@@ -500,7 +500,7 @@ func (h *Hub) chatSetupWait(root string, sess chat.Session, runID string, first 
 // chatPrompt is the first prompt of a session's AI conversation: the
 // Chatflow's instructions, the session's inputs and data, and (when the
 // conversation is started again) what was said so far.
-func chatPrompt(f *flow.Flow, data *chatData, s chat.Session, history []chat.Message, question, tools string) string {
+func chatPrompt(f *flow.Flow, data *chatData, s chat.Session, history []chat.Message, question, tools string, remember bool) string {
 	c := f.ChatNode()
 	var b strings.Builder
 	fmt.Fprintf(&b, "You are the assistant of the Chatflow %q in FlowWright. Answer the person's questions about the session's data below, in Markdown. Be accurate: use the data (and what you run), say when it does not answer a question, and do not make numbers up. Do not edit files or run commands yourself.\n", f.Name)
@@ -518,7 +518,9 @@ func chatPrompt(f *flow.Flow, data *chatData, s chat.Session, history []chat.Mes
 	}
 	b.WriteString(tools)
 	b.WriteString(untrustedRule + "\n")
-	b.WriteString(rememberRule)
+	if remember { // memory is on: the AI may name a preference to remember
+		b.WriteString(rememberRule)
+	}
 	b.WriteString("\nEnd every answer with one last line: `Follow-ups: <question> | <question> | <question>`: two or three short questions the person may want to ask next.\n")
 	if len(history) > 0 {
 		b.WriteString("\nTHE CONVERSATION SO FAR:\n")
@@ -604,7 +606,10 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	data := h.openChatData(st, s)
 	defer data.close()
 	// what was attached, and the passages of large documents that match the question
-	question += data.attachments(files) + data.passages(question) + recipeHint(h.memoryDB(root), flowFamily(f), asked)
+	question += data.attachments(files) + data.passages(question)
+	if !h.memoryOff(root, f) {
+		question += recipeHint(h.memoryDB(root), flowFamily(f), asked)
+	}
 	key := chatKey(s.Flow, s.ID)
 	defer func() {
 		cancel()
@@ -625,7 +630,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	}
 	req := agent.Request{Purpose: "chat", Step: "chat", Dir: root, Model: s.Model, Env: h.childEnv(), ReadOnly: true}
 	memText, memUsed := h.chatMemory(root, f, s)
-	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+memText)
+	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+memText, !h.memoryOff(root, f))
 	sentFirst := s.AgentSession == ""        // this round sends the first prompt (and its memory)
 	if s.Refreshed && s.AgentSession != "" { // the setup ran again: the AI gets the new data
 		question = "THE SESSION DATA WAS REFRESHED (it replaces what you had):" + data.text(true) + "\n\n" + question

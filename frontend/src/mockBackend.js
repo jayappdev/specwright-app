@@ -6840,6 +6840,39 @@ export function createMockBackend(methods) {
     },
     // a saved query: a question asked in another session that shares two
     // longer words with this one (the Go side matches the recipes' words)
+    // memory controls: off per Chatflow, export, clear (the Go side: chatmemoryctl.go)
+    async ChatMemoryOff(flow) {
+      return !!(db.memoryOff || {})[flow.replace(/-v\d+$/, "")];
+    },
+    async SetChatMemoryOff(flow, off) {
+      (db.memoryOff ||= {})[flow.replace(/-v\d+$/, "")] = !!off;
+      persist();
+    },
+    async ExportChatMemory(flow) {
+      const ms = await this.ChatMemory(flow, "");
+      const live = ms.filter((m) => m.status !== "forgotten");
+      const kinds = [
+        ["preference", "Preferences"],
+        ["recipe", "Saved queries"],
+        ["question", "Questions asked"],
+      ];
+      return (
+        `# What ${flow} remembers\n` +
+        kinds
+          .map(([k, t]) => {
+            const l = live.filter((m) => m.kind === k);
+            return l.length ? `\n## ${t}\n\n` + l.map((m) => `- ${m.text}`).join("\n") + "\n" : "";
+          })
+          .join("")
+      );
+    },
+    async ClearChatMemory(flow) {
+      const fam = flow.replace(/-v\d+$/, "");
+      const before = (db.memories || []).length;
+      db.memories = (db.memories || []).filter((m) => m.family !== fam);
+      persist();
+      return before - db.memories.length;
+    },
     async ChatRecipeMatch(flow, question) {
       const c = db.chats || { sessions: [], messages: {} };
       const words = (t) => new Set(t.toLowerCase().match(/[a-z]{4,}/g) || []);
@@ -7163,7 +7196,7 @@ export function createMockBackend(methods) {
       // a lasting wish in the question ("in euros", "always …") becomes a
       // guessed preference, as the Go side does from the answer's Remember: line
       const remember = [];
-      const pref = /\b(in euros|always|never|from now on|leave out|prefer)\b/i.exec(text);
+      const pref = /\b(in euros|in dollars|always|never|from now on|leave out|prefer)\b/i.exec(text);
       if (pref) {
         const m = {
           id: "mem" + Date.now(),
@@ -7173,15 +7206,31 @@ export function createMockBackend(methods) {
           kind: "preference",
           text: /euros/i.test(text)
             ? "Amounts in €"
-            : text
-                .trim()
-                .replace(/[.!]+$/, "")
-                .slice(0, 120),
+            : /dollars/i.test(text)
+              ? "Amounts in $"
+              : text
+                  .trim()
+                  .replace(/[.!]+$/, "")
+                  .slice(0, 120),
           status: "guessed",
           created: now(),
         };
+        // a clash (the Go side: chatclash.go): another amount currency
+        const other = (db.memories || []).find(
+          (x) =>
+            x.family === m.family &&
+            x.kind === "preference" &&
+            x.status !== "forgotten" &&
+            /^Amounts in [€$]/.test(x.text) &&
+            /^Amounts in [€$]/.test(m.text) &&
+            x.text.slice(0, 12) !== m.text.slice(0, 12),
+        );
         (db.memories ||= []).push(m);
-        remember.push({ id: m.id, text: m.text });
+        remember.push({
+          id: m.id,
+          text: m.text,
+          ...(other ? { clashId: other.id, clashText: other.text } : {}),
+        });
       }
       const t0 = tool ? 1100 : 400;
       const parts = answer.split("\n\n");

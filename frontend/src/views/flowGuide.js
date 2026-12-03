@@ -2139,6 +2139,7 @@ export const GUIDE = [
       "A Chatflow remembers, from one session to the next (this project, this computer): preferences you state (a “Remember:” chip under the answer: Keep or Not this), arguments and questions used before (one-click in the start form and as starters), what earlier sessions found and left open (“Left open last time”), and the queries that answered a question (saved queries).",
       "Typing a question like one a saved query answered offers “Run it, no AI”: the query runs on this session's data, with no AI call. A saved query that stops working is marked “needs a check” and not offered again until it works.",
       "Chats › Memory (in the panel) lists it all: search it, pin, edit or forget an item, open the session it came from. On a saved query, Make a flow builds a flow from it (see Query with SQL); on a preference, Use in all Chatflows applies it to every Chatflow of the project. /memory lists it in the chat; /forget <words> forgets what matches.",
+      "A new preference that differs from an earlier one (€ and $, include and leave out, April and July) asks which one wins; until you choose, the newer one is used. In Memory, Export saves everything as a Markdown file, Forget everything… deletes it, and “Remember this Chatflow's sessions” turns memory off for the Chatflow (nothing learned or sent; what it holds stays).",
     ],
     settings: [
       ["instructions", "What the assistant is for and how it answers."],
