@@ -23,11 +23,19 @@ import {
 const tf = () => (S.tf ||= { q: "", tag: "", groupBy: "category" });
 export const finding = () => {
   const f = tf();
-  return !!(f.q.trim() || f.tag || ["tag", "heading", "category"].includes(f.groupBy));
+  return !!(f.q.trim() || f.tag || f.cat || ["tag", "heading", "category"].includes(f.groupBy));
 };
 
 // loadToolCats: every tool's category (toolCategories.js), again when the
 // tools change
+// filterCategory: show one category's tools in the list
+export function filterCategory(cat) {
+  const f = tf();
+  f.cat = cat;
+  f.groupBy = "category";
+  update();
+}
+
 export async function loadToolCats() {
   S.toolCats = (await backend.ToolCategories?.().catch(() => null)) || {};
   update();
@@ -86,6 +94,13 @@ export function ToolFinder() {
           </button>
         )}
       </div>
+      {f.cat && (
+        <div className="tf-tags">
+          <button type="button" className="tt-tag tf-tag on" onClick={() => set("cat", "")}>
+            {CATEGORIES.find((c) => c.id === f.cat)?.label} ×
+          </button>
+        </div>
+      )}
       {tags.length > 0 && (
         <div className="tf-tags">
           {tags.map((t) => (
@@ -137,6 +152,7 @@ export function FoundTools({ exts }) {
     .filter(
       (t) =>
         (!f.tag || t.tags.includes(f.tag)) &&
+        (!f.cat || categoryOf(S.toolCats, t.key) === f.cat) &&
         (!q || (t.name + " " + (t.desc || "") + " " + t.tags.join(" ")).toLowerCase().includes(q)),
     );
   const SRC = [

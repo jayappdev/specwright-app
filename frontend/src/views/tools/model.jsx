@@ -119,6 +119,7 @@ export function newTool(manual) {
   S.bt = null;
   if (S.cx) S.cx.sel = "";
   S.tb = tbDefaults();
+  S.tb.building = true; // the Tools screen hides the list while a new tool is built
   if (manual) {
     S.tb.draft = manualDraft();
     S.tb.stage = "review";
