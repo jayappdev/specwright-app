@@ -365,6 +365,10 @@ func (h *Hub) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.Data) Flow
 		if n.Source != "" {
 			in = flow.Render(n.Source, sample)
 		}
+		if n.Op == "sql" { // it only reads: it runs on the sample outputs (flowsql.go)
+			out, err = sqlStep(h.ctx, &f, n, sample)
+			break
+		}
 		out, err = flow.Transform(*n, in, sample)
 	case "output":
 		content := in

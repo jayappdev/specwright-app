@@ -2,6 +2,7 @@ package core
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -182,7 +183,9 @@ func TestTriggerQueueAndRetry(t *testing.T) {
 
 	// retries: a failed run comes back after the wait, once
 	clock := time.Now()
-	setTriggerClock(t, func() time.Time { return clock })
+	var clockMu sync.Mutex // the queue reads the clock from the runs' goroutines too
+	setTriggerClock(t, func() time.Time { clockMu.Lock(); defer clockMu.Unlock(); return clock })
+	start := clock
 	saveTool(t, h, "flaky-tool", "exit 1")
 	toolFlow(t, h, "flaky", "flaky-tool", flow.Trigger{ID: "r", Kind: "flow", Name: "Retry me", Enabled: true, After: &flow.AfterFlow{Flow: "notes"}, Retries: 1, RetryWait: 10})
 	run, err := h.RunTriggerNow("flaky", "r")
@@ -197,14 +200,16 @@ func TestTriggerQueueAndRetry(t *testing.T) {
 			break
 		}
 	}
-	if len(q) != 1 || q[0].attempt != 1 || q[0].notBefore.Sub(clock) < 9*time.Minute {
+	if len(q) != 1 || q[0].attempt != 1 || q[0].notBefore.Sub(start) < 9*time.Minute {
 		t.Fatalf("a retry waits: %+v", q)
 	}
 	h.processQueue(ws)
 	if raw, _ := h.Store.Queue(ws); len(raw) != 1 {
 		t.Fatal("not before its time")
 	}
+	clockMu.Lock()
 	clock = clock.Add(11 * time.Minute)
+	clockMu.Unlock()
 	h.processQueue(ws)
 	retry := waitTrigger(t, h, "flaky", 2)
 	if retry.Options.Trigger.Attempt != 1 || retry.Status != "failed" {

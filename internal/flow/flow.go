@@ -736,7 +736,11 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 			} else if err := op.check(n); err != nil {
 				add(n.ID, "error", "%s: %v", label(n), err)
 			}
-			checkVars(n, label(n), n.Source+" "+n.Template+" "+n.Expr)
+			if tpl := n.Template; op.Data { // a query is not a template: {{…}} in it is text
+				checkVars(n, label(n), n.Source+" "+n.Expr)
+			} else {
+				checkVars(n, label(n), n.Source+" "+tpl+" "+n.Expr)
+			}
 		case "loop":
 			if !contains(SplitModes, firstNonEmptyStr(n.Split, "auto")) {
 				add(n.ID, "error", "%s: choose how to split the list.", label(n))

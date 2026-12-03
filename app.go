@@ -14,6 +14,7 @@ import (
 	"codegen/internal/core"
 	"codegen/internal/extension"
 	"codegen/internal/flow"
+	"codegen/internal/memory"
 	"codegen/internal/speckit"
 	"codegen/internal/store"
 	"codegen/internal/workflow"
@@ -834,6 +835,51 @@ func (a *App) ChatData(flowID, id, name string) (string, error) {
 }
 
 // StartChatSession starts a chat session with the Chatflow's inputs.
+// ChatMemory lists a Chatflow's memories, or those a search finds
+// ("year:2026 kind:recipe revenue").
+func (a *App) ChatMemory(flowID, query string) ([]memory.Memory, error) {
+	return ok(a.hub.ChatMemory(flowID, query))
+}
+
+// ChatSummaries lists a Chatflow's latest session summaries.
+// ChatRecipeMatch finds a saved query that answers a question being typed.
+func (a *App) ChatRecipeMatch(flowID, question string) (*core.RecipeMatch, error) {
+	return a.hub.ChatRecipeMatch(flowID, question)
+}
+
+// FlowFromRecipe makes a new flow from a Chatflow's saved query.
+func (a *App) FlowFromRecipe(flowID, recipeID string) (string, error) {
+	return a.hub.FlowFromRecipe(flowID, recipeID)
+}
+
+// RunChatRecipe answers with a saved query, without the AI.
+func (a *App) RunChatRecipe(flowID, id, recipeID string) (chat.Message, error) {
+	return a.hub.RunChatRecipe(flowID, id, recipeID)
+}
+
+func (a *App) ChatSummaries(flowID string) ([]memory.Summary, error) {
+	return ok(a.hub.ChatSummaries(flowID))
+}
+
+// ChatMemorySettings: whether ended sessions are summed up by the AI.
+func (a *App) ChatMemorySettings() core.ChatMemorySettings { return val(a.hub.ChatMemorySettings()) }
+
+// SaveChatMemorySettings stores them.
+func (a *App) SaveChatMemorySettings(s core.ChatMemorySettings) (core.ChatMemorySettings, error) {
+	return ok(a.hub.SaveChatMemorySettings(s))
+}
+
+// UpdateChatMemory keeps, forgets, pins or rewords one of them.
+func (a *App) UpdateChatMemory(flowID, id string, c core.MemoryChange) (memory.Memory, error) {
+	return ok(a.hub.UpdateChatMemory(flowID, id, c))
+}
+
+// ChatMemoryHints: a Chatflow's arguments used before and its frequent
+// questions (chatmemory.go)
+func (a *App) ChatMemoryHints(flowID string) (core.ChatMemoryHints, error) {
+	return ok(a.hub.ChatMemoryHints(flowID))
+}
+
 func (a *App) StartChatSession(flowID string, inputs map[string]string) (chat.Session, error) {
 	return ok(a.hub.StartChatSession(flowID, inputs))
 }

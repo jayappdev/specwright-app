@@ -9,6 +9,7 @@ import { openFlowInDesigner } from "../Flows.jsx";
 import { AttachBar, DropZone, onPasteAttach, onPasteFiles } from "../../Attachments.jsx";
 import { AIActions, Commands, frs, isChatflow, loadFlow, start, openRunnerWindow } from "../FlowRun.jsx";
 import { TagEditor, allTags } from "../../flowLists.jsx";
+import { useMemoryHints, RecentArgs } from "../chatMemory.jsx";
 
 // --- setup ------------------------------------------------------------------------
 
@@ -624,6 +625,8 @@ function Options() {
 export function Setup() {
   const r = frs(),
     f = r.flow;
+  // a Chatflow's arguments used before (chatMemory.jsx)
+  const hints = useMemoryHints(f.id, isChatflow(f));
   return (
     <>
       {!S.runner && (
@@ -710,6 +713,15 @@ export function Setup() {
           <h3>Inputs</h3>
           <span className="badge">{f.inputs.length}</span>
         </div>
+        {isChatflow(f) && (
+          <RecentArgs
+            hints={hints}
+            onPick={(a) => {
+              Object.assign(r.inputs, a);
+              update();
+            }}
+          />
+        )}
         {f.inputs.length ? (
           <div className="fr-inputs">
             {f.inputs.map((i) => (

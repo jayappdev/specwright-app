@@ -117,6 +117,9 @@ func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.No
 			instr := flow.Render(n.Template, d)
 			prompt := instr + "\n\nData:\n```\n" + in + "\n```\n\nReturn only the transformed data, with no explanation and no code fences." + h.aiSuffix(f, n, d)
 			return h.flowAgent(ctx, root, fr, n.ID, prompt, fr.St.Options.Model)
+		case "sql": // over the steps before it (flowsql.go)
+			out, err := sqlStep(ctx, f, n, d)
+			return out, u, err
 		case "command":
 			// the approved command, its values quoted so none can change it (flow/shell.go)
 			cmdText, err := flow.RenderShell(n.Expr, d, runtime.GOOS == "windows")
