@@ -8,7 +8,7 @@
     "dev": "node build.mjs --serve",
     "themes": "node ../scripts/build-themes.mjs",
     "test": "vitest run",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/import-cycles.mjs && node scripts/dynamic-imports.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "deps:age": "node scripts/package-age.mjs"

@@ -3,7 +3,7 @@ import { ModelPicker } from "../../ModelPicker.jsx";
 import { backend } from "../../backend.js";
 import { update, toast, errMsg } from "../../store.js";
 import { AiProgress } from "../../AiProgress.jsx";
-import { LIVE, frs } from "../FlowRun.jsx";
+import { LIVE, frs } from "./model.jsx";
 import { openCompare, backToBase, startTrial } from "./Rerun.jsx";
 
 // --- fixing or improving one step with AI ----------------------------------------------

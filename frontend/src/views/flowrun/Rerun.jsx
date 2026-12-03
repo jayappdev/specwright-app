@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, putFlowRun } from "../../store.js";
 import { Icon } from "../../ui.jsx";
-import { LIVE, frs, openRun, showFlowRun } from "../FlowRun.jsx";
+import { LIVE, frs, openRun, showFlowRun } from "./model.jsx";
 
 export const canRerun = (st, s) => !LIVE.includes(st.status) && s.type !== "start";
 

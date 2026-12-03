@@ -14,7 +14,7 @@ import { backend } from "../../backend.js";
 import { toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";
-import { fl, changed } from "../Flows.jsx";
+import { fl, changed } from "./model.jsx";
 
 const MODES = [
   ["once", "Once"],

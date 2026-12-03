@@ -7,8 +7,8 @@ import { S, update, toast, errMsg, kcName, isWindows } from "../../store.js";
 import { askText } from "../../Dialog.jsx";
 import { Icon } from "../../ui.jsx";
 import { openSettings } from "../Appearance.jsx";
-import { ancestors, changed, fl, nodeOf, parentsOf } from "../Flows.jsx";
-import { Field } from "./Inspector.jsx";
+import { ancestors, changed, fl, nodeOf, parentsOf } from "./model.jsx";
+import { Field } from "./parts.jsx";
 
 // --- secrets -------------------------------------------------------------------------
 

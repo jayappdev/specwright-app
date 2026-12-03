@@ -7,7 +7,7 @@ import { backend } from "../backend.js";
 import { EmptyState, LearnMore } from "../ui.jsx";
 import { S, update, toast, errMsg, refreshAdmin, refreshExtensions, saveText } from "../store.js";
 import { Icon, Card } from "../ui.jsx";
-import { openTool, newManagedTool } from "./Tools.jsx";
+import { openTool, newManagedTool } from "./tools/model.jsx";
 
 // publishFromFile: a tool from a tool file, opened in the tool editor in
 // admin mode (review, test, then Publish to all projects).

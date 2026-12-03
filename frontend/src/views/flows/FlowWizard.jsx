@@ -11,7 +11,7 @@
 // Sessions are saved in the project (.codegen/flow-wizard) and can be
 // resumed. The Activity panel shows every AI call: what was asked, what came
 // back, how long it took and what it used.
-import { newTool } from "../Tools.jsx";
+import { newTool } from "../tools/model.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -22,9 +22,9 @@ import { ModelPicker } from "../../ModelPicker.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
 import { ContentView } from "../../ContentView.jsx";
 import { toolRef } from "../../flowNames.js";
-import { fl, loadList, openFlow, save, StepIcon, tools } from "../Flows.jsx";
+import { fl, loadList, openFlow, save, StepIcon, tools } from "./model.jsx";
 import { PathChips, TrialReport, openDesigner } from "./AIDesigner.jsx";
-import { pill } from "../FlowRun.jsx";
+import { pill } from "../flowrun/model.jsx";
 
 const PHASES = [
   ["requirements", "Requirements"],

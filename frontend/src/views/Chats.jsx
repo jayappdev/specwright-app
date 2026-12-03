@@ -16,7 +16,7 @@ import { ago } from "../time.js";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { confirmDialog, askText } from "../Dialog.jsx";
-import { openRunnerWindow, showFlowRun } from "./FlowRun.jsx";
+import { openRunnerWindow, showFlowRun } from "./flowrun/model.jsx";
 import { MessageUsage, SessionUsage, UsageDialog } from "./ChatUsage.jsx";
 import {
   ContextPanel,

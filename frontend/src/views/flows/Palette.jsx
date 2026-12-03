@@ -4,7 +4,7 @@ import { S, update } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { ToolIcon } from "../../ToolTile.jsx";
 import { openFlowGuide } from "../FlowGuide.jsx";
-import { STEP_TYPES, StepIcon, addNode, builtinTools, fl, projectTools, togglePane } from "../Flows.jsx";
+import { STEP_TYPES, StepIcon, addNode, builtinTools, fl, projectTools, togglePane } from "./model.jsx";
 
 // --- palette ---------------------------------------------------------------------------
 
