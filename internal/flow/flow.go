@@ -617,6 +617,10 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 					add(n.ID, "error", "%s uses {{%s}}, but %q does not run before this step. Connect it first.", what, v, sid)
 				}
 			case "context", "skills", "input", "input_file", "output", "flow", "date", "now":
+			case "chat": // a Chatflow's tool: what the chat passes on, and its last query's rows
+				if rest != "message" && rest != "result" {
+					add(n.ID, "warning", "%s uses {{%s}}: a chat gives {{chat.message}} and {{chat.result}}.", what, v)
+				}
 			case "this", "this_index", "parent", "root":
 				if head == "this" && (n.Type == "decision" || n.Type == "filter" || n.Type == "aggregate") {
 					break // {{this.<path>}}: the data being compared

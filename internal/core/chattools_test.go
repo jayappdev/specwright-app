@@ -141,3 +141,81 @@ func TestParseChatCalls(t *testing.T) {
 	}
 	_ = time.Second
 }
+
+// A chart tool reading {{chat.result}} draws the rows of the chat's last
+// query (revenue per region), not the raw rows of the setup.
+func TestChatChartsItsLastQuery(t *testing.T) {
+	h, ws := flowHub(t)
+	ag := &chatScript{replies: []string{
+		"```specwright-run\n{\"tool\": \"data.query\", \"args\": {\"sql\": \"SELECT region, sum(total) AS revenue FROM setup_sales GROUP BY region ORDER BY revenue DESC\"}}\n```",
+		"```specwright-run\n{\"tool\": \"chart\", \"args\": {\"chart.type\": \"bar\", \"chart.title\": \"Revenue by region\", \"chart.x\": \"region\", \"chart.y\": \"revenue\"}}\n```",
+		"Here is the chart.",
+	}}
+	h.Agents.Add(ag)
+	h.SetPermissionAsker(func(context.Context, extension.PermissionRequest) extension.PermissionAnswer {
+		return extension.PermissionAnswer{Allow: true}
+	})
+	f := flow.New("sales-qa", "Sales Q&A")
+	f.Nodes = append(f.Nodes,
+		flow.Node{ID: "sales", Type: "transform", Op: "template", Template: `[{"id": "A-1001", "region": "EU", "total": 120.5}, {"id": "A-1002", "region": "US", "total": 80},
+ {"id": "A-1003", "region": "EU", "total": 40}, {"id": "A-1004", "region": "EU", "total": 200}, {"id": "A-1005", "region": "US", "total": 310}]`, Title: "Sales rows"},
+		flow.Node{ID: "chat", Type: "chat", Instructions: "Answer."},
+		flow.Node{ID: "chart", Type: "tool", Tool: "builtin:chart", Title: "Draw a chart", Args: map[string]string{"type": "", "title": "", "rows": "{{chat.result}}", "x": "", "y": ""}})
+	f.Edges = []flow.Edge{{From: "start", To: "sales"}, {From: "sales", To: "chat"}, {From: "chat", To: "chart"}}
+	if err := flow.Save(ws, f); err != nil {
+		t.Fatal(err)
+	}
+	for _, is := range h.ValidateFlow(*f) {
+		if strings.Contains(is.Message, "chat.result") {
+			t.Fatalf("%+v", is)
+		}
+	}
+	if txt := h.chatToolsText(f, ""); !strings.Contains(txt, "rows of your last data.query") {
+		t.Fatal(txt)
+	}
+	s, err := h.StartChatSession("sales-qa", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitChat(t, h, "sales-qa", s.ID, func(x chat.Session) bool { return x.Status == "ready" })
+	if _, err := h.SendChatMessage("sales-qa", s.ID, "Chart revenue by region", nil); err != nil {
+		t.Fatal(err)
+	}
+	ms := waitAnswer(t, h, "sales-qa", s.ID, 2)
+	a := ms[len(ms)-1]
+	if len(a.Steps) != 2 || a.Steps[0].Tool != "data.query" || a.Steps[1].Tool != "chart" || a.Steps[1].Error != "" {
+		t.Fatalf("steps %+v", a.Steps)
+	}
+	tr, err := h.FlowRun(a.Steps[1].Run)
+	if err != nil || tr.Status != "done" {
+		t.Fatalf("%+v %v", tr, err)
+	}
+	var chartOut string
+	for _, st := range tr.Steps {
+		if st.ID == "chart" {
+			chartOut = st.Output
+		}
+	}
+	// two bars, the totals per region (EU 360.5, US 390), not five order rows
+	if !strings.Contains(chartOut, "360.5") || !strings.Contains(chartOut, "390") || strings.Contains(chartOut, "120.5") {
+		t.Fatalf("%s", chartOut)
+	}
+}
+
+func TestLastQueryRows(t *testing.T) {
+	st := chat.New(t.TempDir())
+	s, err := st.Create(chat.Session{ID: chat.NewID(time.Now(), "abcd"), Flow: "f", Title: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lastQueryRows(st, s); got != "" {
+		t.Fatalf("%q", got)
+	}
+	_, _ = st.PutData("f", s.ID, chat.Data{Name: "m001-data.query.csv", Step: "data.query"}, "region,total\nEU,1\n")
+	time.Sleep(5 * time.Millisecond)
+	_, _ = st.PutData("f", s.ID, chat.Data{Name: "m003-data.query.csv", Step: "data.query"}, "region,revenue,code\nEU,360.5,007\nUS,390,x\n(only the first 2 rows: aggregate or filter for the rest)\n")
+	s, _ = st.Get("f", s.ID)
+	if got := lastQueryRows(st, s); got != `[{"region":"EU","revenue":360.5,"code":"007"},{"region":"US","revenue":390,"code":"x"}]` {
+		t.Fatalf("%s", got)
+	}
+}

@@ -2131,7 +2131,7 @@ export const GUIDE = [
     ],
     how: [
       "Add a Chat step after the steps that load what a session needs; connect the Inputs step (directly or through them) into it.",
-      "Connect steps after the Chat step: each path out of it is one tool, named after its first step. Leave a tool's fields empty for the AI to fill from the question, or set them; {{chat.message}} is what the AI passes on, {{session.<step id>}} a setup step's result.",
+      "Connect steps after the Chat step: each path out of it is one tool, named after its first step. Leave a tool's fields empty for the AI to fill from the question, or set them; {{chat.message}} is what the AI passes on, {{chat.result}} the rows of the chat's last data query (as JSON: a chart or a table of what it just worked out), {{session.<step id>}} a setup step's result.",
       "In the Chat step: the instructions (what the assistant is for), starter questions, a model and a cost limit per session; and the Chatflow's environment: variables (values) and secrets (names only: their values come from the keychain or are asked for once, and never show in the chat).",
       "Keep the chat on topic in its instructions: say what it answers, that it should decline other questions in a sentence and offer ones it can answer, and that it should ask one short question when a question is unclear (the examples below do).",
       "Any field can read them: {{env.NAME}} for a variable (the environment's value of the same name wins), {{project_secret.NAME}} for a secret kept encrypted in the project, {{keychain.NAME}} for one in your computer's keychain (both set in Settings › Secrets, looked up when a session starts, hidden everywhere; keep them out of what the AI reads).",
@@ -2150,7 +2150,7 @@ export const GUIDE = [
     examples: [
       {
         title: "Chat about sales rows, with a chart tool",
-        text: 'The setup loads the rows once; the chart tool\'s type and fields are left empty, so the AI fills them from the question ("chart revenue by region").',
+        text: 'The setup loads the rows once. The chart draws {{chat.result}}, the rows of the chat\'s last query, so the AI totals first (revenue per region) and then charts; its type and fields are left empty, so the AI fills them from the question ("chart revenue by region").',
         nodes: [
           sample("sales", "Sales rows", ORDERS),
           {
@@ -2158,7 +2158,7 @@ export const GUIDE = [
             type: "chat",
             title: "Sales assistant",
             instructions:
-              "You answer questions about these orders. Show numbers in tables; draw a chart when asked.\n\n" +
+              "You answer questions about these orders. Show numbers in tables; draw a chart when asked: query the numbers to chart first (for example one row per region with its total), then run Draw a chart, which draws your last query's rows.\n\n" +
               "Stay on topic: only answer questions about these orders. If a question is unrelated (general knowledge, coding, other data), say in one sentence that this chat only covers these orders, and offer two questions you can answer as the follow-ups.\n\n" +
               "Ask when unclear: if a question could mean different things (which measure, period, region or customer), ask one short clarifying question instead of guessing, and give the likely choices as the follow-ups.\n\n" +
               "Advice: when asked what to do, say it is a suggestion, keep it short, and show the numbers each point rests on. With only a few orders, say the sample is small.",
@@ -2169,43 +2169,51 @@ export const GUIDE = [
             type: "tool",
             title: "Draw a chart",
             tool: "builtin:chart",
-            args: { type: "", title: "", rows: "{{session.sales}}", x: "", y: "" },
+            args: { type: "", title: "", rows: "{{chat.result}}", x: "", y: "" },
           },
         ],
         edges: chain("start", "sales", "chat", "chart"),
         focus: "chat",
         result:
-          "🧑 Which region has the most revenue?\n🤖 US: 390.00 over 2 orders (one of them closed), then EU with 360.50 over 3.\n\n🧑 Chart revenue by region\n🤖 ▸ ran Draw a chart · 0.2 s  (bar · x region · y total)\n   [the chart, with Export PNG]",
+          "🧑 Which region has the most revenue?\n🤖 US: 390.00 over 2 orders (one of them closed), then EU with 360.50 over 3.\n\n🧑 Chart revenue by region\n🤖 ▸ ran Query the session data (revenue per region)\n   ▸ ran Draw a chart · 0.2 s  (bar · x region · y revenue)\n   [the chart, with Export PNG]",
       },
       {
-        title: "Docs Q&A that can fetch a page",
-        text: "The setup gathers the runbook once; a question the runbook does not answer can fetch a page (its address filled by the AI).",
+        title: "Docs Q&A that looks up a live page",
+        text: "Most questions are answered from a document loaded once per session (a runbook). For what a document cannot know — is a provider down right now? — the runbook lists the pages to check, and the chat fetches one only when a question needs it. Fetch a page's address is left empty, so the AI fills it, from the runbook's links.",
         nodes: [
           sample(
             "docs",
             "Runbook",
-            "# Billing runbook\n\nRestart the invoice worker with `svc restart invoices`. Alerts page the billing on-call.",
+            "# Billing runbook\n\n" +
+              "- Restart the invoice worker: `svc restart invoices`\n" +
+              "- Alerts page the billing on-call (#billing-oncall).\n" +
+              "- Card payments go through Stripe. Stripe's live status: https://status.stripe.com\n" +
+              "- Deploys run on GitHub Actions. Its live status: https://www.githubstatus.com\n",
           ),
           {
             id: "chat",
             type: "chat",
             title: "Runbook help",
             instructions:
-              "Answer from the runbook. Quote the command to run. Fetch a page only when the runbook does not cover the question.\n\n" +
+              "Answer from the runbook and quote the command to run.\n\n" +
+              "For something the runbook cannot know (is Stripe or GitHub having problems right now?), run Fetch a page with the address the runbook gives for it, and say which page you read. Only fetch addresses written in the runbook: never guess one.\n\n" +
               "Stay on topic: if a question is not about running or fixing this service, say so in one sentence and offer two questions you can answer as the follow-ups. If a question is unclear (which environment, which error), ask one short clarifying question first.",
+            starters: ["How do I restart the invoice worker?", "Is Stripe having problems right now?"],
           },
           {
             id: "fetch",
             type: "tool",
             title: "Fetch a page",
             tool: "builtin:fetch_webpage",
-            args: { url: "", format: "markdown" },
+            args: { url: "", format: "text" },
           },
         ],
         edges: chain("start", "docs", "chat", "fetch"),
         focus: "chat",
         result:
-          "🧑 How do I restart the invoice worker?\n🤖 Run `svc restart invoices` (from the Billing runbook).\n\n🧑 What does the status page say right now?\n🤖 ▸ ran Fetch a page · 1.1 s\n   All systems operational; the last incident was resolved yesterday.",
+          "🧑 How do I restart the invoice worker?\n🤖 Run `svc restart invoices` (Billing runbook). Nothing fetched: the runbook covers it.\n\n" +
+          "🧑 Is Stripe having problems right now?\n🤖 ▸ ran Fetch a page · 1.1 s  (url: https://status.stripe.com, the address in the runbook)\n" +
+          "   Stripe's status page says all systems are operational. If invoices still fail, page #billing-oncall.",
       },
     ],
   },
