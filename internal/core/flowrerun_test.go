@@ -3,8 +3,10 @@ package core
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"codegen/internal/flow"
+	"codegen/internal/store"
 )
 
 func stepsOf(st FlowRunState) map[string]FlowStepState {
@@ -146,8 +148,15 @@ func TestTryVersionOnRun(t *testing.T) {
 	if ts["echo"].Attempts != 0 {
 		t.Fatal("an unchanged step ran again")
 	}
-	// the runs a version can be tried on: its family's, finished
-	runs, err := h.VersionRuns(saved.Flow.ID)
+	// the runs a version can be tried on: its family's, finished (the run's
+	// record is saved just after its state says done, so wait for it)
+	var runs []store.Run
+	for dl := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		runs, err = h.VersionRuns(saved.Flow.ID)
+		if (err == nil && len(runs) >= 2) || time.Now().After(dl) {
+			break
+		}
+	}
 	if err != nil || len(runs) < 2 {
 		t.Fatalf("%d %v", len(runs), err)
 	}

@@ -106,7 +106,15 @@ func TestScheduleTrigger(t *testing.T) {
 	h2.ApproveExtension("echo-arg")
 	setClock(v[0].State.NextRun.Add(10 * time.Second))
 	h2.checkTriggers(ws)
-	v, _ = h2.FlowTriggers("notes")
+	// h2's scheduler also makes a pass when the project opens; on a slow
+	// machine that pass may be the one that fires, and it counts the run
+	// once the run has started, after checkTriggers above has returned
+	for dl := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		v, _ = h2.FlowTriggers("notes")
+		if v[0].State.Runs == 2 || time.Now().After(dl) {
+			break
+		}
+	}
 	if v[0].State.Runs != 2 || !v[0].State.Done || len(v[0].Upcoming) != 0 {
 		t.Fatalf("after restart: %+v", v[0].State)
 	}

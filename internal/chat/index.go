@@ -66,6 +66,12 @@ func (s *Store) OpenIndex(flow, id string) (*Index, error) {
 	if id == "" {
 		return nil, errors.New("name the session")
 	}
+	return OpenIndexAt(d)
+}
+
+// OpenIndexAt opens (or creates) an index in folder d (a flow's Query with
+// SQL step uses one of its own).
+func OpenIndexAt(d string) (*Index, error) {
 	db, err := sql.Open("sqlite", "file:"+filepath.Join(d, IndexFile)+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, err
@@ -229,11 +235,7 @@ func (x *Index) Catalog() ([]Entry, error) {
 // tableName is a data item's table: its name as an SQL name, not one
 // another item has.
 func (x *Index) tableName(name string) string {
-	base := strings.TrimSuffix(name, filepath.Ext(name))
-	base = strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(base), "_"), "_")
-	if base == "" || (base[0] >= '0' && base[0] <= '9') || strings.HasPrefix(base, "sw_") || strings.HasPrefix(base, "sqlite") {
-		base = "t_" + base
-	}
+	base := TableBase(name)
 	t := base
 	for i := 2; ; i++ {
 		var n int
@@ -243,6 +245,19 @@ func (x *Index) tableName(name string) string {
 		}
 		t = fmt.Sprintf("%s_%d", base, i)
 	}
+}
+
+var tableRE = regexp.MustCompile(`[^a-z0-9]+`)
+
+// TableBase is the table a data item (or a flow step) gets, before any
+// number added to keep names apart: "setup-sales.csv" is setup_sales.
+func TableBase(name string) string {
+	base := strings.TrimSuffix(name, filepath.Ext(name))
+	base = strings.Trim(tableRE.ReplaceAllString(strings.ToLower(base), "_"), "_")
+	if base == "" || (base[0] >= '0' && base[0] <= '9') || strings.HasPrefix(base, "sw_") || strings.HasPrefix(base, "sqlite") {
+		base = "t_" + base
+	}
+	return base
 }
 
 var selectRE = regexp.MustCompile(`(?is)^\s*(select|with)\b`)

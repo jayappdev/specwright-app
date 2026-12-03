@@ -71,6 +71,18 @@ type Session struct {
 	Archived   bool   `json:"archived,omitempty"`
 	// Refreshed: the setup ran again; the next message tells the AI
 	Refreshed bool `json:"refreshed,omitempty"`
+	// MemoryUsed: what the AI's first prompt took from the Chatflow's
+	// memory (nil until a first prompt is sent)
+	MemoryUsed *MemoryUsed `json:"memoryUsed,omitempty"`
+}
+
+// MemoryUsed counts what a first prompt's MEMORY block held.
+type MemoryUsed struct {
+	Preferences int       `json:"preferences"` // kept or pinned
+	Guessed     int       `json:"guessed"`     // guessed preferences
+	Summaries   int       `json:"summaries"`   // earlier sessions
+	Actions     int       `json:"actions"`     // often run
+	At          time.Time `json:"at"`
 }
 
 // Data is one thing the session keeps: a setup step's result, or what a
@@ -82,6 +94,12 @@ type Data struct {
 	Setup bool      `json:"setup,omitempty"` // from the setup steps
 	Bytes int       `json:"bytes"`
 	At    time.Time `json:"at"`
+}
+
+// RememberItem is a preference an answer saved in memory: its memory id.
+type RememberItem struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
 }
 
 // Message is one turn of the conversation.
@@ -96,6 +114,11 @@ type Message struct {
 	Error string    `json:"error,omitempty"`
 	// Followups: questions the assistant suggests next
 	Followups []string `json:"followups,omitempty"`
+	// Remember: preferences the person stated, saved in the Chatflow's
+	// memory (as guessed until the person keeps them)
+	Remember []RememberItem `json:"remember,omitempty"`
+	// Recipe: the saved query that answered it, without the AI (its memory id)
+	Recipe string `json:"recipe,omitempty"`
 	// what answering it took (an answer's), with which agent and model
 	Usage *Usage `json:"usage,omitempty"`
 	Agent string `json:"agent,omitempty"`
@@ -113,6 +136,7 @@ type Usage struct {
 	CostUSD         float64 `json:"costUsd,omitempty"`
 	ToolRuns        int     `json:"toolRuns,omitempty"`   // the Chatflow's tools (its branches) run
 	DataRuns        int     `json:"dataRuns,omitempty"`   // data.query / data.search runs
+	Recipes         int     `json:"recipes,omitempty"`    // answers from a saved query, without the AI
 	ToolErrors      int     `json:"toolErrors,omitempty"` // of those, the ones that did not run
 	AgentTools      int     `json:"agentTools,omitempty"` // tools the AI used on its own side
 	DurationMS      int64   `json:"durationMs,omitempty"`
@@ -129,6 +153,7 @@ func (u *Usage) Add(o Usage) {
 	u.CostUSD += o.CostUSD
 	u.ToolRuns += o.ToolRuns
 	u.DataRuns += o.DataRuns
+	u.Recipes += o.Recipes
 	u.ToolErrors += o.ToolErrors
 	u.AgentTools += o.AgentTools
 	u.DurationMS += o.DurationMS

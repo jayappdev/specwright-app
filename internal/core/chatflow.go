@@ -373,6 +373,7 @@ func (h *Hub) startChat(root string, f *flow.Flow, o FlowRunOptions) (chat.Sessi
 	if err != nil {
 		return chat.Session{}, FlowRunState{}, err
 	}
+	h.rememberSessionArgs(root, f, sess) // chatmemory.go
 	key := chatKey(f.ID, sess.ID)
 	h.chats.mu.Lock()
 	h.chats.ready()
@@ -517,6 +518,7 @@ func chatPrompt(f *flow.Flow, data *chatData, s chat.Session, history []chat.Mes
 	}
 	b.WriteString(tools)
 	b.WriteString(untrustedRule + "\n")
+	b.WriteString(rememberRule)
 	b.WriteString("\nEnd every answer with one last line: `Follow-ups: <question> | <question> | <question>`: two or three short questions the person may want to ask next.\n")
 	if len(history) > 0 {
 		b.WriteString("\nTHE CONVERSATION SO FAR:\n")
@@ -578,6 +580,7 @@ func (h *Hub) SendChatMessage(flowID, id, text string, files []string) (chat.Mes
 		return chat.Message{}, err
 	}
 	s, _ = st.Get(flowID, id)
+	h.rememberQuestion(root, f, s, text, history) // chatmemory.go
 	h.chatPublish(s, "Question")
 	go h.answerChat(ctx, cancel, root, f, s, history, text, files)
 	return q, nil
@@ -596,11 +599,12 @@ func (h *Hub) StopChatMessage(flowID, id string) error {
 }
 
 func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root string, f *flow.Flow, s chat.Session, history []chat.Message, question string, files []string) {
+	asked := question // as the person typed it (memory: recipes)
 	st := chat.New(root)
 	data := h.openChatData(st, s)
 	defer data.close()
 	// what was attached, and the passages of large documents that match the question
-	question += data.attachments(files) + data.passages(question)
+	question += data.attachments(files) + data.passages(question) + recipeHint(h.memoryDB(root), flowFamily(f), asked)
 	key := chatKey(s.Flow, s.ID)
 	defer func() {
 		cancel()
@@ -620,7 +624,9 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		soFarLast = chat.Usage{}
 	}
 	req := agent.Request{Purpose: "chat", Step: "chat", Dir: root, Model: s.Model, Env: h.childEnv(), ReadOnly: true}
-	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText()))
+	memText, memUsed := h.chatMemory(root, f, s)
+	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+memText)
+	sentFirst := s.AgentSession == ""        // this round sends the first prompt (and its memory)
 	if s.Refreshed && s.AgentSession != "" { // the setup ran again: the AI gets the new data
 		question = "THE SESSION DATA WAS REFRESHED (it replaces what you had):" + data.text(true) + "\n\n" + question
 	}
@@ -733,6 +739,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	}
 	used.DurationMS = time.Since(t0).Milliseconds()
 	answer, followups := splitFollowups(answer)
+	answer, prefs := splitRemember(answer) // chatmemory.go
 	m := chat.Message{Role: "assistant", Text: h.Store.Redactor().String(answer), Steps: steps, Followups: followups,
 		Usage: &used, Agent: agentName, Model: model}
 	switch {
@@ -743,12 +750,19 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	case answer == "":
 		m.Error = "The AI gave no answer."
 	}
+	if m.Error == "" {
+		m.Remember = h.rememberPreferences(root, f, s, asked, prefs) // chatmemory.go
+	}
 	_, _ = st.Append(s.Flow, s.ID, m)
+	h.rememberAnswer(root, f, s, asked, m) // chatmemory.go
 	upd, _ := st.Update(s.Flow, s.ID, func(x *chat.Session) {
 		if res.SessionID != "" && err == nil {
 			x.AgentSession, x.Agent = res.SessionID, agentName
 			x.Refreshed = false
 			x.AgentSoFar = soFarLast
+			if sentFirst {
+				x.MemoryUsed = &memUsed
+			}
 		}
 		x.CostUSD += used.CostUSD
 		x.Tokens += used.Tokens()
@@ -854,12 +868,17 @@ func (h *Hub) RefreshChatSession(flowID, id string) (chat.Session, error) {
 // ArchiveChatSession puts a session away (or back): it stays on disk,
 // listed only when archived sessions are shown.
 func (h *Hub) ArchiveChatSession(flowID, id string, archived bool) (chat.Session, error) {
-	st, _, err := h.chatStore()
+	st, root, err := h.chatStore()
 	if err != nil {
 		return chat.Session{}, err
 	}
 	s, err := st.Update(flowID, id, func(s *chat.Session) { s.Archived = archived })
 	h.chatPublish(s, map[bool]string{true: "Archived", false: "Restored"}[archived])
+	if err == nil && archived && !h.answering(s) && h.ChatMemorySettings().AISummaries { // the session has ended: remember it now
+		if f, ferr := h.chatflow(root, flowID); ferr == nil {
+			go func() { _, _ = h.compactSession(root, f, s) }()
+		}
+	}
 	return s, err
 }
 
