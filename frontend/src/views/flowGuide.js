@@ -2178,34 +2178,42 @@ export const GUIDE = [
           "🧑 Which region has the most revenue?\n🤖 US: 390.00 over 2 orders (one of them closed), then EU with 360.50 over 3.\n\n🧑 Chart revenue by region\n🤖 ▸ ran Query the session data (revenue per region)\n   ▸ ran Draw a chart · 0.2 s  (bar · x region · y revenue)\n   [the chart, with Export PNG]",
       },
       {
-        title: "Docs Q&A that can fetch a page",
-        text: "The setup gathers the runbook once; a question the runbook does not answer can fetch a page (its address filled by the AI).",
+        title: "Docs Q&A that looks up a live page",
+        text: "Most questions are answered from a document loaded once per session (a runbook). For what a document cannot know — is a provider down right now? — the runbook lists the pages to check, and the chat fetches one only when a question needs it. Fetch a page's address is left empty, so the AI fills it, from the runbook's links.",
         nodes: [
           sample(
             "docs",
             "Runbook",
-            "# Billing runbook\n\nRestart the invoice worker with `svc restart invoices`. Alerts page the billing on-call.",
+            "# Billing runbook\n\n" +
+              "- Restart the invoice worker: `svc restart invoices`\n" +
+              "- Alerts page the billing on-call (#billing-oncall).\n" +
+              "- Card payments go through Stripe. Stripe's live status: https://status.stripe.com\n" +
+              "- Deploys run on GitHub Actions. Its live status: https://www.githubstatus.com\n",
           ),
           {
             id: "chat",
             type: "chat",
             title: "Runbook help",
             instructions:
-              "Answer from the runbook. Quote the command to run. Fetch a page only when the runbook does not cover the question.\n\n" +
+              "Answer from the runbook and quote the command to run.\n\n" +
+              "For something the runbook cannot know (is Stripe or GitHub having problems right now?), run Fetch a page with the address the runbook gives for it, and say which page you read. Only fetch addresses written in the runbook: never guess one.\n\n" +
               "Stay on topic: if a question is not about running or fixing this service, say so in one sentence and offer two questions you can answer as the follow-ups. If a question is unclear (which environment, which error), ask one short clarifying question first.",
+            starters: ["How do I restart the invoice worker?", "Is Stripe having problems right now?"],
           },
           {
             id: "fetch",
             type: "tool",
             title: "Fetch a page",
             tool: "builtin:fetch_webpage",
-            args: { url: "", format: "markdown" },
+            args: { url: "", format: "text" },
           },
         ],
         edges: chain("start", "docs", "chat", "fetch"),
         focus: "chat",
         result:
-          "🧑 How do I restart the invoice worker?\n🤖 Run `svc restart invoices` (from the Billing runbook).\n\n🧑 What does the status page say right now?\n🤖 ▸ ran Fetch a page · 1.1 s\n   All systems operational; the last incident was resolved yesterday.",
+          "🧑 How do I restart the invoice worker?\n🤖 Run `svc restart invoices` (Billing runbook). Nothing fetched: the runbook covers it.\n\n" +
+          "🧑 Is Stripe having problems right now?\n🤖 ▸ ran Fetch a page · 1.1 s  (url: https://status.stripe.com, the address in the runbook)\n" +
+          "   Stripe's status page says all systems are operational. If invoices still fail, page #billing-oncall.",
       },
     ],
   },
