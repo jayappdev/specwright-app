@@ -18,7 +18,6 @@ import { openFlowGuide } from "./FlowGuide.jsx";
 import { Canvas } from "./flows/Canvas.jsx";
 import { Palette } from "./flows/Palette.jsx";
 import { FlowLibrary } from "./flows/FlowLibrary.jsx";
-import { FlowIntro } from "./flows/FlowIntro.jsx";
 import { RefComplete } from "./flows/RefComplete.jsx";
 import { Inspector } from "./flows/Inspector.jsx";
 import {
@@ -299,7 +298,6 @@ export function Flows() {
         </div>
       ) : (
         <section className="view fl-lib-view">
-          <FlowIntro />
           <FlowLibrary
             list={f.list}
             actions={{

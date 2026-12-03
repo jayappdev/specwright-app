@@ -2,9 +2,11 @@
 // (docs/design/2026-12-03-flow-intro.md)
 //   a question or a one-time ask   answered here at once, in a small chat
 //                                  (Ask AI, with your preferences and memory)
-//   work that repeats              three questions — how often, without AI,
-//                                  chat afterwards — then the flow wizard
-//                                  starts with the answers (intro.js routes)
+//   work that repeats              "Automate this as a flow": a quick wizard
+//                                  (how often, without AI, chat afterwards)
+//                                  that starts the flow wizard with the
+//                                  answers (intro.js routes)
+// It is the Flows section's first tab (Start · Library · Runs).
 import { useEffect, useRef } from "react";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg } from "../../store.js";
@@ -12,7 +14,8 @@ import { Icon } from "../../ui.jsx";
 import { mdRender } from "../../markdown.js";
 import { CopyButton } from "../../CopyButton.jsx";
 import { continueInPlayground } from "../Playground.jsx";
-import { startWizardWith } from "./FlowWizard.jsx";
+import { FlowWizard, startWizardWith, wz } from "./FlowWizard.jsx";
+import { NeedWorkspace } from "../Wizard.jsx";
 import { routeOf, intentOf, answerOf, endOf } from "./intro.js";
 
 const EXAMPLES = [
@@ -22,11 +25,31 @@ const EXAMPLES = [
 ];
 
 // the page's state survives switching screens
-const fi = () => (S.flIntro ||= { text: "", stage: "", turns: [], ans: {}, follow: "", tools: false });
+const blank = () => ({
+  text: "",
+  stage: "",
+  turns: [],
+  ans: {},
+  follow: "",
+  tools: false,
+  auto: { open: false, step: 0, req: "" },
+});
+const fi = () => (S.flIntro ||= blank());
 
 function reset() {
-  Object.assign(fi(), { text: "", stage: "", turns: [], ans: {}, follow: "", tools: false });
+  S.flIntro = blank();
   update();
+}
+
+// openAuto: show the quick wizard (from its first question)
+function openAuto(open = true) {
+  const x = fi();
+  x.auto = { open, step: 0, req: x.auto?.req || x.turns[0]?.q || x.text };
+  update();
+  if (open)
+    setTimeout(() => {
+      document.querySelector(".fi-auto")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 60);
 }
 
 // ask: one turn of the quick chat, continuing the turns before it
@@ -53,8 +76,19 @@ function go() {
   const r = routeOf(t);
   if (r === "answer") return ask(t, false);
   x.ans = r === "build" ? { often: "many" } : {};
-  x.stage = "questions";
-  update();
+  x.stage = "build";
+  openAuto();
+}
+
+// FlowStart: the Start tab
+export function FlowStart() {
+  if (!S.ws) return <NeedWorkspace what="flows" />;
+  return (
+    <section className="view fl-lib-view fi-view">
+      <FlowIntro />
+      {wz().open && <FlowWizard />}
+    </section>
+  );
 }
 
 export function FlowIntro() {
@@ -106,15 +140,25 @@ export function FlowIntro() {
           </div>
         </>
       ) : (
-        <div className={"fi-asked" + (x.stage === "questions" ? "" : " is-chat")}>
-          <span className="fi-asked-text">{x.stage === "questions" ? x.text : ""}</span>
+        <div className={"fi-asked" + (x.stage === "build" ? "" : " is-chat")}>
+          <span className="fi-asked-text">{x.stage === "build" ? x.text : ""}</span>
           <button className="link" disabled={busy} onClick={reset}>
-            {x.stage === "questions" ? "Start over" : "New question"}
+            {x.stage === "build" ? "Start over" : "New question"}
           </button>
         </div>
       )}
       {x.stage === "answer" && <QuickChat busy={busy} />}
-      {x.stage === "questions" && <Questions />}
+      {x.stage && <Automate busy={busy} />}
+      {!x.stage && (
+        <nav className="fi-links" aria-label="More in Flows">
+          <button className="link" onClick={() => ((S.view = "flows"), update())}>
+            <Icon.flow /> Your flows and samples
+          </button>
+          <button className="link" onClick={() => ((S.view = "flowrun"), update())}>
+            <Icon.history /> Runs and history
+          </button>
+        </nav>
+      )}
     </section>
   );
 }
@@ -154,19 +198,6 @@ function QuickChat({ busy }) {
         </button>
       </div>
       <div className="fi-acts" ref={end}>
-        <button
-          className="btn secondary"
-          disabled={busy}
-          title="Turn this into a flow that runs again: a few questions first"
-          onClick={() => {
-            x.text = x.turns[0]?.q || x.text;
-            x.ans = { often: "many" };
-            x.stage = "questions";
-            update();
-          }}
-        >
-          <Icon.workflow /> Make it repeatable
-        </button>
         <button
           className="link"
           disabled={!last}
@@ -225,90 +256,202 @@ function Turn({ t }) {
   );
 }
 
-// --- route 2: work that repeats ----------------------------------------------------------------
+// --- route 2: automate it -------------------------------------------------------------------
 
-function Choice({ name, label, hint, value, options, onChange }) {
+// the quick wizard's questions: [key, step label, question, hint, options [value, title, detail, icon]]
+const QUESTIONS = {
+  often: [
+    "Frequency",
+    "How often will this run?",
+    "",
+    [
+      ["once", "Once, now", "The AI does it here, right away", Icon.spark],
+      ["many", "Again and again", "On demand or on a schedule: it becomes a flow", Icon.history],
+    ],
+  ],
+  noAI: [
+    "AI",
+    "Should it work when AI is unavailable?",
+    "Without AI it runs on tools and rules only: offline, the same result every time, no AI cost.",
+    [
+      [true, "Yes, without AI", "Tools and rules only", Icon.tool],
+      [false, "AI may help", "Where judgement or writing is useful", Icon.spark],
+    ],
+  ],
+  chat: [
+    "Chat",
+    "Will you want to chat about the results afterwards?",
+    "",
+    [
+      [true, "Yes, let me ask about them", "Also make a Chatflow over the results", Icon.chat],
+      [false, "No, the results are enough", "A report, a file or a message", Icon.check],
+    ],
+  ],
+};
+
+// stepsOf: the quick wizard's steps (after an answer it is not once)
+const stepsOf = (x) =>
+  x.stage === "answer"
+    ? ["noAI", "chat", "review"]
+    : x.ans.often === "once"
+      ? ["often", "review"]
+      : ["often", "noAI", "chat", "review"];
+
+function Automate({ busy }) {
+  const x = fi(),
+    au = x.auto || {};
+  const open = !!au.open;
+  return (
+    <section className={"fi-auto" + (open ? " is-open" : "")} aria-label="Automate this as a flow">
+      <button
+        className="fi-auto-head"
+        aria-expanded={open}
+        disabled={busy && !open}
+        onClick={() => openAuto(!open)}
+      >
+        <span className="fi-auto-icon" aria-hidden="true">
+          <Icon.flow />
+        </span>
+        <span className="fi-auto-title">
+          <b>Automate this as a flow</b>
+          <span className="muted">
+            Run it on demand or on a schedule. A few quick questions, then the flow wizard builds it with you.
+          </span>
+        </span>
+        <span className="fi-auto-chev" aria-hidden="true">
+          ›
+        </span>
+      </button>
+      {open && <QuickWizard />}
+    </section>
+  );
+}
+
+function QuickWizard() {
+  const x = fi(),
+    au = x.auto,
+    a = x.ans;
+  const steps = stepsOf(x);
+  const step = Math.min(au.step || 0, steps.length - 1),
+    key = steps[step];
+  const goTo = (n) => ((au.step = Math.max(0, Math.min(n, steps.length - 1))), update());
+  const choose = (k, v) => {
+    x.ans = { ...x.ans, [k]: v };
+    update();
+    setTimeout(() => goTo(stepsOf(x).indexOf(k) + 1), 160); // quick: on to the next question
+  };
+  const once = x.stage !== "answer" && a.often === "once";
+  const req = au.req ?? "";
+  return (
+    <div className="fi-qw">
+      <ol className="fi-qw-steps" aria-label="Steps">
+        {steps.map((k, i) => (
+          <li key={k} className={(i === step ? "on " : "") + (i < step ? "done" : "")}>
+            <button
+              type="button"
+              disabled={i > step}
+              onClick={() => goTo(i)}
+              aria-current={i === step ? "step" : undefined}
+            >
+              <span className="fi-qw-dot">{i < step ? <Icon.check /> : i + 1}</span>
+              {k === "review" ? "Review" : QUESTIONS[k][0]}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="fi-qw-body" key={key}>
+        {key !== "review" ? (
+          <Question
+            k={key}
+            value={a[key] ?? (key === "often" ? undefined : null)}
+            onChoose={(v) => choose(key, v)}
+          />
+        ) : (
+          <div className="fi-qw-review">
+            <label className="fi-qw-req">
+              <span>{once ? "What should the AI do?" : "What should the flow do?"}</span>
+              <textarea
+                rows={3}
+                value={req}
+                placeholder="e.g. Every Monday at 9, list last week's blocking issues grouped by file"
+                onChange={(e) => ((au.req = e.target.value), update())}
+              />
+              {!once && (
+                <small className="muted">Say when it runs and where the result goes, if you know.</small>
+              )}
+            </label>
+            <ul className="fi-qw-summary">
+              {x.stage !== "answer" && (
+                <li>
+                  <Icon.history /> {once ? "Runs once, now" : "Runs again and again"}
+                </li>
+              )}
+              {!once && (
+                <>
+                  <li>
+                    {a.noAI ? <Icon.tool /> : <Icon.spark />} {a.noAI ? "Works without AI" : "AI may help"}
+                  </li>
+                  <li>
+                    {a.chat ? <Icon.chat /> : <Icon.check />}{" "}
+                    {a.chat ? "Also a Chatflow to ask about the results" : "Results only"}
+                  </li>
+                </>
+              )}
+            </ul>
+          </div>
+        )}
+      </div>
+      <div className="fi-qw-foot">
+        <button className="btn secondary" disabled={step === 0} onClick={() => goTo(step - 1)}>
+          Back
+        </button>
+        <span className="fi-qw-count muted">
+          {step + 1} of {steps.length}
+        </span>
+        {key !== "review" ? (
+          <button className="btn secondary" disabled={a[key] === undefined} onClick={() => goTo(step + 1)}>
+            Next
+          </button>
+        ) : once ? (
+          <button
+            className="btn primary"
+            disabled={!req.trim()}
+            onClick={() => ((au.open = false), ask(req.trim(), true))}
+          >
+            <Icon.spark /> Do it now
+          </button>
+        ) : (
+          <button
+            className="btn primary"
+            disabled={!req.trim()}
+            onClick={() => startWizardWith(req.trim(), intentOf({ ...a, often: "many" }))}
+          >
+            <Icon.flow /> Design the flow
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Question({ k, value, onChoose }) {
+  const [, label, hint, options] = QUESTIONS[k];
   return (
     <fieldset className="fi-q">
       <legend>{label}</legend>
       {hint && <small className="muted">{hint}</small>}
       <div className="fi-opts" role="radiogroup">
-        {options.map(([v, l, d]) => (
+        {options.map(([v, l, d, I]) => (
           <label key={String(v)} className={"fi-opt" + (value === v ? " on" : "")}>
-            <input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} />
+            <input type="radio" name={"fi-" + k} checked={value === v} onChange={() => onChoose(v)} />
+            <span className="fi-opt-icon" aria-hidden="true">
+              <I />
+            </span>
             <b>{l}</b>
             <span className="muted">{d}</span>
           </label>
         ))}
       </div>
     </fieldset>
-  );
-}
-
-function Questions() {
-  const x = fi(),
-    a = x.ans;
-  const set = (k, v) => ((x.ans = { ...a, [k]: v }), update());
-  const once = a.often === "once";
-  const design = () => {
-    const req = x.text.trim();
-    startWizardWith(req, intentOf(a));
-  };
-  return (
-    <div className="fi-questions">
-      <Choice
-        name="fi-often"
-        label="How often will this run?"
-        value={a.often}
-        onChange={(v) => set("often", v)}
-        options={[
-          ["once", "Once, now", "The AI does it now, here"],
-          ["many", "Many times", "On demand or on a schedule: it becomes a flow"],
-        ]}
-      />
-      {a.often === "many" && (
-        <>
-          <Choice
-            name="fi-noai"
-            label="Should it work when AI is unavailable?"
-            hint="Without AI it runs on tools and rules only: offline, the same result every time, no AI cost."
-            value={a.noAI ?? false}
-            onChange={(v) => set("noAI", v)}
-            options={[
-              [true, "Yes", "Tools and rules only"],
-              [false, "No", "AI can help where it is useful"],
-            ]}
-          />
-          <Choice
-            name="fi-chat"
-            label="Will you want to chat about the results afterwards?"
-            value={a.chat ?? false}
-            onChange={(v) => set("chat", v)}
-            options={[
-              [true, "Yes", "Also make a Chatflow to ask about the results"],
-              [false, "No", "The results are enough"],
-            ]}
-          />
-        </>
-      )}
-      <div className="row-actions">
-        {once ? (
-          <button className="btn primary" onClick={() => ask(x.text.trim(), true)}>
-            <Icon.spark /> Do it now
-          </button>
-        ) : (
-          <button className="btn primary" disabled={!a.often} onClick={design}>
-            <Icon.workflow /> Design the flow
-          </button>
-        )}
-        <small className="muted">
-          {once
-            ? "It may use the project's tools; it asks before it changes anything."
-            : a.often
-              ? "The flow wizard works out the details with you, then builds drafts to try before anything is saved."
-              : "Pick one to go on."}
-        </small>
-      </div>
-    </div>
   );
 }
