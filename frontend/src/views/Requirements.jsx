@@ -10,8 +10,10 @@ import { Icon, EmptyState } from "../ui.jsx";
 import { FilterChips } from "../Pager.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { ago } from "../time.js";
+import { openPreview } from "../FileLinks.jsx";
 
-const rq = () => (S.req ||= { feature: "", report: null, error: "", filter: "" });
+const rq = () =>
+  (S.req ||= { feature: "", report: null, error: "", filter: "", mode: "requirements", gapFilter: "" });
 
 const PATTERNS = {
   ubiquitous: "Ubiquitous",
@@ -64,6 +66,132 @@ async function fixCase(ids) {
   } catch (e) {
     toast(errMsg(e), "error");
   }
+}
+
+const STATUS = {
+  specified: "Specified",
+  designed: "Designed",
+  planned: "Planned",
+  building: "Building",
+  built: "Built",
+};
+
+async function exportTrace(format) {
+  const r = rq();
+  try {
+    const p = await backend.ExportTrace(r.report.feature.name, format);
+    toast(`Saved the matrix to ${p}.`);
+    openPreview(p);
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+const Ids = ({ ids, empty = "—" }) =>
+  ids?.length ? (
+    <span className="tr-ids">
+      {ids.map((id) => (
+        <code key={id}>{id}</code>
+      ))}
+    </span>
+  ) : (
+    <span className="muted">{empty}</span>
+  );
+
+// Traceability: each requirement's design elements, tasks and tests, and
+// the gaps (trace.Trace)
+function Traceability({ rep }) {
+  const r = rq();
+  const m = rep.matrix || { rows: [], gaps: [] };
+  const gaps = m.gaps || [];
+  const byReq = {};
+  for (const g of gaps) if (g.id) (byReq[g.id] ||= []).push(g);
+  const rows = m.rows.filter(
+    (x) => !r.gapFilter || (r.gapFilter === "gaps" ? byReq[x.id] : x.status === r.gapFilter),
+  );
+  const opts = [
+    ["gaps", "With gaps", m.rows.filter((x) => byReq[x.id]).length],
+    ...Object.entries(STATUS).map(([k, l]) => [k, l, m.rows.filter((x) => x.status === k).length]),
+  ];
+  return (
+    <div className="tr">
+      <p className="muted tr-sum">
+        {m.requirements} requirement{m.requirements === 1 ? "" : "s"} · {m.designs} design element
+        {m.designs === 1 ? "" : "s"} · {m.tasks} task{m.tasks === 1 ? "" : "s"} ({m.tasksDone} done)
+        {!m.hasPlan ? " · no plan yet" : ""}
+        {m.hasPlan && !m.hasTasks ? " · no tasks yet" : ""}
+      </p>
+      {gaps.length > 0 && (
+        <details className="tr-gaps" open={gaps.length <= 6}>
+          <summary>
+            <Icon.warn /> {gaps.length} gap{gaps.length === 1 ? "" : "s"}: Analyze is given these to report
+          </summary>
+          <ul>
+            {gaps.map((g, i) => (
+              <li key={i} className={"req-f req-f-" + g.level}>
+                {g.level === "error" ? <Icon.warn /> : <Icon.info />}
+                <span>{g.message}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <FilterChips
+        label="Show"
+        value={r.gapFilter}
+        total={m.rows.length}
+        options={opts}
+        onChange={(v) => ((r.gapFilter = v), update())}
+      />
+      {m.rows.length ? (
+        <div className="tr-wrap">
+          <table className="tr-table">
+            <thead>
+              <tr>
+                <th>Requirement</th>
+                <th>Status</th>
+                <th>Design</th>
+                <th>Tasks</th>
+                <th>Tests</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((x) => (
+                <tr key={x.id} className={byReq[x.id] ? "has-gap" : ""}>
+                  <td>
+                    <code className="req-id">{x.id}</code>
+                    <div className="tr-text" title={x.text}>
+                      <EarsText text={x.text} />
+                    </div>
+                  </td>
+                  <td>
+                    <span className={"badge tr-st tr-st-" + x.status}>{STATUS[x.status] || x.status}</span>
+                  </td>
+                  <td>
+                    <Ids ids={x.design} empty={m.hasPlan ? "missing" : "—"} />
+                  </td>
+                  <td>
+                    <Ids ids={x.tasks} empty={m.hasTasks ? "missing" : "—"} />
+                    {x.tasks.length > 0 && (
+                      <small className="muted">
+                        {" "}
+                        {x.tasksDone}/{x.tasks.length} done
+                      </small>
+                    )}
+                  </td>
+                  <td>
+                    <Ids ids={x.tests} empty={m.hasTasks ? "missing" : "—"} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="muted">The spec has no FR-### requirements yet.</p>
+      )}
+    </div>
+  );
 }
 
 function Item({ it }) {
@@ -185,7 +313,25 @@ export function Requirements() {
               ))}
             </select>
           )}
-          {caseIds.length > 0 && (
+          {r.mode === "trace" && (
+            <>
+              <button
+                className="btn secondary"
+                onClick={() => exportTrace("md")}
+                title="Save it as traceability.md next to the spec"
+              >
+                Export Markdown
+              </button>
+              <button
+                className="btn secondary"
+                onClick={() => exportTrace("csv")}
+                title="Save it as traceability.csv next to the spec"
+              >
+                Export CSV
+              </button>
+            </>
+          )}
+          {r.mode !== "trace" && caseIds.length > 0 && (
             <button
               className="btn primary"
               onClick={() => fixCase(caseIds)}
@@ -211,34 +357,55 @@ export function Requirements() {
         </div>
       )}
 
+      <div className="seg req-mode" role="group" aria-label="View">
+        {[
+          ["requirements", "Requirements"],
+          ["trace", "Traceability" + (rep.matrix?.gaps?.length ? ` · ${rep.matrix.gaps.length} gaps` : "")],
+        ].map(([k, l]) => (
+          <button
+            key={k}
+            aria-pressed={(r.mode || "requirements") === k}
+            onClick={() => ((r.mode = k), update())}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+
       <div className="req-grid">
         <div className="req-main">
-          <FilterChips
-            label="Show"
-            value={r.filter}
-            total={live.length}
-            options={opts}
-            onChange={(v) => ((r.filter = v), update())}
-          />
-          {shown.length ? (
-            <ul className="req-list">
-              {shown.map((it) => (
-                <Item key={it.id} it={it} />
-              ))}
-            </ul>
+          {r.mode === "trace" ? (
+            <Traceability rep={rep} />
           ) : (
-            <p className="muted">
-              {reqs.length ? "None match." : "The spec has no FR-### requirements yet."}
-            </p>
-          )}
-          {crit.length > 0 && !r.filter && (
             <>
-              <h2 className="req-h2">Success criteria</h2>
-              <ul className="req-list">
-                {crit.map((it) => (
-                  <Item key={it.id} it={it} />
-                ))}
-              </ul>
+              <FilterChips
+                label="Show"
+                value={r.filter}
+                total={live.length}
+                options={opts}
+                onChange={(v) => ((r.filter = v), update())}
+              />
+              {shown.length ? (
+                <ul className="req-list">
+                  {shown.map((it) => (
+                    <Item key={it.id} it={it} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">
+                  {reqs.length ? "None match." : "The spec has no FR-### requirements yet."}
+                </p>
+              )}
+              {crit.length > 0 && !r.filter && (
+                <>
+                  <h2 className="req-h2">Success criteria</h2>
+                  <ul className="req-list">
+                    {crit.map((it) => (
+                      <Item key={it.id} it={it} />
+                    ))}
+                  </ul>
+                </>
+              )}
             </>
           )}
         </div>

@@ -130,7 +130,7 @@ func listDocs(project string, f Feature) []docFile {
 			}
 			return nil
 		}
-		if rel == FileName || !docExt[strings.ToLower(filepath.Ext(rel))] {
+		if rel == FileName || strings.HasPrefix(rel, "traceability.") || !docExt[strings.ToLower(filepath.Ext(rel))] {
 			return nil
 		}
 		add(rel, f.Dir+"/"+rel)
@@ -183,12 +183,20 @@ func docOrder(name string) string {
 // criterion (SC) now; design, tasks and tests come later (M2+).
 type Item struct {
 	ID      string `json:"id"`
-	Kind    string `json:"kind"` // requirement | criterion
+	Kind    string `json:"kind"` // requirement | criterion | design | task
 	Text    string `json:"text"`
 	Hash    string `json:"hash"`
 	Section string `json:"section,omitempty"` // where it is: "spec.md › Requirements › Functional Requirements"
 	Line    int    `json:"line,omitempty"`
 	Pattern string `json:"pattern,omitempty"` // its EARS pattern (requirements)
+	Doc     string `json:"doc,omitempty"`     // the document it is in, when not spec.md
+	// Links are the items it points to: a design element the requirements
+	// it satisfies; a task its [FR-…] and [DES-…] tags
+	Links []string `json:"links,omitempty"`
+	Title string   `json:"title,omitempty"` // a design element's name
+	Phase string   `json:"phase,omitempty"` // a task's phase heading in tasks.md
+	Done  bool     `json:"done,omitempty"`  // a task ticked [X]
+	Test  bool     `json:"test,omitempty"`  // a task that writes or runs tests
 	// when it came, last changed, went (it stays listed, marked)
 	Added   time.Time `json:"added"`
 	Changed time.Time `json:"changed,omitzero"`
@@ -293,8 +301,10 @@ func Merge(t *File, now []Item, at time.Time) bool {
 			o.Text, o.Hash, o.Changed, o.Removed = it.Text, it.Hash, at, time.Time{}
 			changed = true
 		}
-		if o.Section != it.Section || o.Line != it.Line || o.Pattern != it.Pattern || o.Kind != it.Kind {
-			o.Section, o.Line, o.Pattern, o.Kind = it.Section, it.Line, it.Pattern, it.Kind
+		if o.Section != it.Section || o.Line != it.Line || o.Pattern != it.Pattern || o.Kind != it.Kind || o.Doc != it.Doc ||
+			strings.Join(o.Links, " ") != strings.Join(it.Links, " ") || o.Title != it.Title || o.Phase != it.Phase || o.Done != it.Done || o.Test != it.Test {
+			o.Section, o.Line, o.Pattern, o.Kind, o.Doc = it.Section, it.Line, it.Pattern, it.Kind, it.Doc
+			o.Links, o.Title, o.Phase, o.Done, o.Test = it.Links, it.Title, it.Phase, it.Done, it.Test
 			changed = true
 		}
 	}
@@ -308,17 +318,26 @@ func Merge(t *File, now []Item, at time.Time) bool {
 	return changed
 }
 
-// idLess orders FR before SC, then by number.
+// idLess orders ids by kind (FR, SC, DES, tasks), then by number.
 func idLess(a, b string) bool {
-	pa, na, _ := strings.Cut(a, "-")
-	pb, nb, _ := strings.Cut(b, "-")
+	pa, na := idParts(a)
+	pb, nb := idParts(b)
 	if pa != pb {
-		return pa < pb
+		return kindRank(pa) < kindRank(pb)
 	}
 	if len(na) != len(nb) {
 		return len(na) < len(nb)
 	}
 	return na < nb
+}
+
+var idPartsRE = regexp.MustCompile(`^([A-Za-z]+)-?(\d+)$`)
+
+func idParts(id string) (string, string) {
+	if m := idPartsRE.FindStringSubmatch(id); m != nil {
+		return strings.ToUpper(m[1]), m[2]
+	}
+	return id, ""
 }
 
 // Save writes a feature's trace.json (items without their EARS check:
@@ -375,4 +394,19 @@ func FixCase(project string, f Feature, ids []string) ([]string, error) {
 		return nil, nil
 	}
 	return fixed, os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644)
+}
+
+// kindRank orders ids FR, SC, DES, then tasks.
+func kindRank(prefix string) string {
+	switch {
+	case prefix == "FR":
+		return "0"
+	case prefix == "SC":
+		return "1"
+	case prefix == "DES":
+		return "2"
+	case prefix == "T":
+		return "3"
+	}
+	return "4" + prefix
 }

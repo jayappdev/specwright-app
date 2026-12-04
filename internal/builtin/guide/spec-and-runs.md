@@ -40,6 +40,36 @@ findings to resolve. Each requirement is kept in the feature's
 `trace.json`, committed with it: when it was added, last changed, or
 removed. Removed requirements stay listed, marked.
 
+### Traceability
+
+**Plan** numbers its design elements in `plan.md`. Each one is a component,
+contract, data entity or decision:
+
+- a `### DES-001: Name` heading;
+- a `**Satisfies**: FR-001, FR-004` line.
+
+**Tasks** tags every task with the requirements it builds or tests
+(`[FR-001]`) and the design elements it builds (`[DES-001]`). Every
+requirement gets at least one test task. Both rules come from FlowWright's
+plan and tasks templates, which are Spec Kit project overrides like the
+EARS one.
+
+**Requirements › Traceability** shows, for each requirement:
+- its design elements, its tasks (how many are done) and its tests;
+- a status: specified, designed, planned, building or built.
+
+It also lists the **gaps**:
+- a requirement with no design, no task or no test;
+- a task in a user story that names no requirement;
+- a design element that satisfies none;
+- a link to a requirement that was removed or never existed.
+
+**Analyze** is given these gaps to report first. **Export Markdown** and
+**Export CSV** save the matrix as `traceability.md` or `.csv` next to the
+spec. `spec_index` with `item` shows an item's links both ways ("Points
+to", "Linked from"), and `trace.json` keeps design elements and tasks with
+their links too.
+
 ### Reading by section
 
 A feature's documents are indexed by section:

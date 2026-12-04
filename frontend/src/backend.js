@@ -108,6 +108,7 @@ const METHODS = [
   "Connectors",
   "SpecRequirements",
   "FixRequirementCase",
+  "ExportTrace",
   "SaveConnector",
   "DeleteConnector",
   "SetChatConnectors",

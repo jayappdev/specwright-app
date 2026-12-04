@@ -33,7 +33,7 @@ const IndexFile = "index.db"
 
 // indexVersion changes when the schema or the cutting changes: an index
 // of another version is rebuilt.
-const indexVersion = "1"
+const indexVersion = "2"
 
 // Index is a feature's open index.
 type Index struct {
@@ -80,7 +80,7 @@ func (x *Index) schema() error {
 		`CREATE INDEX IF NOT EXISTS sections_doc ON sections (doc, ord)`,
 		`CREATE TABLE IF NOT EXISTS mentions (item TEXT, section INTEGER)`,
 		`CREATE INDEX IF NOT EXISTS mentions_item ON mentions (item)`,
-		`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, kind TEXT, text TEXT, hash TEXT, place TEXT, line INTEGER, pattern TEXT, ears TEXT, system TEXT)`,
+		`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, kind TEXT, text TEXT, hash TEXT, place TEXT, line INTEGER, pattern TEXT, ears TEXT, system TEXT, doc TEXT, links TEXT, title TEXT, phase TEXT, done INTEGER, test INTEGER)`,
 		`CREATE VIRTUAL TABLE IF NOT EXISTS sections_fts USING fts5(sid UNINDEXED, heading, place, text, tokenize='porter unicode61')`,
 		`INSERT OR REPLACE INTO meta VALUES ('version', '` + indexVersion + `')`,
 	} {
@@ -167,12 +167,8 @@ func dropIn(tx *sql.Tx, name string) error {
 			return err
 		}
 	}
-	if name == "spec.md" {
-		if _, err := tx.Exec(`DELETE FROM items`); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := tx.Exec(`DELETE FROM items WHERE doc = ?`, name)
+	return err
 }
 
 // put replaces one document's sections (and, for spec.md, the items).
@@ -204,16 +200,26 @@ func (x *Index) put(d Doc, df docFile, ord string) error {
 			}
 		}
 	}
-	if d.Name == "spec.md" {
-		system := SystemName(d.Text)
-		for _, it := range Requirements(d) {
-			ej := []byte("null")
-			if it.EARS != nil {
-				ej, _ = json.Marshal(it.EARS)
-			}
-			if _, err := tx.Exec(`INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.ID, it.Kind, it.Text, it.Hash, it.Section, it.Line, it.Pattern, string(ej), system); err != nil {
-				return err
-			}
+	// its items: requirements (spec.md), design elements (any document),
+	// tasks (tasks.md)
+	system := ""
+	var items []Item
+	switch d.Name {
+	case "spec.md":
+		system = SystemName(d.Text)
+		items = Requirements(d)
+	case "tasks.md":
+		items = Tasks(d)
+	}
+	items = append(items, Designs(d)...)
+	for _, it := range items {
+		ej := []byte("null")
+		if it.EARS != nil {
+			ej, _ = json.Marshal(it.EARS)
+		}
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.ID, it.Kind, it.Text, it.Hash, it.Section, it.Line,
+			it.Pattern, string(ej), system, d.Name, strings.Join(it.Links, " "), it.Title, it.Phase, it.Done, it.Test); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()
@@ -260,7 +266,7 @@ func (x *Index) Total() int {
 // Items are the spec's requirements and success criteria, with their EARS
 // check, and the spec's system name.
 func (x *Index) Items() ([]Item, string, error) {
-	rows, err := x.db.Query(`SELECT id, kind, text, hash, place, line, pattern, ears, system FROM items`)
+	rows, err := x.db.Query(`SELECT id, kind, text, hash, place, line, pattern, ears, system, doc, links, title, phase, done, test FROM items`)
 	if err != nil {
 		return nil, "", err
 	}
@@ -269,10 +275,17 @@ func (x *Index) Items() ([]Item, string, error) {
 	system := ""
 	for rows.Next() {
 		var it Item
-		var ej string
-		if err := rows.Scan(&it.ID, &it.Kind, &it.Text, &it.Hash, &it.Section, &it.Line, &it.Pattern, &ej, &system); err != nil {
+		var ej, sys, links string
+		if err := rows.Scan(&it.ID, &it.Kind, &it.Text, &it.Hash, &it.Section, &it.Line, &it.Pattern, &ej, &sys, &it.Doc, &links, &it.Title, &it.Phase, &it.Done, &it.Test); err != nil {
 			return nil, "", err
 		}
+		if sys != "" {
+			system = sys
+		}
+		if it.Doc == "spec.md" {
+			it.Doc = ""
+		}
+		it.Links = strings.Fields(links)
 		if ej != "null" && ej != "" {
 			var e EARS
 			if json.Unmarshal([]byte(ej), &e) == nil {
@@ -457,12 +470,28 @@ func (x *Index) Item(id string) (string, int, error) {
 	if err != nil {
 		return "", 0, err
 	}
+	var from []string // items that point to it
+	for _, it := range items {
+		if contains(it.Links, id) {
+			from = append(from, itemLabel(it))
+		}
+	}
 	for _, it := range items {
 		if it.ID != id {
 			continue
 		}
 		found = true
-		fmt.Fprintf(&b, "%s (%s): %s\n", it.ID, it.Kind, it.Text)
+		title := ""
+		if it.Title != "" {
+			title = it.Title + ": "
+		}
+		fmt.Fprintf(&b, "%s (%s): %s%s\n", it.ID, it.Kind, title, it.Text)
+		if it.Kind == "task" {
+			fmt.Fprintf(&b, "Phase: %s · %s\n", it.Phase, map[bool]string{true: "done", false: "not done"}[it.Done])
+		}
+		if len(it.Links) > 0 {
+			fmt.Fprintf(&b, "Points to: %s\n", strings.Join(it.Links, ", "))
+		}
 		if it.EARS != nil {
 			fmt.Fprintf(&b, "EARS pattern: %s\n", firstNonEmpty(it.Pattern, "none recognised"))
 			for _, f := range it.EARS.Findings {
@@ -496,6 +525,9 @@ func (x *Index) Item(id string) (string, int, error) {
 	}
 	if !found {
 		return "", 0, fmt.Errorf("no item %s in this feature", id)
+	}
+	if len(from) > 0 {
+		b.WriteString("Linked from: " + strings.Join(from, "; ") + "\n")
 	}
 	if len(refs) > 0 {
 		b.WriteString("\nMentioned in:\n" + strings.Join(refs, "\n") + "\n")
@@ -568,3 +600,21 @@ func (x *Index) Search(q string, limit int) (string, int, error) {
 }
 
 var stopWords = map[string]bool{"the": true, "and": true, "for": true, "with": true, "that": true, "this": true, "what": true, "from": true, "are": true, "was": true, "how": true, "which": true, "when": true, "where": true, "who": true, "all": true, "any": true, "not": true, "but": true, "can": true, "has": true, "have": true, "its": true, "of": true, "in": true, "on": true, "to": true, "is": true, "be": true, "a": true, "an": true, "or": true, "it": true, "as": true, "at": true, "by": true, "do": true, "does": true}
+
+// itemLabel names an item in a list: "DES-003 PriceSource port", "T012 (done)".
+func itemLabel(it Item) string {
+	switch it.Kind {
+	case "design":
+		return it.ID + " " + it.Title
+	case "task":
+		l := it.ID
+		if it.Test {
+			l += " (test)"
+		}
+		if it.Done {
+			l += " (done)"
+		}
+		return l
+	}
+	return it.ID
+}

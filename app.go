@@ -604,6 +604,12 @@ func (a *App) SpecRequirements(feature string) (core.SpecReport, error) {
 	return a.hub.SpecRequirements(feature)
 }
 
+// ExportTrace writes the traceability matrix as Markdown or CSV next to
+// the spec and gives its path.
+func (a *App) ExportTrace(feature, format string) (string, error) {
+	return a.hub.ExportTrace(feature, format)
+}
+
 // FixRequirementCase puts the EARS keywords of requirements in capitals.
 func (a *App) FixRequirementCase(feature string, ids []string) (core.SpecReport, error) {
 	return a.hub.FixRequirementCase(feature, ids)

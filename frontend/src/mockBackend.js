@@ -6058,9 +6058,33 @@ export function createMockBackend(methods) {
     // Spec workflow › Requirements (core specindex.go): a sample feature,
     // its requirements with the EARS check worked out ahead of time
     async SpecRequirements(feature) {
-      const r = (db.specReq ||= mockSpecReport());
+      if (!db.specReq?.matrix) db.specReq = mockSpecReport(); // saved before the matrix
+      const r = db.specReq;
       if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
       return clone(r);
+    },
+    async ExportTrace(feature, format) {
+      const r = (db.specReq ||= mockSpecReport());
+      const p = r.feature.dir + "/traceability." + (format === "csv" ? "csv" : "md");
+      db.files[p] =
+        format === "csv"
+          ? "requirement,status,design,tasks,tests\n" +
+            r.matrix.rows
+              .map((x) =>
+                [x.id, x.status, x.design.join(" "), x.tasks.join(" "), x.tests.join(" ")].join(","),
+              )
+              .join("\n")
+          : "# Traceability: " +
+            r.feature.name +
+            "\n\n| Requirement | Status | Design | Tasks | Tests |\n|---|---|---|---|---|\n" +
+            r.matrix.rows
+              .map(
+                (x) =>
+                  `| **${x.id}** ${x.text} | ${x.status} | ${x.design.join(", ") || "—"} | ${x.tasks.join(", ") || "—"} | ${x.tests.join(", ") || "—"} |`,
+              )
+              .join("\n");
+      persist();
+      return p;
     },
     async FixRequirementCase(feature, ids) {
       const r = (db.specReq ||= mockSpecReport());
@@ -9711,6 +9735,95 @@ function mockSpecReport() {
       sections,
     })),
     total: 8577,
+    matrix: {
+      requirements: 6,
+      designs: 4,
+      tasks: 14,
+      tasksDone: 5,
+      untraced: 1,
+      hasPlan: true,
+      hasTasks: true,
+      rows: [
+        [
+          "FR-001",
+          "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+          "event",
+          ["DES-001", "DES-002"],
+          ["T010", "T012", "T013"],
+          3,
+          ["T010"],
+          "built",
+        ],
+        [
+          "FR-002",
+          "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+          "unwanted",
+          ["DES-002"],
+          ["T011", "T014"],
+          1,
+          ["T011"],
+          "building",
+        ],
+        [
+          "FR-003",
+          "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+          "state",
+          ["DES-003"],
+          ["T015"],
+          0,
+          [],
+          "planned",
+        ],
+        [
+          "FR-004",
+          "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation.",
+          "complex",
+          ["DES-004"],
+          ["T016", "T017"],
+          1,
+          ["T016"],
+          "building",
+        ],
+        [
+          "FR-005",
+          "THE VALUATION SERVICE SHALL respond fast and round values appropriately.",
+          "ubiquitous",
+          [],
+          [],
+          0,
+          [],
+          "specified",
+        ],
+        ["FR-006", "The service MUST log every request.", "", ["DES-001"], ["T018"], 0, ["T018"], "planned"],
+      ].map(([id, text, pattern, design, tasks, tasksDone, tests, status]) => ({
+        id,
+        text,
+        pattern,
+        design,
+        tasks,
+        tasksDone,
+        tests,
+        status,
+      })),
+      gaps: [
+        { code: "no-test", id: "FR-003", level: "error", message: "FR-003 has no test task." },
+        {
+          code: "no-design",
+          id: "FR-005",
+          level: "error",
+          message: "FR-005 has no design element that satisfies it.",
+        },
+        { code: "no-tasks", id: "FR-005", level: "error", message: "FR-005 has no task that builds it." },
+        { code: "no-test", id: "FR-005", level: "error", message: "FR-005 has no test task." },
+        {
+          code: "task-untraced",
+          id: "T019",
+          level: "warning",
+          message:
+            "T019 names no requirement: tag it [FR-…] (only setup, foundational and polish tasks may name none).",
+        },
+      ],
+    },
     reads: [{ run: "r-plan", step: "plan", calls: 5, read: 1840, total: 8577, at }],
   };
 }

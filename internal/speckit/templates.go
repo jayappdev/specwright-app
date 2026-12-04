@@ -1,0 +1,204 @@
+package speckit
+
+// The EARS spec template (docs/design/2026-12-03-spec-traceability.md
+// §3.2): Spec Kit's own spec-template.md with its Functional Requirements
+// written in EARS, keywords in capitals. It is a project override
+// (.specify/templates/overrides/spec-template.md), which Spec Kit's
+// resolve-template.sh puts above presets and the core template, so
+// /speckit-specify uses it without any change to Spec Kit. It is built
+// from the installed core template, so it follows Spec Kit's version.
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// EARSOverride is the override's path in a project.
+const EARSOverride = ".specify/templates/overrides/spec-template.md"
+
+const earsMarker = "<!-- flowwright:ears v1 -->"
+
+const earsBlock = `### Functional Requirements
+
+Write every functional requirement in EARS form: precondition → trigger → system response, the keywords in CAPITALS, one SHALL per requirement, keeping the FR-### ids.
+
+- Ubiquitous: THE SYSTEM SHALL <response>
+- Event-driven: WHEN <trigger>, THE SYSTEM SHALL <response>
+- State-driven: WHILE <state>, THE SYSTEM SHALL <response>
+- Optional feature: WHERE <feature is included>, THE SYSTEM SHALL <response>
+- Unwanted behaviour: IF <condition>, THEN THE SYSTEM SHALL <response>
+- Complex: clauses in this order (WHERE, WHILE, then WHEN or IF … THEN), or a timing clause (WITHIN <number> <unit> of <event>), then THE SYSTEM SHALL <response>
+
+Use THE SYSTEM, or the system name below, in every requirement. Say how much, how fast and which: no "fast", "appropriate", "user-friendly", "etc." or "and/or". Write errors and edge cases as IF … THEN requirements rather than SHALL NOT. Mark anything unknown as [NEEDS CLARIFICATION: question].
+
+- **System name**: [THE SYSTEM, or the system's name in capitals, e.g. VALUATION SERVICE]
+
+- **FR-001**: WHEN [trigger, e.g. "a visitor submits the sign-up form"], THE SYSTEM SHALL [response, e.g. "create the account and send a confirmation email"]
+- **FR-002**: IF [unwanted condition, e.g. "the email address is already registered"], THEN THE SYSTEM SHALL [response, e.g. "reject the sign-up with error EMAIL_TAKEN"]
+- **FR-003**: WHILE [state, e.g. "the account is locked"], THE SYSTEM SHALL [response, e.g. "refuse sign-in and show when it unlocks"]
+- **FR-004**: THE SYSTEM SHALL [always-on behaviour, e.g. "store passwords hashed with bcrypt, cost factor 12"]
+- **FR-005**: WHERE [optional feature, e.g. "single sign-on is enabled"], THE SYSTEM SHALL [response, e.g. "accept tokens from the configured identity provider"]
+- **FR-006**: WITHIN [time, e.g. "2 seconds"] of [event, e.g. "a password reset request"], THE SYSTEM SHALL [response, e.g. "send the reset email"]
+
+*Example of marking unclear requirements:*
+
+- **FR-007**: THE SYSTEM SHALL authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
+- **FR-008**: THE SYSTEM SHALL retain user data for [NEEDS CLARIFICATION: retention period not specified]
+
+`
+
+// EARSTemplate builds the EARS spec template from Spec Kit's core one: its
+// Functional Requirements block replaced, everything else kept.
+func EARSTemplate(core string) (string, error) {
+	start := strings.Index(core, "### Functional Requirements")
+	if start < 0 {
+		return "", errors.New("Spec Kit's spec template has no Functional Requirements section")
+	}
+	end := strings.Index(core[start+4:], "\n### ")
+	if end < 0 {
+		return "", errors.New("Spec Kit's spec template ends after Functional Requirements")
+	}
+	end += start + 5
+	return strings.TrimRight(core[:start]+earsBlock+core[end:], "\n") + "\n\n" + earsMarker + "\n", nil
+}
+
+// EARSInstalled reports whether a project's spec template is FlowWright's
+// EARS one.
+func EARSInstalled(root string) bool {
+	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(EARSOverride)))
+	return err == nil && strings.Contains(string(b), earsMarker)
+}
+
+// EnsureEARS installs (or refreshes) the EARS spec template alone. It
+// reports whether it wrote the file.
+func EnsureEARS(root string) (bool, error) {
+	return ensureOverride(root, "spec-template.md", EARSOverride, earsMarker, EARSTemplate)
+}
+
+// ---- the plan and tasks templates (M2: traceability) ----
+
+// PlanOverride and TasksOverride are the other two templates' paths.
+const (
+	PlanOverride  = ".specify/templates/overrides/plan-template.md"
+	TasksOverride = ".specify/templates/overrides/tasks-template.md"
+)
+
+const traceMarker = "<!-- flowwright:trace v1 -->"
+
+const designBlock = `## Design Elements
+
+Number every design element that satisfies a requirement: a component, a
+contract, a data entity or a decision. One heading each, so a requirement
+can be traced to its design and on to its tasks:
+
+### DES-001: [Name, e.g. "PriceSource port"]
+
+- **Kind**: [component | contract | entity | decision]
+- **Satisfies**: [the requirements it serves, e.g. FR-001, FR-004]
+- **Where**: [the module, file or contract, e.g. src/valuation/PriceSource.java, contracts/api.yaml]
+- **Rationale**: [why this design, and what was rejected]
+
+### DES-002: [Name]
+
+- **Kind**: [component | contract | entity | decision]
+- **Satisfies**: [FR-002]
+- **Where**: [path]
+- **Rationale**: [why]
+
+Every functional requirement is satisfied by at least one design element.
+Keep the ids stable when the plan changes; add new ones at the end.
+
+`
+
+const tasksFormat = `## Format: ` + "`[ID] [P?] [Story] [FR-###…] [DES-###…] Description`" + `
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
+- **[FR-###]**: The requirements this task builds or tests (one tag each, e.g. [FR-001] [FR-004]). Every task in a user story names at least one; shared setup, foundational and polish tasks may name none.
+- **[DES-###]**: The design elements from plan.md it builds, where there are any
+- Include exact file paths in descriptions
+- **Tests**: every functional requirement has at least one test task, tagged with its [FR-###]
+
+`
+
+// planTemplate adds the Design Elements section to Spec Kit's plan
+// template, before Complexity Tracking (or at the end).
+func planTemplate(core string) (string, error) {
+	if !strings.Contains(core, "## Technical Context") {
+		return "", errors.New("Spec Kit's plan template has no Technical Context section")
+	}
+	at := strings.Index(core, "## Complexity Tracking")
+	if at < 0 {
+		at = len(core)
+	}
+	return strings.TrimRight(core[:at]+designBlock+core[at:], "\n") + "\n\n" + traceMarker + "\n", nil
+}
+
+var storyTagRE = regexp.MustCompile(`\[US(\d+)\]`)
+
+// tasksTemplate rewrites the Format section of Spec Kit's tasks template
+// and tags its example tasks with requirements.
+func tasksTemplate(core string) (string, error) {
+	start := strings.Index(core, "## Format:")
+	if start < 0 {
+		return "", errors.New("Spec Kit's tasks template has no Format section")
+	}
+	end := strings.Index(core[start+4:], "\n## ")
+	if end < 0 {
+		return "", errors.New("Spec Kit's tasks template ends after Format")
+	}
+	end += start + 5
+	t := core[:start] + tasksFormat + core[end:]
+	t = strings.ReplaceAll(t, "Tests are OPTIONAL - only include them if explicitly requested in the feature specification.", "Every functional requirement has at least one test task, tagged with its [FR-###].")
+	t = storyTagRE.ReplaceAllString(t, "[US$1] [FR-00$1]")
+	return strings.TrimRight(t, "\n") + "\n\n" + traceMarker + "\n", nil
+}
+
+// EnsureTemplates installs (or refreshes) FlowWright's three templates in a
+// Spec Kit project: the EARS spec, the plan with design elements, the
+// tasks tagged with requirements. A template the project overrode itself
+// is left alone. It gives the paths it wrote.
+func EnsureTemplates(root string) ([]string, error) {
+	var wrote []string
+	for _, t := range []struct {
+		core, override, marker string
+		build                  func(string) (string, error)
+	}{
+		{"spec-template.md", EARSOverride, earsMarker, EARSTemplate},
+		{"plan-template.md", PlanOverride, traceMarker, planTemplate},
+		{"tasks-template.md", TasksOverride, traceMarker, tasksTemplate},
+	} {
+		ok, err := ensureOverride(root, t.core, t.override, t.marker, t.build)
+		if err != nil {
+			return wrote, err
+		}
+		if ok {
+			wrote = append(wrote, t.override)
+		}
+	}
+	return wrote, nil
+}
+
+func ensureOverride(root, coreName, override, marker string, build func(string) (string, error)) (bool, error) {
+	core, err := os.ReadFile(filepath.Join(root, ".specify", "templates", coreName))
+	if err != nil {
+		return false, nil // not a Spec Kit project (yet)
+	}
+	want, err := build(string(core))
+	if err != nil {
+		return false, err
+	}
+	p := filepath.Join(root, filepath.FromSlash(override))
+	if have, err := os.ReadFile(p); err == nil {
+		if !strings.Contains(string(have), marker) || string(have) == want {
+			return false, nil
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return false, err
+	}
+	return true, os.WriteFile(p, []byte(want), 0o644)
+}

@@ -858,7 +858,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	h.mu.RUnlock()
 	_, _ = h.writeAgentContext() // the agent's instruction file follows Choose input
 	if specRun {
-		_, _ = speckit.EnsureEARS(dir) // Specify writes EARS requirements (specindex.go)
+		_, _ = speckit.EnsureTemplates(dir) // EARS spec, plan design elements, tagged tasks (speckit/templates.go)
 	}
 	prompt, err := h.Compose(stepID, "")
 	if err != nil {

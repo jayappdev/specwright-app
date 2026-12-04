@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ type SpecReport struct {
 	Total    int             `json:"total"`           // tokens of all the documents
 	Reads    []SpecRead      `json:"reads,omitempty"` // the last step runs' reading
 	Template bool            `json:"template"`        // the EARS spec template is installed
+	Matrix   trace.Matrix    `json:"matrix"`          // traceability: each requirement's design, tasks and tests, and the gaps
 }
 
 // SpecDoc is one indexed document.
@@ -204,6 +206,11 @@ func (h *Hub) SpecRequirements(feature string) (SpecReport, error) {
 	for _, it := range now {
 		checks[it.ID] = it.EARS
 	}
+	hasDoc := map[string]bool{}
+	for _, d := range ds {
+		hasDoc[d.Name] = true
+	}
+	r.Matrix = trace.Trace(t.Items, hasDoc["plan.md"], hasDoc["tasks.md"])
 	for _, it := range t.Items {
 		if it.Removed.IsZero() {
 			it.EARS = checks[it.ID]
@@ -227,6 +234,58 @@ func (h *Hub) FixRequirementCase(feature string, ids []string) (SpecReport, erro
 		return SpecReport{}, err
 	}
 	return h.SpecRequirements(f.Name)
+}
+
+// ExportTrace writes a feature's traceability matrix next to its spec, as
+// Markdown ("md") or CSV ("csv"), and gives the file's path (relative to
+// the workspace).
+func (h *Hub) ExportTrace(feature, format string) (string, error) {
+	r, err := h.SpecRequirements(feature)
+	if err != nil {
+		return "", err
+	}
+	text, ext := r.Matrix.Markdown(r.Feature.Name), "md"
+	if format == "csv" {
+		text, ext = r.Matrix.CSV(), "csv"
+	}
+	rel := r.Feature.Dir + "/traceability." + ext
+	if p := h.specRel(); p != "" {
+		rel = p + "/" + rel
+	}
+	if err := os.WriteFile(filepath.Join(h.Root(), filepath.FromSlash(rel)), []byte(text), 0o644); err != nil {
+		return "", err
+	}
+	return rel, nil
+}
+
+// coverageGaps is the traceability check's gaps for the Analyze step's
+// prompt ("" when none, or no feature yet).
+func coverageGaps(dir string) string {
+	f, err := trace.Pick(dir, "")
+	if err != nil {
+		return ""
+	}
+	var items []trace.Item
+	has := map[string]bool{}
+	for _, d := range trace.Docs(dir, f) {
+		has[d.Name] = true
+		switch d.Name {
+		case "spec.md":
+			items = append(items, trace.Requirements(d)...)
+		case "tasks.md":
+			items = append(items, trace.Tasks(d)...)
+		}
+		items = append(items, trace.Designs(d)...)
+	}
+	m := trace.Trace(items, has["plan.md"], has["tasks.md"])
+	var lines []string
+	for _, g := range m.Gaps {
+		lines = append(lines, "- "+g.Level+": "+g.Message)
+	}
+	if len(lines) > 60 {
+		lines = append(lines[:60], fmt.Sprintf("- … and %d more", len(lines)-60))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // earsFindings is the EARS check's findings for the Clarify step's prompt:

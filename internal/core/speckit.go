@@ -388,6 +388,13 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 	if s.ID != "constitution" {
 		g = append(g, specIndexGuide(s.ID))
 	}
+	if s.ID == "analyze" {
+		if gs := coverageGaps(root); gs != "" {
+			g = append(g, "FlowWright's traceability check (no AI) found these gaps between requirements, design elements (DES-###) and tasks. Report them first, in your own findings, with how to close each:\n"+gs)
+		} else {
+			g = append(g, "FlowWright's traceability check (no AI) found no gaps: every requirement has a design element, tasks and a test task.")
+		}
+	}
 	if s.ID == "clarify" {
 		if fs := earsFindings(root); fs != "" {
 			g = append(g, "The EARS check (FlowWright's, no AI) found these problems in the requirements. Resolve them first: rewrite each requirement in EARS with the keywords in capitals, or ask the person where the answer is not in the spec:\n"+fs)

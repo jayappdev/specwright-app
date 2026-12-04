@@ -109,3 +109,84 @@ func TestSpecIndex(t *testing.T) {
 		t.Fatalf("%+v", r.Reads)
 	}
 }
+
+func TestSpecTrace(t *testing.T) {
+	h, ws := newHub(t)
+	write := func(rel, s string) {
+		abs := filepath.Join(ws, filepath.FromSlash(rel))
+		_ = os.MkdirAll(filepath.Dir(abs), 0o755)
+		if err := os.WriteFile(abs, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".specify/feature.json", `{"feature_directory": "specs/001-alerts"}`)
+	write("specs/001-alerts/spec.md", "# Alerts\n\n- **FR-001**: WHEN a price moves, THE SYSTEM SHALL alert the owner.\n- **FR-002**: THE SYSTEM SHALL keep alerts for 30 days.\n")
+	write("specs/001-alerts/plan.md", "# Plan\n\n## Design Elements\n\n### DES-001: Watcher\n\n- **Satisfies**: FR-001\n")
+	write("specs/001-alerts/tasks.md", "# Tasks\n\n## Phase 3: User Story 1\n\n- [x] T010 [US1] [FR-001] Watcher test in tests/watcher_test.go\n- [ ] T011 [US1] [DES-001] Implement the watcher\n")
+
+	r, err := h.SpecRequirements("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := r.Matrix
+	if m.Requirements != 2 || m.Designs != 1 || m.Tasks != 2 || m.Rows[0].Status != "building" || strings.Join(m.Rows[0].Tasks, ",") != "T010,T011" || m.Rows[1].Status != "specified" {
+		t.Fatalf("%+v", m)
+	}
+	var codes []string
+	for _, g := range m.Gaps {
+		codes = append(codes, g.Code+":"+g.ID)
+	}
+	if strings.Join(codes, " ") != "no-design:FR-002 no-tasks:FR-002 no-test:FR-002" {
+		t.Fatal(codes)
+	}
+	// the trace keeps every kind of item
+	b, _ := os.ReadFile(filepath.Join(ws, "specs/001-alerts/trace.json"))
+	for _, want := range []string{`"id": "DES-001"`, `"id": "T011"`, `"kind": "task"`, `"links": [`} {
+		if !strings.Contains(string(b), want) {
+			t.Fatal(want, string(b))
+		}
+	}
+	// spec_index item: links both ways
+	out, err := h.tools.Call(context.Background(), "spec_index", map[string]any{"item": "DES-001"})
+	if err != nil || !strings.Contains(out, "Points to: FR-001") || !strings.Contains(out, "Linked from: T011") {
+		t.Fatal(out, err)
+	}
+	// export, not indexed as a document of its own
+	p, err := h.ExportTrace("", "csv")
+	if err != nil || p != "specs/001-alerts/traceability.csv" {
+		t.Fatal(p, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(ws, p)); !strings.Contains(string(b), "FR-001,") {
+		t.Fatal(string(b))
+	}
+	if p, _ := h.ExportTrace("", "md"); p != "specs/001-alerts/traceability.md" {
+		t.Fatal(p)
+	}
+	if r, _ = h.SpecRequirements(""); len(r.Docs) != 3 {
+		t.Fatalf("exports are not documents: %+v", r.Docs)
+	}
+	// Analyze is given the gaps
+	s := workflow.Step{ID: "analyze", Cmd: "/speckit.analyze"}
+	if specKitStep(ws, "claude", "", &s); !strings.Contains(s.Guide, "FR-002 has no task that builds it.") {
+		t.Fatal(s.Guide)
+	}
+	// the templates: plan with design elements, tasks with requirement tags
+	write(".specify/templates/spec-template.md", "# Spec\n\n### Functional Requirements\n\n- x\n\n### Key Entities\n")
+	write(".specify/templates/plan-template.md", "# Plan\n\n## Technical Context\n\n## Complexity Tracking\n\n| a |\n")
+	write(".specify/templates/tasks-template.md", "# Tasks\n\n**Tests**: The examples below include test tasks. Tests are OPTIONAL - only include them if explicitly requested in the feature specification.\n\n## Format: `[ID] [P?] [Story] Description`\n\n- old\n\n## Phase 3\n\n- [ ] T010 [P] [US1] Contract test\n")
+	wrote, err := speckit.EnsureTemplates(ws)
+	if err != nil || len(wrote) != 3 {
+		t.Fatal(wrote, err)
+	}
+	pb, _ := os.ReadFile(filepath.Join(ws, filepath.FromSlash(speckit.PlanOverride)))
+	tb, _ := os.ReadFile(filepath.Join(ws, filepath.FromSlash(speckit.TasksOverride)))
+	if !strings.Contains(string(pb), "### DES-001:") || strings.Index(string(pb), "## Design Elements") > strings.Index(string(pb), "## Complexity Tracking") {
+		t.Fatal(string(pb))
+	}
+	if !strings.Contains(string(tb), "[US1] [FR-001] Contract test") || !strings.Contains(string(tb), "every functional requirement has at least one test task") || strings.Contains(string(tb), "OPTIONAL") || strings.Contains(string(tb), "- old") {
+		t.Fatal(string(tb))
+	}
+	if wrote, _ := speckit.EnsureTemplates(ws); len(wrote) != 0 {
+		t.Fatal("up to date", wrote)
+	}
+}
