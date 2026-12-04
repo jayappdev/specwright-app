@@ -25,6 +25,7 @@ const WHAT = {
   tasks: "Each requirement is done when it has a task and a test task.",
   implement:
     "Each task is done when a run reports it verified (its build and tests passed) and you accept it.",
+  verify: "Each requirement is done when a run reports its tests ran and passed.",
 };
 const RUNS = [
   ["together", "Together", "One run for every open item"],
@@ -193,7 +194,7 @@ export function StepQueue({ step }) {
                 {x.at && x.state !== "queued" ? ago(x.at) : ""}
               </span>
               <span className="sq-acts">
-                {tasks && x.state === "review" && (
+                {v.reports && x.state === "review" && (
                   <button
                     className="btn secondary btn-sm"
                     disabled={busy}

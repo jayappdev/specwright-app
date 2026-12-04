@@ -7,7 +7,10 @@ package trace
 // accepts them. The app (core queue.go) runs the phases; this file has the
 // states and the rules.
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Item states in a phase.
 const (
@@ -29,7 +32,8 @@ type Phase struct {
 	// with Evidence ("mvn test: 14 passed")
 	Verified bool      `json:"verified,omitempty"`
 	Evidence string    `json:"evidence,omitempty"`
-	By       string    `json:"by,omitempty"` // who accepted or waived it: "you", "the done check"
+	Files    []string  `json:"files,omitempty"` // what the run changed for it
+	By       string    `json:"by,omitempty"`    // who accepted or waived it: "you", "the done check"
 	At       time.Time `json:"at"`
 }
 
@@ -62,6 +66,25 @@ func (t *File) SetPhase(id, phase string, p Phase) bool {
 	return false
 }
 
+// AddCode records files a task changed (its code links), once each.
+func (t *File) AddCode(id string, files []string) bool {
+	for i := range t.Items {
+		if t.Items[i].ID != id {
+			continue
+		}
+		changed := false
+		for _, f := range files {
+			f = strings.TrimPrefix(strings.TrimSpace(f), "./")
+			if f != "" && !contains(t.Items[i].Code, f) {
+				t.Items[i].Code = append(t.Items[i].Code, f)
+				changed = true
+			}
+		}
+		return changed
+	}
+	return false
+}
+
 // reopen puts an item whose text changed back in the queue of every phase
 // it was done or under review in.
 func reopen(it *Item, at time.Time) {
@@ -73,7 +96,7 @@ func reopen(it *Item, at time.Time) {
 }
 
 // Tracked are the phases whose items are tracked.
-var Tracked = []string{"clarify", "plan", "tasks", "implement"}
+var Tracked = []string{"clarify", "plan", "tasks", "implement", "verify"}
 
 // QueueItems are a phase's items, in order: Implement's tasks (tasks.md
 // order); the requirements for Clarify, Plan and Tasks. Removed items are
@@ -84,7 +107,7 @@ func QueueItems(t File, phase string) []Item {
 		if !it.Removed.IsZero() {
 			continue
 		}
-		if phase == "implement" && it.Kind == "task" || phase != "implement" && it.Kind == "requirement" {
+		if phase == "implement" && it.Kind == "task" || phase != "implement" && it.Kind == "requirement" { // verify: the requirements
 			out = append(out, it)
 		}
 	}

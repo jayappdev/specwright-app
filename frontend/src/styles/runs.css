@@ -7120,3 +7120,25 @@ button.ctx-chip {
     grid-column: 3;
   }
 }
+.tr-code {
+  max-width: 220px;
+}
+.tr-code code {
+  display: inline-block;
+  margin: 0 4px 2px 0;
+  font-size: 11px;
+  white-space: nowrap;
+  word-break: normal;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.req-prep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.req-prep span {
+  flex: 1;
+}

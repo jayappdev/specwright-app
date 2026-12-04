@@ -9,6 +9,7 @@ package speckit
 // from the installed core template, so it follows Spec Kit's version.
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -201,4 +202,43 @@ func ensureOverride(root, coreName, override, marker string, build func(string) 
 		return false, err
 	}
 	return true, os.WriteFile(p, []byte(want), 0o644)
+}
+
+// ---- compatibility (design §8: Spec Kit upgrades) ----
+
+// TestedMajor is the Spec Kit major version FlowWright's templates are
+// tested with.
+const TestedMajor = "1"
+
+// Compat says what, if anything, keeps FlowWright's templates from working
+// in a project's Spec Kit: its override stack (resolve-template, which
+// reads .specify/templates/overrides/) missing, or a major version the
+// templates were not tested with. "" when all is well (or no Spec Kit).
+func Compat(root string) string {
+	if _, err := os.Stat(filepath.Join(root, ".specify")); err != nil {
+		return ""
+	}
+	var problems []string
+	found := false
+	for _, dir := range []string{"bash", "powershell"} {
+		ents, _ := os.ReadDir(filepath.Join(root, ".specify", "scripts", dir))
+		for _, e := range ents {
+			b, err := os.ReadFile(filepath.Join(root, ".specify", "scripts", dir, e.Name()))
+			if err == nil && strings.Contains(string(b), "templates/overrides") {
+				found = true
+			}
+		}
+	}
+	if !found {
+		problems = append(problems, "this Spec Kit has no template override stack (.specify/templates/overrides), so the EARS, design-element and tagged-task templates are not used: Specify, Plan and Tasks write Spec Kit's own formats")
+	}
+	if b, err := os.ReadFile(filepath.Join(root, ".specify", "init-options.json")); err == nil {
+		var o struct {
+			Version string `json:"speckit_version"`
+		}
+		if json.Unmarshal(b, &o) == nil && o.Version != "" && !strings.HasPrefix(strings.TrimPrefix(o.Version, "v"), TestedMajor+".") {
+			problems = append(problems, "Spec Kit "+o.Version+" is newer than the "+TestedMajor+".x FlowWright's templates were tested with: check that Specify, Plan and Tasks still follow them")
+		}
+	}
+	return strings.Join(problems, "; ")
 }

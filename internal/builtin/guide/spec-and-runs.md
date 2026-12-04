@@ -105,6 +105,35 @@ only the open ones, each run given its items and what they link to, as:
 A requirement or task whose text changes is opened again. Item states are
 kept in the feature's `trace.json`.
 
+### Verify, code and tests
+
+**Verify** comes after Implement, a step of FlowWright's own. It runs
+each requirement's tests and reports the requirement with `spec_report`
+(verified, with the evidence). A requirement reported verified is done by
+itself; the step is approved when every requirement is done or waived.
+
+When an Implement run reports a task, it names the files it changed for
+it. These are the task's **code links**. **Requirements › Traceability**
+shows, for each requirement:
+- its code, and how many of its test tasks are verified;
+- **Verified** as its status, once its tasks are done and its tests pass
+  (or Verify passed it).
+
+The exports include the code too.
+
+### Features from before traceability
+
+A feature planned before these templates has a plan without numbered
+design elements, or tasks that name no requirement. Requirements offers
+**Prepare for tracking**: one AI run (in Ask AI) that:
+- numbers the design elements the plan already describes;
+- tags the tasks;
+- changes nothing else.
+
+FlowWright also checks that the project's Spec Kit still has the template
+override stack its templates need, and says when its version is newer
+than the one they were tested with (1.x).
+
 ### Reading by section
 
 A feature's documents are indexed by section:

@@ -109,6 +109,7 @@ const METHODS = [
   "SpecRequirements",
   "FixRequirementCase",
   "ExportTrace",
+  "PrepareTracking",
   "StepQueue",
   "SetStepQueue",
   "RunQueue",

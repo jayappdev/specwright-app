@@ -190,3 +190,50 @@ func TestSpecTrace(t *testing.T) {
 		t.Fatal("up to date", wrote)
 	}
 }
+
+func TestPrepareTrackingAndCompat(t *testing.T) {
+	h, ws := newHub(t)
+	write := func(rel, s string) {
+		abs := filepath.Join(ws, filepath.FromSlash(rel))
+		_ = os.MkdirAll(filepath.Dir(abs), 0o755)
+		if err := os.WriteFile(abs, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a feature planned before traceability: a plan without design elements, untagged tasks
+	write(".specify/feature.json", `{"feature_directory": "specs/001-old"}`)
+	write(".specify/init-options.json", `{"speckit_version": "2.0.1"}`)
+	write("specs/001-old/spec.md", "# Old\n\n- **FR-001**: THE SYSTEM SHALL value holdings.\n")
+	write("specs/001-old/plan.md", "# Plan\n\n## Technical Context\n\nJava.\n")
+	write("specs/001-old/tasks.md", "# Tasks\n\n## Phase 3: User Story 1\n\n- [ ] T010 [US1] Value holdings\n")
+	r, err := h.SpecRequirements("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.NeedsPrep {
+		t.Fatalf("%+v", r.Matrix.Gaps)
+	}
+	if !strings.Contains(r.Compat, "no template override stack") || !strings.Contains(r.Compat, "Spec Kit 2.0.1 is newer") {
+		t.Fatal(r.Compat)
+	}
+	write(".specify/scripts/bash/common.sh", "local override=\"$base/templates/overrides/${template_name}.md\"\n")
+	write(".specify/init-options.json", `{"speckit_version": "1.4.0"}`)
+	if r, _ = h.SpecRequirements(""); r.Compat != "" {
+		t.Fatal(r.Compat)
+	}
+
+	ch, unsub := h.Bus.Subscribe(4096, nil)
+	defer unsub()
+	id, err := h.PrepareTracking("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := waitFor(t, ch, id, "prompt.compose")
+	p := e.Data["prompt"].(string)
+	for _, want := range []string{"Prepare the Spec Kit feature `specs/001-old`", "## Design Elements", "**Satisfies**", "[FR-002] [DES-003]", "Keep every task's id, order, tick", "spec_index"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	waitFor(t, ch, id, "run.end")
+}

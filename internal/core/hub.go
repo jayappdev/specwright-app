@@ -814,6 +814,9 @@ func (h *Hub) Compose(stepID, feedback string) (string, error) {
 		dir = filepath.Join(root, filepath.FromSlash(project))
 	}
 	specKitStep(dir, speckit.Status(dir).Integration, project, &w.Steps[i])
+	if w.Steps[i].Cmd == workflow.VerifyCmd {
+		w.Steps[i].Guide = verifyGuide(dir, project)
+	}
 	libs, prof := rebased(project, h.libsFor(root, h.profile), h.profile)
 	return workflow.Compose(&w, i, prof, libs, h.toolRefs(), feedback), nil
 }
@@ -851,7 +854,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 		h.mu.RUnlock()
 		return "", fmt.Errorf("cannot run %s: %s", h.wf.Steps[i].Title, why)
 	}
-	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit")
+	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit") || h.wf.Steps[i].Cmd == workflow.VerifyCmd
 	h.mu.RUnlock()
 	dir := h.specDir()
 	if specRun && !speckit.Status(dir).Initialized {

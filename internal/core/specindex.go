@@ -29,10 +29,14 @@ type SpecReport struct {
 	System   string          `json:"system,omitempty"` // the spec's system name ("" = THE SYSTEM)
 	Items    []trace.Item    `json:"items"`            // from trace.json, each present one with its EARS check
 	Docs     []SpecDoc       `json:"docs"`
-	Total    int             `json:"total"`           // tokens of all the documents
-	Reads    []SpecRead      `json:"reads,omitempty"` // the last step runs' reading
-	Template bool            `json:"template"`        // the EARS spec template is installed
-	Matrix   trace.Matrix    `json:"matrix"`          // traceability: each requirement's design, tasks and tests, and the gaps
+	Total    int             `json:"total"`            // tokens of all the documents
+	Reads    []SpecRead      `json:"reads,omitempty"`  // the last step runs' reading
+	Template bool            `json:"template"`         // the EARS spec template is installed
+	Matrix   trace.Matrix    `json:"matrix"`           // traceability: each requirement's design, tasks and tests, and the gaps
+	Compat   string          `json:"compat,omitempty"` // why FlowWright's templates may not work in this Spec Kit
+	// NeedsPrep: the feature was planned before traceability (a plan with no
+	// design elements, or tasks naming no requirement): Prepare for tracking
+	NeedsPrep bool `json:"needsPrep,omitempty"`
 }
 
 // SpecDoc is one indexed document.
@@ -211,6 +215,12 @@ func (h *Hub) SpecRequirements(feature string) (SpecReport, error) {
 		hasDoc[d.Name] = true
 	}
 	r.Matrix = trace.Trace(t.Items, hasDoc["plan.md"], hasDoc["tasks.md"])
+	r.Compat = speckit.Compat(dir)
+	for _, g := range r.Matrix.Gaps {
+		if g.Code == "no-design-elements" || g.Code == "task-untraced" {
+			r.NeedsPrep = true
+		}
+	}
 	for _, it := range t.Items {
 		if it.Removed.IsZero() {
 			it.EARS = checks[it.ID]
@@ -234,6 +244,36 @@ func (h *Hub) FixRequirementCase(feature string, ids []string) (SpecReport, erro
 		return SpecReport{}, err
 	}
 	return h.SpecRequirements(f.Name)
+}
+
+// PrepareTracking makes a feature planned before traceability traceable:
+// one AI run (in Ask AI) numbers the design elements already in its plan
+// (### DES-### with Satisfies) and tags its tasks with the requirements and
+// design elements they build ([FR-…] [DES-…]), changing nothing else. It
+// gives the run's id.
+func (h *Hub) PrepareTracking(feature string) (string, error) {
+	dir, f, err := h.specFeature(feature)
+	if err != nil {
+		return "", err
+	}
+	_, _ = speckit.EnsureTemplates(dir)
+	at := f.Dir
+	if p := h.specRel(); p != "" {
+		at = p + "/" + f.Dir
+	}
+	var steps []string
+	if trace.HasDoc(dir, f, "plan.md") {
+		steps = append(steps, "In `"+at+"/plan.md`, add a `## Design Elements` section (before `## Complexity Tracking`, or at the end): one `### DES-001: Name` heading per component, contract, data entity or decision the plan ALREADY describes, each with `- **Kind**:` (component, contract, entity or decision), `- **Satisfies**:` (the FR-### of spec.md it serves), `- **Where**:` (its file, module or contract) and `- **Rationale**:` (from the plan). Number them in order. Do not change the design or the rest of the plan.")
+	}
+	if trace.HasDoc(dir, f, "tasks.md") {
+		steps = append(steps, "In `"+at+"/tasks.md`, tag every task with the requirements it builds or tests and the design elements it builds, right after its other tags: `- [ ] T012 [P] [US1] [FR-002] [DES-003] …`. Keep every task's id, order, tick, tags and text as they are. Setup, foundational and polish tasks may name no requirement.")
+	}
+	if len(steps) == 0 {
+		return "", fmt.Errorf("%s has no plan.md or tasks.md to prepare", f.Name)
+	}
+	prompt := "Prepare the Spec Kit feature `" + at + "` for FlowWright's traceability, without changing what it says.\n\n" +
+		strings.Join(steps, "\n\n") + "\n\nRead the feature's documents through the `spec_index` tool (feature " + f.Name + "): its outline, then the sections you need. Change nothing but the lines above, and say what you added."
+	return h.RunPrompt(prompt, PromptOptions{Title: "Prepare " + f.Name + " for tracking"})
 }
 
 // ExportTrace writes a feature's traceability matrix next to its spec, as

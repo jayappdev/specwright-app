@@ -628,6 +628,10 @@ func (a *App) QueueItemAction(step, id, action, note string) (core.StepQueueView
 // ApproveQueue approves a tracked step once every item is done or waived.
 func (a *App) ApproveQueue(step string) error { return a.hub.ApproveQueue(step) }
 
+// PrepareTracking: one AI run that numbers a feature's design elements and
+// tags its tasks, for a feature planned before traceability.
+func (a *App) PrepareTracking(feature string) (string, error) { return a.hub.PrepareTracking(feature) }
+
 // ExportTrace writes the traceability matrix as Markdown or CSV next to
 // the spec and gives its path.
 func (a *App) ExportTrace(feature, format string) (string, error) {

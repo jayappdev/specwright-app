@@ -210,7 +210,7 @@ export const BUILTINS = [
     "name": "spec_report",
     "title": "Spec report",
     "group": "read",
-    "description": "In the Spec workflow's Implement step: report one task you worked on, after building it and running its tests. outcome: done, partial or blocked; verified: true only when the build and the tests it names ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run. A task counts as done only when it is reported verified. Call it once per task.",
+    "description": "In the Spec workflow's Implement step, report one task you worked on (after building it and running its tests); in Verify, one requirement (after running its tests). outcome: done, partial or blocked; verified: true only when the build and the tests ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run; files: the files you changed for it. An item counts as done only when it is reported verified. Call it once per item.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -218,8 +218,16 @@ export const BUILTINS = [
           "description": "The command and its result, or why it could not run",
           "type": "string"
         },
+        "files": {
+          "description": "Implement: the files you changed for this task",
+          "items": {
+            "description": "path",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "item": {
-          "description": "The task id, e.g. T012",
+          "description": "The task id (T012) in Implement, the requirement id (FR-003) in Verify",
           "type": "string"
         },
         "outcome": {

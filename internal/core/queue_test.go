@@ -201,4 +201,49 @@ wait:
 	if !strings.Contains(string(b), `"evidence": "go test: 3 passed"`) || !strings.Contains(string(b), `"clarify"`) {
 		t.Fatal(string(b))
 	}
+
+	// Verify (after Implement): each requirement's tests, reported; a verified one is done by itself
+	id, err = h.RunStep("verify")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e = waitFor(t, ch, id, "prompt.compose")
+	if p := e.Data["prompt"].(string); !strings.Contains(p, "/flowwright.verify") || !strings.Contains(p, "- FR-001: WHEN a price moves") || !strings.Contains(p, "tests: T010") {
+		t.Fatal("Verify lists each requirement with its tests")
+	}
+	waitFor(t, ch, id, "gate.wait")
+	if _, err := h.SpecReport(context.Background(), builtin.SpecReportArgs{Item: "FR-001", Outcome: "done", Verified: true, Evidence: "go test ./...: 5 passed"}); err != nil {
+		t.Fatal(err)
+	}
+	if x := state("verify", "FR-001"); x.State != trace.Done || !x.Verified {
+		t.Fatalf("%+v", x)
+	}
+	if x := state("verify", "FR-002"); x.State != trace.Queued || x.Note != "the run did not report it" {
+		t.Fatalf("%+v", x)
+	}
+	if err := h.Decide(id, "approve", ""); err == nil || !strings.Contains(err.Error(), "1 requirement still open in verify") {
+		t.Fatal(err)
+	}
+	if _, err := h.QueueItemAction("verify", "FR-002", "waive", "no test yet"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Decide(id, "approve", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, ch, id, "run.end")
+	r, _ := h.SpecRequirements("")
+	if r.Matrix.Rows[0].Status != "verified" {
+		t.Fatalf("Verify passed FR-001: %+v", r.Matrix.Rows[0])
+	}
+}
+
+func TestReportFilesAreCodeLinks(t *testing.T) {
+	f := trace.File{Items: []trace.Item{{ID: "T010", Kind: "task", Links: []string{"FR-001"}, Test: true}, {ID: "FR-001", Kind: "requirement"}}}
+	if !f.AddCode("T010", []string{"./src/a.go", "src/a.go", "tests/a_test.go"}) || f.AddCode("T010", []string{"src/a.go"}) {
+		t.Fatal("added once each")
+	}
+	m := trace.Trace(f.Items, true, true)
+	if strings.Join(m.Rows[0].Code, ",") != "src/a.go,tests/a_test.go" {
+		t.Fatal(m.Rows[0].Code)
+	}
 }

@@ -57,6 +57,16 @@ function EarsText({ text }) {
   return <span className="ears-text">{parts}</span>;
 }
 
+async function prepare() {
+  const r = rq();
+  try {
+    await backend.PrepareTracking(r.report.feature.name);
+    toast("Preparing it in Ask AI: Refresh here when the run is done.");
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
 async function fixCase(ids) {
   const r = rq();
   try {
@@ -74,6 +84,7 @@ const STATUS = {
   planned: "Planned",
   building: "Building",
   built: "Built",
+  verified: "Verified",
 };
 
 async function exportTrace(format) {
@@ -153,6 +164,7 @@ function Traceability({ rep }) {
                 <th>Design</th>
                 <th>Tasks</th>
                 <th>Tests</th>
+                <th>Code</th>
               </tr>
             </thead>
             <tbody>
@@ -181,6 +193,23 @@ function Traceability({ rep }) {
                   </td>
                   <td>
                     <Ids ids={x.tests} empty={m.hasTasks ? "missing" : "—"} />
+                    {x.tests.length > 0 && (
+                      <small className="muted">
+                        {" "}
+                        {x.verified || 0}/{x.tests.length} verified
+                      </small>
+                    )}
+                  </td>
+                  <td className="tr-code">
+                    {x.code?.length ? (
+                      x.code.map((f) => (
+                        <code key={f} className="inline-code" data-file={f} title={f}>
+                          {f.split("/").pop()}
+                        </code>
+                      ))
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -350,6 +379,23 @@ export function Requirements() {
         </div>
       </header>
 
+      {rep.compat && (
+        <div className="banner warn">
+          <Icon.warn /> {rep.compat}.
+        </div>
+      )}
+      {rep.needsPrep && (
+        <div className="banner req-prep">
+          <Icon.info />
+          <span>
+            This feature was planned before traceability: its plan has no numbered design elements, or its
+            tasks name no requirement. One AI run can add them without changing what the plan and tasks say.
+          </span>
+          <button className="btn primary btn-sm" onClick={prepare}>
+            Prepare for tracking
+          </button>
+        </div>
+      )}
       {!rep.template && (
         <div className="banner">
           <Icon.info /> This feature was specified before the EARS template. The next Specify run writes EARS

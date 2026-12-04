@@ -197,7 +197,9 @@ type Item struct {
 	Phase string   `json:"phase,omitempty"` // a task's phase heading in tasks.md
 	Done  bool     `json:"done,omitempty"`  // a task ticked [X]
 	Test  bool     `json:"test,omitempty"`  // a task that writes or runs tests
-	// Phases: where the item stands in each phase's queue ("implement": …)
+	// Code: the files a task changed, as its runs reported them (spec_report)
+	Code []string `json:"code,omitempty"`
+	// Phases: where the item stands in each phase ("implement": …)
 	Phases map[string]*Phase `json:"phases,omitempty"`
 	// when it came, last changed, went (it stays listed, marked)
 	Added   time.Time `json:"added"`
@@ -414,4 +416,10 @@ func kindRank(prefix string) string {
 		return "3"
 	}
 	return "4" + prefix
+}
+
+// HasDoc reports whether a feature has a document (relative to its folder).
+func HasDoc(project string, f Feature, name string) bool {
+	st, err := os.Stat(filepath.Join(project, filepath.FromSlash(f.Dir), filepath.FromSlash(name)))
+	return err == nil && !st.IsDir()
 }

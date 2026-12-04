@@ -68,6 +68,7 @@ type StepQueueView struct {
 	Step     string          `json:"step"`
 	Tracked  bool            `json:"tracked"`        // the step tracks its items
 	Kind     string          `json:"kind,omitempty"` // requirement | task
+	Reports  bool            `json:"reports"`        // runs report its items (spec_report): Implement, Verify; a person may accept them
 	Runs     string          `json:"runs"`           // how open items run: together | requirement | item
 	Auto     bool            `json:"auto"`
 	Feature  string          `json:"feature,omitempty"`
@@ -82,6 +83,10 @@ type StepQueueView struct {
 }
 
 func isTracked(step string) bool { return slices.Contains(trace.Tracked, step) }
+
+// reports: the steps whose runs report their items (spec_report); the
+// others are decided by checks on the documents.
+func reports(step string) bool { return step == "implement" || step == "verify" }
 
 func (h *Hub) queueSettings(stepID string) workflow.Queue {
 	q := workflow.Queue{Runs: "together"}
@@ -179,7 +184,8 @@ func applyChecks(t *trace.File, now []trace.Item, has map[string]bool, at time.T
 // StepQueue is a step's items and where each stands.
 func (h *Hub) StepQueue(stepID string) (StepQueueView, error) {
 	q := h.queueSettings(stepID)
-	v := StepQueueView{Step: stepID, Items: []StepQueueItem{}, Tracked: isTracked(stepID), Runs: q.Runs, Auto: q.Auto, Kind: "requirement"}
+	v := StepQueueView{Step: stepID, Items: []StepQueueItem{}, Tracked: isTracked(stepID), Runs: q.Runs, Auto: q.Auto || stepID == "verify", Kind: "requirement",
+		Reports: reports(stepID)}
 	if stepID == "implement" {
 		v.Kind = "task"
 	}
@@ -322,7 +328,7 @@ func (h *Hub) QueueItemAction(stepID, id, action, note string) (StepQueueView, e
 	var p trace.Phase
 	switch action {
 	case "accept":
-		if stepID != "implement" {
+		if !reports(stepID) {
 			return StepQueueView{}, errors.New("a requirement's check decides it here: redo it, or waive it")
 		}
 		p = trace.Phase{State: trace.Done, By: "you"}
@@ -567,6 +573,7 @@ var phaseVerb = map[string]string{
 	"plan":      "Design only these requirements: add or update the design elements (### DES-###, with Satisfies) in plan.md and the data-model or contract entries they need. Change nothing else.",
 	"tasks":     "Write tasks only for these requirements: tasks tagged [FR-…] [DES-…] in tasks.md, with at least one test task each. Change nothing else.",
 	"implement": "Implement only these tasks, in order.",
+	"verify":    "Verify only these requirements: run their tests and report each one.",
 }
 
 // startGroup starts the run of a group of open items.
@@ -651,6 +658,9 @@ func (h *Hub) composeGroup(stepID string, group []trace.Item, slice, feedback st
 	if stepID == "implement" {
 		g = append(g, specReportGuide)
 	}
+	if stepID == "verify" {
+		g = append(g, verifyReportGuide)
+	}
 	if project != "" {
 		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is): keep every file inside it.")
 	}
@@ -662,8 +672,64 @@ func (h *Hub) composeGroup(stepID string, group []trace.Item, slice, feedback st
 
 // specReportGuide: how Implement runs report each task (spec_report).
 const specReportGuide = "For each task: build it, then run the build and the tests it names (or the project's tests for what you changed). " +
-	"Then report it with the `spec_report` tool: the task id, outcome (done, partial or blocked), verified (true only when the build and those tests ran and passed) and the evidence (the command and its result, e.g. \"mvn test: 14 passed\", or why it could not run). " +
+	"Then report it with the `spec_report` tool: the task id, outcome (done, partial or blocked), verified (true only when the build and those tests ran and passed), the evidence (the command and its result, e.g. \"mvn test: 14 passed\", or why it could not run) and the files you changed for it. " +
 	"Tick it in tasks.md (`- [X]`) only when it is verified. A task counts as done only when it is reported verified and accepted."
+
+// verifyReportGuide: how Verify runs report each requirement.
+const verifyReportGuide = "For each requirement: run its tests (its test tasks below, and the tests of the code its tasks changed), and check its acceptance scenarios against the running behaviour where you can. " +
+	"Then report it with the `spec_report` tool: the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results). Change no code here: report what fails instead."
+
+// verifyGuide is the Verify step's guide: every requirement with its test
+// tasks and the code its tasks changed, from the feature's trace.
+func verifyGuide(dir, project string) string {
+	g := []string{"This is FlowWright's Verify step (after Spec Kit's Implement): it checks that every requirement of the current feature holds.", verifyReportGuide,
+		"Read the feature's documents through `spec_index` (outline, a section, an item), not whole."}
+	if project != "" {
+		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is).")
+	}
+	g = append(g, "You run without a person at the keyboard: where you would ask, make a reasonable assumption and say so.")
+	if f, err := trace.Pick(dir, ""); err == nil {
+		var items []trace.Item
+		has := map[string]bool{}
+		for _, d := range trace.Docs(dir, f) {
+			has[d.Name] = true
+			switch d.Name {
+			case "spec.md":
+				items = append(items, trace.Requirements(d)...)
+			case "tasks.md":
+				items = append(items, trace.Tasks(d)...)
+			}
+			items = append(items, trace.Designs(d)...)
+		}
+		if t, err := trace.Load(dir, f); err == nil { // the code links runs reported
+			code := map[string][]string{}
+			for _, it := range t.Items {
+				code[it.ID] = it.Code
+			}
+			for i := range items {
+				items[i].Code = code[items[i].ID]
+			}
+		}
+		m := trace.Trace(items, has["plan.md"], has["tasks.md"])
+		var rows []string
+		for _, r := range m.Rows {
+			line := "- " + r.ID + ": " + r.Text
+			if len(r.Tests) > 0 {
+				line += "\n  tests: " + strings.Join(r.Tests, ", ")
+			} else {
+				line += "\n  tests: none listed (find or write the check it needs, and say so)"
+			}
+			if len(r.Code) > 0 {
+				line += "\n  code: " + strings.Join(r.Code, ", ")
+			}
+			rows = append(rows, line)
+		}
+		if len(rows) > 0 {
+			g = append(g, "## The requirements of "+f.Name+"\n"+strings.Join(rows, "\n"))
+		}
+	}
+	return strings.Join(g, "\n")
+}
 
 // ---- runs and their items ----
 
@@ -737,6 +803,8 @@ func (h *Hub) settleRun(stepID, runID, status string) {
 			switch {
 			case status == "cancelled" || status == "interrupted":
 				np.State, np.Note = trace.Queued, "the run was "+status
+			case stepID == "verify":
+				np.State, np.Note = trace.Queued, "the run did not report it"
 			case stepID != "implement":
 				np.State = trace.Queued // the check decides (applyChecks)
 			case it.Done:
@@ -813,20 +881,20 @@ func (h *Hub) SpecReport(_ context.Context, r builtin.SpecReportArgs) (string, e
 		return "", errors.New("there is no Spec workflow run to report for")
 	}
 	stepID, runID := a.Session.Step, a.Session.ID
-	if stepID != "implement" {
-		return "", fmt.Errorf("only Implement reports its tasks; in %s a check on the documents decides each item", stepID)
+	if !reports(stepID) {
+		return "", fmt.Errorf("only Implement and Verify report their items; in %s a check on the documents decides each one", stepID)
 	}
 	h.mu.RLock()
 	covered := slices.Contains(h.runCover[runID], r.Item)
-	auto := false
+	auto := stepID == "verify" // Verify accepts verified requirements by itself (design §10, decision 4)
 	if i := h.wf.Index(stepID); i >= 0 && h.wf.Steps[i].Queue != nil {
-		auto = h.wf.Steps[i].Queue.Auto
+		auto = auto || h.wf.Steps[i].Queue.Auto
 	}
 	h.mu.RUnlock()
 	if !covered {
-		return "", fmt.Errorf("%s is not one of this run's tasks", r.Item)
+		return "", fmt.Errorf("%s is not one of this run's items", r.Item)
 	}
-	p := trace.Phase{Run: runID, Verified: r.Verified, Evidence: strings.TrimSpace(r.Evidence), At: time.Now().UTC().Truncate(time.Second)}
+	p := trace.Phase{Run: runID, Verified: r.Verified, Evidence: strings.TrimSpace(r.Evidence), Files: r.Files, At: time.Now().UTC().Truncate(time.Second)}
 	switch {
 	case r.Outcome == "done" && r.Verified && auto:
 		p.State, p.By = trace.Done, "the run's report (verified)"
@@ -840,7 +908,8 @@ func (h *Hub) SpecReport(_ context.Context, r builtin.SpecReportArgs) (string, e
 		p.State, p.Note = trace.Review, "partly done"
 	}
 	if _, err := h.withTrace("", func(t *trace.File, _ *trace.Index) (bool, error) {
-		return t.SetPhase(r.Item, stepID, p), nil
+		c := t.SetPhase(r.Item, stepID, p)
+		return t.AddCode(r.Item, r.Files) || c, nil // the task's code links
 	}); err != nil {
 		return "", err
 	}

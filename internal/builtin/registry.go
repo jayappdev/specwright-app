@@ -61,9 +61,10 @@ var registry = []Tool{
 			"max_chars": p("integer", "Cut a section at this many characters (default 12000)"),
 		})},
 	{Name: "spec_report", Title: "Spec report", Group: "read", ReadOnly: true, run: specReport,
-		Desc: "In the Spec workflow's Implement step: report one task you worked on, after building it and running its tests. outcome: done, partial or blocked; verified: true only when the build and the tests it names ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run. A task counts as done only when it is reported verified. Call it once per task.",
+		Desc: "In the Spec workflow's Implement step, report one task you worked on (after building it and running its tests); in Verify, one requirement (after running its tests). outcome: done, partial or blocked; verified: true only when the build and the tests ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run; files: the files you changed for it. An item counts as done only when it is reported verified. Call it once per item.",
 		Schema: obj(map[string]any{
-			"item":     p("string", "The task id, e.g. T012"),
+			"item":     p("string", "The task id (T012) in Implement, the requirement id (FR-003) in Verify"),
+			"files":    arr(p("string", "path"), "Implement: the files you changed for this task"),
 			"outcome":  p("string", "done | partial | blocked"),
 			"verified": p("boolean", "The build and its tests ran and passed"),
 			"evidence": p("string", "The command and its result, or why it could not run"),

@@ -335,6 +335,17 @@ const specKit = () => ({
       "e.g. Implement phase 1 and 2 tasks only.",
       "Work task by task, run the build after each one, stop on the first failure.",
     ),
+    {
+      ...step(
+        "verify",
+        "Verify",
+        "What to check, beyond each requirement's tests",
+        "e.g. Run the integration tests against the test database too.",
+        "Run each requirement's tests; report it verified only when they ran and passed.",
+      ),
+      cmd: "/flowwright.verify",
+      input: "Run the tests of every requirement and report each one.",
+    },
   ],
 });
 
@@ -627,6 +638,16 @@ export function createMockBackend(methods) {
         ...specKit().steps.find((x) => x.id === "analyze"),
         options: { ...db.wf.steps[0].options },
         status: db.wf.steps[k].status === "done" ? "done" : "pending",
+      });
+  }
+  // Verify (after Implement) for workflows saved before it existed
+  if (db.wf.id === "speckit" && !db.wf.steps.some((x) => x.id === "verify")) {
+    const impl = db.wf.steps.find((x) => x.id === "implement");
+    if (impl && db.wf.steps[db.wf.steps.length - 1] === impl)
+      db.wf.steps.push({
+        ...specKit().steps.find((x) => x.id === "verify"),
+        options: { ...db.wf.steps[0].options },
+        status: impl.status === "done" ? "done" : "pending",
       });
   }
   const persist = () => {
@@ -6058,7 +6079,7 @@ export function createMockBackend(methods) {
     // Spec workflow › Requirements (core specindex.go): a sample feature,
     // its requirements with the EARS check worked out ahead of time
     async SpecRequirements(feature) {
-      if (!db.specReq?.matrix) db.specReq = mockSpecReport(); // saved before the matrix
+      if (db.specReq?.v !== 2) db.specReq = mockSpecReport(); // saved by an older preview
       const r = db.specReq;
       if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
       return clone(r);
@@ -6066,7 +6087,7 @@ export function createMockBackend(methods) {
     // tracked steps' items (core queue.go)
     async StepQueue(step) {
       const all = (db.stepQueues ||= {});
-      const tracked = ["clarify", "plan", "tasks", "implement"].includes(step);
+      const tracked = ["clarify", "plan", "tasks", "implement", "verify"].includes(step);
       const q = tracked ? (all[step] ||= mockQueue(step)) : { items: [] };
       mockQueueCounts(q);
       return clone({
@@ -6158,6 +6179,15 @@ export function createMockBackend(methods) {
       const st = db.wf?.steps?.find((x) => x.id === step);
       if (st) st.status = "done";
       persist();
+    },
+    async PrepareTracking(feature) {
+      const r = (db.specReq ||= mockSpecReport());
+      return api.RunPrompt(
+        `Prepare the Spec Kit feature \`${r.feature.dir}\` for FlowWright's traceability, without changing what it says.`,
+        {
+          title: "Prepare " + r.feature.name + " for tracking",
+        },
+      );
     },
     async ExportTrace(feature, format) {
       const r = (db.specReq ||= mockSpecReport());
@@ -9845,8 +9875,10 @@ function mockSpecReport() {
   return {
     features: [f],
     feature: f,
+    v: 2,
     system: "VALUATION SERVICE",
     template: true,
+    needsPrep: true,
     items: [
       req(
         "FR-001",
@@ -9988,6 +10020,10 @@ function mockSpecReport() {
         tasksDone,
         tests,
         status,
+        verified: status === "built" ? tests.length : 0,
+        code: tasks.length
+          ? ["src/main/java/com/example/testdomain/business/PortfolioValuationOrchestrator.java"]
+          : [],
       })),
       gaps: [
         { code: "no-test", id: "FR-003", level: "error", message: "FR-003 has no test task." },

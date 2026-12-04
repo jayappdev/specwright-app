@@ -108,11 +108,26 @@ func TestLinksAndCoverage(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 	md := m.Markdown("002-alerts")
-	if !strings.Contains(md, "| **FR-001** WHEN a price moves, THE SYSTEM SHALL alert. | building | DES-001 | T010, T012 (1/2 done) | T010 |") || !strings.Contains(md, "## Gaps") {
+	if !strings.Contains(md, "| **FR-001** WHEN a price moves, THE SYSTEM SHALL alert. | building | DES-001 | T010, T012 (1/2 done) | T010 (0/1 verified) | — |") || !strings.Contains(md, "## Gaps") {
 		t.Fatal(md)
 	}
-	if csv := m.CSV(); !strings.HasPrefix(csv, "requirement,text,") || !strings.Contains(csv, "FR-001,\"WHEN a price moves, THE SYSTEM SHALL alert.\",,building,DES-001,T010 T012,1,T010") {
+	if csv := m.CSV(); !strings.HasPrefix(csv, "requirement,text,") || !strings.Contains(csv, "FR-001,\"WHEN a price moves, THE SYSTEM SHALL alert.\",,building,DES-001,T010 T012,1,T010,0,") {
 		t.Fatal(csv)
+	}
+	// code links and verified tests: FR-001 is verified once its tasks are done and its test reported verified
+	for i := range all {
+		switch all[i].ID {
+		case "T010":
+			all[i].Phases = map[string]*Phase{"implement": {State: Done, Verified: true}}
+			all[i].Code = []string{"tests/contract/watcher_test.go"}
+		case "T012":
+			all[i].Done = true
+			all[i].Code = []string{"src/alerts/watcher.go"}
+		}
+	}
+	m2 := Trace(all, true, true)
+	if r := m2.Rows[0]; r.Status != "verified" || r.Verified != 1 || strings.Join(r.Code, ",") != "tests/contract/watcher_test.go,src/alerts/watcher.go" {
+		t.Fatalf("%+v", r)
 	}
 	// a plan without design elements is one gap, not one per requirement
 	if m := Trace(append(reqs, ts...), true, true); !strings.Contains(m.Gaps[0].Code, "") || countCode(m.Gaps, "no-design") != 0 || countCode(m.Gaps, "no-design-elements") != 1 {

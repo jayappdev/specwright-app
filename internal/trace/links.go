@@ -109,7 +109,11 @@ type Row struct {
 	Tasks     []string `json:"tasks"`     // tasks that build or test it
 	TasksDone int      `json:"tasksDone"` // of those, ticked
 	Tests     []string `json:"tests"`     // its test tasks
-	Status    string   `json:"status"`    // specified | designed | planned | building | built
+	Code      []string `json:"code"`      // files its tasks changed (as their runs reported)
+	Verified  int      `json:"verified"`  // its test tasks reported verified
+	// Status: specified | designed | planned | building | built | verified
+	// (built, and every test task verified; or Verify passed it)
+	Status string `json:"status"`
 }
 
 // Gap is one thing the coverage check found missing.
@@ -152,7 +156,8 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 		m.Gaps = append(m.Gaps, Gap{Code: code, ID: id, Level: level, Message: fmt.Sprintf(f, a...)})
 	}
 	design, tasks, tests := map[string][]string{}, map[string][]string{}, map[string][]string{}
-	done := map[string]int{}
+	done, verified := map[string]int{}, map[string]int{}
+	code := map[string][]string{}
 	ids := sortedIDs(byID)
 	for _, id := range ids {
 		it := byID[id]
@@ -186,7 +191,11 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 				}
 				if it.Test {
 					tests[l] = append(tests[l], it.ID)
+					if it.PhaseOf("implement").Verified {
+						verified[l]++
+					}
 				}
+				code[l] = unique(append(code[l], it.Code...))
 			}
 			// a task's design elements count for the requirements they satisfy
 			for _, l := range it.Links {
@@ -199,7 +208,11 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 							}
 							if it.Test {
 								tests[r] = append(tests[r], it.ID)
+								if it.PhaseOf("implement").Verified {
+									verified[r]++
+								}
 							}
+							code[r] = unique(append(code[r], it.Code...))
 							reqs++
 						}
 					}
@@ -230,8 +243,12 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 			continue
 		}
 		m.Requirements++
-		r := Row{ID: id, Text: it.Text, Pattern: it.Pattern, Design: nz(design[id]), Tasks: nz(tasks[id]), TasksDone: done[id], Tests: nz(tests[id])}
+		r := Row{ID: id, Text: it.Text, Pattern: it.Pattern, Design: nz(design[id]), Tasks: nz(tasks[id]), TasksDone: done[id], Tests: nz(tests[id]),
+			Code: nz(code[id]), Verified: verified[id]}
 		switch {
+		case it.PhaseOf("verify").State == Done,
+			len(r.Tasks) > 0 && r.TasksDone == len(r.Tasks) && len(r.Tests) > 0 && r.Verified == len(r.Tests):
+			r.Status = "verified"
 		case len(r.Tasks) > 0 && r.TasksDone == len(r.Tasks):
 			r.Status = "built"
 		case r.TasksDone > 0:
@@ -301,9 +318,13 @@ func (m Matrix) Markdown(feature string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Traceability: %s\n\n", feature)
 	fmt.Fprintf(&b, "%d requirements · %d design elements · %d tasks (%d done)\n\n", m.Requirements, m.Designs, m.Tasks, m.TasksDone)
-	b.WriteString("| Requirement | Status | Design | Tasks | Tests |\n|---|---|---|---|---|\n")
+	b.WriteString("| Requirement | Status | Design | Tasks | Tests | Code |\n|---|---|---|---|---|---|\n")
 	for _, r := range m.Rows {
-		fmt.Fprintf(&b, "| **%s** %s | %s | %s | %s | %s |\n", r.ID, mdCell(r.Text), r.Status, list(r.Design), tasksCell(r), list(r.Tests))
+		tests := list(r.Tests)
+		if len(r.Tests) > 0 {
+			tests += fmt.Sprintf(" (%d/%d verified)", r.Verified, len(r.Tests))
+		}
+		fmt.Fprintf(&b, "| **%s** %s | %s | %s | %s | %s | %s |\n", r.ID, mdCell(r.Text), r.Status, list(r.Design), tasksCell(r), tests, list(r.Code))
 	}
 	if len(m.Gaps) > 0 {
 		b.WriteString("\n## Gaps\n\n")
@@ -317,9 +338,9 @@ func (m Matrix) Markdown(feature string) string {
 // CSV is the matrix as CSV, one row per requirement.
 func (m Matrix) CSV() string {
 	var b strings.Builder
-	b.WriteString("requirement,text,pattern,status,design,tasks,tasks_done,tests\n")
+	b.WriteString("requirement,text,pattern,status,design,tasks,tasks_done,tests,tests_verified,code\n")
 	for _, r := range m.Rows {
-		fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s,%d,%s\n", r.ID, csvCell(r.Text), r.Pattern, r.Status, strings.Join(r.Design, " "), strings.Join(r.Tasks, " "), r.TasksDone, strings.Join(r.Tests, " "))
+		fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s,%d,%s,%d,%s\n", r.ID, csvCell(r.Text), r.Pattern, r.Status, strings.Join(r.Design, " "), strings.Join(r.Tasks, " "), r.TasksDone, strings.Join(r.Tests, " "), r.Verified, csvCell(strings.Join(r.Code, " ")))
 	}
 	return b.String()
 }
