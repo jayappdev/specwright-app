@@ -36,7 +36,7 @@ type SecretState struct {
 	Source string `json:"source"`
 	Env    string `json:"env"`    // variable that is read
 	EnvSet bool   `json:"envSet"` // that variable is set
-	Via    string `json:"via"`    // session | env | keychain | ask | missing | optional (not set, not needed)
+	Via    string `json:"via"`    // session | project | env | keychain | ask | missing | optional (not set, not needed)
 	// Optional: passed when it has a value, never asked for or missing
 	Optional bool `json:"optional,omitempty"`
 }
@@ -154,6 +154,7 @@ func UseLoginShellPath() {
 
 // SecretInfo reports, for each secret, where its value would come from.
 func (h *Hub) SecretInfo(secrets []extension.Secret) []SecretState {
+	inProject := h.projectSecretNames()
 	h.sec.mu.RLock()
 	defer h.sec.mu.RUnlock()
 	out := make([]SecretState, 0, len(secrets))
@@ -194,6 +195,9 @@ func (h *Hub) SecretInfo(secrets []extension.Secret) []SecretState {
 				st.Via = "ask"
 			}
 		}
+		if !inSession && inProject[s.Name] && (st.Source == "auto" || st.Source == "ask" || st.Source == "session") {
+			st.Via = "project"
+		}
 		if s.Optional {
 			st.Optional = true
 			if st.Via == "ask" || st.Via == "missing" {
@@ -225,6 +229,8 @@ func (h *Hub) SecretStatus(names []string) map[string]bool {
 // the user (through a "secret.request" event) for any that must be typed in.
 func (h *Hub) ResolveSecrets(ctx context.Context, e extension.Extension) (map[string]string, error) {
 	vals := map[string]string{}
+	inProject := h.projectSecretNames() // connections.go: saved for the project, encrypted
+	root := h.Root()
 	var ask []extension.Secret
 	var missing []string
 	h.sec.mu.RLock()
@@ -243,6 +249,12 @@ func (h *Hub) ResolveSecrets(ctx context.Context, e extension.Extension) (map[st
 				vals[s.Name] = v
 			}
 			continue
+		}
+		if !inSession && inProject[s.Name] && (src == "auto" || src == "ask" || src == "session") {
+			if v, err := h.projectSecret(root, s.Name); err == nil {
+				vals[s.Name] = v
+				continue
+			}
 		}
 		switch {
 		case (src == "auto" || src == "session" || src == "ask" || src == "keychain") && inSession:

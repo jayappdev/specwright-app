@@ -595,6 +595,22 @@ func (a *App) SetToolTags(tool string, tags []string) (map[string][]string, erro
 	return ok(a.hub.SetToolTags(tool, tags))
 }
 
+// ToolConnections lists the project's saved tool parameters.
+func (a *App) ToolConnections() (map[string]core.ToolConnection, error) {
+	return ok(a.hub.ToolConnections())
+}
+
+// SaveToolConnection saves (or, with no arguments, forgets) a tool's
+// parameters for the project.
+func (a *App) SaveToolConnection(tool string, args map[string]string) (map[string]core.ToolConnection, error) {
+	return ok(a.hub.SaveToolConnection(tool, args))
+}
+
+// RunConnector runs a tool now and saves what it gave for the conversation.
+func (a *App) RunConnector(tool string, args map[string]string) (core.ConnectorData, error) {
+	return ok(a.hub.RunConnector(tool, args))
+}
+
 // KnowledgeBases lists the project's knowledge bases.
 func (a *App) KnowledgeBases() ([]core.KnowledgeBase, error) { return ok(a.hub.KnowledgeBases()) }
 
