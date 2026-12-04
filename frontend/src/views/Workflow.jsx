@@ -356,10 +356,10 @@ export function Workflow() {
   const lcHidden = !!S.layout["wf:lc:c"];
   const editable = !["running", "paused"].includes(state);
   const evs = st.lastRun ? S.events[st.lastRun] || [] : [];
-  // a run waiting at its gate (not one that ended: a queued step waits
-  // between its tasks' runs, StepQueue.jsx)
+  // a run waiting at its gate (not one that ended: a tracked step waits
+  // for its items after its runs, StepQueue.jsx)
   const gate =
-    state === "paused" && !(st.queue?.on && evs.some((e) => e.type === "run.end"))
+    state === "paused" && !evs.some((e) => e.type === "run.end")
       ? [...evs].reverse().find((e) => e.type === "gate.wait")?.gate || "approval"
       : null;
   const prov = S.setup.provider;

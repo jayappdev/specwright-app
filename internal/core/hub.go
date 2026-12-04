@@ -83,11 +83,12 @@ type Hub struct {
 	compactMu  sync.Mutex
 	compacting map[string]bool
 	// Spec Kit download (see speckit.go)
-	sk        skDownload      // the Spec Kit download in progress (speckit.go)
-	specIdx   specIndexState  // what step runs read through spec_index (specindex.go)
-	queue     *queueState     // the Spec workflow queue running now (queue.go)
-	traceMu   sync.Mutex      // trace.json: one writer at a time
-	perms     permissionState // permission prompts (permissions.go)
+	sk        skDownload          // the Spec Kit download in progress (speckit.go)
+	specIdx   specIndexState      // what step runs read through spec_index (specindex.go)
+	queue     *queueState         // open items of a tracked step running now (queue.go)
+	runCover  map[string][]string // the items each tracked run works on (queue.go)
+	traceMu   sync.Mutex          // trace.json: one writer at a time
+	perms     permissionState     // permission prompts (permissions.go)
 	runs      map[string]*workflow.Run
 	testCalls chan testCall
 	trig      *triggerStore  // triggers.go: the open project's trigger state
@@ -739,12 +740,13 @@ func (h *Hub) ResetWorkflow() error {
 }
 
 func (h *Hub) onStepStatus(stepID, status, runID string) {
-	if h.queueRunStatus(stepID, status, runID) { // a queued item's run (queue.go)
+	if h.queueRunStatus(stepID, status, runID) { // a run of open items (queue.go)
 		if status != "running" {
 			h.specReadDone(stepID, runID)
 		}
 		return
 	}
+	h.phaseRunStatus(stepID, status, runID) // a tracked step's items (queue.go)
 	if stepID == PlaygroundStep {
 		h.Bus.Publish(bus.Event{Type: "playground.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 		return
@@ -844,10 +846,6 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	if i < 0 {
 		h.mu.RUnlock()
 		return "", fmt.Errorf("no step %q", stepID)
-	}
-	if q := h.wf.Steps[i].Queue; q != nil && q.On { // one item per run (queue.go)
-		h.mu.RUnlock()
-		return "", h.RunQueue(stepID)
 	}
 	if why := h.wf.CanRun(i); why != "" {
 		h.mu.RUnlock()
@@ -990,6 +988,13 @@ func (h *Hub) Decide(runID, kind, feedback string) error {
 	h.mu.RUnlock()
 	if run == nil {
 		return fmt.Errorf("run %s is not live (it may have been interrupted)", runID)
+	}
+	// the phase rule: a tracked step is approved only when every item is
+	// done or waived (queue.go)
+	if kind == "approve" {
+		if n := h.phaseOpen(run.Session.Step); n > 0 {
+			return openError(run.Session.Step, n)
+		}
 	}
 	return run.Session.Decide(session.Decision{Kind: kind, Feedback: feedback})
 }

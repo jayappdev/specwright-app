@@ -1,8 +1,9 @@
-// A Spec workflow step that runs as a queue (core queue.go; design
-// 2026-12-03 §4): Implement runs one task per run, each given only the
-// task and what it links to. Each task's state (queued, running, review,
-// done, failed, waived) is kept in the feature's trace.json; the phase is
-// approved here once every task is done or waived.
+// A tracked Spec workflow step's items (core queue.go; design 2026-12-03
+// §3.4, §9a): Clarify, Plan and Tasks track the requirements (a check on
+// the documents decides each); Implement tracks the tasks (done when a run
+// reports them verified and you accept them). The step runs as it always
+// did; its approval waits until every item is done or waived. Open items
+// can be run apart: together, per requirement, or one per item.
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, toast, errMsg } from "../store.js";
@@ -11,21 +12,24 @@ import { askText } from "../Dialog.jsx";
 import { ago } from "../time.js";
 
 const STATE = {
-  queued: ["Queued", ""],
+  queued: ["Open", ""],
   running: ["Running", "badge-info"],
   review: ["Review", "badge-warn"],
   done: ["Done", "badge-ok"],
   failed: ["Failed", "badge-warn"],
   waived: ["Waived", ""],
 };
-const MODES = [
-  [
-    "item",
-    "Each task",
-    "Every task's run waits for your approval: approve it, or request changes to redo it.",
-  ],
-  ["batch", "Batch", "Tasks run one after another; you accept or redo them afterwards."],
-  ["auto", "Auto", "A task is done when its run ticks it in tasks.md; otherwise it waits for you."],
+const WHAT = {
+  clarify: "Each requirement is done when its EARS check finds no error.",
+  plan: "Each requirement is done when a design element (DES-###) satisfies it.",
+  tasks: "Each requirement is done when it has a task and a test task.",
+  implement:
+    "Each task is done when a run reports it verified (its build and tests passed) and you accept it.",
+};
+const RUNS = [
+  ["together", "Together", "One run for every open item"],
+  ["requirement", "Per requirement", "One run per requirement and its tasks"],
+  ["item", "One per item", "One run per item: the most careful, about 2.4× the cost"],
 ];
 
 export function StepQueue({ step }) {
@@ -39,13 +43,14 @@ export function StepQueue({ step }) {
   useEffect(() => {
     load();
   }, [step.id, step.status, step.lastRun, S.ws?.root]);
-  // while it runs, the tasks' states change between step events
+  // while its runs go on, the items change between step events
   useEffect(() => {
-    if (!v?.running) return;
+    if (!v?.running && step.status !== "running") return;
     const t = setInterval(load, 1500);
     return () => clearInterval(t);
-  }, [v?.running, step.id]);
-  if (!v?.supported) return null;
+  }, [v?.running, step.status, step.id]);
+  if (!v?.tracked || !v.items.length) return null;
+  const tasks = v.kind === "task";
   const act = async (fn, ok) => {
     setBusy(true);
     try {
@@ -59,13 +64,13 @@ export function StepQueue({ step }) {
       setBusy(false);
     }
   };
-  const setQueue = (on, mode) => act(() => backend.SetStepQueue(step.id, on, mode || v.mode));
+  const settings = (runs, auto) => act(() => backend.SetStepQueue(step.id, runs, auto));
   const item = async (id, action) => {
     let note = "";
     if (action === "redo") {
       note = await askText(`Redo ${id}: what should change?`, {
         placeholder: "e.g. use a ticker, not a loop",
-        ok: "Queue it again",
+        ok: "Open it again",
       });
       if (note == null) return;
     }
@@ -80,148 +85,155 @@ export function StepQueue({ step }) {
   };
   const counts = {};
   for (const x of v.items) counts[x.state] = (counts[x.state] || 0) + 1;
+  const open = (counts.queued || 0) + (counts.failed || 0);
+  const runs = RUNS.filter(([k]) => tasks || k !== "requirement");
   return (
-    <div className={"card sq" + (v.on ? " is-on" : "")}>
+    <div className="card sq is-on">
       <div className="card-head">
         <span className="card-index">
-          <Icon.workflow />
+          <Icon.check />
         </span>
-        <h3>One task per run</h3>
-        <label className="sq-switch">
-          <input
-            type="checkbox"
-            checked={v.on}
-            disabled={busy || v.running}
-            onChange={(e) => setQueue(e.target.checked)}
-          />{" "}
-          {v.on ? "On" : "Off"}
-        </label>
+        <h3>
+          {tasks ? "Tasks" : "Requirements"} · {v.items.length - v.open} of {v.items.length} done
+        </h3>
+        {v.approved && <span className="badge badge-ok">approved</span>}
       </div>
       <p className="muted sq-intro">
-        Instead of one run over all of tasks.md, each task runs on its own and is given only the task, its
-        requirements and its design elements (from the feature's index). The phase is approved only when every
-        task is done or waived.
+        {WHAT[step.id]} The step is approved only when every {tasks ? "task" : "requirement"} is done or
+        waived.
       </p>
       {v.error && <p className="muted">{v.error}</p>}
-      {v.on && (
-        <>
-          <div className="sq-modes" role="radiogroup" aria-label="Review">
-            {MODES.map(([k, l, d]) => (
-              <label key={k} className={"sq-mode" + (v.mode === k ? " on" : "")} title={d}>
-                <input
-                  type="radio"
-                  name="sq-mode"
-                  checked={v.mode === k}
-                  disabled={busy || v.running}
-                  onChange={() => setQueue(true, k)}
-                />{" "}
-                {l}
-              </label>
-            ))}
-            <small className="muted">{MODES.find(([k]) => k === v.mode)?.[2]}</small>
-          </div>
-          <div className="sq-bar">
-            <span className="muted">
-              {v.items.length} tasks · {counts.done || 0} done · {counts.review || 0} to review
-              {counts.failed ? ` · ${counts.failed} failed` : ""}
-              {counts.waived ? ` · ${counts.waived} waived` : ""} · {v.open} open
-            </span>
-            <span className="grow" />
-            {v.running ? (
-              <button
-                className="btn secondary btn-sm"
-                disabled={busy || v.stopping}
-                onClick={() => act(() => backend.StopQueue(step.id), "The queue stops after this task.")}
+      <div className="sq-bar">
+        <span className="muted">
+          {counts.done || 0} done · {open} open
+          {counts.review ? ` · ${counts.review} to review` : ""}
+          {counts.waived ? ` · ${counts.waived} waived` : ""}
+        </span>
+        <span className="grow" />
+        {v.running ? (
+          <button
+            className="btn secondary btn-sm"
+            disabled={busy || v.stopping}
+            onClick={() => act(() => backend.StopQueue(step.id), "They stop after this run.")}
+          >
+            {v.stopping ? "Stopping after this run…" : "Stop after this run"}
+          </button>
+        ) : (
+          <>
+            <label className="sq-runs" title="How open items run apart from the step's own run">
+              Open items run{" "}
+              <select
+                value={v.runs}
+                disabled={busy}
+                onChange={(e) => settings(e.target.value, v.auto)}
+                aria-label="How open items run"
               >
-                {v.stopping ? "Stopping after this task…" : "Stop after this task"}
-              </button>
-            ) : (
-              <>
-                <button
-                  className="btn primary btn-sm"
-                  disabled={busy || !v.items.some((x) => x.state === "queued") || v.approved}
-                  onClick={() => act(() => backend.RunQueue(step.id), "The queue is running.")}
-                >
-                  <Icon.run /> Run the queue
-                </button>
-                <button
-                  className="btn secondary btn-sm"
-                  disabled={busy || !v.complete || v.approved}
-                  title={v.complete ? "Every task is done or waived" : `${v.open} still open`}
-                  onClick={() => act(() => backend.ApproveQueue(step.id), "Implement approved.")}
-                >
-                  <Icon.check /> {v.approved ? "Approved" : "Approve the phase"}
-                </button>
-              </>
+                {runs.map(([k, l, d]) => (
+                  <option key={k} value={k} title={d}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {tasks && (
+              <label className="sq-auto" title="Tasks a run reports verified are done without your review">
+                <input
+                  type="checkbox"
+                  checked={v.auto}
+                  disabled={busy}
+                  onChange={(e) => settings(v.runs, e.target.checked)}
+                />{" "}
+                Accept verified tasks
+              </label>
             )}
-          </div>
-          <ul className="sq-list">
-            {v.items.map((x) => {
-              const [l, cls] = STATE[x.state] || [x.state, ""];
-              const open = !["done", "waived"].includes(x.state);
-              return (
-                <li
-                  key={x.id}
-                  className={"sq-item sq-" + x.state + (v.current === x.id ? " is-current" : "")}
-                >
-                  <code className="req-id">{x.id}</code>
-                  <span className={"badge " + cls}>
-                    {x.state === "running" && <span className="spinner" />} {l}
-                  </span>
-                  <span className="sq-text" title={x.text}>
-                    {x.text}
-                    {x.links?.length > 0 && <span className="muted"> · {x.links.join(" ")}</span>}
-                    {x.note && <small className="sq-note"> {x.note}</small>}
-                  </span>
-                  <span className="sq-meta muted">
-                    {x.runs > 1 ? `${x.runs} runs · ` : ""}
-                    {x.at && x.state !== "queued" ? ago(x.at) : ""}
-                  </span>
-                  <span className="sq-acts">
-                    {x.state === "review" && !x.note?.startsWith("waiting") && (
-                      <button
-                        className="btn secondary btn-sm"
-                        disabled={busy}
-                        onClick={() => item(x.id, "accept")}
-                      >
-                        Accept
-                      </button>
-                    )}
-                    {["review", "failed", "done"].includes(x.state) && (
-                      <button
-                        className="btn secondary btn-sm"
-                        disabled={busy || v.running}
-                        onClick={() => item(x.id, "redo")}
-                      >
-                        Redo…
-                      </button>
-                    )}
-                    {open && x.state !== "running" && (
-                      <button
-                        className="btn secondary btn-sm"
-                        disabled={busy}
-                        onClick={() => item(x.id, "waive")}
-                      >
-                        Waive…
-                      </button>
-                    )}
-                    {x.state === "waived" && (
-                      <button
-                        className="btn secondary btn-sm"
-                        disabled={busy}
-                        onClick={() => item(x.id, "reopen")}
-                      >
-                        Reopen
-                      </button>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {!v.items.length && <p className="muted">No tasks yet: run Tasks first.</p>}
-        </>
-      )}
+            <button
+              className="btn secondary btn-sm"
+              disabled={
+                busy || !v.items.some((x) => x.state === "queued") || v.approved || step.status === "running"
+              }
+              title="Run only the open items, with their context; the rest stays as it is"
+              onClick={() => act(() => backend.RunQueue(step.id), "The open items are running.")}
+            >
+              <Icon.run /> Run open items
+            </button>
+            <button
+              className="btn primary btn-sm"
+              disabled={busy || !v.complete || v.approved || step.status === "running"}
+              title={v.complete ? "Every item is done or waived" : `${v.open} still open`}
+              onClick={() => act(() => backend.ApproveQueue(step.id), `${step.title} approved.`)}
+            >
+              <Icon.check /> {v.approved ? "Approved" : "Approve the phase"}
+            </button>
+          </>
+        )}
+      </div>
+      <ul className="sq-list">
+        {v.items.map((x) => {
+          const [l, cls] = STATE[x.state] || [x.state, ""];
+          const closed = x.state === "done" || x.state === "waived";
+          return (
+            <li
+              key={x.id}
+              className={"sq-item sq-" + x.state + (v.current?.includes(x.id) ? " is-current" : "")}
+            >
+              <code className="req-id">{x.id}</code>
+              <span className={"badge " + cls} title={x.by ? "by " + x.by : undefined}>
+                {x.state === "running" && <span className="spinner" />} {l}
+                {x.verified && " ✓"}
+              </span>
+              <span className="sq-text" title={[x.text, x.evidence].filter(Boolean).join("\n")}>
+                {x.text}
+                {tasks && x.links?.length > 0 && <span className="muted"> · {x.links.join(" ")}</span>}
+                {(x.note || x.evidence) && (
+                  <small className="sq-note"> {[x.note, x.evidence].filter(Boolean).join(" · ")}</small>
+                )}
+              </span>
+              <span className="sq-meta muted">
+                {x.runs > 1 ? `${x.runs} runs · ` : ""}
+                {x.at && x.state !== "queued" ? ago(x.at) : ""}
+              </span>
+              <span className="sq-acts">
+                {tasks && x.state === "review" && (
+                  <button
+                    className="btn secondary btn-sm"
+                    disabled={busy}
+                    onClick={() => item(x.id, "accept")}
+                  >
+                    Accept
+                  </button>
+                )}
+                {x.state !== "running" && x.state !== "waived" && (
+                  <button
+                    className="btn secondary btn-sm"
+                    disabled={busy || v.running}
+                    onClick={() => item(x.id, "redo")}
+                  >
+                    Redo…
+                  </button>
+                )}
+                {!closed && x.state !== "running" && (
+                  <button
+                    className="btn secondary btn-sm"
+                    disabled={busy}
+                    onClick={() => item(x.id, "waive")}
+                  >
+                    Waive…
+                  </button>
+                )}
+                {x.state === "waived" && (
+                  <button
+                    className="btn secondary btn-sm"
+                    disabled={busy}
+                    onClick={() => item(x.id, "reopen")}
+                  >
+                    Reopen
+                  </button>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

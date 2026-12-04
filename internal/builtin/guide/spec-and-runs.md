@@ -70,37 +70,40 @@ spec. `spec_index` with `item` shows an item's links both ways ("Points
 to", "Linked from"), and `trace.json` keeps design elements and tasks with
 their links too.
 
-### Implement, one task per run
+### Items and the phase rule
 
-On the Implement step, **One task per run** turns the step into a
-**queue**. Instead of one run working through all of `tasks.md`:
-- each open task runs on its own, in `tasks.md` order;
-- each run is given only that task, the requirements and design elements
-  it links to (the **context slice**, from the feature's index), and the
-  ids of the other tasks for the same requirements;
-- for anything else it uses `spec_index`.
+**Clarify, Plan, Tasks and Implement** track their items. Each step page
+shows them under the step:
 
-Each run ticks its task in `tasks.md` when it is done and its build and
-tests pass.
+- **Clarify, Plan, Tasks:** the requirements. A check on the documents
+  decides each one:
+  - **Clarify:** done when its EARS check finds no error;
+  - **Plan:** done when a design element (`DES-###`) satisfies it;
+  - **Tasks:** done when it has a task and a test task.
+- **Implement:** the tasks. The run reports each one with the
+  `spec_report` tool: done, partial or blocked; **verified** when its build
+  and tests ran and passed; and the evidence ("mvn test: 14 passed").
+  - A task reported verified waits for you to **Accept** it.
+  - With **Accept verified tasks**, it is done at once.
+  - A tick in `tasks.md` alone is not enough.
 
-Every task has a state: queued, running, review, done, failed or waived.
-How a finished run is reviewed depends on the mode:
-- **Each task** (the default): every run waits at its gate. Approve marks
-  the task done; Request changes runs it again with your feedback.
-- **Batch:** the tasks run one after another and wait for you. You can
-  **Accept** a task, **Redo** it with feedback, or **Waive** it (with a
-  reason).
-- **Auto:** a task is done when its run ticked it in `tasks.md`; otherwise
-  it waits for you.
+**The phase rule:** a step's approval refuses while an item is open, at
+its gate or with **Approve the phase**. Every item must be done or
+**waived** (with a reason).
 
-A failed task stops the queue. **Stop after this task** stops it by hand.
-The states are kept in the feature's `trace.json`. A task whose text
-changes goes back in the queue. Tasks already ticked before the queue
-count as done.
+A step still runs as one run over the whole phase. Measured, that costs
+about 2.4× less than one run per item for the same work. Its items are
+tracked over that run.
 
-**Approve the phase** is possible only when every task is done or waived.
-Then Implement is approved and the workflow moves on. Each run's history
-records the size of its slice against the whole documents.
+**Redo** opens an item again, with your feedback. **Run open items** runs
+only the open ones, each run given its items and what they link to, as:
+- **Together:** one run (the default);
+- **Per requirement:** Implement only, one run per requirement and its
+  tasks;
+- **One per item:** the most careful, and the most costly.
+
+A requirement or task whose text changes is opened again. Item states are
+kept in the feature's `trace.json`.
 
 ### Reading by section
 

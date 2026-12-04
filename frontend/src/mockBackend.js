@@ -6063,82 +6063,97 @@ export function createMockBackend(methods) {
       if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
       return clone(r);
     },
-    // the Implement queue (core queue.go): one task per run
+    // tracked steps' items (core queue.go)
     async StepQueue(step) {
-      const q = (db.stepQueue ||= mockQueue());
+      const all = (db.stepQueues ||= {});
+      const tracked = ["clarify", "plan", "tasks", "implement"].includes(step);
+      const q = tracked ? (all[step] ||= mockQueue(step)) : { items: [] };
+      mockQueueCounts(q);
       return clone({
         ...q,
         step,
-        supported: step === "implement",
+        tracked,
         approved: db.wf?.steps?.find((x) => x.id === step)?.status === "done",
       });
     },
-    async SetStepQueue(step, on, mode) {
-      const q = (db.stepQueue ||= mockQueue());
-      Object.assign(q, { on, mode: mode || q.mode });
-      const st = db.wf?.steps?.find((x) => x.id === step);
-      if (st) st.queue = { on, mode: q.mode };
+    async SetStepQueue(step, runs, auto) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      Object.assign(q, { runs: runs || "together", auto: !!auto && step === "implement" });
       persist();
       return api.StepQueue(step);
     },
     async RunQueue(step) {
-      const q = (db.stepQueue ||= mockQueue());
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      const open = q.items.filter((x) => x.state === "queued");
+      const groups = q.runs === "item" ? open.map((x) => [x]) : [open];
       q.running = true;
-      const tick = () => {
-        const it = q.items.find((x) => x.state === "queued");
-        if (q.stopping || !it) {
-          Object.assign(q, { running: false, current: "", stopping: false });
-          mockQueueCounts(q);
+      const next = () => {
+        const g = groups.shift();
+        if (q.stopping || !g || !g.length) {
+          Object.assign(q, { running: false, current: [], stopping: false });
           persist();
           return;
         }
-        Object.assign(it, { state: "running", runs: (it.runs || 0) + 1, at: now() });
-        q.current = it.id;
+        for (const it of g) Object.assign(it, { state: "running", runs: (it.runs || 0) + 1, at: now() });
+        q.current = g.map((x) => x.id);
         persist();
         setTimeout(() => {
-          Object.assign(it, {
-            state: q.mode === "item" ? "done" : "review",
-            by: q.mode === "item" ? "you" : "",
-            at: now(),
-            run: "r-" + it.id,
-          });
-          if (q.mode === "auto")
-            Object.assign(it, { state: "done", by: "the done check (ticked in tasks.md)" });
-          mockQueueCounts(q);
+          for (const it of g)
+            if (step === "implement")
+              Object.assign(
+                it,
+                q.auto
+                  ? {
+                      state: "done",
+                      by: "the run's report (verified)",
+                      verified: true,
+                      evidence: "mvn test: 12 passed",
+                      note: "",
+                    }
+                  : {
+                      state: "review",
+                      verified: true,
+                      evidence: "mvn test: 12 passed",
+                      note: "verified: accept it",
+                    },
+              );
+            else Object.assign(it, { state: "done", by: "the check", note: "" });
           persist();
-          tick();
-        }, 1200);
+          next();
+        }, 1400);
       };
-      tick();
+      next();
     },
-    async StopQueue() {
-      (db.stepQueue ||= mockQueue()).stopping = true;
+    async StopQueue(step) {
+      ((db.stepQueues ||= {})[step] ||= mockQueue(step)).stopping = true;
       persist();
     },
     async QueueItemAction(step, id, action, note) {
-      const q = (db.stepQueue ||= mockQueue());
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
       const it = q.items.find((x) => x.id === id);
       if (!it) throw new Error("no item " + id);
       if (action === "waive" && !note?.trim()) throw new Error("say why it is waived");
+      if (action === "accept" && step !== "implement")
+        throw new Error("a requirement's check decides it here: redo it, or waive it");
       Object.assign(
         it,
         {
           accept: { state: "done", by: "you", note: "" },
-          redo: { state: "queued", note: note || "run again" },
-          reopen: { state: "queued", note: "" },
+          redo: { state: "queued", note: note || "run again", by: "redo" },
+          reopen: { state: "queued", note: "", by: "" },
           waive: { state: "waived", by: "you", note },
         }[action],
         { at: now() },
       );
-      mockQueueCounts(q);
       persist();
       return api.StepQueue(step);
     },
     async ApproveQueue(step) {
-      const q = (db.stepQueue ||= mockQueue());
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      mockQueueCounts(q);
       if (!q.complete)
         throw new Error(
-          `${q.open} items still open: each must be done or waived before the phase is approved`,
+          `${q.open} items still open in ${step}: each must be done or waived before the phase is approved`,
         );
       const st = db.wf?.steps?.find((x) => x.id === step);
       if (st) st.status = "done";
@@ -9725,8 +9740,30 @@ function skeleton(lang, name, desc, params, body = {}) {
   }
 }
 
-// the Implement queue's tasks (mirrors core queue.go)
-function mockQueue() {
+// a tracked step's items (mirrors core queue.go): the requirements for
+// Clarify, Plan and Tasks; the tasks for Implement
+function mockQueue(step) {
+  const reqs = [
+    [
+      "FR-001",
+      "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+    ],
+    [
+      "FR-002",
+      "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+    ],
+    [
+      "FR-003",
+      "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+    ],
+    ["FR-004", "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation."],
+    ["FR-005", "THE VALUATION SERVICE SHALL respond fast and round values appropriately."],
+  ];
+  const missing = {
+    clarify: { "FR-005": "" },
+    plan: { "FR-005": "no design element satisfies it" },
+    tasks: { "FR-003": "no test task", "FR-005": "no task builds it" },
+  }[step];
   const t = (id, text, links, state = "queued", extra = {}) => ({
     id,
     text,
@@ -9735,40 +9772,60 @@ function mockQueue() {
     phase: "Phase 3: User Story 1",
     ...extra,
   });
-  const q = {
-    on: false,
-    mode: "item",
+  const items =
+    step === "implement"
+      ? [
+          t("T001", "Create the Maven project per the plan", [], "done", {
+            phase: "Phase 1: Setup",
+            ticked: true,
+            by: "ticked in tasks.md",
+          }),
+          t("T010", "Contract test for POST /valuations", ["FR-001"], "done", {
+            test: true,
+            by: "you",
+            verified: true,
+            evidence: "mvn test: 9 passed",
+          }),
+          t("T011", "Unknown-symbol test", ["FR-002"], "review", {
+            test: true,
+            verified: true,
+            evidence: "mvn test: 10 passed",
+            note: "verified: accept it",
+          }),
+          t("T012", "Implement the PriceSource port and its adapter", ["DES-001", "DES-002"], "review", {
+            note: "done, but not verified",
+            evidence: "the build could not run: Maven is not installed",
+          }),
+          t("T013", "Implement ValuationService", ["FR-001", "DES-001"], "queued", {
+            note: "the run did not finish it",
+          }),
+          t("T014", "Map unknown symbols to PRICE_NOT_FOUND", ["FR-002"]),
+          t("T015", "Return 503 with Retry-After while the price source is down", ["FR-003", "DES-003"]),
+        ]
+      : reqs.map(([id, text]) =>
+          id in (missing || {})
+            ? {
+                id,
+                text,
+                state: "queued",
+                note:
+                  missing[id] || "Vague wording: “appropriately”, “fast”. Say how much, how fast or which.",
+              }
+            : { id, text, state: "done", by: "the check" },
+        );
+  return {
+    kind: step === "implement" ? "task" : "requirement",
+    runs: "together",
+    auto: false,
     feature: "001-portfolio-valuation",
     running: false,
-    items: [
-      t("T001", "Create the Maven project per the plan", [], "done", {
-        phase: "Phase 1: Setup",
-        ticked: true,
-        by: "ticked in tasks.md",
-      }),
-      t(
-        "T010",
-        "Contract test for POST /valuations in src/test/java/…/ValuationContractTest.java",
-        ["FR-001"],
-        "queued",
-        { test: true },
-      ),
-      t("T011", "Unknown-symbol test in src/test/java/…/UnknownSymbolTest.java", ["FR-002"], "queued", {
-        test: true,
-      }),
-      t("T012", "Implement the PriceSource port and its adapter", ["DES-001", "DES-002"]),
-      t("T013", "Implement ValuationService in src/main/java/…/ValuationService.java", ["FR-001", "DES-001"]),
-      t("T014", "Map unknown symbols to PRICE_NOT_FOUND", ["FR-002"]),
-      t("T015", "Return 503 with Retry-After while the price source is down", ["FR-003", "DES-003"]),
-    ],
+    items,
   };
-  mockQueueCounts(q);
-  return q;
 }
 
 function mockQueueCounts(q) {
   q.open = q.items.filter((x) => !["done", "waived"].includes(x.state)).length;
-  q.complete = q.open === 0;
+  q.complete = q.open === 0 && q.items.length > 0;
 }
 
 // a feature as SpecRequirements reports it (mirrors internal/trace)

@@ -64,6 +64,8 @@ type Box struct {
 	useConnector func(ctx context.Context, id string, values map[string]string) (string, error)
 	// specIndex: spec_index
 	specIndex func(ctx context.Context, q SpecQuery) (string, error)
+	// specReport: spec_report
+	specReport func(ctx context.Context, r SpecReportArgs) (string, error)
 }
 
 // Config wires a Box to the app.
@@ -94,11 +96,14 @@ type Config struct {
 	// SpecIndex reads a Spec Kit feature's documents by section (core
 	// specindex.go): what spec_index answers
 	SpecIndex func(ctx context.Context, q SpecQuery) (string, error)
+	// SpecReport records an Implement run's report on one task (core
+	// queue.go): what spec_report does
+	SpecReport func(ctx context.Context, r SpecReportArgs) (string, error)
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

@@ -363,7 +363,7 @@ var stepScope = map[string]string{
 	"tasks":        "Only write `tasks.md` in the current feature folder.",
 	"analyze":      "Read-only: report findings; do not change any file.",
 	"checklist":    "Only write the checklist file under the current feature's `checklists/`.",
-	"implement":    "Implement the tasks in `tasks.md` in order, marking each one done ([X]) when it is finished. Stop at the first failing build or test and report it.",
+	"implement":    "Implement the open tasks in `tasks.md` in order (skip the ones already ticked [X]). Stop at the first failing build or test and report it.",
 }
 
 // specKitStep fills in how step i of the Spec workflow runs in this
@@ -387,6 +387,9 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 	}
 	if s.ID != "constitution" {
 		g = append(g, specIndexGuide(s.ID))
+	}
+	if s.ID == "implement" {
+		g = append(g, specReportGuide)
 	}
 	if s.ID == "analyze" {
 		if gs := coverageGaps(root); gs != "" {

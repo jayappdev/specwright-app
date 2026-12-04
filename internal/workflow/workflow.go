@@ -64,26 +64,28 @@ type Step struct {
 	Retries      int     `json:"retries"` // automatic retries on agent failure
 	Status       string  `json:"status"`  // pending|running|paused|done|failed|cancelled|interrupted
 	LastRun      string  `json:"lastRun,omitempty"`
-	// Queue: the step runs one item at a time (Implement: one task per run)
-	// instead of one run over everything (design 2026-12-03 §4, M3)
+	// Queue: how its open items run apart from the phase's own run
 	Queue *Queue `json:"queue,omitempty"`
 	// Guide is how to run the step in this project (the Spec Kit skill to
 	// follow and its scope), set by the app when the prompt is composed.
 	Guide string `json:"-"`
 }
 
-// Queue is how a step's queue runs.
+// Queue is how a tracked step (Clarify, Plan, Tasks, Implement) runs its
+// open items when they are run apart from the phase's own run (design
+// 2026-12-03 §9a): a redo, or work left open.
 type Queue struct {
-	On bool `json:"on"`
-	// Mode: "item" (each run waits for your approval: approve, or request
-	// changes to redo it), "batch" (runs go on; you accept them after) or
-	// "auto" (an item is done when its done check holds: a task ticked in
-	// tasks.md; else it waits for you)
-	Mode string `json:"mode"`
+	// Runs: "together" (one run for every open item; the default),
+	// "requirement" (Implement: one run per requirement and its tasks) or
+	// "item" (one run per item)
+	Runs string `json:"runs,omitempty"`
+	// Auto: tasks the run reports verified (build and tests passed) are
+	// accepted without review (Implement)
+	Auto bool `json:"auto,omitempty"`
 }
 
-// QueueModes are the queue's review modes.
-var QueueModes = []string{"item", "batch", "auto"}
+// QueueRuns are the ways to split a queue into runs.
+var QueueRuns = []string{"together", "requirement", "item"}
 
 // Budget caps what one step run may consume. Zero means no limit.
 type Budget struct {

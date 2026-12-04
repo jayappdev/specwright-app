@@ -1,8 +1,11 @@
 package trace
 
-// Queue state (design §3.4, M3): where each item stands in a phase's queue,
-// kept in trace.json with the item. The app (core queue.go) runs the
-// queue; this file has the states and the rules.
+// Item tracking (design §3.4, §9a): where each item stands in each phase,
+// kept in trace.json with the item. Clarify, Plan and Tasks track the
+// requirements, decided by checks on the documents (Check); Implement
+// tracks the tasks, done when a run reports them verified or the person
+// accepts them. The app (core queue.go) runs the phases; this file has the
+// states and the rules.
 
 import "time"
 
@@ -18,12 +21,16 @@ const (
 
 // Phase is an item's place in one phase's queue.
 type Phase struct {
-	State string    `json:"state"`
-	Run   string    `json:"run,omitempty"`  // the last run on it
-	Runs  int       `json:"runs,omitempty"` // how many runs it took
-	Note  string    `json:"note,omitempty"` // the waiver's reason, the redo's feedback, why it failed, "changed"
-	By    string    `json:"by,omitempty"`   // who accepted or waived it: "you", "the done check"
-	At    time.Time `json:"at"`
+	State string `json:"state"`
+	Run   string `json:"run,omitempty"`  // the last run on it
+	Runs  int    `json:"runs,omitempty"` // how many runs it took
+	Note  string `json:"note,omitempty"` // what is missing, the waiver's reason, the redo's feedback, why it failed
+	// Verified: the run reported its build and tests passed (spec_report),
+	// with Evidence ("mvn test: 14 passed")
+	Verified bool      `json:"verified,omitempty"`
+	Evidence string    `json:"evidence,omitempty"`
+	By       string    `json:"by,omitempty"` // who accepted or waived it: "you", "the done check"
+	At       time.Time `json:"at"`
 }
 
 // Closed reports whether a state ends the item's part in the phase.
@@ -65,20 +72,62 @@ func reopen(it *Item, at time.Time) {
 	}
 }
 
-// QueueItems are the items of a phase's queue, in order: for implement,
-// the tasks (tasks.md order); removed items are out.
+// Tracked are the phases whose items are tracked.
+var Tracked = []string{"clarify", "plan", "tasks", "implement"}
+
+// QueueItems are a phase's items, in order: Implement's tasks (tasks.md
+// order); the requirements for Clarify, Plan and Tasks. Removed items are
+// out.
 func QueueItems(t File, phase string) []Item {
 	var out []Item
 	for _, it := range t.Items {
 		if !it.Removed.IsZero() {
 			continue
 		}
-		if phase == "implement" && it.Kind == "task" {
+		if phase == "implement" && it.Kind == "task" || phase != "implement" && it.Kind == "requirement" {
 			out = append(out, it)
 		}
 	}
-	sortTasks(out)
+	if phase == "implement" {
+		sortTasks(out)
+	}
 	return out
+}
+
+// Check is a requirement's check in Clarify, Plan or Tasks: whether the
+// documents now do what the phase must, and what is missing when not.
+// ears is the requirement's EARS check; row its traceability row.
+func Check(phase string, ears *EARS, row Row, m Matrix) (bool, string) {
+	switch phase {
+	case "clarify":
+		if ears != nil {
+			for _, f := range ears.Findings {
+				if f.Level == "error" {
+					return false, f.Message
+				}
+			}
+		}
+		return true, ""
+	case "plan":
+		if !m.HasPlan {
+			return false, "no plan.md yet"
+		}
+		if len(row.Design) == 0 {
+			return false, "no design element satisfies it"
+		}
+		return true, ""
+	case "tasks":
+		switch {
+		case !m.HasTasks:
+			return false, "no tasks.md yet"
+		case len(row.Tasks) == 0:
+			return false, "no task builds it"
+		case len(row.Tests) == 0:
+			return false, "no test task"
+		}
+		return true, ""
+	}
+	return false, ""
 }
 
 // sortTasks orders tasks as tasks.md lists them (by line).

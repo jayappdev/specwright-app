@@ -207,6 +207,40 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "spec_report",
+    "title": "Spec report",
+    "group": "read",
+    "description": "In the Spec workflow's Implement step: report one task you worked on, after building it and running its tests. outcome: done, partial or blocked; verified: true only when the build and the tests it names ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run. A task counts as done only when it is reported verified. Call it once per task.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "description": "The command and its result, or why it could not run",
+          "type": "string"
+        },
+        "item": {
+          "description": "The task id, e.g. T012",
+          "type": "string"
+        },
+        "outcome": {
+          "description": "done | partial | blocked",
+          "type": "string"
+        },
+        "verified": {
+          "description": "The build and its tests ran and passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "item",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "search_knowledge",
     "title": "Search knowledge bases",
     "group": "read",

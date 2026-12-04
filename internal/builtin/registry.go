@@ -60,6 +60,14 @@ var registry = []Tool{
 			"query":     p("string", "Words to search the feature's documents for"),
 			"max_chars": p("integer", "Cut a section at this many characters (default 12000)"),
 		})},
+	{Name: "spec_report", Title: "Spec report", Group: "read", ReadOnly: true, run: specReport,
+		Desc: "In the Spec workflow's Implement step: report one task you worked on, after building it and running its tests. outcome: done, partial or blocked; verified: true only when the build and the tests it names ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run. A task counts as done only when it is reported verified. Call it once per task.",
+		Schema: obj(map[string]any{
+			"item":     p("string", "The task id, e.g. T012"),
+			"outcome":  p("string", "done | partial | blocked"),
+			"verified": p("boolean", "The build and its tests ran and passed"),
+			"evidence": p("string", "The command and its result, or why it could not run"),
+		}, "item", "outcome")},
 	{Name: "search_knowledge", Title: "Search knowledge bases", Group: "read", ReadOnly: true, run: searchKnowledge,
 		Desc: "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from; `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
 		Schema: obj(map[string]any{
