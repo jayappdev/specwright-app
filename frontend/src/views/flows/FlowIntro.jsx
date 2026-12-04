@@ -15,7 +15,8 @@ import { attachBlob } from "../../Attachments.jsx";
 import { Icon } from "../../ui.jsx";
 import { mdRender } from "../../markdown.js";
 import { CopyButton } from "../../CopyButton.jsx";
-import { continueInPlayground, openFilePicker } from "../Playground.jsx";
+import { continueInPlayground, openFilePicker, toolSteps } from "../Playground.jsx";
+import { Activity, AssistantMark } from "../../components/Activity.jsx";
 import { FlowWizard, startWizardWith, wz } from "./FlowWizard.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
 import { routeOf, intentOf, answerOf, endOf, sourcesBlock, DATA_FILES } from "./intro.js";
@@ -300,26 +301,19 @@ function Turn({ t }) {
   const answer = answerOf(evs),
     state = endOf(evs);
   const problem = evs.find((e) => ["error", "budget.exceeded"].includes(e.type));
-  const used = toolsUsed(evs);
   return (
     <div className="fi-turn">
       <div className="fi-msg fi-msg-user">
         <div className="fi-msg-bubble">{t.q}</div>
       </div>
       <div className="fi-msg fi-msg-ai">
-        <div className="fi-avatar" aria-hidden="true">
-          <Icon.spark />
-        </div>
+        <AssistantMark />
         <div className="fi-msg-body" aria-live="polite">
           <div className="fi-msg-meta">
-            <b>Assistant</b>
-            {used && (
-              <span className="fi-used" title="Tools the AI used for this answer">
-                <Icon.tool /> {used}
-              </span>
-            )}
+            <b>FlowWright</b>
             {!state && <span className="muted">{answer ? "writing…" : "working…"}</span>}
           </div>
+          <Activity steps={toolSteps(evs, t.id)} />
           {problem && (
             <div className="banner error">{problem.summary || problem.message || "It failed."}</div>
           )}
@@ -343,19 +337,6 @@ function Turn({ t }) {
       </div>
     </div>
   );
-}
-
-// toolsUsed: "query_data ×2 · read_file" for a turn, or ""
-function toolsUsed(evs) {
-  const n = new Map();
-  for (const e of evs)
-    if (e.type === "tool.call") {
-      const name = String(e.tool || "tool")
-        .split("__")
-        .pop();
-      n.set(name, (n.get(name) || 0) + 1);
-    }
-  return [...n].map(([k, c]) => (c > 1 ? `${k} ×${c}` : k)).join(" · ");
 }
 
 // --- sources: what the conversation is connected to ---------------------------------------------

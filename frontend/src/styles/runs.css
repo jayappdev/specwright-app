@@ -6000,3 +6000,140 @@ button.ctx-chip {
 .ftree .chat-none {
   padding: 4px 10px;
 }
+
+/* ---- What the AI did (components/Activity.jsx): condensed, then the steps ------------ */
+.act {
+  margin: 2px 0 12px;
+}
+.act-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.act-sum:hover {
+  color: var(--fg);
+}
+.act-sum:focus-visible,
+.act-more:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.act-chev,
+.act-more {
+  display: inline-grid;
+  place-items: center;
+  font-size: 16px;
+  line-height: 1;
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+.act.is-open > .act-sum .act-chev {
+  transform: rotate(-90deg);
+}
+.act-bad {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+  color: var(--error);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.act-list {
+  list-style: none;
+  margin: 10px 0 4px;
+  padding: 0 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: act-in 0.15s ease-out;
+}
+.act-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 36px;
+  font-size: 14px;
+}
+.act-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  color: var(--muted);
+}
+.act-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.act-icon .spinner {
+  width: 14px;
+  height: 14px;
+}
+.act-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.act-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.act-more {
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.act-more:hover,
+.act-more.on {
+  border-color: var(--border);
+  color: var(--fg);
+}
+.act-more.on {
+  transform: rotate(-90deg);
+}
+.act-step.is-bad .act-icon {
+  color: var(--error);
+}
+.act-detail {
+  margin: 4px 0 10px 34px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.act-detail .pg-tool-body,
+.act-detail .chat-chip-body {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+@keyframes act-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+/* the app's mark beside the AI's answers */
+.ai-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.ai-mark .logo {
+  display: block;
+  border-radius: 8px;
+}

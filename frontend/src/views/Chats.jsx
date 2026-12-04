@@ -5,6 +5,7 @@
 // results open in the content viewer (tables, charts with Export PNG);
 // charts show at once. Files can be attached; suggested follow-ups and
 // /refresh, /data and /steps work in the message box.
+import { Activity, AssistantMark } from "../components/Activity.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ContentView, chartOf, RenderPreview } from "../ContentView.jsx";
@@ -334,82 +335,98 @@ function useResult(s, name) {
   return name ? c.results[rk] : undefined;
 }
 
-// StepChip: a step the chat ran ("▸ ran Query sales · 0.8 s"); open, the
-// fields it got and what it gave (a table, a chart, text). A chart shows
-// at once.
-function StepChip({ r, s, k }) {
-  const c = cs();
+// a chat step's kind, for its icon (activity.js)
+const stepKind = (r) =>
+  /query|sql/i.test(r.title || "") || r.args?.sql
+    ? "data"
+    : /search/i.test(r.title || "")
+      ? "search"
+      : /chart|table|dashboard/i.test(r.title || "")
+        ? "chart"
+        : "tool";
+
+// chatSteps: the steps a chat ran, as Activity steps (components/Activity.jsx)
+function chatSteps(steps, s, k) {
+  return (steps || []).map((r, i) => ({
+    key: i,
+    kind: stepKind(r),
+    title: r.title || "a step",
+    state: r.status === "running" ? "running" : r.error ? "failed" : "ok",
+    note: r.durationMs ? (r.durationMs / 1000).toFixed(1) + " s" : "",
+    detail: () => <StepBody r={r} s={s} />,
+  }));
+}
+
+// StepBody: what a step got (its fields, its SQL) and gave (a table, a
+// chart, text), and the files it saved
+function StepBody({ r, s }) {
   const result = useResult(s, r.status === "running" ? "" : r.data);
-  const chart = result ? chartOf(result) : "";
-  const open = !!c.open[k];
-  const toggle = () => {
-    if (open) delete c.open[k];
-    else c.open[k] = true;
-    update();
-  };
-  const label =
-    r.status === "running"
-      ? "running " + r.title + "…"
-      : r.error
-        ? r.title + " did not run"
-        : "ran " + r.title + (r.durationMs ? " · " + (r.durationMs / 1000).toFixed(1) + " s" : "");
   return (
-    <div className={"chat-chip-wrap" + (r.error ? " bad" : "")}>
-      <button className="chat-chip" onClick={toggle} disabled={r.status === "running"} aria-expanded={open}>
-        {r.status === "running" ? (
-          <span className="spinner" />
-        ) : (
-          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-        )}{" "}
-        {label}
-      </button>
+    <div className="chat-chip-body">
+      {r.error && <div className="banner error">{r.error}</div>}
+      {r.args && Object.keys(r.args).length > 0 && (
+        <div className="chat-chip-args">
+          {Object.entries(r.args).map(([a, v]) =>
+            a === "sql" ? (
+              <pre key={a} className="chat-sql">
+                {v}
+              </pre>
+            ) : (
+              <div key={a}>
+                <code className="inline-code">{a}</code> {typeof v === "string" ? v : JSON.stringify(v)}
+              </div>
+            ),
+          )}
+        </div>
+      )}
       {(r.files || []).length > 0 && (
-        <span className="chat-chip-files">
+        <div className="chat-chip-files">
           Saved:{" "}
           {r.files.map((p) => (
             <FileLink key={p} path={p}>
               {p}
             </FileLink>
           ))}
-        </span>
-      )}
-      {chart && !open && (
-        <div className="chat-chart">
-          <RenderPreview text={chart} format="html" />
         </div>
       )}
-      {open && (
-        <div className="chat-chip-body">
-          {r.error && <div className="banner error">{r.error}</div>}
-          {r.args && Object.keys(r.args).length > 0 && (
-            <div className="chat-chip-args">
-              {Object.entries(r.args).map(([a, v]) =>
-                a === "sql" ? (
-                  <pre key={a} className="chat-sql">
-                    {v}
-                  </pre>
-                ) : (
-                  <div key={a}>
-                    <code className="inline-code">{a}</code> {typeof v === "string" ? v : JSON.stringify(v)}
-                  </div>
-                ),
-              )}
-            </div>
-          )}
-          {r.run && (
-            <button className="link chat-chip-run" onClick={() => showFlowRun(r.run)}>
-              View its run in Run flows
-            </button>
-          )}
-          {result === null && <p className="muted">Loading…</p>}
-          {result && <ContentView title={r.title} text={result} name={r.data} compact />}
-        </div>
+      {r.run && (
+        <button className="link chat-chip-run" onClick={() => showFlowRun(r.run)}>
+          View its run in Run flows
+        </button>
       )}
+      {result === null && <p className="muted">Loading…</p>}
+      {result && <ContentView title={r.title} text={result} name={r.data} compact />}
     </div>
   );
 }
 
+// StepChart: a chart a step drew, shown at once under the answer
+function StepChart({ r, s }) {
+  const result = useResult(s, r.status === "running" ? "" : r.data);
+  const chart = result ? chartOf(result) : "";
+  if (!chart) return null;
+  return (
+    <div className="chat-chart">
+      <RenderPreview text={chart} format="html" />
+    </div>
+  );
+}
+
+// ChatActivity: a message's steps, condensed, and their charts
+function ChatActivity({ steps, s, k }) {
+  if (!steps?.length) return null;
+  return (
+    <>
+      <Activity steps={chatSteps(steps, s, k)} />
+      {steps.map((r, i) => (
+        <StepChart key={i} r={r} s={s} />
+      ))}
+    </>
+  );
+}
+
 function Avatar({ role }) {
+  if (role === "assistant") return <AssistantMark />;
   return (
     <div className={"chat-avatar chat-avatar-" + role} aria-hidden="true">
       {role === "user" ? <Icon.user /> : role === "note" ? <Icon.book /> : <Icon.spark />}
@@ -424,14 +441,12 @@ function Message({ m, s, last, onAsk }) {
       <div className="chat-bubble">
         {m.role !== "user" && (
           <div className="chat-who">
-            {m.role === "note" ? "Note" : "Assistant"}
+            {m.role === "note" ? "Note" : "FlowWright"}
             {m.at && <span className="muted"> · {ago(m.at)}</span>}
             {m.role === "assistant" && <MessageUsage m={m} />}
           </div>
         )}
-        {(m.steps || []).map((r, i) => (
-          <StepChip key={i} r={r} s={s} k={keyOf(s) + "/" + m.id + "/" + i} />
-        ))}
+        <ChatActivity steps={m.steps} s={s} k={keyOf(s) + "/" + m.id} />
         {m.role === "user" ? (
           <div className="chat-q">{m.text}</div>
         ) : (
@@ -705,11 +720,9 @@ function Conversation({ s, f }) {
             <Avatar role="assistant" />
             <div className="chat-bubble">
               <div className="chat-who">
-                Assistant <span className="muted">· {live ? "writing…" : "thinking…"}</span>
+                FlowWright <span className="muted">· {live ? "writing…" : "thinking…"}</span>
               </div>
-              {(c.liveSteps[k] || []).map((r, i) => (
-                <StepChip key={i} r={r} s={s} k={k + "/live/" + i} />
-              ))}
+              <ChatActivity steps={c.liveSteps[k]} s={s} k={k + "/live"} />
               {live ? (
                 <div
                   className="rich md"

@@ -34,7 +34,6 @@ import { NeedWorkspace } from "./Wizard.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { Linkify, FileLink } from "../FileLinks.jsx";
-import { EventIcon } from "../EventIcon.jsx";
 import { openFlowRunner } from "./flowrun/model.jsx";
 import { ResultsLink } from "../RunResults.jsx";
 import { AiProgress } from "../AiProgress.jsx";
@@ -42,6 +41,8 @@ import { applyToolRevision, reloadTool } from "./tools/model.jsx";
 import { proposedTool } from "./tools/toolHistory.js";
 import { conversations, contextWindow, contextBlock, savedVersionOf } from "./askai.js";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
+import { Activity, AssistantMark } from "../components/Activity.jsx";
+import { stepOf } from "../activity.js";
 
 // an Ask AI list row's state: a conversation's last answer, or a flow run's
 const ITEM_STATE = {
@@ -292,67 +293,55 @@ function callFiles(runId, n, res) {
     .map((f) => ({ label: f.split("/").pop(), path: r.dir + "/" + f }));
 }
 
-function ToolCall({ c, n, runId }) {
+// ToolCallBody: a tool call's input and result
+export function ToolCallBody({ c, n, runId }) {
   const { call, res, ext } = c,
     args = call.args || {};
   const name = /extension_managed$/.test(call.tool || "")
     ? `project tool → ${args.name || "?"}`
     : (call.tool || "").replace(/^mcp__agentbridge__/, "");
   const output = ext?.output ?? res?.output;
-  const state = !res ? "running" : res.ok ? "ok" : "failed";
   return (
-    <details
-      className={"pg-tool" + (state === "failed" ? " is-error" : "")}
-      open={state === "failed" || undefined}
-    >
-      <summary>
-        <span className="pg-tool-n">{n}</span>
-        <EventIcon e={call} />
-        <b>{name}</b>
-        <span className="tool-arg">
-          {/extension_managed$/.test(call.tool || "") ? (
-            ""
-          ) : (
-            <Linkify text={call.summary?.replace(call.tool, "").trim()} />
-          )}
-        </span>
-        <span className="tool-state">
-          {state === "running" ? (
-            <span className="spinner" />
-          ) : (
-            <>
-              {state}
-              {res?.duration_ms != null ? " · " + fmtMs(res.duration_ms) : ""}
-            </>
-          )}
-        </span>
-      </summary>
-      <div className="pg-tool-body">
-        <div className="muted">Input</div>
-        <ContentView
-          compact
-          format="json"
-          title={name + " input"}
-          text={JSON.stringify(
-            /extension_managed$/.test(call.tool || "") ? (args.arguments ?? args) : args,
-            null,
-            2,
-          )}
-          files={callFiles(runId, n, res).filter((f) => /input|args/.test(f.label))}
-        />
-        {res && (
-          <>
-            <div className="muted">Result{ext ? ` · exit ${ext.exit_code}` : ""}</div>
-            <ContentView
-              title={name + " output"}
-              text={output || (res.ok ? "" : "failed")}
-              files={callFiles(runId, n, res).filter((f) => /output/.test(f.label))}
-            />
-          </>
+    <div className="pg-tool-body">
+      <div className="muted">Input</div>
+      <ContentView
+        compact
+        format="json"
+        title={name + " input"}
+        text={JSON.stringify(
+          /extension_managed$/.test(call.tool || "") ? (args.arguments ?? args) : args,
+          null,
+          2,
         )}
-      </div>
-    </details>
+        files={callFiles(runId, n, res).filter((f) => /input|args/.test(f.label))}
+      />
+      {res && (
+        <>
+          <div className="muted">Result{ext ? ` · exit ${ext.exit_code}` : ""}</div>
+          <ContentView
+            title={name + " output"}
+            text={output || (res.ok ? "" : "failed")}
+            files={callFiles(runId, n, res).filter((f) => /output/.test(f.label))}
+          />
+        </>
+      )}
+    </div>
   );
+}
+
+// toolSteps: a run's tool calls as Activity steps (components/Activity.jsx)
+export function toolSteps(evs, runId) {
+  return toolCalls(evs).map((c, i) => {
+    const st = stepOf(c.call.tool, c.call.args || {});
+    const ok = c.res ? c.res.ok !== false : true;
+    return {
+      key: c.call.seq ?? i,
+      ...st,
+      state: !c.res ? "running" : ok ? "ok" : "failed",
+      note: c.res?.duration_ms != null ? fmtMs(c.res.duration_ms) : "",
+      detail: () => <ToolCallBody c={c} n={i + 1} runId={runId} />,
+    };
+  });
 }
 
 const TOOL_GROUPS = [
@@ -653,12 +642,10 @@ function Turn({ t, last, anyRunning }) {
         </div>
       </div>
       <div className="chat-msg chat-assistant">
-        <div className="chat-avatar chat-avatar-assistant" aria-hidden="true">
-          <Icon.spark />
-        </div>
+        <AssistantMark />
         <div className="chat-bubble">
           <div className="chat-who">
-            Assistant
+            FlowWright
             {t.at && <span className="muted"> · {ago(t.at)}</span>}
             {running ? (
               <span className="muted"> · {answer ? "writing…" : "working…"}</span>
@@ -674,20 +661,7 @@ function Turn({ t, last, anyRunning }) {
               </InfoTip>
             )}
           </div>
-          {calls.length > 0 && (
-            <details className="pg-calls">
-              <summary className="chat-chip">
-                <Icon.tool /> {running && !ended ? "Running" : "Ran"} {calls.length} tool
-                {calls.length === 1 ? "" : "s"}
-                {u.toolErr ? ` · ${u.toolErr} failed` : ""}
-              </summary>
-              <div className="pg-tools">
-                {calls.map((c, k) => (
-                  <ToolCall key={c.call.seq} c={c} n={k + 1} runId={t.id} />
-                ))}
-              </div>
-            </details>
-          )}
+          <Activity steps={toolSteps(evs, t.id)} />
           <SavedVersions calls={calls} />
           {problems.map((e) => (
             <div
