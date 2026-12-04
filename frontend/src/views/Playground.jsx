@@ -4,6 +4,7 @@
 // continues the one before (its parents), so the agent gets the earlier
 // questions and answers. Each answer shows the tools it ran and, on its ⓘ,
 // the tokens, cost or premium requests, model calls and time it took.
+import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 import { registerPlace } from "../navigation.js";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { PROMPT_STATUS_LABEL, RUN_KIND_LONG } from "../labels.js";
@@ -1181,144 +1182,166 @@ export function Playground() {
   };
   const total = sumUsage(turns.map((t) => usageOf(S.events[t.id] || [])));
   return (
-    <div className={"files chats askai" + (r?.kind !== "flow" && panelOpen() ? " with-panel" : "")}>
-      <Pane
-        k="playground"
-        v="--pane-l"
-        pane=".ftree"
-        min={200}
-        max={560}
-        label="Resize the conversation list"
-      />
-      <nav className="ftree" aria-label="Ask AI conversations">
-        <ListHead title="Ask AI" count={convs.size || null}>
-          <RefreshButton label="Refresh the list" every={PLAYGROUND_POLL} onRefresh={() => loadPast(true)} />
-          <button className="btn primary" onClick={newConversation}>
-            <Icon.plus /> New
-          </button>
-        </ListHead>
-        {!items.length && (
-          <EmptyState compact title="No conversations yet">
-            Your questions to the AI about this project appear here, each with its follow-ups.
-          </EmptyState>
-        )}
-        {items.length > 0 && <RunListBar area="playground" runs={items} />}
-        {items.length > 0 && (
-          <>
-            <FilterChips
-              label="Status"
-              value={p.fState}
-              total={items.length}
-              options={countBy(items, itemState, ITEM_STATE)}
-              onChange={(v) => ((p.fState = v), update())}
-            />
-            <FilterChips
-              label="Kind"
-              value={p.fKind}
-              total={items.length}
-              options={countBy(items, (x) => (x.kind === "flow" ? "flow" : "question"), {
-                question: "Questions",
-                flow: "Flow runs",
-              })}
-              onChange={(v) => ((p.fKind = v), update())}
-            />
-          </>
-        )}
-        {(() => {
-          const shown = items.filter(
-            (x) =>
-              (!p.fState || itemState(x) === p.fState) &&
-              (!p.fKind || (x.kind === "flow" ? "flow" : "question") === p.fKind),
-          );
-          const { groups, pg } = pageGroups(
-            "playground",
-            visibleRuns(
-              "playground",
-              shown,
-              (x) =>
-                (x.turns || [x]).map((t) => (t.title || "") + " " + (t.prompt || "")).join(" ") +
-                " " +
-                (x.flow || ""),
-            ).map((g) => [...g, g[1].length]),
-            [p.fState, p.fKind, hk("playground").q, hk("playground").view].join("|"),
-          );
-          return (
-            <>
-              {groups.map(([g, list, all]) => (
-                <RunGroup key={g || "-"} area="playground" name={g} count={all}>
-                  {list.map((x) => {
-                    const fst = x.kind === "flow" ? S.flowRuns[x.id] : null;
-                    const active = x.kind === "flow" ? x.id === p.sel : x.turns.some((t) => t.id === p.sel);
-                    const lst = x.kind === "flow" ? null : stateOf(S.events[x.last.id] || []);
-                    return (
-                      <button
-                        key={x.id}
-                        className={
-                          "run-item" + (active ? " active" : "") + (x.kind === "flow" ? " pg-flow-item" : "")
-                        }
-                        onClick={() => select(x.kind === "flow" ? x.id : x.last.id)}
-                      >
-                        <PickBox area="playground" id={x.id} />
-                        <span
-                          className={"ask-item-icon" + (x.kind === "flow" ? " is-flow" : "")}
-                          aria-hidden="true"
-                        >
-                          {x.kind === "flow" ? <Icon.flow /> : <Icon.chat />}
-                        </span>
-                        <span className="run-item-top">
-                          {x.kind === "flow" ? (
-                            <span className="pg-item-text">
-                              <span className="pg-flow-tag">
-                                <Icon.flow /> flow
-                              </span>{" "}
-                              {fst?.flowName || x.flow}
-                            </span>
-                          ) : (
-                            <span className="pg-item-text">{(x.title || promptOf(x)).split("\n")[0]}</span>
-                          )}
-                          {x.kind === "flow" ? (
-                            <Pill
-                              s={
-                                {
-                                  review: "paused",
-                                  stopped: "cancelled",
-                                  interrupted: "failed",
-                                  scheduled: "pending",
-                                }[fst?.status || x.state] ||
-                                fst?.status ||
-                                x.state
-                              }
-                              label={
-                                {
-                                  review: "Waiting",
-                                  done: "Completed",
-                                  failed: "Failed",
-                                  stopped: "Stopped",
-                                  running: "Running",
-                                  scheduled: "Scheduled",
-                                  interrupted: "Interrupted",
-                                }[fst?.status || x.state]
-                              }
-                            />
-                          ) : lst === "running" || lst === "failed" || lst === "cancelled" ? (
-                            <Pill s={lst} label={PROMPT_STATUS_LABEL[lst]} />
-                          ) : null}
-                        </span>
-                        <small>
-                          {x.kind === "flow"
-                            ? new Date(x.at).toLocaleString()
-                            : `${x.turns.length} question${x.turns.length === 1 ? "" : "s"} · ${ago(x.at)}`}
-                        </small>
-                      </button>
-                    );
+    <div
+      className={
+        "files chats askai" +
+        (r?.kind !== "flow" && panelOpen() ? " with-panel" : "") +
+        (listHidden("askai") ? " list-hidden" : "")
+      }
+    >
+      {listHidden("askai") ? (
+        <ListRail id="askai" label="Conversations" count={convs.size} />
+      ) : (
+        <>
+          <Pane
+            k="playground"
+            v="--pane-l"
+            pane=".ftree"
+            min={200}
+            max={560}
+            label="Resize the conversation list"
+          />
+          <nav className="ftree" aria-label="Ask AI conversations">
+            <ListHead title="Ask AI" count={convs.size || null}>
+              <HideListButton id="askai" />
+              <RefreshButton
+                label="Refresh the list"
+                every={PLAYGROUND_POLL}
+                onRefresh={() => loadPast(true)}
+              />
+              <button className="btn primary" onClick={newConversation}>
+                <Icon.plus /> New
+              </button>
+            </ListHead>
+            {!items.length && (
+              <EmptyState compact title="No conversations yet">
+                Your questions to the AI about this project appear here, each with its follow-ups.
+              </EmptyState>
+            )}
+            {items.length > 0 && <RunListBar area="playground" runs={items} />}
+            {items.length > 0 && (
+              <>
+                <FilterChips
+                  label="Status"
+                  value={p.fState}
+                  total={items.length}
+                  options={countBy(items, itemState, ITEM_STATE)}
+                  onChange={(v) => ((p.fState = v), update())}
+                />
+                <FilterChips
+                  label="Kind"
+                  value={p.fKind}
+                  total={items.length}
+                  options={countBy(items, (x) => (x.kind === "flow" ? "flow" : "question"), {
+                    question: "Questions",
+                    flow: "Flow runs",
                   })}
-                </RunGroup>
-              ))}
-              <Pager pg={pg} compact noun="conversations" />
-            </>
-          );
-        })()}
-      </nav>
+                  onChange={(v) => ((p.fKind = v), update())}
+                />
+              </>
+            )}
+            {(() => {
+              const shown = items.filter(
+                (x) =>
+                  (!p.fState || itemState(x) === p.fState) &&
+                  (!p.fKind || (x.kind === "flow" ? "flow" : "question") === p.fKind),
+              );
+              const { groups, pg } = pageGroups(
+                "playground",
+                visibleRuns(
+                  "playground",
+                  shown,
+                  (x) =>
+                    (x.turns || [x]).map((t) => (t.title || "") + " " + (t.prompt || "")).join(" ") +
+                    " " +
+                    (x.flow || ""),
+                ).map((g) => [...g, g[1].length]),
+                [p.fState, p.fKind, hk("playground").q, hk("playground").view].join("|"),
+              );
+              return (
+                <>
+                  {groups.map(([g, list, all]) => (
+                    <RunGroup key={g || "-"} area="playground" name={g} count={all}>
+                      {list.map((x) => {
+                        const fst = x.kind === "flow" ? S.flowRuns[x.id] : null;
+                        const active =
+                          x.kind === "flow" ? x.id === p.sel : x.turns.some((t) => t.id === p.sel);
+                        const lst = x.kind === "flow" ? null : stateOf(S.events[x.last.id] || []);
+                        return (
+                          <button
+                            key={x.id}
+                            className={
+                              "run-item" +
+                              (active ? " active" : "") +
+                              (x.kind === "flow" ? " pg-flow-item" : "")
+                            }
+                            onClick={() => select(x.kind === "flow" ? x.id : x.last.id)}
+                          >
+                            <PickBox area="playground" id={x.id} />
+                            <span
+                              className={"ask-item-icon" + (x.kind === "flow" ? " is-flow" : "")}
+                              aria-hidden="true"
+                            >
+                              {x.kind === "flow" ? <Icon.flow /> : <Icon.chat />}
+                            </span>
+                            <span className="run-item-top">
+                              {x.kind === "flow" ? (
+                                <span className="pg-item-text">
+                                  <span className="pg-flow-tag">
+                                    <Icon.flow /> flow
+                                  </span>{" "}
+                                  {fst?.flowName || x.flow}
+                                </span>
+                              ) : (
+                                <span className="pg-item-text">
+                                  {(x.title || promptOf(x)).split("\n")[0]}
+                                </span>
+                              )}
+                              {x.kind === "flow" ? (
+                                <Pill
+                                  s={
+                                    {
+                                      review: "paused",
+                                      stopped: "cancelled",
+                                      interrupted: "failed",
+                                      scheduled: "pending",
+                                    }[fst?.status || x.state] ||
+                                    fst?.status ||
+                                    x.state
+                                  }
+                                  label={
+                                    {
+                                      review: "Waiting",
+                                      done: "Completed",
+                                      failed: "Failed",
+                                      stopped: "Stopped",
+                                      running: "Running",
+                                      scheduled: "Scheduled",
+                                      interrupted: "Interrupted",
+                                    }[fst?.status || x.state]
+                                  }
+                                />
+                              ) : lst === "running" || lst === "failed" || lst === "cancelled" ? (
+                                <Pill s={lst} label={PROMPT_STATUS_LABEL[lst]} />
+                              ) : null}
+                            </span>
+                            <small>
+                              {x.kind === "flow"
+                                ? new Date(x.at).toLocaleString()
+                                : `${x.turns.length} question${x.turns.length === 1 ? "" : "s"} · ${ago(x.at)}`}
+                            </small>
+                          </button>
+                        );
+                      })}
+                    </RunGroup>
+                  ))}
+                  <Pager pg={pg} compact noun="conversations" />
+                </>
+              );
+            })()}
+          </nav>
+        </>
+      )}
       {r?.kind === "flow" ? (
         <div className="fview">
           <FlowWatch r={r} evs={S.events[r.id] || []} />

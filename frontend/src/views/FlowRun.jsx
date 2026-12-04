@@ -4,6 +4,7 @@
 //            the review panel (accept, stop, refine with AI, run a command,
 //            edit, change settings and retry), outputs and activity
 //   sidebar  progress and metrics: steps, elapsed time, tokens, credits, tools
+import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 import { panelOpen } from "../components/ContextPanel.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { TAG } from "./flows/Triggers.jsx";
@@ -111,11 +112,17 @@ export function FlowRun() {
   const runsOf = (id) => r.runs.filter((x) => x.workflow === id).slice(0, 6);
   return (
     <div
-      className={"files frun" + (st && panelOpen() ? " with-side" : "") + (S.runner ? " frun-runner" : "")}
+      className={
+        "files frun" +
+        (st && panelOpen() ? " with-side" : "") +
+        (S.runner ? " frun-runner" : "") +
+        (listHidden("runs") && !S.runner ? " list-hidden" : "")
+      }
     >
-      {!S.runner && (
+      {!S.runner && !listHidden("runs") && (
         <Pane k="flowrun" v="--pane-l" pane=".ftree" min={200} max={480} label="Resize the flow list" />
       )}
+      {!S.runner && listHidden("runs") && <ListRail id="runs" label="Flows" count={r.flows?.length} />}
       {st && panelOpen() && (
         <Pane
           k="flowrun-side"
@@ -127,9 +134,10 @@ export function FlowRun() {
           label="Resize the progress panel"
         />
       )}
-      {!S.runner && (
+      {!S.runner && !listHidden("runs") && (
         <nav className="ftree" aria-label="Flows and runs">
           <ListHead title={S.runner ? "Run flows" : "Runs"} count={r.flows?.length}>
+            <HideListButton id="runs" />
             <RefreshButton
               label="Refresh the flows, their runs and schedules"
               every={FLOWRUN_POLL}

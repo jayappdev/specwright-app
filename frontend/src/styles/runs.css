@@ -6464,3 +6464,55 @@ button.ctx-chip {
   width: 12px;
   height: 12px;
 }
+
+/* ---- A list stepped aside (components/ListPane.jsx): a slim strip ------------------- */
+.files.list-hidden {
+  --pane-l: 44px !important;
+}
+.files.list-hidden.askai {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.files.list-hidden.askai.with-panel {
+  grid-template-columns: 44px minmax(0, 1fr) 280px;
+}
+.list-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 !important;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+}
+.list-rail .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.list-rail-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.list-hide svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 860px) {
+  .files.list-hidden.askai,
+  .files.list-hidden.askai.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .files.list-hidden.askai > .list-rail {
+    flex-direction: row;
+    padding: 6px 10px !important;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .files.list-hidden.askai .list-rail-label {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+}
