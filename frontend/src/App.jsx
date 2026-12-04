@@ -72,12 +72,12 @@ const VIEWS = [
   { id: "flowrun", label: "Run flows", tab: "Runs", icon: Icon.run, C: FlowRun },
   { id: "chats", label: "Chats", tab: "Chats", icon: Icon.chat, C: Chats },
   { id: "playground", label: "Ask AI", tab: "Ask AI", icon: Icon.playground, C: Playground },
-  { id: "tools", label: "Tools", icon: Icon.tool, C: Tools },
-  { id: "knowledge", label: "Knowledge", icon: Icon.book, C: Knowledge },
-  { id: "files", label: "Files", icon: Icon.files, C: Files },
-  { id: "history", label: "History", icon: Icon.history, C: History },
+  { id: "tools", label: "Tools", tab: "Tools", icon: Icon.tool, C: Tools },
+  { id: "knowledge", label: "Knowledge", tab: "Knowledge", icon: Icon.book, C: Knowledge },
+  { id: "files", label: "Files", tab: "Files", icon: Icon.files, C: Files },
+  { id: "history", label: "History", tab: "History", icon: Icon.history, C: History },
   { id: "flowguide", label: "Flow step guide", icon: Icon.book, C: FlowGuide },
-  { id: "metrics", label: "Metrics", icon: Icon.metrics, C: Metrics },
+  { id: "metrics", label: "Metrics", tab: "Metrics", icon: Icon.metrics, C: Metrics },
   { id: "appearance", label: "Settings", icon: Icon.appearance, C: Appearance },
   { id: "admin", label: "Admin", icon: Icon.shield, C: Admin },
 ];
@@ -97,6 +97,20 @@ export const SECTIONS = {
     views: ["flowstart", "flows", "flowrun", "chats", "playground"],
     first: "flowstart",
   },
+  // what flows and the AI build on: tools, knowledge, the project's files
+  library: {
+    label: "Library",
+    icon: Icon.pkg,
+    views: ["tools", "knowledge", "files"],
+    first: "tools",
+  },
+  // what happened: past runs, and what they saved
+  activity: {
+    label: "Activity",
+    icon: Icon.history,
+    views: ["history", "metrics"],
+    first: "history",
+  },
 };
 const sectionOf = (view) => Object.keys(SECTIONS).find((k) => SECTIONS[k].views.includes(view)) || "";
 
@@ -105,9 +119,9 @@ const GROUPS = [
   {
     id: "work",
     title: "Work",
-    items: ["home", "spec", "flowsec", "tools", "knowledge", "files", "history"],
+    items: ["home", "spec", "flowsec", "library", "activity"],
   },
-  { id: "more", title: "Settings and admin", bottom: true, items: ["metrics", "appearance", "admin"] },
+  { id: "more", title: "Settings and admin", bottom: true, items: ["appearance", "admin"] },
 ];
 const entryOf = (id) =>
   SECTIONS[id]
@@ -123,7 +137,18 @@ const NAV = [
       group: g.title,
     })),
   ),
-  ...["wizard", "inputs", "flows", "flowrun", "chats", "playground", "flowguide"].map((id) => ({
+  ...[
+    "wizard",
+    "inputs",
+    "flows",
+    "flowrun",
+    "chats",
+    "playground",
+    "knowledge",
+    "files",
+    "metrics",
+    "flowguide",
+  ].map((id) => ({
     id,
     label: viewOf(id).label,
     group: SECTIONS[sectionOf(id)]?.label || "Help",

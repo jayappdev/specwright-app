@@ -4,6 +4,7 @@ import { ToolGuideEditor } from "./tools/ToolGuide.jsx";
 import { useEffect } from "react";
 import { ShareMenu, exportTools } from "./tools/Share.jsx";
 import { Pane } from "../Pane.jsx";
+import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 import { loadLayout } from "../listLayout.jsx";
 import { S, update } from "../store.js";
 import { Icon, ListHead } from "../ui.jsx";
@@ -137,18 +138,22 @@ export function Tools() {
     body = <SaveStage tb={tb} d={d} set={set} />;
   }
 
+  // the list can step aside (Hide the list), leaving a strip to bring it back
+  const hidden = !building && listHidden("tools");
   return (
-    <div className={"files tools-screen" + (building ? " is-building" : "")}>
-      {!building && (
+    <div className={"files tools-screen" + (building ? " is-building" : "") + (hidden ? " list-hidden" : "")}>
+      {!building && !hidden && (
         <Pane k="tools" v="--pane-l" pane=".ftree" min={200} max={560} label="Resize the tool list" />
       )}
-      {!building && (
+      {hidden && <ListRail id="tools" label="Tools" count={exts.length} />}
+      {!building && !hidden && (
         <nav className="ftree" aria-label="Tools">
           <ListHead title="Tools">
             <button className="btn primary" onClick={() => newTool(false)}>
               <Icon.plus /> New
             </button>
             <ShareMenu />
+            <HideListButton id="tools" />
           </ListHead>
           <ToolFinder />
           {finding() ? (

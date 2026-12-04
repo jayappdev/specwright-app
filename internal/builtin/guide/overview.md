@@ -11,7 +11,7 @@ computer, and the app asks you before anything risky.
 - **Home**: what needs you (approvals, waiting runs), recent work.
 - **Spec workflow**: turns a written spec into code with GitHub Spec Kit,
   step by step, with an approval after every step.
-- **Flows**, in three tabs:
+- **Flows**, in tabs:
   - **Start**: "What's on your mind?" Ask a question (answered at once)
     or describe work that repeats (it becomes a flow).
   - **Library**: the project's flows and samples; open one in the designer.
@@ -20,13 +20,16 @@ computer, and the app asks you before anything risky.
   - **Ask AI**: free conversations with the AI about the project, with a
     list of earlier ones, the Context panel (sources, instructions,
     tools, model, usage) and the composer.
-- **Tools**: the project's tools (scripts, APIs, commands) and the
-  built-in ones, in categories: Connectors, Data transformers, Knowledge,
-  Actions.
-- **Knowledge**: knowledge bases the AI searches, and skills it follows.
-- **Files**: the project's files, with Ask AI on a file.
-- **History**: every run (prompts, flow runs, workflow steps).
-- **Metrics**: runs, AI usage, cost and time saved.
+- **Library**, in tabs: what flows and the AI build on.
+  - **Tools**: the project's tools (scripts, APIs, commands) and the
+    built-in ones, in categories: Connectors, Data transformers,
+    Knowledge, Actions.
+  - **Knowledge**: knowledge bases the AI searches, connectors it queries
+    live, and skills it follows.
+  - **Files**: the project's files, with Ask AI on a file.
+- **Activity**, in tabs: what happened.
+  - **History**: every run (prompts, flow runs, workflow steps).
+  - **Metrics**: runs, AI usage, cost and time saved.
 - **Settings**: appearance, account and models, **Your preferences**,
   secrets, packages and proxy.
 - **Admin**: tools and policies an organisation publishes.
