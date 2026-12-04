@@ -5883,7 +5883,7 @@ export function createMockBackend(methods) {
         script.push(["WebFetch", "https://docs.example.com/install"]);
       script.push([
         "say",
-        `Here is what I found for “${short}”:\n\n• The project is an orders service (Java 21, Maven) laid out hexagonally: domain, application, ports.\n• The spec in specs/001-orders/spec.md covers placing an order and rejecting it when stock is missing.\n• OrderStatus has three states: NEW, PLACED and REJECTED.\n\nThis is the browser preview's scripted agent; the desktop app sends your prompt to ${agent === "copilot" ? "the Copilot CLI" : "Claude Code"}.`,
+        `Here is what I found for “${short}”:\n\n• The project is an **orders service** (**Java 21**, Maven) laid out hexagonally: domain, application, ports.\n• The spec in **specs/001-orders/spec.md** covers placing an order and **rejecting it when stock is missing**.\n• OrderStatus has **three states**: NEW, PLACED and REJECTED.\n\nThis is the browser preview's scripted agent; the desktop app sends your prompt to ${agent === "copilot" ? "the Copilot CLI" : "Claude Code"}.`,
       ]);
       if (o.parents?.length)
         script.unshift(["Read", resultsDir(o.parents[o.parents.length - 1]) + "/answer.md"]);

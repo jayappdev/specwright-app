@@ -119,3 +119,12 @@ func TestToolGuidePages(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 }
+
+func TestAnswerStyle(t *testing.T) {
+	// conversations: the key terms in bold, a few per paragraph, never whole sentences
+	for _, w := range []string{"**bold**", "key terms", "numbers", "never whole sentences"} {
+		if !strings.Contains(answerStyle, w) {
+			t.Fatalf("answerStyle says %q", w)
+		}
+	}
+}

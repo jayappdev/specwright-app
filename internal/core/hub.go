@@ -882,6 +882,11 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 const PlaygroundStep = "playground"
 
 // PromptOptions tune one playground run.
+// answerStyle: how a conversation's answers are written (Ask AI, the
+// Start page, Chats): what matters most in bold, so the answer can be read
+// at a glance. Not for flows' AI steps: their output is data.
+const answerStyle = "\n\nHOW TO WRITE YOUR ANSWER: in Markdown, in short paragraphs (lists or a table when that is clearer). Put in **bold** the few words that matter most to this conversation: the direct answer, key terms, names, numbers, dates, files and decisions — two or three per paragraph at most, never whole sentences or headings.\n"
+
 type PromptOptions struct {
 	Model string `json:"model,omitempty"` // overrides the agent's model for this run
 	Tools bool   `json:"tools"`           // offer the project's approved tools (extension_managed)
@@ -931,6 +936,7 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 		if o.Memory {
 			prompt += h.everywhereMemory(root) // flowintent.go
 		}
+		prompt += answerStyle
 	}
 	h.mu.RLock()
 	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(o.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: !o.Tools,
