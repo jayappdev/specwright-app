@@ -6719,3 +6719,69 @@ button.ctx-chip {
   background: color-mix(in srgb, var(--warn) 12%, transparent);
   font-size: 12.5px;
 }
+
+/* Connect dialog, connector mode: each parameter is configuration or
+   decided by the AI per call */
+.ct-param {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ct-param.is-dyn {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--link) 5%, transparent);
+}
+.ct-dyn {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+/* Knowledge › Connectors: a parameter the AI decides */
+.fi-src.cn-dyn {
+  border-style: dashed;
+  color: var(--link);
+}
+
+/* Chats › Connectors: the connectors a session has imported */
+.chat-conn {
+  position: relative;
+}
+.chat-conn .btn.is-on {
+  border-color: var(--link);
+  color: var(--link);
+}
+.chat-conn-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  width: min(340px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+.chat-conn-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.chat-conn-item small {
+  display: block;
+}
+.chat-conn-menu .link {
+  align-self: flex-start;
+}

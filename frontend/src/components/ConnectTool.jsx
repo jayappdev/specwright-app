@@ -8,11 +8,23 @@ import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 
-// openConnectTool(name, { mode: "chat" | "kb", args, onDone })
+// openConnectTool(name, { mode: "chat" | "kb" | "connector", args, connector, onDone })
+//   connector: a connector (Knowledge › Connectors): its name, what it
+//   reaches, each parameter fixed or decided by the AI per call, saved
 export function openConnectTool(name, o = {}) {
-  S.connectTool = { name, mode: o.mode || "chat", args: o.args || null, onDone: o.onDone };
+  S.connectTool = {
+    name,
+    mode: o.mode || "chat",
+    args: o.args || null,
+    connector: o.connector || null,
+    onDone: o.onDone,
+  };
   update();
 }
+
+// the parameters the AI usually decides per call (core: SuggestDynamic)
+const DYNAMIC =
+  /(query|sql|statement|url|link|path|endpoint|search|filter|jql|expression|^q$|question|keyword)/i;
 
 const VIA = {
   session: ["ok", "Set for this session"],
@@ -82,20 +94,31 @@ export function ConnectToolDialog() {
   const [fetch, setFetch] = useState(true);
   const [info, setInfo] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [dyn, setDyn] = useState([]); // connector: the parameters the AI decides
+  const [cname, setCname] = useState("");
+  const [cdesc, setCdesc] = useState("");
   useEffect(() => {
     if (!k || !e) return;
     setCreds({});
     setBusy(false);
     setFetch(true);
     const defaults = Object.fromEntries((e.params || []).map((p) => [p.name, p.default || ""]));
-    backend
-      .ToolConnections?.()
-      .then((all) => {
-        const saved = all?.[k.name]?.args;
-        setArgs({ ...defaults, ...(saved || {}), ...(k.args || {}) });
-        setArgScope(saved ? "project" : "session");
-      })
-      .catch(() => setArgs({ ...defaults, ...(k.args || {}) }));
+    if (k.mode === "connector") {
+      const c = k.connector;
+      setArgs({ ...defaults, ...(c?.fixed || {}) });
+      setDyn(c ? c.dynamic || [] : (e.params || []).map((p) => p.name).filter((n) => DYNAMIC.test(n)));
+      setCname(c?.name || "");
+      setCdesc(c?.desc || "");
+    }
+    if (k.mode !== "connector")
+      backend
+        .ToolConnections?.()
+        .then((all) => {
+          const saved = all?.[k.name]?.args;
+          setArgs({ ...defaults, ...(saved || {}), ...(k.args || {}) });
+          setArgScope(saved ? "project" : "session");
+        })
+        .catch(() => setArgs({ ...defaults, ...(k.args || {}) }));
     const secrets = (e.secrets || []).filter((s) => !String(s.name).endsWith("*")); // a family: named by the call
     if (secrets.length)
       backend
@@ -126,7 +149,9 @@ export function ConnectToolDialog() {
       </div>
     );
   const params = e.params || [];
-  const missingReq = params.filter((p) => p.required && !String(args[p.name] ?? "").trim());
+  const conn = k.mode === "connector";
+  const isDyn = (n) => conn && dyn.includes(n);
+  const missingReq = params.filter((p) => p.required && !isDyn(p.name) && !String(args[p.name] ?? "").trim());
   const unset = info.filter(
     (s) => (s.via === "missing" || s.via === "ask") && !String(creds[s.name] || "").trim(),
   );
@@ -142,7 +167,27 @@ export function ConnectToolDialog() {
           await backend.SetProjectSecret(name, value, "Used by the tool " + k.name);
         else await backend.SetSecret(name, value);
       }
-      const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => String(v ?? "").trim()));
+      const clean = Object.fromEntries(
+        Object.entries(args).filter(([n, v]) => String(v ?? "").trim() && !isDyn(n)),
+      );
+      if (conn) {
+        if (!cname.trim()) {
+          setBusy(false);
+          return toast("Name the connector.", "error");
+        }
+        const c = await backend.SaveConnector({
+          id: k.connector?.id || "",
+          name: cname.trim(),
+          desc: cdesc.trim(),
+          tool: k.name,
+          fixed: clean,
+          dynamic: dyn,
+        });
+        k.onDone?.({ connector: c });
+        toast(`Saved the connector ${c.name}.`);
+        close();
+        return;
+      }
       if (!kb && argScope === "project") await backend.SaveToolConnection(k.name, clean);
       let data = null;
       if (!kb && fetch) data = await backend.RunConnector(k.name, clean);
@@ -166,16 +211,45 @@ export function ConnectToolDialog() {
             <Icon.tool />
           </span>
           <div>
-            <h3>Connect {k.name}</h3>
-            {e.desc && <p className="muted">{e.desc}</p>}
+            <h3>
+              {conn
+                ? k.connector
+                  ? "Edit the connector " + k.connector.name
+                  : "New connector"
+                : "Connect " + k.name}
+            </h3>
+            {e.desc && (
+              <p className="muted">
+                {conn ? k.name + ": " : ""}
+                {e.desc}
+              </p>
+            )}
           </div>
         </header>
+
+        {conn && (
+          <section className="ct-sec">
+            <label className="ct-field">
+              <span className="ct-label">Name</span>
+              <input value={cname} placeholder="Sales database" onChange={(x) => setCname(x.target.value)} />
+            </label>
+            <label className="ct-field">
+              <span className="ct-label">What it reaches</span>
+              <input
+                value={cdesc}
+                placeholder="Orders, customers and invoices (Postgres, read-only)"
+                onChange={(x) => setCdesc(x.target.value)}
+              />
+              <small className="muted">The AI reads this to decide when to use it.</small>
+            </label>
+          </section>
+        )}
 
         {params.length > 0 && (
           <section className="ct-sec">
             <div className="ct-sec-head">
-              <h4>Parameters</h4>
-              {!kb && (
+              <h4>{conn ? "Configuration and queries" : "Parameters"}</h4>
+              {k.mode === "chat" && (
                 <div className="seg" role="group" aria-label="Keep the parameters">
                   {[
                     ["session", "This conversation"],
@@ -195,14 +269,46 @@ export function ConnectToolDialog() {
             </div>
             <div className="ct-fields">
               {params.map((p) => (
-                <Field
-                  key={p.name}
-                  p={p}
-                  value={args[p.name] ?? ""}
-                  onChange={(v) => setArgs({ ...args, [p.name]: v })}
-                />
+                <div key={p.name} className={"ct-param" + (isDyn(p.name) ? " is-dyn" : "")}>
+                  {conn && (
+                    <label
+                      className="ct-dyn"
+                      title="Each call sets it: the AI decides (the query, the link…)"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isDyn(p.name)}
+                        onChange={(x) =>
+                          setDyn(x.target.checked ? [...dyn, p.name] : dyn.filter((n) => n !== p.name))
+                        }
+                      />{" "}
+                      AI decides
+                    </label>
+                  )}
+                  {isDyn(p.name) ? (
+                    <div className="ct-field">
+                      <span className="ct-label">
+                        {p.name}
+                        <span className="ct-state ok">Decided by the AI each call</span>
+                      </span>
+                      {p.desc && <small className="muted">{p.desc}</small>}
+                    </div>
+                  ) : (
+                    <Field
+                      p={p}
+                      value={args[p.name] ?? ""}
+                      onChange={(v) => setArgs({ ...args, [p.name]: v })}
+                    />
+                  )}
+                </div>
               ))}
             </div>
+            {conn && (
+              <small className="muted">
+                The configuration stays the same for every call; only what the AI decides changes. A call
+                cannot change the configuration or the credentials.
+              </small>
+            )}
             {kb && (
               <small className="muted">Kept with the knowledge base; used each time it is indexed.</small>
             )}
@@ -258,7 +364,7 @@ export function ConnectToolDialog() {
           </section>
         )}
 
-        {!kb && (
+        {k.mode === "chat" && (
           <label className="check ct-fetch">
             <input type="checkbox" checked={fetch} onChange={(x) => setFetch(x.target.checked)} /> Fetch its
             data now and add it to this conversation
@@ -267,8 +373,8 @@ export function ConnectToolDialog() {
         {unset.length > 0 && (
           <p className="ct-warn">
             {unset.map((s) => s.name).join(", ")} {unset.length === 1 ? "is" : "are"} not set: it{" "}
-            {kb ? "will not index" : "will ask when it runs"} unless you enter{" "}
-            {unset.length === 1 ? "it" : "them"}.
+            {kb ? "will not index" : conn ? "will ask when it is used" : "will ask when it runs"} unless you
+            enter {unset.length === 1 ? "it" : "them"}.
           </p>
         )}
         <div className="row-actions dlg-actions">
@@ -278,8 +384,10 @@ export function ConnectToolDialog() {
           <button className="btn primary" disabled={busy || missingReq.length > 0} onClick={submit}>
             {busy ? (
               <>
-                <span className="spinner" /> {fetch && !kb ? "Fetching…" : "Saving…"}
+                <span className="spinner" /> {fetch && k.mode === "chat" ? "Fetching…" : "Saving…"}
               </>
+            ) : conn ? (
+              "Save connector"
             ) : kb ? (
               "Add as a source"
             ) : fetch ? (

@@ -63,6 +63,32 @@ knowledge base's source) opens **Connect**:
 Credentials are never shown to the AI and are hidden in results and
 history.
 
+## Saved connectors: fixed configuration, queries by the AI
+
+A **saved connector** (Knowledge › **Connectors**) is a project tool set
+up once as a live data source: a Postgres, Oracle or DuckDB database, a
+web page, an API. Each of the tool's parameters is either:
+
+- **configuration**: a fixed value (the host, the schema, the region),
+  saved with the connector; or
+- **decided by the AI** each call: the query, the SQL, the link, the
+  search. Parameters named like these are marked so by default.
+
+Its credentials are the tool's secrets, set in the same dialog for the
+session or the project. A call sets only the values the AI decides; it
+cannot change the configuration or the credentials, and the AI never
+sees them. Kept in `.codegen/connectors.json`.
+
+Import one where you talk to the AI:
+
+- **Flows › Start**: **+** › **Connectors**.
+- **Chats**: the **Connectors** button in a session's header. A
+  connector added mid-conversation is announced with your next message.
+
+The AI then runs it with `use_connector` (`connector` and `values`), or
+in Chats as a `connector:<id>` call; in Chats its result is saved as
+session data, which `data.query` can query further.
+
 ## Examples
 
 - Connect `data/shop.db`, ask "Top 5 customers by revenue this year?":
@@ -71,6 +97,10 @@ history.
   region?" — each CSV is a table.
 - Connect the tool `jira-search`: "What is blocking release 4.2?"
 - Connect `https://example.com/pricing`: "Summarise the plans."
+- Make a connector "Sales DB" from `postgres-query`, with `sql` decided
+  by the AI and `limit` fixed at 500; import it in a chat: "Revenue by
+  month this year?" — the AI writes the SELECT, the connection stays as
+  saved.
 
 ## Safety
 

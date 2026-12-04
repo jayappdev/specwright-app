@@ -32,6 +32,12 @@ describe("activity", () => {
     expect(stepOf("mcp__agentbridge__jsonata", { path: "data/orders.json" }).title).toBe(
       "Queried orders.json with JSONata",
     );
+    expect(
+      stepOf("mcp__agentbridge__use_connector", { connector: "sales-db", values: { sql: "x" } }),
+    ).toEqual({
+      kind: "data",
+      title: "Queried sales-db",
+    });
     expect(stepOf("mcp__agentbridge__summarize_calls_by_day", {})).toEqual({
       kind: "tool",
       title: "Summarize calls by day",

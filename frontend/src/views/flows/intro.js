@@ -38,7 +38,8 @@ export const DATA_FILES = /\.(db|sqlite|sqlite3|db3|csv|tsv|json|jsonl)$/i;
 
 // sourcesBlock: the sources connected to a conversation, for the AI; sent
 // with every turn so they stay in context for the whole conversation.
-// sources: [{kind: file|folder|url|data|tool, value}]
+// sources: [{kind: file|folder|url|data|tool|kb|connector|skill, value}]
+//   connector: value is its id, label its name, dynamic what the AI decides
 // guide: the FlowWright guide is connected (questions about the app)
 // web false: no web pages but the connected ones
 export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
@@ -61,6 +62,12 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
           : "") +
         ")",
       kb: `- Knowledge base: ${x.label || x.value} (search_knowledge with kb "${x.value}": search it first for questions it may answer)`,
+      connector:
+        `- Connector: ${x.label || x.value}${x.desc ? " — " + x.desc : ""} (live data: use_connector with connector "${x.value}"` +
+        (x.dynamic?.length
+          ? ` and values for only ${x.dynamic.join(", ")}, which you decide (the query, the link…)`
+          : "") +
+        `; its configuration and credentials are set and cannot change, never ask for them)`,
       skill: `- Skill: ${x.value} (read it with read_file before you answer, and follow it)`,
       guide:
         "- FlowWright guide: this app's own documentation (app_guide); use it for any question about FlowWright, its concepts and screens",

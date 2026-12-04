@@ -41,7 +41,8 @@ var ToolCategoryNames = []string{CatConnector, CatTransformer, CatKnowledge, Cat
 // search → knowledge, the rest → action)
 var builtinCategory = map[string]string{
 	"fetch_webpage": CatConnector, "http_request": CatConnector, "query_data": CatConnector, "notify": CatConnector,
-	"chart": CatTransformer, "table": CatTransformer, "json_report": CatTransformer, "dashboard": CatTransformer,
+	"use_connector": CatConnector,
+	"chart":         CatTransformer, "table": CatTransformer, "json_report": CatTransformer, "dashboard": CatTransformer,
 	"export_doc": CatTransformer, "file_compare": CatTransformer, "jsonata": CatTransformer,
 	"read_file": CatKnowledge, "list_directory": CatKnowledge, "file_search": CatKnowledge, "text_search": CatKnowledge,
 	"find_usages": CatKnowledge, "workspace_changes": CatKnowledge, "git": CatKnowledge, "app_guide": CatKnowledge,
