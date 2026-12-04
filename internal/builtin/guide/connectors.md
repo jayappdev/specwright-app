@@ -31,7 +31,8 @@ helps; each answer lists the tools it used.
   `list_directory`, `text_search`.
 - **Database or data files**: an SQLite file (`.db`, `.sqlite`), or CSV,
   TSV, JSON, JSON-lines files (a folder for several; each file is a
-  table). Queried read-only with `query_data`.
+  table). Queried read-only with `query_data`; JSON files and tool
+  results can also be queried with `jsonata` (a JSONata expression).
 - **Web page**: fetched with `fetch_webpage`.
 - **Project tool**: any approved tool, which is how to reach other
   databases (Postgres, MySQL, a data warehouse) and APIs (Jira, GitHub,

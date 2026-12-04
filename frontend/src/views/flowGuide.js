@@ -432,6 +432,7 @@ export const GUIDE = [
       "Choose the transformation; the fields it needs appear below it.",
       "The input is the output of the steps connected into it; “Input › Use instead” lets you take any variable instead.",
       "Paths look like items[0].name, items[*].id or $.data.total (a key on a list, items.id, collects it from every element).",
+      'JSONata expression: query and reshape JSON in one expression (jsonata.org) — filters [status = "open"], sorting ^(>total), totals $sum(total), groups {region: $sum(total)}, new objects .{"order": id}, chains ~> $map(…). The flow\'s inputs are $inputs; the whole input is also $input. To total a calculation per group, write {region: $sum($.(price * quantity))}.',
       'JSON → JSON (template): write the JSON to produce with {{this.<path>}}; a whole-string placeholder keeps its type; {"{{#each this.lines}}": {…}} repeats for nested lists, with {{parent.…}} and {{root.…}}.',
       "Run a command passes the data on standard input (e.g. jq '.items', sort -u); Ask AI describes the change in words.",
       "Query with SQL joins and totals the tables of the steps before it in one query: it has its own section below.",
@@ -455,6 +456,43 @@ export const GUIDE = [
         ],
         edges: chain("start", "orders", "skus", "list"),
         focus: "skus",
+      },
+      {
+        title: "Totals per group with JSONata",
+        text: 'One expression filters the open orders and totals them per region: $[status = "open"]{region: $sum(total)}.',
+        nodes: [
+          sample("orders", "Orders", ORDERS),
+          {
+            id: "byRegion",
+            type: "transform",
+            title: "Open revenue by region",
+            op: "jsonata",
+            expr: '$[status = "open"]{region: $sum(total)}',
+          },
+          out("totals", "Totals", "json"),
+        ],
+        edges: chain("start", "orders", "byRegion", "totals"),
+        focus: "byRegion",
+        result: '{\n  "EU": 360.5,\n  "US": 310\n}',
+      },
+      {
+        title: "Sort and reshape with JSONata",
+        text: "The open orders, biggest first, each as a small object of its own: sorting ^(>total) and an object constructor .{…}.",
+        nodes: [
+          sample("orders", "Orders", ORDERS),
+          {
+            id: "top",
+            type: "transform",
+            title: "Open orders, biggest first",
+            op: "jsonata",
+            expr: '$[status = "open"]^(>total).{"order": id, "customer": customer.name, "total": total}',
+          },
+          out("list", "Orders", "json"),
+        ],
+        edges: chain("start", "orders", "top", "list"),
+        focus: "top",
+        result:
+          '[\n  { "customer": "Dee", "order": "A-1005", "total": 310 },\n  { "customer": "Ana", "order": "A-1004", "total": 200 },\n  { "customer": "Ana", "order": "A-1001", "total": 120.5 },\n  { "customer": "Cy", "order": "A-1003", "total": 40 }\n]',
       },
       {
         title: "Reshape JSON, nested lists included",

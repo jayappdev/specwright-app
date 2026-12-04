@@ -25,6 +25,13 @@ describe("activity", () => {
     expect(stepOf("mcp__agentbridge__app_guide", { query: "Chatflow" }).title).toBe(
       "Looked up “Chatflow” in the guide",
     );
+    expect(stepOf("mcp__agentbridge__jsonata", { expression: "$sum(x)", json: "{}" })).toEqual({
+      kind: "data",
+      title: "Queried the JSON with JSONata",
+    });
+    expect(stepOf("mcp__agentbridge__jsonata", { path: "data/orders.json" }).title).toBe(
+      "Queried orders.json with JSONata",
+    );
     expect(stepOf("mcp__agentbridge__summarize_calls_by_day", {})).toEqual({
       kind: "tool",
       title: "Summarize calls by day",

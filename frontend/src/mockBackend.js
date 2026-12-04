@@ -1817,6 +1817,12 @@ export function createMockBackend(methods) {
       replace: true,
     },
     "split-lines": { name: "Lines → JSON array", group: "Convert" },
+    jsonata: {
+      name: "JSONata expression",
+      group: "JSON",
+      help: "Query and reshape the input JSON with JSONata (jsonata.org): paths, filters [price > 10], maps, $sum, $count, $map, $filter, $join, ~> chains and object constructors. The flow's inputs are $inputs and the whole input is also $input.",
+      expr: "JSONata expression",
+    },
     "json-path": {
       name: "Pick a JSON value",
       group: "JSON",
@@ -3700,6 +3706,8 @@ export function createMockBackend(methods) {
           null,
           2,
         );
+      case "jsonata":
+        throw new Error("JSONata runs in the desktop app (the browser preview has no JSONata engine)");
       case "json-path":
         return jpath(JSON.parse(input), n.expr);
       case "json-pick": {

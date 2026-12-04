@@ -240,6 +240,7 @@ How to use it:
 - Choose the transformation; the fields it needs appear below it.
 - The input is the output of the steps connected into it; “Input › Use instead” lets you take any variable instead.
 - Paths look like items[0].name, items[*].id or $.data.total (a key on a list, items.id, collects it from every element).
+- JSONata expression: query and reshape JSON in one expression (jsonata.org) — filters [status = "open"], sorting ^(>total), totals $sum(total), groups {region: $sum(total)}, new objects .{"order": id}, chains ~> $map(…). The flow's inputs are $inputs; the whole input is also $input. To total a calculation per group, write {region: $sum($.(price * quantity))}.
 - JSON → JSON (template): write the JSON to produce with {{this.<path>}}; a whole-string placeholder keeps its type; {"{{#each this.lines}}": {…}} repeats for nested lists, with {{parent.…}} and {{root.…}}.
 - Run a command passes the data on standard input (e.g. jq '.items', sort -u); Ask AI describes the change in words.
 - Query with SQL joins and totals the tables of the steps before it in one query: it has its own section below.
@@ -252,7 +253,7 @@ Settings:
 - **Template**: For Fill a template and JSON → JSON.
 - **Input › Use instead**: A variable to transform instead of the connected output.
 
-Examples: Pick values out of JSON; Reshape JSON, nested lists included; Keep matching lines; CSV → JSON.
+Examples: Pick values out of JSON; Totals per group with JSONata; Sort and reshape with JSONata; Reshape JSON, nested lists included; Keep matching lines; CSV → JSON.
 
 ## Transform example: Pick values out of JSON
 
@@ -261,6 +262,38 @@ items[*].sku collects the sku of every item of every order.
 Steps: Orders → All SKUs → SKUs
 
 The step's settings: `{"type":"transform","title":"All SKUs","op":"json-path","expr":"[*].items[*].sku"}`
+
+## Transform example: Totals per group with JSONata
+
+One expression filters the open orders and totals them per region: $[status = "open"]{region: $sum(total)}.
+
+Steps: Orders → Open revenue by region → Totals
+
+The step's settings: `{"type":"transform","title":"Open revenue by region","op":"jsonata","expr":"$[status = \"open\"]{region: $sum(total)}"}`
+
+Result:
+
+{
+  "EU": 360.5,
+  "US": 310
+}
+
+## Transform example: Sort and reshape with JSONata
+
+The open orders, biggest first, each as a small object of its own: sorting ^(>total) and an object constructor .{…}.
+
+Steps: Orders → Open orders, biggest first → Orders
+
+The step's settings: `{"type":"transform","title":"Open orders, biggest first","op":"jsonata","expr":"$[status = \"open\"]^(>total).{\"order\": id, \"customer\": customer.name, \"total\": total}"}`
+
+Result:
+
+[
+  { "customer": "Dee", "order": "A-1005", "total": 310 },
+  { "customer": "Ana", "order": "A-1004", "total": 200 },
+  { "customer": "Ana", "order": "A-1001", "total": 120.5 },
+  { "customer": "Cy", "order": "A-1003", "total": 40 }
+]
 
 ## Transform example: Reshape JSON, nested lists included
 
