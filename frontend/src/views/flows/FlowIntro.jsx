@@ -7,6 +7,7 @@
 //                                  that starts the flow wizard with the
 //                                  answers (intro.js routes)
 // It is the Flows section's first tab (Start · Library · Runs).
+import { openConnectTool } from "../../components/ConnectTool.jsx";
 import { Visuals } from "../../components/Visuals.jsx";
 import { linkSaved, savedFiles } from "../../activity.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -374,11 +375,27 @@ const srcLabel = (x) =>
     ? x.value.replace(/^https?:\/\//, "").slice(0, 40)
     : x.value.split("/").slice(-2).join("/"));
 
-function addSource(kind, value, label) {
+function addSource(kind, value, label, args) {
   const x = fi();
-  if (!x.sources.some((s) => s.kind === kind && s.value === value))
-    x.sources.push({ kind, value, ...(label ? { label } : {}) });
+  const had = x.sources.find((s) => s.kind === kind && s.value === value);
+  if (had) {
+    if (args) had.args = args;
+  } else x.sources.push({ kind, value, ...(label ? { label } : {}), ...(args ? { args } : {}) });
   update();
+}
+
+// connectTool: a project tool's parameters and credentials (the Connect
+// dialog), then the tool as a source — and its data, fetched now
+function connectTool(name) {
+  const had = fi().sources.find((s) => s.kind === "tool" && s.value === name);
+  openConnectTool(name, {
+    mode: "chat",
+    args: had?.args,
+    onDone: ({ args, data }) => {
+      addSource("tool", name, null, args);
+      if (data) addSource(data.kind, data.path, name + " data");
+    },
+  });
 }
 
 async function addWebPage() {
@@ -543,7 +560,7 @@ function Sources() {
                           role="menuitemcheckbox"
                           aria-checked={x.sources.some((s) => s.kind === "tool" && s.value === t.name)}
                           title={t.desc}
-                          onClick={act(() => addSource("tool", t.name))}
+                          onClick={act(() => connectTool(t.name))}
                         >
                           {t.name}
                         </button>

@@ -5,6 +5,7 @@
 //                    (search_knowledge); core knowledge.go
 //   Skills           instructions agents follow (the project's and the
 //                    organisation's skill files)
+import { openConnectTool } from "../components/ConnectTool.jsx";
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
@@ -30,6 +31,17 @@ const SRC = {
   url: [Icon.link, "Web page"],
   tool: [Icon.tool, "Tool output"],
 };
+// a source's tooltip: what it is, and a tool's parameters
+const srcTitle = (l, x) =>
+  l +
+  ": " +
+  x.value +
+  (x.args && Object.keys(x.args).length
+    ? " · " +
+      Object.entries(x.args)
+        .map(([k, v]) => k + "=" + v)
+        .join(", ")
+    : "");
 const fmtBytes = (n) =>
   n > 1 << 20 ? (n / (1 << 20)).toFixed(1) + " MB" : n > 1024 ? Math.round(n / 1024) + " KB" : n + " B";
 
@@ -114,7 +126,7 @@ export function Knowledge() {
                     {kb.sources.map((x, i) => {
                       const [I, l] = SRC[x.kind] || [Icon.file, x.kind];
                       return (
-                        <span key={i} className="fi-src" title={l + ": " + x.value}>
+                        <span key={i} className="fi-src" title={srcTitle(l, x)}>
                           <I /> <span>{x.value}</span>
                         </span>
                       );
@@ -291,7 +303,7 @@ function Editor() {
           {e.sources.map((x, i) => {
             const [I, l] = SRC[x.kind] || [Icon.file, x.kind];
             return (
-              <span key={i} className="fi-src" title={l + ": " + x.value}>
+              <span key={i} className="fi-src" title={srcTitle(l, x)}>
                 <I /> <span>{x.value}</span>
                 <button aria-label={"Remove " + x.value} onClick={() => (e.sources.splice(i, 1), update())}>
                   <Icon.x />
@@ -345,27 +357,10 @@ function Editor() {
                   key={t.name}
                   className="kn-tool"
                   title={t.desc}
-                  onClick={async () => {
-                    let args;
-                    if ((t.params || []).length) {
-                      const v = await askText("Arguments for " + t.name, {
-                        message:
-                          "name=value, separated by ; — parameters: " +
-                          t.params.map((p) => p.name).join(", "),
-                        placeholder: t.params[0].name + "=…",
-                        ok: "Add",
-                      });
-                      if (v == null) return;
-                      args = Object.fromEntries(
-                        v
-                          .split(";")
-                          .map((l) => l.split("="))
-                          .filter((p) => p.length > 1 && p[0].trim())
-                          .map(([n, ...rest]) => [n.trim(), rest.join("=").trim()]),
-                      );
-                    }
-                    add("tool", t.name, args);
+                  onClick={() => {
+                    // its parameters and credentials (the Connect dialog), kept with the knowledge base
                     setToolPick(false);
+                    openConnectTool(t.name, { mode: "kb", onDone: ({ args }) => add("tool", t.name, args) });
                   }}
                 >
                   <Icon.tool /> <b>{t.name}</b>

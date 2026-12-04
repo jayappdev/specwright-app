@@ -61,6 +61,9 @@ describe("sourcesBlock", async () => {
     expect(b).toContain("Database: data/shop.db (query_data");
     expect(b).toContain("Folder: docs/");
     expect(b).toContain("Project tool: jira-search");
+    expect(sourcesBlock([{ kind: "tool", value: "jira-search", args: { project: "ABC" } }])).toContain(
+      'with these arguments unless the question needs others: {"project":"ABC"}',
+    );
     const k = sourcesBlock([
       { kind: "kb", value: "support-docs", label: "Support docs" },
       { kind: "skill", value: ".codegen/skills/project/tone/SKILL.md" },

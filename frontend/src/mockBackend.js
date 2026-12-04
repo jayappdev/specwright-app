@@ -643,7 +643,7 @@ export function createMockBackend(methods) {
   const pendingAsks = new Map();
   const pendingPerms = new Map();
   const cxProject = {}; // Copilot extensions loaded into the preview project
-  const infoOf = (s) => {
+  const infoOf0 = (s) => {
     const src = s.source || "auto",
       env = s.env || s.name,
       envSet = env in ENV,
@@ -668,6 +668,14 @@ export function createMockBackend(methods) {
                 : "ask";
     return { name: s.name, source: src, env, envSet, via };
   };
+  // a project secret of the same name is used after this session's value (secrets.go)
+  const infoOf = (s) => {
+    const st = infoOf0(s);
+    const src = s.source || "auto";
+    if (!(s.name in secrets) && (db.projectSecrets || {})[s.name] && ["auto", "ask", "session"].includes(src))
+      return { ...st, via: "project" };
+    return st;
+  };
   // like Hub.ResolveSecrets: session → env → ask the user through the UI
   const resolveSecrets = async (tool, list) => {
     const vals = {},
@@ -675,6 +683,7 @@ export function createMockBackend(methods) {
     for (const s of list || []) {
       const st = infoOf(s);
       if (st.via === "session") vals[s.name] = secrets[s.name];
+      else if (st.via === "project") vals[s.name] = db.projectSecrets[s.name].value;
       else if (st.via === "env") vals[s.name] = ENV[st.env];
       else if (st.via === "ask") ask.push(s);
       else
@@ -6035,6 +6044,43 @@ export function createMockBackend(methods) {
     },
     async ToolTags() {
       return clone((db.toolTags ||= {}));
+    },
+    async ToolConnections() {
+      return clone(db.connections || {});
+    },
+    async SaveToolConnection(tool, args) {
+      db.connections ||= {};
+      const clean = Object.fromEntries(Object.entries(args || {}).filter(([k, v]) => k && String(v).trim()));
+      if (Object.keys(clean).length) db.connections[tool] = { args: clean, updated: now() };
+      else delete db.connections[tool];
+      persist();
+      return clone(db.connections);
+    },
+    async RunConnector(tool, args) {
+      const e = extensions().find((x) => x.name === tool);
+      if (!e) throw new Error(`no tool "${tool}"`);
+      const missing = (e.secrets || []).filter(
+        (x) => !x.optional && ["ask", "missing"].includes(infoOf(x).via),
+      );
+      if (missing.length)
+        throw new Error(
+          `${missing.map((x) => x.name).join(", ")} has no value: set it for this session or the project`,
+        );
+      await wait(700);
+      const out =
+        e.sampleOutput ||
+        JSON.stringify(
+          [
+            { id: "R-1", status: "open", owner: "ana", total: 120.5, ...args },
+            { id: "R-2", status: "closed", owner: "bo", total: 80 },
+          ],
+          null,
+          2,
+        );
+      const path = `.codegen/connections/${slug(tool)}/${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}.json`;
+      db.files[path] = out;
+      persist();
+      return { path, kind: "data", bytes: out.length, preview: out.slice(0, 400) };
     },
     async KnowledgeBases() {
       return clone(db.kbs || []);

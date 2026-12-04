@@ -1,4 +1,5 @@
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
+import { ConnectToolDialog } from "./components/ConnectTool.jsx";
 import { useEffect, useSyncExternalStore } from "react";
 import { backend } from "./backend.js";
 import {
@@ -603,6 +604,7 @@ export function App() {
       <ErrorBoundary floating name="The run picker">
         <RunPicker />
         <FilePicker />
+        <ConnectToolDialog />
         <CompareDialog />
         <TryVersionDialog />
       </ErrorBoundary>

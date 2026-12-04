@@ -54,7 +54,12 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
       folder: `- Folder: ${x.value}/ (list_directory, file_search, text_search, read_file)`,
       url: `- Web page: ${x.value} (fetch_webpage)`,
       data: `- Database: ${x.value} (query_data: first with only source to see the tables, then with sql)`,
-      tool: `- Project tool: ${x.value} (call it through extension_managed)`,
+      tool:
+        `- Project tool: ${x.value} (call it through extension_managed` +
+        (x.args && Object.keys(x.args).length
+          ? `, with these arguments unless the question needs others: ${JSON.stringify(x.args)}; its credentials are set, never ask for them`
+          : "") +
+        ")",
       kb: `- Knowledge base: ${x.label || x.value} (search_knowledge with kb "${x.value}": search it first for questions it may answer)`,
       skill: `- Skill: ${x.value} (read it with read_file before you answer, and follow it)`,
       guide:

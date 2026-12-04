@@ -38,6 +38,30 @@ helps; each answer lists the tools it used.
   a CRM): make a tool that runs the query or calls the API, then connect
   it.
 
+## Connecting a tool: parameters and credentials
+
+Picking a project tool (on Flows › Start, + › Project tools; or as a
+knowledge base's source) opens **Connect**:
+
+- **Parameters**: the tool's arguments (the region, the project key, the
+  query). Keep them for **this conversation**, or **save them for the
+  project** (`.codegen/connections.json`) so the tool starts from them
+  next time. A knowledge base keeps its own.
+- **Credentials**: the tool's secrets (an API token, a database
+  password), with where each comes from now. Keep a value for **this
+  session** (in memory until the app closes) or **save it for the
+  project**, encrypted (Settings › Secrets). A tool then finds it behind
+  the scenes, without asking: this session's value first, then the
+  project's, the environment, the keychain.
+- **Fetch its data now**: the tool runs at once and what it gave is saved
+  (`.codegen/connections/<tool>/`) and added to the conversation, so the
+  next questions are answered from it. The AI is also told the tool's
+  arguments, to run it again when a question needs fresher or other
+  data.
+
+Credentials are never shown to the AI and are hidden in results and
+history.
+
 ## Examples
 
 - Connect `data/shop.db`, ask "Top 5 customers by revenue this year?":
