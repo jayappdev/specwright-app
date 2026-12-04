@@ -41,6 +41,8 @@ import { KeysSheet, openKeysSheet } from "./KeysSheet.jsx";
 import { needsYou } from "./attention.js";
 import { Appearance } from "./views/Appearance.jsx";
 import { Flows } from "./views/Flows.jsx";
+import { Knowledge } from "./views/Knowledge.jsx";
+import { FlowStart } from "./views/flows/FlowIntro.jsx";
 import { FlowRun } from "./views/FlowRun.jsx";
 import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
 import { Chats } from "./views/Chats.jsx";
@@ -64,11 +66,13 @@ const VIEWS = [
   { id: "wizard", label: "Development wizard", tab: "Setup", icon: Icon.wizard, C: Wizard },
   { id: "inputs", label: "Choose input", tab: "Input", icon: Icon.inputs, C: Inputs },
   { id: "workflow", label: "Run spec workflow", tab: "Run", icon: Icon.workflow, C: Workflow },
+  { id: "flowstart", label: "What's on your mind", tab: "Start", icon: Icon.spark, C: FlowStart },
   { id: "flows", label: "Flow designer", tab: "Library", icon: Icon.flow, C: Flows },
   { id: "flowrun", label: "Run flows", tab: "Runs", icon: Icon.run, C: FlowRun },
-  { id: "chats", label: "Chats", icon: Icon.chat, C: Chats },
-  { id: "playground", label: "Ask AI", icon: Icon.playground, C: Playground },
+  { id: "chats", label: "Chats", tab: "Chats", icon: Icon.chat, C: Chats },
+  { id: "playground", label: "Ask AI", tab: "Ask AI", icon: Icon.playground, C: Playground },
   { id: "tools", label: "Tools", icon: Icon.tool, C: Tools },
+  { id: "knowledge", label: "Knowledge", icon: Icon.book, C: Knowledge },
   { id: "files", label: "Files", icon: Icon.files, C: Files },
   { id: "history", label: "History", icon: Icon.history, C: History },
   { id: "flowguide", label: "Flow step guide", icon: Icon.book, C: FlowGuide },
@@ -86,7 +90,12 @@ export const SECTIONS = {
     views: ["wizard", "inputs", "workflow"],
     first: "workflow",
   },
-  flowsec: { label: "Flows", icon: Icon.flow, views: ["flows", "flowrun"], first: "flows" },
+  flowsec: {
+    label: "Flows",
+    icon: Icon.flow,
+    views: ["flowstart", "flows", "flowrun", "chats", "playground"],
+    first: "flowstart",
+  },
 };
 const sectionOf = (view) => Object.keys(SECTIONS).find((k) => SECTIONS[k].views.includes(view)) || "";
 
@@ -95,7 +104,7 @@ const GROUPS = [
   {
     id: "work",
     title: "Work",
-    items: ["home", "spec", "flowsec", "chats", "playground", "tools", "files", "history"],
+    items: ["home", "spec", "flowsec", "tools", "knowledge", "files", "history"],
   },
   { id: "more", title: "Settings and admin", bottom: true, items: ["metrics", "appearance", "admin"] },
 ];
@@ -113,7 +122,7 @@ const NAV = [
       group: g.title,
     })),
   ),
-  ...["wizard", "inputs", "flowrun", "flowguide"].map((id) => ({
+  ...["wizard", "inputs", "flows", "flowrun", "chats", "playground", "flowguide"].map((id) => ({
     id,
     label: viewOf(id).label,
     group: SECTIONS[sectionOf(id)]?.label || "Help",
@@ -631,7 +640,7 @@ export function App() {
 }
 
 // SectionTabs: a section's screens as tabs (Spec workflow: Setup · Input ·
-// Run; Flows: Library · Runs), with what each needs at a glance
+// Run; Flows: Start · Library · Runs · Chats · Ask AI), with what each needs at a glance
 function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
   return (
     <nav className="section-tabs" aria-label={sec.label}>
@@ -652,7 +661,7 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
                 update();
               }}
             >
-              {sec.views.length === 3 && <span className="section-tab-num">{i + 1}</span>}
+              {sec === SECTIONS.spec && <span className="section-tab-num">{i + 1}</span>}
               {v.tab}
               {id === "inputs" && S.ws?.speckit?.initialized && <Icon.check />}
               {id === "workflow" && wf && !allDone && (

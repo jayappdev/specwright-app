@@ -4,11 +4,13 @@
 // continues the one before (its parents), so the agent gets the earlier
 // questions and answers. Each answer shows the tools it ran and, on its ⓘ,
 // the tokens, cost or premium requests, model calls and time it took.
+import { Visuals } from "../components/Visuals.jsx";
+import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 import { registerPlace } from "../navigation.js";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { PROMPT_STATUS_LABEL, RUN_KIND_LONG } from "../labels.js";
 import { CopyButton } from "../CopyButton.jsx";
-import { RunListBar, RunGroup, PickBox, visibleRuns } from "../RunHousekeeping.jsx";
+import { RunListBar, RunGroup, PickBox, visibleRuns, hk } from "../RunHousekeeping.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ContentView } from "../ContentView.jsx";
 import { backend } from "../backend.js";
@@ -26,7 +28,7 @@ import {
   fmtCredits,
   putFlowRun,
 } from "../store.js";
-import { Icon, Pill, Chip, Crumbs } from "../ui.jsx";
+import { Icon, Pill, Crumbs } from "../ui.jsx";
 import { mdRender } from "../markdown.js";
 import { ago } from "../time.js";
 import { InfoTip } from "./ChatUsage.jsx";
@@ -34,13 +36,32 @@ import { NeedWorkspace } from "./Wizard.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { Linkify, FileLink } from "../FileLinks.jsx";
-import { EventIcon } from "../EventIcon.jsx";
 import { openFlowRunner } from "./flowrun/model.jsx";
 import { ResultsLink } from "../RunResults.jsx";
 import { AiProgress } from "../AiProgress.jsx";
 import { applyToolRevision, reloadTool } from "./tools/model.jsx";
 import { proposedTool } from "./tools/toolHistory.js";
 import { conversations, contextWindow, contextBlock, savedVersionOf } from "./askai.js";
+import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
+import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
+import { stepOf, linkSaved, savedFiles } from "../activity.js";
+
+// an Ask AI list row's state: a conversation's last answer, or a flow run's
+const ITEM_STATE = {
+  running: "Running",
+  done: "Completed",
+  failed: "Failed",
+  cancelled: "Stopped",
+  review: "Waiting",
+};
+const itemState = (x) =>
+  x.kind === "flow"
+    ? { stopped: "cancelled", interrupted: "failed" }[S.flowRuns[x.id]?.status || x.state] ||
+      S.flowRuns[x.id]?.status ||
+      x.state
+    : (S.events[x.last.id] || []).length
+      ? stateOf(S.events[x.last.id])
+      : x.last.state || "done"; // not loaded yet: as the list says
 import { ContextPanel, ContextMeter, Rule, PanelToggle, panelOpen } from "../components/ContextPanel.jsx";
 import { askText } from "../Dialog.jsx";
 import { openTryVersion } from "./flowrun/Rerun.jsx";
@@ -184,7 +205,8 @@ async function reply(runId, text) {
 }
 
 // Did the answer end by asking the user something?
-const asksUser = (t) =>
+export const QUICK_REPLIES = ["Yes, go ahead", "No, don't do that", "Explain the options first"];
+export const asksUser = (t) =>
   /\?\s*(\**)?\s*$/.test(t.trim()) ||
   /\b(should I|shall I|do you want|would you like|let me know|please confirm|which (one|option))\b/i.test(
     t.split("\n").slice(-4).join(" "),
@@ -274,67 +296,55 @@ function callFiles(runId, n, res) {
     .map((f) => ({ label: f.split("/").pop(), path: r.dir + "/" + f }));
 }
 
-function ToolCall({ c, n, runId }) {
+// ToolCallBody: a tool call's input and result
+export function ToolCallBody({ c, n, runId }) {
   const { call, res, ext } = c,
     args = call.args || {};
   const name = /extension_managed$/.test(call.tool || "")
     ? `project tool → ${args.name || "?"}`
     : (call.tool || "").replace(/^mcp__agentbridge__/, "");
   const output = ext?.output ?? res?.output;
-  const state = !res ? "running" : res.ok ? "ok" : "failed";
   return (
-    <details
-      className={"pg-tool" + (state === "failed" ? " is-error" : "")}
-      open={state === "failed" || undefined}
-    >
-      <summary>
-        <span className="pg-tool-n">{n}</span>
-        <EventIcon e={call} />
-        <b>{name}</b>
-        <span className="tool-arg">
-          {/extension_managed$/.test(call.tool || "") ? (
-            ""
-          ) : (
-            <Linkify text={call.summary?.replace(call.tool, "").trim()} />
-          )}
-        </span>
-        <span className="tool-state">
-          {state === "running" ? (
-            <span className="spinner" />
-          ) : (
-            <>
-              {state}
-              {res?.duration_ms != null ? " · " + fmtMs(res.duration_ms) : ""}
-            </>
-          )}
-        </span>
-      </summary>
-      <div className="pg-tool-body">
-        <div className="muted">Input</div>
-        <ContentView
-          compact
-          format="json"
-          title={name + " input"}
-          text={JSON.stringify(
-            /extension_managed$/.test(call.tool || "") ? (args.arguments ?? args) : args,
-            null,
-            2,
-          )}
-          files={callFiles(runId, n, res).filter((f) => /input|args/.test(f.label))}
-        />
-        {res && (
-          <>
-            <div className="muted">Result{ext ? ` · exit ${ext.exit_code}` : ""}</div>
-            <ContentView
-              title={name + " output"}
-              text={output || (res.ok ? "" : "failed")}
-              files={callFiles(runId, n, res).filter((f) => /output/.test(f.label))}
-            />
-          </>
+    <div className="pg-tool-body">
+      <div className="muted">Input</div>
+      <ContentView
+        compact
+        format="json"
+        title={name + " input"}
+        text={JSON.stringify(
+          /extension_managed$/.test(call.tool || "") ? (args.arguments ?? args) : args,
+          null,
+          2,
         )}
-      </div>
-    </details>
+        files={callFiles(runId, n, res).filter((f) => /input|args/.test(f.label))}
+      />
+      {res && (
+        <>
+          <div className="muted">Result{ext ? ` · exit ${ext.exit_code}` : ""}</div>
+          <ContentView
+            title={name + " output"}
+            text={output || (res.ok ? "" : "failed")}
+            files={callFiles(runId, n, res).filter((f) => /output/.test(f.label))}
+          />
+        </>
+      )}
+    </div>
   );
+}
+
+// toolSteps: a run's tool calls as Activity steps (components/Activity.jsx)
+export function toolSteps(evs, runId) {
+  return toolCalls(evs).map((c, i) => {
+    const st = stepOf(c.call.tool, c.call.args || {});
+    const ok = c.res ? c.res.ok !== false : true;
+    return {
+      key: c.call.seq ?? i,
+      ...st,
+      state: !c.res ? "running" : ok ? "ok" : "failed",
+      note: c.res?.duration_ms != null ? fmtMs(c.res.duration_ms) : "",
+      detail: () => <ToolCallBody c={c} n={i + 1} runId={runId} />,
+    };
+  });
 }
 
 const TOOL_GROUPS = [
@@ -635,12 +645,10 @@ function Turn({ t, last, anyRunning }) {
         </div>
       </div>
       <div className="chat-msg chat-assistant">
-        <div className="chat-avatar chat-avatar-assistant" aria-hidden="true">
-          <Icon.spark />
-        </div>
+        <AssistantMark />
         <div className="chat-bubble">
           <div className="chat-who">
-            Assistant
+            FlowWright
             {t.at && <span className="muted"> · {ago(t.at)}</span>}
             {running ? (
               <span className="muted"> · {answer ? "writing…" : "working…"}</span>
@@ -656,20 +664,7 @@ function Turn({ t, last, anyRunning }) {
               </InfoTip>
             )}
           </div>
-          {calls.length > 0 && (
-            <details className="pg-calls">
-              <summary className="chat-chip">
-                <Icon.tool /> {running && !ended ? "Running" : "Ran"} {calls.length} tool
-                {calls.length === 1 ? "" : "s"}
-                {u.toolErr ? ` · ${u.toolErr} failed` : ""}
-              </summary>
-              <div className="pg-tools">
-                {calls.map((c, k) => (
-                  <ToolCall key={c.call.seq} c={c} n={k + 1} runId={t.id} />
-                ))}
-              </div>
-            </details>
-          )}
+          <Activity steps={toolSteps(evs, t.id)} />
           <SavedVersions calls={calls} />
           {problems.map((e) => (
             <div
@@ -682,7 +677,13 @@ function Turn({ t, last, anyRunning }) {
             </div>
           ))}
           {answer ? (
-            <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(answer) }} />
+            <>
+              <div
+                className="rich md"
+                dangerouslySetInnerHTML={{ __html: mdRender(linkSaved(answer, savedFiles(calls))) }}
+              />
+              {ended && <Visuals files={savedFiles(calls)} />}
+            </>
           ) : running ? (
             <span className="chat-typing" aria-label="Thinking">
               <i />
@@ -721,13 +722,7 @@ function Turn({ t, last, anyRunning }) {
             </div>
           )}
           {last && ended && answer && asksUser(answer) && (
-            <div className="chat-follow">
-              {["Yes, go ahead", "No, don't do that", "Explain the options first"].map((x) => (
-                <button key={x} className="chip" disabled={anyRunning} onClick={() => reply(t.id, x)}>
-                  {x}
-                </button>
-              ))}
-            </div>
+            <Choices choices={QUICK_REPLIES} disabled={anyRunning} onPick={(x) => reply(t.id, x)} />
           )}
         </div>
       </div>
@@ -761,8 +756,11 @@ async function addWebPage() {
   if (!/^https?:\/\/\S+$/i.test(v)) return toast("That is not a web address (http:// or https://).", "error");
   addCtx("url", v);
 }
-async function openFilePicker() {
-  S.pgFiles = { q: "", files: null };
+// openFilePicker: the project's files and folders to pick from; by default
+// a pick is added to the Ask AI question (o.onPick, o.only, o.title and
+// o.message change that: the Flows start page adds sources with it)
+export async function openFilePicker(o = {}) {
+  S.pgFiles = { q: "", files: null, ...o };
   update();
   const files = (await backend.ListFiles().catch(() => [])) || [];
   if (S.pgFiles) {
@@ -786,7 +784,7 @@ function AddMenu() {
       </summary>
       <div className="pg-add-menu" role="menu">
         {[
-          [<Icon.file key="f" />, "File or folder from the project…", openFilePicker],
+          [<Icon.file key="f" />, "File or folder from the project…", () => openFilePicker()],
           [<Icon.link key="l" />, "Web page…", addWebPage],
           [<Icon.history key="h" />, "Earlier runs…", () => openPicker()],
         ].map(([ic, text, fn]) => (
@@ -849,7 +847,7 @@ export function FilePicker() {
     update();
   };
   // the app's own folder (runs, results) is not project context
-  const all = (k.files || []).filter((f) => !/^\.(codegen|git)\//.test(f));
+  const all = (k.files || []).filter((f) => !/^\.(codegen|git)\//.test(f) && (!k.only || k.only.test(f)));
   const folders = [
     ...new Set(
       all.flatMap((f) =>
@@ -868,8 +866,10 @@ export function FilePicker() {
   return (
     <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="dlg pg-filepick" role="dialog" aria-modal="true" aria-label="Add a file or folder">
-        <h3>Add a file or folder</h3>
-        <p className="dlg-msg">The AI reads it before answering, for the rest of this conversation.</p>
+        <h3>{k.title || "Add a file or folder"}</h3>
+        <p className="dlg-msg">
+          {k.message || "The AI reads it before answering, for the rest of this conversation."}
+        </p>
         <input
           autoFocus
           value={k.q}
@@ -890,7 +890,8 @@ export function FilePicker() {
               role="option"
               aria-selected="false"
               onClick={() => {
-                addCtx(kind, f);
+                if (k.onPick) k.onPick(kind, f);
+                else addCtx(kind, f);
                 close();
               }}
             >
@@ -1188,100 +1189,166 @@ export function Playground() {
   };
   const total = sumUsage(turns.map((t) => usageOf(S.events[t.id] || [])));
   return (
-    <div className={"files chats askai" + (r?.kind !== "flow" && panelOpen() ? " with-panel" : "")}>
-      <Pane
-        k="playground"
-        v="--pane-l"
-        pane=".ftree"
-        min={200}
-        max={560}
-        label="Resize the conversation list"
-      />
-      <nav className="ftree" aria-label="Ask AI conversations">
-        <ListHead title="Ask AI" count={convs.size || null}>
-          <RefreshButton label="Refresh the list" every={PLAYGROUND_POLL} onRefresh={() => loadPast(true)} />
-          <button className="btn primary" onClick={newConversation}>
-            <Icon.plus /> New
-          </button>
-        </ListHead>
-        {!items.length && (
-          <EmptyState compact title="No conversations yet">
-            Your questions to the AI about this project appear here, each with its follow-ups.
-          </EmptyState>
-        )}
-        {items.length > 0 && <RunListBar area="playground" runs={items} />}
-        {visibleRuns(
-          "playground",
-          items,
-          (x) =>
-            (x.turns || [x]).map((t) => (t.title || "") + " " + (t.prompt || "")).join(" ") +
-            " " +
-            (x.flow || ""),
-        ).map(([g, list]) => (
-          <RunGroup key={g || "-"} area="playground" name={g} count={list.length}>
-            {list.map((x) => {
-              const fst = x.kind === "flow" ? S.flowRuns[x.id] : null;
-              const active = x.kind === "flow" ? x.id === p.sel : x.turns.some((t) => t.id === p.sel);
-              const lst = x.kind === "flow" ? null : stateOf(S.events[x.last.id] || []);
-              return (
-                <button
-                  key={x.id}
-                  className={
-                    "run-item" + (active ? " active" : "") + (x.kind === "flow" ? " pg-flow-item" : "")
-                  }
-                  onClick={() => select(x.kind === "flow" ? x.id : x.last.id)}
-                >
-                  <PickBox area="playground" id={x.id} />
-                  <span className="run-item-top">
-                    {x.kind === "flow" ? (
-                      <span className="pg-item-text">
-                        <span className="pg-flow-tag">
-                          <Icon.flow /> flow
-                        </span>{" "}
-                        {fst?.flowName || x.flow}
-                      </span>
-                    ) : (
-                      <span className="pg-item-text">{(x.title || promptOf(x)).split("\n")[0]}</span>
-                    )}
-                    {x.kind === "flow" ? (
-                      <Pill
-                        s={
-                          {
-                            review: "paused",
-                            stopped: "cancelled",
-                            interrupted: "failed",
-                            scheduled: "pending",
-                          }[fst?.status || x.state] ||
-                          fst?.status ||
-                          x.state
-                        }
-                        label={
-                          {
-                            review: "Waiting",
-                            done: "Completed",
-                            failed: "Failed",
-                            stopped: "Stopped",
-                            running: "Running",
-                            scheduled: "Scheduled",
-                            interrupted: "Interrupted",
-                          }[fst?.status || x.state]
-                        }
-                      />
-                    ) : lst === "running" || lst === "failed" || lst === "cancelled" ? (
-                      <Pill s={lst} label={PROMPT_STATUS_LABEL[lst]} />
-                    ) : null}
-                  </span>
-                  <small>
-                    {x.kind === "flow"
-                      ? new Date(x.at).toLocaleString()
-                      : `${x.turns.length} question${x.turns.length === 1 ? "" : "s"} · ${ago(x.at)}`}
-                  </small>
-                </button>
+    <div
+      className={
+        "files chats askai" +
+        (r?.kind !== "flow" && panelOpen() ? " with-panel" : "") +
+        (listHidden("askai") ? " list-hidden" : "")
+      }
+    >
+      {listHidden("askai") ? (
+        <ListRail id="askai" label="Conversations" count={convs.size} />
+      ) : (
+        <>
+          <Pane
+            k="playground"
+            v="--pane-l"
+            pane=".ftree"
+            min={200}
+            max={560}
+            label="Resize the conversation list"
+          />
+          <nav className="ftree" aria-label="Ask AI conversations">
+            <ListHead title="Ask AI" count={convs.size || null}>
+              <HideListButton id="askai" />
+              <RefreshButton
+                label="Refresh the list"
+                every={PLAYGROUND_POLL}
+                onRefresh={() => loadPast(true)}
+              />
+              <button className="btn primary" onClick={newConversation}>
+                <Icon.plus /> New
+              </button>
+            </ListHead>
+            {!items.length && (
+              <EmptyState compact title="No conversations yet">
+                Your questions to the AI about this project appear here, each with its follow-ups.
+              </EmptyState>
+            )}
+            {items.length > 0 && <RunListBar area="playground" runs={items} />}
+            {items.length > 0 && (
+              <>
+                <FilterChips
+                  label="Status"
+                  value={p.fState}
+                  total={items.length}
+                  options={countBy(items, itemState, ITEM_STATE)}
+                  onChange={(v) => ((p.fState = v), update())}
+                />
+                <FilterChips
+                  label="Kind"
+                  value={p.fKind}
+                  total={items.length}
+                  options={countBy(items, (x) => (x.kind === "flow" ? "flow" : "question"), {
+                    question: "Questions",
+                    flow: "Flow runs",
+                  })}
+                  onChange={(v) => ((p.fKind = v), update())}
+                />
+              </>
+            )}
+            {(() => {
+              const shown = items.filter(
+                (x) =>
+                  (!p.fState || itemState(x) === p.fState) &&
+                  (!p.fKind || (x.kind === "flow" ? "flow" : "question") === p.fKind),
               );
-            })}
-          </RunGroup>
-        ))}
-      </nav>
+              const { groups, pg } = pageGroups(
+                "playground",
+                visibleRuns(
+                  "playground",
+                  shown,
+                  (x) =>
+                    (x.turns || [x]).map((t) => (t.title || "") + " " + (t.prompt || "")).join(" ") +
+                    " " +
+                    (x.flow || ""),
+                ).map((g) => [...g, g[1].length]),
+                [p.fState, p.fKind, hk("playground").q, hk("playground").view].join("|"),
+              );
+              return (
+                <>
+                  {groups.map(([g, list, all]) => (
+                    <RunGroup key={g || "-"} area="playground" name={g} count={all}>
+                      {list.map((x) => {
+                        const fst = x.kind === "flow" ? S.flowRuns[x.id] : null;
+                        const active =
+                          x.kind === "flow" ? x.id === p.sel : x.turns.some((t) => t.id === p.sel);
+                        const lst = x.kind === "flow" ? null : stateOf(S.events[x.last.id] || []);
+                        return (
+                          <button
+                            key={x.id}
+                            className={
+                              "run-item" +
+                              (active ? " active" : "") +
+                              (x.kind === "flow" ? " pg-flow-item" : "")
+                            }
+                            onClick={() => select(x.kind === "flow" ? x.id : x.last.id)}
+                          >
+                            <PickBox area="playground" id={x.id} />
+                            <span
+                              className={"ask-item-icon" + (x.kind === "flow" ? " is-flow" : "")}
+                              aria-hidden="true"
+                            >
+                              {x.kind === "flow" ? <Icon.flow /> : <Icon.chat />}
+                            </span>
+                            <span className="run-item-top">
+                              {x.kind === "flow" ? (
+                                <span className="pg-item-text">
+                                  <span className="pg-flow-tag">
+                                    <Icon.flow /> flow
+                                  </span>{" "}
+                                  {fst?.flowName || x.flow}
+                                </span>
+                              ) : (
+                                <span className="pg-item-text">
+                                  {(x.title || promptOf(x)).split("\n")[0]}
+                                </span>
+                              )}
+                              {x.kind === "flow" ? (
+                                <Pill
+                                  s={
+                                    {
+                                      review: "paused",
+                                      stopped: "cancelled",
+                                      interrupted: "failed",
+                                      scheduled: "pending",
+                                    }[fst?.status || x.state] ||
+                                    fst?.status ||
+                                    x.state
+                                  }
+                                  label={
+                                    {
+                                      review: "Waiting",
+                                      done: "Completed",
+                                      failed: "Failed",
+                                      stopped: "Stopped",
+                                      running: "Running",
+                                      scheduled: "Scheduled",
+                                      interrupted: "Interrupted",
+                                    }[fst?.status || x.state]
+                                  }
+                                />
+                              ) : lst === "running" || lst === "failed" || lst === "cancelled" ? (
+                                <Pill s={lst} label={PROMPT_STATUS_LABEL[lst]} />
+                              ) : null}
+                            </span>
+                            <small>
+                              {x.kind === "flow"
+                                ? new Date(x.at).toLocaleString()
+                                : `${x.turns.length} question${x.turns.length === 1 ? "" : "s"} · ${ago(x.at)}`}
+                            </small>
+                          </button>
+                        );
+                      })}
+                    </RunGroup>
+                  ))}
+                  <Pager pg={pg} compact noun="conversations" />
+                </>
+              );
+            })()}
+          </nav>
+        </>
+      )}
       {r?.kind === "flow" ? (
         <div className="fview">
           <FlowWatch r={r} evs={S.events[r.id] || []} />
@@ -1320,25 +1387,33 @@ export function Playground() {
           </header>
           <div className="chat-scroll">
             {!turns.length && (
-              <div className="chat-empty pg-empty">
+              <div className="ask-empty">
+                <span className="ask-empty-icon" aria-hidden="true">
+                  <Icon.spark />
+                </span>
                 <h3>Ask AI about this project</h3>
                 <p className="muted">
                   The AI reads, searches and edits the project's files and runs commands, asking you before
                   anything risky. Follow-up questions continue the same conversation.
                 </p>
-                <div className="chips">
-                  {EXAMPLES.map((x) => (
-                    <Chip
-                      key={x}
-                      onClick={() => {
-                        p.prompt = x;
-                        update();
-                        box.current?.focus();
-                      }}
-                    >
-                      {x}
-                    </Chip>
-                  ))}
+                <div className="ask-suggest">
+                  {EXAMPLES.map((x, i) => {
+                    const I = [Icon.search, Icon.file, Icon.tool, Icon.spark][i % 4];
+                    return (
+                      <button
+                        key={x}
+                        className="ask-suggest-card"
+                        onClick={() => {
+                          p.prompt = x;
+                          update();
+                          box.current?.focus();
+                        }}
+                      >
+                        <I />
+                        <span>{x}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}

@@ -24,7 +24,7 @@ import { ContentView } from "../../ContentView.jsx";
 import { toolRef } from "../../flowNames.js";
 import { fl, loadList, openFlow, save, StepIcon, tools } from "./model.jsx";
 import { PathChips, TrialReport, openDesigner } from "./AIDesigner.jsx";
-import { pill } from "../flowrun/model.jsx";
+import { pill, openFlowRunner } from "../flowrun/model.jsx";
 
 const PHASES = [
   ["requirements", "Requirements"],
@@ -80,6 +80,14 @@ export async function openWizard(id = "") {
   w.list = (await backend.WizardList().catch(() => [])) || [];
   if (id) await loadSession(id);
   update();
+}
+
+// startWizardWith opens the wizard on a new session started with the Flow
+// designer's start page answers (FlowIntro.jsx): how often, without AI,
+// chat afterwards.
+export async function startWizardWith(request, intent) {
+  await openWizard();
+  await call("start", () => backend.WizardStartWith(request, "", intent));
 }
 
 async function loadSession(id) {
@@ -161,6 +169,7 @@ export function FlowWizard() {
         <div className="fwz-head">
           <Icon.spark />
           <h3>{s ? s.title : "New flow with AI"}</h3>
+          {s?.intent && <IntentChips i={s.intent} />}
           {s && (
             <button
               className="link"
@@ -1275,6 +1284,21 @@ function Applied({ s }) {
                 >
                   {a.flow}
                 </button>{" "}
+                {a.chat && (
+                  <>
+                    and the Chatflow{" "}
+                    <button
+                      className="link"
+                      title="Start a chat about its results (Run flows)"
+                      onClick={() => {
+                        wz().open = false;
+                        openFlowRunner(a.chat);
+                      }}
+                    >
+                      {a.chat}
+                    </button>{" "}
+                  </>
+                )}
                 <span className="muted">{new Date(a.at).toLocaleString()}</span>
               </li>
             );
@@ -1293,6 +1317,24 @@ function Applied({ s }) {
         Back to the drafts
       </button>
     </>
+  );
+}
+
+// IntentChips: how the person wants it to run (the start page's answers)
+function IntentChips({ i }) {
+  const chips = [
+    i.often === "many" && ["Runs many times", "Values that change between runs become inputs"],
+    i.noAI && ["Works without AI", "Drafts may not use AI steps"],
+    i.chat && ["Chat afterwards", "Applying also makes a Chatflow to ask about the results"],
+  ].filter(Boolean);
+  return (
+    <span className="fwz-intent">
+      {chips.map(([l, t]) => (
+        <span key={l} className="badge" title={t}>
+          {l}
+        </span>
+      ))}
+    </span>
   );
 }
 

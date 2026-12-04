@@ -1363,3 +1363,182 @@ textarea[aria-invalid="true"] {
   border-radius: 5px;
   background: var(--surface);
 }
+
+/* ---- the launch animation (Splash.jsx) --------------------------------------------- */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #161a2b 0%, #08090e 70%);
+  color: #e7e9f3;
+  cursor: pointer;
+  transition:
+    opacity 0.45s ease,
+    filter 0.45s ease;
+}
+.splash.is-out {
+  opacity: 0;
+  filter: blur(6px);
+  pointer-events: none;
+}
+.sp-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.sp-mark {
+  width: min(200px, 44vw);
+  height: auto;
+  overflow: visible;
+}
+.sp-tile {
+  transform-origin: 512px 512px;
+  transform-box: view-box;
+  animation: sp-tile 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
+}
+.sp-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation-name: sp-draw;
+  animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
+  animation-fill-mode: forwards;
+}
+.sp-spark {
+  transform-origin: 512px 512px;
+  transform-box: view-box;
+  animation-name: sp-draw, sp-spin;
+}
+.sp-pop {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sp-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+.sp-packet {
+  opacity: 0;
+  animation: sp-packet 1.6s 0.75s ease-in-out forwards;
+}
+.sp-mark {
+  animation: sp-pulse 0.5s 2.35s ease-out;
+}
+.sp-name {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.sp-name span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: sp-rise 0.4s ease-out forwards;
+  background: linear-gradient(90deg, #67e8f9, #c4b5fd, #f9a8d4);
+  background-size: 1000% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.sp-name span {
+  background-position: calc(var(--i, 0) * 11.1%) 0;
+}
+.sp-tag {
+  font-size: 13px;
+  color: #9aa0b4;
+  opacity: 0;
+  animation: sp-rise 0.5s 2.3s ease-out forwards;
+}
+.sp-bar {
+  width: 140px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.sp-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6);
+  transform-origin: left;
+  animation: sp-load 2.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes sp-tile {
+  from {
+    opacity: 0;
+    transform: scale(0.82) rotate(-6deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sp-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sp-spin {
+  from {
+    transform: rotate(-90deg) scale(0.6);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes sp-packet {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 1;
+  }
+}
+@keyframes sp-pulse {
+  50% {
+    transform: scale(1.05);
+  }
+}
+@keyframes sp-rise {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sp-load {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.splash.is-still *,
+.splash.is-still {
+  animation: none !important;
+}
+.splash.is-still .sp-draw {
+  stroke-dashoffset: 0;
+}
+.splash.is-still .sp-pop,
+.splash.is-still .sp-name span,
+.splash.is-still .sp-tag {
+  opacity: 1;
+  transform: none;
+}
+.splash.is-still .sp-packet {
+  display: none;
+}

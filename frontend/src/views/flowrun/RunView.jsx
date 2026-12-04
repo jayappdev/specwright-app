@@ -1,5 +1,6 @@
 // Run flows: a run in progress or finished — the review pause, the steps and
 // their timing, outputs.
+import { PanelToggle } from "../../components/ContextPanel.jsx";
 import { ContextReport } from "../flows/ContextStep.jsx";
 import { useEffect, useState } from "react";
 import { ContentView } from "../../ContentView.jsx";
@@ -757,6 +758,7 @@ export function RunView({ st }) {
         <h1>{st.flowName}</h1>
         <Pill s={pill(st.status)} label={STATUS_LABEL[st.status] || st.status} />
         <div className="head-controls">
+          <PanelToggle label="Progress" />
           <div className="seg frs-switch" role="group" aria-label="How much to show">
             <button className={details ? "" : "on"} aria-pressed={!details} onClick={() => setDetails(false)}>
               Simple

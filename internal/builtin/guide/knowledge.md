@@ -1,0 +1,58 @@
+# Knowledge bases and skills
+
+The **Knowledge** screen holds what the AI can know beyond a
+conversation: knowledge bases it searches, and skills it follows.
+
+## Knowledge bases
+
+A **knowledge base** is a named set of sources, indexed so the AI can
+search it:
+
+- **Folders and files** of the project: docs, specs, policies, data, code
+  (text files up to 2 MB; `.git`, `node_modules` and build folders are
+  skipped).
+- **Web pages**.
+- **A tool's output**: a connector that exports a Confluence space, a
+  SharePoint folder or the result of a database query. The tool runs each
+  time the knowledge base is indexed, with the arguments you gave.
+
+Documents are split into passages for full-text search; table-shaped data
+(CSV, JSON rows) becomes SQL tables, named after the file
+(`docs/prices.csv` → `docs_prices`). The index is kept in the project
+(`.codegen/knowledge/<id>/`). **Index again** when the sources change.
+
+Give it a description ("Refund, shipping and warranty policies; the price
+list"): the AI reads it to decide when to search it.
+
+## Using one in a conversation
+
+On **Flows › Start**, **+** › **Knowledge bases** connects one; the AI
+then searches it first for questions it may answer, with
+`search_knowledge`:
+
+- `query`: the best passages, with the document and section they come
+  from;
+- `sql` with `kb`: one read-only SELECT over its tables;
+- no arguments: the knowledge bases, what they hold, their tables.
+
+Every AI the app runs has `search_knowledge`, so Ask AI and Chats can use
+the project's knowledge bases too.
+
+## Example: support answers
+
+1. Knowledge › **New knowledge base** "Support docs": the folder `docs/`,
+   the web page of the public FAQ.
+2. **Create and index**.
+3. On Flows › Start: **+** › Knowledge bases › Support docs, then ask
+   "Can a customer return an opened item after 20 days?" The answer
+   quotes the refund policy and says where it comes from.
+
+## Skills
+
+A **skill** is a file of instructions agents follow (`SKILL.md`): how to
+write, which conventions to keep, what to check. The project's skills
+live in `.codegen/skills/project/`; your organisation can publish skills
+for every project. Manage them from Knowledge › **Manage skills** (the
+development wizard's libraries); flows use them under Context and
+skills. On Flows › Start, **+** › **Skills** connects one to a
+conversation: the AI reads it before answering and follows it.

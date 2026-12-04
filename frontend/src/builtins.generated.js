@@ -61,6 +61,92 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "query_data",
+    "title": "Query data",
+    "group": "read",
+    "description": "Query a database in the project with read-only SQL: an SQLite file (.db, .sqlite), or CSV, TSV, JSON or JSON-lines files (one file, or a folder of them: each file is a table named after it). Call it with only `source` first to see the tables, their columns and row counts; then with `sql` (one SELECT). Returns {columns, rows, count, more} as JSON.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_rows": {
+          "description": "Default 200, at most 1000",
+          "type": "integer"
+        },
+        "source": {
+          "description": "The database file, data file or folder, relative to the workspace root",
+          "type": "string"
+        },
+        "sql": {
+          "description": "One SELECT (or WITH … SELECT) query; leave it out to list the tables",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "app_guide",
+    "title": "FlowWright guide",
+    "group": "read",
+    "description": "The FlowWright guide and help: how this app works, with examples — flows (workflows), Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary; the Flow step guide (every step type: when and how to use it, its settings, worked examples); and the open project's tools with their own guides. Use it whenever the person asks about FlowWright, a flow step or a project tool. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_sections": {
+          "description": "Default 4, at most 8",
+          "type": "integer"
+        },
+        "query": {
+          "description": "What to look up, in words, e.g. \"difference between a flow and a Chatflow\"",
+          "type": "string"
+        },
+        "topic": {
+          "description": "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, knowledge, project-tools, memory-preferences, start-page, spec-and-runs, glossary)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "search_knowledge",
+    "title": "Search knowledge bases",
+    "group": "read",
+    "description": "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from; `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "kb": {
+          "description": "One knowledge base (its id or name); default: all",
+          "type": "string"
+        },
+        "max_results": {
+          "description": "Passages to return, default 6, at most 15",
+          "type": "integer"
+        },
+        "max_rows": {
+          "description": "Rows for sql, default 200, at most 1000",
+          "type": "integer"
+        },
+        "query": {
+          "description": "What to look for, in words",
+          "type": "string"
+        },
+        "sql": {
+          "description": "One SELECT over a knowledge base's tables (needs kb)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "file_search",
     "title": "Find files",
     "group": "search",

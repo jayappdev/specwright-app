@@ -521,6 +521,7 @@ func chatPrompt(f *flow.Flow, data *chatData, s chat.Session, history []chat.Mes
 	if remember { // memory is on: the AI may name a preference to remember
 		b.WriteString(rememberRule)
 	}
+	b.WriteString(answerStyle) // hub.go: the key terms in bold
 	b.WriteString("\nEnd every answer with one last line: `Follow-ups: <question> | <question> | <question>`: two or three short questions the person may want to ask next.\n")
 	if len(history) > 0 {
 		b.WriteString("\nTHE CONVERSATION SO FAR:\n")

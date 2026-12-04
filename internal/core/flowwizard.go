@@ -62,6 +62,8 @@ type WizardSession struct {
 	Usage        store.Usage   `json:"usage"`
 	Applied      []WizApplied  `json:"applied,omitempty"`
 	Notes        []string      `json:"notes,omitempty"`
+	// Intent: how the person wants it to run (the start page's questions)
+	Intent *WizIntent `json:"intent,omitempty"`
 }
 
 // WizReq is one requirement as the AI understands it.
@@ -191,6 +193,7 @@ type WizLogEntry struct {
 type WizApplied struct {
 	Draft string    `json:"draft"`
 	Flow  string    `json:"flow"`
+	Chat  string    `json:"chat,omitempty"` // the Chatflow made from it (Intent.Chat)
 	At    time.Time `json:"at"`
 }
 
@@ -354,6 +357,10 @@ func (h *Hub) WizardDelete(id string) error {
 // WizardStart starts a session from the user's request: the AI derives the
 // requirements, flags the unclear ones and asks its first questions.
 func (h *Hub) WizardStart(request, model string) (WizardSession, error) {
+	return h.wizardStart(request, model, nil)
+}
+
+func (h *Hub) wizardStart(request, model string, in *WizIntent) (WizardSession, error) {
 	root, err := h.need()
 	if err != nil {
 		return WizardSession{}, err
@@ -363,7 +370,7 @@ func (h *Hub) WizardStart(request, model string) (WizardSession, error) {
 		return WizardSession{}, errors.New("describe what the flow should do")
 	}
 	now := time.Now()
-	s := &WizardSession{ID: wizardID(root, request, now), Title: clipText(request, 80), Created: now, Phase: "requirements", Request: request, Model: model}
+	s := &WizardSession{ID: wizardID(root, request, now), Title: clipText(request, 80), Created: now, Phase: "requirements", Request: request, Model: model, Intent: in}
 	s.normalize()
 	s.Log = append(s.Log, WizLogEntry{At: now, Phase: "requirements", Summary: "You described the flow"})
 	if err := h.wizSave(root, s); err != nil {
@@ -619,9 +626,18 @@ func (h *Hub) WizardApply(id, draftID, name string) (FlowState, error) {
 		return FlowState{}, err
 	}
 	d.Applied = st.Flow.ID
-	s.Applied = append(s.Applied, WizApplied{Draft: d.ID, Flow: st.Flow.ID, At: time.Now()})
+	ap := WizApplied{Draft: d.ID, Flow: st.Flow.ID, At: time.Now()}
+	summary := fmt.Sprintf("You applied %s v%d as the flow %s", d.Title, d.Version, st.Flow.Name)
+	if s.Intent != nil && s.Intent.Chat { // flowintent.go: chat about its results
+		if ap.Chat, err = h.chatflowFor(root, *st.Flow); err != nil {
+			s.Notes = appendOnce(s.Notes, "The Chatflow could not be made: "+err.Error())
+		} else {
+			summary += ", and the Chatflow " + ap.Chat + " to chat about its results"
+		}
+	}
+	s.Applied = append(s.Applied, ap)
 	s.Phase = "applied"
-	s.Log = append(s.Log, WizLogEntry{At: time.Now(), Phase: "apply", Summary: fmt.Sprintf("You applied %s v%d as the flow %s", d.Title, d.Version, st.Flow.Name)})
+	s.Log = append(s.Log, WizLogEntry{At: time.Now(), Phase: "apply", Summary: summary})
 	if err := h.wizSave(root, s); err != nil {
 		return st, err
 	}
@@ -684,6 +700,7 @@ func (h *Hub) wizProgress(s *WizardSession, phase, msg string) {
 func (s *WizardSession) brief() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "WHAT THE USER WANTS (their words):\n%s\n", s.Request)
+	b.WriteString(s.Intent.brief())
 	if len(s.Requirements) > 0 {
 		b.WriteString("\nREQUIREMENTS SO FAR:\n")
 		for _, r := range s.Requirements {
@@ -1043,7 +1060,7 @@ func (h *Hub) wizDrafts(root string, s *WizardSession, n int, feedback string) e
 	summary := fmt.Sprintf("Making %d draft flow%s from the %s", n, map[bool]string{true: "", false: "s"}[n == 1], map[bool]string{true: "plan", false: "request"}[s.Plan != ""])
 	h.wizProgress(s, "drafts", summary)
 	start := time.Now()
-	res, err := h.DesignFlows(DesignRequest{Prompt: prompt, Options: n, Min: 1, Model: s.Model})
+	res, err := h.DesignFlows(DesignRequest{Prompt: prompt, Options: n, Min: 1, Model: s.Model, NoAI: s.Intent.noAI()})
 	e := WizLogEntry{At: start, Phase: "drafts", Summary: summary, Prompt: clipText2(prompt, wizLogText), Duration: time.Since(start).Milliseconds(), Usage: res.Usage}
 	raw := clipText2(strings.Join(res.Raw, "\n\n---\n\n"), wizLogText)
 	if err != nil {
@@ -1145,7 +1162,7 @@ func (h *Hub) wizRevise(root string, s *WizardSession, draftID, feedback string)
 	summary := fmt.Sprintf("Revising %s v%d: %s", d.Title, d.Version, clipText(firstNonEmpty(feedback, "fix and improve"), 80))
 	h.wizProgress(s, "drafts", summary)
 	start := time.Now()
-	res, err := h.DesignFlows(DesignRequest{Prompt: b.String(), Base: &base, Options: 1, Min: 1, Model: s.Model})
+	res, err := h.DesignFlows(DesignRequest{Prompt: b.String(), Base: &base, Options: 1, Min: 1, Model: s.Model, NoAI: s.Intent.noAI()})
 	e := WizLogEntry{At: start, Phase: "drafts", Summary: summary, Prompt: clipText2(b.String(), wizLogText), Duration: time.Since(start).Milliseconds(), Usage: res.Usage}
 	s.Usage.Add(res.Usage)
 	e.Answer = clipText2(strings.Join(res.Raw, "\n\n---\n\n"), wizLogText)

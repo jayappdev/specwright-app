@@ -481,6 +481,12 @@ func (a *App) WizardStart(request, model string) (core.WizardSession, error) {
 	return ok(a.hub.WizardStart(request, model))
 }
 
+// WizardStartWith starts a session with the start page's answers (how
+// often it runs, without AI, chat afterwards).
+func (a *App) WizardStartWith(request, model string, in core.WizIntent) (core.WizardSession, error) {
+	return ok(a.hub.WizardStartWith(request, model, in))
+}
+
 // WizardUpdate saves edits (answers, requirements, plan…) without the AI.
 func (a *App) WizardUpdate(id string, e core.WizardEdit) (core.WizardSession, error) {
 	return ok(a.hub.WizardUpdate(id, e))
@@ -587,6 +593,31 @@ func (a *App) ToolTags() map[string][]string { return val(a.hub.ToolTags()) }
 // SetToolTags replaces one tool's tags.
 func (a *App) SetToolTags(tool string, tags []string) (map[string][]string, error) {
 	return ok(a.hub.SetToolTags(tool, tags))
+}
+
+// KnowledgeBases lists the project's knowledge bases.
+func (a *App) KnowledgeBases() ([]core.KnowledgeBase, error) { return ok(a.hub.KnowledgeBases()) }
+
+// SaveKnowledgeBase adds or changes a knowledge base (not indexed yet).
+func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, error) {
+	return ok(a.hub.SaveKnowledgeBase(kb))
+}
+
+// IndexKnowledgeBase reads a knowledge base's sources and rebuilds its index.
+func (a *App) IndexKnowledgeBase(id string) (core.KnowledgeBase, error) {
+	return ok(a.hub.IndexKnowledgeBase(id))
+}
+
+// DeleteKnowledgeBase removes a knowledge base and its index.
+func (a *App) DeleteKnowledgeBase(id string) error { return a.hub.DeleteKnowledgeBase(id) }
+
+// ToolCategories returns every tool's category (Connector, Data
+// transformer, Knowledge, Action), worked out or chosen.
+func (a *App) ToolCategories() map[string]core.ToolCategory { return a.hub.ToolCategories() }
+
+// SetToolCategory chooses a project tool's category ("" works it out again).
+func (a *App) SetToolCategory(tool, category string) (map[string]core.ToolCategory, error) {
+	return ok(a.hub.SetToolCategory(tool, category))
 }
 
 // FlowOps lists the designer's transformations, merge modes and formats.

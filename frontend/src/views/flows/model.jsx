@@ -335,6 +335,7 @@ export async function openFlow(id) {
       repairs,
     });
     resetHistory();
+    if (S.view === "flowstart") S.view = "flows"; // opened from the start page: show it in the designer
     f.issues = (await backend.ValidateFlow(flow).catch(() => [])) || [];
     await refreshShapes();
   } catch (e) {

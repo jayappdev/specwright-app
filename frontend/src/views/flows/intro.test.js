@@ -1,0 +1,72 @@
+import { describe, it, expect } from "vitest";
+import { routeOf, intentOf, answerOf, endOf } from "./intro.js";
+
+describe("routeOf", () => {
+  it("answers questions at once", () => {
+    expect(routeOf("What is a Chatflow?")).toBe("answer");
+    expect(routeOf("explain the difference between merge and gather")).toBe("answer");
+  });
+  it("builds work that repeats or runs on its own", () => {
+    expect(routeOf("Every morning, list the blocking issues")).toBe("build");
+    expect(routeOf("Notify me when a new ticket is assigned to me")).toBe("build");
+    expect(routeOf("How do I get a weekly sales report?")).toBe("build");
+  });
+  it("asks when unsure, and is empty for nothing", () => {
+    expect(routeOf("Rename the screenshots in Downloads by date")).toBe("ask");
+    expect(routeOf("  ")).toBe("");
+  });
+});
+
+describe("intentOf", () => {
+  it("maps the answers, many times by default", () => {
+    expect(intentOf({})).toEqual({ often: "many", noAI: false, chat: false });
+    expect(intentOf({ often: "once", noAI: true, chat: true })).toEqual({
+      often: "once",
+      noAI: true,
+      chat: true,
+    });
+  });
+});
+
+describe("answers", () => {
+  it("joins the model's text and reads the end", () => {
+    const evs = [{ type: "model.text", text: "a" }, { type: "tool.call" }, { type: "model.text", text: "b" }];
+    expect(answerOf(evs)).toBe("a\n\nb");
+    expect(endOf(evs)).toBe("");
+    expect(endOf([...evs, { type: "run.end", state: "done" }])).toBe("done");
+  });
+});
+
+describe("sourcesBlock", async () => {
+  const { sourcesBlock } = await import("./intro.js");
+  it("is empty without sources", () => expect(sourcesBlock([])).toBe(""));
+  it("keeps the AI off the web when web access is off", () => {
+    expect(sourcesBlock([], { web: false })).toContain("Do not fetch web pages or search the web.");
+    expect(sourcesBlock([{ kind: "url", value: "https://x.test" }], { web: false })).toContain(
+      "except the web pages above",
+    );
+    expect(sourcesBlock([])).toBe("");
+  });
+  it("names the FlowWright guide when it is on", () => {
+    expect(sourcesBlock([], { guide: true })).toContain(
+      "FlowWright guide: this app's own documentation (app_guide)",
+    );
+  });
+  it("names each source and the tool that reads it", () => {
+    const b = sourcesBlock([
+      { kind: "data", value: "data/shop.db" },
+      { kind: "folder", value: "docs" },
+      { kind: "tool", value: "jira-search" },
+    ]);
+    expect(b).toContain("Database: data/shop.db (query_data");
+    expect(b).toContain("Folder: docs/");
+    expect(b).toContain("Project tool: jira-search");
+    const k = sourcesBlock([
+      { kind: "kb", value: "support-docs", label: "Support docs" },
+      { kind: "skill", value: ".codegen/skills/project/tone/SKILL.md" },
+    ]);
+    expect(k).toContain('Knowledge base: Support docs (search_knowledge with kb "support-docs"');
+    expect(k).toContain("Skill: .codegen/skills/project/tone/SKILL.md (read it with read_file");
+    expect(b).toContain("Use them quietly");
+  });
+});

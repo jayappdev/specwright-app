@@ -20,6 +20,7 @@ import {
   liveParents,
 } from "./flowRows.js";
 import { BUILTINS } from "./builtins.generated.js";
+import { builtinCategory, guessCategory } from "./toolCategories.js";
 
 // built-in tools as flow tools ("builtin:<name>"), shaped like project tools (mirrors core.FlowBuiltinTools)
 const NOT_IN_FLOWS = new Set(["todo_list", "get_command_output"]);
@@ -1245,6 +1246,39 @@ export function createMockBackend(methods) {
           output: ok
             ? "Install with: npm i -g example-cli"
             : "The user denied permission to use WebFetch." + (d.note ? " They said: " + d.note : ""),
+        });
+        continue;
+      }
+      if (kind === "chart") {
+        // the chart tool (builtin/chart.go): a drawn SVG, saved in the project
+        const [slug, title, labels, values] = arg;
+        const path = `out/charts/${slug}.svg`;
+        const max = Math.max(...values),
+          w = 520,
+          h = 260,
+          bw = 400 / values.length;
+        const bars = values
+          .map((v, i) => {
+            const bh = Math.round((v / max) * 170);
+            const x = 70 + i * bw + 8;
+            return `<rect x="${x}" y="${210 - bh}" width="${bw - 16}" height="${bh}" fill="${["#6366f1", "#22d3ee", "#a78bfa", "#f472b6"][i % 4]}"/><text x="${x + (bw - 16) / 2}" y="228" font-size="12" text-anchor="middle" fill="#555">${labels[i]}</text><text x="${x + (bw - 16) / 2}" y="${204 - bh}" font-size="11" text-anchor="middle" fill="#333">${v}</text>`;
+          })
+          .join("");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-specwright-chart="1" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="-apple-system, Helvetica, Arial, sans-serif"><title>${title}</title><desc>Saved as ${path}</desc><rect width="${w}" height="${h}" fill="#fff"/><text x="20" y="28" font-size="15" font-weight="600" fill="#222">${title}</text><line x1="70" y1="210" x2="480" y2="210" stroke="#ccc"/>${bars}</svg>`;
+        run.pub("tool.call", "chart " + title, {
+          tool: "mcp__agentbridge__chart",
+          args: { title, type: "bar" },
+          id,
+        });
+        await wait(300);
+        db.files[path] = svg;
+        persist();
+        run.pub("tool.result", "chart ok · 310ms", {
+          tool: "mcp__agentbridge__chart",
+          id,
+          ok: true,
+          duration_ms: 310,
+          output: svg,
         });
         continue;
       }
@@ -5770,7 +5804,7 @@ export function createMockBackend(methods) {
       const startRun0 = startRun;
       const startRunP = (st) => startRun0({ ...st, ...meta, rawPrompt: ctxText + (st.rawPrompt || "") });
       const q = prompt.trim(),
-        req = (q.match(/\nRequest: (.*)/) || [])[1] || q,
+        req = (q.match(/\nRequest: (.*)/) || [])[1] || o.ask || q,
         short = req.length > 80 ? req.slice(0, 80) + "…" : req;
       if (/ask_user|ask me/i.test(q)) {
         // the agent asks you multiple-choice questions (ask_user)
@@ -5878,11 +5912,36 @@ export function createMockBackend(methods) {
         ["Read", "src/main/java/com/acme/orders/domain/OrderStatus.java"],
       ];
       if (o.tools && /dto|openapi|generat/i.test(q)) script.push(["ext", "gen-dto"]);
+      if (/chart|graph|plot/i.test(req)) {
+        // charts: drawn, then named without their extension (as AIs do)
+        script.push([
+          "chart",
+          ["regional-sales", "Q2 sales by region", ["EU", "US", "APAC", "LATAM"], [420, 380, 260, 140]],
+        ]);
+        script.push([
+          "chart",
+          ["monthly-orders", "Orders per month", ["Jan", "Feb", "Mar", "Apr"], [120, 150, 135, 190]],
+        ]);
+        script.push([
+          "say",
+          "I made **two example charts** with made-up data:\n\n- **Bar chart:** Q2 sales across **four regions**.\n- **Monthly orders:** January to April.\n\nSaved outputs:\n\n- `out/charts/regional-sales`\n- `out/charts/monthly-orders`",
+        ]);
+        return startRunP({
+          id: "playground",
+          title: "Playground",
+          input: q,
+          rawPrompt: q,
+          gate: false,
+          script,
+          status: "pending",
+          lastRun: "",
+        });
+      }
       if (/web|fetch|url|http|install|setup|set up/i.test(req))
         script.push(["WebFetch", "https://docs.example.com/install"]);
       script.push([
         "say",
-        `Here is what I found for “${short}”:\n\n• The project is an orders service (Java 21, Maven) laid out hexagonally: domain, application, ports.\n• The spec in specs/001-orders/spec.md covers placing an order and rejecting it when stock is missing.\n• OrderStatus has three states: NEW, PLACED and REJECTED.\n\nThis is the browser preview's scripted agent; the desktop app sends your prompt to ${agent === "copilot" ? "the Copilot CLI" : "Claude Code"}.`,
+        `Here is what I found for “${short}”:\n\n• The project is an **orders service** (**Java 21**, Maven) laid out hexagonally: domain, application, ports.\n• The spec in **specs/001-orders/spec.md** covers placing an order and **rejecting it when stock is missing**.\n• OrderStatus has **three states**: NEW, PLACED and REJECTED.\n\nThis is the browser preview's scripted agent; the desktop app sends your prompt to ${agent === "copilot" ? "the Copilot CLI" : "Claude Code"}.`,
       ]);
       if (o.parents?.length)
         script.unshift(["Read", resultsDir(o.parents[o.parents.length - 1]) + "/answer.md"]);
@@ -5976,6 +6035,68 @@ export function createMockBackend(methods) {
     },
     async ToolTags() {
       return clone((db.toolTags ||= {}));
+    },
+    async KnowledgeBases() {
+      return clone(db.kbs || []);
+    },
+    async SaveKnowledgeBase(kb) {
+      const name = String(kb.name || "").trim();
+      if (!name) throw new Error("name the knowledge base");
+      const sources = (kb.sources || []).filter((x) => String(x.value || "").trim());
+      if (!sources.length) throw new Error("add at least one source: a folder, a file, a web page or a tool");
+      db.kbs ||= [];
+      const i = db.kbs.findIndex((k) => k.id === kb.id);
+      let id = kb.id || slug(name) || "knowledge";
+      if (!kb.id) for (let n = 2; db.kbs.some((k) => k.id === id); n++) id = slug(name) + "-" + n;
+      const next = {
+        stats: { documents: 0, passages: 0, tables: 0, bytes: 0 },
+        ...(i >= 0 ? db.kbs[i] : {}),
+        ...kb,
+        id,
+        name,
+        sources,
+      };
+      if (i >= 0) db.kbs[i] = next;
+      else db.kbs.push(next);
+      persist();
+      return clone(next);
+    },
+    async IndexKnowledgeBase(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      await wait(900);
+      const docs = kb.sources.reduce((n, x) => n + (x.kind === "folder" ? 12 : 1), 0);
+      kb.stats = {
+        documents: docs,
+        passages: docs * 7,
+        tables: kb.sources.some((x) => /\.(csv|json)$/.test(x.value)) ? 1 : 0,
+        bytes: docs * 4200,
+      };
+      kb.indexed = now();
+      persist();
+      return clone(kb);
+    },
+    async DeleteKnowledgeBase(id) {
+      db.kbs = (db.kbs || []).filter((k) => k.id !== id);
+      persist();
+    },
+    async ToolCategories() {
+      const chosen = db.toolCats || {};
+      const out = {};
+      for (const b of BUILTINS) out["builtin:" + b.name] = { category: builtinCategory(b.name) };
+      for (const e of extensions())
+        out[e.name] = chosen[e.name]
+          ? { category: chosen[e.name], set: true }
+          : { category: guessCategory(e.name, e.desc) };
+      return out;
+    },
+    async SetToolCategory(tool, category) {
+      if (String(tool).startsWith("builtin:")) throw new Error("a built-in tool's category is fixed");
+      db.toolCats ||= {};
+      if (category) db.toolCats[tool] = category;
+      else delete db.toolCats[tool];
+      persist();
+      return this.ToolCategories();
     },
     async SetToolTags(tool, tags) {
       const clean = [
@@ -7414,9 +7535,13 @@ export function createMockBackend(methods) {
       delete wizards()[id];
       persist();
     },
-    async WizardStart(request, model) {
+    async WizardStartWith(request, model, intent) {
+      return this.WizardStart(request, model, intent);
+    },
+    async WizardStart(request, model, intent) {
       if (!String(request || "").trim()) throw new Error("describe what the flow should do");
       const s = {
+        ...(intent ? { intent } : {}),
         id: new Date().toISOString().replace(/\D/g, "").slice(0, 14) + "-" + slug(request.slice(0, 40)),
         title: request.slice(0, 80),
         created: now(),
