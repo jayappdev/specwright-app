@@ -6510,13 +6510,13 @@ button.ctx-chip {
   .files.list-hidden.askai.with-panel {
     grid-template-columns: minmax(0, 1fr);
   }
-  .files.list-hidden.askai > .list-rail {
+  .files.list-hidden > .list-rail {
     flex-direction: row;
     padding: 6px 10px !important;
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
-  .files.list-hidden.askai .list-rail-label {
+  .files.list-hidden .list-rail-label {
     writing-mode: horizontal-tb;
     transform: none;
   }
