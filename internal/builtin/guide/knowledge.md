@@ -1,7 +1,8 @@
 # Knowledge bases and skills
 
 The **Knowledge** screen holds what the AI can know beyond a
-conversation: knowledge bases it searches, and skills it follows.
+conversation: knowledge bases it searches, connectors it queries live,
+and skills it follows.
 
 ## Knowledge bases
 
@@ -35,6 +36,10 @@ then searches it first for questions it may answer, with
 - `sql` with `kb`: one read-only SELECT over its tables;
 - no arguments: the knowledge bases, what they hold, their tables.
 
+In a flow, a **Context** step can list a knowledge base as a source: when
+the flow runs, its passages that best match the source's words (or the
+step's purpose) go into the context the AI steps after it get.
+
 Every AI the app runs has `search_knowledge`, so Ask AI and Chats can use
 the project's knowledge bases too.
 
@@ -46,6 +51,15 @@ the project's knowledge bases too.
 3. On Flows › Start: **+** › Knowledge bases › Support docs, then ask
    "Can a customer return an opened item after 20 days?" The answer
    quotes the refund policy and says where it comes from.
+
+## Connectors
+
+A **connector** is a project tool set up as a live data source: its
+configuration and credentials are fixed, and the AI decides only the
+query, the link or the search each time. **New connector** picks the
+tool, then marks each parameter as configuration (a value) or **AI
+decides**. Import one in Chats (the session's **Connectors** button) or
+on Flows › Start (**+** › Connectors). See Connectors and sources.
 
 ## Skills
 

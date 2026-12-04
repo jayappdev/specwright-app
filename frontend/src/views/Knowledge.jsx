@@ -3,6 +3,10 @@
 //                    pages, a connector tool's output: a Confluence or
 //                    database export), indexed so the AI searches them
 //                    (search_knowledge); core knowledge.go
+//   Connectors       a project tool with its configuration and credentials
+//                    fixed, and the parameters the AI decides per call (the
+//                    SQL, the link); imported in Chats and Flows › Start
+//                    (core connectors.go, use_connector)
 //   Skills           instructions agents follow (the project's and the
 //                    organisation's skill files)
 import { openConnectTool } from "../components/ConnectTool.jsx";
@@ -22,6 +26,7 @@ const kn = () => (S.kn ||= { list: null, edit: null, busy: "" });
 export async function loadKnowledge() {
   const k = kn();
   k.list = (await backend.KnowledgeBases?.().catch(() => [])) || [];
+  S.connectors = (await backend.Connectors?.().catch(() => [])) || [];
   update();
 }
 
@@ -204,6 +209,8 @@ export function Knowledge() {
           )}
         </section>
 
+        <Connectors />
+
         <section className="kn-section">
           <div className="kn-section-head">
             <h2>
@@ -241,6 +248,137 @@ export function Knowledge() {
   );
 }
 
+// the approved project tools, connectors first
+function projectTools() {
+  return (S.ws?.extensions || [])
+    .filter((t) => t.approved || /managed/.test(t.scope || ""))
+    .sort(
+      (a, b) =>
+        (categoryOf(S.toolCats, b.name) === "connector") - (categoryOf(S.toolCats, a.name) === "connector"),
+    );
+}
+
+// a tool to make a connector from, or to index: the Connect dialog next
+function ToolPick({ intro, onPick }) {
+  const tools = projectTools();
+  return (
+    <div className="kn-toolpick">
+      <small className="muted">{intro}</small>
+      {tools.length ? (
+        tools.map((t) => (
+          <button key={t.name} className="kn-tool" title={t.desc} onClick={() => onPick(t)}>
+            <Icon.tool /> <b>{t.name}</b>
+            <span className="muted">{t.desc}</span>
+          </button>
+        ))
+      ) : (
+        <p className="muted">No approved tools yet: make a connector on the Tools screen.</p>
+      )}
+    </div>
+  );
+}
+
+// Connectors: a project tool with its configuration fixed; the AI decides
+// only the query or the link each call
+function Connectors() {
+  const [pick, setPick] = useState(false);
+  useEffect(() => {
+    if (S.ws && !S.ws.extensions) refreshExtensions();
+    if (S.ws && !S.toolCats) loadToolCats();
+  }, []);
+  const list = S.connectors;
+  const edit = (c) => openConnectTool(c.tool, { mode: "connector", connector: c, onDone: loadKnowledge });
+  return (
+    <section className="kn-section">
+      <div className="kn-section-head">
+        <h2>
+          <Icon.tool /> Connectors
+        </h2>
+        <button className="btn primary" onClick={() => setPick(!pick)}>
+          <Icon.plus /> New connector
+        </button>
+      </div>
+      <p className="muted kn-section-desc">
+        A live data source: a database (Postgres, Oracle, DuckDB), a web page, an API. Its configuration and
+        credentials are set once; the AI decides only the query, the link or the search each time. Import one
+        in Chats or on Flows › Start. Kept in the project (.codegen/connectors.json).
+      </p>
+      {pick && (
+        <ToolPick
+          intro="Pick the tool that reaches the data. Next, mark which parameters are configuration and which the AI decides."
+          onPick={(t) => {
+            setPick(false);
+            openConnectTool(t.name, { mode: "connector", onDone: loadKnowledge });
+          }}
+        />
+      )}
+      {list === undefined ? (
+        <p className="muted">Loading…</p>
+      ) : list.length ? (
+        <div className="kn-cards">
+          {list.map((c) => (
+            <article key={c.id} className="kn-card">
+              <div className="kn-card-top">
+                <b>{c.name}</b>
+                <span className="badge" title="The project tool it runs">
+                  {c.tool}
+                </span>
+              </div>
+              {c.desc && <p className="kn-card-desc">{c.desc}</p>}
+              <div className="kn-srcs">
+                {Object.keys(c.fixed || {}).map((n) => (
+                  <span key={n} className="fi-src" title={"Configuration: " + n + " = " + c.fixed[n]}>
+                    <Icon.lock /> <span>{n}</span>
+                  </span>
+                ))}
+                {(c.dynamic || []).map((n) => (
+                  <span key={n} className="fi-src cn-dyn" title={"The AI decides " + n + " each call"}>
+                    <Icon.spark /> <span>{n}</span>
+                  </span>
+                ))}
+              </div>
+              <div className="kn-card-acts">
+                <button className="btn secondary btn-sm" onClick={() => edit(c)}>
+                  Edit
+                </button>
+                <button
+                  className="btn secondary btn-sm"
+                  onClick={async () => {
+                    if (
+                      !(await confirmDialog(
+                        `Delete the connector “${c.name}”? Conversations that imported it can no longer run it.`,
+                        { ok: "Delete", danger: true },
+                      ))
+                    )
+                      return;
+                    try {
+                      await backend.DeleteConnector(c.id);
+                      await loadKnowledge();
+                    } catch (e) {
+                      toast(errMsg(e), "error");
+                    }
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        !pick && (
+          <div className="kn-empty">
+            <Icon.tool />
+            <p>
+              No connectors yet. Make one from a database or web tool, and a conversation can query it live.
+            </p>
+          </div>
+        )
+      )}
+    </section>
+  );
+}
+
 // Editor: a knowledge base's name, what it holds, and its sources
 function Editor() {
   const k = kn(),
@@ -256,12 +394,6 @@ function Editor() {
       e.sources.push({ kind, value, ...(args ? { args } : {}) });
     update();
   };
-  const tools = (S.ws?.extensions || [])
-    .filter((t) => t.approved || /managed/.test(t.scope || ""))
-    .sort(
-      (a, b) =>
-        (categoryOf(S.toolCats, b.name) === "connector") - (categoryOf(S.toolCats, a.name) === "connector"),
-    );
   const save = async (andIndex) => {
     setSaving(true);
     try {
@@ -346,31 +478,14 @@ function Editor() {
           </button>
         </div>
         {toolPick && (
-          <div className="kn-toolpick">
-            <small className="muted">
-              A connector's output is indexed each time the knowledge base is indexed: a Confluence space
-              export, a SharePoint folder, a database query. Arguments use the tool's parameters.
-            </small>
-            {tools.length ? (
-              tools.map((t) => (
-                <button
-                  key={t.name}
-                  className="kn-tool"
-                  title={t.desc}
-                  onClick={() => {
-                    // its parameters and credentials (the Connect dialog), kept with the knowledge base
-                    setToolPick(false);
-                    openConnectTool(t.name, { mode: "kb", onDone: ({ args }) => add("tool", t.name, args) });
-                  }}
-                >
-                  <Icon.tool /> <b>{t.name}</b>
-                  <span className="muted">{t.desc}</span>
-                </button>
-              ))
-            ) : (
-              <p className="muted">No approved tools yet: make a connector on the Tools screen.</p>
-            )}
-          </div>
+          <ToolPick
+            intro="A connector's output is indexed each time the knowledge base is indexed: a Confluence space export, a SharePoint folder, a database query. Arguments use the tool's parameters."
+            onPick={(t) => {
+              // its parameters and credentials (the Connect dialog), kept with the knowledge base
+              setToolPick(false);
+              openConnectTool(t.name, { mode: "kb", onDone: ({ args }) => add("tool", t.name, args) });
+            }}
+          />
         )}
       </div>
       <div className="row-actions">

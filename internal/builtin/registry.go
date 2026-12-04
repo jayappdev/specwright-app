@@ -21,6 +21,13 @@ var registry = []Tool{
 			"depth":           p("integer", "Levels below the directory to show, 1-6 (default 1); folders at the last level are marked \"not expanded\""),
 			"include_ignored": p("boolean", "Also show ignored and dependency folders"),
 		})},
+	{Name: "use_connector", Title: "Use a connector", Group: "web", ReadOnly: true, run: useConnector,
+		Desc: "Get live data from one of the project's connectors: a database (Postgres, Oracle, DuckDB…), a web site or an API, set up once with its configuration and credentials. You decide only the values that change per call — the SQL query, the link, the search — and never the connection details or credentials. With no arguments it lists the connectors and the values each takes. Returns what the source gave (rows, JSON or text).",
+		Schema: obj(map[string]any{
+			"connector": p("string", "The connector's id (from the list)"),
+			"values":    map[string]any{"type": "object", "description": "The values of its per-call parameters, e.g. {\"sql\": \"SELECT region, sum(total) FROM orders GROUP BY region\"}"},
+			"max_chars": p("integer", "Cut the result at this many characters (default 20000)"),
+		})},
 	{Name: "jsonata", Title: "JSONata query", Group: "read", ReadOnly: true, run: jsonataTool,
 		Desc: "Run a JSONata expression (jsonata.org) on JSON to get exact answers from it: totals, counts, filtered lists, groups, sorted rows, new shapes. Use it instead of reading large JSON by eye — a tool's result, an API response, a JSON file. Give the data as `json` (the JSON text) or `path` (a .json or .jsonl file of the project). Examples: $sum(orders.total); orders[status = \"open\"].id; orders{region: $sum(total)}; orders^(>total)[[0..4]].{\"id\": id, \"total\": total}; $count(items). To total a calculation per group write {region: $sum($.(price * quantity))}. The whole input is also $input. Returns the result: text as is, anything else as JSON.",
 		Schema: obj(map[string]any{

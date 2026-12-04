@@ -28,6 +28,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -229,6 +230,34 @@ func (h *Hub) ChatData(flowID, id, name string) (string, error) {
 }
 
 // RenameChatSession gives a session a title.
+// SetChatConnectors sets the connectors a session can use (the chat's AI
+// runs them with the queries it decides); the next message tells it.
+func (h *Hub) SetChatConnectors(flowID, id string, ids []string) (chat.Session, error) {
+	st, root, err := h.chatStore()
+	if err != nil {
+		return chat.Session{}, err
+	}
+	known := map[string]bool{}
+	for _, c := range h.loadConnectors(root) {
+		known[c.ID] = true
+	}
+	var clean []string
+	for _, x := range ids {
+		if !known[x] {
+			return chat.Session{}, fmt.Errorf("no connector %q", x)
+		}
+		if !slices.Contains(clean, x) {
+			clean = append(clean, x)
+		}
+	}
+	s, err := st.Update(flowID, id, func(s *chat.Session) {
+		s.Connectors = clean
+		s.ConnectorsNew = s.AgentSession != "" // an AI already in the conversation is told
+	})
+	h.chatPublish(s, "Connectors")
+	return s, err
+}
+
 func (h *Hub) RenameChatSession(flowID, id, title string) (chat.Session, error) {
 	st, _, err := h.chatStore()
 	if err != nil {
@@ -631,7 +660,11 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	}
 	req := agent.Request{Purpose: "chat", Step: "chat", Dir: root, Model: s.Model, Env: h.childEnv(), ReadOnly: true}
 	memText, memUsed := h.chatMemory(root, f, s)
-	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+memText+h.preferencesBlock(root, f, false), !h.memoryOff(root, f))
+	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+h.connectorsText(root, s.Connectors)+memText+h.preferencesBlock(root, f, false), !h.memoryOff(root, f))
+	if s.ConnectorsNew && s.AgentSession != "" { // connectors.go: imported since the AI started
+		question = "THE PERSON CONNECTED DATA SOURCES (you can run them now):" + h.connectorsText(root, s.Connectors) + "\n\n" + question
+		_, _ = st.Update(s.Flow, s.ID, func(x *chat.Session) { x.ConnectorsNew = false })
+	}
 	sentFirst := s.AgentSession == ""        // this round sends the first prompt (and its memory)
 	if s.Refreshed && s.AgentSession != "" { // the setup ran again: the AI gets the new data
 		question = "THE SESSION DATA WAS REFRESHED (it replaces what you had):" + data.text(true) + "\n\n" + question
@@ -694,14 +727,18 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		var results strings.Builder
 		ran := 0
 		for _, c := range calls {
-			isData := isDataTool(c.Tool)
+			isConn := strings.HasPrefix(c.Tool, "connector:")
+			isData := isDataTool(c.Tool) || isConn
 			if (isData && dataRuns >= maxDataRuns) || (!isData && branchRuns >= maxChatRuns) {
 				continue
 			}
 			var run chat.StepRun
 			var out string
 			n := s.Messages + len(steps) + 1
-			if isData {
+			if isConn {
+				dataRuns++
+				run, out = h.runChatConnector(ctx, data, c, n)
+			} else if isData {
 				dataRuns++
 				run, out = data.runDataTool(ctx, c, n)
 			} else {
@@ -727,7 +764,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 				fmt.Fprintf(&results, "\n### %s: it did not run\n%s\n", run.Title, run.Error)
 			} else {
 				fmt.Fprintf(&results, "\n### %s (result)\n```\n%s\n```\n", run.Title, clipKeep(out, 15000))
-				if !isData {
+				if !isData || isConn {
 					results.WriteString(data.tableNote(run, out, 15000))
 				}
 			}

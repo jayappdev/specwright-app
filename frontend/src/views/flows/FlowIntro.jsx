@@ -367,6 +367,7 @@ const SRC_ICON = {
   data: Icon.metrics,
   tool: Icon.tool,
   kb: Icon.book,
+  connector: Icon.tool,
   skill: Icon.spark,
 };
 const srcLabel = (x) =>
@@ -375,12 +376,13 @@ const srcLabel = (x) =>
     ? x.value.replace(/^https?:\/\//, "").slice(0, 40)
     : x.value.split("/").slice(-2).join("/"));
 
-function addSource(kind, value, label, args) {
+// extra: more about it for the AI (a connector's desc and dynamic)
+function addSource(kind, value, label, args, extra) {
   const x = fi();
   const had = x.sources.find((s) => s.kind === kind && s.value === value);
   if (had) {
     if (args) had.args = args;
-  } else x.sources.push({ kind, value, ...(label ? { label } : {}), ...(args ? { args } : {}) });
+  } else x.sources.push({ kind, value, ...(label ? { label } : {}), ...(args ? { args } : {}), ...extra });
   update();
 }
 
@@ -599,6 +601,35 @@ function Sources() {
                   ))}
                 {!(S.kn?.list || []).some((kb) => kb.indexed) && <p className="muted">None indexed yet.</p>}
                 <button onClick={act(() => ((S.view = "knowledge"), update()))}>Manage knowledge…</button>
+              </div>
+            )}
+            <button
+              role="menuitem"
+              aria-expanded={sub === "conn"}
+              onClick={() => setSub(sub === "conn" ? "" : "conn")}
+            >
+              <Icon.tool /> Connectors
+              <span className={"fi-menu-chev" + (sub === "conn" ? " on" : "")} aria-hidden="true">
+                ›
+              </span>
+            </button>
+            {sub === "conn" && (
+              <div className="fi-menu-sub" role="group" aria-label="Connectors">
+                {(S.connectors || []).map((c) => (
+                  <button
+                    key={c.id}
+                    role="menuitemcheckbox"
+                    aria-checked={x.sources.some((s) => s.kind === "connector" && s.value === c.id)}
+                    title={c.desc}
+                    onClick={act(() =>
+                      addSource("connector", c.id, c.name, null, { desc: c.desc, dynamic: c.dynamic }),
+                    )}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+                {!(S.connectors || []).length && <p className="muted">None yet.</p>}
+                <button onClick={act(() => ((S.view = "knowledge"), update()))}>Manage connectors…</button>
               </div>
             )}
             <button

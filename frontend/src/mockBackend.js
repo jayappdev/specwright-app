@@ -6053,6 +6053,64 @@ export function createMockBackend(methods) {
     async ToolTags() {
       return clone((db.toolTags ||= {}));
     },
+    // connectors (core connectors.go): a tool with its configuration fixed
+    // and the parameters the AI decides per call
+    async Connectors() {
+      return clone(db.connectors || []);
+    },
+    async SaveConnector(c) {
+      const e = extensions().find((x) => x.name === c.tool);
+      if (!e) throw new Error(`no tool "${c.tool}"`);
+      if (!(c.name || "").trim()) throw new Error("name the connector");
+      const names = (e.params || []).map((p) => p.name);
+      const dynamic = (c.dynamic || []).filter((n) => names.includes(n));
+      const fixed = Object.fromEntries(
+        Object.entries(c.fixed || {}).filter(
+          ([k, v]) => names.includes(k) && !dynamic.includes(k) && String(v).trim(),
+        ),
+      );
+      for (const p of e.params || [])
+        if (p.required && !dynamic.includes(p.name) && !fixed[p.name])
+          throw new Error(`${p.name} is required: give it a value, or let the AI decide it`);
+      db.connectors ||= [];
+      let id = c.id;
+      if (!id) {
+        const base =
+          c.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "") || "connector";
+        id = base;
+        for (let i = 2; db.connectors.some((x) => x.id === id); i++) id = base + "-" + i;
+      }
+      const out = {
+        id,
+        name: c.name.trim(),
+        desc: c.desc || "",
+        tool: c.tool,
+        fixed,
+        dynamic,
+        updated: now(),
+      };
+      db.connectors = [...db.connectors.filter((x) => x.id !== id), out].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+      persist();
+      return clone(out);
+    },
+    async DeleteConnector(id) {
+      db.connectors = (db.connectors || []).filter((x) => x.id !== id);
+      persist();
+    },
+    async SetChatConnectors(flow, id, ids) {
+      const sess = db.chats?.sessions.find((s) => s.flow === flow && s.id === id);
+      if (!sess) throw new Error("no session " + id);
+      for (const x of ids || [])
+        if (!(db.connectors || []).some((c) => c.id === x)) throw new Error(`no connector "${x}"`);
+      sess.connectors = [...new Set(ids || [])];
+      persist();
+      return clone(sess);
+    },
     async ToolConnections() {
       return clone(db.connections || {});
     },

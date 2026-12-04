@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"codegen/internal/flow"
 )
 
 func TestKnowledgeBases(t *testing.T) {
@@ -51,6 +53,17 @@ func TestKnowledgeBases(t *testing.T) {
 	out, err = h.tools.Call(context.Background(), "search_knowledge", map[string]any{"kb": "support-docs", "sql": "SELECT sum(price) AS total FROM docs_prices"})
 	if err != nil || !strings.Contains(out, `"total": 68`) {
 		t.Fatal(err, out)
+	}
+	// a Context step's knowledge base source: the passages for its words
+	label, parts, note := h.ctxKnowledge(root, flow.CtxSource{Kind: "kb", KB: kb.ID}, "refund within days")
+	if label != "Knowledge base Support docs" || len(parts) == 0 || !strings.Contains(parts[0], "30 days") || !strings.HasPrefix(parts[0], "### ") || !strings.Contains(note, "passages for") {
+		t.Fatal(label, parts, note)
+	}
+	if _, parts, note = h.ctxKnowledge(root, flow.CtxSource{Kind: "kb", KB: kb.ID}, ""); parts != nil || !strings.Contains(note, "nothing to look for") {
+		t.Fatal(parts, note)
+	}
+	if _, _, note = h.ctxKnowledge(root, flow.CtxSource{Kind: "kb", KB: "gone"}, "x"); !strings.Contains(note, "no knowledge base gone") {
+		t.Fatal(note)
 	}
 	if list, _ := h.KnowledgeBases(); len(list) != 1 || list[0].Stats.Documents != 3 {
 		t.Fatal(list)

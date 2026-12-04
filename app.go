@@ -595,6 +595,23 @@ func (a *App) SetToolTags(tool string, tags []string) (map[string][]string, erro
 	return ok(a.hub.SetToolTags(tool, tags))
 }
 
+// Connectors lists the project's connectors (Knowledge › Connectors).
+func (a *App) Connectors() ([]core.Connector, error) { return ok(a.hub.Connectors()) }
+
+// SaveConnector adds or changes a connector: a tool with its configuration
+// fixed and the parameters the AI decides per call.
+func (a *App) SaveConnector(c core.Connector) (core.Connector, error) {
+	return ok(a.hub.SaveConnector(c))
+}
+
+// DeleteConnector removes a connector.
+func (a *App) DeleteConnector(id string) error { return a.hub.DeleteConnector(id) }
+
+// SetChatConnectors sets the connectors a chat session can use.
+func (a *App) SetChatConnectors(flowID, id string, ids []string) (chat.Session, error) {
+	return ok(a.hub.SetChatConnectors(flowID, id, ids))
+}
+
 // ToolConnections lists the project's saved tool parameters.
 func (a *App) ToolConnections() (map[string]core.ToolConnection, error) {
 	return ok(a.hub.ToolConnections())

@@ -61,6 +61,32 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "use_connector",
+    "title": "Use a connector",
+    "group": "web",
+    "description": "Get live data from one of the project's connectors: a database (Postgres, Oracle, DuckDB…), a web site or an API, set up once with its configuration and credentials. You decide only the values that change per call — the SQL query, the link, the search — and never the connection details or credentials. With no arguments it lists the connectors and the values each takes. Returns what the source gave (rows, JSON or text).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "connector": {
+          "description": "The connector's id (from the list)",
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Cut the result at this many characters (default 20000)",
+          "type": "integer"
+        },
+        "values": {
+          "description": "The values of its per-call parameters, e.g. {\"sql\": \"SELECT region, sum(total) FROM orders GROUP BY region\"}",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "jsonata",
     "title": "JSONata query",
     "group": "read",

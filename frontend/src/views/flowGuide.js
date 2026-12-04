@@ -235,7 +235,7 @@ export const GUIDE = [
     ],
     how: [
       "Say what the context is for: its words rank every part. Parts that say nothing about it are left out; each source keeps its start.",
-      "Add sources: files (patterns, read in full), text, the flow's inputs, past runs (history search), lessons from reviews, a web page. Steps connected into it are sources too.",
+      'Add sources: files (patterns, read in full), text, the flow\'s inputs, past runs (history search), lessons from reviews, a web page, a knowledge base (its passages that best match the source\'s words or the step\'s purpose: {"kind":"kb","kb":"<id>","query":"…"}). Steps connected into it are sources too.',
       "Each source gets a share of the budget by its priority (high, normal, low); what one does not need goes to the others. Repeated parts are dropped, secrets removed.",
       "The pack has one section per source, labelled [S1], [S2] …, so the AI can say where a fact came from.",
       "Condense (optional) asks the AI for a short brief for the purpose, keeping the labels: one AI call.",

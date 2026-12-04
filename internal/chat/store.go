@@ -71,6 +71,10 @@ type Session struct {
 	Archived   bool   `json:"archived,omitempty"`
 	// Refreshed: the setup ran again; the next message tells the AI
 	Refreshed bool `json:"refreshed,omitempty"`
+	// Connectors: the connectors the person imported into the session
+	// (Knowledge › Connectors); ConnectorsNew: the next message tells the AI
+	Connectors    []string `json:"connectors,omitempty"`
+	ConnectorsNew bool     `json:"connectorsNew,omitempty"`
 	// MemoryUsed: what the AI's first prompt took from the Chatflow's
 	// memory (nil until a first prompt is sent)
 	MemoryUsed *MemoryUsed `json:"memoryUsed,omitempty"`

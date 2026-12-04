@@ -52,6 +52,13 @@ describe("sourcesBlock", async () => {
       "FlowWright guide: this app's own documentation (app_guide)",
     );
   });
+  it("tells the AI a connector's per-call values, and that its configuration is fixed", () => {
+    const b = sourcesBlock([
+      { kind: "connector", value: "sales-db", label: "Sales DB", desc: "orders", dynamic: ["sql"] },
+    ]);
+    expect(b).toContain('use_connector with connector "sales-db" and values for only sql');
+    expect(b).toContain("configuration and credentials are set and cannot change");
+  });
   it("names each source and the tool that reads it", () => {
     const b = sourcesBlock([
       { kind: "data", value: "data/shop.db" },
