@@ -15,8 +15,8 @@ import { attachBlob } from "../../Attachments.jsx";
 import { Icon } from "../../ui.jsx";
 import { mdRender } from "../../markdown.js";
 import { CopyButton } from "../../CopyButton.jsx";
-import { continueInPlayground, openFilePicker, toolSteps } from "../Playground.jsx";
-import { Activity, AssistantMark } from "../../components/Activity.jsx";
+import { continueInPlayground, openFilePicker, toolSteps, asksUser, QUICK_REPLIES } from "../Playground.jsx";
+import { Activity, AssistantMark, Choices } from "../../components/Activity.jsx";
 import { FlowWizard, startWizardWith, wz } from "./FlowWizard.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
 import { routeOf, intentOf, answerOf, endOf, sourcesBlock, DATA_FILES } from "./intro.js";
@@ -278,8 +278,8 @@ function QuickChat({ busy }) {
         </span>
       </div>
       <div className="fi-thread">
-        {x.turns.map((t) => (
-          <Turn key={t.id} t={t} />
+        {x.turns.map((t, i) => (
+          <Turn key={t.id} t={t} last={i === x.turns.length - 1} busy={busy} />
         ))}
       </div>
       <div className="fi-card-foot" ref={end}>
@@ -296,7 +296,7 @@ function QuickChat({ busy }) {
   );
 }
 
-function Turn({ t }) {
+function Turn({ t, last, busy }) {
   const evs = S.events[t.id] || [];
   const answer = answerOf(evs),
     state = endOf(evs);
@@ -332,6 +332,9 @@ function Turn({ t }) {
             <div className="fi-turn-acts">
               <CopyButton text={answer} format="md" />
             </div>
+          )}
+          {last && state && answer && asksUser(answer) && (
+            <Choices choices={QUICK_REPLIES} disabled={busy} onPick={(r) => ask(r)} />
           )}
         </div>
       </div>

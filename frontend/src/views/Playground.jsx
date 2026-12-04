@@ -41,7 +41,7 @@ import { applyToolRevision, reloadTool } from "./tools/model.jsx";
 import { proposedTool } from "./tools/toolHistory.js";
 import { conversations, contextWindow, contextBlock, savedVersionOf } from "./askai.js";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
-import { Activity, AssistantMark } from "../components/Activity.jsx";
+import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
 import { stepOf } from "../activity.js";
 
 // an Ask AI list row's state: a conversation's last answer, or a flow run's
@@ -203,7 +203,8 @@ async function reply(runId, text) {
 }
 
 // Did the answer end by asking the user something?
-const asksUser = (t) =>
+export const QUICK_REPLIES = ["Yes, go ahead", "No, don't do that", "Explain the options first"];
+export const asksUser = (t) =>
   /\?\s*(\**)?\s*$/.test(t.trim()) ||
   /\b(should I|shall I|do you want|would you like|let me know|please confirm|which (one|option))\b/i.test(
     t.split("\n").slice(-4).join(" "),
@@ -713,13 +714,7 @@ function Turn({ t, last, anyRunning }) {
             </div>
           )}
           {last && ended && answer && asksUser(answer) && (
-            <div className="chat-follow">
-              {["Yes, go ahead", "No, don't do that", "Explain the options first"].map((x) => (
-                <button key={x} className="chip" disabled={anyRunning} onClick={() => reply(t.id, x)}>
-                  {x}
-                </button>
-              ))}
-            </div>
+            <Choices choices={QUICK_REPLIES} disabled={anyRunning} onPick={(x) => reply(t.id, x)} />
           )}
         </div>
       </div>

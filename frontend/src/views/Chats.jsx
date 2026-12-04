@@ -5,7 +5,7 @@
 // results open in the content viewer (tables, charts with Export PNG);
 // charts show at once. Files can be attached; suggested follow-ups and
 // /refresh, /data and /steps work in the message box.
-import { Activity, AssistantMark } from "../components/Activity.jsx";
+import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ContentView, chartOf, RenderPreview } from "../ContentView.jsx";
@@ -470,15 +470,7 @@ function Message({ m, s, last, onAsk }) {
             </button>
           </div>
         )}
-        {last && (m.followups || []).length > 0 && (
-          <div className="chat-follow">
-            {m.followups.map((q) => (
-              <button key={q} className="chip" onClick={() => onAsk(q)}>
-                {q}
-              </button>
-            ))}
-          </div>
-        )}
+        {last && <Choices choices={m.followups} onPick={onAsk} label="Ask next" />}
       </div>
     </div>
   );

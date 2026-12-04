@@ -6137,3 +6137,228 @@ button.ctx-chip {
   display: block;
   border-radius: 8px;
 }
+
+/* ---- The AI's answers: prose, the header, the choices ------------------------------
+   Ask AI, Chats and the Start page. Clear hierarchy: a calm header, body
+   text with room to breathe, firm bold, true italics, quiet lists and
+   code, tables in a rounded frame. */
+.chat-assistant .chat-who,
+.fi-msg-ai .fi-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 3px 0 8px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--fg);
+}
+.fi-msg-ai .fi-msg-meta b {
+  font-weight: 500;
+}
+.chat-assistant .chat-who .muted,
+.fi-msg-ai .fi-msg-meta .muted {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.chat-assistant .md,
+.fi-msg-ai .md {
+  font-size: 14.5px;
+  line-height: 1.68;
+  color: var(--fg);
+}
+.chat-assistant .md p,
+.fi-msg-ai .md p {
+  margin: 0 0 12px;
+}
+.chat-assistant .md > :last-child,
+.fi-msg-ai .md > :last-child {
+  margin-bottom: 0;
+}
+.chat-assistant .md strong,
+.fi-msg-ai .md strong {
+  font-weight: 650;
+}
+.chat-assistant .md em,
+.fi-msg-ai .md em {
+  font-style: italic;
+  font-synthesis: style;
+}
+.chat-assistant .md h1,
+.chat-assistant .md h2,
+.chat-assistant .md h3,
+.chat-assistant .md h4,
+.fi-msg-ai .md h1,
+.fi-msg-ai .md h2,
+.fi-msg-ai .md h3,
+.fi-msg-ai .md h4 {
+  margin: 20px 0 8px;
+  padding: 0;
+  border: 0;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.chat-assistant .md h1,
+.fi-msg-ai .md h1 {
+  font-size: 1.3em;
+}
+.chat-assistant .md h2,
+.fi-msg-ai .md h2 {
+  font-size: 1.15em;
+}
+.chat-assistant .md h3,
+.chat-assistant .md h4,
+.fi-msg-ai .md h3,
+.fi-msg-ai .md h4 {
+  font-size: 1.02em;
+}
+.chat-assistant .md > h1:first-child,
+.chat-assistant .md > h2:first-child,
+.chat-assistant .md > h3:first-child,
+.fi-msg-ai .md > h1:first-child,
+.fi-msg-ai .md > h2:first-child,
+.fi-msg-ai .md > h3:first-child {
+  margin-top: 0;
+}
+.chat-assistant .md ul,
+.chat-assistant .md ol,
+.fi-msg-ai .md ul,
+.fi-msg-ai .md ol {
+  margin: 4px 0 12px;
+  padding-left: 22px;
+}
+.chat-assistant .md li,
+.fi-msg-ai .md li {
+  margin: 5px 0;
+  padding-left: 2px;
+}
+.chat-assistant .md li::marker,
+.fi-msg-ai .md li::marker {
+  color: var(--muted);
+}
+.chat-assistant .md code,
+.fi-msg-ai .md code {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 0.86em;
+}
+.chat-assistant .md pre,
+.fi-msg-ai .md pre {
+  margin: 8px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--code-bg);
+  line-height: 1.5;
+}
+.chat-assistant .md pre code,
+.fi-msg-ai .md pre code {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.chat-assistant .md blockquote,
+.fi-msg-ai .md blockquote {
+  margin: 8px 0 12px;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid color-mix(in srgb, var(--focus) 45%, var(--border));
+  color: var(--muted);
+  font-style: italic;
+}
+.chat-assistant .md hr,
+.fi-msg-ai .md hr {
+  margin: 18px 0;
+}
+.chat-assistant .md a,
+.fi-msg-ai .md a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.chat-assistant .md .md-table,
+.fi-msg-ai .md .md-table {
+  margin: 8px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.chat-assistant .md table,
+.fi-msg-ai .md table {
+  width: 100%;
+  font-size: 0.93em;
+  font-variant-numeric: tabular-nums;
+}
+.chat-assistant .md th,
+.chat-assistant .md td,
+.fi-msg-ai .md th,
+.fi-msg-ai .md td {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+}
+.chat-assistant .md tr:last-child td,
+.fi-msg-ai .md tr:last-child td {
+  border-bottom: 0;
+}
+.chat-assistant .md th,
+.fi-msg-ai .md th {
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.9em;
+  font-weight: 600;
+  text-transform: none;
+}
+.chat-assistant .md tbody tr:nth-child(even) td,
+.fi-msg-ai .md tbody tr:nth-child(even) td {
+  background: none;
+}
+
+/* choices to reply with: one per row, an arrow on the right */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+  margin: 14px 0 4px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+.choice:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--focus) 55%, var(--border));
+  background: color-mix(in srgb, var(--focus) 6%, var(--bg));
+}
+.choice:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.choice:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.choice-go {
+  color: var(--muted);
+  transition: transform 0.12s;
+}
+.choice:hover:not(:disabled) .choice-go {
+  color: var(--link);
+  transform: translateX(2px);
+}

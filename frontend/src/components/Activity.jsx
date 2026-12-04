@@ -82,3 +82,21 @@ export function AssistantMark({ size = 28 }) {
     </span>
   );
 }
+
+// Choices: answers to pick from (quick replies, follow-up questions),
+// one per row with an arrow
+export function Choices({ choices, onPick, disabled, label = "Reply" }) {
+  if (!choices?.length) return null;
+  return (
+    <div className="choices" role="group" aria-label={label}>
+      {choices.map((x) => (
+        <button key={x} className="choice" disabled={disabled} onClick={() => onPick(x)}>
+          <span>{x}</span>
+          <span className="choice-go" aria-hidden="true">
+            →
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
