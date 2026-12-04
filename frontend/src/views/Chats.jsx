@@ -1206,8 +1206,8 @@ export function Chats() {
                 return (
                   <div key={f.id} className="chat-flow">
                     <div className="tree-folder">
-                      <span className="chat-flow-name">
-                        <Icon.chat /> {f.name}
+                      <span className="chat-flow-name" title={f.name}>
+                        <Icon.chat /> <span>{f.name}</span>
                       </span>
                       <span className="chat-flow-acts">
                         {!S.runner && (
@@ -1221,7 +1221,8 @@ export function Chats() {
                           </button>
                         )}
                         <button
-                          className="link"
+                          className="chat-new"
+                          title={"New session of " + f.name}
                           onClick={() => {
                             c.starting = f.id;
                             c.sel = null;
@@ -1229,7 +1230,7 @@ export function Chats() {
                             update();
                           }}
                         >
-                          <Icon.plus /> New session
+                          <Icon.plus /> New
                         </button>
                       </span>
                     </div>

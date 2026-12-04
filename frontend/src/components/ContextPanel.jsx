@@ -88,13 +88,14 @@ export function Rule({ children }) {
 
 // whether the Context panel is shown (one choice for Chats and Ask AI,
 // remembered in this browser)
-const OPEN_KEY = "codegen.ctxpanel.open.v1";
+// v2: closed by default (the conversation has the room); the panel icon opens it
+const OPEN_KEY = "codegen.ctxpanel.open.v2";
 export function panelOpen() {
   if (S.ctxPanel == null)
     try {
-      S.ctxPanel = localStorage.getItem(OPEN_KEY) !== "0";
+      S.ctxPanel = localStorage.getItem(OPEN_KEY) === "1";
     } catch {
-      S.ctxPanel = true;
+      S.ctxPanel = false;
     }
   return S.ctxPanel;
 }
@@ -109,17 +110,19 @@ export function setPanelOpen(on) {
   update();
 }
 
-export function PanelToggle() {
+// PanelToggle: shows or hides the panel on the right (Context in Chats and
+// Ask AI, Progress in Runs); closed until someone opens it
+export function PanelToggle({ label = "Context" }) {
   const on = panelOpen();
   return (
     <button
-      className="icon-btn"
-      title={on ? "Hide the Context panel" : "Show the Context panel: what the AI works with"}
-      aria-label="Context panel"
+      className={"panel-toggle" + (on ? " on" : "")}
+      title={on ? `Hide the ${label} panel` : `Show the ${label} panel`}
+      aria-label={label + " panel"}
       aria-pressed={on}
       onClick={() => setPanelOpen(!on)}
     >
-      <Icon.panelR />
+      <Icon.panelR /> <span>{label}</span>
     </button>
   );
 }

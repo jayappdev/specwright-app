@@ -4,6 +4,7 @@
 //            the review panel (accept, stop, refine with AI, run a command,
 //            edit, change settings and retry), outputs and activity
 //   sidebar  progress and metrics: steps, elapsed time, tokens, credits, tools
+import { panelOpen } from "../components/ContextPanel.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { TAG } from "./flows/Triggers.jsx";
 import { registerPlace } from "../navigation.js";
@@ -109,11 +110,13 @@ export function FlowRun() {
   const st = r.runId ? S.flowRuns[r.runId] : null;
   const runsOf = (id) => r.runs.filter((x) => x.workflow === id).slice(0, 6);
   return (
-    <div className={"files frun" + (st ? " with-side" : "") + (S.runner ? " frun-runner" : "")}>
+    <div
+      className={"files frun" + (st && panelOpen() ? " with-side" : "") + (S.runner ? " frun-runner" : "")}
+    >
       {!S.runner && (
         <Pane k="flowrun" v="--pane-l" pane=".ftree" min={200} max={480} label="Resize the flow list" />
       )}
-      {st && (
+      {st && panelOpen() && (
         <Pane
           k="flowrun-side"
           v="--pane-r"
@@ -326,7 +329,7 @@ export function FlowRun() {
       <div className="fview">
         {st ? <RunView st={st} /> : r.flow ? <Setup /> : <p className="muted">Choose a flow.</p>}
       </div>
-      {st && <Sidebar st={st} />}
+      {st && panelOpen() && <Sidebar st={st} />}
     </div>
   );
 }

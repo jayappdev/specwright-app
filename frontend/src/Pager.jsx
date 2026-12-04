@@ -164,9 +164,10 @@ export function FilterChips({ label, value = "", options, total, onChange }) {
           key={v}
           className={"fchip" + (value === v ? " on" : "")}
           aria-pressed={value === v}
+          title={l}
           onClick={() => onChange(value === v ? "" : v)}
         >
-          {l} <span className="fchip-n">{n}</span>
+          <span className="fchip-l">{l}</span> <span className="fchip-n">{n}</span>
         </button>
       ))}
     </div>
