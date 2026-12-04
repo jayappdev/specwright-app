@@ -23,7 +23,7 @@ const KINDS = {
   command: /^(run_command|get_command_output|bash|shell|test_runner|get_problems)$/i,
   edit: /^(create_file|create_directory|edit_file|move_path|delete_path|write|edit|multiedit|str_replace_editor)$/i,
   web: /^(fetch_webpage|http_request|webfetch|websearch|fetch)$/i,
-  data: /^(query_data)$/i,
+  data: /^(query_data|jsonata)$/i,
   chart: /^(chart|table|dashboard|json_report|export_doc)$/i,
 };
 
@@ -86,6 +86,13 @@ export function stepOf(tool, args = {}) {
         return { kind, title: host ? `Fetched ${short(host, 40)}` : humanize(t) };
       }
       case "data":
+        if (/jsonata/i.test(t))
+          return {
+            kind,
+            title: args.path
+              ? `Queried ${fileName(args.path)} with JSONata`
+              : "Queried the JSON with JSONata",
+          };
         return {
           kind,
           title: args.sql

@@ -16,7 +16,9 @@ designer's palette and the Start page's + menu group tools by them.
 - **Data transformers** turn data into another form: a diagram into text
   or text into a diagram, Markdown into HTML, rows into a table, chart or
   document. Built in: `chart`, `table`, `dashboard`, `json_report`,
-  `export_doc`, `file_compare`.
+  `export_doc`, `file_compare`, `jsonata` (a JSONata expression on JSON:
+  exact totals, lists and shapes — the AI uses it in chats on large tool
+  results; flows have Transform › JSONata).
 - **Knowledge** finds and reads what the project knows: files, docs,
   knowledge bases, the FlowWright guide. Built in: `read_file`,
   `list_directory`, `file_search`, `text_search`, `find_usages`, `git`,

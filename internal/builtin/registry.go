@@ -21,6 +21,14 @@ var registry = []Tool{
 			"depth":           p("integer", "Levels below the directory to show, 1-6 (default 1); folders at the last level are marked \"not expanded\""),
 			"include_ignored": p("boolean", "Also show ignored and dependency folders"),
 		})},
+	{Name: "jsonata", Title: "JSONata query", Group: "read", ReadOnly: true, run: jsonataTool,
+		Desc: "Run a JSONata expression (jsonata.org) on JSON to get exact answers from it: totals, counts, filtered lists, groups, sorted rows, new shapes. Use it instead of reading large JSON by eye — a tool's result, an API response, a JSON file. Give the data as `json` (the JSON text) or `path` (a .json or .jsonl file of the project). Examples: $sum(orders.total); orders[status = \"open\"].id; orders{region: $sum(total)}; orders^(>total)[[0..4]].{\"id\": id, \"total\": total}; $count(items). To total a calculation per group write {region: $sum($.(price * quantity))}. The whole input is also $input. Returns the result: text as is, anything else as JSON.",
+		Schema: obj(map[string]any{
+			"expression": p("string", "The JSONata expression"),
+			"json":       p("string", "The JSON to query (text)"),
+			"path":       p("string", "Or a JSON / JSON-lines file of the project to query"),
+			"max_chars":  p("integer", "Cut the result at this many characters (default 20000)"),
+		})},
 	{Name: "query_data", Title: "Query data", Group: "read", ReadOnly: true, run: queryData,
 		Desc: "Query a database in the project with read-only SQL: an SQLite file (.db, .sqlite), or CSV, TSV, JSON or JSON-lines files (one file, or a folder of them: each file is a table named after it). Call it with only `source` first to see the tables, their columns and row counts; then with `sql` (one SELECT). Returns {columns, rows, count, more} as JSON.",
 		Schema: obj(map[string]any{

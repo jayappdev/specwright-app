@@ -35,7 +35,18 @@ func needJSONata(n Node) error {
 var rootList = regexp.MustCompile(`^\s*\$([\[^])`)
 
 func jsonataApply(in string, n Node, d Data) (string, error) {
-	expr := n.Expr
+	inputs := map[string]any{}
+	for k, val := range d.Inputs {
+		inputs[k] = val
+	}
+	return EvalJSONata(n.Expr, in, map[string]any{"inputs": inputs})
+}
+
+// EvalJSONata runs a JSONata expression on JSON text (the Transform step,
+// and the jsonata tool chats use). vars become $name; the whole input is
+// also $input. A text result is returned as is, others as indented JSON;
+// no match is "".
+func EvalJSONata(expr, in string, vars map[string]any) (string, error) {
 	if t := strings.TrimSpace(in); strings.HasPrefix(t, "[") {
 		expr = rootList.ReplaceAllString(expr, "$$input$1")
 	}
@@ -49,11 +60,11 @@ func jsonataApply(in string, n Node, d Data) (string, error) {
 			return "", fmt.Errorf("the input is not JSON: %v", err)
 		}
 	}
-	inputs := map[string]any{}
-	for k, val := range d.Inputs {
-		inputs[k] = val
+	all := map[string]any{"input": v}
+	for k, val := range vars {
+		all[k] = val
 	}
-	if err := e.RegisterVars(map[string]any{"inputs": inputs, "input": v}); err != nil {
+	if err := e.RegisterVars(all); err != nil {
 		return "", err
 	}
 	type result struct {

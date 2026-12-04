@@ -61,6 +61,36 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "jsonata",
+    "title": "JSONata query",
+    "group": "read",
+    "description": "Run a JSONata expression (jsonata.org) on JSON to get exact answers from it: totals, counts, filtered lists, groups, sorted rows, new shapes. Use it instead of reading large JSON by eye — a tool's result, an API response, a JSON file. Give the data as `json` (the JSON text) or `path` (a .json or .jsonl file of the project). Examples: $sum(orders.total); orders[status = \"open\"].id; orders{region: $sum(total)}; orders^(\u003etotal)[[0..4]].{\"id\": id, \"total\": total}; $count(items). To total a calculation per group write {region: $sum($.(price * quantity))}. The whole input is also $input. Returns the result: text as is, anything else as JSON.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "description": "The JSONata expression",
+          "type": "string"
+        },
+        "json": {
+          "description": "The JSON to query (text)",
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Cut the result at this many characters (default 20000)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "Or a JSON / JSON-lines file of the project to query",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "query_data",
     "title": "Query data",
     "group": "read",
