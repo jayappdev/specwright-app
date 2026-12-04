@@ -1249,6 +1249,39 @@ export function createMockBackend(methods) {
         });
         continue;
       }
+      if (kind === "chart") {
+        // the chart tool (builtin/chart.go): a drawn SVG, saved in the project
+        const [slug, title, labels, values] = arg;
+        const path = `out/charts/${slug}.svg`;
+        const max = Math.max(...values),
+          w = 520,
+          h = 260,
+          bw = 400 / values.length;
+        const bars = values
+          .map((v, i) => {
+            const bh = Math.round((v / max) * 170);
+            const x = 70 + i * bw + 8;
+            return `<rect x="${x}" y="${210 - bh}" width="${bw - 16}" height="${bh}" fill="${["#6366f1", "#22d3ee", "#a78bfa", "#f472b6"][i % 4]}"/><text x="${x + (bw - 16) / 2}" y="228" font-size="12" text-anchor="middle" fill="#555">${labels[i]}</text><text x="${x + (bw - 16) / 2}" y="${204 - bh}" font-size="11" text-anchor="middle" fill="#333">${v}</text>`;
+          })
+          .join("");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-specwright-chart="1" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="-apple-system, Helvetica, Arial, sans-serif"><title>${title}</title><desc>Saved as ${path}</desc><rect width="${w}" height="${h}" fill="#fff"/><text x="20" y="28" font-size="15" font-weight="600" fill="#222">${title}</text><line x1="70" y1="210" x2="480" y2="210" stroke="#ccc"/>${bars}</svg>`;
+        run.pub("tool.call", "chart " + title, {
+          tool: "mcp__agentbridge__chart",
+          args: { title, type: "bar" },
+          id,
+        });
+        await wait(300);
+        db.files[path] = svg;
+        persist();
+        run.pub("tool.result", "chart ok · 310ms", {
+          tool: "mcp__agentbridge__chart",
+          id,
+          ok: true,
+          duration_ms: 310,
+          output: svg,
+        });
+        continue;
+      }
       if (kind === "ext") {
         const e = db.exts.find((x) => x.name === arg);
         run.pub("tool.call", "extension_managed " + arg, {
@@ -5879,6 +5912,31 @@ export function createMockBackend(methods) {
         ["Read", "src/main/java/com/acme/orders/domain/OrderStatus.java"],
       ];
       if (o.tools && /dto|openapi|generat/i.test(q)) script.push(["ext", "gen-dto"]);
+      if (/chart|graph|plot/i.test(req)) {
+        // charts: drawn, then named without their extension (as AIs do)
+        script.push([
+          "chart",
+          ["regional-sales", "Q2 sales by region", ["EU", "US", "APAC", "LATAM"], [420, 380, 260, 140]],
+        ]);
+        script.push([
+          "chart",
+          ["monthly-orders", "Orders per month", ["Jan", "Feb", "Mar", "Apr"], [120, 150, 135, 190]],
+        ]);
+        script.push([
+          "say",
+          "I made **two example charts** with made-up data:\n\n- **Bar chart:** Q2 sales across **four regions**.\n- **Monthly orders:** January to April.\n\nSaved outputs:\n\n- `out/charts/regional-sales`\n- `out/charts/monthly-orders`",
+        ]);
+        return startRunP({
+          id: "playground",
+          title: "Playground",
+          input: q,
+          rawPrompt: q,
+          gate: false,
+          script,
+          status: "pending",
+          lastRun: "",
+        });
+      }
       if (/web|fetch|url|http|install|setup|set up/i.test(req))
         script.push(["WebFetch", "https://docs.example.com/install"]);
       script.push([

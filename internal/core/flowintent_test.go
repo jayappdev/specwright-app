@@ -122,7 +122,7 @@ func TestToolGuidePages(t *testing.T) {
 
 func TestAnswerStyle(t *testing.T) {
 	// conversations: the key terms in bold, a few per paragraph, never whole sentences
-	for _, w := range []string{"**bold**", "key terms", "numbers", "never whole sentences"} {
+	for _, w := range []string{"**bold**", "key terms", "numbers", "never whole sentences", "full path and extension"} {
 		if !strings.Contains(answerStyle, w) {
 			t.Fatalf("answerStyle says %q", w)
 		}

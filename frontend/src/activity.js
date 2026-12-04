@@ -122,3 +122,36 @@ export function summarize(steps = []) {
   const s = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0];
   return s[0].toUpperCase() + s.slice(1);
 }
+
+// savedFiles: the files an answer's chart, table, dashboard, report and
+// document tools saved (from what they printed), in order, once each
+const VIZ = /^(chart|table|dashboard|json_report|export_doc)$/i;
+const SAVED =
+  /(?:^|[\s,"'(:])((?:[\w.-]+\/)*[\w.-]+\.(?:svg|png|html?|md|csv|json|pdf|docx|xlsx))(?=$|[\s,"'):<.;])/gi;
+export function savedFiles(calls = []) {
+  const out = [];
+  for (const c of calls) {
+    if (!VIZ.test(base(c.call?.tool)) || !c.res || c.res.ok === false) continue;
+    const text = String(c.ext?.output ?? c.res?.output ?? "");
+    const said = (text.match(/Saved (?:as|to) ([^<\n]+)/i) || [])[1] || "";
+    for (const m of (said || text.slice(0, 2000)).matchAll(SAVED)) {
+      const p = m[1].replace(/^\.\//, "");
+      if (!out.includes(p)) out.push(p);
+    }
+    const asked = c.call?.args?.path;
+    if (typeof asked === "string" && /\.\w+$/.test(asked) && !out.includes(asked)) out.push(asked);
+  }
+  return out;
+}
+
+// linkSaved: an answer that names a saved file without its extension
+// (`out/charts/sales`) names it whole, so it links to the file
+export function linkSaved(text = "", files = []) {
+  let t = String(text);
+  for (const f of files) {
+    const stem = f.replace(/\.\w+$/, "");
+    const re = new RegExp(stem.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "(?![\\w-]|\\.\\w)", "g");
+    t = t.replace(re, f);
+  }
+  return t;
+}

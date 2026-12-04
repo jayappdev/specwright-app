@@ -6516,3 +6516,91 @@ button.ctx-chip {
     transform: none;
   }
 }
+
+/* ---- What an answer made (components/Visuals.jsx): charts and tables, drawn --------- */
+.visuals {
+  margin: 14px 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+.vis-grid.is-one {
+  grid-template-columns: minmax(0, 720px);
+}
+.vis {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.vis-frame {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 10px;
+  background: #fff;
+}
+.vis-frame > * {
+  width: 100%;
+}
+.vis-frame svg,
+.vis-frame img {
+  max-width: 100%;
+  height: auto;
+}
+.vis-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.vis-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.vis-open,
+.vis-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--link);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.vis-open:hover,
+.vis-file:hover {
+  border-color: color-mix(in srgb, var(--focus) 50%, var(--border));
+}
+.vis-open svg,
+.vis-file svg {
+  width: 13px;
+  height: 13px;
+}
+.vis-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

@@ -4,6 +4,7 @@
 // continues the one before (its parents), so the agent gets the earlier
 // questions and answers. Each answer shows the tools it ran and, on its ⓘ,
 // the tokens, cost or premium requests, model calls and time it took.
+import { Visuals } from "../components/Visuals.jsx";
 import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 import { registerPlace } from "../navigation.js";
 import { ModelPicker } from "../ModelPicker.jsx";
@@ -43,7 +44,7 @@ import { proposedTool } from "./tools/toolHistory.js";
 import { conversations, contextWindow, contextBlock, savedVersionOf } from "./askai.js";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
-import { stepOf } from "../activity.js";
+import { stepOf, linkSaved, savedFiles } from "../activity.js";
 
 // an Ask AI list row's state: a conversation's last answer, or a flow run's
 const ITEM_STATE = {
@@ -676,7 +677,13 @@ function Turn({ t, last, anyRunning }) {
             </div>
           ))}
           {answer ? (
-            <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(answer) }} />
+            <>
+              <div
+                className="rich md"
+                dangerouslySetInnerHTML={{ __html: mdRender(linkSaved(answer, savedFiles(calls))) }}
+              />
+              {ended && <Visuals files={savedFiles(calls)} />}
+            </>
           ) : running ? (
             <span className="chat-typing" aria-label="Thinking">
               <i />

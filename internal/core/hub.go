@@ -885,7 +885,7 @@ const PlaygroundStep = "playground"
 // answerStyle: how a conversation's answers are written (Ask AI, the
 // Start page, Chats): what matters most in bold, so the answer can be read
 // at a glance. Not for flows' AI steps: their output is data.
-const answerStyle = "\n\nHOW TO WRITE YOUR ANSWER: in Markdown, in short paragraphs (lists or a table when that is clearer). Put in **bold** the few words that matter most to this conversation: the direct answer, key terms, names, numbers, dates, files and decisions — two or three per paragraph at most, never whole sentences or headings.\n"
+const answerStyle = "\n\nHOW TO WRITE YOUR ANSWER: in Markdown, in short paragraphs (lists or a table when that is clearer). Put in **bold** the few words that matter most to this conversation: the direct answer, key terms, names, numbers, dates, files and decisions — two or three per paragraph at most, never whole sentences or headings. When you save files (charts, tables, reports), name each with its full path and extension, e.g. `out/charts/sales.svg`, so the person can open it.\n"
 
 type PromptOptions struct {
 	Model string `json:"model,omitempty"` // overrides the agent's model for this run

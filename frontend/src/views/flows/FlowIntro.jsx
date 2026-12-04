@@ -7,6 +7,8 @@
 //                                  that starts the flow wizard with the
 //                                  answers (intro.js routes)
 // It is the Flows section's first tab (Start · Library · Runs).
+import { Visuals } from "../../components/Visuals.jsx";
+import { linkSaved, savedFiles } from "../../activity.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../../store.js";
@@ -15,7 +17,14 @@ import { attachBlob } from "../../Attachments.jsx";
 import { Icon } from "../../ui.jsx";
 import { mdRender } from "../../markdown.js";
 import { CopyButton } from "../../CopyButton.jsx";
-import { continueInPlayground, openFilePicker, toolSteps, asksUser, QUICK_REPLIES } from "../Playground.jsx";
+import {
+  continueInPlayground,
+  openFilePicker,
+  toolSteps,
+  toolCalls,
+  asksUser,
+  QUICK_REPLIES,
+} from "../Playground.jsx";
 import { Activity, AssistantMark, Choices } from "../../components/Activity.jsx";
 import { FlowWizard, startWizardWith, wz } from "./FlowWizard.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
@@ -318,7 +327,13 @@ function Turn({ t, last, busy }) {
             <div className="banner error">{problem.summary || problem.message || "It failed."}</div>
           )}
           {answer ? (
-            <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(answer) }} />
+            <>
+              <div
+                className="rich md"
+                dangerouslySetInnerHTML={{ __html: mdRender(linkSaved(answer, savedFiles(toolCalls(evs)))) }}
+              />
+              {state && <Visuals files={savedFiles(toolCalls(evs))} />}
+            </>
           ) : !state ? (
             <span className="chat-typing" aria-label="Thinking">
               <i />

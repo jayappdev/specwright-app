@@ -37,3 +37,37 @@ describe("activity", () => {
     expect(summarize([])).toBe("");
   });
 });
+
+describe("saved files", async () => {
+  const { savedFiles, linkSaved } = await import("./activity.js");
+  const calls = [
+    {
+      call: { tool: "mcp__agentbridge__chart", args: {} },
+      res: {
+        ok: true,
+        output:
+          '<svg data-specwright-chart="1"><desc>Saved as out/charts/sales-20261204.svg and out/charts/sales-20261204.png</desc></svg>',
+      },
+    },
+    {
+      call: { tool: "mcp__agentbridge__table", args: { path: "out/tables/regions.html" } },
+      res: { ok: true, output: "<table/>" },
+    },
+    { call: { tool: "mcp__agentbridge__read_file", args: { path: "a.md" } }, res: { ok: true, output: "x" } },
+  ];
+  it("finds what the chart and table tools saved", () => {
+    expect(savedFiles(calls)).toEqual([
+      "out/charts/sales-20261204.svg",
+      "out/charts/sales-20261204.png",
+      "out/tables/regions.html",
+    ]);
+  });
+  it("completes a saved file named without its extension", () => {
+    expect(linkSaved("See `out/charts/sales-20261204` and out/tables/regions.", savedFiles(calls))).toBe(
+      "See `out/charts/sales-20261204.svg` and out/tables/regions.html.",
+    );
+    expect(linkSaved("Already out/charts/sales-20261204.svg", savedFiles(calls))).toBe(
+      "Already out/charts/sales-20261204.svg",
+    );
+  });
+});
