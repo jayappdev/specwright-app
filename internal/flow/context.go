@@ -5,7 +5,8 @@ package flow
 //
 //   - Gather: the steps connected into it (each its own source), and the
 //     sources it lists: files (patterns, their contents), text, the flow's
-//     inputs, past runs (history search), lessons from reviews, web pages.
+//     inputs, past runs (history search), lessons from reviews, web pages,
+//     a knowledge base (its passages best matching the focus or purpose).
 //   - Refine, without the AI: each source is cut into chunks; repeated
 //     chunks are dropped; chunks are ranked by the words of the step's
 //     purpose (Goal) and the source's own focus; the pack is fitted to a
@@ -32,19 +33,20 @@ import (
 
 // CtxSource is one source a Context step lists.
 type CtxSource struct {
-	Kind  string   `json:"kind"`            // files | text | inputs | history | lessons | url
+	Kind  string   `json:"kind"`            // files | text | inputs | history | lessons | url | kb
 	Label string   `json:"label,omitempty"` // shown in the pack and the run (default by kind)
 	Paths []string `json:"paths,omitempty"` // files: patterns relative to the project (templates)
 	Text  string   `json:"text,omitempty"`  // text: a template
 	Query string   `json:"query,omitempty"` // history: what to search for (template); any kind: words to focus on
 	URL   string   `json:"url,omitempty"`   // url: a template
+	KB    string   `json:"kb,omitempty"`    // kb: the knowledge base's id (Knowledge screen); searched with Query, else the step's purpose
 	// Priority: high | normal | low — its share of the budget (default normal)
 	Priority string `json:"priority,omitempty"`
 }
 
 // CtxKinds, CtxPriorities and the budget's bounds.
 var (
-	CtxKinds      = []string{"files", "text", "inputs", "history", "lessons", "url"}
+	CtxKinds      = []string{"files", "text", "inputs", "history", "lessons", "url", "kb"}
 	CtxPriorities = []string{"high", "normal", "low"}
 )
 
@@ -81,6 +83,8 @@ func CtxLabel(s CtxSource) string {
 		return "Lessons from reviews"
 	case "url":
 		return s.URL
+	case "kb":
+		return "Knowledge base " + s.KB
 	}
 	return s.Kind
 }
@@ -108,6 +112,10 @@ func (f *Flow) checkContext(n Node, parents []string, add func(node, level, form
 			add(n.ID, "error", "%s: say what to look for in past runs.", name)
 		case s.Kind == "url" && strings.TrimSpace(s.URL) == "":
 			add(n.ID, "error", "%s: give the web address.", name)
+		case s.Kind == "kb" && strings.TrimSpace(s.KB) == "":
+			add(n.ID, "error", "%s: choose the knowledge base.", name)
+		case s.Kind == "kb" && strings.TrimSpace(s.Query) == "" && strings.TrimSpace(n.Goal) == "":
+			add(n.ID, "warning", "%s: say what to look for in it (or the step's purpose), so it finds the right passages.", name)
 		}
 		for _, p := range s.Paths {
 			if strings.Contains(p, "..") {
@@ -405,7 +413,7 @@ func FileParts(path, content string) []string {
 
 // ContextPreview is a Context step's pack in the designer: the connected
 // steps' sample output and the sources that need nothing from the
-// project; files, past runs, lessons and pages are named, and read when
+// project; files, past runs, lessons, pages and knowledge bases are named, and read when
 // the flow runs.
 func ContextPreview(f *Flow, n Node, parents []string, d Data) string {
 	var ps []CtxPiece

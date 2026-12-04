@@ -36,6 +36,10 @@ then searches it first for questions it may answer, with
 - `sql` with `kb`: one read-only SELECT over its tables;
 - no arguments: the knowledge bases, what they hold, their tables.
 
+In a flow, a **Context** step can list a knowledge base as a source: when
+the flow runs, its passages that best match the source's words (or the
+step's purpose) go into the context the AI steps after it get.
+
 Every AI the app runs has `search_knowledge`, so Ask AI and Chats can use
 the project's knowledge bases too.
 

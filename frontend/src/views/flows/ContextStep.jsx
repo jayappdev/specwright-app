@@ -1,7 +1,10 @@
 // Flow Designer › a Context step (flow/context.go): what it is for, its
 // sources, its budget, and whether the AI condenses it. The steps connected
 // into it are sources too. The run view shows what it kept (ContextReport).
+import { useEffect } from "react";
 import { Icon } from "../../ui.jsx";
+import { S, update } from "../../store.js";
+import { loadKnowledge } from "../Knowledge.jsx";
 import { changed } from "./model.jsx";
 
 const KINDS = [
@@ -11,6 +14,7 @@ const KINDS = [
   ["history", "Past runs", "What earlier runs of this project found about something"],
   ["lessons", "Lessons", "What reviewers asked for in this flow's steps"],
   ["url", "Web page", "A page's readable text"],
+  ["kb", "Knowledge base", "Its passages that best match the words below, else the purpose above"],
 ];
 const PRIORITIES = [
   ["high", "High"],
@@ -20,6 +24,10 @@ const PRIORITIES = [
 
 export function ContextInspector({ n, set }) {
   const sources = (n.sources ||= []);
+  useEffect(() => {
+    if (S.ws && !S.kn?.list) loadKnowledge();
+  }, []);
+  const kbs = S.kn?.list || [];
   const edit = (i, k, v) => {
     sources[i][k] = v;
     if (v === "" || v == null) delete sources[i][k];
@@ -109,13 +117,49 @@ export function ContextInspector({ n, set }) {
               onChange={(e) => edit(i, "url", e.target.value)}
             />
           )}
-          {(s.kind === "history" || s.kind === "files" || s.kind === "text" || s.kind === "url") && (
+          {s.kind === "kb" && (
+            <div className="fl-ctx-kb">
+              <select
+                value={s.kb || ""}
+                aria-label="Knowledge base"
+                onChange={(e) => edit(i, "kb", e.target.value)}
+              >
+                <option value="">Choose a knowledge base…</option>
+                {kbs.map((kb) => (
+                  <option key={kb.id} value={kb.id}>
+                    {kb.name}
+                    {kb.indexed ? "" : " (not indexed)"}
+                  </option>
+                ))}
+                {s.kb && !kbs.some((kb) => kb.id === s.kb) && (
+                  <option value={s.kb}>{s.kb} (not found)</option>
+                )}
+              </select>
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  S.view = "knowledge";
+                  update();
+                }}
+              >
+                {kbs.length ? "Manage knowledge…" : "Make one on the Knowledge screen…"}
+              </button>
+            </div>
+          )}
+          {(s.kind === "history" ||
+            s.kind === "kb" ||
+            s.kind === "files" ||
+            s.kind === "text" ||
+            s.kind === "url") && (
             <input
               value={s.query || ""}
               placeholder={
                 s.kind === "history"
                   ? "What to look for, e.g. refund failures"
-                  : "Also focus on these words (optional)"
+                  : s.kind === "kb"
+                    ? "What to look for (optional; default: the purpose)"
+                    : "Also focus on these words (optional)"
               }
               aria-label={s.kind === "history" ? "What to look for in past runs" : "Words to focus on"}
               onChange={(e) => edit(i, "query", e.target.value)}

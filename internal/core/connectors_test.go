@@ -14,7 +14,7 @@ func TestConnectors(t *testing.T) {
 	stubKeychain(t)
 	h, _ := flowHub(t)
 	if _, err := h.SaveExtension(extension.Extension{Name: "pg-query", Desc: "Runs SQL on Postgres", Lang: "Bash", Scope: "project",
-		Params: []extension.Param{{Name: "host", Type: "string", Required: true}, {Name: "database", Type: "string", Required: true}, {Name: "sql", Type: "string", Required: true}},
+		Params:  []extension.Param{{Name: "host", Type: "string", Required: true}, {Name: "database", Type: "string", Required: true}, {Name: "sql", Type: "string", Required: true}},
 		Command: `printf '{"host":"%s","db":"%s","sql":"%s"}' {{host}} {{database}} {{sql}}`}); err != nil {
 		t.Fatal(err)
 	}

@@ -3116,6 +3116,7 @@ select.fl-secret-pick {
 /* the Context step: its sources in the designer, what it kept in a run */
 .fl-ctx-src {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* its fields fit the panel */
   gap: 4px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -3124,11 +3125,15 @@ select.fl-secret-pick {
 }
 .fl-ctx-src-head {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
+.fl-ctx-src-head b {
+  white-space: nowrap;
+}
 .fl-ctx-src-head input {
-  flex: 1;
+  flex: 1 1 110px;
   min-width: 0;
 }
 .fl-ctx-src textarea,
@@ -6784,4 +6789,16 @@ button.ctx-chip {
 }
 .chat-conn-menu .link {
   align-self: flex-start;
+}
+
+/* Context step › a knowledge base source */
+.fl-ctx-kb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fl-ctx-kb select {
+  flex: 1 1 100%;
+  min-width: 0;
 }

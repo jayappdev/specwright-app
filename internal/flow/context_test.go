@@ -53,14 +53,14 @@ func TestContextChecks(t *testing.T) {
 	f := New("c", "C")
 	f.Nodes = append(f.Nodes,
 		Node{ID: "empty", Type: "context"},
-		Node{ID: "bad", Type: "context", Budget: 10, Condense: true, Sources: []CtxSource{{Kind: "files"}, {Kind: "nope"}, {Kind: "files", Paths: []string{"../secrets"}}, {Kind: "history"}, {Kind: "text", Text: "x", Priority: "urgent"}}})
+		Node{ID: "bad", Type: "context", Budget: 10, Condense: true, Sources: []CtxSource{{Kind: "files"}, {Kind: "nope"}, {Kind: "files", Paths: []string{"../secrets"}}, {Kind: "history"}, {Kind: "text", Text: "x", Priority: "urgent"}, {Kind: "kb"}, {Kind: "kb", KB: "docs"}}})
 	f.Edges = []Edge{{From: "start", To: "bad"}}
 	var all []string
 	for _, is := range Validate(f, nil) {
 		all = append(all, is.Message)
 	}
 	msgs := strings.Join(all, "\n")
-	for _, want := range []string{"empty: add a source", "say which files", `"nope" is not a kind`, "leaves the project", "what to look for in past runs", "priority is high, normal or low", "the budget is 500 to 100000", "say what the context is for"} {
+	for _, want := range []string{"empty: add a source", "say which files", `"nope" is not a kind`, "leaves the project", "what to look for in past runs", "priority is high, normal or low", "the budget is 500 to 100000", "say what the context is for", "choose the knowledge base", "say what to look for in it"} {
 		if !strings.Contains(msgs, want) {
 			t.Errorf("missing %q in\n%s", want, msgs)
 		}
