@@ -26,9 +26,10 @@ inputs, past runs, lessons from reviews, web pages, connected steps),
 keeps what matters within a budget, and hands it over.
 
 ## Transform
-Changes data: fill a template, JSON path or pick, CSV ⇄ JSON, Markdown →
-HTML, regex, **Query with SQL** (one SELECT over the steps before it, each
-a table), or Ask AI.
+Changes data: fill a template, JSON path or pick, **JSONata** (query and
+reshape JSON in one expression, e.g. `$[status = "open"]{region:
+$sum(total)}`), CSV ⇄ JSON, Markdown → HTML, regex, **Query with SQL**
+(one SELECT over the steps before it, each a table), or Ask AI.
 
 ## Filter
 Keeps (or drops) the rows that match a condition; can sort and keep the
