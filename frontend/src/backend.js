@@ -106,6 +106,8 @@ const METHODS = [
   "KnowledgeBases",
   "ToolConnections",
   "Connectors",
+  "SpecRequirements",
+  "FixRequirementCase",
   "SaveConnector",
   "DeleteConnector",
   "SetChatConnectors",

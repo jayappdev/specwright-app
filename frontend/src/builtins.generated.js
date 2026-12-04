@@ -169,6 +169,44 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "spec_index",
+    "title": "Spec index",
+    "group": "read",
+    "description": "Read a Spec Kit feature's documents by section instead of whole files: spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md, tasks.md, checklists/ and the constitution. With no arguments: the outline of every document (headings, sizes in tokens, the items each mentions: FR-012, SC-003, T021). `doc`: one document's outline; `doc` + `heading`: that section with its subsections; `item`: one requirement or task with every section that mentions it; `query`: the best sections for some words. Use it before reading a feature document whole: read only the parts the work needs.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "doc": {
+          "description": "A document, e.g. plan.md, data-model.md, contracts/api.yaml, constitution.md",
+          "type": "string"
+        },
+        "feature": {
+          "description": "The feature folder name, e.g. 001-portfolio-valuation (default: the current feature)",
+          "type": "string"
+        },
+        "heading": {
+          "description": "With doc: the section to read (its heading, e.g. \"Technical Context\")",
+          "type": "string"
+        },
+        "item": {
+          "description": "An item id: FR-012, SC-003, T021",
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Cut a section at this many characters (default 12000)",
+          "type": "integer"
+        },
+        "query": {
+          "description": "Words to search the feature's documents for",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "search_knowledge",
     "title": "Search knowledge bases",
     "group": "read",

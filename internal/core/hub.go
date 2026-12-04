@@ -84,6 +84,7 @@ type Hub struct {
 	compacting map[string]bool
 	// Spec Kit download (see speckit.go)
 	sk        skDownload      // the Spec Kit download in progress (speckit.go)
+	specIdx   specIndexState  // what step runs read through spec_index (specindex.go)
 	perms     permissionState // permission prompts (permissions.go)
 	runs      map[string]*workflow.Run
 	testCalls chan testCall
@@ -748,6 +749,9 @@ func (h *Hub) onStepStatus(stepID, status, runID string) {
 		_ = workflow.Save(root, h.wf)
 	}
 	h.mu.Unlock()
+	if status != "running" {
+		h.specReadDone(stepID, runID)
+	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 }
 
@@ -853,6 +857,9 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	runner := h.runner
 	h.mu.RUnlock()
 	_, _ = h.writeAgentContext() // the agent's instruction file follows Choose input
+	if specRun {
+		_, _ = speckit.EnsureEARS(dir) // Specify writes EARS requirements (specindex.go)
+	}
 	prompt, err := h.Compose(stepID, "")
 	if err != nil {
 		return "", err

@@ -62,6 +62,8 @@ type Box struct {
 	// connectors and useConnector: use_connector
 	connectors   func() []ConnectorInfo
 	useConnector func(ctx context.Context, id string, values map[string]string) (string, error)
+	// specIndex: spec_index
+	specIndex func(ctx context.Context, q SpecQuery) (string, error)
 }
 
 // Config wires a Box to the app.
@@ -89,11 +91,14 @@ type Config struct {
 	// with the values of its per-call parameters (use_connector).
 	Connectors   func() []ConnectorInfo
 	UseConnector func(ctx context.Context, id string, values map[string]string) (string, error)
+	// SpecIndex reads a Spec Kit feature's documents by section (core
+	// specindex.go): what spec_index answers
+	SpecIndex func(ctx context.Context, q SpecQuery) (string, error)
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

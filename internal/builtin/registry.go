@@ -50,6 +50,16 @@ var registry = []Tool{
 			"topic":        p("string", "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, knowledge, project-tools, memory-preferences, start-page, spec-and-runs, glossary)"),
 			"max_sections": p("integer", "Default 4, at most 8"),
 		})},
+	{Name: "spec_index", Title: "Spec index", Group: "read", ReadOnly: true, run: specIndex,
+		Desc: "Read a Spec Kit feature's documents by section instead of whole files: spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md, tasks.md, checklists/ and the constitution. With no arguments: the outline of every document (headings, sizes in tokens, the items each mentions: FR-012, SC-003, T021). `doc`: one document's outline; `doc` + `heading`: that section with its subsections; `item`: one requirement or task with every section that mentions it; `query`: the best sections for some words. Use it before reading a feature document whole: read only the parts the work needs.",
+		Schema: obj(map[string]any{
+			"feature":   p("string", "The feature folder name, e.g. 001-portfolio-valuation (default: the current feature)"),
+			"doc":       p("string", "A document, e.g. plan.md, data-model.md, contracts/api.yaml, constitution.md"),
+			"heading":   p("string", "With doc: the section to read (its heading, e.g. \"Technical Context\")"),
+			"item":      p("string", "An item id: FR-012, SC-003, T021"),
+			"query":     p("string", "Words to search the feature's documents for"),
+			"max_chars": p("integer", "Cut a section at this many characters (default 12000)"),
+		})},
 	{Name: "search_knowledge", Title: "Search knowledge bases", Group: "read", ReadOnly: true, run: searchKnowledge,
 		Desc: "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from; `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
 		Schema: obj(map[string]any{

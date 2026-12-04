@@ -598,6 +598,17 @@ func (a *App) SetToolTags(tool string, tags []string) (map[string][]string, erro
 // Connectors lists the project's connectors (Knowledge › Connectors).
 func (a *App) Connectors() ([]core.Connector, error) { return ok(a.hub.Connectors()) }
 
+// SpecRequirements: a Spec Kit feature's requirements with their EARS
+// check, and its indexed documents ("" = the current feature).
+func (a *App) SpecRequirements(feature string) (core.SpecReport, error) {
+	return a.hub.SpecRequirements(feature)
+}
+
+// FixRequirementCase puts the EARS keywords of requirements in capitals.
+func (a *App) FixRequirementCase(feature string, ids []string) (core.SpecReport, error) {
+	return a.hub.FixRequirementCase(feature, ids)
+}
+
 // SaveConnector adds or changes a connector: a tool with its configuration
 // fixed and the parameters the AI decides per call.
 func (a *App) SaveConnector(c core.Connector) (core.Connector, error) {

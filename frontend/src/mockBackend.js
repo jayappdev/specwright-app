@@ -6055,6 +6055,26 @@ export function createMockBackend(methods) {
     },
     // connectors (core connectors.go): a tool with its configuration fixed
     // and the parameters the AI decides per call
+    // Spec workflow › Requirements (core specindex.go): a sample feature,
+    // its requirements with the EARS check worked out ahead of time
+    async SpecRequirements(feature) {
+      const r = (db.specReq ||= mockSpecReport());
+      if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
+      return clone(r);
+    },
+    async FixRequirementCase(feature, ids) {
+      const r = (db.specReq ||= mockSpecReport());
+      for (const it of r.items) {
+        if (it.kind !== "requirement" || (ids?.length && !ids.includes(it.id))) continue;
+        const f = it.ears?.findings?.find((x) => x.code === "case");
+        if (!f) continue;
+        it.text = f.fix;
+        it.changed = now();
+        it.ears.findings = it.ears.findings.filter((x) => x !== f);
+      }
+      persist();
+      return clone(r);
+    },
     async Connectors() {
       return clone(db.connectors || []);
     },
@@ -9598,6 +9618,101 @@ function skeleton(lang, name, desc, params, body = {}) {
         `// ${name}: ${desc}\nconst [${ps.join(", ")}] = process.argv.slice(2);\n${ps[0] ? `if (!${ps[0]}) { console.error("${ps[0]} is required"); process.exit(2); }\n` : ""}console.log(\`processed \${${ps[0] || '""'}}\`);\n`
       );
   }
+}
+
+// a feature as SpecRequirements reports it (mirrors internal/trace)
+function mockSpecReport() {
+  const at = new Date(Date.now() - 3 * 3600e3).toISOString();
+  const req = (id, text, pattern, findings = []) => ({
+    id,
+    kind: "requirement",
+    text,
+    hash: id,
+    section: "spec.md › Feature Specification › Requirements › Functional Requirements",
+    pattern,
+    added: at,
+    ears: { pattern, findings },
+  });
+  const f = { name: "001-portfolio-valuation", dir: "specs/001-portfolio-valuation", current: true };
+  return {
+    features: [f],
+    feature: f,
+    system: "VALUATION SERVICE",
+    template: true,
+    items: [
+      req(
+        "FR-001",
+        "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+        "event",
+      ),
+      req(
+        "FR-002",
+        "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+        "unwanted",
+      ),
+      req(
+        "FR-003",
+        "while the price source is unavailable, the system shall answer with HTTP 503 and a retry time.",
+        "state",
+        [
+          {
+            code: "case",
+            level: "error",
+            message: "EARS keywords must be in capitals (WHEN … THE SYSTEM SHALL …).",
+            fix: "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+          },
+        ],
+      ),
+      req(
+        "FR-004",
+        "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation.",
+        "complex",
+      ),
+      req(
+        "FR-005",
+        "THE VALUATION SERVICE SHALL respond fast and round values appropriately.",
+        "ubiquitous",
+        [
+          {
+            code: "vague",
+            level: "warning",
+            message: "Vague wording: “appropriately”, “fast”. Say how much, how fast or which.",
+          },
+        ],
+      ),
+      req("FR-006", "The service MUST log every request.", "", [
+        {
+          code: "no-shall",
+          level: "error",
+          message: "No SHALL: say what the system shall do (THE SYSTEM SHALL …).",
+        },
+      ]),
+      {
+        id: "SC-001",
+        kind: "criterion",
+        text: "95 % of valuations return within 500 ms.",
+        hash: "sc1",
+        added: at,
+      },
+    ],
+    docs: [
+      ["spec.md", 2005, 12],
+      ["plan.md", 1961, 12],
+      ["research.md", 1204, 9],
+      ["data-model.md", 787, 12],
+      ["contracts/portfolio-valuation.yaml", 833, 1],
+      ["quickstart.md", 566, 6],
+      ["tasks.md", 212, 5],
+      ["constitution.md", 1009, 11],
+    ].map(([name, tokens, sections]) => ({
+      name,
+      path: name === "constitution.md" ? ".specify/memory/constitution.md" : f.dir + "/" + name,
+      tokens,
+      sections,
+    })),
+    total: 8577,
+    reads: [{ run: "r-plan", step: "plan", calls: 5, read: 1840, total: 8577, at }],
+  };
 }
 
 const EXAMPLES = [
