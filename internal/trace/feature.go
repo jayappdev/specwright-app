@@ -197,6 +197,8 @@ type Item struct {
 	Phase string   `json:"phase,omitempty"` // a task's phase heading in tasks.md
 	Done  bool     `json:"done,omitempty"`  // a task ticked [X]
 	Test  bool     `json:"test,omitempty"`  // a task that writes or runs tests
+	// Phases: where the item stands in each phase's queue ("implement": …)
+	Phases map[string]*Phase `json:"phases,omitempty"`
 	// when it came, last changed, went (it stays listed, marked)
 	Added   time.Time `json:"added"`
 	Changed time.Time `json:"changed,omitzero"`
@@ -298,6 +300,9 @@ func Merge(t *File, now []Item, at time.Time) bool {
 		}
 		o := &t.Items[i]
 		if o.Hash != it.Hash || !o.Removed.IsZero() {
+			if o.Hash != it.Hash {
+				reopen(o, at) // done work on the old text is queued again (design §3.6)
+			}
 			o.Text, o.Hash, o.Changed, o.Removed = it.Text, it.Hash, at, time.Time{}
 			changed = true
 		}

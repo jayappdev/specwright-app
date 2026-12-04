@@ -7017,3 +7017,106 @@ button.ctx-chip {
 .tr-st-building {
   color: var(--link);
 }
+
+/* ---- Spec workflow › a step run as a queue (views/StepQueue.jsx) ---------------------- */
+.sq .card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sq .card-index svg {
+  width: 14px;
+  height: 14px;
+}
+.sq-switch {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sq-intro {
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+.sq-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+.sq-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sq-mode.on {
+  font-weight: 600;
+}
+.sq-modes small {
+  flex-basis: 100%;
+}
+.sq-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.sq-bar .grow {
+  flex: 1;
+}
+.sq-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sq-item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.sq-item.is-current {
+  background: color-mix(in srgb, var(--link) 6%, transparent);
+}
+.sq-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sq-note {
+  color: var(--muted);
+}
+.sq-done .sq-text,
+.sq-waived .sq-text {
+  color: var(--muted);
+}
+.sq-meta {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sq-acts {
+  display: inline-flex;
+  gap: 4px;
+}
+@media (max-width: 760px) {
+  .sq-item {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .sq-meta,
+  .sq-acts {
+    grid-column: 3;
+  }
+}

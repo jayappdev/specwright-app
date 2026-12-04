@@ -604,6 +604,28 @@ func (a *App) SpecRequirements(feature string) (core.SpecReport, error) {
 	return a.hub.SpecRequirements(feature)
 }
 
+// StepQueue: a Spec workflow step's queue (Implement: one task per run).
+func (a *App) StepQueue(step string) (core.StepQueueView, error) { return a.hub.StepQueue(step) }
+
+// SetStepQueue turns a step's queue on or off, with its review mode.
+func (a *App) SetStepQueue(step string, on bool, mode string) (core.StepQueueView, error) {
+	return a.hub.SetStepQueue(step, on, mode)
+}
+
+// RunQueue starts or resumes a step's queue; StopQueue stops it after the
+// item running now.
+func (a *App) RunQueue(step string) error  { return a.hub.RunQueue(step) }
+func (a *App) StopQueue(step string) error { return a.hub.StopQueue(step) }
+
+// QueueItemAction: accept, redo (with feedback), waive (with a reason) or
+// reopen one item.
+func (a *App) QueueItemAction(step, id, action, note string) (core.StepQueueView, error) {
+	return a.hub.QueueItemAction(step, id, action, note)
+}
+
+// ApproveQueue approves a queued step once every item is done or waived.
+func (a *App) ApproveQueue(step string) error { return a.hub.ApproveQueue(step) }
+
 // ExportTrace writes the traceability matrix as Markdown or CSV next to
 // the spec and gives its path.
 func (a *App) ExportTrace(feature, format string) (string, error) {

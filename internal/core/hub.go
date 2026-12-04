@@ -85,6 +85,8 @@ type Hub struct {
 	// Spec Kit download (see speckit.go)
 	sk        skDownload      // the Spec Kit download in progress (speckit.go)
 	specIdx   specIndexState  // what step runs read through spec_index (specindex.go)
+	queue     *queueState     // the Spec workflow queue running now (queue.go)
+	traceMu   sync.Mutex      // trace.json: one writer at a time
 	perms     permissionState // permission prompts (permissions.go)
 	runs      map[string]*workflow.Run
 	testCalls chan testCall
@@ -737,6 +739,12 @@ func (h *Hub) ResetWorkflow() error {
 }
 
 func (h *Hub) onStepStatus(stepID, status, runID string) {
+	if h.queueRunStatus(stepID, status, runID) { // a queued item's run (queue.go)
+		if status != "running" {
+			h.specReadDone(stepID, runID)
+		}
+		return
+	}
 	if stepID == PlaygroundStep {
 		h.Bus.Publish(bus.Event{Type: "playground.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 		return
@@ -836,6 +844,10 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	if i < 0 {
 		h.mu.RUnlock()
 		return "", fmt.Errorf("no step %q", stepID)
+	}
+	if q := h.wf.Steps[i].Queue; q != nil && q.On { // one item per run (queue.go)
+		h.mu.RUnlock()
+		return "", h.RunQueue(stepID)
 	}
 	if why := h.wf.CanRun(i); why != "" {
 		h.mu.RUnlock()

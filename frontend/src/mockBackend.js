@@ -6063,6 +6063,87 @@ export function createMockBackend(methods) {
       if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
       return clone(r);
     },
+    // the Implement queue (core queue.go): one task per run
+    async StepQueue(step) {
+      const q = (db.stepQueue ||= mockQueue());
+      return clone({
+        ...q,
+        step,
+        supported: step === "implement",
+        approved: db.wf?.steps?.find((x) => x.id === step)?.status === "done",
+      });
+    },
+    async SetStepQueue(step, on, mode) {
+      const q = (db.stepQueue ||= mockQueue());
+      Object.assign(q, { on, mode: mode || q.mode });
+      const st = db.wf?.steps?.find((x) => x.id === step);
+      if (st) st.queue = { on, mode: q.mode };
+      persist();
+      return api.StepQueue(step);
+    },
+    async RunQueue(step) {
+      const q = (db.stepQueue ||= mockQueue());
+      q.running = true;
+      const tick = () => {
+        const it = q.items.find((x) => x.state === "queued");
+        if (q.stopping || !it) {
+          Object.assign(q, { running: false, current: "", stopping: false });
+          mockQueueCounts(q);
+          persist();
+          return;
+        }
+        Object.assign(it, { state: "running", runs: (it.runs || 0) + 1, at: now() });
+        q.current = it.id;
+        persist();
+        setTimeout(() => {
+          Object.assign(it, {
+            state: q.mode === "item" ? "done" : "review",
+            by: q.mode === "item" ? "you" : "",
+            at: now(),
+            run: "r-" + it.id,
+          });
+          if (q.mode === "auto")
+            Object.assign(it, { state: "done", by: "the done check (ticked in tasks.md)" });
+          mockQueueCounts(q);
+          persist();
+          tick();
+        }, 1200);
+      };
+      tick();
+    },
+    async StopQueue() {
+      (db.stepQueue ||= mockQueue()).stopping = true;
+      persist();
+    },
+    async QueueItemAction(step, id, action, note) {
+      const q = (db.stepQueue ||= mockQueue());
+      const it = q.items.find((x) => x.id === id);
+      if (!it) throw new Error("no item " + id);
+      if (action === "waive" && !note?.trim()) throw new Error("say why it is waived");
+      Object.assign(
+        it,
+        {
+          accept: { state: "done", by: "you", note: "" },
+          redo: { state: "queued", note: note || "run again" },
+          reopen: { state: "queued", note: "" },
+          waive: { state: "waived", by: "you", note },
+        }[action],
+        { at: now() },
+      );
+      mockQueueCounts(q);
+      persist();
+      return api.StepQueue(step);
+    },
+    async ApproveQueue(step) {
+      const q = (db.stepQueue ||= mockQueue());
+      if (!q.complete)
+        throw new Error(
+          `${q.open} items still open: each must be done or waived before the phase is approved`,
+        );
+      const st = db.wf?.steps?.find((x) => x.id === step);
+      if (st) st.status = "done";
+      persist();
+    },
     async ExportTrace(feature, format) {
       const r = (db.specReq ||= mockSpecReport());
       const p = r.feature.dir + "/traceability." + (format === "csv" ? "csv" : "md");
@@ -9642,6 +9723,52 @@ function skeleton(lang, name, desc, params, body = {}) {
         `// ${name}: ${desc}\nconst [${ps.join(", ")}] = process.argv.slice(2);\n${ps[0] ? `if (!${ps[0]}) { console.error("${ps[0]} is required"); process.exit(2); }\n` : ""}console.log(\`processed \${${ps[0] || '""'}}\`);\n`
       );
   }
+}
+
+// the Implement queue's tasks (mirrors core queue.go)
+function mockQueue() {
+  const t = (id, text, links, state = "queued", extra = {}) => ({
+    id,
+    text,
+    links,
+    state,
+    phase: "Phase 3: User Story 1",
+    ...extra,
+  });
+  const q = {
+    on: false,
+    mode: "item",
+    feature: "001-portfolio-valuation",
+    running: false,
+    items: [
+      t("T001", "Create the Maven project per the plan", [], "done", {
+        phase: "Phase 1: Setup",
+        ticked: true,
+        by: "ticked in tasks.md",
+      }),
+      t(
+        "T010",
+        "Contract test for POST /valuations in src/test/java/…/ValuationContractTest.java",
+        ["FR-001"],
+        "queued",
+        { test: true },
+      ),
+      t("T011", "Unknown-symbol test in src/test/java/…/UnknownSymbolTest.java", ["FR-002"], "queued", {
+        test: true,
+      }),
+      t("T012", "Implement the PriceSource port and its adapter", ["DES-001", "DES-002"]),
+      t("T013", "Implement ValuationService in src/main/java/…/ValuationService.java", ["FR-001", "DES-001"]),
+      t("T014", "Map unknown symbols to PRICE_NOT_FOUND", ["FR-002"]),
+      t("T015", "Return 503 with Retry-After while the price source is down", ["FR-003", "DES-003"]),
+    ],
+  };
+  mockQueueCounts(q);
+  return q;
+}
+
+function mockQueueCounts(q) {
+  q.open = q.items.filter((x) => !["done", "waived"].includes(x.state)).length;
+  q.complete = q.open === 0;
 }
 
 // a feature as SpecRequirements reports it (mirrors internal/trace)

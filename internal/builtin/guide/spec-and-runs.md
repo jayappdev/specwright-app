@@ -70,6 +70,38 @@ spec. `spec_index` with `item` shows an item's links both ways ("Points
 to", "Linked from"), and `trace.json` keeps design elements and tasks with
 their links too.
 
+### Implement, one task per run
+
+On the Implement step, **One task per run** turns the step into a
+**queue**. Instead of one run working through all of `tasks.md`:
+- each open task runs on its own, in `tasks.md` order;
+- each run is given only that task, the requirements and design elements
+  it links to (the **context slice**, from the feature's index), and the
+  ids of the other tasks for the same requirements;
+- for anything else it uses `spec_index`.
+
+Each run ticks its task in `tasks.md` when it is done and its build and
+tests pass.
+
+Every task has a state: queued, running, review, done, failed or waived.
+How a finished run is reviewed depends on the mode:
+- **Each task** (the default): every run waits at its gate. Approve marks
+  the task done; Request changes runs it again with your feedback.
+- **Batch:** the tasks run one after another and wait for you. You can
+  **Accept** a task, **Redo** it with feedback, or **Waive** it (with a
+  reason).
+- **Auto:** a task is done when its run ticked it in `tasks.md`; otherwise
+  it waits for you.
+
+A failed task stops the queue. **Stop after this task** stops it by hand.
+The states are kept in the feature's `trace.json`. A task whose text
+changes goes back in the queue. Tasks already ticked before the queue
+count as done.
+
+**Approve the phase** is possible only when every task is done or waived.
+Then Implement is approved and the workflow moves on. Each run's history
+records the size of its slice against the whole documents.
+
 ### Reading by section
 
 A feature's documents are indexed by section:

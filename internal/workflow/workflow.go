@@ -64,10 +64,26 @@ type Step struct {
 	Retries      int     `json:"retries"` // automatic retries on agent failure
 	Status       string  `json:"status"`  // pending|running|paused|done|failed|cancelled|interrupted
 	LastRun      string  `json:"lastRun,omitempty"`
+	// Queue: the step runs one item at a time (Implement: one task per run)
+	// instead of one run over everything (design 2026-12-03 §4, M3)
+	Queue *Queue `json:"queue,omitempty"`
 	// Guide is how to run the step in this project (the Spec Kit skill to
 	// follow and its scope), set by the app when the prompt is composed.
 	Guide string `json:"-"`
 }
+
+// Queue is how a step's queue runs.
+type Queue struct {
+	On bool `json:"on"`
+	// Mode: "item" (each run waits for your approval: approve, or request
+	// changes to redo it), "batch" (runs go on; you accept them after) or
+	// "auto" (an item is done when its done check holds: a task ticked in
+	// tasks.md; else it waits for you)
+	Mode string `json:"mode"`
+}
+
+// QueueModes are the queue's review modes.
+var QueueModes = []string{"item", "batch", "auto"}
 
 // Budget caps what one step run may consume. Zero means no limit.
 type Budget struct {
