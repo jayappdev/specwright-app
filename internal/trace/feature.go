@@ -98,26 +98,24 @@ type Doc struct {
 // docExt are the files of a feature that are indexed.
 var docExt = map[string]bool{".md": true, ".yaml": true, ".yml": true, ".json": true, ".txt": true, ".graphql": true, ".proto": true}
 
-// Docs reads a feature's documents (spec, plan, research, data model,
-// quickstart, tasks, contracts, checklists…) and the constitution, each
-// cut into sections. trace.json is not one of them.
-func Docs(project string, f Feature) []Doc {
-	var out []Doc
+// docFile is a feature document found on disk, not read yet.
+type docFile struct {
+	Name, Path string
+	Size       int64
+	Modified   time.Time
+}
+
+// listDocs finds a feature's documents (spec, plan, research, data model,
+// quickstart, tasks, contracts, checklists…) and the constitution, by
+// their file information only: nothing is read. trace.json is not one.
+func listDocs(project string, f Feature) []docFile {
+	var out []docFile
 	add := func(name, rel string) {
-		abs := filepath.Join(project, filepath.FromSlash(rel))
-		st, err := os.Stat(abs)
+		st, err := os.Stat(filepath.Join(project, filepath.FromSlash(rel)))
 		if err != nil || st.IsDir() || st.Size() > maxDocBytes {
 			return
 		}
-		b, err := os.ReadFile(abs)
-		if err != nil || bytes.IndexByte(b, 0) >= 0 {
-			return
-		}
-		d := Doc{Name: name, Path: rel, Text: string(b), Modified: st.ModTime(), Sections: Split(name, string(b))}
-		for _, s := range d.Sections {
-			d.Tokens += s.Tokens
-		}
-		out = append(out, d)
+		out = append(out, docFile{Name: name, Path: rel, Size: st.Size(), Modified: st.ModTime()})
 	}
 	root := filepath.Join(project, filepath.FromSlash(f.Dir))
 	_ = filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
@@ -140,6 +138,31 @@ func Docs(project string, f Feature) []Doc {
 	})
 	sort.SliceStable(out, func(i, j int) bool { return docOrder(out[i].Name) < docOrder(out[j].Name) })
 	add(Constitution, constitutionPath)
+	return out
+}
+
+// readDoc reads one document and cuts it into sections (false: not text).
+func readDoc(project string, df docFile) (Doc, bool) {
+	b, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(df.Path)))
+	if err != nil || bytes.IndexByte(b, 0) >= 0 {
+		return Doc{}, false
+	}
+	d := Doc{Name: df.Name, Path: df.Path, Text: string(b), Modified: df.Modified, Sections: Split(df.Name, string(b))}
+	for _, s := range d.Sections {
+		d.Tokens += s.Tokens
+	}
+	return d, true
+}
+
+// Docs reads all of a feature's documents, each cut into sections (the
+// index, index.go, reads only the ones that changed).
+func Docs(project string, f Feature) []Doc {
+	var out []Doc
+	for _, df := range listDocs(project, f) {
+		if d, ok := readDoc(project, df); ok {
+			out = append(out, d)
+		}
+	}
 	return out
 }
 

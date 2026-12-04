@@ -16,7 +16,6 @@ import (
 
 	"codegen/internal/builtin"
 	"codegen/internal/bus"
-	"codegen/internal/chat"
 	"codegen/internal/speckit"
 	"codegen/internal/trace"
 )
@@ -78,75 +77,50 @@ func (h *Hub) specIndexDir(f trace.Feature) string {
 	return filepath.Join(h.Root(), ".codegen", "trace", name)
 }
 
-// SpecIndex answers spec_index.
+// openSpecIndex opens a feature's index, brought up to date with its
+// documents (only the changed ones are read).
+func (h *Hub) openSpecIndex(name string) (*trace.Index, string, trace.Feature, error) {
+	dir, f, err := h.specFeature(name)
+	if err != nil {
+		return nil, "", f, err
+	}
+	x, err := trace.Open(h.specIndexDir(f), dir, f)
+	if err != nil {
+		return nil, "", f, err
+	}
+	if _, err := x.Sync(); err != nil {
+		x.Close()
+		return nil, "", f, err
+	}
+	return x, dir, f, nil
+}
+
+// SpecIndex answers spec_index: every answer is a query on the feature's
+// index (trace/index.go), never a whole file.
 func (h *Hub) SpecIndex(_ context.Context, q builtin.SpecQuery) (string, error) {
-	dir, f, err := h.specFeature(q.Feature)
+	x, _, _, err := h.openSpecIndex(q.Feature)
 	if err != nil {
 		return "", err
 	}
-	docs := trace.Docs(dir, f)
+	defer x.Close()
 	var out string
 	n := 0
 	switch {
 	case strings.TrimSpace(q.Item) != "":
-		items := []trace.Item(nil)
-		if len(docs) > 0 && docs[0].Name == "spec.md" {
-			items = trace.Requirements(docs[0])
-		}
-		out, n, err = trace.ItemText(docs, items, q.Item)
+		out, n, err = x.Item(q.Item)
 	case strings.TrimSpace(q.Query) != "":
-		out, n, err = h.searchSpec(f, docs, q.Query)
+		out, n, err = x.Search(q.Query, 8)
 	case strings.TrimSpace(q.Heading) != "":
-		out, n, err = trace.SectionText(docs, firstNonEmpty(q.Doc, "spec.md"), q.Heading, q.MaxChars)
+		out, n, err = x.Section(firstNonEmpty(q.Doc, "spec.md"), q.Heading, q.MaxChars)
 	default:
-		out, err = trace.Outline(f, docs, q.Doc)
+		out, err = x.Outline(q.Doc)
 		n = trace.Tokens(out)
 	}
 	if err != nil {
 		return "", err
 	}
-	h.countSpecRead(n, trace.Total(docs))
+	h.countSpecRead(n, x.Total())
 	return out, nil
-}
-
-// searchSpec finds the sections best matching words (SQLite FTS5, the
-// knowledge bases' engine), after bringing the index up to date with the
-// documents.
-func (h *Hub) searchSpec(f trace.Feature, docs []trace.Doc, q string) (string, int, error) {
-	x, err := chat.OpenIndexAt(h.specIndexDir(f))
-	if err != nil {
-		return "", 0, err
-	}
-	defer x.Close()
-	byName := map[string]trace.Doc{}
-	items := make([]chat.Data, 0, len(docs))
-	for _, d := range docs {
-		byName[d.Name] = d
-		items = append(items, chat.Data{Name: d.Name, Title: d.Name, Bytes: len(d.Text), At: d.Modified})
-	}
-	if err := x.Sync(items, func(d chat.Data) (string, error) {
-		// a heading first, so a document that is one table stays text
-		return "# " + d.Name + "\n\n" + byName[d.Name].Text, nil
-	}); err != nil {
-		return "", 0, err
-	}
-	ps, err := x.Search(q, 6)
-	if err != nil {
-		return "", 0, err
-	}
-	if len(ps) == 0 {
-		return fmt.Sprintf("Nothing in %s matches %q. Try other words, or the outline (no arguments).", f.Name, q), 0, nil
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "The best parts of %s for %q (read one whole with doc and heading):\n", f.Name, q)
-	for _, p := range ps {
-		text := strings.TrimSpace(p.Text)
-		if len(text) > 1500 {
-			text = text[:1500] + "…"
-		}
-		fmt.Fprintf(&b, "\n## %s › %s\n%s\n", p.Name, firstNonEmpty(p.Heading, "(start)"), text)
-	}
-	return b.String(), trace.Tokens(b.String()), nil
 }
 
 // countSpecRead adds to what the running Spec workflow step has read.
@@ -195,24 +169,28 @@ func tokensK(n int) string {
 	return fmt.Sprintf("%d tokens", n)
 }
 
-// SpecRequirements reads a feature ("" = the current one): its
-// requirements with their EARS check, brought into its trace.json, and
-// its documents.
+// SpecRequirements reads a feature ("" = the current one) through its
+// index: its requirements with their EARS check, brought into its
+// trace.json, and its documents.
 func (h *Hub) SpecRequirements(feature string) (SpecReport, error) {
-	dir, f, err := h.specFeature(feature)
+	x, dir, f, err := h.openSpecIndex(feature)
 	if err != nil {
 		return SpecReport{Features: trace.Features(h.specDir())}, err
 	}
-	docs := trace.Docs(dir, f)
-	r := SpecReport{Features: trace.Features(dir), Feature: f, Items: []trace.Item{}, Total: trace.Total(docs), Template: speckit.EARSInstalled(dir)}
-	var now []trace.Item
-	for _, d := range docs {
-		r.Docs = append(r.Docs, SpecDoc{Name: d.Name, Path: d.Path, Tokens: d.Tokens, Sections: len(d.Sections)})
-		if d.Name == "spec.md" {
-			now = trace.Requirements(d)
-			r.System = trace.SystemName(d.Text)
-		}
+	defer x.Close()
+	r := SpecReport{Features: trace.Features(dir), Feature: f, Items: []trace.Item{}, Total: x.Total(), Template: speckit.EARSInstalled(dir)}
+	ds, err := x.Docs()
+	if err != nil {
+		return r, err
 	}
+	for _, d := range ds {
+		r.Docs = append(r.Docs, SpecDoc{Name: d.Name, Path: d.Path, Tokens: d.Tokens, Sections: d.Sections})
+	}
+	now, system, err := x.Items()
+	if err != nil {
+		return r, err
+	}
+	r.System = system
 	t, err := trace.Load(dir, f)
 	if err != nil {
 		return r, err

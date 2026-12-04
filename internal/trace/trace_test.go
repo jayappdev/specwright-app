@@ -163,21 +163,52 @@ func TestFeatureTrace(t *testing.T) {
 		t.Fatalf("%+v", again)
 	}
 
-	// what the AI reads
-	docs = Docs(p, f)
-	out, err := Outline(f, docs, "")
-	if err != nil || !strings.Contains(out, "## plan.md") || !strings.Contains(out, "- Storage (") || !strings.Contains(out, "FR-002") {
-		t.Fatal(out, err)
-	}
-	sec, n, err := SectionText(docs, "plan", "storage", 0)
-	if err != nil || !strings.Contains(sec, "Alerts table") || n == 0 || strings.Contains(sec, "# Plan\n\n## Storage\n\nAlerts table, for FR-002.\n\n#") {
-		t.Fatal(sec, err)
-	}
-	if _, _, err := SectionText(docs, "plan.md", "nowhere", 0); err == nil || !strings.Contains(err.Error(), "headings: Plan; Storage") {
+	// what the AI reads: queries on the index
+	x, err := Open(t.TempDir(), p, f)
+	if err != nil {
 		t.Fatal(err)
 	}
-	it, _, err := ItemText(docs, Requirements(docs[0]), "fr-002")
+	defer x.Close()
+	if st, err := x.Sync(); err != nil || st.Read != 4 || st.Kept != 0 {
+		t.Fatal(st, err)
+	}
+	if st, _ := x.Sync(); st.Read != 0 || st.Kept != 4 {
+		t.Fatal("unchanged documents are not read again", st)
+	}
+	write("specs/002-alerts/research.md", "# Research\n\n## Delivery\n\nWeb push beats e-mail for latency.\n")
+	if st, _ := x.Sync(); st.Read != 1 || st.Kept != 4 {
+		t.Fatal("only the new document is read", st)
+	}
+	out, err := x.Outline("")
+	if err != nil || !strings.Contains(out, "## plan.md") || !strings.Contains(out, "- Storage (") || !strings.Contains(out, "FR-002") || strings.Index(out, "## research.md") < strings.Index(out, "## plan.md") {
+		t.Fatal(out, err)
+	}
+	sec, n, err := x.Section("plan", "storage", 0)
+	if err != nil || !strings.Contains(sec, "Alerts table") || n == 0 || !strings.HasPrefix(sec, "# plan.md › Plan › Storage") {
+		t.Fatal(sec, err)
+	}
+	if _, _, err := x.Section("plan.md", "nowhere", 0); err == nil || !strings.Contains(err.Error(), "headings: Plan; Storage") {
+		t.Fatal(err)
+	}
+	it, _, err := x.Item("fr-002")
 	if err != nil || !strings.Contains(it, "EARS pattern: ubiquitous") || !strings.Contains(it, "plan.md › Plan › Storage: Alerts table, for FR-002.") {
 		t.Fatal(it, err)
+	}
+	found, _, err := x.Search("latency of push delivery", 5)
+	if err != nil || !strings.Contains(found, "1. research.md › Research › Delivery") || !strings.Contains(found, "«latency»") {
+		t.Fatal(found, err)
+	}
+	items, system, err := x.Items()
+	if err != nil || len(items) != 3 || system != "ALERT SERVICE" || items[0].EARS == nil {
+		t.Fatalf("%+v %s %v", items, system, err)
+	}
+	if err := os.Remove(filepath.Join(p, "specs/002-alerts/research.md")); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := x.Sync(); st.Removed != 1 {
+		t.Fatal(st)
+	}
+	if found, _, _ = x.Search("latency", 5); !strings.HasPrefix(found, "Nothing in") {
+		t.Fatal("a removed document is out of the search", found)
 	}
 }
