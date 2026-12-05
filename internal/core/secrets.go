@@ -342,7 +342,7 @@ func (h *Hub) askThroughUI(ctx context.Context, req SecretRequest) (map[string]s
 		Data: map[string]any{"id": req.ID, "tool": req.Tool, "secrets": req.Secrets, "reason": req.Reason}}
 	if fr, step := flowRunFrom(ctx); fr != "" {
 		ev.RunID, ev.Step = fr, step
-	} else if a := h.activeRun(); a != nil {
+	} else if a := h.runOf(ctx); a != nil {
 		ev.RunID, ev.Step = a.Session.ID, a.Session.Step
 	}
 	h.Bus.Publish(ev)

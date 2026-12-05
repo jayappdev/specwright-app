@@ -102,7 +102,7 @@ func TestSpecIndex(t *testing.T) {
 	}
 
 	// a step run's reading, kept when it ends (only for the run it counted)
-	h.specIdx.cur = SpecRead{Run: "run-1", Step: "plan", Calls: 3, Read: 1200, Total: 9000}
+	h.specIdx.cur = map[string]*SpecRead{"run-1": {Run: "run-1", Step: "plan", Calls: 3, Read: 1200, Total: 9000}}
 	h.specReadDone("plan", "run-other")
 	h.specReadDone("plan", "run-1")
 	if r, _ = h.SpecRequirements(""); len(r.Reads) != 1 || r.Reads[0].Read != 1200 || r.Reads[0].At.IsZero() {
@@ -161,6 +161,11 @@ func TestSpecTrace(t *testing.T) {
 	}
 	if p, _ := h.ExportTrace("", "md"); p != "specs/001-alerts/traceability.md" {
 		t.Fatal(p)
+	}
+	if p, _ := h.ExportTrace("", "reqif"); p != "specs/001-alerts/traceability.reqif" {
+		t.Fatal(p)
+	} else if b, _ := os.ReadFile(filepath.Join(ws, p)); !strings.Contains(string(b), `<SPEC-OBJECT IDENTIFIER="SO-DES-001"`) {
+		t.Fatal(string(b))
 	}
 	if r, _ = h.SpecRequirements(""); len(r.Docs) != 3 {
 		t.Fatalf("exports are not documents: %+v", r.Docs)
@@ -236,4 +241,30 @@ func TestPrepareTrackingAndCompat(t *testing.T) {
 		}
 	}
 	waitFor(t, ch, id, "run.end")
+}
+
+func TestExportPreset(t *testing.T) {
+	h, ws := newHub(t)
+	if _, err := h.ExportPreset(); err == nil {
+		t.Fatal("no Spec Kit templates to build from")
+	}
+	for name, body := range map[string]string{
+		"spec-template.md":  "# Spec\n\n### Functional Requirements\n\n- x\n\n### Key Entities\n",
+		"plan-template.md":  "# Plan\n\n## Technical Context\n\n## Complexity Tracking\n",
+		"tasks-template.md": "# Tasks\n\n## Format: `[ID] [P?] [Story] Description`\n\n- old\n\n## Phase 3\n\n- [ ] T010 [P] [US1] Contract test\n",
+	} {
+		p := filepath.Join(ws, ".specify", "templates", name)
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		_ = os.WriteFile(p, []byte(body), 0o644)
+	}
+	rel, err := h.ExportPreset()
+	if err != nil || rel != ".codegen/exports/flowwright-trace" {
+		t.Fatal(rel, err)
+	}
+	for name, want := range map[string]string{"templates/spec-template.md": "THE SYSTEM SHALL <response>", "templates/plan-template.md": "### DES-001:", "templates/tasks-template.md": "[US1] [FR-001]", "README.md": `{"presets": {"flowwright-trace"`} {
+		b, _ := os.ReadFile(filepath.Join(ws, rel, name))
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%s: missing %q", name, want)
+		}
+	}
 }

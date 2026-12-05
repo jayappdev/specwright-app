@@ -59,7 +59,7 @@ type SpecRead struct {
 
 // specIndexState: the run being counted, and the last runs' reading.
 type specIndexState struct {
-	cur   SpecRead
+	cur   map[string]*SpecRead // by run: parallel runs read at once
 	reads []SpecRead
 }
 
@@ -103,7 +103,7 @@ func (h *Hub) openSpecIndex(name string) (*trace.Index, string, trace.Feature, e
 
 // SpecIndex answers spec_index: every answer is a query on the feature's
 // index (trace/index.go), never a whole file.
-func (h *Hub) SpecIndex(_ context.Context, q builtin.SpecQuery) (string, error) {
+func (h *Hub) SpecIndex(ctx context.Context, q builtin.SpecQuery) (string, error) {
 	x, _, _, err := h.openSpecIndex(q.Feature)
 	if err != nil {
 		return "", err
@@ -125,21 +125,25 @@ func (h *Hub) SpecIndex(_ context.Context, q builtin.SpecQuery) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	h.countSpecRead(n, x.Total())
+	h.countSpecRead(ctx, n, x.Total())
 	return out, nil
 }
 
 // countSpecRead adds to what the running Spec workflow step has read.
-func (h *Hub) countSpecRead(n, total int) {
-	a := h.activeRun()
+func (h *Hub) countSpecRead(ctx context.Context, n, total int) {
+	a := h.runOf(ctx)
 	if a == nil || a.Session.Step == PlaygroundStep {
 		return
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	c := &h.specIdx.cur
-	if c.Run != a.Session.ID {
-		*c = SpecRead{Run: a.Session.ID, Step: a.Session.Step}
+	if h.specIdx.cur == nil {
+		h.specIdx.cur = map[string]*SpecRead{}
+	}
+	c := h.specIdx.cur[a.Session.ID]
+	if c == nil {
+		c = &SpecRead{Run: a.Session.ID, Step: a.Session.Step}
+		h.specIdx.cur[a.Session.ID] = c
 	}
 	c.Calls++
 	c.Read += n
@@ -150,13 +154,14 @@ func (h *Hub) countSpecRead(n, total int) {
 // the Requirements view and written into the run's history.
 func (h *Hub) specReadDone(stepID, runID string) {
 	h.mu.Lock()
-	c := h.specIdx.cur
-	if c.Run != runID || c.Calls == 0 {
+	cp := h.specIdx.cur[runID]
+	delete(h.specIdx.cur, runID)
+	if cp == nil || cp.Calls == 0 {
 		h.mu.Unlock()
 		return
 	}
+	c := *cp
 	c.At = time.Now()
-	h.specIdx.cur = SpecRead{}
 	h.specIdx.reads = append([]SpecRead{c}, h.specIdx.reads...)
 	if len(h.specIdx.reads) > 10 {
 		h.specIdx.reads = h.specIdx.reads[:10]
@@ -246,6 +251,22 @@ func (h *Hub) FixRequirementCase(feature string, ids []string) (SpecReport, erro
 	return h.SpecRequirements(f.Name)
 }
 
+// ExportPreset writes FlowWright's spec, plan and tasks templates as a Spec
+// Kit preset (.codegen/exports/flowwright-trace/), for teams that use Spec
+// Kit without FlowWright, and gives its folder (relative to the workspace).
+func (h *Hub) ExportPreset() (string, error) {
+	root := h.Root()
+	if root == "" {
+		return "", errors.New("no workspace is open")
+	}
+	dir, err := speckit.WritePreset(h.specDir(), filepath.Join(root, ".codegen", "exports"))
+	if err != nil {
+		return "", err
+	}
+	rel, _ := filepath.Rel(root, dir)
+	return filepath.ToSlash(rel), nil
+}
+
 // PrepareTracking makes a feature planned before traceability traceable:
 // one AI run (in Ask AI) numbers the design elements already in its plan
 // (### DES-### with Satisfies) and tags its tasks with the requirements and
@@ -277,7 +298,7 @@ func (h *Hub) PrepareTracking(feature string) (string, error) {
 }
 
 // ExportTrace writes a feature's traceability matrix next to its spec, as
-// Markdown ("md") or CSV ("csv"), and gives the file's path (relative to
+// Markdown ("md"), CSV ("csv") or ReqIF ("reqif"), and gives the file's path (relative to
 // the workspace).
 func (h *Hub) ExportTrace(feature, format string) (string, error) {
 	r, err := h.SpecRequirements(feature)
@@ -285,8 +306,11 @@ func (h *Hub) ExportTrace(feature, format string) (string, error) {
 		return "", err
 	}
 	text, ext := r.Matrix.Markdown(r.Feature.Name), "md"
-	if format == "csv" {
+	switch format {
+	case "csv":
 		text, ext = r.Matrix.CSV(), "csv"
+	case "reqif": // requirements tools (DOORS, Polarion, Jama…) import it
+		text, ext = trace.ReqIF(r.Feature.Name, r.Items, r.Matrix, time.Now()), "reqif"
 	}
 	rel := r.Feature.Dir + "/traceability." + ext
 	if p := h.specRel(); p != "" {

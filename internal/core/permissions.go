@@ -93,7 +93,7 @@ func (h *Hub) askPermissionUI(ctx context.Context, req extension.PermissionReque
 	input := redactAny(h, req.Input)
 	ev := bus.Event{Type: "permission.request", Summary: "Allow " + req.Tool + "? " + clipLine(h.Store.Redactor().String(permTarget(req.Input)), 100),
 		Data: map[string]any{"id": id, "tool": req.Tool, "input": input, "target": h.Store.Redactor().String(permTarget(req.Input))}}
-	if a := h.activeRun(); a != nil {
+	if a := h.runOf(ctx); a != nil {
 		ev.RunID, ev.Step = a.Session.ID, a.Session.Step
 	} else if fr := h.onlyFlowRun(); fr != "" {
 		ev.RunID = fr

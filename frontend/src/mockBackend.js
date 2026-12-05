@@ -6079,7 +6079,7 @@ export function createMockBackend(methods) {
     // Spec workflow › Requirements (core specindex.go): a sample feature,
     // its requirements with the EARS check worked out ahead of time
     async SpecRequirements(feature) {
-      if (db.specReq?.v !== 2) db.specReq = mockSpecReport(); // saved by an older preview
+      if (db.specReq?.v !== 3) db.specReq = mockSpecReport(); // saved by an older preview
       const r = db.specReq;
       if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
       return clone(r);
@@ -6169,6 +6169,40 @@ export function createMockBackend(methods) {
       persist();
       return api.StepQueue(step);
     },
+    async SetQueueParallel(step, n) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      if (step !== "implement") throw new Error("only Implement's [P] tasks run side by side");
+      q.parallel = Math.max(1, Math.min(4, n || 1));
+      persist();
+      return api.StepQueue(step);
+    },
+    async SetItemBudget(step, usd, tokens) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      Object.assign(q, { itemUsd: usd || 0, itemTokens: tokens || 0 });
+      persist();
+      return api.StepQueue(step);
+    },
+    async ExportPreset() {
+      const d = ".codegen/exports/flowwright-trace";
+      db.files[d + "/README.md"] =
+        "# flowwright-trace: a Spec Kit preset\n\nCopy this folder into `.specify/presets/flowwright-trace/` and add it to `.specify/presets/.registry`.\n";
+      persist();
+      return d;
+    },
+    async SpecAttention() {
+      const out = [];
+      for (const step of ["clarify", "plan", "tasks", "implement", "verify"]) {
+        const q =
+          (db.stepQueues ||= {})[step] ||
+          (step === "implement" ? ((db.stepQueues[step] = mockQueue(step)), db.stepQueues[step]) : null);
+        if (!q || db.wf?.steps?.find((x) => x.id === step)?.status === "done") continue;
+        const review = q.items.filter((x) => x.state === "review").length;
+        const failed = q.items.filter((x) => x.state === "failed").length;
+        if (review + failed)
+          out.push({ step, title: db.wf?.steps?.find((x) => x.id === step)?.title || step, review, failed });
+      }
+      return out;
+    },
     async ApproveQueue(step) {
       const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
       mockQueueCounts(q);
@@ -6191,7 +6225,7 @@ export function createMockBackend(methods) {
     },
     async ExportTrace(feature, format) {
       const r = (db.specReq ||= mockSpecReport());
-      const p = r.feature.dir + "/traceability." + (format === "csv" ? "csv" : "md");
+      const p = r.feature.dir + "/traceability." + ({ csv: "csv", reqif: "reqif" }[format] || "md");
       db.files[p] =
         format === "csv"
           ? "requirement,status,design,tasks,tests\n" +
@@ -9811,12 +9845,14 @@ function mockQueue(step) {
             by: "ticked in tasks.md",
           }),
           t("T010", "Contract test for POST /valuations", ["FR-001"], "done", {
+            p: true,
             test: true,
             by: "you",
             verified: true,
             evidence: "mvn test: 9 passed",
           }),
           t("T011", "Unknown-symbol test", ["FR-002"], "review", {
+            p: true,
             test: true,
             verified: true,
             evidence: "mvn test: 10 passed",
@@ -9875,7 +9911,7 @@ function mockSpecReport() {
   return {
     features: [f],
     feature: f,
-    v: 2,
+    v: 3,
     system: "VALUATION SERVICE",
     template: true,
     needsPrep: true,
@@ -9932,6 +9968,22 @@ function mockSpecReport() {
         kind: "criterion",
         text: "95 % of valuations return within 500 ms.",
         hash: "sc1",
+        added: at,
+      },
+      {
+        id: "CLR-001",
+        kind: "clarification",
+        text: "Q: Which price wins when the source returns two? → A: The latest by timestamp (FR-001).",
+        links: ["FR-001"],
+        hash: "c1",
+        added: at,
+      },
+      {
+        id: "CLR-002",
+        kind: "clarification",
+        text: "Q: How long may a valuation take? → A: 500 ms at the 95th percentile (FR-004).",
+        links: ["FR-004"],
+        hash: "c2",
         added: at,
       },
     ],
@@ -10021,6 +10073,7 @@ function mockSpecReport() {
         tests,
         status,
         verified: status === "built" ? tests.length : 0,
+        clarified: { "FR-001": ["CLR-001"], "FR-004": ["CLR-002"] }[id] || [],
         code: tasks.length
           ? ["src/main/java/com/example/testdomain/business/PortfolioValuationOrchestrator.java"]
           : [],

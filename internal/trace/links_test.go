@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"encoding/xml"
 	"strings"
 	"testing"
 	"time"
@@ -111,7 +112,7 @@ func TestLinksAndCoverage(t *testing.T) {
 	if !strings.Contains(md, "| **FR-001** WHEN a price moves, THE SYSTEM SHALL alert. | building | DES-001 | T010, T012 (1/2 done) | T010 (0/1 verified) | — |") || !strings.Contains(md, "## Gaps") {
 		t.Fatal(md)
 	}
-	if csv := m.CSV(); !strings.HasPrefix(csv, "requirement,text,") || !strings.Contains(csv, "FR-001,\"WHEN a price moves, THE SYSTEM SHALL alert.\",,building,DES-001,T010 T012,1,T010,0,") {
+	if csv := m.CSV(); !strings.HasPrefix(csv, "requirement,text,") || !strings.Contains(csv, "FR-001,\"WHEN a price moves, THE SYSTEM SHALL alert.\",,building,,DES-001,T010 T012,1,T010,0,") {
 		t.Fatal(csv)
 	}
 	// code links and verified tests: FR-001 is verified once its tasks are done and its test reported verified
@@ -143,4 +144,58 @@ func countCode(gs []Gap, code string) int {
 		}
 	}
 	return n
+}
+
+func TestClarifications(t *testing.T) {
+	spec := "# Alerts\n\n## Clarifications\n\n### Session 2026-12-04\n\n- Q: Which currency? → A: EUR only (FR-002).\n- Q: How long are alerts kept? -> A: 30 days, for FR-001 and FR-002\n\n## Requirements\n\n- Q: not a clarification → A: outside the section\n"
+	cs := Clarifications(Doc{Name: "spec.md", Text: spec, Sections: Split("spec.md", spec)})
+	if len(cs) != 2 || cs[0].ID != "CLR-001" || cs[0].Text != "Q: Which currency? → A: EUR only (FR-002)." || strings.Join(cs[1].Links, ",") != "FR-001,FR-002" || cs[1].Kind != "clarification" {
+		t.Fatalf("%+v", cs)
+	}
+	reqs := []Item{{ID: "FR-001", Kind: "requirement"}, {ID: "FR-002", Kind: "requirement"}}
+	m := Trace(append(reqs, cs...), false, false)
+	if strings.Join(m.Rows[1].Clarified, ",") != "CLR-001,CLR-002" || len(m.Gaps) != 0 {
+		t.Fatalf("%+v", m)
+	}
+	if !strings.Contains(m.Markdown("x"), "(clarified: CLR-002)") {
+		t.Fatal(m.Markdown("x"))
+	}
+}
+
+func TestReqIF(t *testing.T) {
+	items := []Item{
+		{ID: "FR-001", Kind: "requirement", Text: `WHEN a price moves > 5 %, THE SYSTEM SHALL alert the "owner".`, Pattern: Event},
+		{ID: "FR-002", Kind: "requirement", Text: "gone", Removed: time.Now()},
+		{ID: "CLR-001", Kind: "clarification", Text: "Q: Which owner? → A: The account holder (FR-001).", Links: []string{"FR-001"}},
+		{ID: "DES-001", Kind: "design", Title: "Watcher", Text: "Kind: component", Links: []string{"FR-001"}},
+		{ID: "T010", Kind: "task", Text: "Watcher test", Test: true, Done: true, Links: []string{"FR-001"}},
+		{ID: "T011", Kind: "task", Text: "Implement the watcher", Links: []string{"DES-001", "FR-002"}},
+	}
+	out := ReqIF("002-alerts", items, Trace(items, true, true), time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC))
+	var doc struct {
+		Objects []struct {
+			ID string `xml:"IDENTIFIER,attr"`
+		} `xml:"CORE-CONTENT>REQ-IF-CONTENT>SPEC-OBJECTS>SPEC-OBJECT"`
+		Relations []struct {
+			Type   string `xml:"TYPE>SPEC-RELATION-TYPE-REF"`
+			Source string `xml:"SOURCE>SPEC-OBJECT-REF"`
+			Target string `xml:"TARGET>SPEC-OBJECT-REF"`
+		} `xml:"CORE-CONTENT>REQ-IF-CONTENT>SPEC-RELATIONS>SPEC-RELATION"`
+	}
+	if err := xml.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatal(err, out)
+	}
+	if len(doc.Objects) != 5 {
+		t.Fatalf("every item but the removed one: %+v", doc.Objects)
+	}
+	var rels []string
+	for _, r := range doc.Relations {
+		rels = append(rels, r.Source+" "+strings.TrimPrefix(r.Type, "SRT-")+" "+r.Target)
+	}
+	if got := strings.Join(rels, "; "); got != "SO-CLR-001 clarifies SO-FR-001; SO-DES-001 satisfies SO-FR-001; SO-T010 verifies SO-FR-001; SO-T011 implements SO-DES-001" {
+		t.Fatal(got)
+	}
+	if !strings.Contains(out, `THE-VALUE="WHEN a price moves &gt; 5 %, THE SYSTEM SHALL alert the &#34;owner&#34;."`) || !strings.Contains(out, `THE-VALUE="Watcher: Kind: component"`) {
+		t.Fatal(out)
+	}
 }

@@ -52,6 +52,41 @@ func Designs(d Doc) []Item {
 	return out
 }
 
+// clarRE: Spec Kit's clarification lines, "- Q: <question> → A: <answer>".
+var clarRE = regexp.MustCompile(`^\s*[-*]\s+Q:\s*(.+?)\s*(?:→|->)\s*A:\s*(.+?)\s*$`)
+
+// Clarifications reads the spec's clarifications (Spec Kit's Clarify writes
+// them under "## Clarifications", one "- Q: … → A: …" line each, and only
+// appends): numbered CLR-001… in order, each linked to the requirements
+// its question or answer names.
+func Clarifications(spec Doc) []Item {
+	var out []Item
+	in := false
+	lines := strings.Split(strings.ReplaceAll(spec.Text, "\r\n", "\n"), "\n")
+	for i, ln := range lines {
+		if m := headingRE.FindStringSubmatch(ln); m != nil {
+			if len(m[1]) <= 2 {
+				in = strings.EqualFold(strings.TrimSpace(m[2]), "Clarifications")
+			}
+			continue
+		}
+		m := clarRE.FindStringSubmatch(ln)
+		if !in || m == nil {
+			continue
+		}
+		text := "Q: " + m[1] + " → A: " + m[2]
+		it := Item{ID: fmt.Sprintf("CLR-%03d", len(out)+1), Kind: "clarification", Text: text, Hash: hashOf(text), Line: i + 1,
+			Links: unique(reqRef.FindAllString(text, -1))}
+		for _, s := range spec.Sections {
+			if s.Line <= i+1 {
+				it.Section = s.Title()
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 // Tasks reads tasks.md: each "- [ ] T012 [P] [US1] [FR-002] [DES-003] …"
 // line, its tags and the requirements and design elements it names.
 func Tasks(d Doc) []Item {
@@ -77,7 +112,7 @@ func Tasks(d Doc) []Item {
 		all := strings.Join(tags, " ") + " " + rest
 		links := unique(append(reqRef.FindAllString(all, -1), desRef.FindAllString(all, -1)...))
 		it := Item{ID: m[2], Kind: "task", Text: strings.TrimSpace(rest), Hash: hashOf(rest + strings.Join(tags, ",")), Line: i + 1, Doc: d.Name,
-			Links: links, Done: m[1] != " ", Test: testRE.MatchString(rest)}
+			Links: links, Done: m[1] != " ", Test: testRE.MatchString(rest), Parallel: slicesContains(tags, "P")}
 		for _, s := range d.Sections {
 			if s.Line <= i+1 {
 				it.Section = s.Title()
@@ -106,6 +141,7 @@ type Row struct {
 	Text      string   `json:"text"`
 	Pattern   string   `json:"pattern,omitempty"`
 	Design    []string `json:"design"`    // design elements that satisfy it
+	Clarified []string `json:"clarified"` // clarifications that name it (CLR-…)
 	Tasks     []string `json:"tasks"`     // tasks that build or test it
 	TasksDone int      `json:"tasksDone"` // of those, ticked
 	Tests     []string `json:"tests"`     // its test tasks
@@ -157,11 +193,16 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 	}
 	design, tasks, tests := map[string][]string{}, map[string][]string{}, map[string][]string{}
 	done, verified := map[string]int{}, map[string]int{}
+	clar := map[string][]string{}
 	code := map[string][]string{}
 	ids := sortedIDs(byID)
 	for _, id := range ids {
 		it := byID[id]
 		switch it.Kind {
+		case "clarification":
+			for _, l := range it.Links {
+				clar[l] = append(clar[l], it.ID)
+			}
 		case "design":
 			m.Designs++
 			reqs := 0
@@ -244,7 +285,7 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 		}
 		m.Requirements++
 		r := Row{ID: id, Text: it.Text, Pattern: it.Pattern, Design: nz(design[id]), Tasks: nz(tasks[id]), TasksDone: done[id], Tests: nz(tests[id]),
-			Code: nz(code[id]), Verified: verified[id]}
+			Code: nz(code[id]), Verified: verified[id], Clarified: nz(clar[id])}
 		switch {
 		case it.PhaseOf("verify").State == Done,
 			len(r.Tasks) > 0 && r.TasksDone == len(r.Tasks) && len(r.Tests) > 0 && r.Verified == len(r.Tests):
@@ -302,6 +343,15 @@ func unique(s []string) []string {
 	return out
 }
 
+func slicesContains(list []string, s string) bool {
+	for _, x := range list {
+		if strings.TrimSpace(x) == s {
+			return true
+		}
+	}
+	return false
+}
+
 func firstLine(s string) string {
 	for _, ln := range strings.Split(s, "\n") {
 		if t := strings.TrimSpace(ln); t != "" {
@@ -324,7 +374,11 @@ func (m Matrix) Markdown(feature string) string {
 		if len(r.Tests) > 0 {
 			tests += fmt.Sprintf(" (%d/%d verified)", r.Verified, len(r.Tests))
 		}
-		fmt.Fprintf(&b, "| **%s** %s | %s | %s | %s | %s | %s |\n", r.ID, mdCell(r.Text), r.Status, list(r.Design), tasksCell(r), tests, list(r.Code))
+		req := "**" + r.ID + "** " + mdCell(r.Text)
+		if len(r.Clarified) > 0 {
+			req += " (clarified: " + strings.Join(r.Clarified, ", ") + ")"
+		}
+		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", req, r.Status, list(r.Design), tasksCell(r), tests, list(r.Code))
 	}
 	if len(m.Gaps) > 0 {
 		b.WriteString("\n## Gaps\n\n")
@@ -338,9 +392,9 @@ func (m Matrix) Markdown(feature string) string {
 // CSV is the matrix as CSV, one row per requirement.
 func (m Matrix) CSV() string {
 	var b strings.Builder
-	b.WriteString("requirement,text,pattern,status,design,tasks,tasks_done,tests,tests_verified,code\n")
+	b.WriteString("requirement,text,pattern,status,clarified,design,tasks,tasks_done,tests,tests_verified,code\n")
 	for _, r := range m.Rows {
-		fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s,%d,%s,%d,%s\n", r.ID, csvCell(r.Text), r.Pattern, r.Status, strings.Join(r.Design, " "), strings.Join(r.Tasks, " "), r.TasksDone, strings.Join(r.Tests, " "), r.Verified, csvCell(strings.Join(r.Code, " ")))
+		fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s,%s,%d,%s,%d,%s\n", r.ID, csvCell(r.Text), r.Pattern, r.Status, strings.Join(r.Clarified, " "), strings.Join(r.Design, " "), strings.Join(r.Tasks, " "), r.TasksDone, strings.Join(r.Tests, " "), r.Verified, csvCell(strings.Join(r.Code, " ")))
 	}
 	return b.String()
 }

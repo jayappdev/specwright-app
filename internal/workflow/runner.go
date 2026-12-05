@@ -31,7 +31,10 @@ type Runner struct {
 	// The bool says whether to offer project/admin tools (extension_managed);
 	// FlowWright's built-in tools are always attached.
 	MCPConfig func(extensions bool) (string, func(), error)
-	Env       func() []string
+	// MCPConfigToken is MCPConfig with a bridge token of the run's own
+	// (StartOptions.Scope), so its tool calls say which run they come from
+	MCPConfigToken func(extensions bool, token string) (string, func(), error)
+	Env            func() []string
 	// OnStatus is called whenever a step's status changes.
 	OnStatus func(stepID, status, runID string)
 	// LoopConfig tunes loop detection.
@@ -51,7 +54,8 @@ type Runner struct {
 	AskUser       func(ctx context.Context, question string, choices []string, freeform bool) (string, bool, error)
 
 	mu     sync.Mutex
-	active *Run
+	active *Run            // the run started last
+	live   map[string]*Run // every run not yet ended, by id
 }
 
 // Run is a live step run.
@@ -66,6 +70,10 @@ type Run struct {
 	files   map[string]string
 	runner  *Runner
 	done    chan struct{}
+	// parallel: started with others of its kind (StartOptions.Parallel);
+	// Key: the caller's name for it (StartOptions.Key)
+	parallel bool
+	Key      string
 }
 
 // Usage returns a copy of the run's usage so far.
@@ -82,7 +90,25 @@ func (r *Run) Done() <-chan struct{} { return r.done }
 func (r *Run) Cancel() { r.cancel() }
 
 // Active returns the live run, if any.
-func (rn *Runner) Active() *Run { rn.mu.Lock(); defer rn.mu.Unlock(); return rn.active }
+// With parallel runs going, it is the latest one started that has not
+// ended.
+func (rn *Runner) Active() *Run {
+	rn.mu.Lock()
+	defer rn.mu.Unlock()
+	if rn.active == nil || !rn.active.Session.State().Terminal() {
+		return rn.active
+	}
+	var best *Run
+	for _, r := range rn.live {
+		if !r.Session.State().Terminal() && (best == nil || r.started.After(best.started)) {
+			best = r
+		}
+	}
+	if best != nil {
+		return best
+	}
+	return rn.active
+}
 
 // StartOptions configure one step run.
 type StartOptions struct {
@@ -107,6 +133,13 @@ type StartOptions struct {
 	// Interactive: a person answers permission questions in the app while
 	// it runs (the Playground); see agent.Request.Interactive.
 	Interactive bool
+	// Parallel: the run may go alongside other parallel runs (a Spec
+	// workflow step's open [P] items); a run that is not waits for all.
+	// Scope is the bridge token its tools use (Bridge.NewScope), Key the
+	// caller's name for it (Lookup, ByKey).
+	Parallel bool
+	Scope    string
+	Key      string
 }
 
 // NewRunID returns a unique, sortable run id: the local date and time the
@@ -133,14 +166,21 @@ func (rn *Runner) Start(ctx context.Context, wfID, stepID string, o StartOptions
 		return nil, err
 	}
 	rn.mu.Lock()
-	if rn.active != nil && !rn.active.Session.State().Terminal() {
-		rn.mu.Unlock()
-		return nil, errors.New("another step is still running or waiting for approval")
+	for _, r := range rn.live {
+		if !r.Session.State().Terminal() && !(o.Parallel && r.parallel && r.Session.Step == stepID) {
+			rn.mu.Unlock()
+			return nil, errors.New("another step is still running or waiting for approval")
+		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	id := NewRunID()
-	run := &Run{Session: session.New(id, wfID, stepID, o.Agent), cancel: cancel, started: time.Now(), files: map[string]string{}, runner: rn, done: make(chan struct{})}
+	run := &Run{Session: session.New(id, wfID, stepID, o.Agent), cancel: cancel, started: time.Now(), files: map[string]string{}, runner: rn, done: make(chan struct{}),
+		parallel: o.Parallel, Key: o.Key}
 	rn.active = run
+	if rn.live == nil {
+		rn.live = map[string]*Run{}
+	}
+	rn.live[id] = run
 	rn.mu.Unlock()
 
 	sess := run.Session
@@ -164,8 +204,35 @@ func (rn *Runner) Start(ctx context.Context, wfID, stepID string, o StartOptions
 			rn.OnStatus(stepID, string(t.To), id)
 		}
 	})
-	go rn.execute(ctx, run, drv, wfID, stepID, o, meta)
+	go func() {
+		rn.execute(ctx, run, drv, wfID, stepID, o, meta)
+		rn.mu.Lock()
+		delete(rn.live, id)
+		rn.mu.Unlock()
+	}()
 	return run, nil
+}
+
+// Lookup is a live run by id (nil when it has ended).
+func (rn *Runner) Lookup(id string) *Run {
+	rn.mu.Lock()
+	defer rn.mu.Unlock()
+	return rn.live[id]
+}
+
+// ByKey is the live run a caller named key (StartOptions.Key).
+func (rn *Runner) ByKey(key string) *Run {
+	if key == "" {
+		return nil
+	}
+	rn.mu.Lock()
+	defer rn.mu.Unlock()
+	for _, r := range rn.live {
+		if r.Key == key {
+			return r
+		}
+	}
+	return nil
 }
 
 // Emit sends an event of run (a tool's result during the run, say) with the
@@ -320,7 +387,14 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 			req.AutoAllow = rn.AutoAllow(append([]string{dir}, o.AddDirs...))
 		}
 	}
-	if rn.MCPConfig != nil {
+	switch {
+	case o.Scope != "" && rn.MCPConfigToken != nil: // tool calls that say which run they come from
+		if p, done, err := rn.MCPConfigToken(!o.NoTools, o.Scope); err == nil {
+			req.MCPConfig = p
+			defer done()
+		}
+		req.Env = append(req.Env, "CODEGEN_BRIDGE_TOKEN="+o.Scope) // the agent's shell: "$CODEGEN_TOOL" tool …
+	case rn.MCPConfig != nil:
 		if p, done, err := rn.MCPConfig(!o.NoTools); err == nil {
 			req.MCPConfig = p
 			defer done()

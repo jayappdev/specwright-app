@@ -147,6 +147,47 @@ export function StepQueue({ step }) {
                 Accept verified tasks
               </label>
             )}
+            {tasks && v.runs !== "together" && (
+              <label
+                className="sq-runs"
+                title="How many runs of open [P] tasks may go side by side; tasks not marked [P] always run alone"
+              >
+                At once{" "}
+                <select
+                  value={v.parallel || 1}
+                  disabled={busy}
+                  aria-label="Runs of [P] tasks at once"
+                  onChange={(e) => act(() => backend.SetQueueParallel(step.id, +e.target.value))}
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label
+              className="sq-cap"
+              title="What a run of open items may spend per item (a run of three gets three times); empty: the step's budget only"
+            >
+              Cap per item $
+              <input
+                type="number"
+                min="0"
+                step="0.05"
+                defaultValue={v.itemUsd || ""}
+                key={"cap" + (v.itemUsd || 0)}
+                placeholder="none"
+                disabled={busy}
+                aria-label="Cost cap per item, in dollars"
+                onBlur={(e) => {
+                  const usd = +e.target.value || 0;
+                  if (usd !== (v.itemUsd || 0))
+                    act(() => backend.SetItemBudget(step.id, usd, v.itemTokens || 0));
+                }}
+              />
+            </label>
             <button
               className="btn secondary btn-sm"
               disabled={
@@ -178,6 +219,11 @@ export function StepQueue({ step }) {
               className={"sq-item sq-" + x.state + (v.current?.includes(x.id) ? " is-current" : "")}
             >
               <code className="req-id">{x.id}</code>
+              {x.p && (
+                <span className="badge" title="Marked [P]: may run alongside other [P] tasks">
+                  P
+                </span>
+              )}
               <span className={"badge " + cls} title={x.by ? "by " + x.by : undefined}>
                 {x.state === "running" && <span className="spinner" />} {l}
                 {x.verified && " ✓"}

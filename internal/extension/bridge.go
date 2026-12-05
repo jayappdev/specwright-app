@@ -79,6 +79,12 @@ func ScopeOf(ctx context.Context) string {
 	return s
 }
 
+// WithScope is ctx as a bridge call with scope's token would come (tests,
+// and calls the app makes on a run's behalf).
+func WithScope(ctx context.Context, scope string) context.Context {
+	return context.WithValue(ctx, scopeKey{}, scope)
+}
+
 // NewScope makes a token of its own for scope (a flow run's id), so the
 // calls an AI step makes can be told apart from other runs'. end revokes it.
 func (b *Bridge) NewScope(scope string) (token string, end func()) {

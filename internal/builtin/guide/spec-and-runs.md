@@ -64,9 +64,11 @@ It also lists the **gaps**:
 - a design element that satisfies none;
 - a link to a requirement that was removed or never existed.
 
-**Analyze** is given these gaps to report first. **Export Markdown** and
-**Export CSV** save the matrix as `traceability.md` or `.csv` next to the
-spec. `spec_index` with `item` shows an item's links both ways ("Points
+**Analyze** is given these gaps to report first. **Export Markdown**,
+**Export CSV** and **Export ReqIF** save it as `traceability.md`, `.csv` or
+`.reqif` next to the spec. ReqIF (the requirements interchange format) is
+for tools such as DOORS, Polarion or Jama: every item, with its links as
+satisfies, implements, verifies and clarifies relations. `spec_index` with `item` shows an item's links both ways ("Points
 to", "Linked from"), and `trace.json` keeps design elements and tasks with
 their links too.
 
@@ -102,6 +104,17 @@ only the open ones, each run given its items and what they link to, as:
   tasks;
 - **One per item:** the most careful, and the most costly.
 
+**At once** (Implement, when open items run per requirement or one per
+item) lets up to four runs of open **`[P]` tasks** go side by side. These
+are tasks marked `[P]` in `tasks.md`: they touch other files and need none
+of the others. A task not marked `[P]` always runs alone, once the others
+are done.
+
+Each run has its own token for FlowWright's tools, so its reports,
+questions, permission prompts and reading are its own. Runs in parallel
+finish sooner but cost the same; one run for everything open costs the
+least.
+
 A requirement or task whose text changes is opened again. Item states are
 kept in the feature's `trace.json`.
 
@@ -120,6 +133,29 @@ shows, for each requirement:
   (or Verify passed it).
 
 The exports include the code too.
+
+### Clarifications, costs and Home
+
+- **Clarifications:** Clarify's `- Q: … → A: …` lines are items too,
+  numbered `CLR-001…` in order. Each is linked to the requirements it
+  names. Clarify is asked to name them, e.g. `(FR-004)`. Requirements lists
+  them, and Traceability shows which clarifications changed a requirement.
+- **Cap per item:** on a tracked step's items card, this limits what a run
+  of open items may spend: the cap times the items in the run, never more
+  than the step's budget.
+- **Home:** under **needs you**, Home lists the tracked steps with items to
+  review or that failed.
+
+### A Spec Kit preset
+
+**Spec Kit preset** (Requirements › Traceability) writes FlowWright's
+three templates (EARS spec, design elements, tagged tasks) as a Spec Kit
+preset in `.codegen/exports/flowwright-trace/`. A team that uses Spec Kit
+without FlowWright can install it in its own project:
+1. copy the folder to `.specify/presets/`;
+2. list it in `.specify/presets/.registry`.
+
+Its README says how.
 
 ### Features from before traceability
 
