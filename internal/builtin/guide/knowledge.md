@@ -9,9 +9,18 @@ and skills it follows.
 A **knowledge base** is a named set of sources, indexed so the AI can
 search it:
 
-- **Folders and files** of the project: docs, specs, policies, data, code
-  (text files up to 2 MB; `.git`, `node_modules` and build folders are
-  skipped).
+- **Folders and files** of the project (**From the project…**), or
+  anywhere on this computer (**File on this computer…**, **Folder on this
+  computer…**, read again each time the knowledge base is indexed).
+  - **What is read:** any text file (docs, specs, policies, data, code,
+    whatever its extension), text saved as UTF-16 (common on Windows), and
+    the text of Word (`.docx`), Excel (`.xlsx`, each sheet a table) and
+    PowerPoint (`.pptx`) documents, each up to 2 MB.
+  - **What is left out:** pictures, archives and programs; PDFs and the
+    old `.doc` / `.xls` / `.ppt` formats (save them as Word or text);
+    hidden folders, `.git`, `node_modules` and build folders.
+  - **The card says which:** after indexing, it lists what was left out
+    and why. When nothing was indexed, the list opens by itself.
 - **Web pages**.
 - **A tool's output**: a connector that exports a Confluence space, a
   SharePoint folder or the result of a database query. The tool runs each

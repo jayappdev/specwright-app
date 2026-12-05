@@ -7151,3 +7151,29 @@ button.ctx-chip {
 .sq-cap input {
   width: 72px;
 }
+
+/* Knowledge › a knowledge base's files left out, and why */
+.kn-skipped {
+  margin: 6px 0;
+  font-size: 12px;
+}
+.kn-skipped summary {
+  cursor: pointer;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.kn-skipped summary svg {
+  width: 13px;
+  height: 13px;
+}
+.kn-skipped.is-empty summary {
+  color: var(--warn, #d97706);
+  font-weight: 600;
+}
+.kn-skipped ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}

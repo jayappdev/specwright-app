@@ -148,6 +148,17 @@ func (a *App) PickFolder() (core.WorkspaceState, error) {
 	return ok(a.hub.OpenWorkspace(dir))
 }
 
+// PickKnowledgeFile and PickKnowledgeFolder let the user choose a file or
+// folder anywhere on this computer as a knowledge base's source ("" when
+// they cancel).
+func (a *App) PickKnowledgeFile() (string, error) {
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a file for the knowledge base"})
+}
+
+func (a *App) PickKnowledgeFolder() (string, error) {
+	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a folder for the knowledge base"})
+}
+
 // PickDiagram lets the user choose a diagram file and copies it into the workspace.
 func (a *App) PickDiagram(kind string) (string, error) {
 	f, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a diagram",

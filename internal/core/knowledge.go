@@ -59,12 +59,6 @@ const (
 	kbMaxDocs  = 5000
 )
 
-// kbText: the files indexed from a folder (text, docs, data, code)
-var kbText = map[string]bool{".md": true, ".markdown": true, ".txt": true, ".rst": true, ".adoc": true, ".html": true, ".htm": true,
-	".json": true, ".jsonl": true, ".csv": true, ".tsv": true, ".yaml": true, ".yml": true, ".xml": true, ".sql": true,
-	".java": true, ".go": true, ".js": true, ".jsx": true, ".ts": true, ".tsx": true, ".py": true, ".kt": true, ".cs": true,
-	".rb": true, ".php": true, ".sh": true, ".properties": true, ".toml": true, ".ini": true, ".feature": true}
-
 var kbSkipDirs = map[string]bool{".git": true, "node_modules": true, ".codegen": true, "target": true, "build": true, "dist": true, ".idea": true, ".venv": true, "vendor": true}
 
 func (h *Hub) kbListPath(root string) string {
@@ -124,7 +118,7 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 		}
 		switch s.Kind {
 		case "folder", "file":
-			if _, err := kbRel(root, s.Value); err != nil {
+			if _, _, err := kbSourcePath(root, s.Value); err != nil {
 				return kb, fmt.Errorf("%s: %v", s.Value, err)
 			}
 		case "url":
@@ -209,6 +203,33 @@ func kbRel(root, p string) (string, error) {
 	return filepath.FromSlash(p), nil
 }
 
+// kbSourcePath is where a folder or file source is: a path in the project,
+// or one outside it (a full path the person picked); outside reports which.
+func kbSourcePath(root, value string) (string, bool, error) {
+	v := strings.TrimSpace(value)
+	if strings.HasPrefix(v, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			v = filepath.Join(home, v[2:])
+		}
+	}
+	if filepath.IsAbs(v) || filepath.IsAbs(filepath.FromSlash(v)) {
+		abs := filepath.Clean(filepath.FromSlash(v))
+		if _, err := os.Stat(abs); err != nil {
+			return "", false, errors.New("not found")
+		}
+		// inside the project after all: keep it as a project path
+		if r, err := filepath.Rel(root, abs); err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+			return abs, false, nil
+		}
+		return abs, true, nil
+	}
+	rel, err := kbRel(root, v)
+	if err != nil {
+		return "", false, err
+	}
+	return filepath.Join(root, rel), false, nil
+}
+
 func dirExists(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
@@ -271,51 +292,74 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 func (h *Hub) kbRead(root string, s KBSource, add func(name, title, content string), st *KBStats) {
 	switch s.Kind {
 	case "folder", "file":
-		rel, err := kbRel(root, s.Value)
+		abs, outside, err := kbSourcePath(root, s.Value)
 		if err != nil {
 			st.Skipped = append(st.Skipped, s.Value+": "+err.Error())
 			return
 		}
-		abs := filepath.Join(root, rel)
 		fi, err := os.Stat(abs)
 		if err != nil {
 			st.Skipped = append(st.Skipped, s.Value+": not found")
 			return
 		}
-		one := func(p string) {
-			info, err := os.Stat(p)
-			if err != nil || info.Size() > kbMaxFile {
+		// a document's name: its path in the project, or (from outside it)
+		// the source's own name and the path under it
+		name := func(p string) string {
+			if !outside {
 				r, _ := filepath.Rel(root, p)
-				st.Skipped = append(st.Skipped, filepath.ToSlash(r)+": larger than 2 MB")
+				return filepath.ToSlash(r)
+			}
+			base := filepath.Base(abs)
+			if r, err := filepath.Rel(abs, p); err == nil && r != "." {
+				return "outside/" + base + "/" + filepath.ToSlash(r)
+			}
+			return "outside/" + base
+		}
+		var skip kbSkip
+		before := st.Documents
+		one := func(p string) {
+			t, why := readKBFile(p)
+			if why != "" {
+				skip.add(why, name(p))
 				return
 			}
-			b, err := os.ReadFile(p)
-			if err != nil || !isText(b) {
-				return
+			title := name(p)
+			if outside {
+				title = p
 			}
-			r, _ := filepath.Rel(root, p)
-			r = filepath.ToSlash(r)
-			add(r, r, string(b))
+			add(name(p), title, t)
 		}
 		if !fi.IsDir() {
 			one(abs)
-			return
-		}
-		_ = filepath.WalkDir(abs, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return nil
-			}
-			if d.IsDir() {
-				if p != abs && (kbSkipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
-					return filepath.SkipDir
+		} else {
+			_ = filepath.WalkDir(abs, func(p string, d fs.DirEntry, err error) error {
+				if err != nil {
+					skip.add("could not be read: "+shortErr(err), name(p))
+					if d != nil && d.IsDir() {
+						return filepath.SkipDir
+					}
+					return nil
 				}
-				return nil
-			}
-			if kbText[strings.ToLower(filepath.Ext(d.Name()))] {
+				if d.IsDir() {
+					if p != abs && (kbSkipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
+						skip.add("in a folder that is left out (hidden, .git, node_modules, build, target, dist, vendor)", name(p)+"/")
+						return filepath.SkipDir
+					}
+					return nil
+				}
+				if d.Type()&fs.ModeSymlink != 0 {
+					if info, err := os.Stat(p); err != nil || info.IsDir() {
+						return nil // a link to a folder, or a broken one
+					}
+				}
 				one(p)
-			}
-			return nil
-		})
+				return nil
+			})
+		}
+		st.Skipped = append(st.Skipped, skip.lines()...)
+		if st.Documents == before && len(skip.count) == 0 {
+			st.Skipped = append(st.Skipped, s.Value+": no files in it")
+		}
 	case "url":
 		out, err := h.tools.Call(context.Background(), "fetch_webpage", map[string]any{"url": s.Value, "max_chars": 400000})
 		if err != nil {
