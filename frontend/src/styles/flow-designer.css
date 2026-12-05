@@ -1793,3 +1793,17 @@
     padding: 20px 16px 32px;
   }
 }
+
+/* Start › Automate this as a flow › Review: what the flow is built on */
+.fi-qw-uses {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.fi-qw-uses .fi-srcs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

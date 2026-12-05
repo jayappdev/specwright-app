@@ -1320,12 +1320,32 @@ function Applied({ s }) {
   );
 }
 
-// IntentChips: how the person wants it to run (the start page's answers)
+const SOURCE_KIND = {
+  connector: "Connector",
+  tool: "Tool",
+  kb: "Knowledge",
+  file: "File",
+  folder: "Folder",
+  url: "Page",
+  data: "Data",
+  skill: "Skill",
+};
+
+// IntentChips: how the person wants it to run (the start page's answers),
+// and what the conversation it came from used (its sources)
 function IntentChips({ i }) {
   const chips = [
     i.often === "many" && ["Runs many times", "Values that change between runs become inputs"],
     i.noAI && ["Works without AI", "Drafts may not use AI steps"],
     i.chat && ["Chat afterwards", "Applying also makes a Chatflow to ask about the results"],
+    i.conversation && [
+      "From your conversation",
+      "The AI designer read the Start page conversation this came from",
+    ],
+    ...(i.sources || []).map((x) => [
+      SOURCE_KIND[x.kind] + ": " + (x.label || x.value.split("/").pop()),
+      x.detail ? "The flow is built on it: " + x.detail : x.value,
+    ]),
   ].filter(Boolean);
   return (
     <span className="fwz-intent">
