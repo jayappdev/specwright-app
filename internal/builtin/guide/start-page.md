@@ -21,3 +21,23 @@ asks about what is unclear, writes a plan, builds draft flows tried with
 sample data, and applies the one you choose. Your answers are kept: no
 AI steps when it must work without AI, and a "Chat about <flow>" Chatflow
 when you want to chat afterwards.
+
+**It is built on what the conversation used.** The flow wizard's AI is
+given the conversation's sources, and the conversation itself, shortened:
+- **A connector:** a tool step with its fixed configuration, and the
+  values it decides per run (the SQL, the link) taken from the
+  conversation or made inputs.
+- **A project tool:** a tool step with the arguments the conversation
+  used. What changes between runs becomes an input.
+- **Credentials:** each one is checked:
+  - one saved for the project (or in the environment or keychain) is
+    found when the flow runs;
+  - one set only for that session is asked for when the flow runs, unless
+    you save it for the project;
+  - a credential's value never goes into the flow.
+- **A knowledge base, files, a folder or a web page:** a Context step
+  source, so the AI steps get their content.
+- **A skill:** added to the flow's skills.
+
+The review step lists these sources, and the flow wizard shows them at
+the top.

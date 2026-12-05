@@ -705,6 +705,29 @@ function Sources() {
 
 // --- route 2: automate it -------------------------------------------------------------------
 
+// the sources a flow can be built on (the guide is about the app, not data)
+const usedSources = (x) => (x.sources || []).filter((s) => s.kind !== "guide");
+
+// automateContext: what the AI flow designer is given from this
+// conversation (core flowintent.go): its sources (connectors, tools with
+// their arguments, knowledge bases, files, pages, skills) and the
+// conversation itself, shortened
+function automateContext(x) {
+  const sources = usedSources(x).map((s) => ({
+    kind: s.kind,
+    value: s.value,
+    ...(s.label ? { label: s.label } : {}),
+    ...(s.args && Object.keys(s.args).length ? { args: s.args } : {}),
+  }));
+  const parts = x.turns.map((t) => {
+    const ans = answerOf(S.events[t.id] || []).trim();
+    return "Q: " + t.q.trim() + (ans ? "\nA: " + (ans.length > 700 ? ans.slice(0, 700) + "…" : ans) : "");
+  });
+  let conversation = parts.join("\n\n");
+  if (conversation.length > 5000) conversation = "…" + conversation.slice(-5000);
+  return { sources, ...(conversation ? { conversation } : {}) };
+}
+
 // the quick wizard's questions: [key, step label, question, hint, options [value, title, detail, icon]]
 const QUESTIONS = {
   often: [
@@ -839,7 +862,30 @@ function QuickWizard() {
                 {a.chat ? <Icon.chat /> : <Icon.check />}{" "}
                 {a.chat ? "Also a Chatflow to ask about the results" : "Results only"}
               </li>
+              {x.turns.length > 0 && (
+                <li>
+                  <Icon.history /> The AI designer reads this conversation ({x.turns.length} question
+                  {x.turns.length === 1 ? "" : "s"})
+                </li>
+              )}
             </ul>
+            {usedSources(x).length > 0 && (
+              <div className="fi-qw-uses">
+                <span className="muted">
+                  Built on what this conversation used, with its credentials as they are set:
+                </span>
+                <div className="fi-srcs">
+                  {usedSources(x).map((s) => {
+                    const I = SRC_ICON[s.kind] || Icon.file;
+                    return (
+                      <span key={s.kind + s.value} className="fi-src" title={s.kind + ": " + s.value}>
+                        <I /> <span>{srcLabel(s)}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -858,7 +904,12 @@ function QuickWizard() {
           <button
             className="btn primary"
             disabled={!req.trim()}
-            onClick={() => startWizardWith(req.trim(), intentOf({ ...a, often: "many" }))}
+            onClick={() =>
+              startWizardWith(req.trim(), {
+                ...intentOf({ ...a, often: "many" }),
+                ...automateContext(x),
+              })
+            }
           >
             <Icon.flow /> Design the flow
           </button>

@@ -128,3 +128,80 @@ func TestAnswerStyle(t *testing.T) {
 		}
 	}
 }
+
+func TestWizardKnowsTheConversationsSources(t *testing.T) {
+	stubKeychain(t)
+	h, _ := flowHub(t)
+	for _, e := range []extension.Extension{
+		{Name: "pg-query", Desc: "Runs SQL on Postgres", Lang: "Bash", Scope: "project",
+			Params:  []extension.Param{{Name: "host", Type: "string", Required: true}, {Name: "sql", Type: "string", Required: true}},
+			Secrets: []extension.Secret{{Name: "PG_PASSWORD"}}, Command: `echo {{host}} {{sql}}`},
+		{Name: "jira-search", Desc: "Searches Jira", Lang: "Bash", Scope: "project",
+			Params:  []extension.Param{{Name: "jql", Type: "string", Required: true}},
+			Secrets: []extension.Secret{{Name: "JIRA_TOKEN"}}, Command: `echo {{jql}}`},
+	} {
+		if _, err := h.SaveExtension(e); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.ApproveExtension(e.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.SetProjectSecret("PG_PASSWORD", "s3cret", ""); err != nil {
+		t.Fatal(err)
+	}
+	h.SetSecret("JIRA_TOKEN", "only-now") // this session only
+	c, err := h.SaveConnector(Connector{Name: "Sales DB", Desc: "Orders and customers", Tool: "pg-query", Fixed: map[string]string{"host": "db.local"}, Dynamic: []string{"sql"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := WizIntent{Often: "many", Sources: []WizSource{
+		{Kind: "connector", Value: c.ID},
+		{Kind: "tool", Value: "jira-search", Args: map[string]string{"jql": "project = SHOP"}},
+		{Kind: "kb", Value: "gone"},
+		{Kind: "folder", Value: "docs"},
+		{Kind: "url", Value: "https://example.com/pricing"},
+	}, Conversation: "Q: Revenue by region last month?\nA: North 1,200; South 900."}
+	h.describeSources(&in)
+	b := in.brief()
+	for _, want := range []string{
+		"WHAT THE CONVERSATION USED",
+		`Connector Sales DB (sales-db): a tool step running the project tool "pg-query" with its fixed configuration {"host":"db.local"}, and sql set per run`,
+		"PG_PASSWORD is saved (project), so the flow finds it",
+		`Project tool jira-search: a tool step running it with the arguments the conversation used {"jql":"project = SHOP"}`,
+		"JIRA_TOKEN was set only for that session: the flow asks for it when it runs, unless it is saved for the project",
+		"Never put a credential's value in the flow",
+		"Knowledge base gone: a knowledge base that no longer exists: leave it out.",
+		`Folder docs: a Context step source {"kind":"files","paths":["docs/**"]}`,
+		`Web page https://example.com/pricing: a Context step source {"kind":"url","url":"https://example.com/pricing"}`,
+		"THE CONVERSATION IT CAME FROM",
+		"North 1,200",
+	} {
+		if !strings.Contains(b, want) {
+			t.Errorf("missing %q in\n%s", want, b)
+		}
+	}
+	if strings.Contains(b, "s3cret") || strings.Contains(b, "only-now") {
+		t.Fatal("no credential's value in the brief")
+	}
+}
+
+func TestWizardPromptHasTheSources(t *testing.T) {
+	h, s := designHub(t)
+	s.replies = []string{wizUnderstand1}
+	ws, err := h.WizardStartWith("Every Monday, the pricing page's plans", "", WizIntent{Often: "many",
+		Sources:      []WizSource{{Kind: "url", Value: "https://example.com/pricing"}, {Kind: "skill", Value: ".codegen/skills/project/tone/SKILL.md", Label: "tone"}},
+		Conversation: "Q: Summarise the plans\nA: Three plans: Free, Team, Business."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws.Intent == nil || len(ws.Intent.Sources) != 2 || ws.Intent.Sources[0].Detail == "" {
+		t.Fatalf("the session keeps the sources, described: %+v", ws.Intent)
+	}
+	p := s.prompts[0]
+	for _, want := range []string{"WHAT THE CONVERSATION USED", `{"kind":"url","url":"https://example.com/pricing"}`, "add it to the flow's skills", "Three plans: Free, Team, Business."} {
+		if !strings.Contains(p, want) {
+			t.Errorf("missing %q in the first prompt", want)
+		}
+	}
+}
