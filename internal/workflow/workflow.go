@@ -64,10 +64,28 @@ type Step struct {
 	Retries      int     `json:"retries"` // automatic retries on agent failure
 	Status       string  `json:"status"`  // pending|running|paused|done|failed|cancelled|interrupted
 	LastRun      string  `json:"lastRun,omitempty"`
+	// Queue: how its open items run apart from the phase's own run
+	Queue *Queue `json:"queue,omitempty"`
 	// Guide is how to run the step in this project (the Spec Kit skill to
 	// follow and its scope), set by the app when the prompt is composed.
 	Guide string `json:"-"`
 }
+
+// Queue is how a tracked step (Clarify, Plan, Tasks, Implement) runs its
+// open items when they are run apart from the phase's own run (design
+// 2026-12-03 §9a): a redo, or work left open.
+type Queue struct {
+	// Runs: "together" (one run for every open item; the default),
+	// "requirement" (Implement: one run per requirement and its tasks) or
+	// "item" (one run per item)
+	Runs string `json:"runs,omitempty"`
+	// Auto: tasks the run reports verified (build and tests passed) are
+	// accepted without review (Implement)
+	Auto bool `json:"auto,omitempty"`
+}
+
+// QueueRuns are the ways to split a queue into runs.
+var QueueRuns = []string{"together", "requirement", "item"}
 
 // Budget caps what one step run may consume. Zero means no limit.
 type Budget struct {
@@ -147,6 +165,7 @@ func SpecKit() *Workflow {
 			mk("tasks", "Tasks", "Constraints for the task breakdown", "e.g. Tests first; keep tasks under half a day; mark parallel tasks.", "Order tasks by dependency, tests first. Mark tasks that can run in parallel with [P]."),
 			analyzeStep(mk),
 			mk("implement", "Implement", "Scope for this implementation pass", "e.g. Implement phase 1 and 2 tasks only.", "Work task by task, run the build after each one, stop on the first failure."),
+			verifyStep(o),
 		}}
 }
 
@@ -156,6 +175,36 @@ func analyzeStep(mk func(id, title, ask, ph, tpl string) Step) Step {
 		"Read-only: report gaps, duplicates and conflicts across spec, plan and tasks, constitution conflicts first.")
 	s.Input = "Check spec.md, plan.md and tasks.md for gaps, ambiguities and conflicts with the constitution before implementation."
 	return s
+}
+
+// VerifyCmd is the Verify step's command: FlowWright's, not Spec Kit's.
+const VerifyCmd = "/flowwright.verify"
+
+// verifyStep runs each requirement's acceptance tests after Implement and
+// reports every requirement verified or not (design 2026-12-03, M5).
+func verifyStep(o Options) Step {
+	return Step{ID: "verify", Title: "Verify", Cmd: VerifyCmd, Ask: "What to check, beyond each requirement's tests",
+		Placeholder: "e.g. Run the integration tests against the test database too.",
+		Template:    "Run each requirement's tests; report it verified only when they ran and passed.",
+		Input:       "Run the tests of every requirement and report each one.",
+		Options:     o, Gate: true, Retries: 1, Status: "pending"}
+}
+
+// addVerify adds the Verify step to a Spec workflow saved before it existed
+// (after Implement; done when Implement is, so finished work is not held).
+func addVerify(w *Workflow) {
+	if !IsSpecKit(w.ID) || w.Index("verify") >= 0 {
+		return
+	}
+	i := w.Index("implement")
+	if i < 0 || i != len(w.Steps)-1 {
+		return
+	}
+	s := verifyStep(w.Steps[i].Options)
+	if w.Steps[i].Status == "done" {
+		s.Status = "done"
+	}
+	w.Steps = append(w.Steps, s)
 }
 
 // addAnalyze adds the Analyze step to a Spec workflow saved before it
@@ -274,6 +323,7 @@ func Parse(b []byte) (*Workflow, error) {
 		w.Name = DefaultName
 	}
 	addAnalyze(&w)
+	addVerify(&w)
 	seen := map[string]bool{}
 	for i := range w.Steps {
 		s := &w.Steps[i]

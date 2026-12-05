@@ -83,8 +83,12 @@ type Hub struct {
 	compactMu  sync.Mutex
 	compacting map[string]bool
 	// Spec Kit download (see speckit.go)
-	sk        skDownload      // the Spec Kit download in progress (speckit.go)
-	perms     permissionState // permission prompts (permissions.go)
+	sk        skDownload          // the Spec Kit download in progress (speckit.go)
+	specIdx   specIndexState      // what step runs read through spec_index (specindex.go)
+	queue     *queueState         // open items of a tracked step running now (queue.go)
+	runCover  map[string][]string // the items each tracked run works on (queue.go)
+	traceMu   sync.Mutex          // trace.json: one writer at a time
+	perms     permissionState     // permission prompts (permissions.go)
 	runs      map[string]*workflow.Run
 	testCalls chan testCall
 	trig      *triggerStore  // triggers.go: the open project's trigger state
@@ -736,6 +740,13 @@ func (h *Hub) ResetWorkflow() error {
 }
 
 func (h *Hub) onStepStatus(stepID, status, runID string) {
+	if h.queueRunStatus(stepID, status, runID) { // a run of open items (queue.go)
+		if status != "running" {
+			h.specReadDone(stepID, runID)
+		}
+		return
+	}
+	h.phaseRunStatus(stepID, status, runID) // a tracked step's items (queue.go)
 	if stepID == PlaygroundStep {
 		h.Bus.Publish(bus.Event{Type: "playground.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 		return
@@ -748,6 +759,9 @@ func (h *Hub) onStepStatus(stepID, status, runID string) {
 		_ = workflow.Save(root, h.wf)
 	}
 	h.mu.Unlock()
+	if status != "running" {
+		h.specReadDone(stepID, runID)
+	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 }
 
@@ -800,6 +814,9 @@ func (h *Hub) Compose(stepID, feedback string) (string, error) {
 		dir = filepath.Join(root, filepath.FromSlash(project))
 	}
 	specKitStep(dir, speckit.Status(dir).Integration, project, &w.Steps[i])
+	if w.Steps[i].Cmd == workflow.VerifyCmd {
+		w.Steps[i].Guide = verifyGuide(dir, project)
+	}
 	libs, prof := rebased(project, h.libsFor(root, h.profile), h.profile)
 	return workflow.Compose(&w, i, prof, libs, h.toolRefs(), feedback), nil
 }
@@ -837,7 +854,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 		h.mu.RUnlock()
 		return "", fmt.Errorf("cannot run %s: %s", h.wf.Steps[i].Title, why)
 	}
-	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit")
+	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit") || h.wf.Steps[i].Cmd == workflow.VerifyCmd
 	h.mu.RUnlock()
 	dir := h.specDir()
 	if specRun && !speckit.Status(dir).Initialized {
@@ -853,6 +870,9 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	runner := h.runner
 	h.mu.RUnlock()
 	_, _ = h.writeAgentContext() // the agent's instruction file follows Choose input
+	if specRun {
+		_, _ = speckit.EnsureTemplates(dir) // EARS spec, plan design elements, tagged tasks (speckit/templates.go)
+	}
 	prompt, err := h.Compose(stepID, "")
 	if err != nil {
 		return "", err
@@ -971,6 +991,13 @@ func (h *Hub) Decide(runID, kind, feedback string) error {
 	h.mu.RUnlock()
 	if run == nil {
 		return fmt.Errorf("run %s is not live (it may have been interrupted)", runID)
+	}
+	// the phase rule: a tracked step is approved only when every item is
+	// done or waived (queue.go)
+	if kind == "approve" {
+		if n := h.phaseOpen(run.Session.Step); n > 0 {
+			return openError(run.Session.Step, n)
+		}
 	}
 	return run.Session.Decide(session.Decision{Kind: kind, Feedback: feedback})
 }

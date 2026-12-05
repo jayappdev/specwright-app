@@ -598,6 +598,51 @@ func (a *App) SetToolTags(tool string, tags []string) (map[string][]string, erro
 // Connectors lists the project's connectors (Knowledge › Connectors).
 func (a *App) Connectors() ([]core.Connector, error) { return ok(a.hub.Connectors()) }
 
+// SpecRequirements: a Spec Kit feature's requirements with their EARS
+// check, and its indexed documents ("" = the current feature).
+func (a *App) SpecRequirements(feature string) (core.SpecReport, error) {
+	return a.hub.SpecRequirements(feature)
+}
+
+// StepQueue: a tracked Spec workflow step's items (Clarify, Plan, Tasks: the
+// requirements; Implement: the tasks) and where each stands.
+func (a *App) StepQueue(step string) (core.StepQueueView, error) { return a.hub.StepQueue(step) }
+
+// SetStepQueue sets how open items run (together, per requirement, one per
+// item) and whether verified tasks are accepted without review.
+func (a *App) SetStepQueue(step, runs string, auto bool) (core.StepQueueView, error) {
+	return a.hub.SetStepQueue(step, runs, auto)
+}
+
+// RunQueue runs a step's open items; StopQueue stops them after the run
+// going on now.
+func (a *App) RunQueue(step string) error  { return a.hub.RunQueue(step) }
+func (a *App) StopQueue(step string) error { return a.hub.StopQueue(step) }
+
+// QueueItemAction: accept, redo (with feedback), waive (with a reason) or
+// reopen one item.
+func (a *App) QueueItemAction(step, id, action, note string) (core.StepQueueView, error) {
+	return a.hub.QueueItemAction(step, id, action, note)
+}
+
+// ApproveQueue approves a tracked step once every item is done or waived.
+func (a *App) ApproveQueue(step string) error { return a.hub.ApproveQueue(step) }
+
+// PrepareTracking: one AI run that numbers a feature's design elements and
+// tags its tasks, for a feature planned before traceability.
+func (a *App) PrepareTracking(feature string) (string, error) { return a.hub.PrepareTracking(feature) }
+
+// ExportTrace writes the traceability matrix as Markdown or CSV next to
+// the spec and gives its path.
+func (a *App) ExportTrace(feature, format string) (string, error) {
+	return a.hub.ExportTrace(feature, format)
+}
+
+// FixRequirementCase puts the EARS keywords of requirements in capitals.
+func (a *App) FixRequirementCase(feature string, ids []string) (core.SpecReport, error) {
+	return a.hub.FixRequirementCase(feature, ids)
+}
+
 // SaveConnector adds or changes a connector: a tool with its configuration
 // fixed and the parameters the AI decides per call.
 func (a *App) SaveConnector(c core.Connector) (core.Connector, error) {

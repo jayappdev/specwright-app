@@ -335,6 +335,17 @@ const specKit = () => ({
       "e.g. Implement phase 1 and 2 tasks only.",
       "Work task by task, run the build after each one, stop on the first failure.",
     ),
+    {
+      ...step(
+        "verify",
+        "Verify",
+        "What to check, beyond each requirement's tests",
+        "e.g. Run the integration tests against the test database too.",
+        "Run each requirement's tests; report it verified only when they ran and passed.",
+      ),
+      cmd: "/flowwright.verify",
+      input: "Run the tests of every requirement and report each one.",
+    },
   ],
 });
 
@@ -627,6 +638,16 @@ export function createMockBackend(methods) {
         ...specKit().steps.find((x) => x.id === "analyze"),
         options: { ...db.wf.steps[0].options },
         status: db.wf.steps[k].status === "done" ? "done" : "pending",
+      });
+  }
+  // Verify (after Implement) for workflows saved before it existed
+  if (db.wf.id === "speckit" && !db.wf.steps.some((x) => x.id === "verify")) {
+    const impl = db.wf.steps.find((x) => x.id === "implement");
+    if (impl && db.wf.steps[db.wf.steps.length - 1] === impl)
+      db.wf.steps.push({
+        ...specKit().steps.find((x) => x.id === "verify"),
+        options: { ...db.wf.steps[0].options },
+        status: impl.status === "done" ? "done" : "pending",
       });
   }
   const persist = () => {
@@ -6055,6 +6076,155 @@ export function createMockBackend(methods) {
     },
     // connectors (core connectors.go): a tool with its configuration fixed
     // and the parameters the AI decides per call
+    // Spec workflow › Requirements (core specindex.go): a sample feature,
+    // its requirements with the EARS check worked out ahead of time
+    async SpecRequirements(feature) {
+      if (db.specReq?.v !== 2) db.specReq = mockSpecReport(); // saved by an older preview
+      const r = db.specReq;
+      if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
+      return clone(r);
+    },
+    // tracked steps' items (core queue.go)
+    async StepQueue(step) {
+      const all = (db.stepQueues ||= {});
+      const tracked = ["clarify", "plan", "tasks", "implement", "verify"].includes(step);
+      const q = tracked ? (all[step] ||= mockQueue(step)) : { items: [] };
+      mockQueueCounts(q);
+      return clone({
+        ...q,
+        step,
+        tracked,
+        approved: db.wf?.steps?.find((x) => x.id === step)?.status === "done",
+      });
+    },
+    async SetStepQueue(step, runs, auto) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      Object.assign(q, { runs: runs || "together", auto: !!auto && step === "implement" });
+      persist();
+      return api.StepQueue(step);
+    },
+    async RunQueue(step) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      const open = q.items.filter((x) => x.state === "queued");
+      const groups = q.runs === "item" ? open.map((x) => [x]) : [open];
+      q.running = true;
+      const next = () => {
+        const g = groups.shift();
+        if (q.stopping || !g || !g.length) {
+          Object.assign(q, { running: false, current: [], stopping: false });
+          persist();
+          return;
+        }
+        for (const it of g) Object.assign(it, { state: "running", runs: (it.runs || 0) + 1, at: now() });
+        q.current = g.map((x) => x.id);
+        persist();
+        setTimeout(() => {
+          for (const it of g)
+            if (step === "implement")
+              Object.assign(
+                it,
+                q.auto
+                  ? {
+                      state: "done",
+                      by: "the run's report (verified)",
+                      verified: true,
+                      evidence: "mvn test: 12 passed",
+                      note: "",
+                    }
+                  : {
+                      state: "review",
+                      verified: true,
+                      evidence: "mvn test: 12 passed",
+                      note: "verified: accept it",
+                    },
+              );
+            else Object.assign(it, { state: "done", by: "the check", note: "" });
+          persist();
+          next();
+        }, 1400);
+      };
+      next();
+    },
+    async StopQueue(step) {
+      ((db.stepQueues ||= {})[step] ||= mockQueue(step)).stopping = true;
+      persist();
+    },
+    async QueueItemAction(step, id, action, note) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      const it = q.items.find((x) => x.id === id);
+      if (!it) throw new Error("no item " + id);
+      if (action === "waive" && !note?.trim()) throw new Error("say why it is waived");
+      if (action === "accept" && step !== "implement")
+        throw new Error("a requirement's check decides it here: redo it, or waive it");
+      Object.assign(
+        it,
+        {
+          accept: { state: "done", by: "you", note: "" },
+          redo: { state: "queued", note: note || "run again", by: "redo" },
+          reopen: { state: "queued", note: "", by: "" },
+          waive: { state: "waived", by: "you", note },
+        }[action],
+        { at: now() },
+      );
+      persist();
+      return api.StepQueue(step);
+    },
+    async ApproveQueue(step) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      mockQueueCounts(q);
+      if (!q.complete)
+        throw new Error(
+          `${q.open} items still open in ${step}: each must be done or waived before the phase is approved`,
+        );
+      const st = db.wf?.steps?.find((x) => x.id === step);
+      if (st) st.status = "done";
+      persist();
+    },
+    async PrepareTracking(feature) {
+      const r = (db.specReq ||= mockSpecReport());
+      return api.RunPrompt(
+        `Prepare the Spec Kit feature \`${r.feature.dir}\` for FlowWright's traceability, without changing what it says.`,
+        {
+          title: "Prepare " + r.feature.name + " for tracking",
+        },
+      );
+    },
+    async ExportTrace(feature, format) {
+      const r = (db.specReq ||= mockSpecReport());
+      const p = r.feature.dir + "/traceability." + (format === "csv" ? "csv" : "md");
+      db.files[p] =
+        format === "csv"
+          ? "requirement,status,design,tasks,tests\n" +
+            r.matrix.rows
+              .map((x) =>
+                [x.id, x.status, x.design.join(" "), x.tasks.join(" "), x.tests.join(" ")].join(","),
+              )
+              .join("\n")
+          : "# Traceability: " +
+            r.feature.name +
+            "\n\n| Requirement | Status | Design | Tasks | Tests |\n|---|---|---|---|---|\n" +
+            r.matrix.rows
+              .map(
+                (x) =>
+                  `| **${x.id}** ${x.text} | ${x.status} | ${x.design.join(", ") || "—"} | ${x.tasks.join(", ") || "—"} | ${x.tests.join(", ") || "—"} |`,
+              )
+              .join("\n");
+      persist();
+      return p;
+    },
+    async FixRequirementCase(feature, ids) {
+      const r = (db.specReq ||= mockSpecReport());
+      for (const it of r.items) {
+        if (it.kind !== "requirement" || (ids?.length && !ids.includes(it.id))) continue;
+        const f = it.ears?.findings?.find((x) => x.code === "case");
+        if (!f) continue;
+        it.text = f.fix;
+        it.changed = now();
+        it.ears.findings = it.ears.findings.filter((x) => x !== f);
+      }
+      persist();
+      return clone(r);
+    },
     async Connectors() {
       return clone(db.connectors || []);
     },
@@ -9598,6 +9768,284 @@ function skeleton(lang, name, desc, params, body = {}) {
         `// ${name}: ${desc}\nconst [${ps.join(", ")}] = process.argv.slice(2);\n${ps[0] ? `if (!${ps[0]}) { console.error("${ps[0]} is required"); process.exit(2); }\n` : ""}console.log(\`processed \${${ps[0] || '""'}}\`);\n`
       );
   }
+}
+
+// a tracked step's items (mirrors core queue.go): the requirements for
+// Clarify, Plan and Tasks; the tasks for Implement
+function mockQueue(step) {
+  const reqs = [
+    [
+      "FR-001",
+      "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+    ],
+    [
+      "FR-002",
+      "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+    ],
+    [
+      "FR-003",
+      "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+    ],
+    ["FR-004", "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation."],
+    ["FR-005", "THE VALUATION SERVICE SHALL respond fast and round values appropriately."],
+  ];
+  const missing = {
+    clarify: { "FR-005": "" },
+    plan: { "FR-005": "no design element satisfies it" },
+    tasks: { "FR-003": "no test task", "FR-005": "no task builds it" },
+  }[step];
+  const t = (id, text, links, state = "queued", extra = {}) => ({
+    id,
+    text,
+    links,
+    state,
+    phase: "Phase 3: User Story 1",
+    ...extra,
+  });
+  const items =
+    step === "implement"
+      ? [
+          t("T001", "Create the Maven project per the plan", [], "done", {
+            phase: "Phase 1: Setup",
+            ticked: true,
+            by: "ticked in tasks.md",
+          }),
+          t("T010", "Contract test for POST /valuations", ["FR-001"], "done", {
+            test: true,
+            by: "you",
+            verified: true,
+            evidence: "mvn test: 9 passed",
+          }),
+          t("T011", "Unknown-symbol test", ["FR-002"], "review", {
+            test: true,
+            verified: true,
+            evidence: "mvn test: 10 passed",
+            note: "verified: accept it",
+          }),
+          t("T012", "Implement the PriceSource port and its adapter", ["DES-001", "DES-002"], "review", {
+            note: "done, but not verified",
+            evidence: "the build could not run: Maven is not installed",
+          }),
+          t("T013", "Implement ValuationService", ["FR-001", "DES-001"], "queued", {
+            note: "the run did not finish it",
+          }),
+          t("T014", "Map unknown symbols to PRICE_NOT_FOUND", ["FR-002"]),
+          t("T015", "Return 503 with Retry-After while the price source is down", ["FR-003", "DES-003"]),
+        ]
+      : reqs.map(([id, text]) =>
+          id in (missing || {})
+            ? {
+                id,
+                text,
+                state: "queued",
+                note:
+                  missing[id] || "Vague wording: “appropriately”, “fast”. Say how much, how fast or which.",
+              }
+            : { id, text, state: "done", by: "the check" },
+        );
+  return {
+    kind: step === "implement" ? "task" : "requirement",
+    runs: "together",
+    auto: false,
+    feature: "001-portfolio-valuation",
+    running: false,
+    items,
+  };
+}
+
+function mockQueueCounts(q) {
+  q.open = q.items.filter((x) => !["done", "waived"].includes(x.state)).length;
+  q.complete = q.open === 0 && q.items.length > 0;
+}
+
+// a feature as SpecRequirements reports it (mirrors internal/trace)
+function mockSpecReport() {
+  const at = new Date(Date.now() - 3 * 3600e3).toISOString();
+  const req = (id, text, pattern, findings = []) => ({
+    id,
+    kind: "requirement",
+    text,
+    hash: id,
+    section: "spec.md › Feature Specification › Requirements › Functional Requirements",
+    pattern,
+    added: at,
+    ears: { pattern, findings },
+  });
+  const f = { name: "001-portfolio-valuation", dir: "specs/001-portfolio-valuation", current: true };
+  return {
+    features: [f],
+    feature: f,
+    v: 2,
+    system: "VALUATION SERVICE",
+    template: true,
+    needsPrep: true,
+    items: [
+      req(
+        "FR-001",
+        "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+        "event",
+      ),
+      req(
+        "FR-002",
+        "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+        "unwanted",
+      ),
+      req(
+        "FR-003",
+        "while the price source is unavailable, the system shall answer with HTTP 503 and a retry time.",
+        "state",
+        [
+          {
+            code: "case",
+            level: "error",
+            message: "EARS keywords must be in capitals (WHEN … THE SYSTEM SHALL …).",
+            fix: "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+          },
+        ],
+      ),
+      req(
+        "FR-004",
+        "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation.",
+        "complex",
+      ),
+      req(
+        "FR-005",
+        "THE VALUATION SERVICE SHALL respond fast and round values appropriately.",
+        "ubiquitous",
+        [
+          {
+            code: "vague",
+            level: "warning",
+            message: "Vague wording: “appropriately”, “fast”. Say how much, how fast or which.",
+          },
+        ],
+      ),
+      req("FR-006", "The service MUST log every request.", "", [
+        {
+          code: "no-shall",
+          level: "error",
+          message: "No SHALL: say what the system shall do (THE SYSTEM SHALL …).",
+        },
+      ]),
+      {
+        id: "SC-001",
+        kind: "criterion",
+        text: "95 % of valuations return within 500 ms.",
+        hash: "sc1",
+        added: at,
+      },
+    ],
+    docs: [
+      ["spec.md", 2005, 12],
+      ["plan.md", 1961, 12],
+      ["research.md", 1204, 9],
+      ["data-model.md", 787, 12],
+      ["contracts/portfolio-valuation.yaml", 833, 1],
+      ["quickstart.md", 566, 6],
+      ["tasks.md", 212, 5],
+      ["constitution.md", 1009, 11],
+    ].map(([name, tokens, sections]) => ({
+      name,
+      path: name === "constitution.md" ? ".specify/memory/constitution.md" : f.dir + "/" + name,
+      tokens,
+      sections,
+    })),
+    total: 8577,
+    matrix: {
+      requirements: 6,
+      designs: 4,
+      tasks: 14,
+      tasksDone: 5,
+      untraced: 1,
+      hasPlan: true,
+      hasTasks: true,
+      rows: [
+        [
+          "FR-001",
+          "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+          "event",
+          ["DES-001", "DES-002"],
+          ["T010", "T012", "T013"],
+          3,
+          ["T010"],
+          "built",
+        ],
+        [
+          "FR-002",
+          "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+          "unwanted",
+          ["DES-002"],
+          ["T011", "T014"],
+          1,
+          ["T011"],
+          "building",
+        ],
+        [
+          "FR-003",
+          "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+          "state",
+          ["DES-003"],
+          ["T015"],
+          0,
+          [],
+          "planned",
+        ],
+        [
+          "FR-004",
+          "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation.",
+          "complex",
+          ["DES-004"],
+          ["T016", "T017"],
+          1,
+          ["T016"],
+          "building",
+        ],
+        [
+          "FR-005",
+          "THE VALUATION SERVICE SHALL respond fast and round values appropriately.",
+          "ubiquitous",
+          [],
+          [],
+          0,
+          [],
+          "specified",
+        ],
+        ["FR-006", "The service MUST log every request.", "", ["DES-001"], ["T018"], 0, ["T018"], "planned"],
+      ].map(([id, text, pattern, design, tasks, tasksDone, tests, status]) => ({
+        id,
+        text,
+        pattern,
+        design,
+        tasks,
+        tasksDone,
+        tests,
+        status,
+        verified: status === "built" ? tests.length : 0,
+        code: tasks.length
+          ? ["src/main/java/com/example/testdomain/business/PortfolioValuationOrchestrator.java"]
+          : [],
+      })),
+      gaps: [
+        { code: "no-test", id: "FR-003", level: "error", message: "FR-003 has no test task." },
+        {
+          code: "no-design",
+          id: "FR-005",
+          level: "error",
+          message: "FR-005 has no design element that satisfies it.",
+        },
+        { code: "no-tasks", id: "FR-005", level: "error", message: "FR-005 has no task that builds it." },
+        { code: "no-test", id: "FR-005", level: "error", message: "FR-005 has no test task." },
+        {
+          code: "task-untraced",
+          id: "T019",
+          level: "warning",
+          message:
+            "T019 names no requirement: tag it [FR-…] (only setup, foundational and polish tasks may name none).",
+        },
+      ],
+    },
+    reads: [{ run: "r-plan", step: "plan", calls: 5, read: 1840, total: 8577, at }],
+  };
 }
 
 const EXAMPLES = [
