@@ -19,16 +19,9 @@ import (
 	"codegen/internal/store"
 )
 
-// FlowChoice is a path a person can choose in a decision's review.
-type FlowChoice struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	Hint  string `json:"hint,omitempty"`
-}
-
 func (h *Hub) aiDecision(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, in string) ([]string, store.Usage, error) {
 	var u store.Usage
-	f := fr.flow
+	f := fr.Flow
 	var paths strings.Builder
 	for _, b := range n.Branches {
 		fmt.Fprintf(&paths, "- %s: %s", b.ID, firstNonEmpty(b.Label, b.ID))
@@ -55,7 +48,7 @@ func (h *Hub) aiDecision(ctx context.Context, root string, fr *flowRun, n *flow.
 	for try := 0; try < 2; try++ {
 		var out string
 		var cu store.Usage
-		out, cu, err = h.flowAgent(withFlowStep(ctx, fr.st.ID, n.ID), root, fr, n.ID, prompt, firstNonEmpty(n.Model, fr.st.Options.Model))
+		out, cu, err = h.flowAgent(withFlowStep(ctx, fr.St.ID, n.ID), root, fr, n.ID, prompt, firstNonEmpty(n.Model, fr.St.Options.Model))
 		u.Add(cu)
 		if err != nil {
 			return nil, u, err
@@ -69,15 +62,15 @@ func (h *Hub) aiDecision(ctx context.Context, root string, fr *flowRun, n *flow.
 		return nil, u, fmt.Errorf("the AI did not choose a path: %v", err)
 	}
 	label := flow.BranchLabel(*n, dec.Path)
-	fr.update(func(st *FlowRunState) {
-		s := fr.step(n.ID)
+	fr.Update(func(st *FlowRunState) {
+		s := fr.Step(n.ID)
 		s.Why, s.Confidence = dec.Reason, dec.Confidence
 	})
 	chosen := dec.Path
 	threshold := flow.ConfidenceOf(*n)
 	if dec.Confidence < threshold {
 		unsure := firstNonEmpty(n.Unsure, "ask")
-		nobody := fr.noReview || fr.st.Options.Review == "none"
+		nobody := fr.NoReview || fr.St.Options.Review == "none"
 		if unsure == "ask" && nobody { // nobody to ask: Otherwise when it leads somewhere
 			unsure = "accept"
 			for _, e := range f.Edges {
@@ -120,24 +113,24 @@ func (h *Hub) decisionReview(ctx context.Context, fr *flowRun, n *flow.Node, in 
 	}
 	choices = append(choices, FlowChoice{ID: flow.ElseBranch, Label: "Otherwise"})
 	for {
-		fr.update(func(st *FlowRunState) {
+		fr.Update(func(st *FlowRunState) {
 			st.Status = "review"
 			st.Review = &FlowReview{Step: n.ID, Title: firstNonEmpty(n.Title, n.ID), Type: n.Type, Output: clipped,
 				Verdict: fmt.Sprintf("The AI suggests %q, %d%% sure (below %d%%)", flow.BranchLabel(*n, dec.Path), dec.Confidence, threshold),
 				Reason:  dec.Reason, Choices: choices, Suggested: dec.Path}
-			fr.step(n.ID).Status = "review"
+			fr.Step(n.ID).Status = "review"
 		})
 		h.flowState(fr)
 		h.flowPublish(fr, "flow.review", "Waiting for you: choose the path at "+firstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID, "node": n.ID})
 		var d FlowDecision
 		select {
-		case d = <-fr.decide:
+		case d = <-fr.Decide:
 		case <-ctx.Done():
 			return "", ctx.Err()
 		}
-		fr.update(func(st *FlowRunState) {
+		fr.Update(func(st *FlowRunState) {
 			st.Status, st.Review = "running", nil
-			fr.step(n.ID).Status = "running"
+			fr.Step(n.ID).Status = "running"
 		})
 		h.flowState(fr)
 		switch d.Action {

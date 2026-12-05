@@ -74,10 +74,10 @@ func (h *Hub) outwardAllowed(root string, fr *flowRun, step, name string, args m
 		return nil
 	}
 	sends, desc := builtin.SendsOut(bare, args)
-	if !sends || fr.flow == nil {
+	if !sends || fr.Flow == nil {
 		return nil
 	}
-	for _, c := range h.flowCommands(root, fr.flow) {
+	for _, c := range h.flowCommands(root, fr.Flow) {
 		if c.Kind == "sends" && (c.Step == step || strings.HasPrefix(c.Step, step+"/action")) && c.Approved {
 			return nil
 		}

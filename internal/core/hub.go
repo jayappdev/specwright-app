@@ -177,8 +177,8 @@ func (h *Hub) Close() {
 	}
 	h.mu.Unlock()
 	for _, fr := range flows { // flow runs still going stop (a finished one: nothing to do)
-		if fr.cancel != nil {
-			fr.cancel()
+		if fr.Cancel != nil {
+			fr.Cancel()
 		}
 	}
 	h.cancel()
@@ -191,11 +191,11 @@ func (h *Hub) Close() {
 	}
 	wait := time.After(3 * time.Second) // flow runs too: they write their record and files last
 	for _, fr := range flows {
-		if fr.done == nil {
+		if fr.Done == nil {
 			continue
 		}
 		select {
-		case <-fr.done:
+		case <-fr.Done:
 		case <-wait:
 		}
 	}

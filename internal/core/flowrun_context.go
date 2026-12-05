@@ -32,7 +32,7 @@ var ctxSkipFiles = []string{"package-lock.json", "pnpm-lock.yaml", "yarn.lock", 
 
 func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, parents []string) (string, store.Usage, error) {
 	var u store.Usage
-	f := fr.flow
+	f := fr.Flow
 	var pieces []flow.CtxPiece
 	for _, p := range parents { // the connected steps, each its own source
 		title := p
@@ -52,7 +52,7 @@ func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow
 			b, _ := json.MarshalIndent(f.MaskSecrets(d.Inputs), "", "  ")
 			pc.Text = string(b)
 		case "history":
-			pc.Parts, pc.Note = h.ctxHistory(root, fr.st.ID, flow.Render(s.Query, d))
+			pc.Parts, pc.Note = h.ctxHistory(root, fr.St.ID, flow.Render(s.Query, d))
 		case "lessons":
 			ls, _ := h.Store.Lessons(root, f.ID, "")
 			for _, l := range ls {
@@ -94,7 +94,7 @@ func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow
 			"Keep facts, numbers, names, paths, decisions and open questions that serve the purpose; drop the rest. " +
 			"Do not add anything that is not in the context. End every point with its source label, like [S2]. " +
 			fmt.Sprintf("Reply with only the brief, in Markdown, at most about %d words.\n\n", words) + pack
-		out, cu, err := h.flowAgent(withFlowStep(ctx, fr.st.ID, n.ID), root, fr, n.ID, prompt, fr.st.Options.Model)
+		out, cu, err := h.flowAgent(withFlowStep(ctx, fr.St.ID, n.ID), root, fr, n.ID, prompt, fr.St.Options.Model)
 		u.Add(cu)
 		if err != nil {
 			return "", u, fmt.Errorf("condensing the context: %v", err)
@@ -112,8 +112,8 @@ func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow
 		pack = head + "Sources: " + strings.Join(srcs, "; ") + "\n\n" + strings.TrimSpace(out) + "\n"
 		rep.Condensed, rep.Used = true, flow.Tokens(out)
 	}
-	fr.update(func(st *FlowRunState) {
-		if s := fr.step(n.ID); s != nil {
+	fr.Update(func(st *FlowRunState) {
+		if s := fr.Step(n.ID); s != nil {
 			r := rep
 			s.Context = &r
 		}

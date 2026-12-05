@@ -330,10 +330,10 @@ func (h *Hub) runChatTool(ctx context.Context, root string, f *flow.Flow, s chat
 		h.mu.RUnlock()
 		if fr != nil {
 			select {
-			case <-fr.done:
+			case <-fr.Done:
 			case <-ctx.Done():
 				_ = h.StopFlowRun(res.ID)
-				<-fr.done
+				<-fr.Done
 			}
 		}
 		res, err = h.FlowRun(res.ID)

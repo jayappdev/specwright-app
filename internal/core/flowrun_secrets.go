@@ -59,7 +59,7 @@ func (h *Hub) secretInput(in flow.Input, typed string, o *FlowRunOptions) (strin
 			return "", fmt.Errorf("%s: not found in %s; type it in the run form", label, where)
 		}
 	case "prompt":
-		o.prompt = append(o.prompt, in)
+		o.AskSecrets = append(o.AskSecrets, in)
 	}
 	return "", nil
 }
@@ -68,15 +68,15 @@ func (h *Hub) secretInput(in flow.Input, typed string, o *FlowRunOptions) (strin
 // terminal, headless), once the run has started; a value remembered for
 // this session is used without asking.
 func (h *Hub) promptSecrets(ctx context.Context, fr *flowRun) error {
-	o := fr.st.Options
-	if len(o.prompt) == 0 {
+	o := fr.St.Options
+	if len(o.AskSecrets) == 0 {
 		return nil
 	}
-	key := func(in flow.Input) string { return "flow:" + fr.flow.ID + ":" + in.Name }
+	key := func(in flow.Input) string { return "flow:" + fr.Flow.ID + ":" + in.Name }
 	var ask []extension.Secret
 	vals := map[string]string{}
 	h.sec.mu.RLock()
-	for _, in := range o.prompt {
+	for _, in := range o.AskSecrets {
 		if v := h.sec.values[key(in)]; v != "" {
 			vals[in.Name] = v
 			continue
@@ -90,7 +90,7 @@ func (h *Hub) promptSecrets(ctx context.Context, fr *flowRun) error {
 			asker = h.askThroughUI
 		}
 		h.flowPublish(fr, "flow.secrets", fmt.Sprintf("Waiting for %d secret value(s)", len(ask)), nil)
-		got, err := asker(withFlowStep(ctx, fr.st.ID, "start"), SecretRequest{Tool: fr.flow.Name, Secrets: ask, Reason: "The flow " + fr.flow.Name + " needs these to run."})
+		got, err := asker(withFlowStep(ctx, fr.St.ID, "start"), SecretRequest{Tool: fr.Flow.Name, Secrets: ask, Reason: "The flow " + fr.Flow.Name + " needs these to run."})
 		if err != nil {
 			return err
 		}
@@ -106,12 +106,12 @@ func (h *Hub) promptSecrets(ctx context.Context, fr *flowRun) error {
 		}
 		h.sec.mu.Unlock()
 	}
-	for _, in := range o.prompt {
+	for _, in := range o.AskSecrets {
 		if vals[in.Name] == "" && in.Required {
 			return fmt.Errorf("%s was not provided", firstNonEmpty(in.Label, in.Name))
 		}
 	}
-	fr.update(func(st *FlowRunState) {
+	fr.Update(func(st *FlowRunState) {
 		if st.Options.Secrets == nil {
 			st.Options.Secrets = map[string]string{}
 		}
@@ -122,7 +122,7 @@ func (h *Hub) promptSecrets(ctx context.Context, fr *flowRun) error {
 				st.Options.Inputs[k] = flow.SecretMask
 			}
 		}
-		st.Options.prompt = nil
+		st.Options.AskSecrets = nil
 	})
 	return nil
 }

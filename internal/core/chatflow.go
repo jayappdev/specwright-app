@@ -485,7 +485,7 @@ func (h *Hub) chatSetupWait(root string, sess chat.Session, runID string, first 
 	fr := h.flowRuns[runID]
 	h.mu.RUnlock()
 	if fr != nil {
-		<-fr.done
+		<-fr.Done
 	}
 	res, err := h.FlowRun(runID)
 	if err == nil && res.Status != "done" {

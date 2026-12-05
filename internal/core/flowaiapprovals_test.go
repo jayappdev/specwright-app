@@ -39,8 +39,8 @@ func TestFlowPreApprovedAIActions(t *testing.T) {
 	if h.flowRuns == nil {
 		h.flowRuns = map[string]*flowRun{}
 	}
-	h.flowRuns["run-a"] = &flowRun{flow: a}
-	h.flowRuns["run-b"] = &flowRun{flow: b}
+	h.flowRuns["run-a"] = &flowRun{Flow: a}
+	h.flowRuns["run-b"] = &flowRun{Flow: b}
 	h.mu.Unlock()
 	defer func() { h.mu.Lock(); delete(h.flowRuns, "run-a"); delete(h.flowRuns, "run-b"); h.mu.Unlock() }()
 

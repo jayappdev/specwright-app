@@ -23,13 +23,13 @@ import (
 
 func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, item string) (string, store.Usage, error) {
 	var u store.Usage
-	ctx = withFlowStep(ctx, fr.st.ID, n.ID)
+	ctx = withFlowStep(ctx, fr.St.ID, n.ID)
 	if n.Type != "improve" { // an Improve step times its AI calls and tool runs one by one (and may wait for you)
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, stepTimeout(fr.st.Options, n))
+		ctx, cancel = context.WithTimeout(ctx, stepTimeout(fr.St.Options, n))
 		defer cancel()
 	}
-	f := fr.flow
+	f := fr.Flow
 	parents := f.Parents(n.ID)
 	if d.Live != nil { // only the steps on the path taken
 		parents = d.Live
@@ -53,15 +53,15 @@ func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.No
 	case "context":
 		return h.contextStep(ctx, root, fr, n, d, parents)
 	case "ai":
-		out, u, err := h.flowAgent(ctx, root, fr, n.ID, h.aiStepPrompt(f, n, d, len(parents)), firstNonEmpty(n.Model, fr.st.Options.Model))
+		out, u, err := h.flowAgent(ctx, root, fr, n.ID, h.aiStepPrompt(f, n, d, len(parents)), firstNonEmpty(n.Model, fr.St.Options.Model))
 		if err == nil && n.OutputSchema != nil {
 			out = jsonReply(out)
 		}
 		return out, u, err
 	case "gather":
-		fr.mu.Lock()
-		res := fr.gathered[n.ID]
-		fr.mu.Unlock()
+		fr.Mu.Lock()
+		res := fr.Gathered[n.ID]
+		fr.Mu.Unlock()
 		out, err := flow.Gather(*n, res, d)
 		return out, u, err
 	case "loop":
@@ -104,7 +104,7 @@ func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.No
 		for _, b := range bs {
 			labels = append(labels, flow.BranchLabel(*n, b))
 		}
-		fr.update(func(st *FlowRunState) { s := fr.step(n.ID); s.Branches, s.Path = bs, strings.Join(labels, ", ") })
+		fr.Update(func(st *FlowRunState) { s := fr.Step(n.ID); s.Branches, s.Path = bs, strings.Join(labels, ", ") })
 		h.flowPublish(fr, "flow.decision", firstNonEmpty(n.Title, n.ID)+" → "+strings.Join(labels, ", "), map[string]any{"_step": n.ID, "branches": bs})
 		return in, u, nil // the data passes on along the path taken
 	case "transform":
@@ -116,7 +116,7 @@ func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.No
 		case "ai":
 			instr := flow.Render(n.Template, d)
 			prompt := instr + "\n\nData:\n```\n" + in + "\n```\n\nReturn only the transformed data, with no explanation and no code fences." + h.aiSuffix(f, n, d)
-			return h.flowAgent(ctx, root, fr, n.ID, prompt, fr.st.Options.Model)
+			return h.flowAgent(ctx, root, fr, n.ID, prompt, fr.St.Options.Model)
 		case "sql": // over the steps before it (flowsql.go)
 			out, err := sqlStep(ctx, f, n, d)
 			return out, u, err
@@ -163,7 +163,7 @@ func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.No
 				for k, v := range a.Args {
 					args[k] = expandInputFile(flow.Render(v, od), od.InputFile)
 				}
-				_, err := h.flowTool(ctx, root, fr, n.ID, a.Tool, args, stepTimeout(fr.st.Options, n), flowInput{conv, od.InputFile})
+				_, err := h.flowTool(ctx, root, fr, n.ID, a.Tool, args, stepTimeout(fr.St.Options, n), flowInput{conv, od.InputFile})
 				u.ToolCalls++
 				if err != nil {
 					u.ToolErrors++
@@ -183,7 +183,7 @@ func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.No
 				o.Show = true
 			}
 		}
-		fr.update(func(st *FlowRunState) { st.Outputs = append(st.Outputs, o) })
+		fr.Update(func(st *FlowRunState) { st.Outputs = append(st.Outputs, o) })
 		h.flowPublish(fr, "flow.output", fmt.Sprintf("%s (%s)", o.Title, strings.ToUpper(n.Format)), map[string]any{"_step": n.ID, "node": n.ID, "format": n.Format, "saved": o.Saved})
 		if len(o.Errors) > 0 {
 			return conv, u, errors.New(strings.Join(o.Errors, "; "))
@@ -250,14 +250,14 @@ func (h *Hub) toolStep(ctx context.Context, root string, fr *flowRun, n *flow.No
 // in memory for an Improve step that runs the tool again.
 func (h *Hub) runToolArgs(ctx context.Context, root string, fr *flowRun, n *flow.Node, args map[string]any, why string, d flow.Data) (string, error) {
 	shown := redactAny(h, args) // the step as recorded: secrets masked
-	fr.update(func(st *FlowRunState) { s := fr.step(n.ID); s.Args, s.Why = shown, why })
-	fr.mu.Lock()
-	if fr.toolArgs == nil {
-		fr.toolArgs = map[string]map[string]any{}
+	fr.Update(func(st *FlowRunState) { s := fr.Step(n.ID); s.Args, s.Why = shown, why })
+	fr.Mu.Lock()
+	if fr.ToolArgs == nil {
+		fr.ToolArgs = map[string]map[string]any{}
 	}
-	fr.toolArgs[n.ID] = args
-	fr.mu.Unlock()
-	return h.flowTool(ctx, root, fr, n.ID, n.Tool, args, toolRunTimeout(fr.st.Options), flowInput{d.Input, d.InputFile})
+	fr.ToolArgs[n.ID] = args
+	fr.Mu.Unlock()
+	return h.flowTool(ctx, root, fr, n.ID, n.Tool, args, toolRunTimeout(fr.St.Options), flowInput{d.Input, d.InputFile})
 }
 
 // saveFlowOutput writes an output inside the workspace.
@@ -357,12 +357,12 @@ func (h *Hub) flowInputFile(fr *flowRun, step, text string) (string, func()) {
 	if base, ok := strings.CutSuffix(step, "-out"); ok { // an output's "call a tool" action
 		step, name = base, "action-input.txt"
 	}
-	rel, err := h.writeRunFile(stepFilesDir(fr.st.ID, step)+"/"+name, text)
+	rel, err := h.writeRunFile(stepFilesDir(fr.St.ID, step)+"/"+name, text)
 	if err != nil {
 		return "", func() {}
 	}
-	fr.update(func(st *FlowRunState) {
-		if s := fr.step(step); s != nil && name == "input.txt" {
+	fr.Update(func(st *FlowRunState) {
+		if s := fr.Step(step); s != nil && name == "input.txt" {
 			s.InputFile = rel
 		}
 	})
@@ -375,12 +375,12 @@ func (h *Hub) flowInputFile(fr *flowRun, step, text string) (string, func()) {
 // even when the output is empty, so {{<step>.output_file}} always names a
 // real file.
 func (h *Hub) flowOutputFile(fr *flowRun, step, out string) string {
-	rel, err := h.writeRunFile(stepFilesDir(fr.st.ID, step)+"/output."+contentExt(out), out)
+	rel, err := h.writeRunFile(stepFilesDir(fr.St.ID, step)+"/output."+contentExt(out), out)
 	if err != nil {
 		return ""
 	}
-	fr.update(func(st *FlowRunState) {
-		if s := fr.step(step); s != nil {
+	fr.Update(func(st *FlowRunState) {
+		if s := fr.Step(step); s != nil {
 			s.OutputFile = rel
 		}
 	})

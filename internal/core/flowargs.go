@@ -49,9 +49,9 @@ func (h *Hub) aiToolArgs(ctx context.Context, root string, fr *flowRun, n *flow.
 	if err != nil {
 		return nil, "", u, err
 	}
-	prompt := aiArgsPrompt(e, request, fixed, d) + h.aiSuffix(fr.flow, n, d)
+	prompt := aiArgsPrompt(e, request, fixed, d) + h.aiSuffix(fr.Flow, n, d)
 	h.flowPublish(fr, "flow.args", "Working out the arguments for "+e.Name, map[string]any{"_step": n.ID, "tool": e.Name, "request": request})
-	ans, u, err := h.flowAgent(ctx, root, fr, n.ID, prompt, fr.st.Options.Model)
+	ans, u, err := h.flowAgent(ctx, root, fr, n.ID, prompt, fr.St.Options.Model)
 	if err != nil {
 		return nil, "", u, fmt.Errorf("the agent could not build the arguments: %v", err)
 	}
@@ -59,7 +59,7 @@ func (h *Hub) aiToolArgs(ctx context.Context, root string, fr *flowRun, n *flow.
 	if err != nil {
 		// one more try, pointing at the problem
 		retry := prompt + "\n\nYour previous reply could not be used (" + err.Error() + "). Reply again with ONLY the JSON object."
-		ans2, u2, err2 := h.flowAgent(ctx, root, fr, n.ID, retry, fr.st.Options.Model)
+		ans2, u2, err2 := h.flowAgent(ctx, root, fr, n.ID, retry, fr.St.Options.Model)
 		u.Add(u2)
 		if err2 != nil {
 			return nil, "", u, err2

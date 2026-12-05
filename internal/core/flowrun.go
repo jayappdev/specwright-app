@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"codegen/internal/bus"
@@ -35,216 +34,6 @@ import (
 //     store and the usage ledger, so History, the Playground and Metrics
 //     see flow runs.
 
-// FlowRunOptions tune one run.
-type FlowRunOptions struct {
-	Inputs map[string]string `json:"inputs"`
-	// Trigger: what started the run when it was not a person (a schedule)
-	Trigger *RunTrigger `json:"trigger,omitempty"`
-	// Files are files attached to an input (workspace paths): uploads for
-	// file inputs, and pasted or dropped images, PDFs and documents for
-	// clipboard and long-text inputs.
-	Files              map[string][]string `json:"files,omitempty"`
-	Review             string              `json:"review"` // none | marked | ai | each (default ai: AI steps and marked steps)
-	Repeat             int                 `json:"repeat"`
-	ForEach            *ForEach            `json:"forEach,omitempty"`
-	TimeoutMinutes     int                 `json:"timeoutMinutes"`
-	StepTimeoutSeconds int                 `json:"stepTimeoutSeconds"`
-	StartAt            time.Time           `json:"startAt,omitzero"`
-	Skip               []string            `json:"skip"`
-	StopAfter          string              `json:"stopAfter"`
-	Model              string              `json:"model"`
-	// Reuse: steps that do not run again but give the output they gave in
-	// an earlier run (trying a changed step: the steps before it are reused)
-	Reuse map[string]ReusedStep `json:"reuse,omitempty"`
-	// Secrets: the values of secret inputs. Kept in memory for the run only;
-	// Inputs holds flow.SecretMask in their place, so the values never reach
-	// the screen, run history or saved results.
-	Secrets map[string]string `json:"-"`
-	// Env: more environment for the run's tool steps (a Chatflow's
-	// variables and secrets; secret values are redacted like Secrets)
-	Env       map[string]string `json:"-"`
-	EnvSecret []string          `json:"-"` // the Env names that are secrets
-	// SaveSecrets: secret inputs whose typed value is also saved in the
-	// system keychain (at the input's keychain entry) for later runs.
-	SaveSecrets []string `json:"saveSecrets,omitempty"`
-	// Chat: the run is part of a Chatflow: a session's setup, its setup
-	// alone (to try it), or a tool the chat ran
-	Chat *FlowRunChat `json:"chat,omitempty"`
-	// prompt: secret inputs asked in a dialog once the run has started
-	prompt []flow.Input
-}
-
-// FlowRunChat says how a run belongs to a Chatflow.
-type FlowRunChat struct {
-	Role    string `json:"role"`              // setup | setup-only | tool
-	Session string `json:"session,omitempty"` // the chat session (setup, tool)
-	Tool    string `json:"tool,omitempty"`    // the tool's title (tool)
-}
-
-// values: the inputs the steps get, secrets included.
-func (o FlowRunOptions) values() map[string]string {
-	out := make(map[string]string, len(o.Inputs)+len(o.Secrets))
-	for k, v := range o.Inputs {
-		out[k] = v
-	}
-	for k, v := range o.Secrets {
-		out[k] = v
-	}
-	return out
-}
-
-// ReusedStep is an earlier run's result of a step.
-type ReusedStep struct {
-	Output   string   `json:"output"`
-	Branches []string `json:"branches,omitempty"` // a Decision's paths
-}
-
-// ForEach runs the flow once per item of an input.
-type ForEach struct {
-	Input  string `json:"input"`  // the input that holds the list
-	Split  string `json:"split"`  // lines | json | csv
-	Filter string `json:"filter"` // keep items matching this pattern ("" = all)
-	Max    int    `json:"max"`    // at most this many items (0 = 100)
-}
-
-// FlowStepState is one step's progress.
-type FlowStepState struct {
-	ID         string      `json:"id"`
-	Title      string      `json:"title"`
-	Type       string      `json:"type"`
-	Tool       string      `json:"tool,omitempty"`
-	Status     string      `json:"status"` // pending | running | review | done | failed | skipped
-	Output     string      `json:"output,omitempty"`
-	Truncated  bool        `json:"truncated,omitempty"`
-	Error      string      `json:"error,omitempty"`
-	Started    time.Time   `json:"started,omitzero"`
-	Ended      time.Time   `json:"ended,omitzero"`
-	DurationMS int64       `json:"durationMs"`
-	Attempts   int         `json:"attempts"`
-	Notes      []string    `json:"notes,omitempty"`
-	Usage      store.Usage `json:"usage"`
-	// in a loop: the item this step is on (1-based) and the item count; for
-	// a Loop step itself, its progress through the list
-	Iteration  int `json:"iteration,omitempty"`
-	Iterations int `json:"iterations,omitempty"`
-	Failed     int `json:"failedItems,omitempty"` // Loop: items that failed (with continue on error)
-	// Rounds: an Improve step's rounds (Iteration / Iterations: the round)
-	Rounds []ImproveRound `json:"rounds,omitempty"`
-	// Args are the arguments a tool step ran with; Why says how the agent
-	// chose them when the step was described in words.
-	Args map[string]any `json:"args,omitempty"`
-	Why  string         `json:"why,omitempty"`
-	// Context: what the step gathered and kept (flowrun_context.go)
-	Context *flow.CtxReport `json:"context,omitempty"`
-	// Confidence: how sure the AI was of a decision (percent; Why is its reason)
-	Confidence int `json:"confidence,omitempty"`
-	// Decision: the paths it took (branch ids) and their names
-	Branches []string `json:"branches,omitempty"`
-	Path     string   `json:"path,omitempty"`
-	// InputFile and OutputFile are the step's saved input and output
-	// (workspace paths in the run's results folder).
-	InputFile  string `json:"inputFile,omitempty"`
-	OutputFile string `json:"outputFile,omitempty"`
-}
-
-// FlowOutputState is one produced output.
-type FlowOutputState struct {
-	Node    string   `json:"node"`
-	Title   string   `json:"title"`
-	Format  string   `json:"format"`
-	Content string   `json:"content"`
-	Item    string   `json:"item,omitempty"`
-	Saved   []string `json:"saved,omitempty"`
-	Copied  bool     `json:"copied,omitempty"`
-	Show    bool     `json:"show,omitempty"`
-	Tools   []string `json:"tools,omitempty"`
-	Errors  []string `json:"errors,omitempty"`
-}
-
-// FlowReview is what a paused run is waiting on.
-type FlowReview struct {
-	Step   string `json:"step"`
-	Title  string `json:"title"`
-	Type   string `json:"type"`
-	Output string `json:"output"`
-	// an Improve step: the round, the AI's verdict and the rounds so far
-	Round   int            `json:"round,omitempty"`
-	Rounds  int            `json:"rounds,omitempty"`
-	Verdict string         `json:"verdict,omitempty"`
-	Reason  string         `json:"reason,omitempty"`
-	History []ImproveRound `json:"history,omitempty"`
-	// a Decision the AI decides, unsure: the paths to choose from and the AI's
-	// choice (flowrun_decide.go)
-	Choices   []FlowChoice `json:"choices,omitempty"`
-	Suggested string       `json:"suggested,omitempty"`
-}
-
-// FlowRunState is a run as the UI shows it.
-type FlowRunState struct {
-	ID           string            `json:"id"`
-	FlowID       string            `json:"flowId"`
-	FlowName     string            `json:"flowName"`
-	Status       string            `json:"status"` // scheduled | running | review | done | failed | stopped | interrupted
-	Error        string            `json:"error,omitempty"`
-	Started      time.Time         `json:"started"`
-	Ended        time.Time         `json:"ended,omitzero"`
-	Options      FlowRunOptions    `json:"options"`
-	Steps        []FlowStepState   `json:"steps"`
-	Outputs      []FlowOutputState `json:"outputs"`
-	Usage        store.Usage       `json:"usage"`
-	Agent        string            `json:"agent"`
-	Model        string            `json:"model,omitempty"`
-	Pass         int               `json:"pass"`
-	Passes       int               `json:"passes"`
-	Item         int               `json:"item"`
-	Items        int               `json:"items"`
-	ItemLabel    string            `json:"itemLabel,omitempty"`
-	Review       *FlowReview       `json:"review,omitempty"`
-	Changes      []string          `json:"changes,omitempty"` // improvements saved to the flow
-	MinutesSaved int               `json:"minutesSaved"`
-	// Trial: this run tried changed steps on an unsaved copy of the flow
-	Trial *FlowTrial `json:"trial,omitempty"`
-}
-
-// FlowDecision answers a review.
-type FlowDecision struct {
-	Action  string     `json:"action"` // continue | stop | refine | command | edit | retry | no-more-reviews | next (an Improve step: another round, Prompt the feedback) | choose (a Decision: Branch)
-	Prompt  string     `json:"prompt,omitempty"`
-	Command string     `json:"command,omitempty"`
-	Output  string     `json:"output,omitempty"`
-	Node    *flow.Node `json:"node,omitempty"`   // retry with these settings
-	Save    bool       `json:"save,omitempty"`   // keep the improvement in the flow
-	Branch  string     `json:"branch,omitempty"` // choose: the path a person chose (a Decision the AI decides)
-}
-
-type flowRun struct {
-	mu       sync.Mutex
-	st       FlowRunState
-	flow     *flow.Flow
-	cancel   context.CancelFunc
-	decide   chan FlowDecision
-	done     chan struct{}
-	seq      int
-	t0       time.Time
-	noReview bool
-	// refSecrets: {{project_secret.X}} and {{keychain.X}}, looked up at
-	// the start (memory only)
-	refSecrets map[string]string
-	gathered   map[string][]flow.ItemResult // a Gather's results, for execStep
-	// toolArgs: the arguments each tool step last ran with (secrets in
-	// place; memory only), for an Improve step that runs it again
-	toolArgs map[string]map[string]any
-	// paired: an Improve step's tool step's last result, for runNodes
-	paired map[string]pairedResult
-}
-
-type pairedResult struct {
-	out, err string
-}
-
-// ErrFlowStopped ends a run the user stopped.
-var errFlowStopped = errors.New("stopped")
-
 type flowCtxKey struct{}
 type flowCtxVal struct{ run, step string }
 
@@ -261,15 +50,6 @@ func flowRunFrom(ctx context.Context) (string, string) {
 		return v.run, v.step
 	}
 	return "", ""
-}
-
-const maxStateText = 24 << 10
-
-func clip(s string) (string, bool) {
-	if len(s) <= maxStateText {
-		return s, false
-	}
-	return s[:maxStateText], true
 }
 
 // --- API -------------------------------------------------------------------------
@@ -375,15 +155,15 @@ func (h *Hub) startFlow(root string, f *flow.Flow, o FlowRunOptions, trial *Flow
 		}
 	}
 	runID := workflow.NewRunID()
-	fr := &flowRun{flow: f, decide: make(chan FlowDecision, 1), done: make(chan struct{}), t0: time.Now(), refSecrets: refs}
-	fr.st = FlowRunState{ID: runID, FlowID: f.ID, FlowName: f.Name, Status: "running", Started: time.Now(), Options: o, Agent: agentName, Model: model,
+	fr := &flowRun{Flow: f, Decide: make(chan FlowDecision, 1), Done: make(chan struct{}), T0: time.Now(), RefSecrets: refs}
+	fr.St = FlowRunState{ID: runID, FlowID: f.ID, FlowName: f.Name, Status: "running", Started: time.Now(), Options: o, Agent: agentName, Model: model,
 		Outputs: []FlowOutputState{}, MinutesSaved: f.EstimatedMinutes(), Trial: trial}
-	fr.st.Steps = stepStates(f)
+	fr.St.Steps = stepStates(f)
 	ctx, cancel := context.WithCancel(h.ctx)
 	if o.TimeoutMinutes > 0 {
 		ctx, cancel = context.WithTimeout(h.ctx, time.Duration(o.TimeoutMinutes)*time.Minute)
 	}
-	fr.cancel = cancel
+	fr.Cancel = cancel
 	h.mu.Lock()
 	if h.flowRuns == nil {
 		h.flowRuns = map[string]*flowRun{}
@@ -394,11 +174,11 @@ func (h *Hub) startFlow(root string, f *flow.Flow, o FlowRunOptions, trial *Flow
 	if trial != nil {
 		kind, title = "flow-trial", f.Name+" (trial)"
 	}
-	_ = h.Store.SaveRun(store.Run{ID: runID, Workspace: root, Workflow: f.ID, Step: "flow", Agent: agentName, Model: model, State: "running", Started: fr.st.Started, Kind: kind, Title: title, Ask: flowAsk(o.Inputs), Trigger: triggerTag(o.Trigger), TriggerName: triggerName(o.Trigger)})
+	_ = h.Store.SaveRun(store.Run{ID: runID, Workspace: root, Workflow: f.ID, Step: "flow", Agent: agentName, Model: model, State: "running", Started: fr.St.Started, Kind: kind, Title: title, Ask: flowAsk(o.Inputs), Trigger: triggerTag(o.Trigger), TriggerName: triggerName(o.Trigger)})
 	h.flowPublish(fr, "run.start", "Started flow "+f.Name, map[string]any{"flow": f.ID})
 	h.flowState(fr)
 	go h.execFlow(ctx, root, fr)
-	return fr.snapshot(), nil
+	return fr.Snapshot(), nil
 }
 
 // triggerTag is how a triggered run is tagged in history ("scheduled").
@@ -432,7 +212,7 @@ func (h *Hub) FlowRun(id string) (FlowRunState, error) {
 	fr := h.flowRuns[id]
 	h.mu.RUnlock()
 	if fr != nil {
-		return fr.snapshot(), nil
+		return fr.Snapshot(), nil
 	}
 	evs, err := h.Store.Events(id)
 	if err != nil {
@@ -483,14 +263,14 @@ func (h *Hub) DecideFlow(runID string, d FlowDecision) error {
 	if fr == nil {
 		return fmt.Errorf("run %s is not live", runID)
 	}
-	fr.mu.Lock()
-	waiting := fr.st.Status == "review"
-	fr.mu.Unlock()
+	fr.Mu.Lock()
+	waiting := fr.St.Status == "review"
+	fr.Mu.Unlock()
 	if !waiting {
 		return errors.New("the run is not waiting for a review")
 	}
 	select {
-	case fr.decide <- d:
+	case fr.Decide <- d:
 		return nil
 	default:
 		return errors.New("a decision is already being applied")
@@ -506,10 +286,10 @@ func (h *Hub) StopFlowRun(runID string) error {
 		return fmt.Errorf("run %s is not live", runID)
 	}
 	select {
-	case fr.decide <- FlowDecision{Action: "stop"}:
+	case fr.Decide <- FlowDecision{Action: "stop"}:
 	default:
 	}
-	fr.cancel()
+	fr.Cancel()
 	return nil
 }
 
@@ -580,64 +360,22 @@ func (h *Hub) FlowCredentials(id string) ([]FlowCredential, error) {
 
 // --- running ---------------------------------------------------------------------
 
-func stepStates(f *flow.Flow) []FlowStepState {
-	order, _ := f.Order()
-	out := make([]FlowStepState, 0, len(order))
-	for _, id := range order {
-		n := f.Node(id)
-		out = append(out, FlowStepState{ID: n.ID, Title: firstNonEmpty(n.Title, n.ID), Type: n.Type, Tool: n.Tool, Status: "pending"})
-	}
-	return out
-}
-
-func (fr *flowRun) snapshot() FlowRunState {
-	fr.mu.Lock()
-	defer fr.mu.Unlock()
-	b, _ := json.Marshal(fr.st)
-	var c FlowRunState
-	_ = json.Unmarshal(b, &c)
-	return c
-}
-
-func (fr *flowRun) step(id string) *FlowStepState {
-	for i := range fr.st.Steps {
-		if fr.st.Steps[i].ID == id {
-			return &fr.st.Steps[i]
-		}
-	}
-	return nil
-}
-
-func (fr *flowRun) update(fn func(st *FlowRunState)) {
-	fr.mu.Lock()
-	fn(&fr.st)
-	fr.mu.Unlock()
-}
-
-// events is how many events the run has published (flowPublish counts
-// them under the run's lock, from whichever goroutine publishes).
-func (fr *flowRun) events() int {
-	fr.mu.Lock()
-	defer fr.mu.Unlock()
-	return fr.seq
-}
-
 func (h *Hub) flowPublish(fr *flowRun, typ, summary string, data map[string]any) {
-	fr.mu.Lock()
-	fr.seq++
-	seq := fr.seq
-	fr.mu.Unlock()
+	fr.Mu.Lock()
+	fr.Seq++
+	seq := fr.Seq
+	fr.Mu.Unlock()
 	if data == nil {
 		data = map[string]any{}
 	}
-	data["dt"] = time.Since(fr.t0).Milliseconds()
+	data["dt"] = time.Since(fr.T0).Milliseconds()
 	step, _ := data["_step"].(string)
 	delete(data, "_step")
-	e := h.Bus.Publish(bus.Event{Seq: seq, RunID: fr.st.ID, Step: step, Type: typ, Summary: summary, Data: data})
+	e := h.Bus.Publish(bus.Event{Seq: seq, RunID: fr.St.ID, Step: step, Type: typ, Summary: summary, Data: data})
 	_ = h.Store.Append(e)
 }
 
 func (h *Hub) flowState(fr *flowRun) {
-	st := fr.snapshot()
+	st := fr.Snapshot()
 	h.flowPublish(fr, "flow.state", st.Status, map[string]any{"state": st, "flow": st.FlowID})
 }

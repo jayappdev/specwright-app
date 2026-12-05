@@ -42,36 +42,6 @@ type StepFix struct {
 	Usage   store.Usage  `json:"usage"`
 }
 
-// FlowTrial is a run that tried changed steps on an unsaved copy.
-type FlowTrial struct {
-	BaseRun string      `json:"baseRun"` // the run whose results it reused
-	Steps   []TrialStep `json:"steps"`   // the changed steps (a trial of a trial adds to them)
-	Reused  []string    `json:"reused"`  // the steps it did not run again
-	Applied bool        `json:"applied,omitempty"`
-	// Draft: a run of a flow wizard draft ("<session>/<draft>"), not saved as a flow
-	Draft string `json:"draft,omitempty"`
-	// From: run again from this step (flowrerun.go); Edited: the steps whose
-	// result was changed by hand before it; InputsChanged: flow inputs changed
-	From          string   `json:"from,omitempty"`
-	Edited        []string `json:"edited,omitempty"`
-	InputsChanged []string `json:"inputsChanged,omitempty"`
-	// SavedAs: the new version the changes were saved as
-	SavedAs string `json:"savedAs,omitempty"`
-	// Against: a flow version tried on this earlier run (of AgainstFlow);
-	// Changed: the steps that differ from the flow that run used
-	Against     string   `json:"against,omitempty"`
-	AgainstFlow string   `json:"againstFlow,omitempty"`
-	Changed     []string `json:"changed,omitempty"`
-}
-
-// TrialStep is one changed step.
-type TrialStep struct {
-	ID     string    `json:"id"`
-	Before flow.Node `json:"before"`
-	Node   flow.Node `json:"node"`
-	Why    string    `json:"why,omitempty"`
-}
-
 // runFlowCopy is the flow as a run ran it: the saved flow, with a trial's
 // changed steps.
 func (h *Hub) runFlowCopy(root string, st FlowRunState) (*flow.Flow, error) {
@@ -509,7 +479,7 @@ func (h *Hub) ApplyStepFix(runID string) (FlowState, error) {
 	fr := h.flowRuns[runID]
 	h.mu.RUnlock()
 	if fr != nil {
-		fr.update(func(s *FlowRunState) {
+		fr.Update(func(s *FlowRunState) {
 			s.Trial.Applied = true
 			s.Changes = append(s.Changes, "changed "+strings.Join(names, ", "))
 		})
