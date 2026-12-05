@@ -614,6 +614,14 @@ func (fr *flowRun) update(fn func(st *FlowRunState)) {
 	fr.mu.Unlock()
 }
 
+// events is how many events the run has published (flowPublish counts
+// them under the run's lock, from whichever goroutine publishes).
+func (fr *flowRun) events() int {
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+	return fr.seq
+}
+
 func (h *Hub) flowPublish(fr *flowRun, typ, summary string, data map[string]any) {
 	fr.mu.Lock()
 	fr.seq++
