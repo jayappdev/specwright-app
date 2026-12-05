@@ -17,6 +17,8 @@ const METHODS = [
   "ReadFile",
   "SetDiagram",
   "PickFolder",
+  "PickKnowledgeFile",
+  "PickKnowledgeFolder",
   "PickDiagram",
   "SaveTextFile",
   "Compile",

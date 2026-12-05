@@ -144,10 +144,25 @@ export function Knowledge() {
                         ? ` · ${kb.stats.tables} table${kb.stats.tables === 1 ? "" : "s"}`
                         : ""}
                       {` · ${kb.stats.passages} passages · ${fmtBytes(kb.stats.bytes)}`}
-                      {kb.stats.skipped?.length ? (
-                        <span title={kb.stats.skipped.join("\n")}> · {kb.stats.skipped.length} skipped</span>
-                      ) : null}
                     </p>
+                  )}
+                  {kb.indexed && kb.stats.skipped?.length > 0 && (
+                    <details
+                      className={"kn-skipped" + (kb.stats.documents === 0 ? " is-empty" : "")}
+                      open={kb.stats.documents === 0}
+                    >
+                      <summary>
+                        <Icon.warn />{" "}
+                        {kb.stats.documents === 0
+                          ? "Nothing was indexed: what was left out, and why"
+                          : "Left out, and why"}
+                      </summary>
+                      <ul>
+                        {kb.stats.skipped.map((x, i) => (
+                          <li key={i}>{x}</li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
                   <div className="kn-card-acts">
                     <button className="btn primary btn-sm" disabled={!!k.busy} onClick={() => index(kb.id)}>
@@ -454,11 +469,40 @@ function Editor() {
               openFilePicker({
                 onPick: add,
                 title: "Add a folder or file",
-                message: "Its text files are indexed (docs, data, code); larger than 2 MB are skipped.",
+                message:
+                  "Its text files are indexed (docs, data, code, Word, Excel and PowerPoint); larger than 2 MB are left out.",
               })
             }
           >
-            <Icon.folder /> Folder or file…
+            <Icon.folder /> From the project…
+          </button>
+          <button
+            className="btn secondary btn-sm"
+            title="A file anywhere on this computer: read each time the knowledge base is indexed"
+            onClick={async () => {
+              try {
+                const p = await backend.PickKnowledgeFile();
+                if (p) add("file", p);
+              } catch (err) {
+                toast(errMsg(err), "error");
+              }
+            }}
+          >
+            <Icon.file /> File on this computer…
+          </button>
+          <button
+            className="btn secondary btn-sm"
+            title="A folder anywhere on this computer: its files are read each time the knowledge base is indexed"
+            onClick={async () => {
+              try {
+                const p = await backend.PickKnowledgeFolder();
+                if (p) add("folder", p);
+              } catch (err) {
+                toast(errMsg(err), "error");
+              }
+            }}
+          >
+            <Icon.folder /> Folder on this computer…
           </button>
           <button
             className="btn secondary btn-sm"

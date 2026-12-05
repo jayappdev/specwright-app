@@ -6223,6 +6223,14 @@ export function createMockBackend(methods) {
         },
       );
     },
+    // Knowledge: a file or folder anywhere on this computer (the desktop
+    // app opens the system's picker)
+    async PickKnowledgeFile() {
+      return "/Users/you/Documents/Team Handbook/leave-policy.docx";
+    },
+    async PickKnowledgeFolder() {
+      return "/Users/you/Documents/Team Handbook";
+    },
     async ExportTrace(feature, format) {
       const r = (db.specReq ||= mockSpecReport());
       const p = r.feature.dir + "/traceability." + ({ csv: "csv", reqif: "reqif" }[format] || "md");
