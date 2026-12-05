@@ -56,6 +56,16 @@ type Box struct {
 	secret   func(ctx context.Context, name string) (string, error)
 	notify   func(title, message, link string) error
 	ask      func(ctx context.Context, r AskRequest) (AskReply, error)
+	guides   func() []GuidePage // app_guide's pages from the app (tools' guides)
+	// knowledge: the knowledge bases search_knowledge searches
+	knowledge func() []KnowledgeInfo
+	// connectors and useConnector: use_connector
+	connectors   func() []ConnectorInfo
+	useConnector func(ctx context.Context, id string, values map[string]string) (string, error)
+	// specIndex: spec_index
+	specIndex func(ctx context.Context, q SpecQuery) (string, error)
+	// specReport: spec_report
+	specReport func(ctx context.Context, r SpecReportArgs) (string, error)
 }
 
 // Config wires a Box to the app.
@@ -75,11 +85,25 @@ type Config struct {
 	// Ask shows multiple-choice questions to a person and waits for the
 	// answers (ask_user); ErrNoAnswer when nobody answers in time.
 	Ask func(ctx context.Context, r AskRequest) (AskReply, error)
+	// Guides adds pages to app_guide: the guides of the project's tools.
+	Guides func() []GuidePage
+	// Knowledge lists the knowledge bases search_knowledge searches.
+	Knowledge func() []KnowledgeInfo
+	// Connectors lists the project's connectors; UseConnector runs one
+	// with the values of its per-call parameters (use_connector).
+	Connectors   func() []ConnectorInfo
+	UseConnector func(ctx context.Context, id string, values map[string]string) (string, error)
+	// SpecIndex reads a Spec Kit feature's documents by section (core
+	// specindex.go): what spec_index answers
+	SpecIndex func(ctx context.Context, q SpecQuery) (string, error)
+	// SpecReport records an Implement run's report on one task (core
+	// queue.go): what spec_report does
+	SpecReport func(ctx context.Context, r SpecReportArgs) (string, error)
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

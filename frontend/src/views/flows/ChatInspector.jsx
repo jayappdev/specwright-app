@@ -4,8 +4,8 @@
 // steps and its tools, as the backend derives them: flow/chatflow.go).
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { Icon } from "../../ui.jsx";
-import { changed } from "../Flows.jsx";
-import { Field } from "./Inspector.jsx";
+import { changed } from "./model.jsx";
+import { Field } from "./parts.jsx";
 import { track } from "./Fields.jsx";
 
 // the steps with a path to id, and those id reaches

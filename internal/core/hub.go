@@ -83,8 +83,12 @@ type Hub struct {
 	compactMu  sync.Mutex
 	compacting map[string]bool
 	// Spec Kit download (see speckit.go)
-	sk        skDownload      // the Spec Kit download in progress (speckit.go)
-	perms     permissionState // permission prompts (permissions.go)
+	sk        skDownload          // the Spec Kit download in progress (speckit.go)
+	specIdx   specIndexState      // what step runs read through spec_index (specindex.go)
+	queue     *queueState         // open items of a tracked step running now (queue.go)
+	runCover  map[string][]string // the items each tracked run works on (queue.go)
+	traceMu   sync.Mutex          // trace.json: one writer at a time
+	perms     permissionState     // permission prompts (permissions.go)
 	runs      map[string]*workflow.Run
 	testCalls chan testCall
 	trig      *triggerStore  // triggers.go: the open project's trigger state
@@ -138,6 +142,7 @@ func New(o Options) (*Hub, error) {
 	}
 	h.watchRunEnds()
 	h.reportStoreErrors()
+	h.applyTimezone() // {{date}} and {{now}} in the person's timezone (preferences.go)
 	if o.Runner == "" {
 		go h.autoArchiveLoop()
 		go h.compactLoop()
@@ -735,6 +740,13 @@ func (h *Hub) ResetWorkflow() error {
 }
 
 func (h *Hub) onStepStatus(stepID, status, runID string) {
+	if h.queueRunStatus(stepID, status, runID) { // a run of open items (queue.go)
+		if status != "running" {
+			h.specReadDone(stepID, runID)
+		}
+		return
+	}
+	h.phaseRunStatus(stepID, status, runID) // a tracked step's items (queue.go)
 	if stepID == PlaygroundStep {
 		h.Bus.Publish(bus.Event{Type: "playground.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 		return
@@ -747,6 +759,9 @@ func (h *Hub) onStepStatus(stepID, status, runID string) {
 		_ = workflow.Save(root, h.wf)
 	}
 	h.mu.Unlock()
+	if status != "running" {
+		h.specReadDone(stepID, runID)
+	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 }
 
@@ -799,6 +814,9 @@ func (h *Hub) Compose(stepID, feedback string) (string, error) {
 		dir = filepath.Join(root, filepath.FromSlash(project))
 	}
 	specKitStep(dir, speckit.Status(dir).Integration, project, &w.Steps[i])
+	if w.Steps[i].Cmd == workflow.VerifyCmd {
+		w.Steps[i].Guide = verifyGuide(dir, project)
+	}
 	libs, prof := rebased(project, h.libsFor(root, h.profile), h.profile)
 	return workflow.Compose(&w, i, prof, libs, h.toolRefs(), feedback), nil
 }
@@ -836,7 +854,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 		h.mu.RUnlock()
 		return "", fmt.Errorf("cannot run %s: %s", h.wf.Steps[i].Title, why)
 	}
-	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit")
+	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit") || h.wf.Steps[i].Cmd == workflow.VerifyCmd
 	h.mu.RUnlock()
 	dir := h.specDir()
 	if specRun && !speckit.Status(dir).Initialized {
@@ -852,6 +870,9 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	runner := h.runner
 	h.mu.RUnlock()
 	_, _ = h.writeAgentContext() // the agent's instruction file follows Choose input
+	if specRun {
+		_, _ = speckit.EnsureTemplates(dir) // EARS spec, plan design elements, tagged tasks (speckit/templates.go)
+	}
 	prompt, err := h.Compose(stepID, "")
 	if err != nil {
 		return "", err
@@ -881,6 +902,11 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 const PlaygroundStep = "playground"
 
 // PromptOptions tune one playground run.
+// answerStyle: how a conversation's answers are written (Ask AI, the
+// Start page, Chats): what matters most in bold, so the answer can be read
+// at a glance. Not for flows' AI steps: their output is data.
+const answerStyle = "\n\nHOW TO WRITE YOUR ANSWER: in Markdown, in short paragraphs (lists or a table when that is clearer). Put in **bold** the few words that matter most to this conversation: the direct answer, key terms, names, numbers, dates, files and decisions — two or three per paragraph at most, never whole sentences or headings. When you save files (charts, tables, reports), name each with its full path and extension, e.g. `out/charts/sales.svg`, so the person can open it.\n"
+
 type PromptOptions struct {
 	Model string `json:"model,omitempty"` // overrides the agent's model for this run
 	Tools bool   `json:"tools"`           // offer the project's approved tools (extension_managed)
@@ -895,6 +921,12 @@ type PromptOptions struct {
 	// (on by default in the Playground): Copilot asks before editing files
 	// outside the project or running commands, instead of refusing them.
 	Interactive bool `json:"interactive,omitempty"`
+	// Memory: add the preferences learned in chats for every Chatflow
+	// (the Flow designer's start page answers with them)
+	Memory bool `json:"memory,omitempty"`
+	// NoPreferences leaves the person's preferences out (a conversation
+	// that turned them off)
+	NoPreferences bool `json:"noPreferences,omitempty"`
 }
 
 // RunPrompt sends a free-form prompt to the chosen agent in the workspace
@@ -916,6 +948,15 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 			return "", err
 		}
 		prompt = ctx + prompt
+	}
+	if root, err := h.need(); err == nil {
+		if !o.NoPreferences {
+			prompt += h.preferencesBlock(root, nil, false) // preferences.go: the question in history stays as asked
+		}
+		if o.Memory {
+			prompt += h.everywhereMemory(root) // flowintent.go
+		}
+		prompt += answerStyle
 	}
 	h.mu.RLock()
 	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(o.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: !o.Tools,
@@ -950,6 +991,13 @@ func (h *Hub) Decide(runID, kind, feedback string) error {
 	h.mu.RUnlock()
 	if run == nil {
 		return fmt.Errorf("run %s is not live (it may have been interrupted)", runID)
+	}
+	// the phase rule: a tracked step is approved only when every item is
+	// done or waived (queue.go)
+	if kind == "approve" {
+		if n := h.phaseOpen(run.Session.Step); n > 0 {
+			return openError(run.Session.Step, n)
+		}
 	}
 	return run.Session.Decide(session.Decision{Kind: kind, Feedback: feedback})
 }

@@ -3,7 +3,8 @@
 // flows), and the questions asked most, offered as starters.
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
-import { toast } from "../store.js";
+import { toast, saveText } from "../store.js";
+import { confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
 
 // useMemoryHints: a Chatflow's recent arguments and frequent questions
@@ -189,6 +190,21 @@ export function RememberChips({ flowId, items }) {
       })
       .catch((e) => setErr(String(e?.message || e)));
   };
+  // a clash: this one wins (the earlier one is forgotten), or the earlier one does
+  const choose = (it, mine) => {
+    setErr("");
+    Promise.all([
+      backend.UpdateChatMemory(flowId, it.id, { status: mine ? "kept" : "forgotten" }),
+      backend.UpdateChatMemory(flowId, it.clashId, { status: mine ? "forgotten" : "kept" }),
+    ])
+      .then(() => {
+        decided.set(it.id, mine ? "kept" : "forgotten");
+        decided.set(it.clashId, mine ? "forgotten" : "kept");
+        memoryChanged();
+        redraw((n) => n + 1);
+      })
+      .catch((e) => setErr(String(e?.message || e)));
+  };
   const shown = items.filter((it) => decided.get(it.id) !== "forgotten");
   if (!shown.length) return null;
   return (
@@ -200,6 +216,18 @@ export function RememberChips({ flowId, items }) {
           </span>
           {decided.get(it.id) === "kept" ? (
             <span className="muted">Kept</span>
+          ) : it.clashId && decided.get(it.clashId) !== "forgotten" ? (
+            <span className="mem-pref-acts mem-clash">
+              <span className="muted" title="Until you choose, the newer one is used">
+                differs from “{it.clashText}”
+              </span>
+              <button type="button" className="btn secondary small" onClick={() => choose(it, true)}>
+                Use this one
+              </button>
+              <button type="button" className="btn secondary small" onClick={() => choose(it, false)}>
+                Keep the earlier one
+              </button>
+            </span>
           ) : (
             <span className="mem-pref-acts">
               <span className="muted" title="Saved as a guess until you choose">
@@ -366,6 +394,23 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
               {m.kind === "preference" && (
                 <button
                   className="link"
+                  title="Add it to Settings › Your preferences: every chat, Ask AI and flow, in every project (it is forgotten here)"
+                  onClick={() =>
+                    backend
+                      .MoveToUserPreferences(flowId, m.id)
+                      .then(() => {
+                        toast("Moved to Your preferences (Settings).");
+                        onChange?.();
+                      })
+                      .catch((e) => toast(String(e?.message || e), "error"))
+                  }
+                >
+                  Move to Your preferences
+                </button>
+              )}
+              {m.kind === "preference" && (
+                <button
+                  className="link"
                   title={
                     m.family === "*"
                       ? "Use it in this Chatflow only"
@@ -418,6 +463,37 @@ export function MemorySection({ flowId, version, used, started, onOpenSession })
   const [q, setQ] = useState("");
   const [showForgotten, setShowForgotten] = useState(false);
   const [settings, setSettings] = useState(null);
+  const [off, setOff] = useState(null); // memory off for this Chatflow
+  useEffect(() => {
+    backend.ChatMemoryOff?.(flowId).then(setOff, () => setOff(null));
+  }, [flowId, version]);
+  const turn = (v) =>
+    backend
+      .SetChatMemoryOff(flowId, v)
+      .then(() => setOff(v))
+      .catch((x) => toast(String(x?.message || x), "error"));
+  const exportIt = () =>
+    backend
+      .ExportChatMemory(flowId)
+      .then((md) => saveText(flowId + "-memory.md", md, "text/markdown"))
+      .catch((x) => toast(String(x?.message || x), "error"));
+  const clearAll = async () => {
+    if (
+      !(await confirmDialog(
+        "Everything this Chatflow remembers is deleted: preferences, saved queries, what is often run, questions and session summaries. Preferences for all Chatflows stay. This cannot be undone (Export keeps a copy first).",
+        { title: "Forget everything?", ok: "Forget everything", danger: true },
+      ))
+    )
+      return;
+    backend
+      .ClearChatMemory(flowId)
+      .then((n) => {
+        toast(n ? `Forgot ${n} item${n === 1 ? "" : "s"}.` : "There was nothing to forget.");
+        reload();
+        memoryChanged();
+      })
+      .catch((x) => toast(String(x?.message || x), "error"));
+  };
   const { items, sums, err, reload } = useChatMemory(flowId, q.trim(), version);
   useEffect(() => {
     backend.ChatMemorySettings?.().then(setSettings, () => {});
@@ -488,6 +564,26 @@ export function MemorySection({ flowId, version, used, started, onOpenSession })
             ))}
         </div>
       )}
+      {off !== null && (
+        <label
+          className="mem-setting"
+          title="Off: nothing is learned from this Chatflow's sessions or sent to its AI; what it holds stays"
+        >
+          <input type="checkbox" checked={!off} onChange={(e) => turn(!e.target.checked)} /> Remember this
+          Chatflow's sessions
+        </label>
+      )}
+      {off && (
+        <small className="muted">Memory is off for this Chatflow: nothing new is learned or sent.</small>
+      )}
+      <div className="mem-tools">
+        <button className="link" onClick={exportIt} title="Everything it remembers, as a Markdown file">
+          Export
+        </button>
+        <button className="link danger" onClick={clearAll}>
+          Forget everything…
+        </button>
+      </div>
       {settings && (
         <label className="mem-setting" title="One call with the agent's fastest model when a session ends">
           <input

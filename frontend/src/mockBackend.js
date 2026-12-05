@@ -20,6 +20,7 @@ import {
   liveParents,
 } from "./flowRows.js";
 import { BUILTINS } from "./builtins.generated.js";
+import { builtinCategory, guessCategory } from "./toolCategories.js";
 
 // built-in tools as flow tools ("builtin:<name>"), shaped like project tools (mirrors core.FlowBuiltinTools)
 const NOT_IN_FLOWS = new Set(["todo_list", "get_command_output"]);
@@ -334,6 +335,17 @@ const specKit = () => ({
       "e.g. Implement phase 1 and 2 tasks only.",
       "Work task by task, run the build after each one, stop on the first failure.",
     ),
+    {
+      ...step(
+        "verify",
+        "Verify",
+        "What to check, beyond each requirement's tests",
+        "e.g. Run the integration tests against the test database too.",
+        "Run each requirement's tests; report it verified only when they ran and passed.",
+      ),
+      cmd: "/flowwright.verify",
+      input: "Run the tests of every requirement and report each one.",
+    },
   ],
 });
 
@@ -628,6 +640,16 @@ export function createMockBackend(methods) {
         status: db.wf.steps[k].status === "done" ? "done" : "pending",
       });
   }
+  // Verify (after Implement) for workflows saved before it existed
+  if (db.wf.id === "speckit" && !db.wf.steps.some((x) => x.id === "verify")) {
+    const impl = db.wf.steps.find((x) => x.id === "implement");
+    if (impl && db.wf.steps[db.wf.steps.length - 1] === impl)
+      db.wf.steps.push({
+        ...specKit().steps.find((x) => x.id === "verify"),
+        options: { ...db.wf.steps[0].options },
+        status: impl.status === "done" ? "done" : "pending",
+      });
+  }
   const persist = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify(db));
@@ -642,7 +664,7 @@ export function createMockBackend(methods) {
   const pendingAsks = new Map();
   const pendingPerms = new Map();
   const cxProject = {}; // Copilot extensions loaded into the preview project
-  const infoOf = (s) => {
+  const infoOf0 = (s) => {
     const src = s.source || "auto",
       env = s.env || s.name,
       envSet = env in ENV,
@@ -667,6 +689,14 @@ export function createMockBackend(methods) {
                 : "ask";
     return { name: s.name, source: src, env, envSet, via };
   };
+  // a project secret of the same name is used after this session's value (secrets.go)
+  const infoOf = (s) => {
+    const st = infoOf0(s);
+    const src = s.source || "auto";
+    if (!(s.name in secrets) && (db.projectSecrets || {})[s.name] && ["auto", "ask", "session"].includes(src))
+      return { ...st, via: "project" };
+    return st;
+  };
   // like Hub.ResolveSecrets: session → env → ask the user through the UI
   const resolveSecrets = async (tool, list) => {
     const vals = {},
@@ -674,6 +704,7 @@ export function createMockBackend(methods) {
     for (const s of list || []) {
       const st = infoOf(s);
       if (st.via === "session") vals[s.name] = secrets[s.name];
+      else if (st.via === "project") vals[s.name] = db.projectSecrets[s.name].value;
       else if (st.via === "env") vals[s.name] = ENV[st.env];
       else if (st.via === "ask") ask.push(s);
       else
@@ -1248,6 +1279,39 @@ export function createMockBackend(methods) {
         });
         continue;
       }
+      if (kind === "chart") {
+        // the chart tool (builtin/chart.go): a drawn SVG, saved in the project
+        const [slug, title, labels, values] = arg;
+        const path = `out/charts/${slug}.svg`;
+        const max = Math.max(...values),
+          w = 520,
+          h = 260,
+          bw = 400 / values.length;
+        const bars = values
+          .map((v, i) => {
+            const bh = Math.round((v / max) * 170);
+            const x = 70 + i * bw + 8;
+            return `<rect x="${x}" y="${210 - bh}" width="${bw - 16}" height="${bh}" fill="${["#6366f1", "#22d3ee", "#a78bfa", "#f472b6"][i % 4]}"/><text x="${x + (bw - 16) / 2}" y="228" font-size="12" text-anchor="middle" fill="#555">${labels[i]}</text><text x="${x + (bw - 16) / 2}" y="${204 - bh}" font-size="11" text-anchor="middle" fill="#333">${v}</text>`;
+          })
+          .join("");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-specwright-chart="1" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="-apple-system, Helvetica, Arial, sans-serif"><title>${title}</title><desc>Saved as ${path}</desc><rect width="${w}" height="${h}" fill="#fff"/><text x="20" y="28" font-size="15" font-weight="600" fill="#222">${title}</text><line x1="70" y1="210" x2="480" y2="210" stroke="#ccc"/>${bars}</svg>`;
+        run.pub("tool.call", "chart " + title, {
+          tool: "mcp__agentbridge__chart",
+          args: { title, type: "bar" },
+          id,
+        });
+        await wait(300);
+        db.files[path] = svg;
+        persist();
+        run.pub("tool.result", "chart ok · 310ms", {
+          tool: "mcp__agentbridge__chart",
+          id,
+          ok: true,
+          duration_ms: 310,
+          output: svg,
+        });
+        continue;
+      }
       if (kind === "ext") {
         const e = db.exts.find((x) => x.name === arg);
         run.pub("tool.call", "extension_managed " + arg, {
@@ -1774,6 +1838,12 @@ export function createMockBackend(methods) {
       replace: true,
     },
     "split-lines": { name: "Lines → JSON array", group: "Convert" },
+    jsonata: {
+      name: "JSONata expression",
+      group: "JSON",
+      help: "Query and reshape the input JSON with JSONata (jsonata.org): paths, filters [price > 10], maps, $sum, $count, $map, $filter, $join, ~> chains and object constructors. The flow's inputs are $inputs and the whole input is also $input.",
+      expr: "JSONata expression",
+    },
     "json-path": {
       name: "Pick a JSON value",
       group: "JSON",
@@ -3657,6 +3727,8 @@ export function createMockBackend(methods) {
           null,
           2,
         );
+      case "jsonata":
+        throw new Error("JSONata runs in the desktop app (the browser preview has no JSONata engine)");
       case "json-path":
         return jpath(JSON.parse(input), n.expr);
       case "json-pick": {
@@ -5770,7 +5842,7 @@ export function createMockBackend(methods) {
       const startRun0 = startRun;
       const startRunP = (st) => startRun0({ ...st, ...meta, rawPrompt: ctxText + (st.rawPrompt || "") });
       const q = prompt.trim(),
-        req = (q.match(/\nRequest: (.*)/) || [])[1] || q,
+        req = (q.match(/\nRequest: (.*)/) || [])[1] || o.ask || q,
         short = req.length > 80 ? req.slice(0, 80) + "…" : req;
       if (/ask_user|ask me/i.test(q)) {
         // the agent asks you multiple-choice questions (ask_user)
@@ -5878,11 +5950,36 @@ export function createMockBackend(methods) {
         ["Read", "src/main/java/com/acme/orders/domain/OrderStatus.java"],
       ];
       if (o.tools && /dto|openapi|generat/i.test(q)) script.push(["ext", "gen-dto"]);
+      if (/chart|graph|plot/i.test(req)) {
+        // charts: drawn, then named without their extension (as AIs do)
+        script.push([
+          "chart",
+          ["regional-sales", "Q2 sales by region", ["EU", "US", "APAC", "LATAM"], [420, 380, 260, 140]],
+        ]);
+        script.push([
+          "chart",
+          ["monthly-orders", "Orders per month", ["Jan", "Feb", "Mar", "Apr"], [120, 150, 135, 190]],
+        ]);
+        script.push([
+          "say",
+          "I made **two example charts** with made-up data:\n\n- **Bar chart:** Q2 sales across **four regions**.\n- **Monthly orders:** January to April.\n\nSaved outputs:\n\n- `out/charts/regional-sales`\n- `out/charts/monthly-orders`",
+        ]);
+        return startRunP({
+          id: "playground",
+          title: "Playground",
+          input: q,
+          rawPrompt: q,
+          gate: false,
+          script,
+          status: "pending",
+          lastRun: "",
+        });
+      }
       if (/web|fetch|url|http|install|setup|set up/i.test(req))
         script.push(["WebFetch", "https://docs.example.com/install"]);
       script.push([
         "say",
-        `Here is what I found for “${short}”:\n\n• The project is an orders service (Java 21, Maven) laid out hexagonally: domain, application, ports.\n• The spec in specs/001-orders/spec.md covers placing an order and rejecting it when stock is missing.\n• OrderStatus has three states: NEW, PLACED and REJECTED.\n\nThis is the browser preview's scripted agent; the desktop app sends your prompt to ${agent === "copilot" ? "the Copilot CLI" : "Claude Code"}.`,
+        `Here is what I found for “${short}”:\n\n• The project is an **orders service** (**Java 21**, Maven) laid out hexagonally: domain, application, ports.\n• The spec in **specs/001-orders/spec.md** covers placing an order and **rejecting it when stock is missing**.\n• OrderStatus has **three states**: NEW, PLACED and REJECTED.\n\nThis is the browser preview's scripted agent; the desktop app sends your prompt to ${agent === "copilot" ? "the Copilot CLI" : "Claude Code"}.`,
       ]);
       if (o.parents?.length)
         script.unshift(["Read", resultsDir(o.parents[o.parents.length - 1]) + "/answer.md"]);
@@ -5976,6 +6073,312 @@ export function createMockBackend(methods) {
     },
     async ToolTags() {
       return clone((db.toolTags ||= {}));
+    },
+    // connectors (core connectors.go): a tool with its configuration fixed
+    // and the parameters the AI decides per call
+    // Spec workflow › Requirements (core specindex.go): a sample feature,
+    // its requirements with the EARS check worked out ahead of time
+    async SpecRequirements(feature) {
+      if (db.specReq?.v !== 2) db.specReq = mockSpecReport(); // saved by an older preview
+      const r = db.specReq;
+      if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
+      return clone(r);
+    },
+    // tracked steps' items (core queue.go)
+    async StepQueue(step) {
+      const all = (db.stepQueues ||= {});
+      const tracked = ["clarify", "plan", "tasks", "implement", "verify"].includes(step);
+      const q = tracked ? (all[step] ||= mockQueue(step)) : { items: [] };
+      mockQueueCounts(q);
+      return clone({
+        ...q,
+        step,
+        tracked,
+        approved: db.wf?.steps?.find((x) => x.id === step)?.status === "done",
+      });
+    },
+    async SetStepQueue(step, runs, auto) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      Object.assign(q, { runs: runs || "together", auto: !!auto && step === "implement" });
+      persist();
+      return api.StepQueue(step);
+    },
+    async RunQueue(step) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      const open = q.items.filter((x) => x.state === "queued");
+      const groups = q.runs === "item" ? open.map((x) => [x]) : [open];
+      q.running = true;
+      const next = () => {
+        const g = groups.shift();
+        if (q.stopping || !g || !g.length) {
+          Object.assign(q, { running: false, current: [], stopping: false });
+          persist();
+          return;
+        }
+        for (const it of g) Object.assign(it, { state: "running", runs: (it.runs || 0) + 1, at: now() });
+        q.current = g.map((x) => x.id);
+        persist();
+        setTimeout(() => {
+          for (const it of g)
+            if (step === "implement")
+              Object.assign(
+                it,
+                q.auto
+                  ? {
+                      state: "done",
+                      by: "the run's report (verified)",
+                      verified: true,
+                      evidence: "mvn test: 12 passed",
+                      note: "",
+                    }
+                  : {
+                      state: "review",
+                      verified: true,
+                      evidence: "mvn test: 12 passed",
+                      note: "verified: accept it",
+                    },
+              );
+            else Object.assign(it, { state: "done", by: "the check", note: "" });
+          persist();
+          next();
+        }, 1400);
+      };
+      next();
+    },
+    async StopQueue(step) {
+      ((db.stepQueues ||= {})[step] ||= mockQueue(step)).stopping = true;
+      persist();
+    },
+    async QueueItemAction(step, id, action, note) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      const it = q.items.find((x) => x.id === id);
+      if (!it) throw new Error("no item " + id);
+      if (action === "waive" && !note?.trim()) throw new Error("say why it is waived");
+      if (action === "accept" && step !== "implement")
+        throw new Error("a requirement's check decides it here: redo it, or waive it");
+      Object.assign(
+        it,
+        {
+          accept: { state: "done", by: "you", note: "" },
+          redo: { state: "queued", note: note || "run again", by: "redo" },
+          reopen: { state: "queued", note: "", by: "" },
+          waive: { state: "waived", by: "you", note },
+        }[action],
+        { at: now() },
+      );
+      persist();
+      return api.StepQueue(step);
+    },
+    async ApproveQueue(step) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      mockQueueCounts(q);
+      if (!q.complete)
+        throw new Error(
+          `${q.open} items still open in ${step}: each must be done or waived before the phase is approved`,
+        );
+      const st = db.wf?.steps?.find((x) => x.id === step);
+      if (st) st.status = "done";
+      persist();
+    },
+    async PrepareTracking(feature) {
+      const r = (db.specReq ||= mockSpecReport());
+      return api.RunPrompt(
+        `Prepare the Spec Kit feature \`${r.feature.dir}\` for FlowWright's traceability, without changing what it says.`,
+        {
+          title: "Prepare " + r.feature.name + " for tracking",
+        },
+      );
+    },
+    async ExportTrace(feature, format) {
+      const r = (db.specReq ||= mockSpecReport());
+      const p = r.feature.dir + "/traceability." + (format === "csv" ? "csv" : "md");
+      db.files[p] =
+        format === "csv"
+          ? "requirement,status,design,tasks,tests\n" +
+            r.matrix.rows
+              .map((x) =>
+                [x.id, x.status, x.design.join(" "), x.tasks.join(" "), x.tests.join(" ")].join(","),
+              )
+              .join("\n")
+          : "# Traceability: " +
+            r.feature.name +
+            "\n\n| Requirement | Status | Design | Tasks | Tests |\n|---|---|---|---|---|\n" +
+            r.matrix.rows
+              .map(
+                (x) =>
+                  `| **${x.id}** ${x.text} | ${x.status} | ${x.design.join(", ") || "—"} | ${x.tasks.join(", ") || "—"} | ${x.tests.join(", ") || "—"} |`,
+              )
+              .join("\n");
+      persist();
+      return p;
+    },
+    async FixRequirementCase(feature, ids) {
+      const r = (db.specReq ||= mockSpecReport());
+      for (const it of r.items) {
+        if (it.kind !== "requirement" || (ids?.length && !ids.includes(it.id))) continue;
+        const f = it.ears?.findings?.find((x) => x.code === "case");
+        if (!f) continue;
+        it.text = f.fix;
+        it.changed = now();
+        it.ears.findings = it.ears.findings.filter((x) => x !== f);
+      }
+      persist();
+      return clone(r);
+    },
+    async Connectors() {
+      return clone(db.connectors || []);
+    },
+    async SaveConnector(c) {
+      const e = extensions().find((x) => x.name === c.tool);
+      if (!e) throw new Error(`no tool "${c.tool}"`);
+      if (!(c.name || "").trim()) throw new Error("name the connector");
+      const names = (e.params || []).map((p) => p.name);
+      const dynamic = (c.dynamic || []).filter((n) => names.includes(n));
+      const fixed = Object.fromEntries(
+        Object.entries(c.fixed || {}).filter(
+          ([k, v]) => names.includes(k) && !dynamic.includes(k) && String(v).trim(),
+        ),
+      );
+      for (const p of e.params || [])
+        if (p.required && !dynamic.includes(p.name) && !fixed[p.name])
+          throw new Error(`${p.name} is required: give it a value, or let the AI decide it`);
+      db.connectors ||= [];
+      let id = c.id;
+      if (!id) {
+        const base =
+          c.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "") || "connector";
+        id = base;
+        for (let i = 2; db.connectors.some((x) => x.id === id); i++) id = base + "-" + i;
+      }
+      const out = {
+        id,
+        name: c.name.trim(),
+        desc: c.desc || "",
+        tool: c.tool,
+        fixed,
+        dynamic,
+        updated: now(),
+      };
+      db.connectors = [...db.connectors.filter((x) => x.id !== id), out].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+      persist();
+      return clone(out);
+    },
+    async DeleteConnector(id) {
+      db.connectors = (db.connectors || []).filter((x) => x.id !== id);
+      persist();
+    },
+    async SetChatConnectors(flow, id, ids) {
+      const sess = db.chats?.sessions.find((s) => s.flow === flow && s.id === id);
+      if (!sess) throw new Error("no session " + id);
+      for (const x of ids || [])
+        if (!(db.connectors || []).some((c) => c.id === x)) throw new Error(`no connector "${x}"`);
+      sess.connectors = [...new Set(ids || [])];
+      persist();
+      return clone(sess);
+    },
+    async ToolConnections() {
+      return clone(db.connections || {});
+    },
+    async SaveToolConnection(tool, args) {
+      db.connections ||= {};
+      const clean = Object.fromEntries(Object.entries(args || {}).filter(([k, v]) => k && String(v).trim()));
+      if (Object.keys(clean).length) db.connections[tool] = { args: clean, updated: now() };
+      else delete db.connections[tool];
+      persist();
+      return clone(db.connections);
+    },
+    async RunConnector(tool, args) {
+      const e = extensions().find((x) => x.name === tool);
+      if (!e) throw new Error(`no tool "${tool}"`);
+      const missing = (e.secrets || []).filter(
+        (x) => !x.optional && ["ask", "missing"].includes(infoOf(x).via),
+      );
+      if (missing.length)
+        throw new Error(
+          `${missing.map((x) => x.name).join(", ")} has no value: set it for this session or the project`,
+        );
+      await wait(700);
+      const out =
+        e.sampleOutput ||
+        JSON.stringify(
+          [
+            { id: "R-1", status: "open", owner: "ana", total: 120.5, ...args },
+            { id: "R-2", status: "closed", owner: "bo", total: 80 },
+          ],
+          null,
+          2,
+        );
+      const path = `.codegen/connections/${slug(tool)}/${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}.json`;
+      db.files[path] = out;
+      persist();
+      return { path, kind: "data", bytes: out.length, preview: out.slice(0, 400) };
+    },
+    async KnowledgeBases() {
+      return clone(db.kbs || []);
+    },
+    async SaveKnowledgeBase(kb) {
+      const name = String(kb.name || "").trim();
+      if (!name) throw new Error("name the knowledge base");
+      const sources = (kb.sources || []).filter((x) => String(x.value || "").trim());
+      if (!sources.length) throw new Error("add at least one source: a folder, a file, a web page or a tool");
+      db.kbs ||= [];
+      const i = db.kbs.findIndex((k) => k.id === kb.id);
+      let id = kb.id || slug(name) || "knowledge";
+      if (!kb.id) for (let n = 2; db.kbs.some((k) => k.id === id); n++) id = slug(name) + "-" + n;
+      const next = {
+        stats: { documents: 0, passages: 0, tables: 0, bytes: 0 },
+        ...(i >= 0 ? db.kbs[i] : {}),
+        ...kb,
+        id,
+        name,
+        sources,
+      };
+      if (i >= 0) db.kbs[i] = next;
+      else db.kbs.push(next);
+      persist();
+      return clone(next);
+    },
+    async IndexKnowledgeBase(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      await wait(900);
+      const docs = kb.sources.reduce((n, x) => n + (x.kind === "folder" ? 12 : 1), 0);
+      kb.stats = {
+        documents: docs,
+        passages: docs * 7,
+        tables: kb.sources.some((x) => /\.(csv|json)$/.test(x.value)) ? 1 : 0,
+        bytes: docs * 4200,
+      };
+      kb.indexed = now();
+      persist();
+      return clone(kb);
+    },
+    async DeleteKnowledgeBase(id) {
+      db.kbs = (db.kbs || []).filter((k) => k.id !== id);
+      persist();
+    },
+    async ToolCategories() {
+      const chosen = db.toolCats || {};
+      const out = {};
+      for (const b of BUILTINS) out["builtin:" + b.name] = { category: builtinCategory(b.name) };
+      for (const e of extensions())
+        out[e.name] = chosen[e.name]
+          ? { category: chosen[e.name], set: true }
+          : { category: guessCategory(e.name, e.desc) };
+      return out;
+    },
+    async SetToolCategory(tool, category) {
+      if (String(tool).startsWith("builtin:")) throw new Error("a built-in tool's category is fixed");
+      db.toolCats ||= {};
+      if (category) db.toolCats[tool] = category;
+      else delete db.toolCats[tool];
+      persist();
+      return this.ToolCategories();
     },
     async SetToolTags(tool, tags) {
       const clean = [
@@ -6840,6 +7243,63 @@ export function createMockBackend(methods) {
     },
     // a saved query: a question asked in another session that shares two
     // longer words with this one (the Go side matches the recipes' words)
+    // memory controls: off per Chatflow, export, clear (the Go side: chatmemoryctl.go)
+    async ChatMemoryOff(flow) {
+      return !!(db.memoryOff || {})[flow.replace(/-v\d+$/, "")];
+    },
+    async SetChatMemoryOff(flow, off) {
+      (db.memoryOff ||= {})[flow.replace(/-v\d+$/, "")] = !!off;
+      persist();
+    },
+    async ExportChatMemory(flow) {
+      const ms = await this.ChatMemory(flow, "");
+      const live = ms.filter((m) => m.status !== "forgotten");
+      const kinds = [
+        ["preference", "Preferences"],
+        ["recipe", "Saved queries"],
+        ["question", "Questions asked"],
+      ];
+      return (
+        `# What ${flow} remembers\n` +
+        kinds
+          .map(([k, t]) => {
+            const l = live.filter((m) => m.kind === k);
+            return l.length ? `\n## ${t}\n\n` + l.map((m) => `- ${m.text}`).join("\n") + "\n" : "";
+          })
+          .join("")
+      );
+    },
+    async ClearChatMemory(flow) {
+      const fam = flow.replace(/-v\d+$/, "");
+      const before = (db.memories || []).length;
+      db.memories = (db.memories || []).filter((m) => m.family !== fam);
+      persist();
+      return before - db.memories.length;
+    },
+    // Settings › Your preferences (the Go side: preferences.go)
+    async UserPreferences() {
+      return clone(db.userPrefs || { text: "", timezone: "", chats: true, flows: true });
+    },
+    async SaveUserPreferences(p) {
+      const text = String(p.text || "").trim();
+      if ([...text].length > 2000)
+        throw new Error("keep it under 2000 characters: it goes into every prompt");
+      db.userPrefs = { text, timezone: String(p.timezone || "").trim(), chats: !!p.chats, flows: !!p.flows };
+      persist();
+      return clone(db.userPrefs);
+    },
+    async ProjectPreferences() {
+      return { path: ".codegen/preferences.md", text: "", exists: false };
+    },
+    async MoveToUserPreferences(flow, id) {
+      const m = (db.memories || []).find((x) => x.id === id && x.kind === "preference");
+      if (!m) throw new Error("only a preference can be moved to your preferences");
+      const p = await this.UserPreferences();
+      if (!p.text.split("\n").some((l) => l.trim().toLowerCase() === m.text.toLowerCase()))
+        p.text = (p.text + "\n" + m.text).trim();
+      m.status = "forgotten";
+      return this.SaveUserPreferences(p);
+    },
     async ChatRecipeMatch(flow, question) {
       const c = db.chats || { sessions: [], messages: {} };
       const words = (t) => new Set(t.toLowerCase().match(/[a-z]{4,}/g) || []);
@@ -7163,7 +7623,7 @@ export function createMockBackend(methods) {
       // a lasting wish in the question ("in euros", "always …") becomes a
       // guessed preference, as the Go side does from the answer's Remember: line
       const remember = [];
-      const pref = /\b(in euros|always|never|from now on|leave out|prefer)\b/i.exec(text);
+      const pref = /\b(in euros|in dollars|always|never|from now on|leave out|prefer)\b/i.exec(text);
       if (pref) {
         const m = {
           id: "mem" + Date.now(),
@@ -7173,15 +7633,31 @@ export function createMockBackend(methods) {
           kind: "preference",
           text: /euros/i.test(text)
             ? "Amounts in €"
-            : text
-                .trim()
-                .replace(/[.!]+$/, "")
-                .slice(0, 120),
+            : /dollars/i.test(text)
+              ? "Amounts in $"
+              : text
+                  .trim()
+                  .replace(/[.!]+$/, "")
+                  .slice(0, 120),
           status: "guessed",
           created: now(),
         };
+        // a clash (the Go side: chatclash.go): another amount currency
+        const other = (db.memories || []).find(
+          (x) =>
+            x.family === m.family &&
+            x.kind === "preference" &&
+            x.status !== "forgotten" &&
+            /^Amounts in [€$]/.test(x.text) &&
+            /^Amounts in [€$]/.test(m.text) &&
+            x.text.slice(0, 12) !== m.text.slice(0, 12),
+        );
         (db.memories ||= []).push(m);
-        remember.push({ id: m.id, text: m.text });
+        remember.push({
+          id: m.id,
+          text: m.text,
+          ...(other ? { clashId: other.id, clashText: other.text } : {}),
+        });
       }
       const t0 = tool ? 1100 : 400;
       const parts = answer.split("\n\n");
@@ -7341,9 +7817,13 @@ export function createMockBackend(methods) {
       delete wizards()[id];
       persist();
     },
-    async WizardStart(request, model) {
+    async WizardStartWith(request, model, intent) {
+      return this.WizardStart(request, model, intent);
+    },
+    async WizardStart(request, model, intent) {
       if (!String(request || "").trim()) throw new Error("describe what the flow should do");
       const s = {
+        ...(intent ? { intent } : {}),
         id: new Date().toISOString().replace(/\D/g, "").slice(0, 14) + "-" + slug(request.slice(0, 40)),
         title: request.slice(0, 80),
         created: now(),
@@ -9288,6 +9768,284 @@ function skeleton(lang, name, desc, params, body = {}) {
         `// ${name}: ${desc}\nconst [${ps.join(", ")}] = process.argv.slice(2);\n${ps[0] ? `if (!${ps[0]}) { console.error("${ps[0]} is required"); process.exit(2); }\n` : ""}console.log(\`processed \${${ps[0] || '""'}}\`);\n`
       );
   }
+}
+
+// a tracked step's items (mirrors core queue.go): the requirements for
+// Clarify, Plan and Tasks; the tasks for Implement
+function mockQueue(step) {
+  const reqs = [
+    [
+      "FR-001",
+      "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+    ],
+    [
+      "FR-002",
+      "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+    ],
+    [
+      "FR-003",
+      "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+    ],
+    ["FR-004", "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation."],
+    ["FR-005", "THE VALUATION SERVICE SHALL respond fast and round values appropriately."],
+  ];
+  const missing = {
+    clarify: { "FR-005": "" },
+    plan: { "FR-005": "no design element satisfies it" },
+    tasks: { "FR-003": "no test task", "FR-005": "no task builds it" },
+  }[step];
+  const t = (id, text, links, state = "queued", extra = {}) => ({
+    id,
+    text,
+    links,
+    state,
+    phase: "Phase 3: User Story 1",
+    ...extra,
+  });
+  const items =
+    step === "implement"
+      ? [
+          t("T001", "Create the Maven project per the plan", [], "done", {
+            phase: "Phase 1: Setup",
+            ticked: true,
+            by: "ticked in tasks.md",
+          }),
+          t("T010", "Contract test for POST /valuations", ["FR-001"], "done", {
+            test: true,
+            by: "you",
+            verified: true,
+            evidence: "mvn test: 9 passed",
+          }),
+          t("T011", "Unknown-symbol test", ["FR-002"], "review", {
+            test: true,
+            verified: true,
+            evidence: "mvn test: 10 passed",
+            note: "verified: accept it",
+          }),
+          t("T012", "Implement the PriceSource port and its adapter", ["DES-001", "DES-002"], "review", {
+            note: "done, but not verified",
+            evidence: "the build could not run: Maven is not installed",
+          }),
+          t("T013", "Implement ValuationService", ["FR-001", "DES-001"], "queued", {
+            note: "the run did not finish it",
+          }),
+          t("T014", "Map unknown symbols to PRICE_NOT_FOUND", ["FR-002"]),
+          t("T015", "Return 503 with Retry-After while the price source is down", ["FR-003", "DES-003"]),
+        ]
+      : reqs.map(([id, text]) =>
+          id in (missing || {})
+            ? {
+                id,
+                text,
+                state: "queued",
+                note:
+                  missing[id] || "Vague wording: “appropriately”, “fast”. Say how much, how fast or which.",
+              }
+            : { id, text, state: "done", by: "the check" },
+        );
+  return {
+    kind: step === "implement" ? "task" : "requirement",
+    runs: "together",
+    auto: false,
+    feature: "001-portfolio-valuation",
+    running: false,
+    items,
+  };
+}
+
+function mockQueueCounts(q) {
+  q.open = q.items.filter((x) => !["done", "waived"].includes(x.state)).length;
+  q.complete = q.open === 0 && q.items.length > 0;
+}
+
+// a feature as SpecRequirements reports it (mirrors internal/trace)
+function mockSpecReport() {
+  const at = new Date(Date.now() - 3 * 3600e3).toISOString();
+  const req = (id, text, pattern, findings = []) => ({
+    id,
+    kind: "requirement",
+    text,
+    hash: id,
+    section: "spec.md › Feature Specification › Requirements › Functional Requirements",
+    pattern,
+    added: at,
+    ears: { pattern, findings },
+  });
+  const f = { name: "001-portfolio-valuation", dir: "specs/001-portfolio-valuation", current: true };
+  return {
+    features: [f],
+    feature: f,
+    v: 2,
+    system: "VALUATION SERVICE",
+    template: true,
+    needsPrep: true,
+    items: [
+      req(
+        "FR-001",
+        "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+        "event",
+      ),
+      req(
+        "FR-002",
+        "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+        "unwanted",
+      ),
+      req(
+        "FR-003",
+        "while the price source is unavailable, the system shall answer with HTTP 503 and a retry time.",
+        "state",
+        [
+          {
+            code: "case",
+            level: "error",
+            message: "EARS keywords must be in capitals (WHEN … THE SYSTEM SHALL …).",
+            fix: "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+          },
+        ],
+      ),
+      req(
+        "FR-004",
+        "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation.",
+        "complex",
+      ),
+      req(
+        "FR-005",
+        "THE VALUATION SERVICE SHALL respond fast and round values appropriately.",
+        "ubiquitous",
+        [
+          {
+            code: "vague",
+            level: "warning",
+            message: "Vague wording: “appropriately”, “fast”. Say how much, how fast or which.",
+          },
+        ],
+      ),
+      req("FR-006", "The service MUST log every request.", "", [
+        {
+          code: "no-shall",
+          level: "error",
+          message: "No SHALL: say what the system shall do (THE SYSTEM SHALL …).",
+        },
+      ]),
+      {
+        id: "SC-001",
+        kind: "criterion",
+        text: "95 % of valuations return within 500 ms.",
+        hash: "sc1",
+        added: at,
+      },
+    ],
+    docs: [
+      ["spec.md", 2005, 12],
+      ["plan.md", 1961, 12],
+      ["research.md", 1204, 9],
+      ["data-model.md", 787, 12],
+      ["contracts/portfolio-valuation.yaml", 833, 1],
+      ["quickstart.md", 566, 6],
+      ["tasks.md", 212, 5],
+      ["constitution.md", 1009, 11],
+    ].map(([name, tokens, sections]) => ({
+      name,
+      path: name === "constitution.md" ? ".specify/memory/constitution.md" : f.dir + "/" + name,
+      tokens,
+      sections,
+    })),
+    total: 8577,
+    matrix: {
+      requirements: 6,
+      designs: 4,
+      tasks: 14,
+      tasksDone: 5,
+      untraced: 1,
+      hasPlan: true,
+      hasTasks: true,
+      rows: [
+        [
+          "FR-001",
+          "WHEN a valuation request is received, THE VALUATION SERVICE SHALL value every holding at its current unit price.",
+          "event",
+          ["DES-001", "DES-002"],
+          ["T010", "T012", "T013"],
+          3,
+          ["T010"],
+          "built",
+        ],
+        [
+          "FR-002",
+          "IF a symbol is unknown to the price source, THEN THE VALUATION SERVICE SHALL reject the request with error PRICE_NOT_FOUND.",
+          "unwanted",
+          ["DES-002"],
+          ["T011", "T014"],
+          1,
+          ["T011"],
+          "building",
+        ],
+        [
+          "FR-003",
+          "WHILE the price source is unavailable, THE SYSTEM SHALL answer with HTTP 503 and a retry time.",
+          "state",
+          ["DES-003"],
+          ["T015"],
+          0,
+          [],
+          "planned",
+        ],
+        [
+          "FR-004",
+          "WITHIN 500 ms of receiving a request, THE VALUATION SERVICE SHALL return the valuation.",
+          "complex",
+          ["DES-004"],
+          ["T016", "T017"],
+          1,
+          ["T016"],
+          "building",
+        ],
+        [
+          "FR-005",
+          "THE VALUATION SERVICE SHALL respond fast and round values appropriately.",
+          "ubiquitous",
+          [],
+          [],
+          0,
+          [],
+          "specified",
+        ],
+        ["FR-006", "The service MUST log every request.", "", ["DES-001"], ["T018"], 0, ["T018"], "planned"],
+      ].map(([id, text, pattern, design, tasks, tasksDone, tests, status]) => ({
+        id,
+        text,
+        pattern,
+        design,
+        tasks,
+        tasksDone,
+        tests,
+        status,
+        verified: status === "built" ? tests.length : 0,
+        code: tasks.length
+          ? ["src/main/java/com/example/testdomain/business/PortfolioValuationOrchestrator.java"]
+          : [],
+      })),
+      gaps: [
+        { code: "no-test", id: "FR-003", level: "error", message: "FR-003 has no test task." },
+        {
+          code: "no-design",
+          id: "FR-005",
+          level: "error",
+          message: "FR-005 has no design element that satisfies it.",
+        },
+        { code: "no-tasks", id: "FR-005", level: "error", message: "FR-005 has no task that builds it." },
+        { code: "no-test", id: "FR-005", level: "error", message: "FR-005 has no test task." },
+        {
+          code: "task-untraced",
+          id: "T019",
+          level: "warning",
+          message:
+            "T019 names no requirement: tag it [FR-…] (only setup, foundational and polish tasks may name none).",
+        },
+      ],
+    },
+    reads: [{ run: "r-plan", step: "plan", calls: 5, read: 1840, total: 8577, at }],
+  };
 }
 
 const EXAMPLES = [

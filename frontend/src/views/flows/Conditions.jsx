@@ -1,31 +1,12 @@
 // Flow designer: decisions, filters and aggregates — paths, condition groups,
 // row inputs, groupings — and connection (edge) settings.
-import { MATCHES, ROW_FORMATS, changed, fl, nodeOf, removeSelected } from "../Flows.jsx";
-import { Field, Preview } from "./Inspector.jsx";
+import { MATCHES, ROW_FORMATS, changed, fl, nodeOf, removeSelected, newCond, newRule } from "./model.jsx";
+import { Field, Preview } from "./parts.jsx";
 import { track } from "./Fields.jsx";
 import { Icon } from "../../ui.jsx";
+export { newCond, condCount, nextBranch, branchName } from "./model.jsx";
 
 // --- decisions, filters, aggregates ---------------------------------------------------
-
-const newRule = () => ({ field: "", op: "eq", value: "" });
-export const newCond = () => ({ match: "all", rules: [newRule()] });
-export const condCount = (c) => (c?.rules || []).reduce((k, r) => k + (r.group ? condCount(r.group) : 1), 0);
-// the next path of a decision that leads nowhere yet
-export function nextBranch(a) {
-  const used = new Set(
-    fl()
-      .flow.edges.filter((x) => x.from === a.id)
-      .map((x) => x.branch),
-  );
-  return (
-    [...(a.branches || []).map((x) => x.id), "else"].find((id) => !used.has(id)) ||
-    a.branches?.[0]?.id ||
-    "else"
-  );
-}
-export function branchName(n, id) {
-  return id === "else" ? "Otherwise" : (n?.branches || []).find((b) => b.id === id)?.label || id;
-}
 
 // A connection: which path of a Decision it is on.
 export function EdgeInspector({ e }) {

@@ -481,6 +481,12 @@ func (a *App) WizardStart(request, model string) (core.WizardSession, error) {
 	return ok(a.hub.WizardStart(request, model))
 }
 
+// WizardStartWith starts a session with the start page's answers (how
+// often it runs, without AI, chat afterwards).
+func (a *App) WizardStartWith(request, model string, in core.WizIntent) (core.WizardSession, error) {
+	return ok(a.hub.WizardStartWith(request, model, in))
+}
+
 // WizardUpdate saves edits (answers, requirements, plan…) without the AI.
 func (a *App) WizardUpdate(id string, e core.WizardEdit) (core.WizardSession, error) {
 	return ok(a.hub.WizardUpdate(id, e))
@@ -587,6 +593,109 @@ func (a *App) ToolTags() map[string][]string { return val(a.hub.ToolTags()) }
 // SetToolTags replaces one tool's tags.
 func (a *App) SetToolTags(tool string, tags []string) (map[string][]string, error) {
 	return ok(a.hub.SetToolTags(tool, tags))
+}
+
+// Connectors lists the project's connectors (Knowledge › Connectors).
+func (a *App) Connectors() ([]core.Connector, error) { return ok(a.hub.Connectors()) }
+
+// SpecRequirements: a Spec Kit feature's requirements with their EARS
+// check, and its indexed documents ("" = the current feature).
+func (a *App) SpecRequirements(feature string) (core.SpecReport, error) {
+	return a.hub.SpecRequirements(feature)
+}
+
+// StepQueue: a tracked Spec workflow step's items (Clarify, Plan, Tasks: the
+// requirements; Implement: the tasks) and where each stands.
+func (a *App) StepQueue(step string) (core.StepQueueView, error) { return a.hub.StepQueue(step) }
+
+// SetStepQueue sets how open items run (together, per requirement, one per
+// item) and whether verified tasks are accepted without review.
+func (a *App) SetStepQueue(step, runs string, auto bool) (core.StepQueueView, error) {
+	return a.hub.SetStepQueue(step, runs, auto)
+}
+
+// RunQueue runs a step's open items; StopQueue stops them after the run
+// going on now.
+func (a *App) RunQueue(step string) error  { return a.hub.RunQueue(step) }
+func (a *App) StopQueue(step string) error { return a.hub.StopQueue(step) }
+
+// QueueItemAction: accept, redo (with feedback), waive (with a reason) or
+// reopen one item.
+func (a *App) QueueItemAction(step, id, action, note string) (core.StepQueueView, error) {
+	return a.hub.QueueItemAction(step, id, action, note)
+}
+
+// ApproveQueue approves a tracked step once every item is done or waived.
+func (a *App) ApproveQueue(step string) error { return a.hub.ApproveQueue(step) }
+
+// PrepareTracking: one AI run that numbers a feature's design elements and
+// tags its tasks, for a feature planned before traceability.
+func (a *App) PrepareTracking(feature string) (string, error) { return a.hub.PrepareTracking(feature) }
+
+// ExportTrace writes the traceability matrix as Markdown or CSV next to
+// the spec and gives its path.
+func (a *App) ExportTrace(feature, format string) (string, error) {
+	return a.hub.ExportTrace(feature, format)
+}
+
+// FixRequirementCase puts the EARS keywords of requirements in capitals.
+func (a *App) FixRequirementCase(feature string, ids []string) (core.SpecReport, error) {
+	return a.hub.FixRequirementCase(feature, ids)
+}
+
+// SaveConnector adds or changes a connector: a tool with its configuration
+// fixed and the parameters the AI decides per call.
+func (a *App) SaveConnector(c core.Connector) (core.Connector, error) {
+	return ok(a.hub.SaveConnector(c))
+}
+
+// DeleteConnector removes a connector.
+func (a *App) DeleteConnector(id string) error { return a.hub.DeleteConnector(id) }
+
+// SetChatConnectors sets the connectors a chat session can use.
+func (a *App) SetChatConnectors(flowID, id string, ids []string) (chat.Session, error) {
+	return ok(a.hub.SetChatConnectors(flowID, id, ids))
+}
+
+// ToolConnections lists the project's saved tool parameters.
+func (a *App) ToolConnections() (map[string]core.ToolConnection, error) {
+	return ok(a.hub.ToolConnections())
+}
+
+// SaveToolConnection saves (or, with no arguments, forgets) a tool's
+// parameters for the project.
+func (a *App) SaveToolConnection(tool string, args map[string]string) (map[string]core.ToolConnection, error) {
+	return ok(a.hub.SaveToolConnection(tool, args))
+}
+
+// RunConnector runs a tool now and saves what it gave for the conversation.
+func (a *App) RunConnector(tool string, args map[string]string) (core.ConnectorData, error) {
+	return ok(a.hub.RunConnector(tool, args))
+}
+
+// KnowledgeBases lists the project's knowledge bases.
+func (a *App) KnowledgeBases() ([]core.KnowledgeBase, error) { return ok(a.hub.KnowledgeBases()) }
+
+// SaveKnowledgeBase adds or changes a knowledge base (not indexed yet).
+func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, error) {
+	return ok(a.hub.SaveKnowledgeBase(kb))
+}
+
+// IndexKnowledgeBase reads a knowledge base's sources and rebuilds its index.
+func (a *App) IndexKnowledgeBase(id string) (core.KnowledgeBase, error) {
+	return ok(a.hub.IndexKnowledgeBase(id))
+}
+
+// DeleteKnowledgeBase removes a knowledge base and its index.
+func (a *App) DeleteKnowledgeBase(id string) error { return a.hub.DeleteKnowledgeBase(id) }
+
+// ToolCategories returns every tool's category (Connector, Data
+// transformer, Knowledge, Action), worked out or chosen.
+func (a *App) ToolCategories() map[string]core.ToolCategory { return a.hub.ToolCategories() }
+
+// SetToolCategory chooses a project tool's category ("" works it out again).
+func (a *App) SetToolCategory(tool, category string) (map[string]core.ToolCategory, error) {
+	return ok(a.hub.SetToolCategory(tool, category))
 }
 
 // FlowOps lists the designer's transformations, merge modes and formats.
@@ -842,6 +951,38 @@ func (a *App) ChatMemory(flowID, query string) ([]memory.Memory, error) {
 }
 
 // ChatSummaries lists a Chatflow's latest session summaries.
+// UserPreferences returns the person's preferences (Settings › Your preferences).
+func (a *App) UserPreferences() core.UserPreferences { return a.hub.UserPreferences() }
+
+// SaveUserPreferences stores them.
+func (a *App) SaveUserPreferences(p core.UserPreferences) (core.UserPreferences, error) {
+	return a.hub.SaveUserPreferences(p)
+}
+
+// ProjectPreferences reads the open project's .codegen/preferences.md.
+func (a *App) ProjectPreferences() (core.ProjectPreferences, error) {
+	return a.hub.ProjectPreferences()
+}
+
+// MoveToUserPreferences moves a Chatflow preference to the person's preferences.
+func (a *App) MoveToUserPreferences(flowID, id string) (core.UserPreferences, error) {
+	return a.hub.MoveToUserPreferences(flowID, id)
+}
+
+// ChatMemoryOff reports whether memory is off for a Chatflow.
+func (a *App) ChatMemoryOff(flowID string) (bool, error) { return a.hub.ChatMemoryOff(flowID) }
+
+// SetChatMemoryOff turns a Chatflow's memory off or on.
+func (a *App) SetChatMemoryOff(flowID string, off bool) error {
+	return a.hub.SetChatMemoryOff(flowID, off)
+}
+
+// ClearChatMemory deletes everything a Chatflow remembers.
+func (a *App) ClearChatMemory(flowID string) (int, error) { return a.hub.ClearChatMemory(flowID) }
+
+// ExportChatMemory is what a Chatflow remembers, as Markdown.
+func (a *App) ExportChatMemory(flowID string) (string, error) { return a.hub.ExportChatMemory(flowID) }
+
 // ChatRecipeMatch finds a saved query that answers a question being typed.
 func (a *App) ChatRecipeMatch(flowID, question string) (*core.RecipeMatch, error) {
 	return a.hub.ChatRecipeMatch(flowID, question)

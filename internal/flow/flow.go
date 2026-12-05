@@ -41,9 +41,12 @@ type Flow struct {
 	Tags    []string `json:"tags,omitempty"`
 	Inputs  []Input  `json:"inputs"`
 	Context Context  `json:"context"`
-	Skills  []Skill  `json:"skills"`
-	Nodes   []Node   `json:"nodes"`
-	Edges   []Edge   `json:"edges"`
+	// NoPreferences: the person's and the project's preferences are not
+	// given to this flow's AI (a flow that must not depend on who runs it)
+	NoPreferences bool    `json:"noPreferences,omitempty"`
+	Skills        []Skill `json:"skills"`
+	Nodes         []Node  `json:"nodes"`
+	Edges         []Edge  `json:"edges"`
 	// Triggers start the flow by themselves (a schedule…); see trigger.go
 	Triggers []Trigger `json:"triggers,omitempty"`
 	// A Chatflow's environment (see chatflow.go): variables with values,
@@ -617,6 +620,10 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 					add(n.ID, "error", "%s uses {{%s}}, but %q does not run before this step. Connect it first.", what, v, sid)
 				}
 			case "context", "skills", "input", "input_file", "output", "flow", "date", "now":
+			case "chat": // a Chatflow's tool: what the chat passes on, and its last query's rows
+				if rest != "message" && rest != "result" {
+					add(n.ID, "warning", "%s uses {{%s}}: a chat gives {{chat.message}} and {{chat.result}}.", what, v)
+				}
 			case "this", "this_index", "parent", "root":
 				if head == "this" && (n.Type == "decision" || n.Type == "filter" || n.Type == "aggregate") {
 					break // {{this.<path>}}: the data being compared

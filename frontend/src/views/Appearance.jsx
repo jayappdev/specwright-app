@@ -9,12 +9,14 @@ import { HousekeepingCard, HistoryDBCard } from "../RunHousekeeping.jsx";
 import { PackagesCard } from "./Packages.jsx";
 import { RunSettings } from "../components/RunSettings.jsx";
 import { SecretsSettings } from "../components/SecretsSettings.jsx";
+import { YourPreferences } from "../components/YourPreferences.jsx";
 
 // Settings: one place for the app's settings, in tabs. The same settings stay
 // where they were used before too (Run settings on the workflow, Packages &
 // proxy in the wizard); they edit the same values.
 const TABS = [
   ["appearance", "Appearance"],
+  ["you", "Your preferences"],
   ["agent", "Agent and model"],
   ["runs", "Runs"],
   ["network", "Network and packages"],
@@ -365,6 +367,7 @@ export function Appearance() {
             </div>
           </>
         )}
+        {tab === "you" && <YourPreferences />}
         {tab === "secrets" && <SecretsSettings />}
         {tab === "network" &&
           (S.ws ? (

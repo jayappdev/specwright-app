@@ -1,0 +1,167 @@
+# Spec workflow, Ask AI, runs and history
+
+## Spec workflow
+Turns a written spec into working code with GitHub Spec Kit:
+constitution → specify → clarify → plan → tasks → implement, each step run
+by the AI with an approval gate after it. Tabs: Setup (the development
+wizard: language, libraries, rules), Input (the spec), Run, Requirements.
+
+### Requirements in EARS
+
+Specify writes each functional requirement in **EARS** form, with the
+keywords in capitals and Spec Kit's `FR-###` ids kept:
+
+- `THE SYSTEM SHALL <response>`
+- `WHEN <trigger>, THE SYSTEM SHALL <response>`
+- `WHILE <state>, THE SYSTEM SHALL <response>`
+- `WHERE <feature>, THE SYSTEM SHALL <response>`
+- `IF <condition>, THEN THE SYSTEM SHALL <response>`
+- clauses combined in that order, or a timing clause (`WITHIN 500 ms of
+  …`).
+
+The EARS template is a Spec Kit project override
+(`.specify/templates/overrides/spec-template.md`), made from Spec Kit's own
+template the first time a step runs. An override the project wrote itself
+is kept.
+
+The **Requirements** tab lists a feature's requirements with what the EARS
+check found:
+- no `SHALL`, or more than one;
+- no pattern, or clauses out of order;
+- `IF` without `THEN`;
+- a `WITHIN` with no number and unit;
+- vague words;
+- open `[NEEDS CLARIFICATION]` questions;
+- keywords not in capitals. **Capitalise** fixes this without the AI, and
+  changes nothing else.
+
+The check runs in the app; no AI is involved. Clarify is given its
+findings to resolve. Each requirement is kept in the feature's
+`trace.json`, committed with it: when it was added, last changed, or
+removed. Removed requirements stay listed, marked.
+
+### Traceability
+
+**Plan** numbers its design elements in `plan.md`. Each one is a component,
+contract, data entity or decision:
+
+- a `### DES-001: Name` heading;
+- a `**Satisfies**: FR-001, FR-004` line.
+
+**Tasks** tags every task with the requirements it builds or tests
+(`[FR-001]`) and the design elements it builds (`[DES-001]`). Every
+requirement gets at least one test task. Both rules come from FlowWright's
+plan and tasks templates, which are Spec Kit project overrides like the
+EARS one.
+
+**Requirements › Traceability** shows, for each requirement:
+- its design elements, its tasks (how many are done) and its tests;
+- a status: specified, designed, planned, building or built.
+
+It also lists the **gaps**:
+- a requirement with no design, no task or no test;
+- a task in a user story that names no requirement;
+- a design element that satisfies none;
+- a link to a requirement that was removed or never existed.
+
+**Analyze** is given these gaps to report first. **Export Markdown** and
+**Export CSV** save the matrix as `traceability.md` or `.csv` next to the
+spec. `spec_index` with `item` shows an item's links both ways ("Points
+to", "Linked from"), and `trace.json` keeps design elements and tasks with
+their links too.
+
+### Items and the phase rule
+
+**Clarify, Plan, Tasks and Implement** track their items. Each step page
+shows them under the step:
+
+- **Clarify, Plan, Tasks:** the requirements. A check on the documents
+  decides each one:
+  - **Clarify:** done when its EARS check finds no error;
+  - **Plan:** done when a design element (`DES-###`) satisfies it;
+  - **Tasks:** done when it has a task and a test task.
+- **Implement:** the tasks. The run reports each one with the
+  `spec_report` tool: done, partial or blocked; **verified** when its build
+  and tests ran and passed; and the evidence ("mvn test: 14 passed").
+  - A task reported verified waits for you to **Accept** it.
+  - With **Accept verified tasks**, it is done at once.
+  - A tick in `tasks.md` alone is not enough.
+
+**The phase rule:** a step's approval refuses while an item is open, at
+its gate or with **Approve the phase**. Every item must be done or
+**waived** (with a reason).
+
+A step still runs as one run over the whole phase. Measured, that costs
+about 2.4× less than one run per item for the same work. Its items are
+tracked over that run.
+
+**Redo** opens an item again, with your feedback. **Run open items** runs
+only the open ones, each run given its items and what they link to, as:
+- **Together:** one run (the default);
+- **Per requirement:** Implement only, one run per requirement and its
+  tasks;
+- **One per item:** the most careful, and the most costly.
+
+A requirement or task whose text changes is opened again. Item states are
+kept in the feature's `trace.json`.
+
+### Verify, code and tests
+
+**Verify** comes after Implement, a step of FlowWright's own. It runs
+each requirement's tests and reports the requirement with `spec_report`
+(verified, with the evidence). A requirement reported verified is done by
+itself; the step is approved when every requirement is done or waived.
+
+When an Implement run reports a task, it names the files it changed for
+it. These are the task's **code links**. **Requirements › Traceability**
+shows, for each requirement:
+- its code, and how many of its test tasks are verified;
+- **Verified** as its status, once its tasks are done and its tests pass
+  (or Verify passed it).
+
+The exports include the code too.
+
+### Features from before traceability
+
+A feature planned before these templates has a plan without numbered
+design elements, or tasks that name no requirement. Requirements offers
+**Prepare for tracking**: one AI run (in Ask AI) that:
+- numbers the design elements the plan already describes;
+- tags the tasks;
+- changes nothing else.
+
+FlowWright also checks that the project's Spec Kit still has the template
+override stack its templates need, and says when its version is newer
+than the one they were tested with (1.x).
+
+### Reading by section
+
+A feature's documents are indexed by section:
+- `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`,
+  `quickstart.md`, `tasks.md`, `checklists/`;
+- the constitution.
+
+Steps read them through the `spec_index` tool:
+- the outline first (headings, sizes, the ids each mentions);
+- then only the sections, requirements or tasks the work needs;
+- not whole files again and again.
+
+The Requirements tab shows each document's size and what the last step
+runs read against the whole. Each run's history records it too.
+
+## Ask AI
+A free conversation with the AI about the project, with the project's
+tools. Add files, folders, web pages or earlier runs as context; continue
+any earlier run; the AI asks before it edits files or runs commands.
+
+## Runs, history and results
+Every run (a prompt, a flow run, a workflow step) has an id and a results
+folder, `.codegen/runs/<date>/<run id>/`: `summary.md`, the prompt, the
+answer, each tool call's input and output, and for flows each step's
+input and output. **History** lists them all; **Metrics** counts runs, AI
+calls, tokens, cost and hours saved.
+
+## Permissions
+When the AI wants to do something it has no standing permission for
+(edit outside the project, run a command), the app asks: allow once,
+allow for this run, or deny.

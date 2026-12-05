@@ -4,7 +4,10 @@ import { S, update } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { ToolIcon } from "../../ToolTile.jsx";
 import { openFlowGuide } from "../FlowGuide.jsx";
-import { STEP_TYPES, StepIcon, addNode, builtinTools, fl, projectTools, togglePane } from "../Flows.jsx";
+import { STEP_TYPES, StepIcon, addNode, builtinTools, fl, projectTools, togglePane } from "./model.jsx";
+import { groupByCategory } from "../../toolCategories.js";
+import { loadToolCats } from "../tools/Finder.jsx";
+import { useEffect } from "react";
 
 // --- palette ---------------------------------------------------------------------------
 
@@ -50,6 +53,9 @@ const VIZ = [
 ];
 
 export function Palette() {
+  useEffect(() => {
+    if (S.ws) loadToolCats();
+  }, [S.ws?.root, projectTools().length]);
   const f = fl(),
     match = (t) => !f.q || (t.name + " " + t.desc).toLowerCase().includes(f.q.toLowerCase());
   const ts = projectTools().filter(match),
@@ -133,26 +139,27 @@ export function Palette() {
               )
             : item({ type: s.type }, s.name, s.help, <StepIcon n={{ type: s.type }} tools={[]} size={30} />),
         )}
-      <div className="tree-folder">Project tools · {projectTools().length}</div>
-      {ts.map((t) => item({ type: "tool", tool: t.name }, t.name, t.desc, <ToolIcon t={t} size={30} />))}
-      {!projectTools().length && (
+      {groupByCategory([...ts, ...bs], S.toolCats, (t) => t.name).map(([c, list]) => (
+        <div key={c.id} className="fl-pal-cat">
+          <div className="tree-folder" title={c.desc}>
+            {c.label} · {list.length}
+          </div>
+          {list.map((t) =>
+            t.name.startsWith("builtin:")
+              ? item(
+                  { type: "tool", tool: t.name },
+                  toolRef(t.name),
+                  t.desc.replace(/^[^:]*:\s*/, ""),
+                  <ToolIcon t={t} size={30} />,
+                )
+              : item({ type: "tool", tool: t.name }, t.name, t.desc, <ToolIcon t={t} size={30} />),
+          )}
+        </div>
+      ))}
+      {!projectTools().length && !f.q && (
         <p className="muted" style={{ padding: "0 6px" }}>
-          No tools yet. Create one on the Tools screen.
+          No project tools yet. Create one on the Tools screen.
         </p>
-      )}
-      <div
-        className="tree-folder"
-        title="Built into FlowWright: they run directly in the project, without the AI"
-      >
-        Built-in tools · {builtinTools().length}
-      </div>
-      {bs.map((t) =>
-        item(
-          { type: "tool", tool: t.name },
-          toolRef(t.name),
-          t.desc.replace(/^[^:]*:\s*/, ""),
-          <ToolIcon t={t} size={30} />,
-        ),
       )}
       {!!f.q &&
         !ts.length &&

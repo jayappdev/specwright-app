@@ -20,12 +20,15 @@ function readFolded() {
   }
 }
 
-// sections: [{ id, title, count?, action?, children }]; a section with no
-// children is left out
+// sections: [{ id, title, count?, action?, children, folded?, summary? }];
+// a section with no children is left out. folded: folded until the person
+// opens it; summary: one line shown while it is folded
 export function ContextPanel({ label, sections }) {
   const [folded, setFolded] = useState(readFolded);
-  const toggle = (id) => {
-    const next = { ...folded, [id]: !folded[id] };
+  // folded: what the person chose, else the section's default
+  const isFolded = (s) => folded[s.id] ?? !!s.folded;
+  const toggle = (s) => {
+    const next = { ...folded, [s.id]: !isFolded(s) };
     setFolded(next);
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
@@ -35,17 +38,27 @@ export function ContextPanel({ label, sections }) {
   };
   return (
     <aside className="chat-panel ctx-panel" aria-label={label}>
-      <div className="ctx-title">Context</div>
+      <div className="ctx-title">
+        Context
+        <button
+          className="icon-btn ctx-close"
+          aria-label="Hide the Context panel"
+          title="Hide the Context panel"
+          onClick={() => setPanelOpen(false)}
+        >
+          <Icon.x />
+        </button>
+      </div>
       {sections
         .filter((s) => s && s.children)
         .map((s) => (
-          <section key={s.id} className={"ctx-sec" + (folded[s.id] ? " folded" : "")}>
+          <section key={s.id} className={"ctx-sec" + (isFolded(s) ? " folded" : "")}>
             <h4 className="ctx-h">
               <button
                 className="ctx-fold"
-                aria-expanded={!folded[s.id]}
+                aria-expanded={!isFolded(s)}
                 aria-controls={"ctx-" + s.id}
-                onClick={() => toggle(s.id)}
+                onClick={() => toggle(s)}
               >
                 <span className="ctx-caret" aria-hidden="true">
                   ▸
@@ -55,7 +68,9 @@ export function ContextPanel({ label, sections }) {
               </button>
               {s.action}
             </h4>
-            {!folded[s.id] && (
+            {isFolded(s) ? (
+              s.summary && <div className="ctx-summary">{s.summary}</div>
+            ) : (
               <div id={"ctx-" + s.id} className="ctx-body">
                 {s.children}
               </div>
@@ -73,13 +88,14 @@ export function Rule({ children }) {
 
 // whether the Context panel is shown (one choice for Chats and Ask AI,
 // remembered in this browser)
-const OPEN_KEY = "codegen.ctxpanel.open.v1";
+// v2: closed by default (the conversation has the room); the panel icon opens it
+const OPEN_KEY = "codegen.ctxpanel.open.v2";
 export function panelOpen() {
   if (S.ctxPanel == null)
     try {
-      S.ctxPanel = localStorage.getItem(OPEN_KEY) !== "0";
+      S.ctxPanel = localStorage.getItem(OPEN_KEY) === "1";
     } catch {
-      S.ctxPanel = true;
+      S.ctxPanel = false;
     }
   return S.ctxPanel;
 }
@@ -94,17 +110,19 @@ export function setPanelOpen(on) {
   update();
 }
 
-export function PanelToggle() {
+// PanelToggle: shows or hides the panel on the right (Context in Chats and
+// Ask AI, Progress in Runs); closed until someone opens it
+export function PanelToggle({ label = "Context" }) {
   const on = panelOpen();
   return (
     <button
-      className="icon-btn"
-      title={on ? "Hide the Context panel" : "Show the Context panel: what the AI works with"}
-      aria-label="Context panel"
+      className={"panel-toggle" + (on ? " on" : "")}
+      title={on ? `Hide the ${label} panel` : `Show the ${label} panel`}
+      aria-label={label + " panel"}
       aria-pressed={on}
       onClick={() => setPanelOpen(!on)}
     >
-      <Icon.panelR />
+      <Icon.panelR /> <span>{label}</span>
     </button>
   );
 }

@@ -43,6 +43,8 @@ type DesignRequest struct {
 	Base *flow.Flow `json:"-"`
 	// Min: the fewest options (default 2); the wizard asks for one revision
 	Min int `json:"-"`
+	// NoAI: it must run without AI (flowintent.go)
+	NoAI bool `json:"-"`
 }
 
 // FlowOption is one design to choose from.
@@ -131,6 +133,9 @@ func (h *Hub) DesignFlows(r DesignRequest) (DesignResult, error) {
 		}
 	}
 	res.Options = h.checkDesigns(opts, base, tools, &res.Notes)
+	for i := range res.Options {
+		intentIssues(r, &res.Options[i])
+	}
 	// one repair round for the options that do not validate
 	var bad []int
 	for i, o := range res.Options {
@@ -150,6 +155,9 @@ func (h *Hub) DesignFlows(r DesignRequest) (DesignResult, error) {
 		} else {
 			{
 				fixedOpts := h.checkDesigns(fixed, base, tools, &res.Notes)
+				for i := range fixedOpts {
+					intentIssues(r, &fixedOpts[i])
+				}
 				for k, i := range bad {
 					if k < len(fixedOpts) && fixedOpts[k].Errors <= res.Options[i].Errors {
 						res.Options[i] = fixedOpts[k]
@@ -226,7 +234,7 @@ Step types (node JSON; every node has "id" and "type" and may have "title"):
 - tool: {"tool": "<name>", "args": {"<param>": "<template>"}}
 - ai: {"prompt": "<template>", "outputSchema": <JSON Schema, optional>}
 - improve ("Improve until done"): {"pair": "before"|"after", "goal": "<when the result is good enough>", "prompt": "<pair after: what to produce; before: optional instructions>", "rounds": 5, "approve": "none"|"done"|"each"}. Pair "before": exactly one tool step connects into it; it judges that tool's result and runs it again with changed arguments until done. Pair "after": it produces a result and connects to exactly one tool step that checks it (tests, linter, validator); the findings go back to it until done. Use it for fix-and-check work.
-- transform: {"op": "<op>", "expr": "...", "template": "..."}; ops: ` + "%s" + `. json-path: expr is a path like items[*].id. json-template: template is the JSON to produce with {{this.<path>}} placeholders and {"{{#each this.<list>}}": {...}} blocks; expr is an optional list path to map over.
+- transform: {"op": "<op>", "expr": "...", "template": "..."}; ops: ` + "%s" + `. jsonata: expr is a JSONata expression over the input JSON (jsonata.org) — prefer it to reshape, filter, sort, total or group JSON in one step, e.g. orders[status = "open"]{region: $sum(total)}; the flow's inputs are $inputs. json-path: expr is a path like items[*].id. json-template: template is the JSON to produce with {{this.<path>}} placeholders and {"{{#each this.<list>}}": {...}} blocks; expr is an optional list path to map over.
 - filter: {"mode": "keep"|"drop", "cond": <condition>, "orderBy": ["-total"], "max": 10}; works on rows (a JSON array).
 - aggregate: {"mode": "group"|"window", "groupBy": ["region"], "measures": [{"fn": "count|count_distinct|sum|avg|min|max|median|first|last|list|distinct|concat|row_number|rank|dense_rank|running_sum|running_count|running_avg|lag|lead|pct_of_total|ntile", "field": "total", "as": "revenue"}], "orderBy": ["-revenue"]}
 - decision: {"mode": "first"|"all", "branches": [{"id": "big", "label": "Big order", "when": <condition>}]}; edges out of it carry "branch": "<branch id>" or "else".
@@ -303,7 +311,11 @@ This is a FIX of the current flow, not a new design. Each option must be the cur
 Give up to %d different fixed or improved versions of it.`, r.Options)
 	} else {
 		fmt.Fprintf(&b, "\nWHAT THE USER WANTS:\n%s\n", r.Prompt)
-		fmt.Fprintf(&b, "\nGive %d different options: if possible one with no ai steps at all, and one that uses AI where it clearly helps.", r.Options)
+		if r.NoAI {
+			fmt.Fprintf(&b, "\nGive %d different options, NONE with an ai, improve or context step, an Ask AI transform or a field the AI fills: it must run when no AI is available.", r.Options)
+		} else {
+			fmt.Fprintf(&b, "\nGive %d different options: if possible one with no ai steps at all, and one that uses AI where it clearly helps.", r.Options)
+		}
 	}
 	b.WriteString(`
 

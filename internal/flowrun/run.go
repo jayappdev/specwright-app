@@ -86,6 +86,14 @@ func (fr *Run) Update(fn func(st *FlowRunState)) {
 	fr.Mu.Unlock()
 }
 
+// Events is how many events the run has published (they are counted under
+// Mu, from whichever goroutine publishes).
+func (fr *Run) Events() int {
+	fr.Mu.Lock()
+	defer fr.Mu.Unlock()
+	return fr.Seq
+}
+
 func firstNonEmpty(s ...string) string {
 	for _, x := range s {
 		if x != "" {

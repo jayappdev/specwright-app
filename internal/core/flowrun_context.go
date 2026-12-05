@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"codegen/internal/chat"
 	"codegen/internal/flow"
 	"codegen/internal/store"
 	"codegen/internal/watch"
@@ -21,6 +22,7 @@ import (
 const (
 	ctxMaxFiles    = 200
 	ctxMaxFileSize = 512 << 10
+	ctxKBPassages  = 15 // a knowledge base source: its best passages
 )
 
 // ctxSkipFiles are never context: lock files and minified files (and
@@ -61,6 +63,9 @@ func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow
 			if len(pc.Parts) == 0 {
 				pc.Note = "no lessons for this flow yet"
 			}
+		case "kb":
+			q := firstNonEmpty(strings.TrimSpace(pc.Focus), strings.TrimSpace(flow.Render(n.Goal, d)))
+			pc.Label, pc.Parts, pc.Note = h.ctxKnowledge(root, s, q)
 		case "url":
 			addr := flow.Render(s.URL, d)
 			out, err := h.tools.Call(ctx, "fetch_webpage", map[string]any{"url": addr, "max_chars": 40000})
@@ -116,6 +121,60 @@ func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow
 	h.flowPublish(fr, "flow.context", fmt.Sprintf("%s: %d of %d tokens from %d sources%s", title, rep.Used, rep.Budget, len(rep.Sources), map[bool]string{true: ", condensed", false: ""}[rep.Condensed]),
 		map[string]any{"_step": n.ID, "report": rep})
 	return pack, u, nil
+}
+
+// ctxKnowledge reads a knowledge base source: its passages that best match
+// what to look for (the source's focus, else the step's purpose), each
+// starting with the document and section it comes from.
+func (h *Hub) ctxKnowledge(root string, s flow.CtxSource, q string) (string, []string, string) {
+	label := flow.CtxLabel(s)
+	var kb *KnowledgeBase
+	for _, k := range h.loadKBs(root) {
+		if k.ID == s.KB {
+			kb = &k
+			break
+		}
+	}
+	if kb == nil {
+		return label, nil, "no knowledge base " + s.KB + " (Knowledge screen)"
+	}
+	if strings.TrimSpace(s.Label) == "" {
+		label = "Knowledge base " + kb.Name
+	}
+	if kb.Indexed.IsZero() {
+		return label, nil, "not indexed yet: index it on the Knowledge screen"
+	}
+	if q == "" {
+		return label, nil, "nothing to look for: give it words to search for, or the step a purpose"
+	}
+	x, err := chat.OpenIndexAt(h.kbIndexDir(root, kb.ID))
+	if err != nil {
+		return label, nil, "could not open its index: " + err.Error()
+	}
+	defer x.Close()
+	ps, err := x.Search(q, ctxKBPassages)
+	if err != nil {
+		return label, nil, "could not search it: " + err.Error()
+	}
+	var parts []string
+	for _, p := range ps {
+		head := firstNonEmpty(p.Title, p.Name)
+		if p.Heading != "" {
+			head += " › " + p.Heading
+		}
+		parts = append(parts, "### "+head+" ("+p.Name+")\n"+strings.TrimSpace(p.Text))
+	}
+	if len(parts) == 0 {
+		return label, nil, "no passage matches " + ctxQuoted(q)
+	}
+	return label, parts, fmt.Sprintf("%d passages for %s", len(parts), ctxQuoted(q))
+}
+
+func ctxQuoted(s string) string {
+	if len(s) > 60 {
+		s = s[:60] + "…"
+	}
+	return "“" + s + "”"
 }
 
 // ctxFiles reads a files source: the project's files matching its patterns.

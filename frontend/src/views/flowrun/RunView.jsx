@@ -1,12 +1,13 @@
 // Run flows: a run in progress or finished — the review pause, the steps and
 // their timing, outputs.
+import { PanelToggle } from "../../components/ContextPanel.jsx";
 import { ContextReport } from "../flows/ContextStep.jsx";
 import { useEffect, useState } from "react";
 import { ContentView } from "../../ContentView.jsx";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, fmtMs } from "../../store.js";
 import { Icon, Pill, Crumbs } from "../../ui.jsx";
-import { StepIcon } from "../Flows.jsx";
+import { StepIcon } from "../flows/model.jsx";
 import { RunPanel } from "../../components/RunPanel.jsx";
 import { continueInPlayground } from "../Playground.jsx";
 import { ResultsLink } from "../../RunResults.jsx";
@@ -16,7 +17,8 @@ import { CopyButton } from "../../CopyButton.jsx";
 import { REVIEW_HINT } from "./Setup.jsx";
 import { StepFixPanel, TrialBanner, canFix, openFix } from "./StepFix.jsx";
 import { canRerun, openRerun, RerunPanel, openEdit, EditStepPanel } from "./Rerun.jsx";
-import { LIVE, STATUS_LABEL, decide, frs, pill } from "../FlowRun.jsx";
+import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../../labels.js";
+import { LIVE, decide, frs, pill } from "./model.jsx";
 import { RunSimple } from "./RunSimple.jsx";
 import { openChatSession } from "../Chats.jsx";
 
@@ -756,6 +758,7 @@ export function RunView({ st }) {
         <h1>{st.flowName}</h1>
         <Pill s={pill(st.status)} label={STATUS_LABEL[st.status] || st.status} />
         <div className="head-controls">
+          <PanelToggle label="Progress" />
           <div className="seg frs-switch" role="group" aria-label="How much to show">
             <button className={details ? "" : "on"} aria-pressed={!details} onClick={() => setDetails(false)}>
               Simple

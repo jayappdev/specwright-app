@@ -1,4 +1,5 @@
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
+import { ConnectToolDialog } from "./components/ConnectTool.jsx";
 import { useEffect, useSyncExternalStore } from "react";
 import { backend } from "./backend.js";
 import {
@@ -30,6 +31,7 @@ import { Wizard } from "./views/Wizard.jsx";
 import { Tools } from "./views/Tools.jsx";
 import { Inputs } from "./views/Inputs.jsx";
 import { Workflow } from "./views/Workflow.jsx";
+import { Requirements } from "./views/Requirements.jsx";
 import { Files } from "./views/Files.jsx";
 import { Metrics } from "./views/Metrics.jsx";
 import { History } from "./views/History.jsx";
@@ -41,7 +43,10 @@ import { KeysSheet, openKeysSheet } from "./KeysSheet.jsx";
 import { needsYou } from "./attention.js";
 import { Appearance } from "./views/Appearance.jsx";
 import { Flows } from "./views/Flows.jsx";
-import { FlowRun, showFlowRun, openFlowRunner } from "./views/FlowRun.jsx";
+import { Knowledge } from "./views/Knowledge.jsx";
+import { FlowStart } from "./views/flows/FlowIntro.jsx";
+import { FlowRun } from "./views/FlowRun.jsx";
+import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
 import { Chats } from "./views/Chats.jsx";
 import { FlowGuide, HelpPanel, openFlowGuide, GUIDE_TYPES } from "./views/FlowGuide.jsx";
 import { FilePreview } from "./FilePreview.jsx";
@@ -63,15 +68,18 @@ const VIEWS = [
   { id: "wizard", label: "Development wizard", tab: "Setup", icon: Icon.wizard, C: Wizard },
   { id: "inputs", label: "Choose input", tab: "Input", icon: Icon.inputs, C: Inputs },
   { id: "workflow", label: "Run spec workflow", tab: "Run", icon: Icon.workflow, C: Workflow },
+  { id: "requirements", label: "Requirements", tab: "Requirements", icon: Icon.check, C: Requirements },
+  { id: "flowstart", label: "What's on your mind", tab: "Start", icon: Icon.spark, C: FlowStart },
   { id: "flows", label: "Flow designer", tab: "Library", icon: Icon.flow, C: Flows },
   { id: "flowrun", label: "Run flows", tab: "Runs", icon: Icon.run, C: FlowRun },
-  { id: "chats", label: "Chats", icon: Icon.chat, C: Chats },
-  { id: "playground", label: "Ask AI", icon: Icon.playground, C: Playground },
-  { id: "tools", label: "Tools", icon: Icon.tool, C: Tools },
-  { id: "files", label: "Files", icon: Icon.files, C: Files },
-  { id: "history", label: "History", icon: Icon.history, C: History },
+  { id: "chats", label: "Chats", tab: "Chats", icon: Icon.chat, C: Chats },
+  { id: "playground", label: "Ask AI", tab: "Ask AI", icon: Icon.playground, C: Playground },
+  { id: "tools", label: "Tools", tab: "Tools", icon: Icon.tool, C: Tools },
+  { id: "knowledge", label: "Knowledge", tab: "Knowledge", icon: Icon.book, C: Knowledge },
+  { id: "files", label: "Files", tab: "Files", icon: Icon.files, C: Files },
+  { id: "history", label: "History", tab: "History", icon: Icon.history, C: History },
   { id: "flowguide", label: "Flow step guide", icon: Icon.book, C: FlowGuide },
-  { id: "metrics", label: "Metrics", icon: Icon.metrics, C: Metrics },
+  { id: "metrics", label: "Metrics", tab: "Metrics", icon: Icon.metrics, C: Metrics },
   { id: "appearance", label: "Settings", icon: Icon.appearance, C: Appearance },
   { id: "admin", label: "Admin", icon: Icon.shield, C: Admin },
 ];
@@ -82,10 +90,29 @@ export const SECTIONS = {
   spec: {
     label: "Spec workflow",
     icon: Icon.workflow,
-    views: ["wizard", "inputs", "workflow"],
+    views: ["wizard", "inputs", "workflow", "requirements"],
     first: "workflow",
   },
-  flowsec: { label: "Flows", icon: Icon.flow, views: ["flows", "flowrun"], first: "flows" },
+  flowsec: {
+    label: "Flows",
+    icon: Icon.flow,
+    views: ["flowstart", "flows", "flowrun", "chats", "playground"],
+    first: "flowstart",
+  },
+  // what flows and the AI build on: tools, knowledge, the project's files
+  library: {
+    label: "Library",
+    icon: Icon.pkg,
+    views: ["tools", "knowledge", "files"],
+    first: "tools",
+  },
+  // what happened: past runs, and what they saved
+  activity: {
+    label: "Activity",
+    icon: Icon.history,
+    views: ["history", "metrics"],
+    first: "history",
+  },
 };
 const sectionOf = (view) => Object.keys(SECTIONS).find((k) => SECTIONS[k].views.includes(view)) || "";
 
@@ -94,9 +121,9 @@ const GROUPS = [
   {
     id: "work",
     title: "Work",
-    items: ["home", "spec", "flowsec", "chats", "playground", "tools", "files", "history"],
+    items: ["home", "spec", "flowsec", "library", "activity"],
   },
-  { id: "more", title: "Settings and admin", bottom: true, items: ["metrics", "appearance", "admin"] },
+  { id: "more", title: "Settings and admin", bottom: true, items: ["appearance", "admin"] },
 ];
 const entryOf = (id) =>
   SECTIONS[id]
@@ -112,7 +139,19 @@ const NAV = [
       group: g.title,
     })),
   ),
-  ...["wizard", "inputs", "flowrun", "flowguide"].map((id) => ({
+  ...[
+    "wizard",
+    "inputs",
+    "requirements",
+    "flows",
+    "flowrun",
+    "chats",
+    "playground",
+    "knowledge",
+    "files",
+    "metrics",
+    "flowguide",
+  ].map((id) => ({
     id,
     label: viewOf(id).label,
     group: SECTIONS[sectionOf(id)]?.label || "Help",
@@ -593,6 +632,7 @@ export function App() {
       <ErrorBoundary floating name="The run picker">
         <RunPicker />
         <FilePicker />
+        <ConnectToolDialog />
         <CompareDialog />
         <TryVersionDialog />
       </ErrorBoundary>
@@ -630,7 +670,7 @@ export function App() {
 }
 
 // SectionTabs: a section's screens as tabs (Spec workflow: Setup · Input ·
-// Run; Flows: Library · Runs), with what each needs at a glance
+// Run; Flows: Start · Library · Runs · Chats · Ask AI), with what each needs at a glance
 function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
   return (
     <nav className="section-tabs" aria-label={sec.label}>
@@ -651,7 +691,7 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
                 update();
               }}
             >
-              {sec.views.length === 3 && <span className="section-tab-num">{i + 1}</span>}
+              {sec === SECTIONS.spec && <span className="section-tab-num">{i + 1}</span>}
               {v.tab}
               {id === "inputs" && S.ws?.speckit?.initialized && <Icon.check />}
               {id === "workflow" && wf && !allDone && (

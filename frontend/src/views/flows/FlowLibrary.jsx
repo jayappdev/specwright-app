@@ -3,7 +3,8 @@
 // (or the app's Back) returns here.
 import { FlowFilterBar, FlowGroup, FlowTagChips, flowFilter, groupFlows } from "../../flowLists.jsx";
 import { dragProps } from "../../listLayout.jsx";
-import { S } from "../../store.js";
+import { S, update } from "../../store.js";
+import { Pager, FilterChips, countBy, pageGroups } from "../../Pager.jsx";
 import { Icon, Skeleton } from "../../ui.jsx";
 import { ago } from "../../time.js";
 import { openTryVersion } from "../flowrun/Rerun.jsx";
@@ -83,13 +84,23 @@ function FlowCard({ x, list, onOpen, onRun }) {
 
 // actions: { open, run, create, withAI, importFile, paste, guide }
 export function FlowLibrary({ list, actions }) {
-  const groups = groupFlows(list, flowFilter("designer"));
+  const ff = flowFilter("designer");
+  const kindOf = (x) => (x.chat ? "chat" : "flow");
+  const shown = (list || []).filter((x) => !ff.kind || kindOf(x) === ff.kind);
+  const all = groupFlows(shown, ff);
+  const { groups: paged, pg } = pageGroups(
+    "library",
+    all.map((g) => [g.key, g.items, g]),
+    [ff.q, (ff.tags || []).join(","), ff.kind].join("|"),
+    25,
+  );
+  const groups = paged.map(([, items, g]) => ({ ...g, items }));
   const n = (list || []).length;
   return (
     <section className="fl-lib" aria-label="Flows">
       <header className="fl-lib-head">
         <div>
-          <h1>Flows</h1>
+          <h2>Your flows</h2>
           <p className="muted">
             {n ? `${n} flow${n === 1 ? "" : "s"} in this project. ` : ""}
             Steps on a canvas: inputs → tools, AI and transforms → outputs. A Chat step makes a Chatflow.
@@ -125,6 +136,13 @@ export function FlowLibrary({ list, actions }) {
       ) : n ? (
         <>
           <FlowFilterBar area="designer" list={list} />
+          <FilterChips
+            label="Kind"
+            value={ff.kind}
+            total={n}
+            options={countBy(list, kindOf, { flow: "Flows", chat: "Chatflows" })}
+            onChange={(v) => ((ff.kind = v), update())}
+          />
           {!groups.length && <p className="muted">No flow matches.</p>}
           {groups.map((g) => (
             <FlowGroup
@@ -132,13 +150,14 @@ export function FlowLibrary({ list, actions }) {
               area="designer"
               name={g.name}
               heading={g.heading}
-              count={g.items.length}
-              groups={groups.length}
+              count={all.find((a) => a.key === g.key)?.items.length || g.items.length}
+              groups={all.length}
             >
               <div className="fl-cards">
                 {g.items.map((x) => (
                   <FlowCard key={x.id} x={x} list={list} onOpen={actions.open} onRun={actions.run} />
                 ))}
+                <Pager pg={pg} noun="flows" />
               </div>
             </FlowGroup>
           ))}

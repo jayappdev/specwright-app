@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -162,9 +163,9 @@ func lookup(v string, d Data) (string, bool) {
 	case "flow":
 		return d.Flow, true
 	case "date":
-		return time.Now().Format("2006-01-02"), true
+		return Now().Format("2006-01-02"), true
 	case "now":
-		return time.Now().Format(time.RFC3339), true
+		return Now().Format(time.RFC3339), true
 	}
 	// {{<loop id>.item}} …
 	if IsLoopField(rest) {
@@ -407,6 +408,7 @@ var Ops = map[string]Op{
 	"regex-extract":   {Name: "Extract with a pattern", Group: "Text", Help: "Every match on its own line (the first group if the pattern has one).", Expr: "Regular expression", check: needRegex, apply: regexExtract},
 	"regex-replace":   {Name: "Find and replace", Group: "Text", Help: "$1, $2 … refer to groups.", Expr: "Regular expression", Repl: true, check: needRegex, apply: regexReplace},
 	"split-lines":     {Name: "Lines → JSON array", Group: "Convert", apply: splitLines},
+	"jsonata":         {Name: "JSONata expression", Group: "JSON", Help: "Query and reshape the input JSON with JSONata (jsonata.org): paths, filters [price > 10], maps, $sum, $count, $map, $filter, $join, ~> chains and object constructors. The flow's inputs are $inputs and the whole input is also $input. Text results stay text; others are JSON (object keys come out A–Z). To total a calculation per group, write orders{region: $sum($.(price * quantity))}.", Expr: "JSONata expression", check: needJSONata, apply: jsonataApply},
 	"json-path":       {Name: "Pick a JSON value", Group: "JSON", Help: "A path like items[0].name, items[*].id or $.data.total.", Expr: "Path", check: needExpr, apply: jsonPath},
 	"json-pick":       {Name: "Keep JSON fields", Group: "JSON", Help: "Comma-separated field names; works on an object or an array of objects.", Expr: "Fields", check: needExpr, apply: jsonPick},
 	"json-template":   {Name: "JSON → JSON (template)", Group: "JSON", Help: "Write the JSON to produce. {{this.<path>}} reads the input JSON; a placeholder that is a whole string value (\"{{this.total}}\") keeps its type (number, list, object). For nested lists, an object whose only key is \"{{#each this.lines}}\" repeats its template for each element; inside it {{parent.<path>}} is the level above, {{root.<path>}} the whole input and {{this_index}} the position. Set a list path to apply the whole template to each element and get a JSON array.", Expr: "For each element of (optional list path, e.g. items)", Tpl: true, check: checkJSONTemplate, apply: jsonTemplate},
@@ -1120,4 +1122,20 @@ func HTMLToText(h string) string {
 		lines[i] = strings.TrimRight(strings.Join(strings.Fields(lines[i]), " "), " ")
 	}
 	return strings.TrimSpace(reBlank.ReplaceAllString(strings.Join(lines, "\n"), "\n\n")) + "\n"
+}
+
+// location is the timezone {{date}} and {{now}} use (the person's, from
+// Settings › Your preferences; nil: this computer's)
+var location atomic.Pointer[time.Location]
+
+// SetLocation sets the timezone {{date}} and {{now}} use; nil is this
+// computer's.
+func SetLocation(l *time.Location) { location.Store(l) }
+
+// Now is the time in the person's timezone.
+func Now() time.Time {
+	if l := location.Load(); l != nil {
+		return time.Now().In(l)
+	}
+	return time.Now()
 }

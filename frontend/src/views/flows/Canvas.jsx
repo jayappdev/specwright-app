@@ -7,11 +7,12 @@ import { S, update } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { register } from "../../shortcuts.js";
 import {
-  GATHER_MODES,
   GRID,
+  PORT_Y,
+  redo,
+  GATHER_MODES,
   MERGE_MODES,
   NODE_W,
-  PORT_Y,
   SPLIT_MODES,
   StepIcon,
   addNode,
@@ -24,7 +25,6 @@ import {
   pasteFromClipboard,
   pasteSteps,
   readClip,
-  redo,
   removeSelected,
   save,
   selectedIds,
@@ -34,7 +34,7 @@ import {
   toolLabel,
   tools,
   undo,
-} from "../Flows.jsx";
+} from "./model.jsx";
 import { condCount } from "./Conditions.jsx";
 
 // --- canvas ------------------------------------------------------------------------------

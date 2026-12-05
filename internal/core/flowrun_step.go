@@ -325,6 +325,7 @@ func (h *Hub) aiSuffix(f *flow.Flow, n *flow.Node, d flow.Data) string {
 			fmt.Fprintf(&b, "- %s\n", s.Path)
 		}
 	}
+	b.WriteString(h.preferencesBlock(h.Root(), f, true)) // preferences.go: before the step's own instructions, which win
 	if n != nil {
 		if ins := strings.TrimSpace(flow.Render(n.Instructions, d)); ins != "" {
 			b.WriteString("\n\n## Instructions for this step (follow them; they come before the general guidance above)\n" + ins)

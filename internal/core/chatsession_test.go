@@ -121,6 +121,9 @@ func TestChatSessionSetupAndConversation(t *testing.T) {
 	}
 	ms := waitAnswer(t, h, "sales-qa", s.ID, 2)
 	first := rec.last()
+	if !strings.Contains(first.Prompt, "HOW TO WRITE YOUR ANSWER") || !strings.Contains(first.Prompt, "**bold**") {
+		t.Fatal("the chat is asked to put what matters in bold")
+	}
 	if first.Resume || !first.ReadOnly || first.SessionID == "" || !strings.Contains(first.Prompt, "Answer sales questions briefly.") ||
 		!strings.Contains(first.Prompt, "region=eu") || !strings.Contains(first.Prompt, "Which region is it?") {
 		t.Fatalf("first: %+v", first)

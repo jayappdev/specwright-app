@@ -61,6 +61,228 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "use_connector",
+    "title": "Use a connector",
+    "group": "web",
+    "description": "Get live data from one of the project's connectors: a database (Postgres, Oracle, DuckDB…), a web site or an API, set up once with its configuration and credentials. You decide only the values that change per call — the SQL query, the link, the search — and never the connection details or credentials. With no arguments it lists the connectors and the values each takes. Returns what the source gave (rows, JSON or text).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "connector": {
+          "description": "The connector's id (from the list)",
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Cut the result at this many characters (default 20000)",
+          "type": "integer"
+        },
+        "values": {
+          "description": "The values of its per-call parameters, e.g. {\"sql\": \"SELECT region, sum(total) FROM orders GROUP BY region\"}",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "jsonata",
+    "title": "JSONata query",
+    "group": "read",
+    "description": "Run a JSONata expression (jsonata.org) on JSON to get exact answers from it: totals, counts, filtered lists, groups, sorted rows, new shapes. Use it instead of reading large JSON by eye — a tool's result, an API response, a JSON file. Give the data as `json` (the JSON text) or `path` (a .json or .jsonl file of the project). Examples: $sum(orders.total); orders[status = \"open\"].id; orders{region: $sum(total)}; orders^(\u003etotal)[[0..4]].{\"id\": id, \"total\": total}; $count(items). To total a calculation per group write {region: $sum($.(price * quantity))}. The whole input is also $input. Returns the result: text as is, anything else as JSON.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "description": "The JSONata expression",
+          "type": "string"
+        },
+        "json": {
+          "description": "The JSON to query (text)",
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Cut the result at this many characters (default 20000)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "Or a JSON / JSON-lines file of the project to query",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "query_data",
+    "title": "Query data",
+    "group": "read",
+    "description": "Query a database in the project with read-only SQL: an SQLite file (.db, .sqlite), or CSV, TSV, JSON or JSON-lines files (one file, or a folder of them: each file is a table named after it). Call it with only `source` first to see the tables, their columns and row counts; then with `sql` (one SELECT). Returns {columns, rows, count, more} as JSON.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_rows": {
+          "description": "Default 200, at most 1000",
+          "type": "integer"
+        },
+        "source": {
+          "description": "The database file, data file or folder, relative to the workspace root",
+          "type": "string"
+        },
+        "sql": {
+          "description": "One SELECT (or WITH … SELECT) query; leave it out to list the tables",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "app_guide",
+    "title": "FlowWright guide",
+    "group": "read",
+    "description": "The FlowWright guide and help: how this app works, with examples — flows (workflows), Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary; the Flow step guide (every step type: when and how to use it, its settings, worked examples); and the open project's tools with their own guides. Use it whenever the person asks about FlowWright, a flow step or a project tool. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_sections": {
+          "description": "Default 4, at most 8",
+          "type": "integer"
+        },
+        "query": {
+          "description": "What to look up, in words, e.g. \"difference between a flow and a Chatflow\"",
+          "type": "string"
+        },
+        "topic": {
+          "description": "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, knowledge, project-tools, memory-preferences, start-page, spec-and-runs, glossary)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "spec_index",
+    "title": "Spec index",
+    "group": "read",
+    "description": "Read a Spec Kit feature's documents by section instead of whole files: spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md, tasks.md, checklists/ and the constitution. With no arguments: the outline of every document (headings, sizes in tokens, the items each mentions: FR-012, SC-003, T021). `doc`: one document's outline; `doc` + `heading`: that section with its subsections; `item`: one requirement or task with every section that mentions it; `query`: the best sections for some words. Use it before reading a feature document whole: read only the parts the work needs.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "doc": {
+          "description": "A document, e.g. plan.md, data-model.md, contracts/api.yaml, constitution.md",
+          "type": "string"
+        },
+        "feature": {
+          "description": "The feature folder name, e.g. 001-portfolio-valuation (default: the current feature)",
+          "type": "string"
+        },
+        "heading": {
+          "description": "With doc: the section to read (its heading, e.g. \"Technical Context\")",
+          "type": "string"
+        },
+        "item": {
+          "description": "An item id: FR-012, SC-003, T021",
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Cut a section at this many characters (default 12000)",
+          "type": "integer"
+        },
+        "query": {
+          "description": "Words to search the feature's documents for",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "spec_report",
+    "title": "Spec report",
+    "group": "read",
+    "description": "In the Spec workflow's Implement step, report one task you worked on (after building it and running its tests); in Verify, one requirement (after running its tests). outcome: done, partial or blocked; verified: true only when the build and the tests ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run; files: the files you changed for it. An item counts as done only when it is reported verified. Call it once per item.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "description": "The command and its result, or why it could not run",
+          "type": "string"
+        },
+        "files": {
+          "description": "Implement: the files you changed for this task",
+          "items": {
+            "description": "path",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "item": {
+          "description": "The task id (T012) in Implement, the requirement id (FR-003) in Verify",
+          "type": "string"
+        },
+        "outcome": {
+          "description": "done | partial | blocked",
+          "type": "string"
+        },
+        "verified": {
+          "description": "The build and its tests ran and passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "item",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "search_knowledge",
+    "title": "Search knowledge bases",
+    "group": "read",
+    "description": "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from; `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "kb": {
+          "description": "One knowledge base (its id or name); default: all",
+          "type": "string"
+        },
+        "max_results": {
+          "description": "Passages to return, default 6, at most 15",
+          "type": "integer"
+        },
+        "max_rows": {
+          "description": "Rows for sql, default 200, at most 1000",
+          "type": "integer"
+        },
+        "query": {
+          "description": "What to look for, in words",
+          "type": "string"
+        },
+        "sql": {
+          "description": "One SELECT over a knowledge base's tables (needs kb)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "file_search",
     "title": "Find files",
     "group": "search",

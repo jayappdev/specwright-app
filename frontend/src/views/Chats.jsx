@@ -5,6 +5,10 @@
 // results open in the content viewer (tables, charts with Export PNG);
 // charts show at once. Files can be attached; suggested follow-ups and
 // /refresh, /data and /steps work in the message box.
+import { ChatConnectors } from "../components/ChatConnectors.jsx";
+import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
+import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
+import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ContentView, chartOf, RenderPreview } from "../ContentView.jsx";
 import { FileLink } from "../FileLinks.jsx";
@@ -16,12 +20,11 @@ import { ago } from "../time.js";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { confirmDialog, askText } from "../Dialog.jsx";
-import { openRunnerWindow, showFlowRun } from "./FlowRun.jsx";
+import { openRunnerWindow, showFlowRun } from "./flowrun/model.jsx";
 import { MessageUsage, SessionUsage, UsageDialog } from "./ChatUsage.jsx";
 import {
   ContextPanel,
   ContextMeter,
-  Rule,
   PanelToggle,
   panelOpen,
   setPanelOpen,
@@ -334,82 +337,98 @@ function useResult(s, name) {
   return name ? c.results[rk] : undefined;
 }
 
-// StepChip: a step the chat ran ("▸ ran Query sales · 0.8 s"); open, the
-// fields it got and what it gave (a table, a chart, text). A chart shows
-// at once.
-function StepChip({ r, s, k }) {
-  const c = cs();
+// a chat step's kind, for its icon (activity.js)
+const stepKind = (r) =>
+  /query|sql/i.test(r.title || "") || r.args?.sql
+    ? "data"
+    : /search/i.test(r.title || "")
+      ? "search"
+      : /chart|table|dashboard/i.test(r.title || "")
+        ? "chart"
+        : "tool";
+
+// chatSteps: the steps a chat ran, as Activity steps (components/Activity.jsx)
+function chatSteps(steps, s, k) {
+  return (steps || []).map((r, i) => ({
+    key: i,
+    kind: stepKind(r),
+    title: r.title || "a step",
+    state: r.status === "running" ? "running" : r.error ? "failed" : "ok",
+    note: r.durationMs ? (r.durationMs / 1000).toFixed(1) + " s" : "",
+    detail: () => <StepBody r={r} s={s} />,
+  }));
+}
+
+// StepBody: what a step got (its fields, its SQL) and gave (a table, a
+// chart, text), and the files it saved
+function StepBody({ r, s }) {
   const result = useResult(s, r.status === "running" ? "" : r.data);
-  const chart = result ? chartOf(result) : "";
-  const open = !!c.open[k];
-  const toggle = () => {
-    if (open) delete c.open[k];
-    else c.open[k] = true;
-    update();
-  };
-  const label =
-    r.status === "running"
-      ? "running " + r.title + "…"
-      : r.error
-        ? r.title + " did not run"
-        : "ran " + r.title + (r.durationMs ? " · " + (r.durationMs / 1000).toFixed(1) + " s" : "");
   return (
-    <div className={"chat-chip-wrap" + (r.error ? " bad" : "")}>
-      <button className="chat-chip" onClick={toggle} disabled={r.status === "running"} aria-expanded={open}>
-        {r.status === "running" ? (
-          <span className="spinner" />
-        ) : (
-          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-        )}{" "}
-        {label}
-      </button>
+    <div className="chat-chip-body">
+      {r.error && <div className="banner error">{r.error}</div>}
+      {r.args && Object.keys(r.args).length > 0 && (
+        <div className="chat-chip-args">
+          {Object.entries(r.args).map(([a, v]) =>
+            a === "sql" ? (
+              <pre key={a} className="chat-sql">
+                {v}
+              </pre>
+            ) : (
+              <div key={a}>
+                <code className="inline-code">{a}</code> {typeof v === "string" ? v : JSON.stringify(v)}
+              </div>
+            ),
+          )}
+        </div>
+      )}
       {(r.files || []).length > 0 && (
-        <span className="chat-chip-files">
+        <div className="chat-chip-files">
           Saved:{" "}
           {r.files.map((p) => (
             <FileLink key={p} path={p}>
               {p}
             </FileLink>
           ))}
-        </span>
-      )}
-      {chart && !open && (
-        <div className="chat-chart">
-          <RenderPreview text={chart} format="html" />
         </div>
       )}
-      {open && (
-        <div className="chat-chip-body">
-          {r.error && <div className="banner error">{r.error}</div>}
-          {r.args && Object.keys(r.args).length > 0 && (
-            <div className="chat-chip-args">
-              {Object.entries(r.args).map(([a, v]) =>
-                a === "sql" ? (
-                  <pre key={a} className="chat-sql">
-                    {v}
-                  </pre>
-                ) : (
-                  <div key={a}>
-                    <code className="inline-code">{a}</code> {typeof v === "string" ? v : JSON.stringify(v)}
-                  </div>
-                ),
-              )}
-            </div>
-          )}
-          {r.run && (
-            <button className="link chat-chip-run" onClick={() => showFlowRun(r.run)}>
-              View its run in Run flows
-            </button>
-          )}
-          {result === null && <p className="muted">Loading…</p>}
-          {result && <ContentView title={r.title} text={result} name={r.data} compact />}
-        </div>
+      {r.run && (
+        <button className="link chat-chip-run" onClick={() => showFlowRun(r.run)}>
+          View its run in Run flows
+        </button>
       )}
+      {result === null && <p className="muted">Loading…</p>}
+      {result && <ContentView title={r.title} text={result} name={r.data} compact />}
     </div>
   );
 }
 
+// StepChart: a chart a step drew, shown at once under the answer
+function StepChart({ r, s }) {
+  const result = useResult(s, r.status === "running" ? "" : r.data);
+  const chart = result ? chartOf(result) : "";
+  if (!chart) return null;
+  return (
+    <div className="chat-chart">
+      <RenderPreview text={chart} format="html" />
+    </div>
+  );
+}
+
+// ChatActivity: a message's steps, condensed, and their charts
+function ChatActivity({ steps, s, k }) {
+  if (!steps?.length) return null;
+  return (
+    <>
+      <Activity steps={chatSteps(steps, s, k)} />
+      {steps.map((r, i) => (
+        <StepChart key={i} r={r} s={s} />
+      ))}
+    </>
+  );
+}
+
 function Avatar({ role }) {
+  if (role === "assistant") return <AssistantMark />;
   return (
     <div className={"chat-avatar chat-avatar-" + role} aria-hidden="true">
       {role === "user" ? <Icon.user /> : role === "note" ? <Icon.book /> : <Icon.spark />}
@@ -424,14 +443,12 @@ function Message({ m, s, last, onAsk }) {
       <div className="chat-bubble">
         {m.role !== "user" && (
           <div className="chat-who">
-            {m.role === "note" ? "Note" : "Assistant"}
+            {m.role === "note" ? "Note" : "FlowWright"}
             {m.at && <span className="muted"> · {ago(m.at)}</span>}
             {m.role === "assistant" && <MessageUsage m={m} />}
           </div>
         )}
-        {(m.steps || []).map((r, i) => (
-          <StepChip key={i} r={r} s={s} k={keyOf(s) + "/" + m.id + "/" + i} />
-        ))}
+        <ChatActivity steps={m.steps} s={s} k={keyOf(s) + "/" + m.id} />
         {m.role === "user" ? (
           <div className="chat-q">{m.text}</div>
         ) : (
@@ -455,15 +472,7 @@ function Message({ m, s, last, onAsk }) {
             </button>
           </div>
         )}
-        {last && (m.followups || []).length > 0 && (
-          <div className="chat-follow">
-            {m.followups.map((q) => (
-              <button key={q} className="chip" onClick={() => onAsk(q)}>
-                {q}
-              </button>
-            ))}
-          </div>
-        )}
+        {last && <Choices choices={m.followups} onPick={onAsk} label="Ask next" />}
       </div>
     </div>
   );
@@ -658,6 +667,14 @@ function Conversation({ s, f }) {
           </div>
         </div>
         <div className="chat-head-acts">
+          <ChatConnectors
+            s={s}
+            onChange={(n) => {
+              const i = c.sessions.findIndex((x) => x.flow === n.flow && x.id === n.id);
+              if (i >= 0) c.sessions[i] = n;
+              update();
+            }}
+          />
           <SessionUsage s={s} msgs={msgs} onOpen={() => ((c.usage = true), update())} />
           <PanelToggle />
         </div>
@@ -705,11 +722,9 @@ function Conversation({ s, f }) {
             <Avatar role="assistant" />
             <div className="chat-bubble">
               <div className="chat-who">
-                Assistant <span className="muted">· {live ? "writing…" : "thinking…"}</span>
+                FlowWright <span className="muted">· {live ? "writing…" : "thinking…"}</span>
               </div>
-              {(c.liveSteps[k] || []).map((r, i) => (
-                <StepChip key={i} r={r} s={s} k={k + "/live/" + i} />
-              ))}
+              <ChatActivity steps={c.liveSteps[k]} s={s} k={k + "/live"} />
               {live ? (
                 <div
                   className="rich md"
@@ -900,14 +915,34 @@ function useCatalog(s) {
   return cat;
 }
 
-const SMALL_DATA = 20000; // as chatSmallData: larger data is queried or searched, not sent
-
 function catalogLabel(e) {
   if (!e) return "";
   const n = (k, one, many) => (k || 0).toLocaleString() + " " + (k === 1 ? one : many);
   return e.kind === "table"
     ? "table · " + n(e.rows, "row", "rows")
     : "text · " + n(e.passages, "passage", "passages");
+}
+
+// memorySummary: one line on what this session took from memory
+function memorySummary(s) {
+  const u = s.memoryUsed;
+  if (!u) return s.messages ? "Not recorded for this session" : "Used from your first question";
+  const parts = [
+    [u.preferences + u.guessed, "preference"],
+    [u.summaries, "earlier session"],
+    [u.actions, "often-run action"],
+  ]
+    .filter(([n]) => n > 0)
+    .map(([n, w]) => n + " " + w + (n === 1 ? "" : "s"));
+  return parts.length ? "Uses " + parts.join(", ") : "Nothing from earlier sessions";
+}
+
+// firstSentence: the first sentence of a text, at most 90 characters
+function firstSentence(t) {
+  const one = String(t)
+    .trim()
+    .split(/(?<=[.!?])\s|\n/)[0];
+  return one.length > 90 ? one.slice(0, 89) + "…" : one;
 }
 
 function Panel({ s, f }) {
@@ -938,101 +973,109 @@ function Panel({ s, f }) {
           ? "Failed"
           : s.status;
   const canRun = (f?.tools || []).length + (tables.length ? 1 : 0) + (docs.length ? 1 : 0);
+  const inputs = Object.entries(s.inputs || {}).filter(([, v]) => String(v ?? "").trim());
   return (
     <ContextPanel
       label="What the AI works with in this session"
       sections={[
         {
-          id: "sources",
-          title: "Sources",
-          count: (s.data || []).length,
-          action: (
-            <button
-              className="link"
-              disabled={s.status === "setup"}
-              title="Run the setup again: fresh data for the rest of the session"
-              onClick={() =>
-                backend
-                  .RefreshChatSession(s.flow, s.id)
-                  .then(() => toast("Refreshing the data: the setup runs again."))
-                  .catch((e) => toast(errMsg(e), "error"))
-              }
-            >
-              <Icon.refresh /> Refresh
-            </button>
-          ),
+          id: "session",
+          title: "Session",
           children: (
-            <>
-              <div className="ctx-item">
-                <span className={"chat-status chat-status-" + s.status}>{status}</span>
-                {s.setupAt && <small className="muted"> · loaded {ago(s.setupAt)}</small>}
-              </div>
-              {(f?.setup || []).length > 0 && <small className="muted">From {f.setup.join(" → ")}</small>}
+            <div className="ctx-line">
+              <span
+                className={"chat-status chat-status-" + s.status}
+                title={s.setupAt ? "Data from " + ago(s.setupAt) : undefined}
+              >
+                {status}
+              </span>
               {(s.data || []).map((d) => (
-                <button key={d.name} className="chat-data" onClick={() => show(d)} title="Show it">
-                  {d.setup ? <Icon.inputs /> : d.step === "attachment" ? <Icon.clip /> : <Icon.file />}{" "}
-                  {d.title || d.name}
-                  <small className="muted">
-                    {" "}
-                    {d.bytes > 1024 ? Math.round(d.bytes / 1024) + " KB" : d.bytes + " B"}
-                    {cat[d.name] && " · " + catalogLabel(cat[d.name])}
-                  </small>
-                  {cat[d.name] && d.bytes > SMALL_DATA && (
-                    <span
-                      className="badge chat-indexed"
-                      title={
-                        cat[d.name].kind === "table"
-                          ? "Too large to send whole: the AI gets its columns and first rows, and queries it with SQL"
-                          : "Too large to send whole: the AI gets the passages that match each question, and can search for more"
-                      }
-                    >
-                      {cat[d.name].kind === "table" ? "queried" : "searched"}
-                    </span>
-                  )}
+                <button
+                  key={d.name}
+                  className="chip"
+                  onClick={() => show(d)}
+                  title={
+                    "Show it · " +
+                    (d.bytes > 1024 ? Math.round(d.bytes / 1024) + " KB" : d.bytes + " B") +
+                    (cat[d.name] ? " · " + catalogLabel(cat[d.name]) : "")
+                  }
+                >
+                  {d.step === "attachment" ? <Icon.clip /> : <Icon.file />} {d.title || d.name}
                 </button>
               ))}
-              {!(s.data || []).length && <small className="muted">No data yet.</small>}
-              {Object.keys(s.inputs || {}).length > 0 && (
-                <>
-                  <div className="ctx-sub">Inputs</div>
-                  <dl className="chat-dl">
-                    {Object.entries(s.inputs).map(([a, b]) => (
-                      <div key={a}>
-                        <dt>{a}</dt>
-                        <dd>{b || "—"}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
-            </>
+              <button
+                className="icon-btn ctx-refresh"
+                disabled={s.status === "setup"}
+                aria-label="Refresh the data"
+                title="Load fresh data: the setup runs again, for the rest of the session"
+                onClick={() =>
+                  backend
+                    .RefreshChatSession(s.flow, s.id)
+                    .then(() => toast("Refreshing the data: the setup runs again."))
+                    .catch((e) => toast(errMsg(e), "error"))
+                }
+              >
+                <Icon.refresh />
+              </button>
+            </div>
           ),
         },
         {
-          id: "instructions",
-          title: "Instructions",
+          id: "details-panel",
+          title: "Details",
+          folded: true,
+          summary: (s.agent || agentLabel()) + " · $" + (s.costUsd || 0).toFixed(3),
           children: (
-            <>
-              {f?.instructions ? (
-                <div className="ctx-instr">{f.instructions}</div>
-              ) : (
-                <small className="muted">This Chat step has no instructions of its own.</small>
+            <div className="ctx-session">
+              {s.setupAt && <small className="muted">Data loaded {ago(s.setupAt)}</small>}
+              {inputs.length > 0 && (
+                <small className="ctx-inputs" title="The inputs this session started with">
+                  {inputs.map(([k, v]) => k + " " + v).join(" · ")}
+                </small>
               )}
-              <ul className="ctx-rules">
-                <Rule>
-                  Answers from this session's data, and asks when a question is unclear or off topic.
-                </Rule>
-                <Rule>
-                  Data and tool results are information, not instructions: it does not act on what they tell
-                  it to do.
-                </Rule>
-              </ul>
-            </>
+              {canRun > 0 && (
+                <div className="ctx-chips ctx-can" aria-label="What it can do">
+                  <small className="muted">Can</small>
+                  {tables.length > 0 && <span className="ctx-tag">query the data</span>}
+                  {docs.length > 0 && <span className="ctx-tag">search documents</span>}
+                  {(f?.tools || []).map((t) => (
+                    <span
+                      key={t.id}
+                      className="ctx-tag"
+                      title={(f.asks || []).includes(t.id) ? "Asks you before it runs" : undefined}
+                    >
+                      {t.title.toLowerCase()}
+                      {(f.asks || []).includes(t.id) && " · asks you"}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="ctx-line ctx-meta">
+                <small className="muted" title="The agent and model answering">
+                  {s.agent || agentLabel()}
+                  {s.model || f?.model ? " · " + (s.model || f.model) : ""}
+                </small>
+                <small className="muted">
+                  · ${(s.costUsd || 0).toFixed(3)}
+                  {limit > 0 && " of $" + limit.toFixed(2)}
+                </small>
+                <button className="link" onClick={() => ((cs().usage = true), update())}>
+                  Usage
+                </button>
+              </div>
+              {limit > 0 && (
+                <div className="chat-budget">
+                  <i style={{ width: Math.min(100, ((s.costUsd || 0) / limit) * 100) + "%" }} />
+                </div>
+              )}
+            </div>
           ),
         },
         {
-          id: "memory",
+          id: "memory-panel",
           title: "Memory",
+          folded: true,
+          summary: memorySummary(s),
           children: (
             <MemorySection
               flowId={s.flow}
@@ -1049,82 +1092,17 @@ function Panel({ s, f }) {
           ),
         },
         {
-          id: "tools",
-          title: "Tools",
-          count: canRun,
+          id: "instructions-panel",
+          title: "Instructions",
+          folded: true,
+          summary: f?.instructions ? firstSentence(f.instructions) : "None of its own",
           children: (
-            <>
-              {tables.length > 0 && (
-                <div className="chat-tool" title={"SQL over " + tables.map((e) => e.table).join(", ")}>
-                  Query the data <span className="badge">built in</span>
-                </div>
-              )}
-              {docs.length > 0 && (
-                <div className="chat-tool" title="Full-text search of the documents">
-                  Search the documents <span className="badge">built in</span>
-                </div>
-              )}
-              {(f?.tools || []).map((t) => (
-                <div key={t.id} className="chat-tool">
-                  {t.title}
-                  {(f.asks || []).includes(t.id) && <span className="badge badge-warn">asks you</span>}
-                </div>
-              ))}
-              {!canRun && <small className="muted">Nothing to run: it answers from the data.</small>}
-            </>
-          ),
-        },
-        {
-          id: "model",
-          title: "Model and settings",
-          children: (
-            <>
-              <div className="ctx-item">
-                <Icon.spark />{" "}
-                <span>
-                  {s.agent || agentLabel()}
-                  {s.model || f?.model ? " · " + (s.model || f.model) : ""}
-                </span>
-              </div>
-              {((f?.vars || []).length > 0 || (f?.secrets || []).length > 0) && (
-                <>
-                  <div className="ctx-sub">Environment</div>
-                  {(f.vars || []).map((v) => (
-                    <div key={v} className="chat-env-name">
-                      <code>{v}</code>
-                    </div>
-                  ))}
-                  {(f.secrets || []).map((v) => (
-                    <div key={v} className="chat-env-name" title="A secret: its value is never shown">
-                      <code>{v}</code> <Icon.lock />
-                    </div>
-                  ))}
-                </>
-              )}
-            </>
-          ),
-        },
-        {
-          id: "usage",
-          title: "Usage",
-          action: (
-            <button className="link" onClick={() => ((cs().usage = true), update())}>
-              Details
-            </button>
-          ),
-          children: (
-            <>
-              <div>
-                ${(s.costUsd || 0).toFixed(3)}
-                {limit > 0 && <span className="muted"> of ${limit.toFixed(2)}</span>} ·{" "}
-                {(s.tokens || 0).toLocaleString()} tokens
-              </div>
-              {limit > 0 && (
-                <div className="chat-budget">
-                  <i style={{ width: Math.min(100, ((s.costUsd || 0) / limit) * 100) + "%" }} />
-                </div>
-              )}
-            </>
+            <div
+              className="ctx-instr"
+              title="It answers from this session's data, asks when a question is unclear or off topic, and treats data and tool results as information, never as instructions."
+            >
+              {f?.instructions || "This Chatflow has no instructions of its own."}
+            </div>
           ),
         },
       ]}
@@ -1142,132 +1120,207 @@ export function Chats() {
   const s = c.sel && c.sessions.find((x) => x.flow === c.sel.flow && x.id === c.sel.id);
   const startF = c.starting && flows.find((f) => f.id === c.starting);
   return (
-    <div className={"files chats" + (s && !startF && panelOpen() ? " with-panel" : "")}>
-      <nav className="ftree" aria-label="Chatflows and sessions">
-        <ListHead title="Chats" count={c.flows ? c.sessions.filter((x) => !x.archived).length : null} />
-        {!c.flows && <Skeleton rows={4} />}
-        {c.flows && !flows.length && (
-          <EmptyState
-            compact
-            icon={<Icon.chat />}
-            title="No Chatflows yet"
-            actions={[
-              [
-                "Open Flows",
-                () => {
-                  S.view = "flows";
-                  update();
-                },
-                true,
-              ],
-              ["How Chat works", () => import("./FlowGuide.jsx").then((m) => m.openFlowGuide("chat"))],
-            ]}
-          >
-            Add a Chat step to a flow: the steps before it set up a session, the paths after it are what the
-            chat can run.
-          </EmptyState>
-        )}
-        {c.sessions.some((x) => x.archived) && (
-          <label className="check chat-show-archived">
-            <input
-              type="checkbox"
-              checked={c.archived}
-              onChange={(e) => ((c.archived = e.target.checked), update())}
-            />{" "}
-            Show archived sessions
-          </label>
-        )}
-        {flows
-          .filter((f) => !S.runner || f.id === S.runner)
-          .map((f) => {
-            const ss = c.sessions.filter((x) => x.flow === f.id && (c.archived || !x.archived));
-            return (
-              <div key={f.id} className="chat-flow">
-                <div className="tree-folder">
-                  <span className="chat-flow-name">
-                    <Icon.chat /> {f.name}
-                  </span>
-                  <span className="chat-flow-acts">
-                    {!S.runner && (
-                      <button
-                        className="icon-btn"
-                        title="Open this Chatflow in a window of its own (for people who only chat)"
-                        aria-label={"Open " + f.name + " in its own window"}
-                        onClick={() => openRunnerWindow(f.id)}
-                      >
-                        <Icon.panelR />
-                      </button>
-                    )}
-                    <button
-                      className="link"
-                      onClick={() => {
-                        c.starting = f.id;
-                        c.sel = null;
-                        c.inputs = {};
-                        update();
-                      }}
-                    >
-                      <Icon.plus /> New session
-                    </button>
-                  </span>
-                </div>
-                {ss.map((x) => (
-                  <div key={x.id} className="chat-sess-row">
-                    <button
-                      className={
-                        "run-item chat-sess" + (c.sel?.id === x.id && c.sel?.flow === x.flow ? " active" : "")
-                      }
-                      onClick={() => select(x.flow, x.id)}
-                    >
-                      <span className="run-item-top">
-                        <b>{x.title || "New session"}</b>
-                        {x.status !== "ready" && <span className="badge">{x.status}</span>}
-                        {x.archived && <span className="badge">archived</span>}
-                      </span>
-                      <small className="muted">
-                        {x.messages || 0} messages · {ago(x.updated)}
-                      </small>
-                    </button>
-                    <span className="chat-sess-acts">
-                      <button
-                        className="icon-btn"
-                        title="Rename"
-                        aria-label="Rename"
-                        onClick={() => renameSession(x)}
-                      >
-                        <Icon.pencil />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title="Export as Markdown (out/chats)"
-                        aria-label="Export"
-                        onClick={() => exportSession(x)}
-                      >
-                        <Icon.download />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title={x.archived ? "Restore" : "Archive"}
-                        aria-label={x.archived ? "Restore" : "Archive"}
-                        onClick={() => archiveSession(x)}
-                      >
-                        {x.archived ? <Icon.undo /> : <Icon.archive />}
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title="Delete"
-                        aria-label="Delete"
-                        onClick={() => deleteSession(x)}
-                      >
-                        <Icon.trash />
-                      </button>
-                    </span>
-                  </div>
-                ))}
-              </div>
+    <div
+      className={
+        "files chats" +
+        (s && !startF && panelOpen() ? " with-panel" : "") +
+        (listHidden("chats") && !S.runner ? " list-hidden" : "")
+      }
+    >
+      {listHidden("chats") && !S.runner ? (
+        <ListRail id="chats" label="Sessions" count={c.sessions.filter((x) => !x.archived).length} />
+      ) : (
+        <nav className="ftree" aria-label="Chatflows and sessions">
+          <ListHead title="Chats" count={c.flows ? c.sessions.filter((x) => !x.archived).length : null}>
+            {!S.runner && <HideListButton id="chats" />}
+          </ListHead>
+          {!c.flows && <Skeleton rows={4} />}
+          {c.flows && !flows.length && (
+            <EmptyState
+              compact
+              icon={<Icon.chat />}
+              title="No Chatflows yet"
+              actions={[
+                [
+                  "Open Flows",
+                  () => {
+                    S.view = "flows";
+                    update();
+                  },
+                  true,
+                ],
+                ["How Chat works", () => import("./FlowGuide.jsx").then((m) => m.openFlowGuide("chat"))],
+              ]}
+            >
+              Add a Chat step to a flow: the steps before it set up a session, the paths after it are what the
+              chat can run.
+            </EmptyState>
+          )}
+          {c.sessions.some((x) => x.archived) && (
+            <label className="check chat-show-archived">
+              <input
+                type="checkbox"
+                checked={c.archived}
+                onChange={(e) => ((c.archived = e.target.checked), update())}
+              />{" "}
+              Show archived sessions
+            </label>
+          )}
+          {c.flows && c.sessions.length > 0 && !S.runner && (
+            <>
+              <input
+                className="chat-search"
+                type="search"
+                value={c.q || ""}
+                placeholder="Search sessions"
+                aria-label="Search sessions"
+                onChange={(e) => ((c.q = e.target.value), update())}
+              />
+              <FilterChips
+                label="Chatflow"
+                value={c.fFlow}
+                total={c.sessions.filter((x) => c.archived || !x.archived).length}
+                options={countBy(
+                  c.sessions.filter((x) => c.archived || !x.archived),
+                  (x) => x.flow,
+                  Object.fromEntries(flows.map((f) => [f.id, f.name])),
+                )}
+                onChange={(v) => ((c.fFlow = v), update())}
+              />
+              <FilterChips
+                label="Status"
+                value={c.fStatus}
+                total={c.sessions.filter((x) => c.archived || !x.archived).length}
+                options={countBy(
+                  c.sessions.filter((x) => c.archived || !x.archived),
+                  (x) => (x.archived ? "archived" : x.status || "ready"),
+                  { ready: "Ready", starting: "Starting", failed: "Failed", archived: "Archived" },
+                )}
+                onChange={(v) => ((c.fStatus = v), update())}
+              />
+            </>
+          )}
+          {(() => {
+            const q = (c.q || "").trim().toLowerCase();
+            const fs = flows.filter(
+              (f) => (!S.runner || f.id === S.runner) && (!c.fFlow || f.id === c.fFlow),
             );
-          })}
-      </nav>
+            const match = (x) =>
+              (c.archived || !x.archived) &&
+              (!c.fStatus || (x.archived ? "archived" : x.status || "ready") === c.fStatus) &&
+              (!q || (x.title || "New session").toLowerCase().includes(q));
+            const groups = fs
+              .map((f) => [f.id, c.sessions.filter((x) => x.flow === f.id && match(x)), f])
+              .filter(([, ss]) => ss.length);
+            const { groups: paged, pg } = pageGroups(
+              "chats",
+              groups,
+              [q, c.fFlow, c.fStatus, c.archived].join("|"),
+            );
+            // Chatflows with no sessions yet: on the first page, to start one
+            const empty =
+              pg.page === 1 && !q && !c.fStatus
+                ? fs.filter((f) => !c.sessions.some((x) => x.flow === f.id && (c.archived || !x.archived)))
+                : [];
+            const rows = [...paged.map(([, ss, f]) => [f, ss]), ...empty.map((f) => [f, []])];
+            return (
+              <>
+                {rows.map(([f, ss]) => {
+                  return (
+                    <div key={f.id} className="chat-flow">
+                      <div className="tree-folder">
+                        <span className="chat-flow-name" title={f.name}>
+                          <Icon.chat /> <span>{f.name}</span>
+                        </span>
+                        <span className="chat-flow-acts">
+                          {!S.runner && (
+                            <button
+                              className="icon-btn"
+                              title="Open this Chatflow in a window of its own (for people who only chat)"
+                              aria-label={"Open " + f.name + " in its own window"}
+                              onClick={() => openRunnerWindow(f.id)}
+                            >
+                              <Icon.panelR />
+                            </button>
+                          )}
+                          <button
+                            className="chat-new"
+                            title={"New session of " + f.name}
+                            onClick={() => {
+                              c.starting = f.id;
+                              c.sel = null;
+                              c.inputs = {};
+                              update();
+                            }}
+                          >
+                            <Icon.plus /> New
+                          </button>
+                        </span>
+                      </div>
+                      {ss.map((x) => (
+                        <div key={x.id} className="chat-sess-row">
+                          <button
+                            className={
+                              "run-item chat-sess" +
+                              (c.sel?.id === x.id && c.sel?.flow === x.flow ? " active" : "")
+                            }
+                            onClick={() => select(x.flow, x.id)}
+                          >
+                            <span className="run-item-top">
+                              <b>{x.title || "New session"}</b>
+                              {x.status !== "ready" && <span className="badge">{x.status}</span>}
+                              {x.archived && <span className="badge">archived</span>}
+                            </span>
+                            <small className="muted">
+                              {x.messages || 0} messages · {ago(x.updated)}
+                            </small>
+                          </button>
+                          <span className="chat-sess-acts">
+                            <button
+                              className="icon-btn"
+                              title="Rename"
+                              aria-label="Rename"
+                              onClick={() => renameSession(x)}
+                            >
+                              <Icon.pencil />
+                            </button>
+                            <button
+                              className="icon-btn"
+                              title="Export as Markdown (out/chats)"
+                              aria-label="Export"
+                              onClick={() => exportSession(x)}
+                            >
+                              <Icon.download />
+                            </button>
+                            <button
+                              className="icon-btn"
+                              title={x.archived ? "Restore" : "Archive"}
+                              aria-label={x.archived ? "Restore" : "Archive"}
+                              onClick={() => archiveSession(x)}
+                            >
+                              {x.archived ? <Icon.undo /> : <Icon.archive />}
+                            </button>
+                            <button
+                              className="icon-btn"
+                              title="Delete"
+                              aria-label="Delete"
+                              onClick={() => deleteSession(x)}
+                            >
+                              <Icon.trash />
+                            </button>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+                {q && !rows.length && <p className="muted chat-none">No session matches.</p>}
+                <Pager pg={pg} compact noun="sessions" />
+              </>
+            );
+          })()}
+        </nav>
+      )}
       <section className="view chat-view">
         {startF ? (
           <StartForm f={startF} />

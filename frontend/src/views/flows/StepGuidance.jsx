@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { S } from "../../store.js";
 import { AttachBar } from "../../Attachments.jsx";
 import { FileLink } from "../../FileLinks.jsx";
-import { fl } from "../Flows.jsx";
+import { fl } from "./model.jsx";
 
 // aiStep: the steps whose prompt the AI answers.
 export const aiStep = (n) =>

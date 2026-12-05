@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build/bin/specwright.app and signs it with a stable code-signing
+# Builds build/bin/FlowWright.app and signs it with a stable code-signing
 # identity, so macOS keeps the permissions you granted (Documents folder,
 # keychain) across rebuilds. `wails build` alone signs ad-hoc: every build
 # gets a new code hash, and macOS asks again as if it were a new app.
@@ -18,7 +18,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/go/bin:$PATH"
-APP=build/bin/specwright.app
+APP=build/bin/FlowWright.app # the bundle is named after "name" in wails.json
 
 if [[ "${1:-}" != "--sign" ]]; then
   wails build -clean

@@ -1,0 +1,142 @@
+package core
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"codegen/internal/chat"
+	"codegen/internal/extension"
+	"codegen/internal/flow"
+)
+
+func TestConnectors(t *testing.T) {
+	stubKeychain(t)
+	h, _ := flowHub(t)
+	if _, err := h.SaveExtension(extension.Extension{Name: "pg-query", Desc: "Runs SQL on Postgres", Lang: "Bash", Scope: "project",
+		Params:  []extension.Param{{Name: "host", Type: "string", Required: true}, {Name: "database", Type: "string", Required: true}, {Name: "sql", Type: "string", Required: true}},
+		Command: `printf '{"host":"%s","db":"%s","sql":"%s"}' {{host}} {{database}} {{sql}}`}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.ApproveExtension("pg-query"); err != nil {
+		t.Fatal(err)
+	}
+	if got := SuggestDynamic([]string{"host", "database", "sql", "url", "port"}); strings.Join(got, ",") != "sql,url" {
+		t.Fatal(got)
+	}
+	// a required parameter is fixed or decided per call
+	if _, err := h.SaveConnector(Connector{Name: "Sales DB", Tool: "pg-query", Fixed: map[string]string{"host": "db.local"}, Dynamic: []string{"sql"}}); err == nil || !strings.Contains(err.Error(), "database is required") {
+		t.Fatal(err)
+	}
+	c, err := h.SaveConnector(Connector{Name: "Sales DB", Desc: "Orders and customers", Tool: "pg-query",
+		Fixed: map[string]string{"host": "db.local", "database": "sales", "sql": "ignored: it is decided per call"}, Dynamic: []string{"sql"}})
+	if err != nil || c.ID != "sales-db" || c.Fixed["sql"] != "" || len(c.Fixed) != 2 {
+		t.Fatal(err, c)
+	}
+	// a call sets only the per-call values; the configuration is the connector's
+	out, err := h.UseConnector(context.Background(), "sales-db", map[string]string{"sql": "SELECT 1"})
+	if err != nil || !strings.Contains(out, `"host":"db.local"`) || !strings.Contains(out, `"sql":"SELECT 1"`) {
+		t.Fatal(err, out)
+	}
+	if _, err := h.UseConnector(context.Background(), "sales-db", map[string]string{"host": "evil.example", "sql": "x"}); err == nil || !strings.Contains(err.Error(), "fixed configuration") {
+		t.Fatal(err)
+	}
+	// the built-in lists them and runs one
+	list, err := h.tools.Call(context.Background(), "use_connector", map[string]any{})
+	if err != nil || !strings.Contains(list, `"sales-db" Sales DB: Orders and customers — values: sql`) {
+		t.Fatal(err, list)
+	}
+	got, err := h.tools.Call(context.Background(), "use_connector", map[string]any{"connector": "sales-db", "values": map[string]any{"sql": "SELECT 2"}})
+	if err != nil || !strings.Contains(got, `"sql":"SELECT 2"`) {
+		t.Fatal(err, got)
+	}
+	// a chat is told the connectors imported into it
+	if txt := h.connectorsText(h.Root(), []string{"sales-db"}); !strings.Contains(txt, `tool "connector:sales-db"`) || !strings.Contains(txt, "args: sql") {
+		t.Fatal(txt)
+	}
+	if h.connectorsText(h.Root(), nil) != "" {
+		t.Fatal("none imported")
+	}
+	if list, _ := h.Connectors(); len(list) != 1 {
+		t.Fatal(list)
+	}
+	if err := h.DeleteConnector("sales-db"); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := h.Connectors(); len(list) != 0 {
+		t.Fatal(list)
+	}
+}
+
+// A chat runs an imported connector with the query it decides; the result
+// is session data; a connector imported later is told with the next message.
+func TestChatUsesAConnector(t *testing.T) {
+	stubKeychain(t)
+	h, ws := flowHub(t)
+	if _, err := h.SaveExtension(extension.Extension{Name: "pg-query", Desc: "Runs SQL", Lang: "Bash", Scope: "project",
+		Params:  []extension.Param{{Name: "host", Type: "string", Required: true}, {Name: "sql", Type: "string", Required: true}},
+		Command: `printf 'region,total\nEU,%s\n' {{host}}`}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.ApproveExtension("pg-query"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SaveConnector(Connector{Name: "Sales DB", Tool: "pg-query", Fixed: map[string]string{"host": "42"}, Dynamic: []string{"sql"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SaveConnector(Connector{Name: "Stock DB", Tool: "pg-query", Fixed: map[string]string{"host": "7"}, Dynamic: []string{"sql"}}); err != nil {
+		t.Fatal(err)
+	}
+	ag := &chatScript{replies: []string{
+		"```specwright-run\n{\"tool\": \"connector:sales-db\", \"args\": {\"sql\": \"SELECT region, sum(total) FROM orders GROUP BY region\"}}\n```",
+		"EU: 42.",
+		"Stock is fine.",
+	}}
+	h.Agents.Add(ag)
+	f := flow.New("ask-chat", "Ask chat")
+	f.Nodes = append(f.Nodes, flow.Node{ID: "chat", Type: "chat", Instructions: "Answer."})
+	f.Edges = []flow.Edge{{From: "start", To: "chat"}}
+	if err := flow.Save(ws, f); err != nil {
+		t.Fatal(err)
+	}
+	s, err := h.StartChatSession("ask-chat", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitChat(t, h, "ask-chat", s.ID, func(x chat.Session) bool { return x.Status == "ready" })
+	if _, err := h.SetChatConnectors("ask-chat", s.ID, []string{"sales-db", "nope"}); err == nil {
+		t.Fatal("an unknown connector is refused")
+	}
+	if _, err := h.SetChatConnectors("ask-chat", s.ID, []string{"sales-db"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SendChatMessage("ask-chat", s.ID, "Revenue by region?", nil); err != nil {
+		t.Fatal(err)
+	}
+	ms := waitAnswer(t, h, "ask-chat", s.ID, 2)
+	a := ms[len(ms)-1]
+	if a.Text != "EU: 42." || len(a.Steps) != 1 || a.Steps[0].Tool != "connector:sales-db" || a.Steps[0].Error != "" || a.Steps[0].Data == "" || a.Steps[0].Title != "Sales DB" {
+		t.Fatalf("%+v", a)
+	}
+	if !strings.Contains(ag.reqs[0].Prompt, `tool "connector:sales-db"`) || strings.Contains(ag.reqs[0].Prompt, "stock-db") {
+		t.Fatal("the first prompt lists the imported connector only")
+	}
+	if !strings.Contains(ag.reqs[1].Prompt, "EU,42") {
+		t.Fatalf("its result goes back: %s", ag.reqs[1].Prompt)
+	}
+	// imported later: the next message tells the AI already in the conversation
+	if _, err := h.SetChatConnectors("ask-chat", s.ID, []string{"sales-db", "stock-db"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SendChatMessage("ask-chat", s.ID, "And stock?", nil); err != nil {
+		t.Fatal(err)
+	}
+	waitAnswer(t, h, "ask-chat", s.ID, 4)
+	last := ag.reqs[len(ag.reqs)-1]
+	if !last.Resume || !strings.HasPrefix(last.Prompt, "THE PERSON CONNECTED DATA SOURCES") || !strings.Contains(last.Prompt, `"connector:stock-db"`) {
+		t.Fatalf("%+v", last)
+	}
+	if x, _ := h.ChatSession("ask-chat", s.ID); x.ConnectorsNew {
+		t.Fatal("told once")
+	}
+}

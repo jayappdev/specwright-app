@@ -363,7 +363,7 @@ var stepScope = map[string]string{
 	"tasks":        "Only write `tasks.md` in the current feature folder.",
 	"analyze":      "Read-only: report findings; do not change any file.",
 	"checklist":    "Only write the checklist file under the current feature's `checklists/`.",
-	"implement":    "Implement the tasks in `tasks.md` in order, marking each one done ([X]) when it is finished. Stop at the first failing build or test and report it.",
+	"implement":    "Implement the open tasks in `tasks.md` in order (skip the ones already ticked [X]). Stop at the first failing build or test and report it.",
 }
 
 // specKitStep fills in how step i of the Spec workflow runs in this
@@ -385,6 +385,42 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 	if project != "" {
 		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is): keep every spec, plan and source file inside it. FlowWright's skills and inputs are one level up, in `../.codegen/`.")
 	}
+	if s.ID != "constitution" {
+		g = append(g, specIndexGuide(s.ID))
+	}
+	if s.ID == "implement" {
+		g = append(g, specReportGuide)
+	}
+	if s.ID == "analyze" {
+		if gs := coverageGaps(root); gs != "" {
+			g = append(g, "FlowWright's traceability check (no AI) found these gaps between requirements, design elements (DES-###) and tasks. Report them first, in your own findings, with how to close each:\n"+gs)
+		} else {
+			g = append(g, "FlowWright's traceability check (no AI) found no gaps: every requirement has a design element, tasks and a test task.")
+		}
+	}
+	if s.ID == "clarify" {
+		if fs := earsFindings(root); fs != "" {
+			g = append(g, "The EARS check (FlowWright's, no AI) found these problems in the requirements. Resolve them first: rewrite each requirement in EARS with the keywords in capitals, or ask the person where the answer is not in the spec:\n"+fs)
+		}
+	}
 	g = append(g, "You run without a person at the keyboard: where the command would ask and wait, use the input above or make a reasonable assumption and say so.")
 	s.Guide = strings.Join(g, "\n")
+}
+
+// specWrites is the document each Spec Kit step writes (it reads that one
+// as the command says; the others through spec_index).
+var specWrites = map[string]string{
+	"specify": "spec.md", "clarify": "spec.md", "plan": "plan.md (and research.md, data-model.md, contracts/, quickstart.md)",
+	"tasks": "tasks.md", "analyze": "nothing (it only reads)", "implement": "the code, and the task marks in tasks.md", "checklist": "a checklist",
+}
+
+// specIndexGuide tells a step to read the feature's documents by section
+// (spec_index) rather than whole, again and again (specindex.go).
+func specIndexGuide(id string) string {
+	w := firstNonEmpty(specWrites[id], "its own document")
+	return "The feature's documents are indexed by section: use the `spec_index` tool to read them. This step writes " + w + "; for every other document " +
+		"(spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md, tasks.md, checklists/, the constitution), start from " +
+		"`spec_index` with no arguments (the outline: headings, sizes, the FR/SC/T ids each mentions), then read only the sections the work needs " +
+		"(`doc` and `heading`), one requirement or task with `item`, or `query` to search. Where the Spec Kit command says to load or read those files, " +
+		"that means reading the parts that matter through spec_index, not whole files; read a whole file only when the step must rewrite it."
 }

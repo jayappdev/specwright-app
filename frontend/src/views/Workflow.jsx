@@ -18,6 +18,7 @@ import {
   downloadProjectZip,
 } from "../store.js";
 import { Icon } from "../ui.jsx";
+import { StepQueue } from "./StepQueue.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
@@ -355,8 +356,12 @@ export function Workflow() {
   const lcHidden = !!S.layout["wf:lc:c"];
   const editable = !["running", "paused"].includes(state);
   const evs = st.lastRun ? S.events[st.lastRun] || [] : [];
+  // a run waiting at its gate (not one that ended: a tracked step waits
+  // for its items after its runs, StepQueue.jsx)
   const gate =
-    state === "paused" ? [...evs].reverse().find((e) => e.type === "gate.wait")?.gate || "approval" : null;
+    state === "paused" && !evs.some((e) => e.type === "run.end")
+      ? [...evs].reverse().find((e) => e.type === "gate.wait")?.gate || "approval"
+      : null;
   const prov = S.setup.provider;
   const checks = [
     [
@@ -597,7 +602,8 @@ export function Workflow() {
             </button>
           </div>
         )}
-        {state === "paused" && (
+        <StepQueue step={st} />
+        {gate && (
           <div className={"gate-banner" + (gate === "loop" ? " loop" : "")}>
             <div className="gate-text">
               <Icon.warn />
