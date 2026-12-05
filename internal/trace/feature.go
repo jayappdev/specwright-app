@@ -183,7 +183,7 @@ func docOrder(name string) string {
 // criterion (SC) now; design, tasks and tests come later (M2+).
 type Item struct {
 	ID      string `json:"id"`
-	Kind    string `json:"kind"` // requirement | criterion | design | task
+	Kind    string `json:"kind"` // requirement | criterion | clarification | design | task
 	Text    string `json:"text"`
 	Hash    string `json:"hash"`
 	Section string `json:"section,omitempty"` // where it is: "spec.md › Requirements › Functional Requirements"
@@ -403,13 +403,15 @@ func FixCase(project string, f Feature, ids []string) ([]string, error) {
 	return fixed, os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644)
 }
 
-// kindRank orders ids FR, SC, DES, then tasks.
+// kindRank orders ids FR, SC, CLR, DES, then tasks.
 func kindRank(prefix string) string {
 	switch {
 	case prefix == "FR":
 		return "0"
 	case prefix == "SC":
 		return "1"
+	case prefix == "CLR":
+		return "15"
 	case prefix == "DES":
 		return "2"
 	case prefix == "T":

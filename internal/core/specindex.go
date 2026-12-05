@@ -246,6 +246,22 @@ func (h *Hub) FixRequirementCase(feature string, ids []string) (SpecReport, erro
 	return h.SpecRequirements(f.Name)
 }
 
+// ExportPreset writes FlowWright's spec, plan and tasks templates as a Spec
+// Kit preset (.codegen/exports/flowwright-trace/), for teams that use Spec
+// Kit without FlowWright, and gives its folder (relative to the workspace).
+func (h *Hub) ExportPreset() (string, error) {
+	root := h.Root()
+	if root == "" {
+		return "", errors.New("no workspace is open")
+	}
+	dir, err := speckit.WritePreset(h.specDir(), filepath.Join(root, ".codegen", "exports"))
+	if err != nil {
+		return "", err
+	}
+	rel, _ := filepath.Rel(root, dir)
+	return filepath.ToSlash(rel), nil
+}
+
 // PrepareTracking makes a feature planned before traceability traceable:
 // one AI run (in Ask AI) numbers the design elements already in its plan
 // (### DES-### with Satisfies) and tags its tasks with the requirements and

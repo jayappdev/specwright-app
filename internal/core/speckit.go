@@ -399,6 +399,7 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 		}
 	}
 	if s.ID == "clarify" {
+		g = append(g, "In each `- Q: … → A: …` line you add under Clarifications, name the requirements it changes, e.g. `- Q: Which currency? → A: EUR only (FR-004).`, so the clarification is traced to them.")
 		if fs := earsFindings(root); fs != "" {
 			g = append(g, "The EARS check (FlowWright's, no AI) found these problems in the requirements. Resolve them first: rewrite each requirement in EARS with the keywords in capitals, or ask the person where the answer is not in the spec:\n"+fs)
 		}

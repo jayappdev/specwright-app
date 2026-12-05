@@ -33,3 +33,19 @@ func TestComposeRunContext(t *testing.T) {
 		t.Fatalf("none:\n%s", out)
 	}
 }
+
+func TestItemBudget(t *testing.T) {
+	step := Budget{MaxTokens: 2_000_000, MaxUSD: 10, MaxPremiumRequests: 30}
+	if b := ItemBudget(step, Queue{}, 3); b != step {
+		t.Fatal("no cap: the step's budget", b)
+	}
+	if b := ItemBudget(step, Queue{ItemUSD: 0.5, ItemTokens: 200_000}, 3); b.MaxUSD != 1.5 || b.MaxTokens != 600_000 || b.MaxPremiumRequests != 30 {
+		t.Fatal("the cap times the items", b)
+	}
+	if b := ItemBudget(step, Queue{ItemUSD: 5}, 3); b.MaxUSD != 10 {
+		t.Fatal("never above the step's budget", b)
+	}
+	if b := ItemBudget(Budget{}, Queue{ItemUSD: 1}, 2); b.MaxUSD != 2 || b.MaxTokens != 0 {
+		t.Fatal("a cap where the step has none", b)
+	}
+}

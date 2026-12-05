@@ -54,6 +54,24 @@ export function needsYou() {
       go: () => import("./views/FlowRun.jsx").then((m) => m.showFlowRun(r.id)),
     });
   }
+  for (const w of S.specAttention || []) {
+    const k = S.wf?.steps.findIndex((s) => s.id === w.step) ?? -1;
+    const what = w.step === "implement" ? "task" : "requirement";
+    const n = (c) => `${c} ${what}${c === 1 ? "" : "s"}`;
+    out.push({
+      id: "spec-items:" + w.step,
+      kind: "review",
+      title: w.review ? `Review ${n(w.review)} in ${w.title}` : `${n(w.failed)} failed in ${w.title}`,
+      detail:
+        (w.review && w.failed ? `${n(w.failed)} failed too. ` : "") +
+        "Accept, redo or waive each before the step can be approved.",
+      action: "Open",
+      go: go("workflow", () => {
+        if (k >= 0) S.sel = k;
+        update();
+      }),
+    });
+  }
   const tools = (S.ws?.extensions || []).filter(
     (t) => t.status === "needs approval" || t.status === "in review",
   );

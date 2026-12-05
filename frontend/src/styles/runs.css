@@ -7142,3 +7142,12 @@ button.ctx-chip {
 .req-prep span {
   flex: 1;
 }
+.sq-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.sq-cap input {
+  width: 72px;
+}

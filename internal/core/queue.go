@@ -65,21 +65,23 @@ type StepQueueItem struct {
 
 // StepQueueView is a step's items for the step page.
 type StepQueueView struct {
-	Step     string          `json:"step"`
-	Tracked  bool            `json:"tracked"`        // the step tracks its items
-	Kind     string          `json:"kind,omitempty"` // requirement | task
-	Reports  bool            `json:"reports"`        // runs report its items (spec_report): Implement, Verify; a person may accept them
-	Runs     string          `json:"runs"`           // how open items run: together | requirement | item
-	Auto     bool            `json:"auto"`
-	Feature  string          `json:"feature,omitempty"`
-	Items    []StepQueueItem `json:"items"`
-	Open     int             `json:"open"`     // not done or waived
-	Complete bool            `json:"complete"` // every item done or waived
-	Running  bool            `json:"running"`  // open items are running now
-	Current  []string        `json:"current,omitempty"`
-	Stopping bool            `json:"stopping,omitempty"`
-	Approved bool            `json:"approved"`
-	Error    string          `json:"error,omitempty"`
+	Step       string          `json:"step"`
+	Tracked    bool            `json:"tracked"`        // the step tracks its items
+	Kind       string          `json:"kind,omitempty"` // requirement | task
+	Reports    bool            `json:"reports"`        // runs report its items (spec_report): Implement, Verify; a person may accept them
+	Runs       string          `json:"runs"`           // how open items run: together | requirement | item
+	Auto       bool            `json:"auto"`
+	ItemUSD    float64         `json:"itemUsd"` // cap per item on runs of open items (0: the step's budget)
+	ItemTokens int             `json:"itemTokens"`
+	Feature    string          `json:"feature,omitempty"`
+	Items      []StepQueueItem `json:"items"`
+	Open       int             `json:"open"`     // not done or waived
+	Complete   bool            `json:"complete"` // every item done or waived
+	Running    bool            `json:"running"`  // open items are running now
+	Current    []string        `json:"current,omitempty"`
+	Stopping   bool            `json:"stopping,omitempty"`
+	Approved   bool            `json:"approved"`
+	Error      string          `json:"error,omitempty"`
 }
 
 func isTracked(step string) bool { return slices.Contains(trace.Tracked, step) }
@@ -185,7 +187,7 @@ func applyChecks(t *trace.File, now []trace.Item, has map[string]bool, at time.T
 func (h *Hub) StepQueue(stepID string) (StepQueueView, error) {
 	q := h.queueSettings(stepID)
 	v := StepQueueView{Step: stepID, Items: []StepQueueItem{}, Tracked: isTracked(stepID), Runs: q.Runs, Auto: q.Auto || stepID == "verify", Kind: "requirement",
-		Reports: reports(stepID)}
+		Reports: reports(stepID), ItemUSD: q.ItemUSD, ItemTokens: q.ItemTokens}
 	if stepID == "implement" {
 		v.Kind = "task"
 	}
@@ -257,7 +259,41 @@ func (h *Hub) SetStepQueue(stepID, runs string, auto bool) (StepQueueView, error
 		h.mu.Unlock()
 		return StepQueueView{}, fmt.Errorf("no step %q", stepID)
 	}
-	h.wf.Steps[i].Queue = &workflow.Queue{Runs: runs, Auto: auto && stepID == "implement"}
+	old := workflow.Queue{}
+	if h.wf.Steps[i].Queue != nil {
+		old = *h.wf.Steps[i].Queue
+	}
+	h.wf.Steps[i].Queue = &workflow.Queue{Runs: runs, Auto: auto && stepID == "implement", ItemUSD: old.ItemUSD, ItemTokens: old.ItemTokens}
+	err := workflow.Save(h.root, h.wf)
+	h.mu.Unlock()
+	if err != nil {
+		return StepQueueView{}, err
+	}
+	h.Bus.Publish(bus.Event{Type: "workflow.changed", Step: stepID, Summary: "queue"})
+	return h.StepQueue(stepID)
+}
+
+// SetItemBudget caps what a run of a tracked step's open items may spend per
+// item (0: no cap but the step's budget).
+func (h *Hub) SetItemBudget(stepID string, usd float64, tokens int) (StepQueueView, error) {
+	if !isTracked(stepID) {
+		return StepQueueView{}, fmt.Errorf("%s does not track items", stepID)
+	}
+	if usd < 0 || tokens < 0 {
+		return StepQueueView{}, errors.New("a cap is zero (none) or more")
+	}
+	h.mu.Lock()
+	i := h.wf.Index(stepID)
+	if i < 0 {
+		h.mu.Unlock()
+		return StepQueueView{}, fmt.Errorf("no step %q", stepID)
+	}
+	q := workflow.Queue{Runs: "together"}
+	if h.wf.Steps[i].Queue != nil {
+		q = *h.wf.Steps[i].Queue
+	}
+	q.ItemUSD, q.ItemTokens = usd, tokens
+	h.wf.Steps[i].Queue = &q
 	err := workflow.Save(h.root, h.wf)
 	h.mu.Unlock()
 	if err != nil {
@@ -590,7 +626,11 @@ func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback stri
 	for k, it := range group {
 		ids[k] = it.ID
 	}
-	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: h.wf.Budget, Retries: st.Retries,
+	q := workflow.Queue{}
+	if st.Queue != nil {
+		q = *st.Queue
+	}
+	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: workflow.ItemBudget(h.wf.Budget, q, len(group)), Retries: st.Retries,
 		Title: st.Title + " · " + strings.Join(ids, ", "), Ask: group[0].Text}
 	dir := h.specDir()
 	if dir != h.root {
@@ -915,4 +955,47 @@ func (h *Hub) SpecReport(_ context.Context, r builtin.SpecReportArgs) (string, e
 	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", RunID: runID, Step: stepID, Summary: "report " + r.Item})
 	return fmt.Sprintf("Recorded %s: %s.", r.Item, firstNonEmpty(p.Note, p.By)), nil
+}
+
+// SpecWaiting is a tracked step's items that wait for a person: to review
+// (accept or redo), or failed. Home lists them.
+type SpecWaiting struct {
+	Step   string `json:"step"`
+	Title  string `json:"title"`
+	Review int    `json:"review"`
+	Failed int    `json:"failed"`
+}
+
+// SpecAttention lists the tracked steps with items waiting for a person.
+func (h *Hub) SpecAttention() []SpecWaiting {
+	out := []SpecWaiting{}
+	if h.Root() == "" {
+		return out
+	}
+	for _, step := range trace.Tracked {
+		v, err := h.StepQueue(step)
+		if err != nil || v.Error != "" || v.Approved {
+			continue
+		}
+		w := SpecWaiting{Step: step, Title: step}
+		h.mu.RLock()
+		if i := h.wf.Index(step); i >= 0 {
+			w.Title = h.wf.Steps[i].Title
+		}
+		h.mu.RUnlock()
+		for _, x := range v.Items {
+			switch x.State {
+			case trace.Review:
+				if !strings.HasPrefix(x.Note, "waiting") {
+					w.Review++
+				}
+			case trace.Failed:
+				w.Failed++
+			}
+		}
+		if w.Review+w.Failed > 0 {
+			out = append(out, w)
+		}
+	}
+	return out
 }

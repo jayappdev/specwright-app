@@ -57,6 +57,16 @@ function EarsText({ text }) {
   return <span className="ears-text">{parts}</span>;
 }
 
+async function exportPreset() {
+  try {
+    const p = await backend.ExportPreset();
+    toast(`Saved the Spec Kit preset to ${p}/ (its README says how to install it).`);
+    openPreview(p + "/README.md");
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
 async function prepare() {
   const r = rq();
   try {
@@ -175,6 +185,9 @@ function Traceability({ rep }) {
                     <div className="tr-text" title={x.text}>
                       <EarsText text={x.text} />
                     </div>
+                    {x.clarified?.length > 0 && (
+                      <small className="muted">clarified by {x.clarified.join(", ")}</small>
+                    )}
                   </td>
                   <td>
                     <span className={"badge tr-st tr-st-" + x.status}>{STATUS[x.status] || x.status}</span>
@@ -294,6 +307,7 @@ export function Requirements() {
   }
   const reqs = rep.items.filter((x) => x.kind === "requirement");
   const crit = rep.items.filter((x) => x.kind === "criterion");
+  const clar = rep.items.filter((x) => x.kind === "clarification" && !x.removed);
   const live = reqs.filter((x) => !x.removed);
   const bad = live.filter((x) => x.ears?.findings?.length);
   const caseIds = live.filter((x) => x.ears?.findings?.some((f) => f.code === "case")).map((x) => x.id);
@@ -357,6 +371,13 @@ export function Requirements() {
                 title="Save it as traceability.csv next to the spec"
               >
                 Export CSV
+              </button>
+              <button
+                className="btn secondary"
+                onClick={exportPreset}
+                title="FlowWright's EARS, design-element and tagged-task templates as a Spec Kit preset, for teams that use Spec Kit without FlowWright"
+              >
+                Spec Kit preset
               </button>
             </>
           )}
@@ -441,6 +462,31 @@ export function Requirements() {
                 <p className="muted">
                   {reqs.length ? "None match." : "The spec has no FR-### requirements yet."}
                 </p>
+              )}
+              {clar.length > 0 && !r.filter && (
+                <>
+                  <h2 className="req-h2">Clarifications</h2>
+                  <ul className="req-list">
+                    {clar.map((it) => (
+                      <li key={it.id} className="req">
+                        <div className="req-head">
+                          <code className="req-id">{it.id}</code>
+                          {it.links?.length > 0 ? (
+                            <span className="muted">{it.links.join(", ")}</span>
+                          ) : (
+                            <span
+                              className="badge badge-warn"
+                              title="Name the requirements it changes, e.g. (FR-004)"
+                            >
+                              no requirement named
+                            </span>
+                          )}
+                        </div>
+                        <p className="req-text">{it.text}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
               {crit.length > 0 && !r.filter && (
                 <>

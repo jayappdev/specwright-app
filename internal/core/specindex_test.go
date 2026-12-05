@@ -237,3 +237,29 @@ func TestPrepareTrackingAndCompat(t *testing.T) {
 	}
 	waitFor(t, ch, id, "run.end")
 }
+
+func TestExportPreset(t *testing.T) {
+	h, ws := newHub(t)
+	if _, err := h.ExportPreset(); err == nil {
+		t.Fatal("no Spec Kit templates to build from")
+	}
+	for name, body := range map[string]string{
+		"spec-template.md":  "# Spec\n\n### Functional Requirements\n\n- x\n\n### Key Entities\n",
+		"plan-template.md":  "# Plan\n\n## Technical Context\n\n## Complexity Tracking\n",
+		"tasks-template.md": "# Tasks\n\n## Format: `[ID] [P?] [Story] Description`\n\n- old\n\n## Phase 3\n\n- [ ] T010 [P] [US1] Contract test\n",
+	} {
+		p := filepath.Join(ws, ".specify", "templates", name)
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		_ = os.WriteFile(p, []byte(body), 0o644)
+	}
+	rel, err := h.ExportPreset()
+	if err != nil || rel != ".codegen/exports/flowwright-trace" {
+		t.Fatal(rel, err)
+	}
+	for name, want := range map[string]string{"templates/spec-template.md": "THE SYSTEM SHALL <response>", "templates/plan-template.md": "### DES-001:", "templates/tasks-template.md": "[US1] [FR-001]", "README.md": `{"presets": {"flowwright-trace"`} {
+		b, _ := os.ReadFile(filepath.Join(ws, rel, name))
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%s: missing %q", name, want)
+		}
+	}
+}

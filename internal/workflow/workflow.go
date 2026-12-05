@@ -82,6 +82,28 @@ type Queue struct {
 	// Auto: tasks the run reports verified (build and tests passed) are
 	// accepted without review (Implement)
 	Auto bool `json:"auto,omitempty"`
+	// ItemUSD and ItemTokens cap what a run of open items may spend per
+	// item (a run of three gets three times); 0 = the step's budget only
+	ItemUSD    float64 `json:"itemUsd,omitempty"`
+	ItemTokens int     `json:"itemTokens,omitempty"`
+}
+
+// ItemBudget is the budget of a run of n open items: the cap per item
+// times n, never above the step's own budget (zero: no limit).
+func ItemBudget(step Budget, q Queue, n int) Budget {
+	b := step
+	lower := func(have, want float64) float64 {
+		if want <= 0 {
+			return have
+		}
+		if have <= 0 || want < have {
+			return want
+		}
+		return have
+	}
+	b.MaxUSD = lower(step.MaxUSD, q.ItemUSD*float64(n))
+	b.MaxTokens = int(lower(float64(step.MaxTokens), float64(q.ItemTokens*n)))
+	return b
 }
 
 // QueueRuns are the ways to split a queue into runs.

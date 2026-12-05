@@ -11,6 +11,7 @@ package speckit
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -241,4 +242,78 @@ func Compat(root string) string {
 		}
 	}
 	return strings.Join(problems, "; ")
+}
+
+// ---- the templates as a Spec Kit preset ----
+
+// PresetID is the preset's id in .specify/presets/.
+const PresetID = "flowwright-trace"
+
+// presetReadme explains the preset to a team using Spec Kit without
+// FlowWright.
+const presetReadme = `# flowwright-trace: a Spec Kit preset
+
+Spec Kit templates for requirements you can trace, made by FlowWright from Spec Kit %s's own templates:
+
+- **spec-template.md**: functional requirements in EARS form, with the keywords in capitals (WHEN … THE SYSTEM SHALL …, IF …, THEN …, WHILE …, WHERE …, WITHIN … of …), keeping the FR-### ids.
+- **plan-template.md**: a Design Elements section, one ` + "`### DES-001: Name`" + ` per component, contract, data entity or decision, each saying which requirements it satisfies.
+- **tasks-template.md**: every task tagged with the requirements it builds or tests and the design elements it builds (` + "`[FR-001] [DES-002]`" + `), and a test task for every requirement.
+
+## Install
+
+1. Copy this folder into your project as ` + "`.specify/presets/flowwright-trace/`" + `.
+2. Add it to ` + "`.specify/presets/.registry`" + ` (create the file if there is none):
+
+` + "```json" + `
+{"presets": {"flowwright-trace": {"priority": 5, "enabled": true}}}
+` + "```" + `
+
+Spec Kit's ` + "`/speckit-specify`" + `, ` + "`/speckit-plan`" + ` and ` + "`/speckit-tasks`" + ` then use these templates (a project's own ` + "`.specify/templates/overrides/`" + ` still win). Remove the folder, or set ` + "`\"enabled\": false`" + `, to go back to Spec Kit's.
+
+## What needs FlowWright
+
+The templates work in any agent that runs Spec Kit. FlowWright adds what templates cannot do on their own: the EARS check (no AI), the index of a feature's documents, the traceability matrix and its gaps, tracking each requirement and task through the phases, and the Verify step.
+`
+
+// WritePreset writes FlowWright's three templates as a Spec Kit preset in
+// folder out (out/flowwright-trace/), built from a project's installed
+// core templates, and gives the preset's folder.
+func WritePreset(root, out string) (string, error) {
+	dir := filepath.Join(out, PresetID)
+	if err := os.MkdirAll(filepath.Join(dir, "templates"), 0o755); err != nil {
+		return "", err
+	}
+	for _, t := range []struct {
+		name  string
+		build func(string) (string, error)
+	}{
+		{"spec-template.md", EARSTemplate},
+		{"plan-template.md", planTemplate},
+		{"tasks-template.md", tasksTemplate},
+	} {
+		core, err := os.ReadFile(filepath.Join(root, ".specify", "templates", t.name))
+		if err != nil {
+			return "", fmt.Errorf("this project has no Spec Kit %s to build the preset from: set up Spec Kit first", t.name)
+		}
+		text, err := t.build(string(core))
+		if err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "templates", t.name), []byte(text), 0o644); err != nil {
+			return "", err
+		}
+	}
+	version := "1.x"
+	if b, err := os.ReadFile(filepath.Join(root, ".specify", "init-options.json")); err == nil {
+		var o struct {
+			Version string `json:"speckit_version"`
+		}
+		if json.Unmarshal(b, &o) == nil && o.Version != "" {
+			version = o.Version
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte(fmt.Sprintf(presetReadme, version)), 0o644); err != nil {
+		return "", err
+	}
+	return dir, nil
 }

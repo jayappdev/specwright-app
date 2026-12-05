@@ -33,7 +33,7 @@ const IndexFile = "index.db"
 
 // indexVersion changes when the schema or the cutting changes: an index
 // of another version is rebuilt.
-const indexVersion = "2"
+const indexVersion = "3"
 
 // Index is a feature's open index.
 type Index struct {
@@ -207,7 +207,7 @@ func (x *Index) put(d Doc, df docFile, ord string) error {
 	switch d.Name {
 	case "spec.md":
 		system = SystemName(d.Text)
-		items = Requirements(d)
+		items = append(Requirements(d), Clarifications(d)...)
 	case "tasks.md":
 		items = Tasks(d)
 	}

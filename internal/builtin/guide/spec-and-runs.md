@@ -121,6 +121,29 @@ shows, for each requirement:
 
 The exports include the code too.
 
+### Clarifications, costs and Home
+
+- **Clarifications:** Clarify's `- Q: … → A: …` lines are items too,
+  numbered `CLR-001…` in order. Each is linked to the requirements it
+  names. Clarify is asked to name them, e.g. `(FR-004)`. Requirements lists
+  them, and Traceability shows which clarifications changed a requirement.
+- **Cap per item:** on a tracked step's items card, this limits what a run
+  of open items may spend: the cap times the items in the run, never more
+  than the step's budget.
+- **Home:** under **needs you**, Home lists the tracked steps with items to
+  review or that failed.
+
+### A Spec Kit preset
+
+**Spec Kit preset** (Requirements › Traceability) writes FlowWright's
+three templates (EARS spec, design elements, tagged tasks) as a Spec Kit
+preset in `.codegen/exports/flowwright-trace/`. A team that uses Spec Kit
+without FlowWright can install it in its own project:
+1. copy the folder to `.specify/presets/`;
+2. list it in `.specify/presets/.registry`.
+
+Its README says how.
+
 ### Features from before traceability
 
 A feature planned before these templates has a plan without numbered

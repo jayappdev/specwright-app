@@ -147,6 +147,27 @@ export function StepQueue({ step }) {
                 Accept verified tasks
               </label>
             )}
+            <label
+              className="sq-cap"
+              title="What a run of open items may spend per item (a run of three gets three times); empty: the step's budget only"
+            >
+              Cap per item $
+              <input
+                type="number"
+                min="0"
+                step="0.05"
+                defaultValue={v.itemUsd || ""}
+                key={"cap" + (v.itemUsd || 0)}
+                placeholder="none"
+                disabled={busy}
+                aria-label="Cost cap per item, in dollars"
+                onBlur={(e) => {
+                  const usd = +e.target.value || 0;
+                  if (usd !== (v.itemUsd || 0))
+                    act(() => backend.SetItemBudget(step.id, usd, v.itemTokens || 0));
+                }}
+              />
+            </label>
             <button
               className="btn secondary btn-sm"
               disabled={

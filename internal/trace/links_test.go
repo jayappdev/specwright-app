@@ -111,7 +111,7 @@ func TestLinksAndCoverage(t *testing.T) {
 	if !strings.Contains(md, "| **FR-001** WHEN a price moves, THE SYSTEM SHALL alert. | building | DES-001 | T010, T012 (1/2 done) | T010 (0/1 verified) | — |") || !strings.Contains(md, "## Gaps") {
 		t.Fatal(md)
 	}
-	if csv := m.CSV(); !strings.HasPrefix(csv, "requirement,text,") || !strings.Contains(csv, "FR-001,\"WHEN a price moves, THE SYSTEM SHALL alert.\",,building,DES-001,T010 T012,1,T010,0,") {
+	if csv := m.CSV(); !strings.HasPrefix(csv, "requirement,text,") || !strings.Contains(csv, "FR-001,\"WHEN a price moves, THE SYSTEM SHALL alert.\",,building,,DES-001,T010 T012,1,T010,0,") {
 		t.Fatal(csv)
 	}
 	// code links and verified tests: FR-001 is verified once its tasks are done and its test reported verified
@@ -143,4 +143,20 @@ func countCode(gs []Gap, code string) int {
 		}
 	}
 	return n
+}
+
+func TestClarifications(t *testing.T) {
+	spec := "# Alerts\n\n## Clarifications\n\n### Session 2026-12-04\n\n- Q: Which currency? → A: EUR only (FR-002).\n- Q: How long are alerts kept? -> A: 30 days, for FR-001 and FR-002\n\n## Requirements\n\n- Q: not a clarification → A: outside the section\n"
+	cs := Clarifications(Doc{Name: "spec.md", Text: spec, Sections: Split("spec.md", spec)})
+	if len(cs) != 2 || cs[0].ID != "CLR-001" || cs[0].Text != "Q: Which currency? → A: EUR only (FR-002)." || strings.Join(cs[1].Links, ",") != "FR-001,FR-002" || cs[1].Kind != "clarification" {
+		t.Fatalf("%+v", cs)
+	}
+	reqs := []Item{{ID: "FR-001", Kind: "requirement"}, {ID: "FR-002", Kind: "requirement"}}
+	m := Trace(append(reqs, cs...), false, false)
+	if strings.Join(m.Rows[1].Clarified, ",") != "CLR-001,CLR-002" || len(m.Gaps) != 0 {
+		t.Fatalf("%+v", m)
+	}
+	if !strings.Contains(m.Markdown("x"), "(clarified: CLR-002)") {
+		t.Fatal(m.Markdown("x"))
+	}
 }

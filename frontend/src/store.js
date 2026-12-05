@@ -66,6 +66,7 @@ export const S = {
   ws: null, // WorkspaceState from the hub
   wsError: "",
   wf: null, // workflow
+  specAttention: [], // tracked steps with items waiting for a person (attention.js)
   sel: 0, // selected step index
   events: {}, // runId -> events[]
   loaded: {}, // runId -> true when history was fetched
@@ -255,6 +256,7 @@ export async function openWorkspace(path, viaPicker) {
     update();
     loadStepEvents(S.sel);
     refreshSecrets();
+    loadSpecAttention();
   } catch (e) {
     S.wsError = errMsg(e);
     update();
@@ -280,6 +282,19 @@ export async function refreshWorkflow() {
     }
   S.wf = wf;
   update();
+  loadSpecAttention();
+}
+
+// loadSpecAttention: the Spec workflow's items that wait for a person, for
+// Home (attention.js)
+export function loadSpecAttention() {
+  backend
+    .SpecAttention?.()
+    .then((x) => {
+      S.specAttention = x || [];
+      update();
+    })
+    .catch(() => {});
 }
 
 export async function refreshExtensions() {
@@ -679,6 +694,7 @@ export async function switchProject(name) {
     toast(`Now working on ${name ? name + "/" : "the top folder"}.`);
     update();
     loadStepEvents(S.sel);
+    loadSpecAttention();
   } catch (e) {
     toast(errMsg(e), "error");
   }
