@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"encoding/xml"
 	"strings"
 	"testing"
 	"time"
@@ -158,5 +159,43 @@ func TestClarifications(t *testing.T) {
 	}
 	if !strings.Contains(m.Markdown("x"), "(clarified: CLR-002)") {
 		t.Fatal(m.Markdown("x"))
+	}
+}
+
+func TestReqIF(t *testing.T) {
+	items := []Item{
+		{ID: "FR-001", Kind: "requirement", Text: `WHEN a price moves > 5 %, THE SYSTEM SHALL alert the "owner".`, Pattern: Event},
+		{ID: "FR-002", Kind: "requirement", Text: "gone", Removed: time.Now()},
+		{ID: "CLR-001", Kind: "clarification", Text: "Q: Which owner? → A: The account holder (FR-001).", Links: []string{"FR-001"}},
+		{ID: "DES-001", Kind: "design", Title: "Watcher", Text: "Kind: component", Links: []string{"FR-001"}},
+		{ID: "T010", Kind: "task", Text: "Watcher test", Test: true, Done: true, Links: []string{"FR-001"}},
+		{ID: "T011", Kind: "task", Text: "Implement the watcher", Links: []string{"DES-001", "FR-002"}},
+	}
+	out := ReqIF("002-alerts", items, Trace(items, true, true), time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC))
+	var doc struct {
+		Objects []struct {
+			ID string `xml:"IDENTIFIER,attr"`
+		} `xml:"CORE-CONTENT>REQ-IF-CONTENT>SPEC-OBJECTS>SPEC-OBJECT"`
+		Relations []struct {
+			Type   string `xml:"TYPE>SPEC-RELATION-TYPE-REF"`
+			Source string `xml:"SOURCE>SPEC-OBJECT-REF"`
+			Target string `xml:"TARGET>SPEC-OBJECT-REF"`
+		} `xml:"CORE-CONTENT>REQ-IF-CONTENT>SPEC-RELATIONS>SPEC-RELATION"`
+	}
+	if err := xml.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatal(err, out)
+	}
+	if len(doc.Objects) != 5 {
+		t.Fatalf("every item but the removed one: %+v", doc.Objects)
+	}
+	var rels []string
+	for _, r := range doc.Relations {
+		rels = append(rels, r.Source+" "+strings.TrimPrefix(r.Type, "SRT-")+" "+r.Target)
+	}
+	if got := strings.Join(rels, "; "); got != "SO-CLR-001 clarifies SO-FR-001; SO-DES-001 satisfies SO-FR-001; SO-T010 verifies SO-FR-001; SO-T011 implements SO-DES-001" {
+		t.Fatal(got)
+	}
+	if !strings.Contains(out, `THE-VALUE="WHEN a price moves &gt; 5 %, THE SYSTEM SHALL alert the &#34;owner&#34;."`) || !strings.Contains(out, `THE-VALUE="Watcher: Kind: component"`) {
+		t.Fatal(out)
 	}
 }

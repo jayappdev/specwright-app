@@ -162,6 +162,11 @@ func TestSpecTrace(t *testing.T) {
 	if p, _ := h.ExportTrace("", "md"); p != "specs/001-alerts/traceability.md" {
 		t.Fatal(p)
 	}
+	if p, _ := h.ExportTrace("", "reqif"); p != "specs/001-alerts/traceability.reqif" {
+		t.Fatal(p)
+	} else if b, _ := os.ReadFile(filepath.Join(ws, p)); !strings.Contains(string(b), `<SPEC-OBJECT IDENTIFIER="SO-DES-001"`) {
+		t.Fatal(string(b))
+	}
 	if r, _ = h.SpecRequirements(""); len(r.Docs) != 3 {
 		t.Fatalf("exports are not documents: %+v", r.Docs)
 	}

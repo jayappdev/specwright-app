@@ -6218,7 +6218,7 @@ export function createMockBackend(methods) {
     },
     async ExportTrace(feature, format) {
       const r = (db.specReq ||= mockSpecReport());
-      const p = r.feature.dir + "/traceability." + (format === "csv" ? "csv" : "md");
+      const p = r.feature.dir + "/traceability." + ({ csv: "csv", reqif: "reqif" }[format] || "md");
       db.files[p] =
         format === "csv"
           ? "requirement,status,design,tasks,tests\n" +

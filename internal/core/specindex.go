@@ -293,7 +293,7 @@ func (h *Hub) PrepareTracking(feature string) (string, error) {
 }
 
 // ExportTrace writes a feature's traceability matrix next to its spec, as
-// Markdown ("md") or CSV ("csv"), and gives the file's path (relative to
+// Markdown ("md"), CSV ("csv") or ReqIF ("reqif"), and gives the file's path (relative to
 // the workspace).
 func (h *Hub) ExportTrace(feature, format string) (string, error) {
 	r, err := h.SpecRequirements(feature)
@@ -301,8 +301,11 @@ func (h *Hub) ExportTrace(feature, format string) (string, error) {
 		return "", err
 	}
 	text, ext := r.Matrix.Markdown(r.Feature.Name), "md"
-	if format == "csv" {
+	switch format {
+	case "csv":
 		text, ext = r.Matrix.CSV(), "csv"
+	case "reqif": // requirements tools (DOORS, Polarion, Jama…) import it
+		text, ext = trace.ReqIF(r.Feature.Name, r.Items, r.Matrix, time.Now()), "reqif"
 	}
 	rel := r.Feature.Dir + "/traceability." + ext
 	if p := h.specRel(); p != "" {

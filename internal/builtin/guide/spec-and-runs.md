@@ -64,9 +64,11 @@ It also lists the **gaps**:
 - a design element that satisfies none;
 - a link to a requirement that was removed or never existed.
 
-**Analyze** is given these gaps to report first. **Export Markdown** and
-**Export CSV** save the matrix as `traceability.md` or `.csv` next to the
-spec. `spec_index` with `item` shows an item's links both ways ("Points
+**Analyze** is given these gaps to report first. **Export Markdown**,
+**Export CSV** and **Export ReqIF** save it as `traceability.md`, `.csv` or
+`.reqif` next to the spec. ReqIF (the requirements interchange format) is
+for tools such as DOORS, Polarion or Jama: every item, with its links as
+satisfies, implements, verifies and clarifies relations. `spec_index` with `item` shows an item's links both ways ("Points
 to", "Linked from"), and `trace.json` keeps design elements and tasks with
 their links too.
 

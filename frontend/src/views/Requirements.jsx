@@ -374,6 +374,13 @@ export function Requirements() {
               </button>
               <button
                 className="btn secondary"
+                onClick={() => exportTrace("reqif")}
+                title="Save it as traceability.reqif next to the spec, for requirements tools (DOORS, Polarion, Jama…)"
+              >
+                Export ReqIF
+              </button>
+              <button
+                className="btn secondary"
                 onClick={exportPreset}
                 title="FlowWright's EARS, design-element and tagged-task templates as a Spec Kit preset, for teams that use Spec Kit without FlowWright"
               >
