@@ -395,7 +395,7 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 	h.exts = extension.NewStore(abs)
 	h.pkgs = extension.NewPackageStore(abs)
 	h.runner = &workflow.Runner{Bus: h.Bus, Store: h.Store, Agents: h.Agents, Workspace: abs,
-		Env: h.childEnv, MCPConfig: h.mcpConfig, OnStatus: h.onStepStatus,
+		Env: h.childEnv, MCPConfig: h.mcpConfig, MCPConfigToken: h.mcpConfigToken, OnStatus: h.onStepStatus,
 		ToolsReached: func(since time.Time) bool { return h.Bridge.LastContact().After(since) },
 		AskPermission: func(ctx context.Context, agentID, tool string, input map[string]any) (bool, string) {
 			a := h.AskPermission(ctx, extension.PermissionRequest{Agent: agentID, Tool: tool, Input: input})
@@ -778,6 +778,22 @@ func (h *Hub) emitRun(a *workflow.Run, e bus.Event) {
 		return
 	}
 	r.Emit(a, e.Type, e.Summary, e.Data)
+}
+
+// runOf is the step run a tool call comes from: the one its bridge token
+// was made for (a parallel run, StartOptions.Scope), else the active run.
+func (h *Hub) runOf(ctx context.Context) *workflow.Run {
+	if scope := extension.ScopeOf(ctx); scope != "" {
+		h.mu.RLock()
+		r := h.runner
+		h.mu.RUnlock()
+		if r != nil {
+			if a := r.ByKey(scope); a != nil && !a.Session.State().Terminal() {
+				return a
+			}
+		}
+	}
+	return h.activeRun()
 }
 
 func (h *Hub) activeRun() *workflow.Run {

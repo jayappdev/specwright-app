@@ -33,7 +33,7 @@ const IndexFile = "index.db"
 
 // indexVersion changes when the schema or the cutting changes: an index
 // of another version is rebuilt.
-const indexVersion = "3"
+const indexVersion = "4"
 
 // Index is a feature's open index.
 type Index struct {
@@ -80,7 +80,7 @@ func (x *Index) schema() error {
 		`CREATE INDEX IF NOT EXISTS sections_doc ON sections (doc, ord)`,
 		`CREATE TABLE IF NOT EXISTS mentions (item TEXT, section INTEGER)`,
 		`CREATE INDEX IF NOT EXISTS mentions_item ON mentions (item)`,
-		`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, kind TEXT, text TEXT, hash TEXT, place TEXT, line INTEGER, pattern TEXT, ears TEXT, system TEXT, doc TEXT, links TEXT, title TEXT, phase TEXT, done INTEGER, test INTEGER)`,
+		`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, kind TEXT, text TEXT, hash TEXT, place TEXT, line INTEGER, pattern TEXT, ears TEXT, system TEXT, doc TEXT, links TEXT, title TEXT, phase TEXT, done INTEGER, test INTEGER, parallel INTEGER)`,
 		`CREATE VIRTUAL TABLE IF NOT EXISTS sections_fts USING fts5(sid UNINDEXED, heading, place, text, tokenize='porter unicode61')`,
 		`INSERT OR REPLACE INTO meta VALUES ('version', '` + indexVersion + `')`,
 	} {
@@ -217,8 +217,8 @@ func (x *Index) put(d Doc, df docFile, ord string) error {
 		if it.EARS != nil {
 			ej, _ = json.Marshal(it.EARS)
 		}
-		if _, err := tx.Exec(`INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.ID, it.Kind, it.Text, it.Hash, it.Section, it.Line,
-			it.Pattern, string(ej), system, d.Name, strings.Join(it.Links, " "), it.Title, it.Phase, it.Done, it.Test); err != nil {
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.ID, it.Kind, it.Text, it.Hash, it.Section, it.Line,
+			it.Pattern, string(ej), system, d.Name, strings.Join(it.Links, " "), it.Title, it.Phase, it.Done, it.Test, it.Parallel); err != nil {
 			return err
 		}
 	}
@@ -266,7 +266,7 @@ func (x *Index) Total() int {
 // Items are the spec's requirements and success criteria, with their EARS
 // check, and the spec's system name.
 func (x *Index) Items() ([]Item, string, error) {
-	rows, err := x.db.Query(`SELECT id, kind, text, hash, place, line, pattern, ears, system, doc, links, title, phase, done, test FROM items`)
+	rows, err := x.db.Query(`SELECT id, kind, text, hash, place, line, pattern, ears, system, doc, links, title, phase, done, test, parallel FROM items`)
 	if err != nil {
 		return nil, "", err
 	}
@@ -276,7 +276,7 @@ func (x *Index) Items() ([]Item, string, error) {
 	for rows.Next() {
 		var it Item
 		var ej, sys, links string
-		if err := rows.Scan(&it.ID, &it.Kind, &it.Text, &it.Hash, &it.Section, &it.Line, &it.Pattern, &ej, &sys, &it.Doc, &links, &it.Title, &it.Phase, &it.Done, &it.Test); err != nil {
+		if err := rows.Scan(&it.ID, &it.Kind, &it.Text, &it.Hash, &it.Section, &it.Line, &it.Pattern, &ej, &sys, &it.Doc, &links, &it.Title, &it.Phase, &it.Done, &it.Test, &it.Parallel); err != nil {
 			return nil, "", err
 		}
 		if sys != "" {

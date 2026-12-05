@@ -102,7 +102,7 @@ func TestSpecIndex(t *testing.T) {
 	}
 
 	// a step run's reading, kept when it ends (only for the run it counted)
-	h.specIdx.cur = SpecRead{Run: "run-1", Step: "plan", Calls: 3, Read: 1200, Total: 9000}
+	h.specIdx.cur = map[string]*SpecRead{"run-1": {Run: "run-1", Step: "plan", Calls: 3, Read: 1200, Total: 9000}}
 	h.specReadDone("plan", "run-other")
 	h.specReadDone("plan", "run-1")
 	if r, _ = h.SpecRequirements(""); len(r.Reads) != 1 || r.Reads[0].Read != 1200 || r.Reads[0].At.IsZero() {

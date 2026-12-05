@@ -633,6 +633,11 @@ func (a *App) SetItemBudget(step string, usd float64, tokens int) (core.StepQueu
 // ExportPreset writes the templates as a Spec Kit preset and gives its folder.
 func (a *App) ExportPreset() (string, error) { return a.hub.ExportPreset() }
 
+// SetQueueParallel sets how many runs of open [P] tasks may go at once.
+func (a *App) SetQueueParallel(step string, n int) (core.StepQueueView, error) {
+	return a.hub.SetQueueParallel(step, n)
+}
+
 // SpecAttention: tracked steps with items waiting for a person (Home).
 func (a *App) SpecAttention() []core.SpecWaiting { return a.hub.SpecAttention() }
 

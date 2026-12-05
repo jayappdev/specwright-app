@@ -6169,6 +6169,13 @@ export function createMockBackend(methods) {
       persist();
       return api.StepQueue(step);
     },
+    async SetQueueParallel(step, n) {
+      const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
+      if (step !== "implement") throw new Error("only Implement's [P] tasks run side by side");
+      q.parallel = Math.max(1, Math.min(4, n || 1));
+      persist();
+      return api.StepQueue(step);
+    },
     async SetItemBudget(step, usd, tokens) {
       const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
       Object.assign(q, { itemUsd: usd || 0, itemTokens: tokens || 0 });
@@ -9838,12 +9845,14 @@ function mockQueue(step) {
             by: "ticked in tasks.md",
           }),
           t("T010", "Contract test for POST /valuations", ["FR-001"], "done", {
+            p: true,
             test: true,
             by: "you",
             verified: true,
             evidence: "mvn test: 9 passed",
           }),
           t("T011", "Unknown-symbol test", ["FR-002"], "review", {
+            p: true,
             test: true,
             verified: true,
             evidence: "mvn test: 10 passed",

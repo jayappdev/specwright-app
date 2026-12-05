@@ -23,7 +23,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -34,15 +36,35 @@ import (
 	"codegen/internal/workflow"
 )
 
-// queueState is a run of open items going on now (one at a time).
+// queueState is a run of a tracked step's open items going on now: one
+// group of items per run, several at once when they are [P] tasks and the
+// step allows it (Queue.Parallel).
 type queueState struct {
 	step     string
 	feature  string
-	run      string          // the current group's run
-	group    []string        // the items it works on
-	stop     bool            // stop after the current group
-	starting bool            // a run is being started: the step's next run status is its
-	tried    map[string]bool // items run in this pass: each runs once per pass
+	inflight map[string]*queueGroup // by key (StartOptions.Key)
+	stop     bool                   // start no more groups
+	tried    map[string]bool        // items run in this pass: each runs once per pass
+	filling  bool                   // queueFill is choosing the next groups
+	again    bool                   // a run ended while it was: look again before stopping
+}
+
+// queueGroup is one group of open items and its run.
+type queueGroup struct {
+	key      string
+	run      string
+	ids      []string
+	parallel bool // every item is a [P] task
+	end      func()
+}
+
+func (q *queueState) ids() []string {
+	var out []string
+	for _, g := range q.inflight {
+		out = append(out, g.ids...)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // StepQueueItem is one item in a step's queue view.
@@ -52,6 +74,7 @@ type StepQueueItem struct {
 	Phase    string    `json:"phase,omitempty"` // a task's phase in tasks.md
 	Links    []string  `json:"links,omitempty"`
 	Test     bool      `json:"test,omitempty"`
+	P        bool      `json:"p,omitempty"`      // marked [P]: may run alongside other [P] tasks
 	Ticked   bool      `json:"ticked,omitempty"` // [X] in tasks.md
 	State    string    `json:"state"`
 	Run      string    `json:"run,omitempty"`
@@ -73,6 +96,7 @@ type StepQueueView struct {
 	Auto       bool            `json:"auto"`
 	ItemUSD    float64         `json:"itemUsd"` // cap per item on runs of open items (0: the step's budget)
 	ItemTokens int             `json:"itemTokens"`
+	Parallel   int             `json:"parallel"` // runs of open [P] tasks at once (1: one at a time)
 	Feature    string          `json:"feature,omitempty"`
 	Items      []StepQueueItem `json:"items"`
 	Open       int             `json:"open"`     // not done or waived
@@ -187,7 +211,7 @@ func applyChecks(t *trace.File, now []trace.Item, has map[string]bool, at time.T
 func (h *Hub) StepQueue(stepID string) (StepQueueView, error) {
 	q := h.queueSettings(stepID)
 	v := StepQueueView{Step: stepID, Items: []StepQueueItem{}, Tracked: isTracked(stepID), Runs: q.Runs, Auto: q.Auto || stepID == "verify", Kind: "requirement",
-		Reports: reports(stepID), ItemUSD: q.ItemUSD, ItemTokens: q.ItemTokens}
+		Reports: reports(stepID), ItemUSD: q.ItemUSD, ItemTokens: q.ItemTokens, Parallel: max(1, q.Parallel)}
 	if stepID == "implement" {
 		v.Kind = "task"
 	}
@@ -196,7 +220,7 @@ func (h *Hub) StepQueue(stepID string) (StepQueueView, error) {
 		v.Approved = h.wf.Steps[i].Status == "done"
 	}
 	if s := h.queue; s != nil && s.step == stepID {
-		v.Running, v.Current, v.Stopping = true, slices.Clone(s.group), s.stop
+		v.Running, v.Current, v.Stopping = true, s.ids(), s.stop
 	}
 	h.mu.RUnlock()
 	if !v.Tracked {
@@ -206,7 +230,7 @@ func (h *Hub) StepQueue(stepID string) (StepQueueView, error) {
 		items := trace.QueueItems(*t, stepID)
 		for _, it := range items {
 			p := it.PhaseOf(stepID)
-			v.Items = append(v.Items, StepQueueItem{ID: it.ID, Text: it.Text, Phase: it.Phase, Links: it.Links, Test: it.Test, Ticked: it.Done,
+			v.Items = append(v.Items, StepQueueItem{ID: it.ID, Text: it.Text, Phase: it.Phase, Links: it.Links, Test: it.Test, P: it.Parallel, Ticked: it.Done,
 				State: p.State, Run: p.Run, Runs: p.Runs, Note: p.Note, By: p.By, Verified: p.Verified, Evidence: p.Evidence, At: p.At})
 		}
 		v.Complete, v.Open = trace.Complete(items, stepID)
@@ -263,7 +287,7 @@ func (h *Hub) SetStepQueue(stepID, runs string, auto bool) (StepQueueView, error
 	if h.wf.Steps[i].Queue != nil {
 		old = *h.wf.Steps[i].Queue
 	}
-	h.wf.Steps[i].Queue = &workflow.Queue{Runs: runs, Auto: auto && stepID == "implement", ItemUSD: old.ItemUSD, ItemTokens: old.ItemTokens}
+	h.wf.Steps[i].Queue = &workflow.Queue{Runs: runs, Auto: auto && stepID == "implement", ItemUSD: old.ItemUSD, ItemTokens: old.ItemTokens, Parallel: old.Parallel}
 	err := workflow.Save(h.root, h.wf)
 	h.mu.Unlock()
 	if err != nil {
@@ -303,6 +327,36 @@ func (h *Hub) SetItemBudget(stepID string, usd float64, tokens int) (StepQueueVi
 	return h.StepQueue(stepID)
 }
 
+// SetQueueParallel sets how many runs of open [P] tasks may go at once
+// (Implement; 1 = one at a time, at most workflow.MaxParallel).
+func (h *Hub) SetQueueParallel(stepID string, n int) (StepQueueView, error) {
+	if stepID != "implement" {
+		return StepQueueView{}, errors.New("only Implement's [P] tasks run side by side")
+	}
+	if n < 1 || n > workflow.MaxParallel {
+		return StepQueueView{}, fmt.Errorf("at once: 1 to %d", workflow.MaxParallel)
+	}
+	h.mu.Lock()
+	i := h.wf.Index(stepID)
+	if i < 0 {
+		h.mu.Unlock()
+		return StepQueueView{}, fmt.Errorf("no step %q", stepID)
+	}
+	q := workflow.Queue{Runs: "together"}
+	if h.wf.Steps[i].Queue != nil {
+		q = *h.wf.Steps[i].Queue
+	}
+	q.Parallel = n
+	h.wf.Steps[i].Queue = &q
+	err := workflow.Save(h.root, h.wf)
+	h.mu.Unlock()
+	if err != nil {
+		return StepQueueView{}, err
+	}
+	h.Bus.Publish(bus.Event{Type: "workflow.changed", Step: stepID, Summary: "queue"})
+	return h.StepQueue(stepID)
+}
+
 // RunQueue runs a tracked step's open items apart from its own run: a redo,
 // or work its run left open.
 func (h *Hub) RunQueue(stepID string) error {
@@ -328,14 +382,14 @@ func (h *Hub) RunQueue(stepID string) error {
 		h.mu.Unlock()
 		return errors.New("open items are already running")
 	}
-	h.queue = &queueState{step: stepID}
+	h.queue = &queueState{step: stepID, inflight: map[string]*queueGroup{}, tried: map[string]bool{}}
 	h.mu.Unlock()
 	if !speckit.Status(h.specDir()).Initialized {
 		h.endQueue("")
 		return errors.New("this project is not set up for Spec Kit yet: use Set up Spec Kit on Choose input first")
 	}
 	h.setStepStatus(stepID, "running", "")
-	go h.queueNext()
+	go h.queueFill()
 	return nil
 }
 
@@ -355,7 +409,7 @@ func (h *Hub) StopQueue(stepID string) error {
 // or reopen.
 func (h *Hub) QueueItemAction(stepID, id, action, note string) (StepQueueView, error) {
 	h.mu.RLock()
-	busy := h.queue != nil && h.queue.step == stepID && slices.Contains(h.queue.group, id)
+	busy := h.queue != nil && h.queue.step == stepID && slices.Contains(h.queue.ids(), id)
 	h.mu.RUnlock()
 	if busy {
 		return StepQueueView{}, fmt.Errorf("%s is running: wait for its run", id)
@@ -513,33 +567,95 @@ func reqOf(it trace.Item, all []trace.Item) string {
 	return ""
 }
 
-// queueNext starts the next group's run, or ends.
-func (h *Hub) queueNext() {
-	h.mu.RLock()
+// queueFill starts the next groups' runs: one at a time, or, for [P]
+// tasks, as many at once as the step allows; it ends the run of open items
+// when none is left and none is running.
+func (h *Hub) queueFill() {
+	h.mu.Lock()
 	q := h.queue
-	var stop bool
-	var stepID string
-	tried := map[string]bool{}
-	if q != nil {
-		stop, stepID = q.stop, q.step
-		for k := range q.tried {
-			tried[k] = true
+	if q == nil {
+		h.mu.Unlock()
+		return
+	}
+	if q.filling {
+		q.again = true // the filler looks again before it stops
+		h.mu.Unlock()
+		return
+	}
+	q.filling = true
+	h.mu.Unlock()
+	for h.fillOnce(q) {
+	}
+}
+
+// fillOnce starts what can start now; it reports whether to look again (a
+// run ended meanwhile).
+func (h *Hub) fillOnce(q *queueState) bool {
+	again := func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if q.again {
+			q.again = false
+			return true
+		}
+		q.filling = false
+		return false
+	}
+	st := h.queueSettings(q.step)
+	limit := max(1, min(st.Parallel, workflow.MaxParallel))
+	for {
+		h.mu.RLock()
+		stop, n := q.stop, len(q.inflight)
+		exclusive := false
+		for _, g := range q.inflight {
+			exclusive = exclusive || !g.parallel
+		}
+		tried := maps.Clone(q.tried)
+		h.mu.RUnlock()
+		if stop || exclusive || n >= limit {
+			if n == 0 {
+				h.endQueue(map[bool]string{true: "Stopped: the open items wait for you", false: ""}[stop])
+				return false
+			}
+			return again()
+		}
+		g, err := h.nextQueueGroup(q, tried, st.Runs, n > 0, limit > 1)
+		if err != nil || g == nil {
+			if n == 0 {
+				why := "Every open item has had its run: approve the phase when each one is done or waived"
+				if err != nil {
+					why = "The open items stopped: " + err.Error()
+				}
+				h.endQueue(why)
+				return false
+			}
+			return again()
 		}
 	}
-	h.mu.RUnlock()
-	if q == nil {
-		return
-	}
-	if stop {
-		h.endQueue("Stopped: the open items wait for you")
-		return
-	}
-	runs := h.queueSettings(stepID).Runs
+}
+
+// nextQueueGroup picks the next group and starts its run; nil when there
+// is none to start now (none left, or the next one must wait for the runs
+// going on: only [P] tasks run alongside others).
+func (h *Hub) nextQueueGroup(q *queueState, tried map[string]bool, runs string, busy, parallelOK bool) (*queueGroup, error) {
+	stepID := q.step
 	var group []trace.Item
 	var cuts, feedback []string
 	sliceTokens, total := 0, 0
+	allP := false
 	f, err := h.withTrace("", func(t *trace.File, x *trace.Index) (bool, error) {
 		group = nextGroup(trace.QueueItems(*t, stepID), stepID, runs, t.Items, tried)
+		if len(group) == 0 {
+			return false, nil
+		}
+		allP = stepID == "implement" && parallelOK
+		for _, it := range group {
+			allP = allP && it.Parallel
+		}
+		if busy && !allP {
+			group = nil // it runs alone, once the others are done
+			return false, nil
+		}
 		for _, it := range group {
 			s, n, err := x.Slice(it.ID)
 			if err != nil {
@@ -554,33 +670,32 @@ func (h *Hub) queueNext() {
 			t.SetPhase(it.ID, stepID, trace.Phase{State: trace.Running, Runs: p.Runs + 1, At: time.Now().UTC().Truncate(time.Second)})
 		}
 		total = x.Total()
-		return len(group) > 0, nil
+		return true, nil
 	})
-	if err != nil {
-		h.endQueue("The open items stopped: " + err.Error())
-		return
-	}
-	if len(group) == 0 {
-		h.endQueue("Every open item has had its run: approve the phase when each one is done or waived")
-		return
+	if err != nil || len(group) == 0 {
+		return nil, err
 	}
 	ids := make([]string, len(group))
 	for i, it := range group {
 		ids[i] = it.ID
 	}
+	// the run's own bridge token, so its tool calls say which run they
+	// come from (runOf)
+	g := &queueGroup{key: "spec:" + workflow.NewUUID(), ids: ids, parallel: allP}
+	token, end := "", func() {}
+	if h.Bridge != nil {
+		token, end = h.Bridge.NewScope(g.key)
+	}
+	g.end = end
 	h.mu.Lock()
-	if h.queue != nil {
-		h.queue.group, h.queue.feature, h.queue.run, h.queue.starting = ids, f.Name, "", true
-		if h.queue.tried == nil {
-			h.queue.tried = map[string]bool{}
-		}
-		for _, id := range ids {
-			h.queue.tried[id] = true
-		}
+	q.feature = f.Name
+	q.inflight[g.key] = g
+	for _, id := range ids {
+		q.tried[id] = true
 	}
 	h.mu.Unlock()
-	h.trackRun("", ids) // claimed by the run's id when it reports (queueRunStatus)
-	runID, err := h.startGroup(stepID, group, strings.Join(cuts, "\n"), strings.Join(feedback, "\n"))
+	h.trackRun(g.key, ids)
+	runID, err := h.startGroup(stepID, group, strings.Join(cuts, "\n"), strings.Join(feedback, "\n"), allP, token, g.key)
 	if err != nil {
 		_, _ = h.withTrace(f.Name, func(t *trace.File, _ *trace.Index) (bool, error) {
 			for _, id := range ids {
@@ -588,19 +703,22 @@ func (h *Hub) queueNext() {
 			}
 			return true, nil
 		})
-		h.endQueue("The open items stopped: " + err.Error())
-		return
+		h.mu.Lock()
+		delete(q.inflight, g.key)
+		q.stop = true
+		h.mu.Unlock()
+		end()
+		return nil, err
 	}
 	h.mu.Lock()
-	if h.queue != nil && h.queue.starting {
-		h.queue.run, h.queue.starting = runID, false
-	}
+	g.run = runID
 	h.mu.Unlock()
-	h.claimCover(runID)
+	h.claimCover(g.key, runID)
 	_ = h.Store.Append(h.Bus.Publish(bus.Event{Type: "spec.slice", RunID: runID, Step: stepID,
 		Summary: fmt.Sprintf("%s: given %s of context slices, of the feature's %s", strings.Join(ids, ", "), tokensK(sliceTokens), tokensK(total)),
-		Data:    map[string]any{"items": ids, "tokens": sliceTokens, "total": total}}))
+		Data:    map[string]any{"items": ids, "tokens": sliceTokens, "total": total, "parallel": allP}}))
 	h.setStepStatus(stepID, "running", runID)
+	return g, nil
 }
 
 // phaseVerb is what a scoped run does to its items, per phase.
@@ -613,7 +731,7 @@ var phaseVerb = map[string]string{
 }
 
 // startGroup starts the run of a group of open items.
-func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback string) (string, error) {
+func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback string, parallel bool, scope, key string) (string, error) {
 	h.prepareLibraries()
 	h.mu.RLock()
 	i := h.wf.Index(stepID)
@@ -631,7 +749,7 @@ func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback stri
 		q = *st.Queue
 	}
 	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: workflow.ItemBudget(h.wf.Budget, q, len(group)), Retries: st.Retries,
-		Title: st.Title + " · " + strings.Join(ids, ", "), Ask: group[0].Text}
+		Title: st.Title + " · " + strings.Join(ids, ", "), Ask: group[0].Text, Parallel: parallel, Scope: scope, Key: key}
 	dir := h.specDir()
 	if dir != h.root {
 		o.Dir, o.AddDirs = dir, []string{h.root}
@@ -773,8 +891,8 @@ func verifyGuide(dir, project string) string {
 
 // ---- runs and their items ----
 
-// trackRun records the items a run works on ("" = the scoped run being
-// started; claimCover moves them to its id).
+// trackRun records the items a run works on, by its id or (while it is
+// being started) by its key; claimCover adds them under its id.
 func (h *Hub) trackRun(runID string, ids []string) {
 	h.mu.Lock()
 	if h.runCover == nil {
@@ -784,12 +902,12 @@ func (h *Hub) trackRun(runID string, ids []string) {
 	h.mu.Unlock()
 }
 
-// claimCover gives the items of the scoped run being started to its id.
-func (h *Hub) claimCover(runID string) {
+// claimCover gives the items recorded under a run's key to its id.
+func (h *Hub) claimCover(key, runID string) {
 	h.mu.Lock()
-	if ids, ok := h.runCover[""]; ok {
+	if ids, ok := h.runCover[key]; ok {
 		h.runCover[runID] = ids
-		delete(h.runCover, "")
+		delete(h.runCover, key)
 	}
 	h.mu.Unlock()
 }
@@ -860,37 +978,42 @@ func (h *Hub) settleRun(stepID, runID, status string) {
 	})
 }
 
-// queueRunStatus takes a scoped run's status. It reports whether the run
-// was one.
+// queueRunStatus takes the status of a run of open items (found by the
+// key it was started with). It reports whether the run was one.
 func (h *Hub) queueRunStatus(stepID, status, runID string) bool {
-	h.mu.Lock()
-	q := h.queue
-	ours := q != nil && q.step == stepID && runID != "" && (q.run == runID || q.run == "" && q.starting)
-	if ours && q.run == "" { // a run that reported before Start returned
-		q.run, q.starting = runID, false
-		if ids, ok := h.runCover[""]; ok {
-			h.runCover[runID] = ids
-			delete(h.runCover, "")
-		}
-	}
-	h.mu.Unlock()
-	if !ours {
+	h.mu.RLock()
+	q, runner := h.queue, h.runner
+	h.mu.RUnlock()
+	if q == nil || q.step != stepID || runID == "" || runner == nil {
 		return false
 	}
+	r := runner.Lookup(runID)
+	if r == nil || r.Key == "" {
+		return false
+	}
+	h.mu.Lock()
+	g := q.inflight[r.Key]
+	if g != nil && g.run == "" {
+		g.run = runID // it reported before Start returned
+	}
+	h.mu.Unlock()
+	if g == nil {
+		return false
+	}
+	h.claimCover(g.key, runID)
 	if status == "running" {
 		h.setStepStatus(stepID, "running", runID)
 		return true
 	}
 	h.settleRun(stepID, runID, status)
 	h.mu.Lock()
-	if h.queue != nil {
-		h.queue.run, h.queue.group = "", nil
-		if status != "done" {
-			h.queue.stop = true // a failed or stopped run stops the rest
-		}
+	delete(q.inflight, g.key)
+	if status != "done" {
+		q.stop = true // a failed or stopped run stops the rest (the others finish)
 	}
 	h.mu.Unlock()
-	go h.queueNext()
+	g.end()
+	go h.queueFill()
 	return true
 }
 
@@ -915,8 +1038,8 @@ func (h *Hub) phaseRunStatus(stepID, status, runID string) {
 // ---- spec_report ----
 
 // SpecReport records what an Implement run reports about one task.
-func (h *Hub) SpecReport(_ context.Context, r builtin.SpecReportArgs) (string, error) {
-	a := h.activeRun()
+func (h *Hub) SpecReport(ctx context.Context, r builtin.SpecReportArgs) (string, error) {
+	a := h.runOf(ctx)
 	if a == nil {
 		return "", errors.New("there is no Spec workflow run to report for")
 	}
@@ -925,7 +1048,7 @@ func (h *Hub) SpecReport(_ context.Context, r builtin.SpecReportArgs) (string, e
 		return "", fmt.Errorf("only Implement and Verify report their items; in %s a check on the documents decides each one", stepID)
 	}
 	h.mu.RLock()
-	covered := slices.Contains(h.runCover[runID], r.Item)
+	covered := slices.Contains(h.runCover[runID], r.Item) || slices.Contains(h.runCover[a.Key], r.Item)
 	auto := stepID == "verify" // Verify accepts verified requirements by itself (design §10, decision 4)
 	if i := h.wf.Index(stepID); i >= 0 && h.wf.Steps[i].Queue != nil {
 		auto = auto || h.wf.Steps[i].Queue.Auto

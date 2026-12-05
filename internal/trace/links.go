@@ -112,7 +112,7 @@ func Tasks(d Doc) []Item {
 		all := strings.Join(tags, " ") + " " + rest
 		links := unique(append(reqRef.FindAllString(all, -1), desRef.FindAllString(all, -1)...))
 		it := Item{ID: m[2], Kind: "task", Text: strings.TrimSpace(rest), Hash: hashOf(rest + strings.Join(tags, ",")), Line: i + 1, Doc: d.Name,
-			Links: links, Done: m[1] != " ", Test: testRE.MatchString(rest)}
+			Links: links, Done: m[1] != " ", Test: testRE.MatchString(rest), Parallel: slicesContains(tags, "P")}
 		for _, s := range d.Sections {
 			if s.Line <= i+1 {
 				it.Section = s.Title()
@@ -341,6 +341,15 @@ func unique(s []string) []string {
 		}
 	}
 	return out
+}
+
+func slicesContains(list []string, s string) bool {
+	for _, x := range list {
+		if strings.TrimSpace(x) == s {
+			return true
+		}
+	}
+	return false
 }
 
 func firstLine(s string) string {

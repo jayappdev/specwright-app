@@ -104,6 +104,17 @@ only the open ones, each run given its items and what they link to, as:
   tasks;
 - **One per item:** the most careful, and the most costly.
 
+**At once** (Implement, when open items run per requirement or one per
+item) lets up to four runs of open **`[P]` tasks** go side by side. These
+are tasks marked `[P]` in `tasks.md`: they touch other files and need none
+of the others. A task not marked `[P]` always runs alone, once the others
+are done.
+
+Each run has its own token for FlowWright's tools, so its reports,
+questions, permission prompts and reading are its own. Runs in parallel
+finish sooner but cost the same; one run for everything open costs the
+least.
+
 A requirement or task whose text changes is opened again. Item states are
 kept in the feature's `trace.json`.
 

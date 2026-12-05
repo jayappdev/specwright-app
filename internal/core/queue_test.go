@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"codegen/internal/agent"
 	"codegen/internal/builtin"
 	"codegen/internal/bus"
+	"codegen/internal/extension"
 	"codegen/internal/trace"
 )
 
@@ -245,5 +247,114 @@ func TestReportFilesAreCodeLinks(t *testing.T) {
 	m := trace.Trace(f.Items, true, true)
 	if strings.Join(m.Rows[0].Code, ",") != "src/a.go,tests/a_test.go" {
 		t.Fatal(m.Rows[0].Code)
+	}
+}
+
+func TestParallelTasks(t *testing.T) {
+	h, ws := newHub(t)
+	specKitReady(t, h)
+	slow := agent.NewMock()
+	slow.Delay = 60 * time.Millisecond // runs long enough to overlap
+	h.Agents.Add(slow)
+	write := func(rel, s string) {
+		abs := filepath.Join(ws, filepath.FromSlash(rel))
+		_ = os.MkdirAll(filepath.Dir(abs), 0o755)
+		if err := os.WriteFile(abs, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".specify/feature.json", `{"feature_directory": "specs/001-alerts"}`)
+	write("specs/001-alerts/spec.md", "# Alerts\n\n- **FR-001**: WHEN a price moves, THE SYSTEM SHALL alert the owner.\n- **FR-002**: THE SYSTEM SHALL keep alerts for 30 days.\n")
+	write("specs/001-alerts/tasks.md", "# Tasks\n\n## Phase 3: User Story 1\n\n- [ ] T010 [P] [US1] [FR-001] Watcher test in tests/watcher_test.go\n- [ ] T011 [P] [US1] [FR-001] Store test in tests/store_test.go\n- [ ] T012 [US1] [FR-002] Keep alerts 30 days\n")
+	h.mu.Lock()
+	impl := h.wf.Index("implement")
+	for i := 0; i < impl; i++ {
+		h.wf.Steps[i].Status = "done"
+	}
+	h.mu.Unlock()
+	if _, err := h.SetStepQueue("implement", "item", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SetQueueParallel("implement", 9); err == nil {
+		t.Fatal("at most 4 at once")
+	}
+	v, err := h.SetQueueParallel("implement", 2)
+	if err != nil || v.Parallel != 2 || !v.Items[0].P || v.Items[2].P {
+		t.Fatalf("%+v %v", v, err)
+	}
+
+	ch, unsub := h.Bus.Subscribe(1<<15, nil)
+	defer unsub()
+	if err := h.RunQueue("implement"); err != nil {
+		t.Fatal(err)
+	}
+	itemOf := map[string]string{} // run → its task
+	var order []string            // "start T010", "end T011"…
+	reported := false
+	to := time.After(30 * time.Second)
+wait:
+	for {
+		select {
+		case e := <-ch:
+			switch e.Type {
+			case "prompt.compose":
+				p, _ := e.Data["prompt"].(string)
+				for _, id := range []string{"T010", "T011", "T012"} {
+					if strings.Contains(p, "- "+id+": ") {
+						itemOf[e.RunID] = id
+						order = append(order, "start "+id)
+					}
+				}
+				// both [P] runs going: each reports its own task through its own bridge scope
+				if !reported && len(itemOf) == 2 {
+					reported = true
+					h.mu.RLock()
+					keys := map[string]string{}
+					for k, g := range h.queue.inflight {
+						keys[g.ids[0]] = k
+					}
+					h.mu.RUnlock()
+					if len(keys) != 2 {
+						t.Fatalf("two groups in flight, got %v", keys)
+					}
+					if _, err := h.SpecReport(extension.WithScope(context.Background(), keys["T011"]), builtin.SpecReportArgs{Item: "T011", Outcome: "done", Verified: true, Evidence: "go test: 2 passed"}); err != nil {
+						t.Fatal("T011's run reports T011:", err)
+					}
+					if _, err := h.SpecReport(extension.WithScope(context.Background(), keys["T010"]), builtin.SpecReportArgs{Item: "T011", Outcome: "done"}); err == nil {
+						t.Fatal("T010's run cannot report T011")
+					}
+				}
+			case "run.end":
+				if id := itemOf[e.RunID]; id != "" {
+					order = append(order, "end "+id)
+				}
+			case "queue.stopped":
+				break wait
+			}
+		case <-to:
+			t.Fatalf("the open items did not end: %v", order)
+		}
+	}
+	pos := func(s string) int {
+		for i, x := range order {
+			if x == s {
+				return i
+			}
+		}
+		t.Fatalf("no %q in %v", s, order)
+		return -1
+	}
+	firstEnd := min(pos("end T010"), pos("end T011"))
+	if pos("start T010") > firstEnd || pos("start T011") > firstEnd {
+		t.Fatalf("the two [P] tasks run side by side: %v", order)
+	}
+	if pos("start T012") < max(pos("end T010"), pos("end T011")) {
+		t.Fatalf("a task not marked [P] runs alone: %v", order)
+	}
+	v, _ = h.StepQueue("implement")
+	for _, x := range v.Items {
+		if x.ID == "T011" && (x.State != trace.Review || !x.Verified) {
+			t.Fatalf("%+v", x)
+		}
 	}
 }

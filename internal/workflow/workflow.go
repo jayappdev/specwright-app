@@ -86,7 +86,13 @@ type Queue struct {
 	// item (a run of three gets three times); 0 = the step's budget only
 	ItemUSD    float64 `json:"itemUsd,omitempty"`
 	ItemTokens int     `json:"itemTokens,omitempty"`
+	// Parallel: how many runs of open [P] tasks may go at once (1-4; 0 or
+	// 1: one at a time). Items not marked [P] always run alone.
+	Parallel int `json:"parallel,omitempty"`
 }
+
+// MaxParallel caps Queue.Parallel.
+const MaxParallel = 4
 
 // ItemBudget is the budget of a run of n open items: the cap per item
 // times n, never above the step's own budget (zero: no limit).

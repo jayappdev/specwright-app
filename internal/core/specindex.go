@@ -59,7 +59,7 @@ type SpecRead struct {
 
 // specIndexState: the run being counted, and the last runs' reading.
 type specIndexState struct {
-	cur   SpecRead
+	cur   map[string]*SpecRead // by run: parallel runs read at once
 	reads []SpecRead
 }
 
@@ -103,7 +103,7 @@ func (h *Hub) openSpecIndex(name string) (*trace.Index, string, trace.Feature, e
 
 // SpecIndex answers spec_index: every answer is a query on the feature's
 // index (trace/index.go), never a whole file.
-func (h *Hub) SpecIndex(_ context.Context, q builtin.SpecQuery) (string, error) {
+func (h *Hub) SpecIndex(ctx context.Context, q builtin.SpecQuery) (string, error) {
 	x, _, _, err := h.openSpecIndex(q.Feature)
 	if err != nil {
 		return "", err
@@ -125,21 +125,25 @@ func (h *Hub) SpecIndex(_ context.Context, q builtin.SpecQuery) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	h.countSpecRead(n, x.Total())
+	h.countSpecRead(ctx, n, x.Total())
 	return out, nil
 }
 
 // countSpecRead adds to what the running Spec workflow step has read.
-func (h *Hub) countSpecRead(n, total int) {
-	a := h.activeRun()
+func (h *Hub) countSpecRead(ctx context.Context, n, total int) {
+	a := h.runOf(ctx)
 	if a == nil || a.Session.Step == PlaygroundStep {
 		return
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	c := &h.specIdx.cur
-	if c.Run != a.Session.ID {
-		*c = SpecRead{Run: a.Session.ID, Step: a.Session.Step}
+	if h.specIdx.cur == nil {
+		h.specIdx.cur = map[string]*SpecRead{}
+	}
+	c := h.specIdx.cur[a.Session.ID]
+	if c == nil {
+		c = &SpecRead{Run: a.Session.ID, Step: a.Session.Step}
+		h.specIdx.cur[a.Session.ID] = c
 	}
 	c.Calls++
 	c.Read += n
@@ -150,13 +154,14 @@ func (h *Hub) countSpecRead(n, total int) {
 // the Requirements view and written into the run's history.
 func (h *Hub) specReadDone(stepID, runID string) {
 	h.mu.Lock()
-	c := h.specIdx.cur
-	if c.Run != runID || c.Calls == 0 {
+	cp := h.specIdx.cur[runID]
+	delete(h.specIdx.cur, runID)
+	if cp == nil || cp.Calls == 0 {
 		h.mu.Unlock()
 		return
 	}
+	c := *cp
 	c.At = time.Now()
-	h.specIdx.cur = SpecRead{}
 	h.specIdx.reads = append([]SpecRead{c}, h.specIdx.reads...)
 	if len(h.specIdx.reads) > 10 {
 		h.specIdx.reads = h.specIdx.reads[:10]

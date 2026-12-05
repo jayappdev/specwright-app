@@ -47,7 +47,7 @@ func (h *Hub) askQuestions(ctx context.Context, r builtin.AskRequest) (builtin.A
 		Asked: time.Now(), Deadline: time.Now().Add(r.Timeout), reply: make(chan builtin.AskReply, 1)}
 	if fr, step := flowRunFrom(ctx); fr != "" {
 		q.RunID, q.Step = fr, step
-	} else if a := h.activeRun(); a != nil {
+	} else if a := h.runOf(ctx); a != nil {
 		q.RunID, q.Step = a.Session.ID, a.Session.Step
 	}
 	h.qs.mu.Lock()

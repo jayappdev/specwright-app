@@ -118,6 +118,7 @@ const METHODS = [
   "ApproveQueue",
   "SpecAttention",
   "SetItemBudget",
+  "SetQueueParallel",
   "ExportPreset",
   "SaveConnector",
   "DeleteConnector",

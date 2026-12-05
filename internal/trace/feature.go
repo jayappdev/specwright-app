@@ -197,6 +197,9 @@ type Item struct {
 	Phase string   `json:"phase,omitempty"` // a task's phase heading in tasks.md
 	Done  bool     `json:"done,omitempty"`  // a task ticked [X]
 	Test  bool     `json:"test,omitempty"`  // a task that writes or runs tests
+	// Parallel: a task marked [P] (it touches other files than the rest,
+	// and needs none of them): it may run alongside other [P] tasks
+	Parallel bool `json:"parallel,omitempty"`
 	// Code: the files a task changed, as its runs reported them (spec_report)
 	Code []string `json:"code,omitempty"`
 	// Phases: where the item stands in each phase ("implement": …)
@@ -309,9 +312,9 @@ func Merge(t *File, now []Item, at time.Time) bool {
 			changed = true
 		}
 		if o.Section != it.Section || o.Line != it.Line || o.Pattern != it.Pattern || o.Kind != it.Kind || o.Doc != it.Doc ||
-			strings.Join(o.Links, " ") != strings.Join(it.Links, " ") || o.Title != it.Title || o.Phase != it.Phase || o.Done != it.Done || o.Test != it.Test {
+			strings.Join(o.Links, " ") != strings.Join(it.Links, " ") || o.Title != it.Title || o.Phase != it.Phase || o.Done != it.Done || o.Test != it.Test || o.Parallel != it.Parallel {
 			o.Section, o.Line, o.Pattern, o.Kind, o.Doc = it.Section, it.Line, it.Pattern, it.Kind, it.Doc
-			o.Links, o.Title, o.Phase, o.Done, o.Test = it.Links, it.Title, it.Phase, it.Done, it.Test
+			o.Links, o.Title, o.Phase, o.Done, o.Test, o.Parallel = it.Links, it.Title, it.Phase, it.Done, it.Test, it.Parallel
 			changed = true
 		}
 	}
