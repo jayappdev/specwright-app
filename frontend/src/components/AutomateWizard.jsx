@@ -214,10 +214,14 @@ function QuickWizard({ x, onOnce }) {
             className="btn primary"
             disabled={!req.trim()}
             onClick={() =>
-              startWizardWith(req.trim(), {
-                ...intentOf({ ...a, often: "many" }),
-                ...automateContext(x),
-              })
+              startWizardWith(
+                req.trim(),
+                {
+                  ...intentOf({ ...a, often: "many" }),
+                  ...automateContext(x),
+                },
+                x.model,
+              )
             }
           >
             <Icon.flow /> Design the flow

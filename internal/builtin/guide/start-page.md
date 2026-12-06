@@ -10,6 +10,9 @@ The quickest way in: type what you want.
   it used: the sources (connectors, knowledge bases, files, tools), the
   switches, and what ran (each tool call's arguments and output), so
   Ask AI and its **Automate this as a flow** keep building on them.
+- **The model**: the pill beside **+** picks the AI model for this
+  conversation (Default is the app's model, Settings). The flow wizard
+  started from it and **Continue in Ask AI** use the same model.
 - **Work that repeats** ("Every Monday…", "Notify me when…") opens
   **Automate this as a flow**, a quick wizard:
   1. How often will this run? **Once, now** (the AI does it in this
