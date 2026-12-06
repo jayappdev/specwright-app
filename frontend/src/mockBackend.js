@@ -6314,6 +6314,14 @@ export function createMockBackend(methods) {
       db.connectors = (db.connectors || []).filter((x) => x.id !== id);
       persist();
     },
+    async PrepareConnectors(ids) {
+      return (ids || []).map((id) => {
+        const c = (db.connectors || []).find((x) => x.id === id);
+        return c
+          ? { id, name: c.name, ready: true, note: "credentials ready" }
+          : { id, name: id, ready: false, note: "this connector no longer exists" };
+      });
+    },
     async SetChatConnectors(flow, id, ids) {
       const sess = db.chats?.sessions.find((s) => s.flow === flow && s.id === id);
       if (!sess) throw new Error("no session " + id);

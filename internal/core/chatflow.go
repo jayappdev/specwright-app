@@ -658,6 +658,16 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	if s.AgentSession == "" {
 		soFarLast = chat.Usage{}
 	}
+	// its connectors' connections and credentials, checked (and asked for)
+	// before the AI starts, not halfway through its answer
+	if len(s.Connectors) > 0 {
+		if cks, err := h.PrepareConnectors(ctx, s.Connectors); err == nil {
+			if note := notReadyText(cks); note != "" {
+				question += note
+				h.Bus.Publish(bus.Event{Type: "chat.step", Summary: "Some connectors are not ready: " + strings.TrimSpace(note)})
+			}
+		}
+	}
 	req := agent.Request{Purpose: "chat", Step: "chat", Dir: root, Model: s.Model, Env: h.childEnv(), ReadOnly: true}
 	memText, memUsed := h.chatMemory(root, f, s)
 	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+h.connectorsText(root, s.Connectors)+memText+h.preferencesBlock(root, f, false), !h.memoryOff(root, f))

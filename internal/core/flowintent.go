@@ -26,9 +26,14 @@ type WizIntent struct {
 	// Start): connectors, tools, knowledge bases, files, pages, skills.
 	// The flow is built on them, with their credentials as they were set.
 	Sources []WizSource `json:"sources,omitempty"`
-	// Conversation: that conversation, shortened (the questions and the
-	// start of each answer)
+	// Conversation: that conversation, shortened (no longer sent by the
+	// app: Runs and Executed replace it)
 	Conversation string `json:"conversation,omitempty"`
+	// Runs: the conversation's runs (Flows › Start's turns); Executed is
+	// what ran in them, worked out by the app: each tool and command, its
+	// arguments, whether it worked and what it gave
+	Runs     []string `json:"runs,omitempty"`
+	Executed string   `json:"executed,omitempty"`
 }
 
 // WizSource is one source of the conversation a flow is made from.
@@ -50,7 +55,96 @@ func (h *Hub) WizardStartWith(request, model string, in WizIntent) (WizardSessio
 		in.Conversation = in.Conversation[:6000] + "\n…(cut)"
 	}
 	h.describeSources(&in)
+	in.Executed = h.executedIn(in.Runs)
 	return h.wizardStart(request, model, &in)
+}
+
+// readOnlyTools only look around (files, search, the index): listed by
+// name and target, without their output.
+var readOnlyTools = map[string]bool{"read": true, "read_file": true, "glob": true, "grep": true, "ls": true, "list_directory": true,
+	"file_search": true, "text_search": true, "spec_index": true, "app_guide": true, "todowrite": true, "view": true}
+
+// executedIn is what ran in a conversation's runs, for the flow builder:
+// each tool call and command with its arguments, whether it worked, and
+// the start of what it gave (outputs that only read files are left out).
+func (h *Hub) executedIn(runs []string) string {
+	var b strings.Builder
+	n := 0
+	for _, id := range runs {
+		evs, err := h.Store.Events(id)
+		if err != nil {
+			continue
+		}
+		type call struct {
+			name, args, out string
+			ok, done        bool
+		}
+		var calls []*call
+		byID := map[string]*call{}
+		for _, e := range evs {
+			switch e.Type {
+			case "tool.call":
+				name, _ := e.Data["tool"].(string)
+				c := &call{name: name, args: compactArgs(e.Data["args"])}
+				calls = append(calls, c)
+				if cid, _ := e.Data["id"].(string); cid != "" {
+					byID[cid] = c
+				}
+			case "tool.result":
+				cid, _ := e.Data["id"].(string)
+				c := byID[cid]
+				if c == nil && len(calls) > 0 {
+					c = calls[len(calls)-1]
+				}
+				if c != nil {
+					c.done = true
+					c.ok, _ = e.Data["ok"].(bool)
+					out, _ := e.Data["output"].(string)
+					c.out = out
+				}
+			}
+		}
+		for _, c := range calls {
+			if n >= 40 || b.Len() > 9000 {
+				b.WriteString("- …(more calls left out)\n")
+				return h.Store.Redactor().String(b.String())
+			}
+			n++
+			short := strings.TrimPrefix(strings.TrimPrefix(c.name, "mcp__agentbridge__"), "mcp__")
+			state := "worked"
+			switch {
+			case !c.done:
+				state = "no result"
+			case !c.ok:
+				state = "FAILED"
+			}
+			fmt.Fprintf(&b, "- %s %s → %s", short, c.args, state)
+			if out := strings.TrimSpace(c.out); out != "" && !readOnlyTools[strings.ToLower(short)] {
+				if len(out) > 500 {
+					out = out[:500] + "…"
+				}
+				fmt.Fprintf(&b, "\n  gave: %s", strings.ReplaceAll(out, "\n", "\n  "))
+			}
+			b.WriteString("\n")
+		}
+	}
+	return h.Store.Redactor().String(b.String())
+}
+
+// compactArgs is a call's arguments as short JSON.
+func compactArgs(v any) string {
+	if v == nil {
+		return "{}"
+	}
+	j, err := json.Marshal(v)
+	if err != nil {
+		return "{}"
+	}
+	s := string(j)
+	if len(s) > 400 {
+		s = s[:400] + "…"
+	}
+	return s
 }
 
 // describeSources works out, for each source of the conversation, how a
@@ -205,7 +299,9 @@ func (in *WizIntent) brief() string {
 	if len(src) > 0 {
 		b.WriteString("\nWHAT THE CONVERSATION USED (the person set these up and used them to get the answer; build the flow on them, in the same way, rather than on other tools or data):\n- " + strings.Join(src, "\n- ") + "\n")
 	}
-	if strings.TrimSpace(in.Conversation) != "" {
+	if strings.TrimSpace(in.Executed) != "" {
+		b.WriteString("\nWHAT RAN TO GET THE ANSWER (the tools and commands the conversation used, their arguments, whether each worked and what it gave): build the flow from the calls that worked, with the same tools, commands and arguments, in the same order; leave out the ones that FAILED or found nothing:\n" + strings.TrimSpace(in.Executed) + "\n")
+	} else if strings.TrimSpace(in.Conversation) != "" {
 		b.WriteString("\nTHE CONVERSATION IT CAME FROM (shortened; the flow repeats what worked there):\n" + strings.TrimSpace(in.Conversation) + "\n")
 	}
 	return b.String()

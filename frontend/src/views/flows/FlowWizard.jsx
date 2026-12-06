@@ -1338,9 +1338,12 @@ function IntentChips({ i }) {
     i.often === "many" && ["Runs many times", "Values that change between runs become inputs"],
     i.noAI && ["Works without AI", "Drafts may not use AI steps"],
     i.chat && ["Chat afterwards", "Applying also makes a Chatflow to ask about the results"],
-    i.conversation && [
-      "From your conversation",
-      "The AI designer read the Start page conversation this came from",
+    (i.executed || i.conversation) && [
+      "What ran in your conversation",
+      i.executed
+        ? "The AI designer builds on the tools and commands the Start page conversation ran, and what they gave:\n" +
+          i.executed
+        : "The AI designer read the Start page conversation this came from",
     ],
     ...(i.sources || []).map((x) => [
       SOURCE_KIND[x.kind] + ": " + (x.label || x.value.split("/").pop()),

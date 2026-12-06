@@ -1,6 +1,7 @@
 package core
 
 import (
+	"codegen/internal/bus"
 	"strings"
 	"testing"
 
@@ -191,7 +192,7 @@ func TestWizardPromptHasTheSources(t *testing.T) {
 	s.replies = []string{wizUnderstand1}
 	ws, err := h.WizardStartWith("Every Monday, the pricing page's plans", "", WizIntent{Often: "many",
 		Sources:      []WizSource{{Kind: "url", Value: "https://example.com/pricing"}, {Kind: "skill", Value: ".codegen/skills/project/tone/SKILL.md", Label: "tone"}},
-		Conversation: "Q: Summarise the plans\nA: Three plans: Free, Team, Business."})
+		Conversation: "Q: Summarise the plans\nA: Three plans: Free, Team, Business."}) // an older session's text, still read
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,5 +204,51 @@ func TestWizardPromptHasTheSources(t *testing.T) {
 		if !strings.Contains(p, want) {
 			t.Errorf("missing %q in the first prompt", want)
 		}
+	}
+}
+
+func TestWizardGetsWhatRan(t *testing.T) {
+	h, s := designHub(t)
+	run := "20261206-100000-aaaa"
+	for i, e := range []bus.Event{
+		{Type: "model.text", Data: map[string]any{"text": "Let me look at the orders."}},
+		{Type: "tool.call", Data: map[string]any{"tool": "mcp__agentbridge__read_file", "id": "c1", "args": map[string]any{"path": "docs/orders.md"}}},
+		{Type: "tool.result", Data: map[string]any{"tool": "read_file", "id": "c1", "ok": true, "output": "# Orders\nlong file text"}},
+		{Type: "tool.call", Data: map[string]any{"tool": "mcp__agentbridge__extension_managed", "id": "c2", "args": map[string]any{"name": "pg-query", "args": map[string]any{"sql": "SELECT region, sum(total) FROM orders GROUP BY region"}}}},
+		{Type: "tool.result", Data: map[string]any{"tool": "extension_managed", "id": "c2", "ok": true, "output": `[{"region":"North","sum":1200},{"region":"South","sum":900}]`}},
+		{Type: "tool.call", Data: map[string]any{"tool": "mcp__agentbridge__run_command", "id": "c3", "args": map[string]any{"command": "psql -c 'select 1'"}}},
+		{Type: "tool.result", Data: map[string]any{"tool": "run_command", "id": "c3", "ok": false, "output": "psql: command not found"}},
+	} {
+		e.RunID, e.Seq = run, i+1
+		if err := h.Store.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := h.executedIn([]string{run, "no-such-run"})
+	for _, want := range []string{
+		`read_file {"path":"docs/orders.md"} → worked`,
+		`extension_managed {"args":{"sql":"SELECT region, sum(total) FROM orders GROUP BY region"},"name":"pg-query"} → worked`,
+		`gave: [{"region":"North","sum":1200}`,
+		`run_command {"command":"psql -c 'select 1'"} → FAILED`,
+		"gave: psql: command not found",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "long file text") || strings.Contains(got, "Let me look") {
+		t.Errorf("no file contents, no conversation text:\n%s", got)
+	}
+	// the flow builder gets it, and builds from what worked
+	s.replies = []string{wizUnderstand1}
+	ws, err := h.WizardStartWith("Every Monday, revenue by region", "", WizIntent{Often: "many", Runs: []string{run}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws.Intent == nil || !strings.Contains(ws.Intent.Executed, "pg-query") {
+		t.Fatalf("%+v", ws.Intent)
+	}
+	if p := s.prompts[0]; !strings.Contains(p, "WHAT RAN TO GET THE ANSWER") || !strings.Contains(p, "leave out the ones that FAILED") || !strings.Contains(p, "GROUP BY region") {
+		t.Fatal(p)
 	}
 }

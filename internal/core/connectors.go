@@ -24,6 +24,7 @@ import (
 
 	"codegen/internal/builtin"
 	"codegen/internal/chat"
+	"codegen/internal/extension"
 	"codegen/internal/flow"
 )
 
@@ -271,4 +272,90 @@ func (h *Hub) runChatConnector(ctx context.Context, d *chatData, c chatCall, n i
 	}
 	pub("done")
 	return run, out
+}
+
+// ---- before an AI run: the connectors' connections and credentials ----
+
+// ConnectorCheck is one connector, checked before an AI run that may use it.
+type ConnectorCheck struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Ready bool   `json:"ready"`
+	Note  string `json:"note,omitempty"` // what is wrong, or where its credentials come from
+}
+
+// PrepareConnectors checks the connectors an AI run may use before it
+// starts: each one's tool is there and approved, and its credentials are
+// got now, fresh (project secrets are read again; a missing or "ask" one is
+// asked for now, not halfway through the run). A connector that is not
+// ready is reported, so the AI is told rather than failing on it.
+func (h *Hub) PrepareConnectors(ctx context.Context, ids []string) ([]ConnectorCheck, error) {
+	if len(ids) == 0 {
+		return []ConnectorCheck{}, nil
+	}
+	all, err := h.Connectors()
+	if err != nil {
+		return nil, err
+	}
+	exts, _ := h.Extensions()
+	out := make([]ConnectorCheck, 0, len(ids))
+	for _, id := range ids {
+		ck := ConnectorCheck{ID: id, Name: id}
+		var c *Connector
+		for i := range all {
+			if all[i].ID == id {
+				c = &all[i]
+			}
+		}
+		if c == nil {
+			ck.Note = "this connector no longer exists"
+			out = append(out, ck)
+			continue
+		}
+		ck.Name = c.Name
+		var e *extension.Extension
+		for i := range exts {
+			if exts[i].Name == c.Tool {
+				e = &exts[i]
+			}
+		}
+		switch {
+		case e == nil:
+			ck.Note = "its tool " + c.Tool + " is not in the project any more"
+		case !e.Approved && e.Managed == nil:
+			ck.Note = "its tool " + c.Tool + " is not approved"
+		default:
+			if _, err := h.ResolveSecrets(ctx, *e); err != nil {
+				ck.Note = "its credentials could not be got: " + err.Error()
+			} else {
+				ck.Ready = true
+				var via []string
+				for _, st := range h.SecretInfo(e.Secrets) {
+					if !st.Optional {
+						via = append(via, st.Name+" ("+st.Via+")")
+					}
+				}
+				if len(via) > 0 {
+					ck.Note = "credentials ready: " + strings.Join(via, ", ")
+				}
+			}
+		}
+		out = append(out, ck)
+	}
+	return out, nil
+}
+
+// notReadyText tells the AI which connectors cannot be used now ("" when
+// all are ready).
+func notReadyText(cks []ConnectorCheck) string {
+	var l []string
+	for _, c := range cks {
+		if !c.Ready {
+			l = append(l, fmt.Sprintf("- connector:%s (%s): %s", c.ID, c.Name, c.Note))
+		}
+	}
+	if len(l) == 0 {
+		return ""
+	}
+	return "\n\nNOT READY NOW (checked just before this answer): do not run these; tell the person what is missing instead:\n" + strings.Join(l, "\n")
 }

@@ -87,6 +87,18 @@ async function ask(q, task = false) {
   task = task || x.task;
   const parents = x.turns.length ? [x.turns[x.turns.length - 1].id] : [];
   try {
+    // the connectors' connections and credentials, checked (and asked for)
+    // before the AI starts: one that is not ready is said so to the AI
+    const conns = x.sources.filter((s) => s.kind === "connector");
+    if (conns.length) {
+      const cks = (await backend.PrepareConnectors?.(conns.map((s) => s.value)).catch(() => null)) || [];
+      for (const s of conns) {
+        const ck = cks.find((c) => c.id === s.value);
+        s.notReady = ck && !ck.ready ? ck.note : "";
+      }
+      const bad = conns.filter((s) => s.notReady);
+      if (bad.length) toast(bad.map((s) => `${s.label || s.value}: ${s.notReady}`).join(" · "), "error");
+    }
     const id = await backend.RunPrompt(q + sourcesBlock(x.sources, { guide: x.guide, web: x.web }), {
       tools: task || x.allTools || x.sources.some((s) => s.kind === "tool"),
       interactive: task,
@@ -710,8 +722,9 @@ const usedSources = (x) => (x.sources || []).filter((s) => s.kind !== "guide");
 
 // automateContext: what the AI flow designer is given from this
 // conversation (core flowintent.go): its sources (connectors, tools with
-// their arguments, knowledge bases, files, pages, skills) and the
-// conversation itself, shortened
+// their arguments, knowledge bases, files, pages, skills) and its runs, from
+// which the app takes what ran (tools, commands, their outputs), not the
+// conversation's text
 function automateContext(x) {
   const sources = usedSources(x).map((s) => ({
     kind: s.kind,
@@ -719,13 +732,8 @@ function automateContext(x) {
     ...(s.label ? { label: s.label } : {}),
     ...(s.args && Object.keys(s.args).length ? { args: s.args } : {}),
   }));
-  const parts = x.turns.map((t) => {
-    const ans = answerOf(S.events[t.id] || []).trim();
-    return "Q: " + t.q.trim() + (ans ? "\nA: " + (ans.length > 700 ? ans.slice(0, 700) + "…" : ans) : "");
-  });
-  let conversation = parts.join("\n\n");
-  if (conversation.length > 5000) conversation = "…" + conversation.slice(-5000);
-  return { sources, ...(conversation ? { conversation } : {}) };
+  const runs = x.turns.map((t) => t.id).filter(Boolean);
+  return { sources, ...(runs.length ? { runs } : {}) };
 }
 
 // the quick wizard's questions: [key, step label, question, hint, options [value, title, detail, icon]]
@@ -864,8 +872,8 @@ function QuickWizard() {
               </li>
               {x.turns.length > 0 && (
                 <li>
-                  <Icon.history /> The AI designer reads this conversation ({x.turns.length} question
-                  {x.turns.length === 1 ? "" : "s"})
+                  <Icon.history /> The AI designer gets what ran in this conversation: its tools, commands and
+                  their outputs
                 </li>
               )}
             </ul>
