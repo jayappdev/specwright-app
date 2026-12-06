@@ -66,6 +66,8 @@ type Box struct {
 	specIndex func(ctx context.Context, q SpecQuery) (string, error)
 	// specReport: spec_report
 	specReport func(ctx context.Context, r SpecReportArgs) (string, error)
+	// catalogFn: find_tools
+	catalogFn func() []CatalogTool
 }
 
 // Config wires a Box to the app.
@@ -99,11 +101,14 @@ type Config struct {
 	// SpecReport records an Implement run's report on one task (core
 	// queue.go): what spec_report does
 	SpecReport func(ctx context.Context, r SpecReportArgs) (string, error)
+	// Catalog lists every tool an agent can call (built-in, FlowWright's
+	// own and the project's) for find_tools; nil: the built-ins only.
+	Catalog func() []CatalogTool
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, catalogFn: c.Catalog, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.
@@ -113,11 +118,17 @@ func (b *Box) SetRoot(root string) { b.mu.Lock(); b.root = root; b.mu.Unlock() }
 func (b *Box) Root() string { b.mu.Lock(); defer b.mu.Unlock(); return b.root }
 
 // Tools lists every built-in tool in a stable order.
-func Tools() []Tool { return registry }
+func Tools() []Tool { return toolList }
+
+// toolList is registry, read through a variable so that tools (find_tools)
+// can list the registry without an initialization cycle.
+var toolList []Tool
+
+func init() { toolList = registry }
 
 // Find looks a tool up by name.
 func Find(name string) (Tool, bool) {
-	for _, t := range registry {
+	for _, t := range toolList {
 		if t.Name == name {
 			return t, true
 		}

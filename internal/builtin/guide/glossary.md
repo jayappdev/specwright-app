@@ -8,6 +8,11 @@
   Filter, Aggregate, Decision, Loop, Gather, Merge, Output, Chat…).
 - **Tool**: a script, command or API call the AI and flows can run;
   project, built-in or managed.
+- **Core tools / tool index**: the AI gets a few tools with their full
+  arguments on every turn (reading, searching and editing files, running
+  commands, the guide, knowledge, connectors, ask_user); the others are
+  an index it searches with `find_tools` and runs through
+  `extension_managed`.
 - **Connector / source**: something a conversation is connected to:
   files, a database, a web page, a project tool, preferences, memory.
 - **Tool category**: Connector (fetch or post data: web, APIs,

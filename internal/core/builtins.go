@@ -47,6 +47,7 @@ func (h *Hub) newToolbox() *builtin.Box {
 		Notify:       h.desktopNotify,
 		Ask:          h.askQuestions,       // ask_user (questions.go)
 		Guides:       h.toolGuidePages,     // app_guide's page about the project's tools (appguide.go)
+		Catalog:      h.toolCatalog,        // find_tools (findtools.go)
 		Knowledge:    h.knowledgeForTools,  // search_knowledge (knowledge.go)
 		Connectors:   h.connectorsForTools, // use_connector (connectors.go)
 		UseConnector: h.UseConnector,

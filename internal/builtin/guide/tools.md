@@ -45,7 +45,8 @@ or its approval.
   `edit_file`, `move_path`, `delete_path`), run (`run_command`,
   `test_runner`), web (`fetch_webpage`, `http_request`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
-  `json_report`, `export_doc`), `notify`, `ask_user`, `app_guide`.
+  `json_report`, `export_doc`), `notify`, `ask_user`, `app_guide`,
+  `find_tools` (the index of every tool the AI can call).
 - **Managed tools**: published by an admin for everyone; read-only.
 - **Copilot CLI extensions** loaded into a project become project tools.
 
@@ -60,3 +61,153 @@ tool or shown to the AI, and is redacted from outputs.
 A tool `orders-db` (Node.js) with parameter `sql`, which runs a read-only
 query against Postgres using `PG_URL` (a secret) and prints JSON rows.
 Approve and test it, then use it in a flow step or connect it to a chat.
+
+## How the AI finds tools
+
+The AI does not get every tool's full description on every turn: that
+would cost thousands of tokens each time. FlowWright's MCP server
+(agentbridge) lists a **core set** with their arguments — `read_file`,
+`list_directory`, `file_search`, `text_search`, `edit_file`,
+`create_file`, `run_command`, `get_command_output`, `search_knowledge`,
+`app_guide`, `ask_user`, `use_connector`, `find_tools` and
+`extension_managed`. Every other tool is an **index entry**:
+
+- `find_tools` with `query` (e.g. "draw a chart") returns the matching
+  tools, a line each; with `names` (e.g. `["chart"]`) their full
+  descriptions and arguments; with no arguments, every tool.
+- `extension_managed` runs any of them by name: `{"name": "chart",
+  "arguments": {…}}`. Its description lists the project's tools by name
+  and a short description; their arguments come from `find_tools`.
+
+So the AI reads a tool's arguments once, when it needs the tool. Setting
+`CODEGEN_BRIDGE_ALL_TOOLS=1` in the environment lists every tool in full
+again, for an agent that cannot work with the index.
+
+## Built-in tool: chart
+
+Draws a chart and saves it (out/charts/…, or `path`) as SVG, which
+FlowWright shows as a picture (with Export PNG); `format` png or both
+also saves a PNG.
+
+- Types: bar, hbar (horizontal bars, for long labels), stacked_bar, line
+  (one line per series: multiline), area, stacked_area, scatter, pie,
+  donut, heatmap, kpi (a tile per label: its value, and its change against
+  a second series such as last month or the target), gauge (a half dial
+  per label), bullet (a bar per label over its bands, the second series
+  as a target mark) or sparklines (a small trend line per series, with
+  its last value and change).
+- Data: `labels` and `series` (`[{name, values}]`), or `rows` (a JSON
+  array of objects, e.g. a tool's or a query's result) with `x` (the label
+  field) and `y` (the number field or fields; empty: every number field).
+- pie and donut draw the first series, a slice per label. scatter needs
+  numbers on x (name the x field). heatmap: rows with x (the columns), y
+  (the rows) and `value`, or labels (columns) and series (rows).
+- kpi, gauge and bullet: `bands` are the thresholds between bad, so-so and
+  good (e.g. [90, 98]; `lower_is_better` turns them round), `unit` is
+  written with the values ($, %, " ms"), `min` and `max` set the scale.
+  sparklines from long rows: x (the points), y (the field naming each
+  line) and value.
+- `show_values` writes each value on its bar, point, slice or cell.
+
+Example: `{"type": "bar", "title": "Revenue by region", "rows":
+[{"region": "EU", "revenue": 120}, {"region": "US", "revenue": 180}],
+"x": "region", "y": "revenue", "unit": "$", "show_values": true}`.
+
+Example: KPI tiles, this month against last: `{"type": "kpi", "labels":
+["Uptime", "p95 ms"], "series": [{"name": "Now", "values": [99.2, 310]},
+{"name": "Last month", "values": [98.7, 350]}], "bands": [98, 99.5]}`.
+
+## Built-in tool: table
+
+Makes a formatted HTML table from `rows` (a JSON array of objects, e.g. a
+query's result) and saves it (out/tables/…, or `path`). FlowWright shows
+the page; opened in a browser, its headers sort. `format` markdown
+returns a Markdown table instead.
+
+- `columns` picks and orders them: names, or objects `{field, label,
+  format, decimals, unit, align, bands, lower_is_better, rules, total}`.
+- Formats: number, integer, percent, currency, date, datetime, bytes,
+  duration_ms, bar (a data bar), sparkline (a list of numbers drawn as a
+  small line), json, text (default: guessed).
+- `sort` by a field (`-field` or `"field desc"` for largest first);
+  `totals: true` sums the number columns, or `{"field":
+  "sum|avg|min|max|count"}`.
+- Colours: `bands` on a number column (good/so-so/bad), or `rules`
+  `[{op: > >= < <= = != contains empty, value, color: good|warn|bad|info|#hex,
+  row: true to colour the row}]`.
+
+Example: `{"rows": …, "columns": ["region", {"field": "revenue",
+"format": "currency", "bands": [1000, 5000]}, {"field": "trend",
+"format": "sparkline"}], "sort": "-revenue", "totals": true}`.
+
+## Built-in tool: json_report
+
+Turns any JSON into a report, saved as an HTML page and a Markdown file
+(out/reports/<title>-<time>.html and .md, or `path`). It returns the HTML
+page, which FlowWright shows in the app's colours (`format` markdown
+returns the Markdown; both are saved either way).
+
+- It lays the data out by its shape: records with a few fields as a table
+  (nested objects become columns like customer.name, lists of values a
+  comma list, lists of records a count that opens a small table), records
+  with many fields as one card each, plain values as a numbered list, and
+  a single object (a config, an API response) as a document: its fields,
+  then each nested object as a section and each list of records as a
+  table. An object that holds the list (`{"items": [...]}`) gives the
+  list's report; its plain fields (total, page) show as facts.
+- Nested objects become columns down to `flatten` levels (default 2:
+  customer.address.city); deeper ones show their JSON. Fields keep the
+  JSON's order; `columns` picks them ("name, customer.email as Email").
+- Values are formatted by kind (numbers with separators, dates, yes/no,
+  links, an empty value as a dash). `layout` forces table, cards or
+  document.
+
+Example: `{"json": "{{orders.buffer_output}}", "title": "Open orders",
+"columns": "id, customer.name as Customer, total"}`.
+
+## Built-in tool: dashboard
+
+Puts several results on one HTML page and saves it (out/dashboards/…, or
+`path`). `panel_1` … `panel_8` are earlier steps' outputs (e.g.
+`{{revenue_chart.buffer_output}}`): charts, formatted tables, JSON rows
+(shown as a table), Markdown or text. They are laid out in a grid
+(`columns`, default 2; `wide` lists the panels that take a whole row;
+wide tables do by themselves) under the title, an `intro` (Markdown) and
+when it was made. `titles` names the panels, separated by `|`.
+
+Example: `{"title": "Weekly sales", "panel_1": "{{chart.buffer_output}}",
+"panel_2": "{{table.buffer_output}}", "wide": [2]}`.
+
+## Built-in tool: ask_user
+
+Asks a person multiple-choice questions and waits for the answers. Each
+question has `options`, the `recommended` answer and `why`; FlowWright
+shows them in a dialog with the recommendations chosen, and the person
+changes what they want (or writes their own answer, when `allowOther`)
+and sends. The answers come back as JSON (`answers[].selected`, `other`,
+`followed_recommended`) and are recorded with the run. When nobody
+answers within `timeout_seconds` (default 600; an agent waits at most
+about 10 minutes, a flow step up to a day) the recommended answers are
+taken (`if_no_answer: recommended`) or the call fails (`fail`).
+
+Example: `{"title": "Before I refactor billing", "questions":
+[{"question": "Which module first?", "options": ["invoices",
+"payments"], "recommended": ["invoices"], "why": "fewest callers"}]}`.
+
+## Built-in tool: http_request
+
+Calls an HTTP API: any method, `headers`, a `query`, a `body` or `json`,
+through the corporate proxy. GET and HEAD run at once; other methods
+(they change things elsewhere) need a person's approval.
+
+- Authentication: `auth_secret` is the secret's NAME (e.g. JIRA_TOKEN),
+  never its value; it is only sent over https. `auth_scheme`: Bearer
+  (default), Basic (the secret is user:token), Token, or
+  `header:X-Api-Key` for an API key header.
+- `format` json returns `{status, ok, url, headers, json or body}`; raw
+  returns the body exactly (failing on an error status); text (default)
+  the status and the body as text.
+
+Example: `{"url": "https://jira.example.com/rest/api/2/search", "query":
+{"jql": "project = OPS AND status = Open"}, "auth_secret": "JIRA_TOKEN",
+"format": "json"}`.

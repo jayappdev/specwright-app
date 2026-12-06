@@ -321,9 +321,11 @@ func (b *Bridge) handleCall(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, res)
 }
 
-// appTool runs one of FlowWright's own tools (save_flow, …) called through
-// extension_managed: some agents reach FlowWright only that way. A project
-// tool of the same name wins. As when it is called as its own MCP tool, the
+// appTool runs one of FlowWright's tools (a built-in such as chart, or its
+// own: save_flow, …) called through extension_managed: agents reach the
+// tools agentbridge does not list on their own that way (CoreTools), and
+// some agents reach FlowWright only that way. A project tool of the same
+// name wins. As when it is called as its own MCP tool, the
 // tool choice of a spec step (which covers project tools) does not apply.
 func (b *Bridge) appTool(ctx context.Context, name string, args map[string]any) (RunResult, bool) {
 	name = AppToolName(name)
@@ -331,14 +333,17 @@ func (b *Bridge) appTool(ctx context.Context, name string, args map[string]any) 
 		return RunResult{}, false
 	}
 	for _, t := range b.p.Builtins() {
-		if t.Name != name || !t.App {
+		if t.Name != name {
 			continue
 		}
 		out, err := b.p.RunBuiltin(ctx, name, args)
 		if err != nil {
 			return RunResult{Error: err.Error(), Output: err.Error()}, true
 		}
-		return RunResult{OK: true, Output: forAgent(b.p.Root(), name, out, false)}, true
+		if name != "read_file" { // as handleBuiltin
+			out = forAgent(b.p.Root(), name, out, false)
+		}
+		return RunResult{OK: true, Output: out}, true
 	}
 	return RunResult{}, false
 }

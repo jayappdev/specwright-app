@@ -143,10 +143,40 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "find_tools",
+    "title": "Find tools",
+    "group": "read",
+    "description": "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not listed on their own run through extension_managed. `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_results": {
+          "description": "Matches for query, default 8, at most 25",
+          "type": "integer"
+        },
+        "names": {
+          "description": "Tools to describe in full: their description and arguments",
+          "items": {
+            "description": "tool name",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "query": {
+          "description": "What you want to do, in words, e.g. \"draw a chart\", \"call an API\", \"git history\"",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "app_guide",
     "title": "FlowWright guide",
     "group": "read",
-    "description": "The FlowWright guide and help: how this app works, with examples — flows (workflows), Chatflows, connectors and sources, tools, memory and preferences, the Start page, runs and history, the spec workflow, a glossary; the Flow step guide (every step type: when and how to use it, its settings, worked examples); and the open project's tools with their own guides. Use it whenever the person asks about FlowWright, a flow step or a project tool. `query` searches it (returns the best sections); `topic` gives a whole page; no arguments lists the pages.",
+    "description": "FlowWright's guide: how the app works (flows, Chatflows, connectors, knowledge, memory, the Start page, runs, the spec workflow, a glossary), the Flow step guide (every step type, with worked examples), the built-in tools in detail with examples, and the project's tools with their guides. Use it whenever the person asks about FlowWright, a flow step or a tool. `query` searches it (the best sections); `topic` gives a whole page; no arguments lists the pages.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1006,7 +1036,7 @@ export const BUILTINS = [
     "name": "http_request",
     "title": "HTTP request",
     "group": "web",
-    "description": "Call an HTTP API: any method, headers, a query, a body or JSON, and a secret as the authentication (auth_secret: the secret's NAME, never its value; auth_scheme Bearer (default), Basic (the secret is user:token), Token, or header:X-Api-Key). Uses the corporate proxy. GET and HEAD run at once; other methods (they change things elsewhere) need a person's approval. format \"json\" returns {status, ok, url, headers, json or body}; raw returns the body exactly (failing on an error status).",
+    "description": "Call an HTTP API: any method, headers, query, a text or JSON body, through the corporate proxy. Authenticate with a secret by its NAME (auth_secret), never its value. GET and HEAD run at once; other methods need a person's approval. format json returns {status, ok, url, headers, json or body}; raw returns the body exactly. Auth schemes and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1158,7 +1188,7 @@ export const BUILTINS = [
     "name": "chart",
     "title": "Chart",
     "group": "chart",
-    "description": "Draw a chart from data and save it (out/charts/…, or path): bar, hbar (horizontal bars, for long labels), stacked_bar, line (one line per series: multiline), area, stacked_area, scatter, pie, donut, heatmap, kpi (a tile per label: its value, and its change against a second series such as last month or the target), gauge (a half dial per label), bullet (a bar per label over its bands, the second series as a target mark) or sparklines (a small trend line per series, with its last value and change). Give labels and series ([{name, values}]), or rows (a JSON array of objects, e.g. a tool's or a query's result) with x (the label field) and y (the number field or fields; empty: every number field). pie and donut draw the first series, a slice per label. scatter needs numbers on x (name the x field). heatmap: rows with x (the columns), y (the rows) and value, or labels (columns) and series (rows). kpi, gauge and bullet: bands are the thresholds between bad, so-so and good (e.g. [90, 98]; lower_is_better turns them round), unit is written with the values ($, %, \" ms\"), min and max set the scale. sparklines from long rows: x (the points), y (the field naming each line) and value. show_values writes each value on its bar, point, slice or cell. It returns the chart as SVG, which FlowWright shows as a picture (with Export PNG); format png or both also saves a PNG.",
+    "description": "Draw a chart from data and save it as SVG (out/charts/…; format png or both also saves a PNG): bar, hbar, stacked_bar, line, area, stacked_area, scatter, pie, donut, heatmap, kpi, gauge, bullet or sparklines. Give labels and series ([{name, values}]), or rows (a JSON array of objects) with x (the label field) and y (the number field or fields). FlowWright shows the chart as a picture. What each type needs (heatmap, kpi bands, sparklines from long rows) and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1294,7 +1324,7 @@ export const BUILTINS = [
     "name": "table",
     "title": "Formatted table",
     "group": "chart",
-    "description": "Make a formatted HTML table from rows (a JSON array of objects, e.g. a query's result) and save it (out/tables/…, or path). columns picks and orders them (names, or objects {field, label, format, decimals, unit, align, bands, lower_is_better, rules, total}); formats: number, integer, percent, currency, date, datetime, bytes, duration_ms, bar (a data bar), sparkline (a list of numbers drawn as a small line), json, text (default: guessed). sort by a field (-field or \"field desc\" for largest first); totals: true sums the number columns, or {\"field\": \"sum|avg|min|max|count\"}. Colours: bands on a number column (good/so-so/bad), or rules [{op: \u003e \u003e= \u003c \u003c= = != contains empty, value, color: good|warn|bad|info|#hex, row: true to colour the row}]. It returns the page (FlowWright shows it; opened in a browser, its headers sort); format markdown returns a Markdown table instead.",
+    "description": "Make a formatted HTML table from rows (a JSON array of objects) and save it (out/tables/…): pick and order columns, format them (number, percent, currency, date, bytes, duration_ms, bar, sparkline…), sort, add totals and colour cells or rows by bands or rules. FlowWright shows the page; format markdown returns a Markdown table instead. Column options, rules and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1351,7 +1381,7 @@ export const BUILTINS = [
     "name": "json_report",
     "title": "JSON report",
     "group": "chart",
-    "description": "Turn any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports/\u003ctitle\u003e-\u003ctime\u003e.html and .md, or path). It lays the data out by its shape: records with a few fields as a table (nested objects become columns like customer.name, lists of values a comma list, lists of records a count that opens a small table), records with many fields as one card each, plain values as a numbered list, and a single object (a config, an API response) as a document: its fields, then each nested object as a section with a heading and each list of records as a table. A summary says how many records and fields; the plain fields beside the list in an object that holds it (total, page) show as facts. Nested objects become columns down to flatten levels (default 2: customer.address.city); deeper ones show their JSON. In the Markdown, each record's list of records is a small table under the main one. Fields keep the JSON's order. Values are formatted by kind (numbers with separators, dates, yes/no, links, an empty value as a dash). An object that holds the list ({\"items\": [...]}) gives the list's report. It returns the HTML page, which FlowWright shows in the app's own colours (format markdown returns the Markdown instead; both are saved either way).",
+    "description": "Turn any JSON (an array of records, plain values or a single object) into a readable report, saved as an HTML page and a Markdown file (out/reports/…). It lays the data out by its shape: a table, a card per record, a numbered list or a document with sections; nested objects become columns like customer.name. FlowWright shows the page; format markdown returns the Markdown. How each shape is laid out, and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1412,7 +1442,7 @@ export const BUILTINS = [
     "name": "dashboard",
     "title": "Dashboard",
     "group": "chart",
-    "description": "Put several results on one HTML page and save it (out/dashboards/…, or path): panel_1 … panel_8 are earlier steps' outputs (e.g. {{revenue_chart.buffer_output}}): charts, formatted tables, JSON rows (shown as a table), Markdown or text. They are laid out in a grid (columns, default 2; wide lists the panels that take a whole row; wide tables do by themselves) under the title, an intro (Markdown) and when it was made. It returns the page, which FlowWright shows.",
+    "description": "Put several results on one HTML page and save it (out/dashboards/…): panel_1 … panel_8 are earlier outputs (charts, formatted tables, JSON rows, Markdown or text), laid out in a grid under a title and an intro. FlowWright shows the page. Layout options and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1484,12 +1514,12 @@ export const BUILTINS = [
     "name": "ask_user",
     "title": "Ask the user",
     "group": "plan",
-    "description": "Ask a person multiple-choice questions and wait for their answers: give questions, each with options and the recommended answer (and why). FlowWright shows them in a dialog with the recommendations chosen; the person changes what they want (or writes their own answer, when allowOther) and sends. The answers come back as JSON (answers[].selected, other, followed_recommended) and are recorded with the run. When nobody answers within timeout_seconds the recommended answers are taken (if_no_answer: recommended) or the call fails (fail). Use it when a decision is the person's: which option, which scope, whether to go ahead.",
+    "description": "Ask a person multiple-choice questions and wait for the answers, when a decision is theirs (which option, which scope, whether to go ahead). Give each question its options and the recommended answer with why. The answers come back as JSON (answers[].selected, other, followed_recommended). What happens when nobody answers, and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "if_no_answer": {
-          "description": "When nobody answers in time: take the recommended answers (default) or fail",
+          "description": "When nobody answers: take the recommended answers (default) or fail",
           "enum": [
             "recommended",
             "fail"
@@ -1549,7 +1579,7 @@ export const BUILTINS = [
           "type": "array"
         },
         "timeout_seconds": {
-          "description": "How long to wait for an answer (default 600; an agent waits at most about 10 minutes, a flow step up to a day)",
+          "description": "How long to wait (default 600; an agent waits at most about 10 minutes)",
           "type": "integer"
         },
         "title": {

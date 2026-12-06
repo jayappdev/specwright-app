@@ -536,7 +536,7 @@ func appOwned(p string) bool {
 // ToolCommandNote tells the agent how to reach FlowWright's tools when its
 // CLI did not load the agentbridge MCP server (extension/toolcli.go).
 const ToolCommandNote = "\n\n(FlowWright's tools — save_flow, schedule_flow, run_flow, history_search, save_tool and its built-ins such as read_file or text_search — reach you in one of three ways; use the first one you have: " +
-	"1) as agentbridge-<name> (Claude Code: mcp__agentbridge__<name>), from its MCP server; " +
+	"1) as agentbridge-<name> (Claude Code: mcp__agentbridge__<name>), from its MCP server, which lists only its core tools on their own: run any other through extension_managed ({\"name\": \"<tool>\", \"arguments\": {…}}), after find_tools with names gives its arguments; " +
 	"2) as specwright_<name> and specwright_tool, from FlowWright's Copilot extension; " +
 	"3) with your shell: \"$CODEGEN_TOOL\" tool list shows them, \"$CODEGEN_TOOL\" tool <name> --schema a tool's arguments, and \"$CODEGEN_TOOL\" tool <name> '<arguments as one JSON object>' runs it (exactly that form, nothing chained to it). " +
 	"Search your tools for them if they are deferred. Never say a FlowWright tool is unavailable before trying 2 and 3.)"
