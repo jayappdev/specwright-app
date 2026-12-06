@@ -17,6 +17,7 @@ import { linkSaved, savedFiles } from "../../activity.js";
 import { useEffect, useRef } from "react";
 import { backend } from "../../backend.js";
 import { ModelPicker } from "../../ModelPicker.jsx";
+import { PermMode } from "../../components/PermMode.jsx";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { mdRender } from "../../markdown.js";
@@ -51,13 +52,14 @@ const blank = () => ({
   web: true, // the AI may fetch web pages
   allTools: false, // every approved project tool, not only the connected ones
   model: "", // "" = the app's model
+  perm: "reads", // what the AI may do without asking (components/PermMode.jsx)
 });
 const fi = () => (S.flIntro ||= blank());
 
 // a new question keeps the sources and the switches
 function reset() {
-  const { sources, prefs, memory, guide, web, allTools, model } = fi();
-  S.flIntro = { ...blank(), sources, prefs, memory, guide, web, allTools, model };
+  const { sources, prefs, memory, guide, web, allTools, model, perm } = fi();
+  S.flIntro = { ...blank(), sources, prefs, memory, guide, web, allTools, model, perm };
   update();
 }
 
@@ -81,6 +83,8 @@ async function ask(q, task = false) {
         tools: task || x.allTools || x.sources.some((s) => s.kind === "tool"),
         interactive: task,
         model: x.model,
+        permissions: x.perm, // core/approvals.go
+        web: x.web,
         memory: x.memory,
         noPreferences: !x.prefs,
         parents,
@@ -233,6 +237,13 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big }
       <div className="fi-composer-bar">
         <Sources />
         <StartModel />
+        <PermMode
+          value={fi().perm}
+          onChange={(v) => {
+            fi().perm = v;
+            update();
+          }}
+        />
         <button
           className="btn primary fi-send"
           disabled={disabled || !value.trim()}
@@ -285,6 +296,7 @@ function QuickChat({ busy }) {
                 guide: x.guide,
                 web: x.web,
                 model: x.model,
+                perm: x.perm,
                 tools: x.allTools || x.sources.some((s) => s.kind === "tool") || undefined,
                 carry: x.turns.map((t) => t.id),
                 from: "Flows › Start",

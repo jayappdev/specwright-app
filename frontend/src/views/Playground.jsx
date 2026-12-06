@@ -8,6 +8,7 @@ import { Visuals } from "../components/Visuals.jsx";
 import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 import { registerPlace } from "../navigation.js";
 import { ModelPicker } from "../ModelPicker.jsx";
+import { PermMode } from "../components/PermMode.jsx";
 import { PROMPT_STATUS_LABEL, RUN_KIND_LONG } from "../labels.js";
 import { CopyButton } from "../CopyButton.jsx";
 import { RunListBar, RunGroup, PickBox, visibleRuns, hk } from "../RunHousekeeping.jsx";
@@ -91,6 +92,7 @@ const pg = () =>
     sources: [],
     guide: true,
     web: true,
+    perm: "reads", // what the AI may do without asking (components/PermMode.jsx)
   });
 
 // Ask AI's switches in the + menu: the guide, the web, and every project
@@ -147,7 +149,7 @@ export function continueInPlayground(ids, o = {}) {
   p.prompt = "";
   if (o.sources) {
     p.sources = JSON.parse(JSON.stringify(o.sources));
-    for (const k of ["guide", "web", "tools", "model"]) if (o[k] !== undefined) p[k] = o[k];
+    for (const k of ["guide", "web", "tools", "model", "perm"]) if (o[k] !== undefined) p[k] = o[k];
   }
   p.carry = o.carry?.length ? { runs: o.carry, from: o.from || "" } : null;
   S.view = "playground";
@@ -269,6 +271,8 @@ async function run() {
       {
         tools: p.tools || added.some((x) => x.kind === "tool"),
         model: p.model.trim(),
+        permissions: p.perm || "reads", // core/approvals.go
+        web: p.web !== false,
         parents,
         interactive: p.ask !== false,
         // history shows the question itself, not the list of what was added
@@ -964,6 +968,13 @@ function AskComposer({ box, last, running, anyRunning, turns }) {
             value={p.model}
             onChange={(v) => {
               p.model = v;
+              update();
+            }}
+          />
+          <PermMode
+            value={p.perm || "reads"}
+            onChange={(v) => {
+              p.perm = v;
               update();
             }}
           />

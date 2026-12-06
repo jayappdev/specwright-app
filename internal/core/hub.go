@@ -943,6 +943,10 @@ type PromptOptions struct {
 	// NoPreferences leaves the person's preferences out (a conversation
 	// that turned them off)
 	NoPreferences bool `json:"noPreferences,omitempty"`
+	// Permissions: the conversation's permission mode (approvals.go): ask,
+	// reads (default) or all. Web: its Web access switch (nil = on).
+	Permissions string `json:"permissions,omitempty"`
+	Web         *bool  `json:"web,omitempty"`
 }
 
 // RunPrompt sends a free-form prompt to the chosen agent in the workspace
@@ -983,6 +987,7 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	h.setConvPolicy(run.Session.ID, o.Parents, o.Permissions, o.Web) // approvals.go
 	h.mu.Lock()
 	h.runs[run.Session.ID] = run
 	h.mu.Unlock()

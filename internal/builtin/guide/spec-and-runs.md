@@ -205,5 +205,25 @@ calls, tokens, cost and hours saved.
 
 ## Permissions
 When the AI wants to do something it has no standing permission for
-(edit outside the project, run a command), the app asks: allow once,
-allow for this run, or deny.
+(edit outside the project, run a command), the app asks:
+- **Allow once**.
+- **Allow in this conversation** (Ask AI, Flows › Start): not asked again
+  for that tool in any later message of the conversation, Continue in
+  Ask AI included. Elsewhere: **Allow for this run**.
+- **Always allow in this project**: any use of the tool, or only this
+  host (web), this command's start (`npm test`) or this folder. Saved in
+  `.codegen/permissions.json`; every run in the project follows it.
+  **Settings › Approvals** lists the rules and removes them.
+- **Deny**, with a note telling the AI what to do instead.
+
+**A conversation's permission mode** (the shield beside the model in Ask
+AI and on Flows › Start) decides what needs no question:
+- **Ask every time**: every tool without standing permission asks.
+- **Allow reads and web** (the default): reading files and, with **Web
+  access** on, the web need no question; changes and commands ask.
+- **Allow all in this project**: commands and changes in the project need
+  no question; changes outside it still ask.
+
+With Web access off, web tools are refused without asking. A tool's
+changed version that is not approved yet always asks (approve it on the
+Tools screen).

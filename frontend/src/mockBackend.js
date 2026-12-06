@@ -663,6 +663,29 @@ export function createMockBackend(methods) {
   const ENV = { SONAR_TOKEN: "sonar-preview-token", PGHOST: "localhost", PGUSER: "orders_ro" };
   const pendingAsks = new Map();
   const pendingPerms = new Map();
+  // approvals (core/approvals.go): the project's rules, each conversation's
+  // "allowed in this conversation" tools, which conversation a run is in,
+  // and the live prompt run's policy
+  const permRules = [];
+  const convAllowed = {};
+  const runConv = {};
+  let curPolicy = null;
+  const hostOf = (u) => {
+    try {
+      return new URL(u).hostname;
+    } catch {
+      return "";
+    }
+  };
+  const ruleAllows = (tool, target) =>
+    permRules.some(
+      (r) =>
+        r.tool === tool &&
+        (!r.match ||
+          (r.kind === "host"
+            ? hostOf(target) === r.match || hostOf(target).endsWith("." + r.match)
+            : target.startsWith(r.match))),
+    );
   const cxProject = {}; // Copilot extensions loaded into the preview project
   const infoOf0 = (s) => {
     const src = s.source || "auto",
@@ -1252,21 +1275,39 @@ export function createMockBackend(methods) {
         // a tool with no standing permission: ask, as Claude does through agentbridge
         const pid = "p" + Math.random().toString(16).slice(2, 10);
         run.pub("tool.call", "WebFetch " + arg, { tool: "WebFetch", args: { url: arg }, id });
-        const d = await new Promise((res) => {
-          pendingPerms.set(pid, res);
-          run.pub("permission.request", "Allow WebFetch? " + arg, {
+        // the conversation's mode, Web access and earlier answers, the
+        // project's rules: settled without asking (core/approvals.go)
+        const pol = curPolicy;
+        let d = null;
+        if (pol && !pol.web) d = { decision: "deny", note: "", web: true };
+        else if (pol && (pol.mode !== "ask" || convAllowed[pol.conv]?.WebFetch)) d = { decision: "auto" };
+        else if (ruleAllows("WebFetch", arg)) d = { decision: "auto" };
+        if (!d) {
+          d = await new Promise((res) => {
+            pendingPerms.set(pid, res);
+            run.pub("permission.request", "Allow WebFetch? " + arg, {
+              id: pid,
+              tool: "WebFetch",
+              input: { url: arg, prompt: "Read the install instructions" },
+              target: arg,
+              conversation: !!pol,
+              scope: { match: hostOf(arg), kind: "host", label: "only " + hostOf(arg) },
+            });
+          });
+          pendingPerms.delete(pid);
+          run.pub("permission.resolved", "WebFetch: " + d.decision, {
             id: pid,
             tool: "WebFetch",
-            input: { url: arg, prompt: "Read the install instructions" },
-            target: arg,
+            decision: d.decision,
           });
-        });
-        pendingPerms.delete(pid);
-        run.pub("permission.resolved", "WebFetch: " + d.decision, {
-          id: pid,
-          tool: "WebFetch",
-          decision: d.decision,
-        });
+          if (d.decision === "conversation" && pol) (convAllowed[pol.conv] ||= {}).WebFetch = true;
+          if (d.decision === "project" || d.decision === "project-scope")
+            permRules.push({
+              tool: "WebFetch",
+              ...(d.decision === "project-scope" ? { match: hostOf(arg), kind: "host" } : {}),
+              added: new Date().toISOString(),
+            });
+        }
         const ok = d.decision !== "deny";
         run.pub("tool.result", `WebFetch ${ok ? "ok" : "denied"} · 420ms`, {
           tool: "WebFetch",
@@ -1275,7 +1316,9 @@ export function createMockBackend(methods) {
           duration_ms: 420,
           output: ok
             ? "Install with: npm i -g example-cli"
-            : "The user denied permission to use WebFetch." + (d.note ? " They said: " + d.note : ""),
+            : d.web
+              ? "Web access is off for this conversation: WebFetch was not run."
+              : "The user denied permission to use WebFetch." + (d.note ? " They said: " + d.note : ""),
         });
         continue;
       }
@@ -5840,7 +5883,15 @@ export function createMockBackend(methods) {
         parents: o.parents || [],
       };
       const startRun0 = startRun;
-      const startRunP = (st) => startRun0({ ...st, ...meta, rawPrompt: ctxText + (st.rawPrompt || "") });
+      // the conversation this run is in: the one it continues, or its own
+      const parentConv = o.parents?.length ? runConv[o.parents[0]] || o.parents[0] : "";
+      curPolicy = { conv: parentConv, mode: o.permissions || "reads", web: o.web !== false };
+      const pol = curPolicy;
+      const startRunP = async (st) => {
+        const id = await startRun0({ ...st, ...meta, rawPrompt: ctxText + (st.rawPrompt || "") });
+        runConv[id] = pol.conv ||= id;
+        return id;
+      };
       const q = prompt.trim(),
         req = (q.match(/\nRequest: (.*)/) || [])[1] || o.ask || q,
         short = req.length > 80 ? req.slice(0, 80) + "…" : req;
@@ -9813,6 +9864,13 @@ export function createMockBackend(methods) {
           ],
         },
       ];
+    },
+    async ProjectPermissions() {
+      return permRules.map((r) => ({ ...r }));
+    },
+    async RemoveProjectPermission(tool, match) {
+      const i = permRules.findIndex((r) => r.tool === tool && (r.match || "") === (match || ""));
+      if (i >= 0) permRules.splice(i, 1);
     },
     async AnswerPermission(id, decision, note) {
       const r = pendingPerms.get(id);
