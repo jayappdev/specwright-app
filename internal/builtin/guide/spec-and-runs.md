@@ -192,7 +192,9 @@ tools. The **+** button adds the same sources as Flows › Start
 plus earlier runs; continue any earlier run; the AI asks before it edits
 files or runs commands. Under a conversation, **Automate this as a
 flow** opens the same wizard as on Start, built on what the conversation
-used and ran.
+used and ran. The model pill beside **+** picks the AI model for the
+conversation (also under Context › Model and settings); Default is the
+app's model.
 
 ## Runs, history and results
 Every run (a prompt, a flow run, a workflow step) has an id and a results

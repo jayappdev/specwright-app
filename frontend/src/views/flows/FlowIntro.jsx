@@ -16,6 +16,7 @@ import { Visuals } from "../../components/Visuals.jsx";
 import { linkSaved, savedFiles } from "../../activity.js";
 import { useEffect, useRef } from "react";
 import { backend } from "../../backend.js";
+import { ModelPicker } from "../../ModelPicker.jsx";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { mdRender } from "../../markdown.js";
@@ -49,13 +50,14 @@ const blank = () => ({
   guide: true, // the FlowWright guide (app_guide)
   web: true, // the AI may fetch web pages
   allTools: false, // every approved project tool, not only the connected ones
+  model: "", // "" = the app's model
 });
 const fi = () => (S.flIntro ||= blank());
 
 // a new question keeps the sources and the switches
 function reset() {
-  const { sources, prefs, memory, guide, web, allTools } = fi();
-  S.flIntro = { ...blank(), sources, prefs, memory, guide, web, allTools };
+  const { sources, prefs, memory, guide, web, allTools, model } = fi();
+  S.flIntro = { ...blank(), sources, prefs, memory, guide, web, allTools, model };
   update();
 }
 
@@ -75,6 +77,7 @@ async function ask(q, task = false) {
     const id = await backend.RunPrompt(q + sourcesBlock(x.sources, { guide: x.guide, web: x.web }), {
       tools: task || x.allTools || x.sources.some((s) => s.kind === "tool"),
       interactive: task,
+      model: x.model,
       memory: x.memory,
       noPreferences: !x.prefs,
       parents,
@@ -225,6 +228,7 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big }
       />
       <div className="fi-composer-bar">
         <Sources />
+        <StartModel />
         <button
           className="btn primary fi-send"
           disabled={disabled || !value.trim()}
@@ -276,6 +280,7 @@ function QuickChat({ busy }) {
                 sources: x.sources,
                 guide: x.guide,
                 web: x.web,
+                model: x.model,
                 tools: x.allTools || x.sources.some((s) => s.kind === "tool") || undefined,
                 carry: x.turns.map((t) => t.id),
                 from: "Flows › Start",
@@ -363,5 +368,19 @@ function Turn({ t, last, busy }) {
 // --- sources: what the conversation is connected to (components/Sources.jsx) ---------------------
 const uploadFiles = (files) => uploadFilesTo(fi(), files);
 const Sources = () => <SourcesMenu x={fi()} />;
+
+// StartModel: the model this conversation runs on, and the flow wizard
+// started from it ("" = the app's model)
+const StartModel = () => (
+  <ModelPicker
+    compact
+    label="Model"
+    value={fi().model}
+    onChange={(v) => {
+      fi().model = v;
+      update();
+    }}
+  />
+);
 
 // --- route 2: automate it -------------------------------------------------------------------

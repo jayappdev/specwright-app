@@ -147,7 +147,7 @@ export function continueInPlayground(ids, o = {}) {
   p.prompt = "";
   if (o.sources) {
     p.sources = JSON.parse(JSON.stringify(o.sources));
-    for (const k of ["guide", "web", "tools"]) if (o[k] !== undefined) p[k] = o[k];
+    for (const k of ["guide", "web", "tools", "model"]) if (o[k] !== undefined) p[k] = o[k];
   }
   p.carry = o.carry?.length ? { runs: o.carry, from: o.from || "" } : null;
   S.view = "playground";
@@ -958,6 +958,15 @@ function AskComposer({ box, last, running, anyRunning, turns }) {
         />
         <div className="chat-compose-row">
           <AskSources />
+          <ModelPicker
+            compact
+            label="Model"
+            value={p.model}
+            onChange={(v) => {
+              p.model = v;
+              update();
+            }}
+          />
           <ContextMeter tokens={lc.tokens} window={contextWindow(lc.model || p.model)} compact />
           <small className="chat-hint">
             <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line
@@ -1453,6 +1462,7 @@ function AskAutomate({ turns, last, busy }) {
   x.text = promptOf(turns[0]);
   x.turns = turns.map((t) => ({ q: promptOf(t), id: t.id }));
   x.sources = p.sources || [];
+  x.model = p.model || "";
   return (
     <div className="ask-automate">
       <Automate x={x} busy={busy} onOnce={(req) => reply(last.id, "Do it now, here: " + req)} />

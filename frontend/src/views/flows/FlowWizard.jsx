@@ -85,9 +85,10 @@ export async function openWizard(id = "") {
 // startWizardWith opens the wizard on a new session started with the Flow
 // designer's start page answers (FlowIntro.jsx): how often, without AI,
 // chat afterwards.
-export async function startWizardWith(request, intent) {
+// model: the model the conversation ran on ("" = the app's).
+export async function startWizardWith(request, intent, model = "") {
   await openWizard();
-  await call("start", () => backend.WizardStartWith(request, "", intent));
+  await call("start", () => backend.WizardStartWith(request, model || "", intent));
 }
 
 async function loadSession(id) {
