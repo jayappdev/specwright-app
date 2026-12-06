@@ -5844,36 +5844,66 @@ export function createMockBackend(methods) {
       const q = prompt.trim(),
         req = (q.match(/\nRequest: (.*)/) || [])[1] || o.ask || q,
         short = req.length > 80 ? req.slice(0, 80) + "…" : req;
-      if (/ask_user|ask me/i.test(q)) {
-        // the agent asks you multiple-choice questions (ask_user)
+      const vague = /IF IT IS NOT CLEAR/.test(q) && /\b(report|the numbers|summary|status)\b/i.test(asked);
+      if (/ask_user|ask me/i.test(asked) || vague) {
+        // the agent asks you multiple-choice questions (ask_user); on
+        // Flows › Start, a vague request is clarified first
         const id = "q" + Date.now();
-        const questions = [
+        const clarify = [
           {
-            id: "scope",
-            question: "What should the refactor cover?",
-            options: ["Only the billing module", "Billing and invoices", "The whole order service"],
-            recommended: ["Only the billing module"],
-            why: "Smallest change that fixes the bug; the rest can follow.",
-          },
-          {
-            id: "tests",
-            question: "Which tests should I run afterwards?",
-            options: ["Unit tests", "Integration tests", "Contract tests"],
-            multiple: true,
-            recommended: ["Unit tests", "Integration tests"],
-          },
-          {
-            id: "branch",
-            question: "Branch name?",
-            options: ["fix/billing-rounding", "refactor/billing"],
-            recommended: ["fix/billing-rounding"],
+            id: "which",
+            question: "Which report do you mean?",
+            options: ["Failed orders", "Daily sales", "Stock levels"],
+            recommended: ["Failed orders"],
+            why: "The orders knowledge base mentions failed orders most.",
             allowOther: true,
           },
+          {
+            id: "period",
+            question: "For which period?",
+            options: ["Today", "Last 7 days", "This month"],
+            recommended: ["Last 7 days"],
+            allowOther: true,
+          },
+          {
+            id: "fields",
+            question: "What should it show?",
+            options: ["Counts", "Order ids", "Reasons", "Totals"],
+            multiple: true,
+            recommended: ["Counts", "Reasons"],
+          },
         ];
+        const questions = vague
+          ? clarify
+          : [
+              {
+                id: "scope",
+                question: "What should the refactor cover?",
+                options: ["Only the billing module", "Billing and invoices", "The whole order service"],
+                recommended: ["Only the billing module"],
+                why: "Smallest change that fixes the bug; the rest can follow.",
+              },
+              {
+                id: "tests",
+                question: "Which tests should I run afterwards?",
+                options: ["Unit tests", "Integration tests", "Contract tests"],
+                multiple: true,
+                recommended: ["Unit tests", "Integration tests"],
+              },
+              {
+                id: "branch",
+                question: "Branch name?",
+                options: ["fix/billing-rounding", "refactor/billing"],
+                recommended: ["fix/billing-rounding"],
+                allowOther: true,
+              },
+            ];
         pendingQs[id] = {
           id,
-          title: "Before I refactor billing",
-          intro: "Three quick decisions; the recommendations are chosen already.",
+          title: vague ? "A few things are not clear" : "Before I refactor billing",
+          intro: vague
+            ? "“" + short + "” could mean several things; the knowledge base does not settle it."
+            : "Three quick decisions; the recommendations are chosen already.",
           questions,
           deadline: new Date(Date.now() + 900000).toISOString(),
         };

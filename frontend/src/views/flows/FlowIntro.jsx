@@ -26,7 +26,7 @@ import { Activity, AssistantMark, Choices } from "../../components/Activity.jsx"
 import { FlowWizard, wz } from "./FlowWizard.jsx";
 import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizard.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
-import { routeOf, answerOf, endOf, sourcesBlock } from "./intro.js";
+import { routeOf, answerOf, endOf, sourcesBlock, CLARIFY_RULE } from "./intro.js";
 
 const EXAMPLES = [
   "What is the difference between a flow and a Chatflow?",
@@ -74,16 +74,20 @@ async function ask(q, task = false) {
   const parents = x.turns.length ? [x.turns[x.turns.length - 1].id] : [];
   try {
     await prepareConnectors(x.sources);
-    const id = await backend.RunPrompt(q + sourcesBlock(x.sources, { guide: x.guide, web: x.web }), {
-      tools: task || x.allTools || x.sources.some((s) => s.kind === "tool"),
-      interactive: task,
-      model: x.model,
-      memory: x.memory,
-      noPreferences: !x.prefs,
-      parents,
-      ask: q,
-      title: q.split("\n")[0].slice(0, 100),
-    });
+    // what is not clear is asked as multiple-choice questions (ask_user)
+    const id = await backend.RunPrompt(
+      q + sourcesBlock(x.sources, { guide: x.guide, web: x.web }) + CLARIFY_RULE,
+      {
+        tools: task || x.allTools || x.sources.some((s) => s.kind === "tool"),
+        interactive: task,
+        model: x.model,
+        memory: x.memory,
+        noPreferences: !x.prefs,
+        parents,
+        ask: q,
+        title: q.split("\n")[0].slice(0, 100),
+      },
+    );
     S.loaded[id] = true;
     S.events[id] ||= [];
     x.turns.push({ q, id });
