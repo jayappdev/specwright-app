@@ -2792,16 +2792,12 @@ select.fl-secret-pick {
   overflow: auto;
   white-space: pre-wrap;
 }
-.fwz-list,
 .fwz-reqs {
   list-style: none;
   padding: 0;
   margin: 0;
   display: grid;
   gap: 6px;
-}
-.fwz-del {
-  margin-left: 8px;
 }
 .fwz-reqs li {
   display: flex;
@@ -7261,4 +7257,169 @@ button.ctx-chip {
 .appr-modes {
   margin: 8px 0;
   padding-left: 18px;
+}
+
+/* Flow wizard › Previous sessions (flows/WizardSessions.jsx) */
+.wzs {
+  margin-top: 22px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  /* clip, not hidden: a scroll container in the wizard's grid would be
+     squeezed to fit instead of the dialog scrolling */
+  overflow: clip;
+}
+.wzs-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 8px;
+}
+.wzs-head h4 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wzs-count {
+  min-width: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+.wzs-search {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+}
+.wzs-search svg {
+  width: 14px;
+  height: 14px;
+}
+.wzs-search input {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  padding: 6px 0;
+  width: 200px;
+  outline: none;
+}
+.wzs-search:focus-within {
+  border-color: var(--focus);
+}
+.wzs .fchips {
+  padding: 0 14px 10px;
+}
+.wzs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+.wzs-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.wzs-row:last-child {
+  border-bottom: 0;
+}
+.wzs-row:hover {
+  background: var(--bg);
+}
+.wzs-row.is-confirm {
+  background: color-mix(in srgb, var(--error) 8%, transparent);
+}
+.wzs-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wzs-title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wzs-main:hover .wzs-title {
+  color: var(--link);
+}
+.wzs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12.5px;
+}
+.wzs-steps {
+  display: inline-flex;
+  gap: 3px;
+}
+.wzs-steps i {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.wzs-steps i.on {
+  background: var(--focus);
+}
+.wzs-phase {
+  font-weight: 500;
+}
+.wzs-phase.is-done {
+  color: var(--ok);
+}
+.wzs-acts,
+.wzs-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.wzs-confirm span {
+  font-size: 12.5px;
+}
+.wzs-del {
+  color: var(--muted);
+}
+.wzs-del:hover {
+  color: var(--error);
+}
+.wzs-del svg {
+  width: 15px;
+  height: 15px;
+}
+.wzs-empty {
+  padding: 14px;
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+.wzs .pager {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
 }

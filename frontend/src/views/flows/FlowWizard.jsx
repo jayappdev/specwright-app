@@ -19,6 +19,7 @@ import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, fmtMs } from "../../store.js";
 import { Icon, Pill } from "../../ui.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
+import { WizardSessions } from "./WizardSessions.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
 import { ContentView } from "../../ContentView.jsx";
 import { toolRef } from "../../flowNames.js";
@@ -289,41 +290,15 @@ function Start() {
           Quick design, no questions
         </button>
       </div>
-      {w.list?.length > 0 && (
-        <>
-          <h4>Continue a session</h4>
-          <ul className="fwz-list">
-            {w.list.map((x) => (
-              <li key={x.id}>
-                <button className="link" onClick={() => loadSession(x.id)}>
-                  {x.title}
-                </button>{" "}
-                <span className="badge">{PHASES.find(([k]) => k === x.phase)?.[1] || x.phase}</span>
-                {x.unclear > 0 && <span className="badge badge-warn">{x.unclear} not clear</span>}
-                {x.drafts > 0 && (
-                  <span className="muted">
-                    {" "}
-                    · {x.drafts} draft{x.drafts === 1 ? "" : "s"}
-                  </span>
-                )}
-                <span className="muted"> · {new Date(x.updated).toLocaleString()}</span>
-                <button
-                  className="link danger-text fwz-del"
-                  aria-label={`Delete the session ${x.title}`}
-                  onClick={async () => {
-                    if (!confirm(`Delete the session “${x.title}”? Flows already applied stay.`)) return;
-                    await backend.WizardDelete(x.id).catch((e) => toast(errMsg(e), "error"));
-                    w.list = (await backend.WizardList().catch(() => [])) || [];
-                    update();
-                  }}
-                >
-                  Delete
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <WizardSessions
+        list={w.list}
+        onOpen={loadSession}
+        onDelete={async (id) => {
+          await backend.WizardDelete(id).catch((e) => toast(errMsg(e), "error"));
+          w.list = (await backend.WizardList().catch(() => [])) || [];
+          update();
+        }}
+      />
     </>
   );
 }
