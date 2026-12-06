@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -107,15 +108,35 @@ func reusedOrder(f *flow.Flow, reuse map[string]ReusedStep) []string {
 
 // trialOptions: the options of a run that reuses base's results, with
 // base's inputs and settings.
-func trialOptions(f *flow.Flow, base FlowRunState, reuse map[string]ReusedStep) (FlowRunOptions, error) {
-	o := FlowRunOptions{Inputs: map[string]string{}, Secrets: base.Options.Secrets, Review: "none", Model: base.Options.Model,
+//
+// Secret values are never saved: they live only while the app keeps the
+// earlier run in memory. A secret input whose value is gone is read again
+// from where the input says (the keychain, an environment variable), else
+// asked for when the trial starts, in the secret dialog (promptSecrets; a
+// value remembered for this session is used without asking).
+func (h *Hub) trialOptions(f *flow.Flow, base FlowRunState, reuse map[string]ReusedStep) (FlowRunOptions, error) {
+	o := FlowRunOptions{Inputs: map[string]string{}, Secrets: map[string]string{}, Review: "none", Model: base.Options.Model,
 		TimeoutMinutes: base.Options.TimeoutMinutes, StepTimeoutSeconds: base.Options.StepTimeoutSeconds, Files: base.Options.Files, Reuse: reuse}
 	for k, v := range base.Options.Inputs {
 		o.Inputs[k] = v
 	}
-	for _, in := range f.Inputs { // secret values live only as long as the app keeps the run in memory
-		if in.Type == "secret" && o.Inputs[in.Name] == flow.SecretMask && o.Secrets[in.Name] == "" {
-			return o, fmt.Errorf("the run's secret input %s is no longer available (secrets are not saved): run the flow again, then try this", firstNonEmpty(in.Label, in.Name))
+	for k, v := range base.Options.Secrets {
+		o.Secrets[k] = v
+	}
+	for _, in := range f.Inputs {
+		if in.Type != "secret" || o.Inputs[in.Name] != flow.SecretMask || o.Secrets[in.Name] != "" {
+			continue
+		}
+		if v := h.runSecret(runRoot(base), in.Name); v != "" { // given earlier in this app session
+			o.Secrets[in.Name] = v
+			continue
+		}
+		if v, err := h.secretInput(in, "", &o); err == nil && v != "" {
+			o.Secrets[in.Name] = v
+			continue
+		}
+		if !slices.ContainsFunc(o.AskSecrets, func(x flow.Input) bool { return x.Name == in.Name }) {
+			o.AskSecrets = append(o.AskSecrets, in)
 		}
 	}
 	return o, nil
@@ -182,7 +203,7 @@ func (h *Hub) RerunFromStep(r RerunRequest) (FlowRunState, error) {
 	sort.Strings(edited)
 	trial.Edited = edited
 	trial.Reused = reusedOrder(f, reuse)
-	o, err := trialOptions(f, base, reuse)
+	o, err := h.trialOptions(f, base, reuse)
 	if err != nil {
 		return FlowRunState{}, err
 	}
@@ -321,7 +342,7 @@ func (h *Hub) TryVersionOnRun(flowID, runID string) (FlowRunState, error) {
 		changed[id] = true
 	}
 	reuse := h.trialReuse(root, f, base, changed)
-	o, err := trialOptions(f, base, reuse)
+	o, err := h.trialOptions(f, base, reuse)
 	if err != nil {
 		return FlowRunState{}, err
 	}

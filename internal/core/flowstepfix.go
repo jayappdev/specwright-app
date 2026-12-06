@@ -440,7 +440,7 @@ func (h *Hub) TryStepFix(fix StepFix) (FlowRunState, error) {
 	}
 	reuse := h.trialReuse(root, f, base, changed)
 	trial.Reused = reusedOrder(f, reuse)
-	o, err := trialOptions(f, base, reuse)
+	o, err := h.trialOptions(f, base, reuse)
 	if err != nil {
 		return FlowRunState{}, err
 	}

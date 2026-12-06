@@ -159,6 +159,7 @@ func (h *Hub) startFlow(root string, f *flow.Flow, o FlowRunOptions, trial *Flow
 	fr.St = FlowRunState{ID: runID, FlowID: f.ID, FlowName: f.Name, Status: "running", Started: time.Now(), Options: o, Agent: agentName, Model: model,
 		Outputs: []FlowOutputState{}, MinutesSaved: f.EstimatedMinutes(), Trial: trial}
 	fr.St.Steps = stepStates(f)
+	h.keepRunSecrets(runRoot(fr.St), o.Secrets) // for trials on this run, this app session (flowrun_secrets.go)
 	ctx, cancel := context.WithCancel(h.ctx)
 	if o.TimeoutMinutes > 0 {
 		ctx, cancel = context.WithTimeout(h.ctx, time.Duration(o.TimeoutMinutes)*time.Minute)
