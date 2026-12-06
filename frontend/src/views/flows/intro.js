@@ -36,10 +36,33 @@ export const endOf = (evs = []) => [...evs].reverse().find((e) => e.type === "ru
 // DATA_FILES: what query_data reads (a database, or data files)
 export const DATA_FILES = /\.(db|sqlite|sqlite3|db3|csv|tsv|json|jsonl)$/i;
 
+// skillFilesNote: where a skill folder is and what else it holds, its
+// scripts apart, so the AI reads the docs SKILL.md links to and runs the
+// scripts it says to (with the shell tool, which the person approves).
+// Keep in step with skillFilesNote in internal/core/skillfiles.go.
+const SCRIPT_EXT = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1|bat|cmd)$/i;
+export const isSkillScript = (f) => f.startsWith("scripts/") || SCRIPT_EXT.test(f);
+export function skillFilesNote(dir, files) {
+  if (!dir || !files?.length) return "";
+  const scripts = files.filter(isSkillScript),
+    docs = files.filter((f) => !isSkillScript(f));
+  const list = (l) =>
+    l.length > 40 ? l.slice(0, 40).join(", ") + ` and ${l.length - 40} more` : l.join(", ");
+  let note = ` Its folder is ${dir}/ (paths in SKILL.md are relative to it).`;
+  if (docs.length) note += ` Other files: ${list(docs)} (read the ones SKILL.md points to).`;
+  if (scripts.length)
+    note +=
+      ` Scripts: ${list(scripts)}. When the skill says to run one, read it first, then run it with run_command` +
+      ` (or your shell tool) from the workspace root, e.g. ${dir}/${scripts[0]}` +
+      " or through its interpreter (python3, node, bash); the person approves each command.";
+  return note;
+}
+
 // sourcesBlock: the sources connected to a conversation, for the AI; sent
 // with every turn so they stay in context for the whole conversation.
 // sources: [{kind: file|folder|url|data|tool|kb|connector|skill, value}]
 //   connector: value is its id, label its name, dynamic what the AI decides
+//   skill: value is its SKILL.md, dir and files its folder and other files
 // guide: the FlowWright guide is connected (questions about the app)
 // web false: no web pages but the connected ones
 export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
@@ -71,7 +94,9 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
         (x.notReady
           ? ` — NOT READY NOW (${x.notReady}): do not run it; tell the person what is missing`
           : ""),
-      skill: `- Skill: ${x.value} (read it with read_file before you answer, and follow it)`,
+      skill:
+        `- Skill: ${x.value} (read it with read_file before you answer, and follow it).` +
+        skillFilesNote(x.dir, x.files),
       guide:
         "- FlowWright guide: this app's own documentation (app_guide); use it for any question about FlowWright, its concepts and screens",
     })[x.kind] || `- ${x.value}`;

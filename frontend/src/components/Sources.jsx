@@ -335,7 +335,16 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
                     role="menuitemcheckbox"
                     aria-checked={x.sources.some((s) => s.kind === "skill" && s.value === sk.path)}
                     title={sk.note || sk.path}
-                    onClick={act(() => addSource(x, "skill", sk.path, sk.name))}
+                    onClick={act(() =>
+                      addSource(
+                        x,
+                        "skill",
+                        sk.path,
+                        sk.name,
+                        null,
+                        sk.dir ? { dir: sk.dir, files: sk.files } : {},
+                      ),
+                    )}
                   >
                     {sk.name}
                   </button>

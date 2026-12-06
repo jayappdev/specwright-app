@@ -86,6 +86,15 @@ development wizard's libraries); flows use them under Context and
 skills. On Flows › Start, **+** › **Skills** connects one to a
 conversation: the AI reads it before answering and follows it.
 
+A skill kept in a folder can hold more than `SKILL.md`: docs it links to
+and scripts (in `scripts/`, or files such as `.py`, `.sh`, `.js`). The AI
+is told the folder, its other files and its scripts, so it reads the docs
+the skill points to and runs a script when the skill says to, with
+`run_command` (or its own shell tool). Each run is a shell command, so
+your approval settings apply: by default you are asked first. Nothing is
+installed for a script (Python packages, Node): the project needs what it
+uses.
+
 **Import from GitHub…** (on the Skills section, the wizard's project
 skills and **+** › **Skills**) copies skills from a repository or a
 folder in it: each folder with a `SKILL.md` is one skill, named after the

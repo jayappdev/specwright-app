@@ -47,6 +47,25 @@ describe("sourcesBlock", async () => {
     );
     expect(sourcesBlock([])).toBe("");
   });
+  it("tells the AI a skill's folder, its other files and how to run its scripts", () => {
+    const dir = ".codegen/skills/project/pdf-tools";
+    const b = sourcesBlock([
+      {
+        kind: "skill",
+        value: dir + "/SKILL.md",
+        dir,
+        files: ["reference.md", "scripts/extract.py", "tools/fill.sh"],
+      },
+    ]);
+    expect(b).toContain(`Its folder is ${dir}/`);
+    expect(b).toContain("Other files: reference.md (");
+    expect(b).toContain("Scripts: scripts/extract.py, tools/fill.sh.");
+    expect(b).toContain(
+      `run_command (or your shell tool) from the workspace root, e.g. ${dir}/scripts/extract.py`,
+    );
+    // a skill that is only SKILL.md, or one connected before folders were known
+    expect(sourcesBlock([{ kind: "skill", value: "a/SKILL.md" }])).toMatch(/and follow it\)\.$/);
+  });
   it("names the FlowWright guide when it is on", () => {
     expect(sourcesBlock([], { guide: true })).toContain(
       "FlowWright guide: this app's own documentation (app_guide)",

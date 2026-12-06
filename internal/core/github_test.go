@@ -1,6 +1,7 @@
 package core
 
 import (
+	"codegen/internal/flow"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -118,6 +119,19 @@ func TestGitHubKnowledgeAndSkills(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "release-notes", "templates", "notes.md")); err != nil {
 		t.Fatal(err)
+	}
+	// a flow's AI step that follows it is told its folder, docs and scripts
+	skill := h.projectSkillsDir() + "/pdf-tools/SKILL.md"
+	suffix := h.aiSuffix(&flow.Flow{Skills: []flow.Skill{{Path: skill}}}, nil, flow.Data{})
+	for _, want := range []string{
+		"- " + skill + " Its folder is " + h.projectSkillsDir() + "/pdf-tools/",
+		"Other files: docs/forms.md (",
+		"Scripts: scripts/merge.sh. When the skill says to run one",
+		"e.g. " + h.projectSkillsDir() + "/pdf-tools/scripts/merge.sh",
+	} {
+		if !strings.Contains(suffix, want) {
+			t.Fatalf("missing %q in\n%s", want, suffix)
+		}
 	}
 	// again: it exists now, replaced only when asked
 	list, _ = h.GitHubSkills("acme/kit")

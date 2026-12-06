@@ -19,6 +19,7 @@ import (
 
 	"codegen/internal/flow"
 	"codegen/internal/store"
+	"codegen/internal/workflow"
 )
 
 func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, item string) (string, store.Usage, error) {
@@ -351,8 +352,19 @@ func (h *Hub) aiSuffix(f *flow.Flow, n *flow.Node, d flow.Data) string {
 	}
 	if len(skills) > 0 {
 		b.WriteString("\n\n## Skills (read these files and follow them)\n")
+		// a skill kept in a folder: its docs and scripts too
+		folders := map[string]workflow.Library{}
+		h.mu.RLock()
+		root, p := h.root, h.profile
+		h.mu.RUnlock()
+		if root != "" && p != nil {
+			for _, l := range workflow.Libraries(root, p) {
+				folders[l.Path] = l
+			}
+		}
 		for _, s := range skills {
-			fmt.Fprintf(&b, "- %s\n", s.Path)
+			l := folders[strings.TrimSpace(s.Path)]
+			fmt.Fprintf(&b, "- %s%s\n", s.Path, skillFilesNote(l.Dir, l.Files))
 		}
 	}
 	b.WriteString(h.preferencesBlock(h.Root(), f, true)) // preferences.go: before the step's own instructions, which win
