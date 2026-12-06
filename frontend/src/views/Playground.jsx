@@ -41,7 +41,11 @@ import { ResultsLink } from "../RunResults.jsx";
 import { AiProgress } from "../AiProgress.jsx";
 import { applyToolRevision, reloadTool } from "./tools/model.jsx";
 import { proposedTool } from "./tools/toolHistory.js";
-import { conversations, contextWindow, contextBlock, savedVersionOf } from "./askai.js";
+import { conversations, contextWindow, savedVersionOf } from "./askai.js";
+import { Sources, SWITCHES, SRC_ICON, srcLabel, prepareConnectors } from "../components/Sources.jsx";
+import { sourcesBlock } from "./flows/intro.js";
+import { Automate } from "../components/AutomateWizard.jsx";
+import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
 import { stepOf, linkSaved, savedFiles } from "../activity.js";
@@ -63,7 +67,6 @@ const itemState = (x) =>
       ? stateOf(S.events[x.last.id])
       : x.last.state || "done"; // not loaded yet: as the list says
 import { ContextPanel, ContextMeter, Rule, PanelToggle, panelOpen } from "../components/ContextPanel.jsx";
-import { askText } from "../Dialog.jsx";
 import { openTryVersion } from "./flowrun/Rerun.jsx";
 
 const EXAMPLES = [
@@ -74,7 +77,28 @@ const EXAMPLES = [
 ];
 
 const pg = () =>
-  (S.pg ||= { prompt: "", tools: true, ask: true, model: "", runs: [], sel: "", loaded: false, parents: [] });
+  (S.pg ||= {
+    prompt: "",
+    tools: true,
+    ask: true,
+    model: "",
+    runs: [],
+    sel: "",
+    loaded: false,
+    parents: [],
+    // what the conversation is connected to (components/Sources.jsx), as on
+    // Flows › Start, and its switches
+    sources: [],
+    guide: true,
+    web: true,
+  });
+
+// Ask AI's switches in the + menu: the guide, the web, and every project
+// tool ("tools", on by default here)
+const ASK_SWITCHES = [
+  ...SWITCHES.filter(([k]) => k === "guide" || k === "web"),
+  ["tools", Icon.pkg, "All project tools", "Let the AI pick any approved tool (and the admin's)", true],
+];
 
 // Which tool each conversation is about (run id → tool name), kept in this
 // browser so Apply works after a reload.
@@ -113,11 +137,19 @@ export function openToolChat(prompt, name) {
 }
 
 // Start a new prompt in the playground that continues from earlier runs.
-export function continueInPlayground(ids) {
+// o (from Flows › Start): its sources and switches, and carry: the runs
+// whose tools and commands (their inputs and outputs) the first question
+// is given (core ExecutedIn)
+export function continueInPlayground(ids, o = {}) {
   const p = pg();
   p.parents = [...new Set([...(p.parents || []), ...ids])];
   p.sel = "";
   p.prompt = "";
+  if (o.sources) {
+    p.sources = JSON.parse(JSON.stringify(o.sources));
+    for (const k of ["guide", "web", "tools"]) if (o[k] !== undefined) p[k] = o[k];
+  }
+  p.carry = o.carry?.length ? { runs: o.carry, from: o.from || "" } : null;
   S.view = "playground";
   update();
   setTimeout(() => document.querySelector(".pg-composer textarea")?.focus(), 50);
@@ -218,15 +250,31 @@ async function run() {
   if (!prompt) return toast("Type a prompt first.");
   try {
     const parents = [...(p.parents || [])];
-    const added = [...(p.ctx || [])];
-    const id = await backend.RunPrompt(prompt + contextBlock(added), {
-      tools: p.tools,
-      model: p.model.trim(),
-      parents,
-      interactive: p.ask !== false,
-      // history shows the question itself, not the list of what was added
-      ...(added.length ? { ask: prompt, title: prompt.split("\n")[0].slice(0, 100) } : {}),
-    });
+    const added = [...(p.sources || [])];
+    await prepareConnectors(added);
+    // what ran in the conversation it came from (Flows › Start): the tools
+    // and commands, their inputs and outputs, given with the first question
+    let carried = "";
+    if (p.carry?.runs?.length) {
+      const ran = ((await backend.ExecutedIn?.(p.carry.runs).catch(() => "")) || "").trim();
+      if (ran)
+        carried =
+          "\n\n---\nWHAT RAN EARLIER IN THIS CONVERSATION (" +
+          (p.carry.from || "before it moved here") +
+          "): the tools and commands, their inputs, whether each worked and what it gave. Build on these results; run a tool again only when the question needs fresher or other data:\n" +
+          ran;
+    }
+    const id = await backend.RunPrompt(
+      prompt + sourcesBlock(added, { guide: p.guide !== false, web: p.web !== false }) + carried,
+      {
+        tools: p.tools || added.some((x) => x.kind === "tool"),
+        model: p.model.trim(),
+        parents,
+        interactive: p.ask !== false,
+        // history shows the question itself, not the list of what was added
+        ...(added.length || carried ? { ask: prompt, title: prompt.split("\n")[0].slice(0, 100) } : {}),
+      },
+    );
     S.loaded[id] = true;
     S.events[id] ||= [];
     p.runs.unshift({
@@ -240,6 +288,7 @@ async function run() {
     });
     p.sel = id;
     p.parents = [];
+    p.carry = null;
     p.prompt = "";
     if (p.toolNext) setToolFor(id, p.toolNext);
     p.toolNext = "";
@@ -735,81 +784,37 @@ function Turn({ t, last, anyRunning }) {
 // the AI (contextBlock), which reads or fetches it.
 function addCtx(kind, value) {
   const p = pg();
-  p.ctx ||= [];
-  if (!p.ctx.some((x) => x.kind === kind && x.value === value)) p.ctx.push({ kind, value });
+  p.sources ||= [];
+  if (!p.sources.some((x) => x.kind === kind && x.value === value)) p.sources.push({ kind, value });
   update();
 }
 function removeCtx(i) {
   const p = pg();
-  p.ctx = (p.ctx || []).filter((_, j) => j !== i);
+  p.sources = (p.sources || []).filter((_, j) => j !== i);
   update();
 }
-async function addWebPage() {
-  const u = await askText("Add a web page", {
-    message:
-      "The AI fetches it with fetch_webpage before answering. Pages on this computer or an intranet ask you first.",
-    placeholder: "https://…",
-    ok: "Add",
-  });
-  if (u == null) return;
-  const v = u.trim();
-  if (!/^https?:\/\/\S+$/i.test(v)) return toast("That is not a web address (http:// or https://).", "error");
-  addCtx("url", v);
-}
-// openFilePicker: the project's files and folders to pick from; by default
-// a pick is added to the Ask AI question (o.onPick, o.only, o.title and
-// o.message change that: the Flows start page adds sources with it)
-export async function openFilePicker(o = {}) {
-  S.pgFiles = { q: "", files: null, ...o };
-  update();
-  const files = (await backend.ListFiles().catch(() => [])) || [];
-  if (S.pgFiles) {
-    S.pgFiles.files = files;
-    update();
-  }
-}
+import { openFilePicker } from "../components/filePick.js";
+export { openFilePicker }; // the Flows start page and Knowledge still import it from here
 
-const ctxIcon = (k) => (k === "url" ? <Icon.link /> : k === "folder" ? <Icon.folder /> : <Icon.file />);
-const ctxLabel = (x) =>
-  x.kind === "url"
-    ? x.value.replace(/^https?:\/\//, "").slice(0, 48)
-    : x.value.split("/").slice(-2).join("/");
+const ctxIcon = (k) => {
+  const I = SRC_ICON[k] || Icon.file;
+  return <I />;
+};
+const ctxLabel = srcLabel;
 
-// AddMenu: "+ Add" with its three kinds of context
-function AddMenu() {
+// AskSources: the + menu (components/Sources.jsx, as on Flows › Start) with
+// earlier runs too, and chips for what is connected
+function AskSources() {
   return (
-    <details className="pg-add">
-      <summary className="btn secondary pg-add-btn" title="Add files, folders, web pages or earlier runs">
-        <Icon.plus /> Add
-      </summary>
-      <div className="pg-add-menu" role="menu">
-        {[
-          [<Icon.file key="f" />, "File or folder from the project…", () => openFilePicker()],
-          [<Icon.link key="l" />, "Web page…", addWebPage],
-          [<Icon.history key="h" />, "Earlier runs…", () => openPicker()],
-        ].map(([ic, text, fn]) => (
-          <button
-            key={text}
-            role="menuitem"
-            onClick={(e) => {
-              e.currentTarget.closest("details").open = false;
-              fn();
-            }}
-          >
-            {ic} {text}
-          </button>
-        ))}
-      </div>
-    </details>
+    <Sources x={pg()} switches={ASK_SWITCHES} extra={[[Icon.history, "Earlier runs…", () => openPicker()]]} />
   );
 }
 
 // ContextChips: what goes with the next question, above the message box
 function ContextChips() {
   const p = pg();
-  const ctx = p.ctx || [],
-    parents = p.parents || [];
-  if (!ctx.length && !parents.length) return null;
+  const parents = p.parents || [];
+  if (!parents.length && !p.carry) return null;
   return (
     <div className="ctx-chips" aria-label="Added to the conversation">
       {parents.map((id) => (
@@ -826,14 +831,17 @@ function ContextChips() {
           </button>
         </span>
       ))}
-      {ctx.map((x, i) => (
-        <span key={x.kind + x.value} className="ctx-chip" title={x.value}>
-          {ctxIcon(x.kind)} <span>{ctxLabel(x)}</span>
-          <button aria-label={"Remove " + x.value} onClick={() => removeCtx(i)}>
+      {p.carry && (
+        <span
+          className="ctx-chip"
+          title="The tools and commands that ran there, with their inputs and outputs, go with your first question"
+        >
+          <Icon.tool /> <span>What ran {p.carry.from ? "on " + p.carry.from : "before"}</span>
+          <button aria-label="Leave out what ran before" onClick={() => ((p.carry = null), update())}>
             <Icon.x />
           </button>
         </span>
-      ))}
+      )}
     </div>
   );
 }
@@ -949,7 +957,7 @@ function AskComposer({ box, last, running, anyRunning, turns }) {
           }}
         />
         <div className="chat-compose-row">
-          <AddMenu />
+          <AskSources />
           <ContextMeter tokens={lc.tokens} window={contextWindow(lc.model || p.model)} compact />
           <small className="chat-hint">
             <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line
@@ -1008,8 +1016,7 @@ function AskContext({ turns, total }) {
         {
           id: "sources",
           title: "Sources",
-          count: 1 + earlier.length + (p.ctx || []).length + files.length,
-          action: <AddMenu />,
+          count: 1 + earlier.length + (p.sources || []).length + files.length,
           children: (
             <>
               <div className="ctx-item" title={S.ws.root}>
@@ -1020,7 +1027,7 @@ function AskContext({ turns, total }) {
                   <Icon.history /> <span>{runTitle(id)}</span>
                 </div>
               ))}
-              {(p.ctx || []).map((x, i) => (
+              {(p.sources || []).map((x, i) => (
                 <div key={x.kind + x.value} className="ctx-item" title={x.value}>
                   {ctxIcon(x.kind)} <span>{ctxLabel(x)}</span>
                   <button
@@ -1183,7 +1190,8 @@ export function Playground() {
     p.sel = "";
     p.prompt = "";
     p.parents = [];
-    p.ctx = [];
+    p.sources = [];
+    p.carry = null;
     update();
     setTimeout(() => box.current?.focus(), 0);
   };
@@ -1421,12 +1429,33 @@ export function Playground() {
             {turns.map((t) => (
               <Turn key={t.id} t={t} last={t === last} anyRunning={anyRunning} />
             ))}
+            {turns.length > 0 && <AskAutomate turns={turns} last={last} busy={anyRunning} />}
             <div ref={end} />
           </div>
           <AskComposer box={box} last={last} running={running} anyRunning={anyRunning} turns={turns} />
         </section>
       )}
       {r?.kind !== "flow" && panelOpen() && <AskContext turns={turns} total={total} />}
+      {wz().open && <FlowWizard />}
+    </div>
+  );
+}
+
+// AskAutomate: "Automate this as a flow" under a conversation, as on Flows ›
+// Start: the quick wizard, then the flow wizard, given this conversation's
+// sources and what ran in it (its tools and commands, their inputs and
+// outputs). Its answers are kept per conversation.
+function AskAutomate({ turns, last, busy }) {
+  const p = pg();
+  const key = turns[0].id;
+  p.autos ||= {};
+  const x = (p.autos[key] ||= { auto: { open: false, step: 0, req: "" }, ans: {} });
+  x.text = promptOf(turns[0]);
+  x.turns = turns.map((t) => ({ q: promptOf(t), id: t.id }));
+  x.sources = p.sources || [];
+  return (
+    <div className="ask-automate">
+      <Automate x={x} busy={busy} onOnce={(req) => reply(last.id, "Do it now, here: " + req)} />
     </div>
   );
 }

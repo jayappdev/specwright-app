@@ -37,22 +37,6 @@ export function contextWindow(model = "") {
   return 200_000;
 }
 
-// contextBlock: what the person added to a question, as text for the AI;
-// "" when nothing was added. items: [{kind: file|folder|url, value}]
-export function contextBlock(items = []) {
-  if (!items.length) return "";
-  const line = (x) =>
-    x.kind === "url"
-      ? `- Web page: ${x.value} (fetch it with fetch_webpage)`
-      : x.kind === "folder"
-        ? `- Folder: ${x.value}/ (look through what is in it)`
-        : `- File: ${x.value}`;
-  return (
-    "\n\n---\nThe person added these to the conversation; read or fetch them before you answer:\n" +
-    items.map(line).join("\n")
-  );
-}
-
 // savedVersionOf: the flow version a save_flow result reports (core:
 // flowsave_agent.go), or null for a new flow or an update.
 export function savedVersionOf(text = "") {

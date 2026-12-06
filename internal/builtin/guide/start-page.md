@@ -6,7 +6,10 @@ The quickest way in: type what you want.
   a small chat on the page, with your preferences, memory, the
   FlowWright guide and whatever you added with the **+** button (files,
   web pages, folders, databases, tools; see Connectors and sources). Ask follow-ups;
-  **Continue in Ask AI** moves the conversation there.
+  **Continue in Ask AI** moves the conversation there, with everything
+  it used: the sources (connectors, knowledge bases, files, tools), the
+  switches, and what ran (each tool call's arguments and output), so
+  Ask AI and its **Automate this as a flow** keep building on them.
 - **Work that repeats** ("Every Monday…", "Notify me when…") opens
   **Automate this as a flow**, a quick wizard:
   1. How often will this run? **Once, now** (the AI does it in this
@@ -24,9 +27,12 @@ when you want to chat afterwards.
 
 **It is built on what the conversation used.** The flow wizard's AI is
 given the conversation's sources, and the conversation itself, shortened:
-- **A connector:** a tool step with its fixed configuration, and the
-  values it decides per run (the SQL, the link) taken from the
-  conversation or made inputs.
+- **A connector:** a tool step that names the connector
+  (`"connector": "<id>"`), so it runs with the connector's fixed
+  configuration and its own credentials; the values it decides per run
+  (the SQL, the link) are taken from the conversation or made inputs.
+  Several connectors of one tool (two Postgres databases) each get their
+  own step, never merged.
 - **A project tool:** a tool step with the arguments the conversation
   used. What changes between runs becomes an input.
 - **Credentials:** each one is checked:

@@ -6314,6 +6314,36 @@ export function createMockBackend(methods) {
       db.connectors = (db.connectors || []).filter((x) => x.id !== id);
       persist();
     },
+    // a connector's own credentials, <NAME>.<id> (core connector_creds.go)
+    async ConnectorCredentials(id, tool) {
+      const c = id ? (db.connectors || []).find((x) => x.id === id) : null;
+      if (id && !c) throw new Error(`no connector "${id}"`);
+      const e = extensions().find((x) => x.name === (c ? c.tool : tool));
+      if (!e) throw new Error(`no tool "${c ? c.tool : tool}"`);
+      return (e.secrets || []).map((x) => {
+        const st = infoOf(x);
+        const own = c && (db.connSecrets || {})[x.name + "." + c.id];
+        return own ? { ...st, via: own, own: true } : st;
+      });
+    },
+    async SetConnectorSecret(id, name, value, scope) {
+      const c = (db.connectors || []).find((x) => x.id === id);
+      if (!c) throw new Error(`no connector "${id}"`);
+      if (!String(value).trim()) return;
+      (db.connSecrets ||= {})[name + "." + id] = scope === "project" ? "project" : "session";
+      persist();
+    },
+    // what ran in these runs, for an AI that continues from them (core executedIn)
+    async ExecutedIn(runs) {
+      const lines = [];
+      for (const id of runs || [])
+        for (const e of db.events[id] || [])
+          if (e.type === "tool.call")
+            lines.push(
+              `- ${e.tool || e.data?.tool || "tool"} ${JSON.stringify(e.args || e.data?.args || {})} → worked`,
+            );
+      return lines.join("\n");
+    },
     async PrepareConnectors(ids) {
       return (ids || []).map((id) => {
         const c = (db.connectors || []).find((x) => x.id === id);

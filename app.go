@@ -685,6 +685,23 @@ func (a *App) PrepareConnectors(ids []string) ([]core.ConnectorCheck, error) {
 	return a.hub.PrepareConnectors(a.ctx, ids)
 }
 
+// ConnectorCredentials says where each credential of a connector comes
+// from (its own, or its tool's); with no id, those of tool.
+func (a *App) ConnectorCredentials(id, tool string) ([]core.ConnectorCredential, error) {
+	return a.hub.ConnectorCredentials(id, tool)
+}
+
+// SetConnectorSecret keeps a connector's own credential, for the session
+// or saved for the project.
+func (a *App) SetConnectorSecret(id, name, value, scope string) error {
+	return a.hub.SetConnectorSecret(id, name, value, scope)
+}
+
+// ExecutedIn: what ran in these runs (each tool and command, its
+// arguments, whether it worked, the start of what it gave), as text for an
+// AI that continues from them.
+func (a *App) ExecutedIn(runs []string) string { return a.hub.ExecutedIn(runs) }
+
 // SetChatConnectors sets the connectors a chat session can use.
 func (a *App) SetChatConnectors(flowID, id string, ids []string) (chat.Session, error) {
 	return ok(a.hub.SetChatConnectors(flowID, id, ids))

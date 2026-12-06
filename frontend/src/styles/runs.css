@@ -7177,3 +7177,23 @@ button.ctx-chip {
   padding-left: 18px;
   color: var(--muted);
 }
+
+/* Ask AI › "Automate this as a flow" under a conversation (components/AutomateWizard.jsx) */
+.ask-automate {
+  width: 100%;
+  max-width: 860px;
+  margin: 14px auto 6px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+/* Flow designer › a tool step that runs a connector */
+.fl-conn-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.fl-conn-note svg {
+  width: 14px;
+  height: 14px;
+}

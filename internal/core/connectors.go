@@ -200,7 +200,7 @@ func (h *Hub) UseConnector(ctx context.Context, id string, values map[string]str
 			args[k] = v
 		}
 	}
-	r, err := h.RunToolWith(e, args, nil, nil)
+	r, err := h.RunToolWith(e, args, h.connectorSecrets(c.ID, e), nil) // its own credentials first
 	if err != nil {
 		return "", err
 	}
@@ -325,14 +325,15 @@ func (h *Hub) PrepareConnectors(ctx context.Context, ids []string) ([]ConnectorC
 		case !e.Approved && e.Managed == nil:
 			ck.Note = "its tool " + c.Tool + " is not approved"
 		default:
-			if _, err := h.ResolveSecrets(ctx, *e); err != nil {
+			if _, err := h.resolveConnectorSecrets(ctx, c.ID, *e); err != nil {
 				ck.Note = "its credentials could not be got: " + err.Error()
 			} else {
 				ck.Ready = true
 				var via []string
-				for _, st := range h.SecretInfo(e.Secrets) {
+				creds, _ := h.ConnectorCredentials(c.ID, "")
+				for _, st := range creds {
 					if !st.Optional {
-						via = append(via, st.Name+" ("+st.Via+")")
+						via = append(via, st.Name+" ("+st.Via+map[bool]string{true: ", its own", false: ""}[st.Own]+")")
 					}
 				}
 				if len(via) > 0 {

@@ -167,8 +167,9 @@ func TestWizardKnowsTheConversationsSources(t *testing.T) {
 	b := in.brief()
 	for _, want := range []string{
 		"WHAT THE CONVERSATION USED",
-		`Connector Sales DB (sales-db): a tool step running the project tool "pg-query" with its fixed configuration {"host":"db.local"}, and sql set per run`,
-		"PG_PASSWORD is saved (project), so the flow finds it",
+		`Connector Sales DB (sales-db): the connector "Sales DB" (id "sales-db") of the project tool "pg-query". In a flow it is a tool step {"args":{"host":"db.local","sql":"<sql for this run>"},"connector":"sales-db","tool":"pg-query","type":"tool"}`,
+		`Configuration (fixed, the same every run): host="db.local". Set per run: sql`,
+		"PG_PASSWORD is the tool's, saved (project), shared with its other connectors",
 		`Project tool jira-search: a tool step running it with the arguments the conversation used {"jql":"project = SHOP"}`,
 		"JIRA_TOKEN was set only for that session: the flow asks for it when it runs, unless it is saved for the project",
 		"Never put a credential's value in the flow",

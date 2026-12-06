@@ -213,6 +213,10 @@ type Node struct {
 	// tool
 	Tool string            `json:"tool,omitempty"`
 	Args map[string]string `json:"args,omitempty"` // parameter → template
+	// Connector: the step runs a connector (Knowledge › Connectors) of
+	// Tool: its fixed configuration overrides Args, and its own credentials
+	// are used (two connectors of one tool reach different databases)
+	Connector string `json:"connector,omitempty"`
 	// Instruction is a free-form request ("the 10 customers with the most
 	// orders last month"): when set, the agent investigates the project and
 	// fills the arguments that Args leaves empty, then the tool runs.

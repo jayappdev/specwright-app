@@ -187,8 +187,12 @@ runs read against the whole. Each run's history records it too.
 
 ## Ask AI
 A free conversation with the AI about the project, with the project's
-tools. Add files, folders, web pages or earlier runs as context; continue
-any earlier run; the AI asks before it edits files or runs commands.
+tools. The **+** button adds the same sources as Flows › Start
+(connectors, knowledge bases, project tools, files, folders, web pages)
+plus earlier runs; continue any earlier run; the AI asks before it edits
+files or runs commands. Under a conversation, **Automate this as a
+flow** opens the same wizard as on Start, built on what the conversation
+used and ran.
 
 ## Runs, history and results
 Every run (a prompt, a flow run, a workflow step) has an id and a results

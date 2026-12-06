@@ -83,7 +83,13 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 					return extension.RunResult{}, fmt.Errorf("installing dependencies failed: %v", err)
 				}
 			}
-			secrets, err := h.ResolveSecrets(ctx, *e)
+			var secrets map[string]string
+			var err error
+			if cid, _ := ctx.Value(connectorKey{}).(string); cid != "" {
+				secrets, err = h.resolveConnectorSecrets(ctx, cid, *e) // the connector's own first
+			} else {
+				secrets, err = h.ResolveSecrets(ctx, *e)
+			}
 			if err != nil {
 				return extension.RunResult{}, fmt.Errorf("credentials: %v", err)
 			}
