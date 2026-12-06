@@ -59,6 +59,17 @@ describe("sourcesBlock", async () => {
     expect(b).toContain('use_connector with connector "sales-db" and values for only sql');
     expect(b).toContain("configuration and credentials are set and cannot change");
   });
+  it("tells the AI a connector that is not ready, so it says so instead of running it", () => {
+    const b = sourcesBlock([
+      {
+        kind: "connector",
+        value: "sales-db",
+        label: "Sales DB",
+        notReady: "its tool pg-query is not approved",
+      },
+    ]);
+    expect(b).toContain("NOT READY NOW (its tool pg-query is not approved): do not run it");
+  });
   it("names each source and the tool that reads it", () => {
     const b = sourcesBlock([
       { kind: "data", value: "data/shop.db" },

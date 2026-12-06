@@ -140,3 +140,52 @@ func TestChatUsesAConnector(t *testing.T) {
 		t.Fatal("told once")
 	}
 }
+
+func TestPrepareConnectors(t *testing.T) {
+	stubKeychain(t)
+	h, _ := flowHub(t)
+	for _, e := range []extension.Extension{
+		{Name: "pg-query", Desc: "SQL", Lang: "Bash", Scope: "project", Params: []extension.Param{{Name: "sql", Type: "string", Required: true}},
+			Secrets: []extension.Secret{{Name: "PG_PASSWORD"}}, Command: `echo {{sql}}`},
+		{Name: "crm-api", Desc: "CRM", Lang: "Bash", Scope: "project", Params: []extension.Param{{Name: "q", Type: "string", Required: true}},
+			Secrets: []extension.Secret{{Name: "CRM_TOKEN", Source: "env", Env: "CRM_TOKEN_FOR_TEST_UNSET"}}, Command: `echo {{q}}`},
+	} {
+		if _, err := h.SaveExtension(e); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.ApproveExtension(e.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.SetProjectSecret("PG_PASSWORD", "s3cret", ""); err != nil {
+		t.Fatal(err)
+	}
+	sales, err := h.SaveConnector(Connector{Name: "Sales DB", Tool: "pg-query", Dynamic: []string{"sql"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	crm, err := h.SaveConnector(Connector{Name: "CRM", Tool: "crm-api", Dynamic: []string{"q"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cks, err := h.PrepareConnectors(context.Background(), []string{sales.ID, crm.ID, "gone"})
+	if err != nil || len(cks) != 3 {
+		t.Fatal(cks, err)
+	}
+	if !cks[0].Ready || !strings.Contains(cks[0].Note, "PG_PASSWORD (project)") {
+		t.Fatalf("%+v", cks[0])
+	}
+	if cks[1].Ready || !strings.Contains(cks[1].Note, "credentials could not be got") {
+		t.Fatalf("%+v", cks[1])
+	}
+	if cks[2].Ready || cks[2].Note != "this connector no longer exists" {
+		t.Fatalf("%+v", cks[2])
+	}
+	note := notReadyText(cks)
+	if !strings.Contains(note, "NOT READY NOW") || !strings.Contains(note, "connector:"+crm.ID) || strings.Contains(note, sales.ID) || strings.Contains(note, "s3cret") {
+		t.Fatal(note)
+	}
+	if notReadyText(cks[:1]) != "" {
+		t.Fatal("all ready: nothing to say")
+	}
+}

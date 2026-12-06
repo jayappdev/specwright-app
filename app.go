@@ -679,6 +679,12 @@ func (a *App) SaveConnector(c core.Connector) (core.Connector, error) {
 // DeleteConnector removes a connector.
 func (a *App) DeleteConnector(id string) error { return a.hub.DeleteConnector(id) }
 
+// PrepareConnectors checks connectors before an AI run: their tools and
+// credentials, got now (asked for when missing).
+func (a *App) PrepareConnectors(ids []string) ([]core.ConnectorCheck, error) {
+	return a.hub.PrepareConnectors(a.ctx, ids)
+}
+
 // SetChatConnectors sets the connectors a chat session can use.
 func (a *App) SetChatConnectors(flowID, id string, ids []string) (chat.Session, error) {
 	return ok(a.hub.SetChatConnectors(flowID, id, ids))

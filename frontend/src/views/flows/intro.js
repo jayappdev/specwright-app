@@ -67,7 +67,10 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
         (x.dynamic?.length
           ? ` and values for only ${x.dynamic.join(", ")}, which you decide (the query, the link…)`
           : "") +
-        `; its configuration and credentials are set and cannot change, never ask for them)`,
+        `; its configuration and credentials are set and cannot change, never ask for them)` +
+        (x.notReady
+          ? ` — NOT READY NOW (${x.notReady}): do not run it; tell the person what is missing`
+          : ""),
       skill: `- Skill: ${x.value} (read it with read_file before you answer, and follow it)`,
       guide:
         "- FlowWright guide: this app's own documentation (app_guide); use it for any question about FlowWright, its concepts and screens",
