@@ -545,6 +545,8 @@ export function onHubEvent(e) {
           tool: e.tool,
           input: e.input || {},
           target: e.target || "",
+          conversation: !!e.conversation, // part of a conversation: "allow in this conversation"
+          scope: e.scope || null, // the narrow "always allow" (a host, a command's start, a folder)
           step: e.step || "",
           run: e.run_id || "",
           at: Date.now(),
