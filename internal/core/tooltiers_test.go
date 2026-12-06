@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"codegen/internal/extension"
@@ -146,5 +149,58 @@ func TestToolListBudgetAndIndex(t *testing.T) {
 		if !all[b.Name] {
 			t.Errorf("all tools: %s is not listed", b.Name)
 		}
+	}
+}
+
+// captureListTools records the tools each agent run's MCP config lists in
+// full beside the core ones (StartOptions.ListTools).
+func captureListTools(h *Hub) func() [][]string {
+	var mu sync.Mutex
+	var got [][]string
+	h.mu.Lock()
+	next := h.runner.MCPConfig
+	h.runner.MCPConfig = func(ext bool, token string, list []string) (string, func(), error) {
+		mu.Lock()
+		got = append(got, list)
+		mu.Unlock()
+		return next(ext, token, list)
+	}
+	h.mu.Unlock()
+	return func() [][]string { mu.Lock(); defer mu.Unlock(); return slices.Clone(got) }
+}
+
+func TestSpecStepsListSpecTools(t *testing.T) {
+	usePolicy(t, "")
+	h, _ := newHub(t)
+	// the run's MCP config names them; the server then lists them in full
+	p, done, err := h.mcpConfigFor(true, "", extension.SpecTools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	done()
+	if !strings.Contains(string(b), `"`+extension.ListToolsEnv+`": "spec_index,spec_report"`) {
+		t.Fatalf("MCP config:\n%s", b)
+	}
+	for _, kv := range h.Bridge.Env() {
+		k, v, _ := strings.Cut(kv, "=")
+		t.Setenv(k, v)
+	}
+	t.Setenv(extension.ListToolsEnv, "spec_index,spec_report")
+	tools, raws := toolsListed(t, mcpLines(t, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)[0])
+	size := 0
+	for _, r := range raws {
+		size += len(r)
+	}
+	t.Logf("tools/list for a Spec step: %d tools, about %d tokens", len(tools), size/4)
+	listed := map[string]bool{}
+	for _, lt := range tools {
+		listed[lt.Name] = true
+		if lt.Name == extension.ToolName && strings.Contains(fmt.Sprint(lt.InputSchema), "spec_index") {
+			t.Fatal("spec_index is listed in full and in extension_managed's enum")
+		}
+	}
+	if !listed["spec_index"] || !listed["spec_report"] || !listed["read_file"] || listed["chart"] {
+		t.Fatalf("listed: %v", listed)
 	}
 }

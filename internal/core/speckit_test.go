@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"codegen/internal/extension"
 	"codegen/internal/workflow"
 )
 
@@ -112,11 +114,15 @@ func TestSpecKitProjectFolderAndZip(t *testing.T) {
 	ch, unsub := h.Bus.Subscribe(4096, nil)
 	defer unsub()
 	setInput(t, h, "constitution", "tests everywhere")
+	listed := captureListTools(h)
 	id, err := h.RunStep("constitution")
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, ch, id, "gate.wait")
+	if got := listed(); len(got) == 0 || !slices.Equal(got[0], extension.SpecTools) {
+		t.Fatalf("a Spec step lists spec_index and spec_report in full: %v", got)
+	}
 	b, _ := os.ReadFile(filepath.Join(proj, ".specify/memory/constitution.md"))
 	if !strings.Contains(string(b), "Core principles") {
 		t.Fatalf("constitution in the project folder: %q", b)

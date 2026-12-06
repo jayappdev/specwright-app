@@ -395,7 +395,7 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 	h.exts = extension.NewStore(abs)
 	h.pkgs = extension.NewPackageStore(abs)
 	h.runner = &workflow.Runner{Bus: h.Bus, Store: h.Store, Agents: h.Agents, Workspace: abs,
-		Env: h.childEnv, MCPConfig: h.mcpConfig, MCPConfigToken: h.mcpConfigToken, OnStatus: h.onStepStatus,
+		Env: h.childEnv, MCPConfig: h.mcpConfigFor, OnStatus: h.onStepStatus,
 		ToolsReached: func(since time.Time) bool { return h.Bridge.LastContact().After(since) },
 		AskPermission: func(ctx context.Context, agentID, tool string, input map[string]any) (bool, string) {
 			a := h.AskPermission(ctx, extension.PermissionRequest{Agent: agentID, Tool: tool, Input: input})
@@ -880,6 +880,9 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	st := h.wf.Steps[i]
 	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: h.wf.Budget, Retries: st.Retries, Gate: st.Gate,
 		Title: st.Title, Ask: strings.TrimSpace(st.Input)}
+	if specRun {
+		o.ListTools = extension.SpecTools
+	}
 	if specRun && dir != h.root { // the agent works in the project folder and may read the workspace
 		o.Dir, o.AddDirs = dir, []string{h.root}
 	}

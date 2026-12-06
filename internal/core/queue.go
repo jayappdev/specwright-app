@@ -31,6 +31,7 @@ import (
 
 	"codegen/internal/builtin"
 	"codegen/internal/bus"
+	"codegen/internal/extension"
 	"codegen/internal/speckit"
 	"codegen/internal/trace"
 	"codegen/internal/workflow"
@@ -749,7 +750,7 @@ func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback stri
 		q = *st.Queue
 	}
 	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: workflow.ItemBudget(h.wf.Budget, q, len(group)), Retries: st.Retries,
-		Title: st.Title + " · " + strings.Join(ids, ", "), Ask: group[0].Text, Parallel: parallel, Scope: scope, Key: key}
+		Title: st.Title + " · " + strings.Join(ids, ", "), Ask: group[0].Text, Parallel: parallel, Scope: scope, Key: key, ListTools: extension.SpecTools}
 	dir := h.specDir()
 	if dir != h.root {
 		o.Dir, o.AddDirs = dir, []string{h.root}

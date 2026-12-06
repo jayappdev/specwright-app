@@ -23,6 +23,15 @@ var CoreTools = []string{
 	"find_tools",
 }
 
+// ListToolsEnv names more tools to list in full for one run, comma
+// separated: the MCP config of a run that needs them sets it (a Spec
+// workflow step lists SpecTools).
+const ListToolsEnv = "CODEGEN_BRIDGE_TOOLS"
+
+// SpecTools are listed in full for Spec workflow steps, which use them
+// throughout.
+var SpecTools = []string{"spec_index", "spec_report"}
+
 // AllToolsListed says whether every tool is listed in full
 // (CODEGEN_BRIDGE_ALL_TOOLS=1): for an agent that cannot use the index.
 func AllToolsListed() bool { return os.Getenv("CODEGEN_BRIDGE_ALL_TOOLS") == "1" }
@@ -30,7 +39,15 @@ func AllToolsListed() bool { return os.Getenv("CODEGEN_BRIDGE_ALL_TOOLS") == "1"
 // ToolListed says whether agents get name as a tool of its own, with its
 // schema (otherwise they call it through extension_managed).
 func ToolListed(name string) bool {
-	return AllToolsListed() || slices.Contains(CoreTools, name)
+	if AllToolsListed() || slices.Contains(CoreTools, name) {
+		return true
+	}
+	for _, n := range strings.Split(os.Getenv(ListToolsEnv), ",") {
+		if strings.TrimSpace(n) == name {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *bridgeClient) toolsList() []any {

@@ -395,6 +395,12 @@ func (b *Bridge) WriteMCPConfig(dir string, extensions bool) (string, error) {
 // WriteMCPConfigToken is WriteMCPConfig with another token (NewScope's);
 // "" is the bridge's own.
 func (b *Bridge) WriteMCPConfigToken(dir string, extensions bool, token string) (string, error) {
+	return b.WriteMCPConfigFor(dir, extensions, token, nil)
+}
+
+// WriteMCPConfigFor is WriteMCPConfigToken that also lists listTools in
+// full (ListToolsEnv), beside the core tools.
+func (b *Bridge) WriteMCPConfigFor(dir string, extensions bool, token string, listTools []string) (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
@@ -413,6 +419,9 @@ func (b *Bridge) WriteMCPConfigToken(dir string, extensions bool, token string) 
 	}
 	if token != "" {
 		env["CODEGEN_BRIDGE_TOKEN"] = token
+	}
+	if len(listTools) > 0 {
+		env[ListToolsEnv] = strings.Join(listTools, ",")
 	}
 	cfg := map[string]any{"mcpServers": map[string]any{
 		"agentbridge": map[string]any{"type": "stdio", "command": exe, "args": []string{"agentbridge"}, "env": env, "tools": []string{"*"}},

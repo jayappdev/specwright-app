@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -114,6 +115,18 @@ func TestPhaseTracking(t *testing.T) {
 	if _, err := h.SetStepQueue("implement", "requirement", false); err != nil {
 		t.Fatal(err)
 	}
+	listed := captureListTools(h)
+	defer func() {
+		got := listed()
+		for _, l := range got {
+			if !slices.Equal(l, extension.SpecTools) {
+				t.Errorf("an Implement run does not list the spec tools: %v", got)
+			}
+		}
+		if len(got) == 0 {
+			t.Error("no Implement run started")
+		}
+	}()
 	id, err := h.RunStep("implement")
 	if err != nil {
 		t.Fatal(err)
