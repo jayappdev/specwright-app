@@ -886,6 +886,7 @@ function StepInspector({ n }) {
                   onChange={(e) => {
                     n.tool = e.target.value;
                     n.args = {};
+                    delete n.connector; // a connector belongs to one tool
                     const t = tools().find((x) => x.name === n.tool);
                     (t?.params || []).forEach((p) => {
                       n.args[p.name] = "";
@@ -898,6 +899,23 @@ function StepInspector({ n }) {
                 </select>
               </Field>
               {n.tool && <Reliability name={n.tool} long />}
+              {n.connector && (
+                <p className="fl-help fl-conn-note">
+                  <Icon.tool /> Runs the connector{" "}
+                  <b>{(S.connectors || []).find((c) => c.id === n.connector)?.name || n.connector}</b>: its
+                  configuration and its own credentials are used, whatever the arguments below say.{" "}
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      delete n.connector;
+                      changed();
+                    }}
+                  >
+                    Run the tool on its own
+                  </button>
+                </p>
+              )}
               {isBuiltin(n.tool) && (
                 <p className="muted fl-builtin-desc">
                   {(tools().find((x) => x.name === n.tool)?.desc || "").replace(/^[^:]*:\s*/, "")}{" "}

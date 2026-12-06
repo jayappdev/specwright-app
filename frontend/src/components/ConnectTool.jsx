@@ -120,7 +120,14 @@ export function ConnectToolDialog() {
         })
         .catch(() => setArgs({ ...defaults, ...(k.args || {}) }));
     const secrets = (e.secrets || []).filter((s) => !String(s.name).endsWith("*")); // a family: named by the call
-    if (secrets.length)
+    if (secrets.length && k.mode === "connector")
+      // a connector keeps its own credentials (two connectors of one tool
+      // reach different databases); without them the tool's are used
+      backend
+        .ConnectorCredentials(k.connector?.id || "", k.name)
+        .then((x) => setInfo(x || []))
+        .catch(() => setInfo([]));
+    else if (secrets.length)
       backend
         .SecretInfo(secrets)
         .then((x) => setInfo(x || []))
@@ -160,9 +167,10 @@ export function ConnectToolDialog() {
     if (missingReq.length) return toast("Fill in " + missingReq.map((p) => p.name).join(", ") + ".", "error");
     setBusy(true);
     try {
-      // credentials: this session, or saved for the project (encrypted)
+      // credentials: this session, or saved for the project (encrypted); a
+      // connector's are its own, saved once it is
       for (const [name, value] of Object.entries(creds)) {
-        if (!String(value).trim()) continue;
+        if (conn || !String(value).trim()) continue;
         if (credScope === "project")
           await backend.SetProjectSecret(name, value, "Used by the tool " + k.name);
         else await backend.SetSecret(name, value);
@@ -183,6 +191,8 @@ export function ConnectToolDialog() {
           fixed: clean,
           dynamic: dyn,
         });
+        for (const [name, value] of Object.entries(creds))
+          if (String(value).trim()) await backend.SetConnectorSecret(c.id, name, value, credScope);
         k.onDone?.({ connector: c });
         toast(`Saved the connector ${c.name}.`);
         close();
@@ -337,7 +347,15 @@ export function ConnectToolDialog() {
             </div>
             <div className="ct-fields">
               {info.map((s) => {
-                const [tone, label] = VIA[s.via] || ["", s.via];
+                const [tone, base] = VIA[s.via] || ["", s.via];
+                // a connector's credential: its own, or its tool's (shared)
+                const label = !conn
+                  ? base
+                  : s.own
+                    ? base + " · this connector's own"
+                    : tone === "ok"
+                      ? base + " · the tool's, shared"
+                      : base;
                 return (
                   <label key={s.name} className="ct-field" htmlFor={"ct-s-" + s.name}>
                     <span className="ct-label">
@@ -356,6 +374,12 @@ export function ConnectToolDialog() {
                 );
               })}
             </div>
+            {conn && (
+              <small className="muted">
+                This connector's own: another connector of {k.name} can reach a different database with its
+                own. Left empty, the tool's credential is used.
+              </small>
+            )}
             <small className="muted">
               {credScope === "project"
                 ? "Saved encrypted in the project (Settings › Secrets), so it runs behind the scenes; never shown to the AI."

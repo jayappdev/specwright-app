@@ -179,6 +179,9 @@ type designTool struct {
 	Output     *flow.Schema
 	OutputBy   map[string]map[string]*flow.Schema
 	Builtin    bool
+	// Connectors of this tool (Knowledge › Connectors): one line each, its
+	// id, name, configuration and per-run values
+	Connectors []string
 }
 
 // designTools are the tools a flow can use (as flowTools), with their
@@ -200,6 +203,26 @@ func (h *Hub) designTools() []designTool {
 				desc += " (tested: " + clipText(e.LastTest.Summary, 80) + ")"
 			}
 			out = append(out, designTool{Name: e.Name, Desc: desc, Params: e.Params, Output: e.Output, OutputBy: e.OutputBy})
+		}
+	}
+	// each tool's connectors: two of one tool reach different sources
+	if conns, err := h.Connectors(); err == nil {
+		for _, c := range conns {
+			for i := range out {
+				if out[i].Name == c.Tool {
+					line := fmt.Sprintf("connector %q (%s)", c.ID, c.Name)
+					if len(c.Fixed) > 0 {
+						line += " configuration " + jsonArgs(c.Fixed)
+					}
+					if len(c.Dynamic) > 0 {
+						line += ", per run: " + strings.Join(c.Dynamic, ", ")
+					}
+					if c.Desc != "" {
+						line += "; reaches: " + clipText(c.Desc, 100)
+					}
+					out[i].Connectors = append(out[i].Connectors, line)
+				}
+			}
 		}
 	}
 	for _, e := range h.FlowBuiltinTools() {
@@ -231,7 +254,7 @@ Design rules, in order of preference:
 
 Step types (node JSON; every node has "id" and "type" and may have "title"):
 - start: the flow's inputs; always present with id "start", nothing feeds it.
-- tool: {"tool": "<name>", "args": {"<param>": "<template>"}}
+- tool: {"tool": "<name>", "args": {"<param>": "<template>"}}; to run one of the tool's connectors (listed under the tool), add "connector": "<connector id>" and give its configuration and per-run values in args: the step then uses that connector's configuration and its own credentials. Two connectors of one tool reach different sources (two databases): one step per connector, never mixed.
 - ai: {"prompt": "<template>", "outputSchema": <JSON Schema, optional>}
 - improve ("Improve until done"): {"pair": "before"|"after", "goal": "<when the result is good enough>", "prompt": "<pair after: what to produce; before: optional instructions>", "rounds": 5, "approve": "none"|"done"|"each"}. Pair "before": exactly one tool step connects into it; it judges that tool's result and runs it again with changed arguments until done. Pair "after": it produces a result and connects to exactly one tool step that checks it (tests, linter, validator); the findings go back to it until done. Use it for fix-and-check work.
 - transform: {"op": "<op>", "expr": "...", "template": "..."}; ops: ` + "%s" + `. jsonata: expr is a JSONata expression over the input JSON (jsonata.org) — prefer it to reshape, filter, sort, total or group JSON in one step, e.g. orders[status = "open"]{region: $sum(total)}; the flow's inputs are $inputs. json-path: expr is a path like items[*].id. json-template: template is the JSON to produce with {{this.<path>}} placeholders and {"{{#each this.<list>}}": {...}} blocks; expr is an optional list path to map over.
@@ -287,6 +310,9 @@ func designPrompt(r DesignRequest, base *flow.Flow, baseIssues []flow.Issue, too
 			}
 		}
 		b.WriteString("\n")
+		for _, c := range t.Connectors {
+			b.WriteString("  - " + c + "\n")
+		}
 	}
 	if base != nil {
 		c := *base

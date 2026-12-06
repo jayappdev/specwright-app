@@ -17,7 +17,7 @@ import { Icon } from "../ui.jsx";
 import { askText, confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
 import { NeedWorkspace } from "./Wizard.jsx";
-import { openFilePicker } from "./Playground.jsx";
+import { openFilePicker } from "../components/filePick.js";
 import { categoryOf } from "../toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
 

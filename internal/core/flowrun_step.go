@@ -257,7 +257,37 @@ func (h *Hub) runToolArgs(ctx context.Context, root string, fr *flowRun, n *flow
 	}
 	fr.ToolArgs[n.ID] = args
 	fr.Mu.Unlock()
+	if n.Connector != "" {
+		c, err := h.connectorFor(n.Connector, n.Tool)
+		if err != nil {
+			return "", err
+		}
+		for k, v := range c.Fixed { // its configuration, as saved
+			args[k] = v
+		}
+		ctx = context.WithValue(ctx, connectorKey{}, c.ID)
+	}
 	return h.flowTool(ctx, root, fr, n.ID, n.Tool, args, toolRunTimeout(fr.St.Options), flowInput{d.Input, d.InputFile})
+}
+
+// connectorKey: the connector a flow tool step runs (its credentials)
+type connectorKey struct{}
+
+// connectorFor: the connector a flow step names, which must run tool.
+func (h *Hub) connectorFor(id, tool string) (Connector, error) {
+	root, err := h.need()
+	if err != nil {
+		return Connector{}, err
+	}
+	list := h.loadConnectors(root)
+	i := connectorIndex(list, id)
+	if i < 0 {
+		return Connector{}, fmt.Errorf("the connector %q is not in the project any more (Knowledge › Connectors)", id)
+	}
+	if list[i].Tool != tool {
+		return Connector{}, fmt.Errorf("the connector %s runs the tool %s, not %s", list[i].Name, list[i].Tool, tool)
+	}
+	return list[i], nil
 }
 
 // saveFlowOutput writes an output inside the workspace.

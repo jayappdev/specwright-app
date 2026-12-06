@@ -75,19 +75,27 @@ web page, an API. Each of the tool's parameters is either:
   search. Parameters named like these are marked so by default.
 
 Its credentials are the tool's secrets, set in the same dialog for the
-session or the project. A call sets only the values the AI decides; it
+session or the project, and **kept for that connector only**: two
+connectors of one tool (FB_production and process_tracking, both
+Postgres) each keep their own `DATABASE_URL`. A connector without its
+own falls back to the tool's. A call sets only the values the AI decides; it
 cannot change the configuration or the credentials, and the AI never
 sees them. Kept in `.codegen/connectors.json`.
 
 Import one where you talk to the AI:
 
-- **Flows › Start**: **+** › **Connectors**.
+- **Flows › Start** and **Ask AI**: **+** › **Connectors**.
 - **Chats**: the **Connectors** button in a session's header. A
   connector added mid-conversation is announced with your next message.
 
 The AI then runs it with `use_connector` (`connector` and `values`), or
 in Chats as a `connector:<id>` call; in Chats its result is saved as
 session data, which `data.query` can query further.
+
+In a flow, a tool step with `"connector": "<id>"` runs that connector:
+its configuration replaces the step's arguments of the same name, and
+its own credentials are used. The AI Designer is told each connector
+(id, configuration, what is set per run, what it reaches).
 
 ## Examples
 

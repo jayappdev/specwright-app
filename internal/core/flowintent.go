@@ -7,8 +7,10 @@ package core
 // against them, and Apply makes a Chatflow too when a chat is wanted.
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -58,6 +60,9 @@ func (h *Hub) WizardStartWith(request, model string, in WizIntent) (WizardSessio
 	in.Executed = h.executedIn(in.Runs)
 	return h.wizardStart(request, model, &in)
 }
+
+// ExecutedIn is executedIn for the app: what ran in these runs.
+func (h *Hub) ExecutedIn(runs []string) string { return h.executedIn(runs) }
 
 // readOnlyTools only look around (files, search, the index): listed by
 // name and target, without their output.
@@ -163,6 +168,19 @@ func (h *Hub) describeSources(in *WizIntent) {
 	}
 	conns, _ := h.Connectors()
 	kbs, _ := h.KnowledgeBases()
+	// the conversation's connectors by tool: two of one tool (two Postgres
+	// databases) are told apart
+	sameTool := map[string][]Connector{}
+	for _, src := range in.Sources {
+		if src.Kind != "connector" {
+			continue
+		}
+		for _, c := range conns {
+			if c.ID == src.Value {
+				sameTool[c.Tool] = append(sameTool[c.Tool], c)
+			}
+		}
+	}
 	for i := range in.Sources {
 		s := &in.Sources[i]
 		s.Detail = ""
@@ -178,17 +196,12 @@ func (h *Hub) describeSources(in *WizIntent) {
 				s.Detail = "a connector that no longer exists: leave it out"
 				continue
 			}
-			d := fmt.Sprintf("a tool step running the project tool %q with its fixed configuration %s", c.Tool, jsonArgs(c.Fixed))
-			if len(c.Dynamic) > 0 {
-				d += fmt.Sprintf(", and %s set per run: what the conversation used, or a flow input when it changes between runs", strings.Join(c.Dynamic, ", "))
+			s.Label = firstNonEmpty(s.Label, c.Name)
+			d := connectorDetail(*c, sameTool[c.Tool])
+			if creds, err := h.ConnectorCredentials(c.ID, ""); err == nil {
+				d += connectorCredentialsNote(c.ID, creds)
 			}
-			if c.Desc != "" {
-				d += " (it reaches: " + c.Desc + ")"
-			}
-			if e := ext(c.Tool); e != nil {
-				d += credentialsNote(h.SecretInfo(e.Secrets))
-			}
-			s.Label, s.Detail = firstNonEmpty(s.Label, c.Name), d
+			s.Detail = d
 		case "tool":
 			e := ext(s.Value)
 			if e == nil {
@@ -228,6 +241,85 @@ func (h *Hub) describeSources(in *WizIntent) {
 			s.Detail = ""
 		}
 	}
+}
+
+// connectorDetail: everything the flow builder needs to run a connector
+// as a tool step: its id, tool, configuration, per-run values, what it
+// reaches, and the other connectors of the same tool it must not be mixed
+// with.
+func connectorDetail(c Connector, same []Connector) string {
+	args := map[string]string{}
+	for k, v := range c.Fixed {
+		args[k] = v
+	}
+	for _, k := range c.Dynamic {
+		args[k] = "<" + k + " for this run>"
+	}
+	var sb bytes.Buffer
+	enc := json.NewEncoder(&sb)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(map[string]any{"type": "tool", "tool": c.Tool, "connector": c.ID, "args": args})
+	step := strings.TrimSpace(sb.String())
+	var b strings.Builder
+	fmt.Fprintf(&b, "the connector %q (id %q) of the project tool %q. In a flow it is a tool step %s", c.Name, c.ID, c.Tool, step)
+	fmt.Fprintf(&b, `: keep "connector": %q in it, so the step runs with this connector's configuration and its own credentials`, c.ID)
+	if len(c.Fixed) > 0 {
+		keys := make([]string, 0, len(c.Fixed))
+		for k := range c.Fixed {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		var l []string
+		for _, k := range keys {
+			l = append(l, k+"="+strconvQuote(c.Fixed[k]))
+		}
+		b.WriteString(". Configuration (fixed, the same every run): " + strings.Join(l, ", "))
+	}
+	if len(c.Dynamic) > 0 {
+		b.WriteString(". Set per run: " + strings.Join(c.Dynamic, ", ") + " (what the conversation used, or a flow input when it changes between runs)")
+	}
+	if c.Desc != "" {
+		b.WriteString(". It reaches: " + c.Desc)
+	}
+	var others []string
+	for _, o := range same {
+		if o.ID != c.ID {
+			others = append(others, fmt.Sprintf("%q (id %q)", o.Name, o.ID))
+		}
+	}
+	if len(others) > 0 {
+		fmt.Fprintf(&b, ". The conversation also used %s, another connector of %s that reaches a different source: give each its own tool step with its own \"connector\", and never mix their configuration, credentials or results", strings.Join(others, " and "), c.Tool)
+	}
+	return b.String()
+}
+
+// connectorCredentialsNote: where a connector's credentials come from when
+// the flow runs (by name: a value never goes into a flow).
+func connectorCredentialsNote(id string, creds []ConnectorCredential) string {
+	var l []string
+	for _, st := range creds {
+		if st.Optional {
+			continue
+		}
+		switch {
+		case st.Own && st.Via == "project":
+			l = append(l, st.Name+" is this connector's own, saved for the project (as "+connectorSecretName(id, st.Name)+"), so the flow finds it")
+		case st.Own:
+			l = append(l, st.Name+" is this connector's own, set only for that session: the flow asks for it when it runs, unless it is saved for the project")
+		case st.Via == "project" || st.Via == "env" || st.Via == "keychain":
+			l = append(l, st.Name+" is the tool's, saved ("+st.Via+"), shared with its other connectors")
+		case st.Via == "session":
+			l = append(l, st.Name+" is the tool's, set only for that session: the flow asks for it when it runs")
+		case st.Via == "ask":
+			l = append(l, st.Name+" is asked for when the flow runs")
+		default:
+			l = append(l, st.Name+" is not set yet: the flow needs it")
+		}
+	}
+	if len(l) == 0 {
+		return ""
+	}
+	return ". Credentials: " + strings.Join(l, "; ") + ". Never put a credential's value in the flow"
 }
 
 // credentialsNote says whether a tool's credentials will be there when a
