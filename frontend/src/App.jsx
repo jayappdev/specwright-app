@@ -1,5 +1,6 @@
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { ConnectToolDialog } from "./components/ConnectTool.jsx";
+import { GitHubImportDialog } from "./components/GitHubImport.jsx";
 import { useEffect, useSyncExternalStore } from "react";
 import { backend } from "./backend.js";
 import {
@@ -633,6 +634,7 @@ export function App() {
         <RunPicker />
         <FilePicker />
         <ConnectToolDialog />
+        <GitHubImportDialog />
         <CompareDialog />
         <TryVersionDialog />
       </ErrorBoundary>

@@ -20,6 +20,7 @@ import {
   liveParents,
 } from "./flowRows.js";
 import { BUILTINS } from "./builtins.generated.js";
+import { parseGitHub, GITHUB_HINT } from "./github.js";
 import { builtinCategory, guessCategory } from "./toolCategories.js";
 
 // built-in tools as flow tools ("builtin:<name>"), shaped like project tools (mirrors core.FlowBuiltinTools)
@@ -6486,7 +6487,14 @@ export function createMockBackend(methods) {
       const name = String(kb.name || "").trim();
       if (!name) throw new Error("name the knowledge base");
       const sources = (kb.sources || []).filter((x) => String(x.value || "").trim());
-      if (!sources.length) throw new Error("add at least one source: a folder, a file, a web page or a tool");
+      if (!sources.length)
+        throw new Error("add at least one source: a folder, a file, a web page, a GitHub link or a tool");
+      for (const x of sources)
+        if (x.kind === "github") {
+          const g = parseGitHub(x.value);
+          if (!g) throw new Error(`"${x.value}" is not a GitHub link: use ${GITHUB_HINT}`);
+          x.value = g.link;
+        }
       db.kbs ||= [];
       const i = db.kbs.findIndex((k) => k.id === kb.id);
       let id = kb.id || slug(name) || "knowledge";
@@ -6508,7 +6516,10 @@ export function createMockBackend(methods) {
       const kb = (db.kbs || []).find((k) => k.id === id);
       if (!kb) throw new Error("no knowledge base " + id);
       await wait(900);
-      const docs = kb.sources.reduce((n, x) => n + (x.kind === "folder" ? 12 : 1), 0);
+      const docs = kb.sources.reduce(
+        (n, x) => n + (x.kind === "folder" ? 12 : x.kind === "github" ? 8 : 1),
+        0,
+      );
       kb.stats = {
         documents: docs,
         passages: docs * 7,
@@ -9051,6 +9062,42 @@ export function createMockBackend(methods) {
     async Libraries() {
       return annotated();
     },
+    // a GitHub repository's skills (the preview has no network: a sample set)
+    async GitHubSkills(link) {
+      const g = parseGitHub(link);
+      if (!g) throw new Error(`"${link}" is not a GitHub link: use ${GITHUB_HINT}`);
+      await wait(700);
+      if (/no-skills|docs$/i.test(g.label)) throw new Error(`${g.label} has no skills (no SKILL.md files)`);
+      const have = (n) => `.codegen/skills/project/${n}/SKILL.md` in db.files;
+      const skills = Object.entries(GH_SAMPLE).map(([name, x]) => ({
+        name,
+        desc: x.desc,
+        path: (g.path ? g.path + "/" : "skills/") + name,
+        files: Object.keys(x.files),
+        scripts: Object.keys(x.files).filter((f) => f.startsWith("scripts/")).length,
+        exists: have(name),
+      }));
+      return { source: g.link, commit: "3f2a9c1d0b7e", skills };
+    },
+    async ImportGitHubSkills(r) {
+      const g = parseGitHub(r.link);
+      if (!g) throw new Error(`"${r.link}" is not a GitHub link`);
+      if (!r.names?.length) throw new Error("choose at least one skill to import");
+      await wait(500);
+      for (const name of r.names) {
+        const x = GH_SAMPLE[name];
+        if (!x) throw new Error(`${g.label} has no skill ${name}`);
+        const dir = `.codegen/skills/project/${name}/`;
+        if (dir + "SKILL.md" in db.files) {
+          if (!r.replace)
+            throw new Error(`the project already has a skill ${name}: tick Replace to overwrite it`);
+          for (const f of Object.keys(db.files)) if (f.startsWith(dir)) delete db.files[f];
+        }
+        for (const [f, c] of Object.entries(x.files)) db.files[dir + f] = c;
+      }
+      persist();
+      return annotated();
+    },
     async ManagedLibraries() {
       return clone(adm.libs.map((l) => ({ ...l, status: "verified", source: "app" })));
     },
@@ -9889,6 +9936,34 @@ export function createMockBackend(methods) {
       };
   return api;
 }
+
+// the skills GitHubSkills finds in the preview
+const GH_SAMPLE = {
+  "pdf-tools": {
+    desc: "Fill, merge and split PDF files; extract their text and tables.",
+    files: {
+      "SKILL.md":
+        "---\nname: pdf-tools\ndescription: Fill, merge and split PDF files; extract their text and tables.\n---\n\n# PDF tools\n\nUse scripts/extract.py to pull text out of a PDF.\n",
+      "scripts/extract.py": "import sys\nprint(open(sys.argv[1], 'rb').read()[:100])\n",
+      "reference.md": "# Reference\n\nForm fields, page ranges.\n",
+    },
+  },
+  "release-notes": {
+    desc: "Write release notes from merged pull requests, grouped by area.",
+    files: {
+      "SKILL.md":
+        "---\nname: release-notes\ndescription: Write release notes from merged pull requests, grouped by area.\n---\n\n# Release notes\n\nGroup the changes by area; lead with what users notice.\n",
+    },
+  },
+  "api-style": {
+    desc: "Our REST API conventions: naming, errors, paging and versioning.",
+    files: {
+      "SKILL.md":
+        "---\nname: api-style\ndescription: Our REST API conventions: naming, errors, paging and versioning.\n---\n\n# API style\n\nPlural nouns, kebab-case paths, RFC 7807 errors.\n",
+      "examples/errors.json": '{ "type": "about:blank", "title": "Not found", "status": 404 }\n',
+    },
+  },
+};
 
 const slug = (s) =>
   s

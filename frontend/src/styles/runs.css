@@ -7423,3 +7423,128 @@ button.ctx-chip {
   padding: 8px 14px;
   border-top: 1px solid var(--border);
 }
+
+/* ---- Import skills from GitHub (components/GitHubImport.jsx) --------------------- */
+.ghi-dlg {
+  width: min(620px, calc(100vw - 32px));
+}
+.ghi-find {
+  display: flex;
+  gap: 8px;
+}
+.ghi-find input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.ghi-find .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.ghi-err {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--error);
+}
+.ghi-commit {
+  font-weight: 400;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.ghi-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ghi-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.ghi-list li + li {
+  border-top: 1px solid var(--border);
+}
+.ghi-list label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.ghi-list label:hover {
+  background: var(--hover);
+}
+.ghi-list li.off label {
+  cursor: default;
+  opacity: 0.7;
+}
+.ghi-list input {
+  margin-top: 3px;
+  flex: none;
+}
+.ghi-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ghi-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ghi-name b {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.ghi-desc {
+  font-size: 12.5px;
+}
+.ghi-meta {
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ghi-replace {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ghi-replace input {
+  margin-top: 2px;
+}
+.ghi-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: color-mix(in srgb, var(--warn, #d29922) 12%, transparent);
+}
+.ghi-warn svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn, #d29922);
+}
+.ghi-dlg .ct-sec-head h4 {
+  text-transform: none;
+  letter-spacing: normal;
+}

@@ -16,6 +16,8 @@ import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { askText, confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
+import { parseGitHub, GITHUB_HINT } from "../github.js";
+import { openGitHubImport } from "../components/GitHubImport.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { openFilePicker } from "../components/filePick.js";
 import { categoryOf } from "../toolCategories.js";
@@ -34,8 +36,11 @@ const SRC = {
   folder: [Icon.folder, "Folder"],
   file: [Icon.file, "File"],
   url: [Icon.link, "Web page"],
+  github: [Icon.repo, "GitHub"],
   tool: [Icon.tool, "Tool output"],
 };
+// a source's short text: a GitHub link as owner/repo/path
+const srcText = (x) => (x.kind === "github" && parseGitHub(x.value)?.label) || x.value;
 // a source's tooltip: what it is, and a tool's parameters
 const srcTitle = (l, x) =>
   l +
@@ -132,7 +137,7 @@ export function Knowledge() {
                       const [I, l] = SRC[x.kind] || [Icon.file, x.kind];
                       return (
                         <span key={i} className="fi-src" title={srcTitle(l, x)}>
-                          <I /> <span>{x.value}</span>
+                          <I /> <span>{srcText(x)}</span>
                         </span>
                       );
                     })}
@@ -231,9 +236,18 @@ export function Knowledge() {
             <h2>
               <Icon.spark /> Skills
             </h2>
-            <button className="btn secondary" onClick={() => ((S.view = "wizard"), update())}>
-              Manage skills
-            </button>
+            <span className="kn-head-actions">
+              <button
+                className="btn secondary"
+                title="Copy skills from a GitHub repository into the project"
+                onClick={() => openGitHubImport()}
+              >
+                <Icon.repo /> Import from GitHub…
+              </button>
+              <button className="btn secondary" onClick={() => ((S.view = "wizard"), update())}>
+                Manage skills
+              </button>
+            </span>
           </div>
           <p className="muted kn-section-desc">
             Instructions agents follow: how to write, which conventions to keep, what to check. The project's
@@ -255,7 +269,7 @@ export function Knowledge() {
               ))}
             </div>
           ) : (
-            <p className="muted">No skills yet. Add one under Manage skills.</p>
+            <p className="muted">No skills yet. Add one under Manage skills, or import them from GitHub.</p>
           )}
         </section>
       </div>
@@ -451,7 +465,7 @@ function Editor() {
             const [I, l] = SRC[x.kind] || [Icon.file, x.kind];
             return (
               <span key={i} className="fi-src" title={srcTitle(l, x)}>
-                <I /> <span>{x.value}</span>
+                <I /> <span>{srcText(x)}</span>
                 <button aria-label={"Remove " + x.value} onClick={() => (e.sources.splice(i, 1), update())}>
                   <Icon.x />
                 </button>
@@ -459,7 +473,9 @@ function Editor() {
             );
           })}
           {!e.sources.length && (
-            <span className="muted">None yet: add a folder, a file, a web page or a tool.</span>
+            <span className="muted">
+              None yet: add a folder, a file, a web page, a GitHub link or a tool.
+            </span>
           )}
         </div>
         <div className="kn-add">
@@ -516,6 +532,26 @@ function Editor() {
             }}
           >
             <Icon.link /> Web page…
+          </button>
+          <button
+            className="btn secondary btn-sm"
+            title="A GitHub repository, a folder in it or one file: fetched again each time the knowledge base is indexed (a private one uses your git sign-in)"
+            onClick={async () => {
+              const u = (
+                (await askText("Add from GitHub", {
+                  message:
+                    "A repository, a folder in it or one file. Its text files are fetched with git each time the knowledge base is indexed; a private repository uses your own git sign-in.",
+                  placeholder: "https://github.com/owner/repo/tree/main/docs",
+                  ok: "Add",
+                })) || ""
+              ).trim();
+              if (!u) return;
+              const g = parseGitHub(u);
+              if (!g) return toast(`That is not a GitHub link: use ${GITHUB_HINT}.`, "error");
+              add("github", g.link);
+            }}
+          >
+            <Icon.repo /> GitHub…
           </button>
           <button className="btn secondary btn-sm" onClick={() => setToolPick(!toolPick)}>
             <Icon.tool /> Tool output…

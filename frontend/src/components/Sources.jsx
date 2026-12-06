@@ -14,6 +14,7 @@ import { groupByCategory } from "../toolCategories.js";
 import { loadToolCats } from "../views/tools/Finder.jsx";
 import { loadKnowledge } from "../views/Knowledge.jsx";
 import { DATA_FILES } from "../views/flows/intro.js";
+import { openGitHubImport } from "./GitHubImport.jsx";
 
 // prepareConnectors: the connectors' connections and credentials, checked
 // (and asked for) before the AI starts; one that is not ready is marked
@@ -334,12 +335,28 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
                     role="menuitemcheckbox"
                     aria-checked={x.sources.some((s) => s.kind === "skill" && s.value === sk.path)}
                     title={sk.note || sk.path}
-                    onClick={act(() => addSource(x, "skill", sk.path, sk.name))}
+                    onClick={act(() =>
+                      addSource(
+                        x,
+                        "skill",
+                        sk.path,
+                        sk.name,
+                        null,
+                        sk.dir ? { dir: sk.dir, files: sk.files } : {},
+                      ),
+                    )}
                   >
                     {sk.name}
                   </button>
                 ))}
                 {!(S.knSkills || []).length && <p className="muted">No skills yet.</p>}
+                <button
+                  className="fi-menu-more"
+                  title="Copy skills from a GitHub repository into the project"
+                  onClick={act(() => openGitHubImport())}
+                >
+                  <Icon.repo /> Import from GitHub…
+                </button>
               </div>
             )}
             {switches.length > 0 && <hr />}

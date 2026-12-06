@@ -150,6 +150,8 @@ const METHODS = [
   "DeleteProjectLibrary",
   "SaveSkillFile",
   "DeleteSkillFile",
+  "GitHubSkills",
+  "ImportGitHubSkills",
   "ManagedLibraries",
   "SaveManagedLibrary",
   "DeleteManagedLibrary",
