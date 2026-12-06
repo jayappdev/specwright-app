@@ -934,7 +934,17 @@ func (a *App) SecretInfo(secrets []extension.Secret) []core.SecretState {
 	return val(a.hub.SecretInfo(secrets))
 }
 
-// AnswerPermission answers a "permission.request": decision is once, run or deny.
+// ProjectPermissions are the project's "always allow" rules
+// (.codegen/permissions.json), for Settings › Approvals.
+func (a *App) ProjectPermissions() ([]core.PermissionRule, error) { return a.hub.ProjectPermissions() }
+
+// RemoveProjectPermission removes an "always allow" rule.
+func (a *App) RemoveProjectPermission(tool, match string) error {
+	return a.hub.RemoveProjectPermission(tool, match)
+}
+
+// AnswerPermission answers a "permission.request": decision is once, run,
+// conversation, project, project-scope or deny.
 func (a *App) AnswerPermission(id, decision, note string) error {
 	return a.hub.AnswerPermission(id, decision, note)
 }

@@ -184,6 +184,8 @@ const METHODS = [
   "AnswerSecrets",
   "CancelSecrets",
   "AnswerPermission",
+  "ProjectPermissions",
+  "RemoveProjectPermission",
   "Models",
   "CopilotExtensions",
   "LoadCopilotExtension",

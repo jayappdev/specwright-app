@@ -33,7 +33,14 @@ type PermissionDecision string
 const (
 	AllowOnce   PermissionDecision = "once" // this call only
 	AllowForRun PermissionDecision = "run"  // this tool, for the rest of this run
-	Deny        PermissionDecision = "deny"
+	// AllowForConversation: this tool, for every later message of the
+	// conversation (approvals.go); a run outside one: as AllowForRun
+	AllowForConversation PermissionDecision = "conversation"
+	// AllowForProject / AllowScopeForProject: always, in this project (any
+	// use, or only the request's host, command start or folder)
+	AllowForProject      PermissionDecision = "project"
+	AllowScopeForProject PermissionDecision = "project-scope"
+	Deny                 PermissionDecision = "deny"
 )
 
 type permAnswer struct {
@@ -52,6 +59,10 @@ type permissionState struct {
 	pending map[string]chan permAnswer
 	allowed map[string]map[string]bool
 	ask     func(context.Context, extension.PermissionRequest) extension.PermissionAnswer
+	// conversations (approvals.go): each conversation run's policy, and the
+	// tools allowed for a whole conversation
+	policy      map[string]convPolicy
+	convAllowed map[string]map[string]bool
 }
 
 func (h *Hub) SetPermissionAsker(f func(context.Context, extension.PermissionRequest) extension.PermissionAnswer) {
@@ -69,6 +80,11 @@ func (h *Hub) AskPermission(ctx context.Context, req extension.PermissionRequest
 	}
 	asker := h.perms.ask
 	h.perms.mu.Unlock()
+	// the conversation's mode and Web access, its earlier answers, the
+	// project's rules (approvals.go)
+	if ans, ok := h.decidePolicy(ctx, req); ok {
+		return ans
+	}
 	if asker != nil {
 		return asker(ctx, req)
 	}
@@ -91,8 +107,15 @@ func (h *Hub) askPermissionUI(ctx context.Context, req extension.PermissionReque
 	// the input may carry a secret a tool printed earlier: redact before it
 	// reaches the UI, the bus or history
 	input := redactAny(h, req.Input)
+	_, inConv := h.policyOf(ctx)
+	data := map[string]any{"id": id, "tool": req.Tool, "input": input, "target": h.Store.Redactor().String(permTarget(req.Input)),
+		"conversation": inConv}
+	if s := scopeOf(req.Tool, req.Input); s != nil {
+		s.Match, s.Label = h.Store.Redactor().String(s.Match), h.Store.Redactor().String(s.Label)
+		data["scope"] = s
+	}
 	ev := bus.Event{Type: "permission.request", Summary: "Allow " + req.Tool + "? " + clipLine(h.Store.Redactor().String(permTarget(req.Input)), 100),
-		Data: map[string]any{"id": id, "tool": req.Tool, "input": input, "target": h.Store.Redactor().String(permTarget(req.Input))}}
+		Data: data}
 	if a := h.runOf(ctx); a != nil {
 		ev.RunID, ev.Step = a.Session.ID, a.Session.Step
 	} else if fr := h.onlyFlowRun(); fr != "" {
@@ -109,6 +132,24 @@ func (h *Hub) askPermissionUI(ctx context.Context, req extension.PermissionReque
 	case a := <-ch:
 		resolved(a.decision)
 		switch a.decision {
+		case AllowForConversation:
+			if h.allowInConversation(ctx, req.Tool) {
+				return extension.PermissionAnswer{Allow: true}
+			}
+			h.allowForAgent(req)
+			return extension.PermissionAnswer{Allow: true}
+		case AllowForProject, AllowScopeForProject:
+			if unapproved(req.Input) { // approved on the Tools screen, not by a rule
+				return extension.PermissionAnswer{Allow: true}
+			}
+			r := PermissionRule{Tool: req.Tool}
+			if s := scopeOf(req.Tool, req.Input); s != nil && a.decision == AllowScopeForProject {
+				r.Match, r.Kind = s.Match, s.Kind
+			}
+			if err := h.AddProjectPermission(r); err != nil {
+				h.Bus.Publish(bus.Event{Type: "notice", RunID: ev.RunID, Summary: "Could not save the approval for the project: " + err.Error()})
+			}
+			return extension.PermissionAnswer{Allow: true}
 		case AllowForRun:
 			h.perms.mu.Lock()
 			if h.perms.allowed == nil {
@@ -137,7 +178,22 @@ func (h *Hub) askPermissionUI(ctx context.Context, req extension.PermissionReque
 	}
 }
 
-var permWords = map[PermissionDecision]string{AllowOnce: "allowed once", AllowForRun: "allowed for this run", Deny: "denied"}
+var permWords = map[PermissionDecision]string{AllowOnce: "allowed once", AllowForRun: "allowed for this run",
+	AllowForConversation: "allowed in this conversation", AllowForProject: "always allowed in this project",
+	AllowScopeForProject: "always allowed in this project (narrowed)", Deny: "denied"}
+
+// allowForAgent: "allow for this run", remembered for the agent process
+func (h *Hub) allowForAgent(req extension.PermissionRequest) {
+	h.perms.mu.Lock()
+	defer h.perms.mu.Unlock()
+	if h.perms.allowed == nil {
+		h.perms.allowed = map[string]map[string]bool{}
+	}
+	if h.perms.allowed[req.Agent] == nil {
+		h.perms.allowed[req.Agent] = map[string]bool{}
+	}
+	h.perms.allowed[req.Agent][req.Tool] = true
+}
 
 // AnswerPermission delivers the user's decision for a pending
 // "permission.request"; note (optional) is passed to the model on deny.

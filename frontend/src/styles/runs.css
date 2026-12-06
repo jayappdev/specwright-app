@@ -7194,6 +7194,71 @@ button.ctx-chip {
   height: 14px;
 }
 
+/* the permission prompt's "Always allow in this project" row (PermissionPrompt.jsx) */
+.perm-always {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.perm-always small {
+  flex-basis: 100%;
+}
+
+/* a conversation's permission mode (components/PermMode.jsx) */
+.perm-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.perm-mode svg {
+  width: 14px;
+  height: 14px;
+}
+.perm-mode select {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  padding: 2px 2px;
+  cursor: pointer;
+}
+.perm-mode-all {
+  border-color: var(--warn);
+}
+.perm-mode-all svg {
+  color: var(--warn);
+}
+/* Settings › Approvals (components/ApprovalsSettings.jsx) */
+.appr-rules {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.appr-rules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.appr-rules li button {
+  margin-left: auto;
+}
+.appr-modes {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
 /* Flow wizard › Previous sessions (flows/WizardSessions.jsx) */
 .wzs {
   margin-top: 22px;

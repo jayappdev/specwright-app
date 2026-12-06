@@ -15,6 +15,9 @@ The quickest way in: type what you want.
   a few multiple-choice questions (`ask_user`), the likeliest answers
   already chosen. Change what you want, or write your own, and send; it
   then answers with what you chose.
+- **Permissions**: the shield beside the model picks what the AI may do
+  without asking (Ask every time; Allow reads and web, the default; Allow
+  all in this project). See Permissions in the runs guide.
 - **The model**: the pill beside **+** picks the AI model for this
   conversation (Default is the app's model, Settings). The flow wizard
   started from it and **Continue in Ask AI** use the same model.

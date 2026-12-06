@@ -86,6 +86,7 @@ export function useCommandPalette(views, toggleRail) {
       ["runs", "Runs"],
       ["network", "Network and packages"],
       ["secrets", "Secrets"],
+      ["approvals", "Approvals"],
     ])
       out.push({
         id: "settings:" + tab,

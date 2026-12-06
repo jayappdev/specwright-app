@@ -1,8 +1,11 @@
 // Asks whether the AI may use a tool it has no standing permission for
 // (a "permission.request": Claude's WebFetch, a shell tool, an MCP tool that
 // is not pre-allowed). The agent waits until you answer. Allow once lets this
-// call through; Allow for this run stops asking about the same tool until the
-// run ends; Deny tells the AI, with your note, so it can take another route.
+// call through; Allow in this conversation (Ask AI, Flows › Start; elsewhere
+// Allow for this run) stops asking about the same tool for its later
+// messages; Always allow in this project saves a rule, for any use of the
+// tool or only this host, command start or folder (Settings › Approvals);
+// Deny tells the AI, with your note, so it can take another route.
 import { useEffect, useRef, useState } from "react";
 import { backend } from "./backend.js";
 import { S, update, toast, errMsg } from "./store.js";
@@ -119,19 +122,54 @@ export function PermissionPrompt() {
           <button ref={allowBtn} className="btn primary" disabled={busy} onClick={() => answer("once")}>
             <Icon.check /> Allow once
           </button>
-          <button
-            className="btn secondary"
-            disabled={busy}
-            onClick={() => answer("run")}
-            title={"Don't ask again about " + req.tool + " until this run ends"}
-          >
-            Allow for this run
-          </button>
+          {req.conversation ? (
+            <button
+              className="btn secondary"
+              disabled={busy}
+              onClick={() => answer("conversation")}
+              title={"Don't ask again about " + req.tool + " in this conversation, for every later message"}
+            >
+              Allow in this conversation
+            </button>
+          ) : (
+            <button
+              className="btn secondary"
+              disabled={busy}
+              onClick={() => answer("run")}
+              title={"Don't ask again about " + req.tool + " until this run ends"}
+            >
+              Allow for this run
+            </button>
+          )}
           <span className="spacer" />
           <button className="btn danger" disabled={busy} onClick={() => answer("deny")}>
             <Icon.x /> Deny
           </button>
         </div>
+        {!req.input?.unapproved && (
+          <div className="perm-always">
+            <span className="muted">Always allow in this project:</span>
+            {req.scope?.match && (
+              <button
+                className="btn ghost btn-sm"
+                disabled={busy}
+                onClick={() => answer("project-scope")}
+                title={req.tool + ", " + req.scope.label + ": never asked again in this project"}
+              >
+                {req.tool}, {req.scope.label}
+              </button>
+            )}
+            <button
+              className="btn ghost btn-sm"
+              disabled={busy}
+              onClick={() => answer("project")}
+              title={"Any use of " + req.tool + ": never asked again in this project"}
+            >
+              any use of {req.tool}
+            </button>
+            <small className="muted">Change these in Settings › Approvals.</small>
+          </div>
+        )}
       </div>
     </div>
   );

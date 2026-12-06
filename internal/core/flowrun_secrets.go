@@ -124,5 +124,42 @@ func (h *Hub) promptSecrets(ctx context.Context, fr *flowRun) error {
 		}
 		st.Options.AskSecrets = nil
 	})
+	h.keepRunSecrets(runRoot(fr.St), vals)
 	return nil
+}
+
+// runRoot: the run a trial's values belong to (its first base run)
+func runRoot(st FlowRunState) string {
+	if st.Trial != nil && st.Trial.BaseRun != "" {
+		return st.Trial.BaseRun
+	}
+	return st.ID
+}
+
+// keepRunSecrets remembers a run's secret input values for this app
+// session (never saved), for trials on the run.
+func (h *Hub) keepRunSecrets(root string, vals map[string]string) {
+	if root == "" || len(vals) == 0 {
+		return
+	}
+	h.sec.mu.Lock()
+	defer h.sec.mu.Unlock()
+	if h.sec.runs == nil {
+		h.sec.runs = map[string]map[string]string{}
+	}
+	if h.sec.runs[root] == nil {
+		h.sec.runs[root] = map[string]string{}
+	}
+	for k, v := range vals {
+		if v != "" {
+			h.sec.runs[root][k] = v
+		}
+	}
+}
+
+// runSecret is a value keepRunSecrets kept.
+func (h *Hub) runSecret(root, name string) string {
+	h.sec.mu.RLock()
+	defer h.sec.mu.RUnlock()
+	return h.sec.runs[root][name]
 }
