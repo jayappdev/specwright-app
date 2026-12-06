@@ -67,6 +67,10 @@ type secretsState struct {
 	resolved map[string]string                                               // values resolved for tool runs, for leak checks
 	pending  map[string]chan secretAnswer                                    // prompts waiting for the UI, by request id
 	ask      func(context.Context, SecretRequest) (map[string]string, error) // non-UI asker (headless)
+	// runs: a flow run's secret input values, by its first run (a trial's
+	// base), kept in memory for this app session only, so trials on it do
+	// not ask again (flowrun_secrets.go)
+	runs map[string]map[string]string
 }
 
 func envName(s extension.Secret) string {

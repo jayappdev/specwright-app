@@ -7,6 +7,10 @@ Every step type, in a sentence or two. The **Flow step guide** (Help, or
 What the flow asks for each run: text, long text, number, yes/no, choice,
 multiple choice, date, file(s), clipboard, and **secrets** (passwords,
 tokens: masked, never saved, from the keychain, the environment or asked).
+Running again from a step, trying a fix or a new version on an earlier run
+reuses that run's secret values while the app is open; after a restart
+they are read again from the keychain or the environment, or asked for
+when the trial starts.
 
 ## Tool
 Runs a project tool or a built-in tool with arguments (templates such as
