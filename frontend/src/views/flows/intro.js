@@ -82,3 +82,15 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
     noWeb
   );
 }
+
+// CLARIFY_RULE: on Flows › Start, a request (or what the connected sources
+// hold for it) that is not clear enough is clarified with multiple-choice
+// questions (ask_user, shown as a dialog) before the AI answers.
+export const CLARIFY_RULE =
+  "\n\n---\nIF IT IS NOT CLEAR: when the request is ambiguous, or the connected sources do not settle it (a " +
+  "knowledge base has nothing on it, or several different matches; a word could mean more than one thing; a " +
+  "detail that changes the answer is missing), do not guess. Look in the sources first, then call ask_user " +
+  "once with 1 to 4 short multiple-choice questions: 2 to 5 options each, the likeliest recommended with a " +
+  "short why, multiple: true where several can apply, allowOther: true, and an intro saying what is unclear. " +
+  "Then answer with what the person chose. Ask only what changes the answer; when it is clear enough, answer " +
+  "directly without asking.";

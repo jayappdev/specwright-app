@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { routeOf, intentOf, answerOf, endOf } from "./intro.js";
+import { routeOf, intentOf, answerOf, endOf, CLARIFY_RULE } from "./intro.js";
 
 describe("routeOf", () => {
   it("answers questions at once", () => {
@@ -89,5 +89,13 @@ describe("sourcesBlock", async () => {
     expect(k).toContain('Knowledge base: Support docs (search_knowledge with kb "support-docs"');
     expect(k).toContain("Skill: .codegen/skills/project/tone/SKILL.md (read it with read_file");
     expect(b).toContain("Use them quietly");
+  });
+});
+
+describe("CLARIFY_RULE", () => {
+  it("has the AI ask multiple-choice questions with ask_user when unclear", () => {
+    expect(CLARIFY_RULE).toContain("ask_user");
+    expect(CLARIFY_RULE).toMatch(/knowledge base/);
+    expect(CLARIFY_RULE).toMatch(/answer\s+directly/);
   });
 });

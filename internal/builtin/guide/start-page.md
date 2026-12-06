@@ -10,6 +10,11 @@ The quickest way in: type what you want.
   it used: the sources (connectors, knowledge bases, files, tools), the
   switches, and what ran (each tool call's arguments and output), so
   Ask AI and its **Automate this as a flow** keep building on them.
+- **When it is not clear** (the request could mean several things, or the
+  knowledge base and other sources do not settle it), the AI asks first:
+  a few multiple-choice questions (`ask_user`), the likeliest answers
+  already chosen. Change what you want, or write your own, and send; it
+  then answers with what you chose.
 - **The model**: the pill beside **+** picks the AI model for this
   conversation (Default is the app's model, Settings). The flow wizard
   started from it and **Continue in Ask AI** use the same model.
