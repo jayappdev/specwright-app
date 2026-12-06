@@ -1807,3 +1807,14 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.fi-menu-sub .fi-menu-more {
+  color: var(--focus);
+  border-top: 1px dashed var(--border);
+  border-radius: 0 0 9px 9px;
+  margin-top: 2px;
+}
+.kn-head-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

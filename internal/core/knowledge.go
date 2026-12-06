@@ -38,7 +38,7 @@ type KnowledgeBase struct {
 // KBSource is one source: a project folder or file, a web page, or a
 // project tool whose output is indexed (with its arguments).
 type KBSource struct {
-	Kind  string            `json:"kind"` // folder | file | url | tool
+	Kind  string            `json:"kind"` // folder | file | url | tool | github (a github.com link: fetched again at each indexing)
 	Value string            `json:"value"`
 	Args  map[string]string `json:"args,omitempty"` // tool: its arguments
 }
@@ -125,6 +125,12 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 			if !strings.HasPrefix(s.Value, "http://") && !strings.HasPrefix(s.Value, "https://") {
 				return kb, fmt.Errorf("%s is not a web address", s.Value)
 			}
+		case "github":
+			g, err := ParseGitHubURL(s.Value)
+			if err != nil {
+				return kb, err
+			}
+			s.Value = g.String()
 		case "tool":
 		default:
 			return kb, fmt.Errorf("unknown source kind %q", s.Kind)
@@ -132,7 +138,7 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 		srcs = append(srcs, s)
 	}
 	if len(srcs) == 0 {
-		return kb, errors.New("add at least one source: a folder, a file, a web page or a tool")
+		return kb, errors.New("add at least one source: a folder, a file, a web page, a GitHub link or a tool")
 	}
 	kb.Sources = srcs
 	list := h.loadKBs(root)
@@ -315,51 +321,49 @@ func (h *Hub) kbRead(root string, s KBSource, add func(name, title, content stri
 			}
 			return "outside/" + base
 		}
-		var skip kbSkip
-		before := st.Documents
-		one := func(p string) {
-			t, why := readKBFile(p)
-			if why != "" {
-				skip.add(why, name(p))
-				return
-			}
-			title := name(p)
+		title := func(p string) string {
 			if outside {
-				title = p
+				return p
 			}
-			add(name(p), title, t)
+			return name(p)
 		}
-		if !fi.IsDir() {
-			one(abs)
-		} else {
-			_ = filepath.WalkDir(abs, func(p string, d fs.DirEntry, err error) error {
-				if err != nil {
-					skip.add("could not be read: "+shortErr(err), name(p))
-					if d != nil && d.IsDir() {
-						return filepath.SkipDir
-					}
-					return nil
-				}
-				if d.IsDir() {
-					if p != abs && (kbSkipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
-						skip.add("in a folder that is left out (hidden, .git, node_modules, build, target, dist, vendor)", name(p)+"/")
-						return filepath.SkipDir
-					}
-					return nil
-				}
-				if d.Type()&fs.ModeSymlink != 0 {
-					if info, err := os.Stat(p); err != nil || info.IsDir() {
-						return nil // a link to a folder, or a broken one
-					}
-				}
-				one(p)
-				return nil
-			})
+		kbReadTree(abs, fi.IsDir(), s.Value, name, title, add, st)
+	case "github":
+		// fetched again at each indexing (only the folder or file named),
+		// read as a folder, then removed
+		g, err := ParseGitHubURL(s.Value)
+		if err != nil {
+			st.Skipped = append(st.Skipped, s.Value+": "+err.Error())
+			return
 		}
-		st.Skipped = append(st.Skipped, skip.lines()...)
-		if st.Documents == before && len(skip.count) == 0 {
-			st.Skipped = append(st.Skipped, s.Value+": no files in it")
+		fetch := filepath.Join(root, filepath.FromSlash(kbDir), ".fetch")
+		_ = os.MkdirAll(fetch, 0o755)
+		tmp, err := os.MkdirTemp(fetch, "gh-")
+		if err != nil {
+			st.Skipped = append(st.Skipped, s.Value+": "+err.Error())
+			return
 		}
+		defer os.RemoveAll(tmp)
+		dest := filepath.Join(tmp, "repo")
+		if _, err := h.fetchGitHub(g, dest); err != nil {
+			st.Skipped = append(st.Skipped, g.Label()+": "+err.Error())
+			return
+		}
+		abs := dest
+		if g.Path != "" {
+			abs = filepath.Join(dest, filepath.FromSlash(g.Path))
+		}
+		fi, err := os.Stat(abs)
+		if err != nil {
+			st.Skipped = append(st.Skipped, g.Label()+": not found")
+			return
+		}
+		// a document's name: github/owner/repo/<path in the repository>
+		name := func(p string) string {
+			r, _ := filepath.Rel(dest, p)
+			return "github/" + g.Owner + "/" + g.Repo + "/" + filepath.ToSlash(r)
+		}
+		kbReadTree(abs, fi.IsDir(), g.Label(), name, name, add, st)
 	case "url":
 		out, err := h.tools.Call(context.Background(), "fetch_webpage", map[string]any{"url": s.Value, "max_chars": 400000})
 		if err != nil {
@@ -428,4 +432,50 @@ func (h *Hub) knowledgeForTools() []builtin.KnowledgeInfo {
 		out = append(out, builtin.KnowledgeInfo{ID: k.ID, Name: k.Name, Desc: k.Desc, Dir: h.kbIndexDir(root, k.ID)})
 	}
 	return out
+}
+
+// kbReadTree adds the files of a folder (or one file) at abs: name and
+// title say what each document is called.
+func kbReadTree(abs string, isDir bool, label string, name, title func(string) string, add func(name, title, content string), st *KBStats) {
+	var skip kbSkip
+	before := st.Documents
+	one := func(p string) {
+		t, why := readKBFile(p)
+		if why != "" {
+			skip.add(why, name(p))
+			return
+		}
+		add(name(p), title(p), t)
+	}
+	if !isDir {
+		one(abs)
+	} else {
+		_ = filepath.WalkDir(abs, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				skip.add("could not be read: "+shortErr(err), name(p))
+				if d != nil && d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if d.IsDir() {
+				if p != abs && (kbSkipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
+					skip.add("in a folder that is left out (hidden, .git, node_modules, build, target, dist, vendor)", name(p)+"/")
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if d.Type()&fs.ModeSymlink != 0 {
+				if info, err := os.Stat(p); err != nil || info.IsDir() {
+					return nil // a link to a folder, or a broken one
+				}
+			}
+			one(p)
+			return nil
+		})
+	}
+	st.Skipped = append(st.Skipped, skip.lines()...)
+	if st.Documents == before && len(skip.count) == 0 {
+		st.Skipped = append(st.Skipped, label+": no files in it")
+	}
 }

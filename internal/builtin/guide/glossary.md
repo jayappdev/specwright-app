@@ -14,7 +14,7 @@
   databases), Data transformer (diagrams ⇄ text, Markdown → HTML,
   charts), Knowledge (find and read what the project knows) or Action
   (edit, run).
-- **Knowledge base**: named, indexed sources (folders, web pages, a
+- **Knowledge base**: named, indexed sources (folders, web pages, GitHub, a
   connector's export) the AI searches with `search_knowledge`.
 - **Skill**: a file of instructions agents follow.
 - **Trigger**: what starts a flow by itself: a schedule, another flow

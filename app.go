@@ -355,6 +355,16 @@ func (a *App) DeleteProjectLibrary(path string) ([]workflow.Library, error) {
 	return ok(a.hub.DeleteProjectLibrary(path))
 }
 
+// GitHubSkills fetches a GitHub repository or folder and lists the skills in it.
+func (a *App) GitHubSkills(link string) (core.GitHubSkillList, error) {
+	return ok(a.hub.GitHubSkills(link))
+}
+
+// ImportGitHubSkills copies the chosen skills from GitHub into the project.
+func (a *App) ImportGitHubSkills(r core.GitHubSkillImport) ([]workflow.Library, error) {
+	return ok(a.hub.ImportGitHubSkills(r))
+}
+
 // ManagedLibraries lists the corporate libraries (everyone can read them).
 func (a *App) ManagedLibraries() []extension.ManagedLibrary { return val(a.hub.ManagedLibraries()) }
 

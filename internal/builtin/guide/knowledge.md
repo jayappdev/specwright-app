@@ -22,6 +22,12 @@ search it:
   - **The card says which:** after indexing, it lists what was left out
     and why. When nothing was indexed, the list opens by itself.
 - **Web pages**.
+- **GitHub** (**GitHub…**): a repository, a folder in it
+  (`https://github.com/owner/repo/tree/main/docs`) or one file
+  (`…/blob/main/README.md`). Only that folder or file is fetched, with
+  git, each time the knowledge base is indexed; a private repository uses
+  your own git sign-in (e.g. `gh auth login`). The same files are read as
+  for a folder.
 - **A tool's output**: a connector that exports a Confluence space, a
   SharePoint folder or the result of a database query. The tool runs each
   time the knowledge base is indexed, with the arguments you gave.
@@ -79,3 +85,11 @@ for every project. Manage them from Knowledge › **Manage skills** (the
 development wizard's libraries); flows use them under Context and
 skills. On Flows › Start, **+** › **Skills** connects one to a
 conversation: the AI reads it before answering and follows it.
+
+**Import from GitHub…** (on the Skills section, the wizard's project
+skills and **+** › **Skills**) copies skills from a repository or a
+folder in it: each folder with a `SKILL.md` is one skill, named after the
+`name` in its front matter (or the folder). Tick the ones to import; each
+becomes a project skill with its docs and scripts. One the project already
+has is imported only with **Replace** (the old copy goes to the trash).
+Read a skill's scripts before an AI runs them.

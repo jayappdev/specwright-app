@@ -11,6 +11,7 @@ import { PackagesCard } from "./Packages.jsx";
 import { openLibraryEditor, deleteLibrary, deleteSkillFile } from "./LibraryEditor.jsx";
 import { ToolTile, ToolGrid } from "../ToolTile.jsx";
 import { CopilotExtTiles } from "./CopilotExts.jsx";
+import { openGitHubImport } from "../components/GitHubImport.jsx";
 
 const WIZ = [
   ["w-lang", "Language"],
@@ -291,7 +292,8 @@ function LibCard({ id, n, title, desc, scope, key2, modeKey }) {
               )
             ) : (
               <>
-                No project skills yet. Press <b>New skill</b> to create one: it becomes a folder (
+                No project skills yet. Press <b>New skill</b> to create one, or <b>Import from GitHub</b>:
+                each becomes a folder (
                 <code className="inline-code">.codegen/skills/project/&lt;name&gt;/</code>) where you can then
                 add docs in sub-folders and its own <code className="inline-code">scripts/</code>.
               </>
@@ -312,6 +314,13 @@ function LibCard({ id, n, title, desc, scope, key2, modeKey }) {
               </button>
               <button className="btn secondary" onClick={() => openLibraryEditor("project", "script", null)}>
                 <Icon.plus /> New script
+              </button>
+              <button
+                className="btn secondary"
+                title="Copy skills from a GitHub repository into the project"
+                onClick={() => openGitHubImport()}
+              >
+                <Icon.repo /> Import from GitHub…
               </button>
             </>
           )}
