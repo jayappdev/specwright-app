@@ -89,8 +89,21 @@ func findTools(_ context.Context, b *Box, a args) (string, error) {
 	for _, t := range hits {
 		fmt.Fprintf(&out, "- %s (%s%s): %s\n", t.Name, t.Kind, map[bool]string{true: ", in your tools"}[t.Listed], OneLine(t.Desc, 160))
 	}
-	out.WriteString("\nCall find_tools with names to get a tool's arguments. A tool that is not in your tools runs through extension_managed: {\"name\": \"<tool>\", \"arguments\": {…}}.")
+	out.WriteString("\nCall find_tools with names to get a tool's arguments. For a tool that is not among your own tools, " + HowToRun("") + ".")
 	return out.String(), nil
+}
+
+// HowToRun says how an agent runs a FlowWright or project tool that is
+// not among its own tools, whichever way FlowWright reached it: its MCP
+// server (extension_managed), its Copilot extension (specwright_tool) or,
+// with neither, the shell ("$CODEGEN_TOOL" tool …). name "" says it of
+// any tool.
+func HowToRun(name string) string {
+	n := name
+	if n == "" {
+		n = "<tool>"
+	}
+	return fmt.Sprintf("run it by name with the first of these you have: extension_managed {\"name\": %q, \"arguments\": {…}} (FlowWright's MCP server); specwright_tool, the same (its Copilot extension); or your shell: \"$CODEGEN_TOOL\" tool %s '<arguments as one JSON object>'", n, n)
 }
 
 func catalogFind(all []CatalogTool, name string) (CatalogTool, bool) {
@@ -114,7 +127,7 @@ func toolDetail(t CatalogTool) string {
 	if t.Listed {
 		fmt.Fprintf(&b, "\nCall it as your tool %s.\n", t.Name)
 	} else {
-		fmt.Fprintf(&b, "\nCall it through extension_managed: {\"name\": %q, \"arguments\": {…}} (or as your tool %s, if you have it).\n", t.Name, t.Name)
+		fmt.Fprintf(&b, "\nIf %s is among your own tools (agentbridge-%s, mcp__agentbridge__%s, specwright_%s), call it; otherwise %s.\n", t.Name, t.Name, t.Name, t.Name, HowToRun(t.Name))
 	}
 	if t.Schema != nil {
 		s, _ := json.Marshal(t.Schema)

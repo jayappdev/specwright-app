@@ -146,7 +146,7 @@ export const BUILTINS = [
     "name": "find_tools",
     "title": "Find tools",
     "group": "read",
-    "description": "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not listed on their own run through extension_managed. `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
+    "description": "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
