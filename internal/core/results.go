@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"codegen/internal/builtin"
 	"codegen/internal/bus"
 	"codegen/internal/store"
 )
@@ -284,9 +285,9 @@ func (h *Hub) continuationContext(parents []string) (string, error) {
 	if len(flows) > 0 {
 		b.WriteString("\n### Changing a flow\nThe flow(s) above:\n" + strings.Join(flows, "\n") +
 			"\nRead the flow's file to see it. To change it, call FlowWright's save_flow tool with the complete flow JSON and base_flow_id set to its id: it is checked against the Flow Designer format and saved as a new version (the original stays), and its answer lists any problems to fix (fix them and call save_flow again with update_version_id). Do NOT edit .codegen/flows/*.json directly: a file that does not fit the format breaks the flow.\n" +
-			"save_flow is on the agentbridge MCP server: in GitHub Copilot it is named agentbridge-save_flow, in Claude Code mcp__agentbridge__save_flow. If you see only its name, load it with your tool search (search for save_flow); do not look for it in files, and do not search outside this project (that is refused). It needs no approval.\n" +
-			"To run a flow by itself (at a time or every so often, after another flow, or when files change), use FlowWright's schedule_flow tool (agentbridge-schedule_flow in Copilot, mcp__agentbridge__schedule_flow in Claude Code): action list shows its triggers, set adds or changes one, remove deletes one. It saves the trigger into the flow in place (no new version).\n" +
-			"To see what earlier runs did (how something was fixed before, what a flow produced last time), use history_search (agentbridge-history_search in Copilot, mcp__agentbridge__history_search in Claude Code).\n")
+			"save_flow is FlowWright's tool: agentbridge-save_flow in GitHub Copilot, mcp__agentbridge__save_flow in Claude Code, specwright_save_flow from FlowWright's Copilot extension. When none of these is among your tools, " + builtin.HowToRun("save_flow") + "; find_tools (reached the same way) with names [\"save_flow\"] gives its arguments, as does \"$CODEGEN_TOOL\" tool save_flow --schema. Do not look for it in files, and do not search outside this project (that is refused). It needs no approval.\n" +
+			"To run a flow by itself (at a time or every so often, after another flow, or when files change), use FlowWright's schedule_flow tool (the same way as save_flow): action list shows its triggers, set adds or changes one, remove deletes one. It saves the trigger into the flow in place (no new version).\n" +
+			"To see what earlier runs did (how something was fixed before, what a flow produced last time), use history_search (the same way).\n")
 	}
 	b.WriteString("\n---\n\nNow, continuing from the above:\n")
 	return b.String(), nil

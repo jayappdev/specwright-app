@@ -21,7 +21,7 @@ func TestContinuingAFlowRunExplainsSaveFlow(t *testing.T) {
 			break
 		}
 	}
-	for _, want := range []string{".codegen/flows/notes.json", "base_flow_id", "agentbridge-save_flow", "mcp__agentbridge__save_flow", "tool search", "Do NOT edit"} {
+	for _, want := range []string{".codegen/flows/notes.json", "base_flow_id", "agentbridge-save_flow", "mcp__agentbridge__save_flow", "extension_managed", "specwright_save_flow", "specwright_tool", `"$CODEGEN_TOOL" tool save_flow`, "find_tools", "Do NOT edit"} {
 		if !strings.Contains(ctx, want) {
 			t.Fatalf("missing %q in:\n%s", want, ctx)
 		}

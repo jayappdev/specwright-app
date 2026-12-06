@@ -26,15 +26,15 @@ type Runner struct {
 	Agents    *agent.Registry
 	Workspace string
 	// MCPConfig, if set, returns a path to an MCP config for the run plus a
-	// cleanup func. Env returns extra child environment (session token,
-	// bridge address).
-	// The bool says whether to offer project/admin tools (extension_managed);
-	// FlowWright's built-in tools are always attached.
-	MCPConfig func(extensions bool) (string, func(), error)
-	// MCPConfigToken is MCPConfig with a bridge token of the run's own
-	// (StartOptions.Scope), so its tool calls say which run they come from
-	MCPConfigToken func(extensions bool, token string) (string, func(), error)
-	Env            func() []string
+	// cleanup func. The bool says whether to offer project/admin tools
+	// (extension_managed); FlowWright's built-in tools are always attached.
+	// token, when set, is a bridge token of the run's own
+	// (StartOptions.Scope), so its tool calls say which run they come from;
+	// listTools are listed in full beside the core tools
+	// (StartOptions.ListTools).
+	MCPConfig func(extensions bool, token string, listTools []string) (string, func(), error)
+	// Env returns extra child environment (session token, bridge address).
+	Env func() []string
 	// OnStatus is called whenever a step's status changes.
 	OnStatus func(stepID, status, runID string)
 	// LoopConfig tunes loop detection.
@@ -140,6 +140,10 @@ type StartOptions struct {
 	Parallel bool
 	Scope    string
 	Key      string
+	// ListTools are FlowWright tools listed to the agent in full beside
+	// the core ones (extension.CoreTools): a Spec step's spec_index and
+	// spec_report. The others it finds with find_tools.
+	ListTools []string
 }
 
 // NewRunID returns a unique, sortable run id: the local date and time the
@@ -387,17 +391,13 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 			req.AutoAllow = rn.AutoAllow(append([]string{dir}, o.AddDirs...))
 		}
 	}
-	switch {
-	case o.Scope != "" && rn.MCPConfigToken != nil: // tool calls that say which run they come from
-		if p, done, err := rn.MCPConfigToken(!o.NoTools, o.Scope); err == nil {
+	if rn.MCPConfig != nil {
+		if p, done, err := rn.MCPConfig(!o.NoTools, o.Scope, o.ListTools); err == nil {
 			req.MCPConfig = p
 			defer done()
 		}
-		req.Env = append(req.Env, "CODEGEN_BRIDGE_TOKEN="+o.Scope) // the agent's shell: "$CODEGEN_TOOL" tool …
-	case rn.MCPConfig != nil:
-		if p, done, err := rn.MCPConfig(!o.NoTools); err == nil {
-			req.MCPConfig = p
-			defer done()
+		if o.Scope != "" { // tool calls that say which run they come from
+			req.Env = append(req.Env, "CODEGEN_BRIDGE_TOKEN="+o.Scope) // the agent's shell: "$CODEGEN_TOOL" tool …
 		}
 	}
 	emit := func(ev agent.Event) {
@@ -536,7 +536,7 @@ func appOwned(p string) bool {
 // ToolCommandNote tells the agent how to reach FlowWright's tools when its
 // CLI did not load the agentbridge MCP server (extension/toolcli.go).
 const ToolCommandNote = "\n\n(FlowWright's tools — save_flow, schedule_flow, run_flow, history_search, save_tool and its built-ins such as read_file or text_search — reach you in one of three ways; use the first one you have: " +
-	"1) as agentbridge-<name> (Claude Code: mcp__agentbridge__<name>), from its MCP server; " +
+	"1) as agentbridge-<name> (Claude Code: mcp__agentbridge__<name>), from its MCP server, which lists only its core tools on their own: run any other through extension_managed ({\"name\": \"<tool>\", \"arguments\": {…}}), after find_tools with names gives its arguments; " +
 	"2) as specwright_<name> and specwright_tool, from FlowWright's Copilot extension; " +
 	"3) with your shell: \"$CODEGEN_TOOL\" tool list shows them, \"$CODEGEN_TOOL\" tool <name> --schema a tool's arguments, and \"$CODEGEN_TOOL\" tool <name> '<arguments as one JSON object>' runs it (exactly that form, nothing chained to it). " +
 	"Search your tools for them if they are deferred. Never say a FlowWright tool is unavailable before trying 2 and 3.)"

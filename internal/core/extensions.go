@@ -177,8 +177,14 @@ func (h *Hub) mcpConfig(extensions bool) (string, func(), error) {
 
 // mcpConfigToken is mcpConfig with a scoped bridge token (Bridge.NewScope).
 func (h *Hub) mcpConfigToken(extensions bool, token string) (string, func(), error) {
+	return h.mcpConfigFor(extensions, token, nil)
+}
+
+// mcpConfigFor is mcpConfigToken that also lists listTools in full
+// (a Spec step's spec_index and spec_report).
+func (h *Hub) mcpConfigFor(extensions bool, token string, listTools []string) (string, func(), error) {
 	h.ensureCopilotTools()
-	p, err := h.Bridge.WriteMCPConfigToken(filepath.Join(h.Store.Dir(), "tmp"), extensions, token)
+	p, err := h.Bridge.WriteMCPConfigFor(filepath.Join(h.Store.Dir(), "tmp"), extensions, token, listTools)
 	if err != nil {
 		return "", nil, err
 	}

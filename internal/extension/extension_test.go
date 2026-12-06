@@ -116,10 +116,22 @@ func TestBridgeAndMCP(t *testing.T) {
 	if !strings.Contains(lines[1], "echo-arg") || !strings.Contains(lines[1], ToolName) {
 		t.Fatalf("tools/list: %s", lines[1])
 	}
-	// the agent gets a JSON parameter's shape, never the output's
-	if !strings.Contains(lines[1], "Shape: {deep: boolean}") || strings.Contains(lines[1], "OUTPUT-SHAPE-NOT-FOR-AI") {
-		t.Fatalf("tools/list shapes: %s", lines[1])
+	// the list is an index: the arguments come from find_tools, which gets
+	// a JSON parameter's shape (ToolArgsText), never the output's
+	if strings.Contains(lines[1], "Shape:") || strings.Contains(lines[1], "OUTPUT-SHAPE-NOT-FOR-AI") {
+		t.Fatalf("tools/list has the arguments: %s", lines[1])
 	}
+	if a := ToolArgsText(e.Params); !strings.Contains(a, "Shape: {deep: boolean}") || strings.Contains(a, "OUTPUT-SHAPE-NOT-FOR-AI") {
+		t.Fatalf("arguments text: %s", a)
+	}
+	// CODEGEN_BRIDGE_ALL_TOOLS=1: every tool in full, as before
+	t.Setenv("CODEGEN_BRIDGE_ALL_TOOLS", "1")
+	var all bytes.Buffer
+	_ = ServeMCP(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`), &all)
+	if !strings.Contains(all.String(), "Shape: {deep: boolean}") || strings.Contains(all.String(), "OUTPUT-SHAPE-NOT-FOR-AI") {
+		t.Fatalf("all tools: %s", all.String())
+	}
+	t.Setenv("CODEGEN_BRIDGE_ALL_TOOLS", "")
 	var call struct {
 		Result struct {
 			Content []struct{ Text string } `json:"content"`

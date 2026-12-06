@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"sort"
 	"strings"
 	"time"
 )
@@ -89,87 +88,12 @@ func handleMCP(c *bridgeClient, req rpcReq) (any, *rpcErr) {
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "agentbridge", "version": "1.0.0"},
-			"instructions":    "FlowWright's built-in workspace tools: read_file, list_directory, file_search, text_search, find_usages, workspace_changes, create_file, create_directory, edit_file, move_path, delete_path, run_command, get_command_output, get_problems, fetch_webpage and todo_list. Paths are relative to the workspace root. Prefer read_file/text_search/edit_file over shell equivalents. Call extension_managed to run a project or admin tool the user approved.",
+			"instructions":    "FlowWright's workspace tools: read_file, list_directory, file_search, text_search, create_file, edit_file, run_command and get_command_output; paths are relative to the workspace root. Prefer them over shell equivalents. More tools (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications, FlowWright's save_flow, run_flow, schedule_flow, history_search, and the project's own tools) are found with find_tools and run through extension_managed by name.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
-		var out []any
-		var apps []BuiltinInfo
-		// built-in tools: one MCP tool each, with a typed schema
-		if bs, err := c.builtins(); err == nil {
-			for _, b := range bs {
-				if b.App {
-					apps = append(apps, b)
-				}
-				out = append(out, map[string]any{"name": b.Name, "title": b.Title, "description": b.Description, "inputSchema": b.InputSchema,
-					"annotations": map[string]any{"readOnlyHint": b.ReadOnly, "destructiveHint": b.Name == "delete_path", "openWorldHint": b.Name == "fetch_webpage"}})
-			}
-		}
-		out = append(out, map[string]any{"name": PermissionTool, "title": "Ask the user for permission",
-			"description": "Used by the CLI to ask the user whether a tool may run. Do not call it yourself.",
-			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{
-				"tool_name": map[string]any{"type": "string"}, "input": map[string]any{"type": "object", "additionalProperties": true}, "tool_use_id": map[string]any{"type": "string"}},
-				"required": []string{"tool_name"}}})
-		if os.Getenv("CODEGEN_BRIDGE_EXT") == "0" {
-			return map[string]any{"tools": out}, nil
-		}
-		tools, err := c.list()
-		desc := "Run a tool the user approved for this project, or one of FlowWright's own tools."
-		var names []string
-		if err != nil {
-			desc += " (The tool list is unavailable: " + err.Error() + ")"
-		} else {
-			sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })
-			var b strings.Builder
-			b.WriteString(desc + " Available tools:\n")
-			for _, t := range tools {
-				names = append(names, t.Name)
-				fmt.Fprintf(&b, "- %s: %s", t.Name, t.Desc)
-				if len(t.Params) > 0 {
-					var ps []string
-					for _, p := range t.Params {
-						s := p.Name + " (" + p.Type
-						if !p.Required {
-							s += ", optional"
-						}
-						s += "): " + p.Desc
-						if p.Schema != nil && p.Schema.Known() { // a JSON parameter: the shape to send
-							s += " Shape: " + p.Schema.Compact()
-						}
-						ps = append(ps, s)
-					}
-					fmt.Fprintf(&b, " Arguments: %s.", strings.Join(ps, "; "))
-				}
-				b.WriteString("\n")
-			}
-			desc = b.String()
-		}
-		// FlowWright's own tools, for agents that reach tools only through
-		// extension_managed (a Copilot extension's, say)
-		if len(apps) > 0 {
-			var b strings.Builder
-			b.WriteString(desc + "\nFlowWright's own tools (also their own MCP tools; give their arguments as described there):\n")
-			for _, a := range apps {
-				names = append(names, a.Name)
-				fmt.Fprintf(&b, "- %s: %s\n", a.Name, clipDesc(a.Description, 300))
-			}
-			desc = b.String()
-		}
-		nameSchema := map[string]any{"type": "string", "description": "Tool name"}
-		if len(names) > 0 {
-			nameSchema["enum"] = names
-		}
-		out = append(out, map[string]any{
-			"name":        ToolName,
-			"description": desc,
-			"inputSchema": map[string]any{
-				"type":       "object",
-				"properties": map[string]any{"name": nameSchema, "arguments": map[string]any{"type": "object", "description": "Arguments for the tool", "additionalProperties": true}},
-				"required":   []string{"name"},
-			},
-		})
-		return map[string]any{"tools": out}, nil
+		return map[string]any{"tools": c.toolsList()}, nil
 	case "tools/call":
 		var head struct {
 			Name      string          `json:"name"`
@@ -200,6 +124,13 @@ func handleMCP(c *bridgeClient, req rpcReq) (any, *rpcErr) {
 		}
 		if p.Name != ToolName {
 			return nil, &rpcErr{Code: -32602, Message: "unknown tool " + p.Name}
+		}
+		if os.Getenv("CODEGEN_BRIDGE_EXT") == "0" { // no project tools: FlowWright's own only
+			res, err := c.builtin(AppToolName(p.Arguments.Name), decodeArgs(p.Arguments.Arguments))
+			if err != nil {
+				return toolText(err.Error(), true), nil
+			}
+			return toolText(res.Output, res.Error != ""), nil
 		}
 		res, err := c.call(p.Arguments.Name, decodeArgs(p.Arguments.Arguments))
 		if err != nil {

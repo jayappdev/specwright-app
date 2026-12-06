@@ -57,7 +57,7 @@ if (url && token) {
         "Run one of FlowWright's other tools by name, with its arguments as an object. Built-ins: " +
         others.join(", ") +
         (project.length ? ". The project's tools: " + project.join(", ") : "") +
-        ". (The same tools as agentbridge-<name> and agentbridge-extension_managed.)",
+        ". Call find_tools with names first to get a tool's arguments. (The same tools as agentbridge-<name> and agentbridge-extension_managed.)",
       parameters: {
         type: "object",
         properties: {

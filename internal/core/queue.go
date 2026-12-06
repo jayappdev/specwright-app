@@ -31,6 +31,7 @@ import (
 
 	"codegen/internal/builtin"
 	"codegen/internal/bus"
+	"codegen/internal/extension"
 	"codegen/internal/speckit"
 	"codegen/internal/trace"
 	"codegen/internal/workflow"
@@ -749,7 +750,7 @@ func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback stri
 		q = *st.Queue
 	}
 	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: workflow.ItemBudget(h.wf.Budget, q, len(group)), Retries: st.Retries,
-		Title: st.Title + " · " + strings.Join(ids, ", "), Ask: group[0].Text, Parallel: parallel, Scope: scope, Key: key}
+		Title: st.Title + " · " + strings.Join(ids, ", "), Ask: group[0].Text, Parallel: parallel, Scope: scope, Key: key, ListTools: extension.SpecTools}
 	dir := h.specDir()
 	if dir != h.root {
 		o.Dir, o.AddDirs = dir, []string{h.root}
@@ -829,13 +830,13 @@ func (h *Hub) composeGroup(stepID string, group []trace.Item, slice, feedback st
 }
 
 // specReportGuide: how Implement runs report each task (spec_report).
-const specReportGuide = "For each task: build it, then run the build and the tests it names (or the project's tests for what you changed). " +
-	"Then report it with the `spec_report` tool: the task id, outcome (done, partial or blocked), verified (true only when the build and those tests ran and passed), the evidence (the command and its result, e.g. \"mvn test: 14 passed\", or why it could not run) and the files you changed for it. " +
+var specReportGuide = "For each task: build it, then run the build and the tests it names (or the project's tests for what you changed). " +
+	"Then report it with the `spec_report` tool (if it is not among your tools, " + builtin.HowToRun("spec_report") + "): the task id, outcome (done, partial or blocked), verified (true only when the build and those tests ran and passed), the evidence (the command and its result, e.g. \"mvn test: 14 passed\", or why it could not run) and the files you changed for it. " +
 	"Tick it in tasks.md (`- [X]`) only when it is verified. A task counts as done only when it is reported verified and accepted."
 
 // verifyReportGuide: how Verify runs report each requirement.
-const verifyReportGuide = "For each requirement: run its tests (its test tasks below, and the tests of the code its tasks changed), and check its acceptance scenarios against the running behaviour where you can. " +
-	"Then report it with the `spec_report` tool: the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results). Change no code here: report what fails instead."
+var verifyReportGuide = "For each requirement: run its tests (its test tasks below, and the tests of the code its tasks changed), and check its acceptance scenarios against the running behaviour where you can. " +
+	"Then report it with the `spec_report` tool (if it is not among your tools, " + builtin.HowToRun("spec_report") + "): the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results). Change no code here: report what fails instead."
 
 // verifyGuide is the Verify step's guide: every requirement with its test
 // tasks and the code its tasks changed, from the feature's trace.

@@ -58,12 +58,20 @@ func TestBuiltinsOverMCP(t *testing.T) {
 		t.Fatal("edit not written")
 	}
 
-	// extensions off: built-ins stay, extension_managed goes
+	// extensions off: built-ins stay, and extension_managed runs only
+	// FlowWright's other tools (chart, …), never the project's
 	t.Setenv("CODEGEN_BRIDGE_EXT", "0")
 	out.Reset()
-	_ = extension.ServeMCP(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`), &out)
-	if strings.Contains(out.String(), "extension_managed") || !strings.Contains(out.String(), "read_file") {
-		t.Fatal(out.String())
+	_ = extension.ServeMCP(strings.NewReader(strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"extension_managed","arguments":{"name":"todo_list","arguments":{"items":[{"title":"ship it"}]}}}}`,
+	}, "\n")), &out)
+	lines = strings.Split(strings.TrimSpace(out.String()), "\n")
+	if !strings.Contains(lines[0], `"todo_list"`) || !strings.Contains(lines[0], "read_file") || strings.Contains(lines[0], "project's tools:") {
+		t.Fatal(lines[0])
+	}
+	if strings.Contains(lines[1], `"isError":true`) || !strings.Contains(lines[1], "ship it") {
+		t.Fatalf("todo_list through extension_managed: %s", lines[1])
 	}
 }
 
@@ -181,7 +189,7 @@ func TestAppToolsThroughExtensionManaged(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	for _, want := range []string{`"save_flow"`, `"schedule_flow"`, `"run_flow"`, `"save_tool"`, "FlowWright's own tools"} {
+	for _, want := range []string{`"save_flow"`, `"schedule_flow"`, `"run_flow"`, `"save_tool"`, "find_tools"} {
 		if !strings.Contains(lines[0], want) {
 			t.Fatalf("extension_managed does not offer %s:\n%s", want, lines[0])
 		}
