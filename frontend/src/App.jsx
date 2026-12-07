@@ -202,6 +202,11 @@ async function boot() {
   backend.on(onHubEvent);
   loadPendingQuestions(); // questions asked before this window opened
   S.info = await backend.Info().catch(() => null);
+  // who is signed in to GitHub, for greetings (not waited for: gh can be slow)
+  backend
+    .GitHubUser?.()
+    .then((u) => u?.login && ((S.ghUser = u), update()))
+    .catch(() => {});
   // a runner window runs one flow (the desktop app's runner mode; in the
   // browser preview, ?runner=<flow id>)
   S.runner = S.info?.runner || new URLSearchParams(location.search).get("runner") || "";

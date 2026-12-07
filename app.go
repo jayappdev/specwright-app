@@ -339,6 +339,9 @@ func (a *App) ArchiveTool(name string) (core.ArchiveResult, error) {
 	return ok(a.hub.ArchiveTool(name))
 }
 
+// GitHubUser says who is signed in to GitHub (the GitHub CLI), for greetings.
+func (a *App) GitHubUser() core.GitHubUser { return val(a.hub.GitHubUser()) }
+
 // Models lists the AI models each agent offers, for the model pickers.
 func (a *App) Models() []core.AgentModels { return val(a.hub.Models()) }
 
