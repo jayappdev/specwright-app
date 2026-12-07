@@ -26,7 +26,7 @@ type GitHubUser struct {
 	Login string `json:"login,omitempty"`
 	Host  string `json:"host,omitempty"`  // github.com, or the company's GitHub
 	Name  string `json:"name,omitempty"`  // the profile's name, else git's user.name
-	First string `json:"first,omitempty"` // what a greeting calls them: the name's first word, else the login
+	First string `json:"first,omitempty"` // what a greeting calls them: the first name (firstName), else the login
 	Why   string `json:"why,omitempty"`   // why there is no account, when there is none
 }
 
@@ -125,15 +125,34 @@ func (h *Hub) GitHubUser() GitHubUser {
 	if g.Name == "" {
 		g.Name = gitUserName(ctx, env)
 	}
-	g.First = g.Login
-	if f := strings.Fields(g.Name); len(f) > 0 {
-		g.First = f[0]
-	}
+	g.First = firstNonEmpty(firstName(g.Name), g.Login)
 	if g.First != "" {
 		g.Why = ""
 	}
 	ghUser.got, ghUser.at = g, time.Now()
 	return g
+}
+
+// nameSuffixes come after a comma without being a first name ("Ana Smith, Jr.")
+var nameSuffixes = map[string]bool{"jr": true, "sr": true, "ii": true, "iii": true, "iv": true, "phd": true, "md": true, "esq": true}
+
+// firstName is what a greeting calls someone: "Ana Smith" → Ana, and the
+// directory form "Smith, Ana" (or "Smith, Ana Maria") → Ana; a comma before
+// a suffix ("Ana Smith, Jr.") is not that form.
+func firstName(name string) string {
+	name = strings.TrimSpace(name)
+	if last, rest, ok := strings.Cut(name, ","); ok {
+		f := strings.Fields(rest)
+		suffix := len(f) > 0 && nameSuffixes[strings.ToLower(strings.Trim(f[0], "."))]
+		if len(f) > 0 && !suffix {
+			return f[0]
+		}
+		name = last
+	}
+	if f := strings.Fields(name); len(f) > 0 {
+		return f[0]
+	}
+	return ""
 }
 
 // ghWhy says why gh gave no account, in words
