@@ -115,7 +115,7 @@ function BuildRow({ modeKey }) {
 }
 
 // The files in a project skill's folder besides SKILL.md, grouped by folder.
-function SkillFiles({ l, canEdit, scope = "project" }) {
+export function SkillFiles({ l, canEdit, scope = "project" }) {
   const files = l.files || [],
     [all, setAll] = useState(false);
   const shown = all ? files : files.slice(0, 8);
@@ -177,6 +177,54 @@ function SkillFiles({ l, canEdit, scope = "project" }) {
         </span>
       )}
     </div>
+  );
+}
+
+// how the Spec workflow uses a selected skill: read before each step
+// (always) or only when a step needs it, and which saved version
+// (workflow.SkillUse; versions: Library › Skills)
+function SkillUse({ l }) {
+  const p = S.ws.profile,
+    u = p.skillUse?.[l.id] || {};
+  const set = (k, v) => {
+    const next = { ...u, [k]: v };
+    if (!next.mode) delete next.mode;
+    if (!next.version) delete next.version;
+    p.skillUse = { ...(p.skillUse || {}), [l.id]: next };
+    if (!Object.keys(next).length) delete p.skillUse[l.id];
+    update();
+    saveProfile();
+  };
+  return (
+    <span className="lib-use">
+      <select
+        aria-label={"How steps use " + l.name}
+        title="Always: listed for every step to read first. On demand: only its name and description are listed; a step reads it when it needs it (less context)."
+        value={u.mode || ""}
+        onChange={(e) => set("mode", e.target.value)}
+      >
+        <option value="">Always</option>
+        <option value="demand">On demand</option>
+      </select>
+      {l.scope === "project" && (l.versions?.length > 0 || u.version) && (
+        <select
+          aria-label={"Version of " + l.name}
+          title="Which saved version steps use (Library › Skills)"
+          value={u.version || ""}
+          onChange={(e) => set("version", e.target.value)}
+        >
+          <option value="">Current{l.version ? ` (${l.version})` : ""}</option>
+          {(l.versions || []).map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
+          {u.version && !(l.versions || []).includes(u.version) && (
+            <option value={u.version}>{u.version} (deleted: the current one is used)</option>
+          )}
+        </select>
+      )}
+    </span>
   );
 }
 
@@ -253,6 +301,7 @@ function LibCard({ id, n, title, desc, scope, key2, modeKey }) {
                   );
                 })()}
             </label>
+            {l.kind === "skill" && sel.includes(l.id) && <SkillUse l={l} />}
             <span className="lib-actions">
               {canEdit &&
                 !(g && l.managed?.source === "machine") &&
@@ -321,6 +370,13 @@ function LibCard({ id, n, title, desc, scope, key2, modeKey }) {
                 onClick={() => openGitHubImport()}
               >
                 <Icon.repo /> Import from GitHub…
+              </button>
+              <button
+                className="btn secondary"
+                title="Library › Skills: each skill's versions"
+                onClick={() => ((S.view = "skills"), update())}
+              >
+                <Icon.history /> Versions…
               </button>
             </>
           )}

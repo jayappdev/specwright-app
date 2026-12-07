@@ -259,6 +259,9 @@ func (h *Hub) ImportGitHubSkills(r GitHubSkillImport) ([]workflow.Library, error
 			return nil, fmt.Errorf("%s: %s", s.Name, s.Problem)
 		}
 		if s.Exists {
+			if r.Replace { // what the project has now stays a version
+				h.recordSkillVersion(root, s.Name, "", "before import")
+			}
 			if !r.Replace {
 				return nil, fmt.Errorf("the project already has a skill called %s: choose Replace, or leave it out", s.Name)
 			}
@@ -296,6 +299,11 @@ func (h *Hub) ImportGitHubSkills(r GitHubSkillImport) ([]workflow.Library, error
 			}
 		}
 		done = append(done, s.Name)
+		label := g.Ref
+		if label == "" && len(list.Commit) >= 7 {
+			label = list.Commit[:7]
+		}
+		h.recordSkillVersion(root, s.Name, label, g.String()) // skillversions.go
 	}
 	if len(want) > 0 {
 		var miss []string

@@ -341,7 +341,7 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
             </button>
             {sub === "skill" && (
               <div className="fi-menu-sub" role="group" aria-label="Skills">
-                {(S.knSkills || []).map((sk) => (
+                {(S.knSkills || []).flatMap((sk) => [
                   <button
                     key={sk.path}
                     role="menuitemcheckbox"
@@ -359,8 +359,33 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
                     )}
                   >
                     {sk.name}
-                  </button>
-                ))}
+                    {sk.version && <span className="muted"> · {sk.version}</span>}
+                  </button>,
+                  // its other saved versions (Library › Skills)
+                  ...(sk.versions || [])
+                    .filter((v) => v !== sk.version)
+                    .slice(0, 3)
+                    .map((v) => {
+                      const dir = `.codegen/skill-versions/${sk.name}/${v}`;
+                      return (
+                        <button
+                          key={dir}
+                          className="fi-menu-ver"
+                          role="menuitemcheckbox"
+                          aria-checked={x.sources.some(
+                            (s) => s.kind === "skill" && s.value === dir + "/SKILL.md",
+                          )}
+                          title={`Version ${v} of ${sk.name}`}
+                          onClick={act(() =>
+                            addSource(x, "skill", dir + "/SKILL.md", `${sk.name} ${v}`, null, { dir }),
+                          )}
+                        >
+                          <span className="muted">{sk.name} · </span>
+                          {v}
+                        </button>
+                      );
+                    }),
+                ])}
                 {!(S.knSkills || []).length && <p className="muted">No skills yet.</p>}
                 <button
                   className="fi-menu-more"

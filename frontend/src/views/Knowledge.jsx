@@ -244,7 +244,7 @@ export function Knowledge() {
               >
                 <Icon.repo /> Import from GitHub…
               </button>
-              <button className="btn secondary" onClick={() => ((S.view = "wizard"), update())}>
+              <button className="btn secondary" onClick={() => ((S.view = "skills"), update())}>
                 Manage skills
               </button>
             </span>

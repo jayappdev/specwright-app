@@ -49,3 +49,29 @@ func TestItemBudget(t *testing.T) {
 		t.Fatal("a cap where the step has none", b)
 	}
 }
+
+// skills: always (read first), on demand (only listed), and a pinned version
+func TestComposeSkillUse(t *testing.T) {
+	w := &Workflow{Steps: []Step{{ID: "plan", Cmd: "/speckit.plan", Options: Options{Global: true, Project: true}}}}
+	libs := []Library{
+		{ID: "project:skill:api", Name: "api", Kind: "skill", Scope: "project", Note: "REST conventions", Path: ".codegen/skills/project/api/SKILL.md", Dir: ".codegen/skills/project/api", Versions: []string{"v2", "v1"}, Version: "v2"},
+		{ID: "project:skill:style", Name: "style", Kind: "skill", Scope: "project", Note: "How we write", Path: ".codegen/skills/project/style/SKILL.md"},
+		{ID: "global:skill:sec", Name: "sec", Kind: "skill", Scope: "global", Note: "Security checks", Path: ".codegen/skills/global/sec/SKILL.md"},
+	}
+	p := &Profile{Project: []string{"project:skill:api", "project:skill:style"}, Global: []string{"global:skill:sec"},
+		SkillUse: map[string]SkillUse{"project:skill:style": {Mode: "demand"}, "global:skill:sec": {Mode: "demand"}, "project:skill:api": {Version: "v1"}}}
+	out := Compose(w, 0, p, libs, nil, "")
+	if !strings.Contains(out, "## Project skills and scripts\n- api (version v1) (skill): `.codegen/skill-versions/api/v1/SKILL.md`") ||
+		!strings.Contains(out, "`.codegen/skill-versions/api/v1/`") {
+		t.Fatalf("pinned:\n%s", out)
+	}
+	if strings.Contains(out, "## Corporate skills") ||
+		!strings.Contains(out, "## Skills on demand (read one only when this step needs it)\n- sec: Security checks — `.codegen/skills/global/sec/SKILL.md`\n- style: How we write — `.codegen/skills/project/style/SKILL.md`") {
+		t.Fatalf("on demand:\n%s", out)
+	}
+	// a version that is not saved (any more): the current one
+	p.SkillUse["project:skill:api"] = SkillUse{Version: "v9"}
+	if out = Compose(w, 0, p, libs, nil, ""); !strings.Contains(out, "- api (skill): `.codegen/skills/project/api/SKILL.md`") {
+		t.Fatalf("unknown version:\n%s", out)
+	}
+}

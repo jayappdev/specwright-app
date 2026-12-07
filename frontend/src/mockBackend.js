@@ -815,6 +815,13 @@ export function createMockBackend(methods) {
           note: (db.files[p].split("\n")[1] || "").replace(/^#\s*/, ""),
         });
     }
+    // project skills: their saved versions, and the one the folder holds
+    for (const l of out) {
+      const m = l.kind === "skill" && l.scope === "project" && db.skillMeta?.[l.name];
+      if (!m) continue;
+      l.versions = [...m.versions].reverse().map((v) => v.version);
+      l.version = m.current && m.hash === snapHash(skillSnap(l)) ? m.current : "";
+    }
     return out;
   };
   // --- admin (browser preview: no real crypto; the desktop app signs with Ed25519) ---
@@ -889,6 +896,68 @@ export function createMockBackend(methods) {
           }
         : l;
     });
+  };
+  // versions of project skills (core/skillversions.go): copies of the
+  // skill's files under .codegen/skill-versions/<name>/<version>/
+  const vmeta = (n) => ((db.skillMeta ||= {})[n] ||= { current: "", hash: "", versions: [] });
+  const projSkill = (n) => {
+    const l = libraries().find((x) => x.kind === "skill" && x.scope === "project" && x.name === n);
+    if (!l) throw new Error(`no project skill called "${n}"`);
+    return l;
+  };
+  function skillSnap(l) {
+    const s = { "SKILL.md": db.files[l.path] };
+    for (const f of l.files || []) s[f] = db.files[l.dir + "/" + f];
+    return s;
+  }
+  // a function declaration: libraries() above uses it
+  function snapHash(s) {
+    return JSON.stringify(Object.entries(s).sort());
+  }
+  const vList = (l) => {
+    const m = vmeta(l.name),
+      hash = snapHash(skillSnap(l)),
+      current = m.current && m.hash === hash ? m.current : "";
+    return {
+      name: l.name,
+      current,
+      changed: !m.versions.some((v) => v.hash === hash),
+      versions: [...m.versions].reverse().map((v) => {
+        const dir = `.codegen/skill-versions/${l.name}/${v.version}`;
+        return { ...v, dir, path: dir + "/SKILL.md", current: v.version === current };
+      }),
+    };
+  };
+  const saveVer = (l, version, source, note, auto) => {
+    if (version && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(version))
+      throw new Error("a version name uses letters, digits, '.', '-' and '_', e.g. 1.2.0 or v3 (up to 40)");
+    const m = vmeta(l.name),
+      snap = skillSnap(l),
+      hash = snapHash(snap);
+    const same = m.versions.find((v) => v.hash === hash);
+    if (same) {
+      if (!auto) throw new Error(`this content is already saved as version ${same.version}`);
+      Object.assign(m, { current: same.version, hash });
+      return;
+    }
+    const taken = (v) => m.versions.some((x) => x.version.toLowerCase() === v.toLowerCase());
+    if (!version) for (let n = m.versions.length + 1; taken((version = "v" + n)); n++);
+    else if (taken(version)) {
+      if (!auto) throw new Error(`${l.name} already has a version ${version}`);
+      const base = version;
+      for (let n = 2; taken(version); n++) version = `${base}-${n}`;
+    }
+    for (const [f, c] of Object.entries(snap))
+      db.files[`.codegen/skill-versions/${l.name}/${version}/${f}`] = c;
+    m.versions.push({ version, saved: new Date().toISOString(), source, note, hash });
+    Object.assign(m, { current: version, hash });
+  };
+  const recordVer = (n, version, source) => {
+    try {
+      saveVer(projSkill(n), version, source, "", true);
+    } catch {
+      /* the skill itself is saved */
+    }
   };
   const savAdm = () => {
     try {
@@ -9108,12 +9177,52 @@ export function createMockBackend(methods) {
         if (dir + "SKILL.md" in db.files) {
           if (!r.replace)
             throw new Error(`the project already has a skill ${name}: tick Replace to overwrite it`);
+          recordVer(name, "", "before import");
           for (const f of Object.keys(db.files)) if (f.startsWith(dir)) delete db.files[f];
         }
         for (const [f, c] of Object.entries(x.files)) db.files[dir + f] = c;
+        recordVer(name, g.ref || "3f2a9c1", g.link);
       }
       persist();
       return annotated();
+    },
+    async SkillVersions(name) {
+      return vList(projSkill(name));
+    },
+    async SaveSkillVersion(name, version, note) {
+      const l = projSkill(name);
+      saveVer(l, (version || "").trim(), "saved", (note || "").trim(), false);
+      persist();
+      return vList(l);
+    },
+    async UseSkillVersion(name, version) {
+      let l = projSkill(name);
+      if (!vmeta(name).versions.some((v) => v.version === version))
+        throw new Error(`${name} has no version ${version}`);
+      saveVer(l, "", "unsaved changes", "saved before using " + version, true);
+      const from = `.codegen/skill-versions/${name}/${version}/`;
+      if (!l.dir)
+        db.files[l.path] = db.files[from + "SKILL.md"]; // a single-file skill
+      else {
+        for (const f of Object.keys(db.files)) if (f.startsWith(l.dir + "/")) delete db.files[f];
+        for (const f of Object.keys(db.files))
+          if (f.startsWith(from)) db.files[l.dir + "/" + f.slice(from.length)] = db.files[f];
+      }
+      l = projSkill(name);
+      Object.assign(vmeta(name), { current: version, hash: snapHash(skillSnap(l)) });
+      persist();
+      return vList(l);
+    },
+    async DeleteSkillVersion(name, version) {
+      const l = projSkill(name),
+        m = vmeta(name);
+      if (vList(l).current === version)
+        throw new Error(`${version} is the version in use: use another one first`);
+      m.versions = m.versions.filter((v) => v.version !== version);
+      const dir = `.codegen/skill-versions/${name}/${version}/`;
+      for (const f of Object.keys(db.files)) if (f.startsWith(dir)) delete db.files[f];
+      persist();
+      return vList(l);
     },
     async ManagedLibraries() {
       return clone(adm.libs.map((l) => ({ ...l, status: "verified", source: "app" })));
@@ -9210,6 +9319,8 @@ export function createMockBackend(methods) {
       let rel = r.kind === "skill" ? `.codegen/skills/project/${name}/SKILL.md` : `.codegen/scripts/${name}`;
       if (r.kind === "skill" && r.oldPath === `.codegen/skills/project/${name}.md`) rel = r.oldPath;
       if (r.oldPath !== rel && rel in db.files) throw new Error(`a ${r.kind} called ${name} already exists`);
+      const before = r.kind === "skill" && r.oldPath && libraries().find((l) => l.path === r.oldPath);
+      if (before) recordVer(before.name, "", "before edit");
       if (r.kind === "skill" && r.oldPath && r.oldPath !== rel && r.oldPath.endsWith("/SKILL.md")) {
         // a skill folder keeps its docs and scripts
         const from = r.oldPath.replace(/\/SKILL\.md$/, "/"),
@@ -9231,6 +9342,7 @@ export function createMockBackend(methods) {
           newId = `project:${r.kind}:${name}`;
         db.profile.project = (db.profile.project || []).map((x) => (x === oldId ? newId : x));
       }
+      if (r.kind === "skill") recordVer(name, "", "edited");
       persist();
       return annotated();
     },
