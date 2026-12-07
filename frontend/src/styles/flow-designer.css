@@ -1642,6 +1642,20 @@
   flex-direction: column;
   gap: 28px;
 }
+.kn-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kn-search {
+  max-width: 440px;
+}
+.kn-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 4px;
+}
 .kn-head h1 {
   margin: 0 0 6px;
   font-size: 22px;
