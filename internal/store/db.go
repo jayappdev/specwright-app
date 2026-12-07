@@ -35,6 +35,7 @@ import (
 	"unicode"
 
 	"codegen/internal/bus"
+	"codegen/internal/sqlitex"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver
 )
@@ -44,7 +45,8 @@ const schemaVersion = 2
 
 func openDB(dir string) (*sql.DB, error) {
 	p := filepath.Join(dir, "history.db")
-	db, err := sql.Open("sqlite", "file:"+p+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)")
+	_ = sqlitex.Adopt(p) // saved before the path was escaped
+	db, err := sql.Open("sqlite", sqlitex.DSN(p, "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)"))
 	if err != nil {
 		return nil, err
 	}

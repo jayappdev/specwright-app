@@ -19,6 +19,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
+
+	"codegen/internal/sqlitex"
 )
 
 // File is the memory database, relative to the project.
@@ -133,7 +135,8 @@ var schema = []string{
 // Open opens (making it the first time) the project's memory.
 func Open(root string) (*DB, error) {
 	path := filepath.Join(root, filepath.FromSlash(File))
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(3000)&_pragma=journal_mode(WAL)")
+	_ = sqlitex.Adopt(path) // saved before the path was escaped
+	db, err := sql.Open("sqlite", sqlitex.DSN(path, "_pragma=busy_timeout(3000)&_pragma=journal_mode(WAL)"))
 	if err != nil {
 		return nil, err
 	}
