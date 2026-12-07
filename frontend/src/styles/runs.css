@@ -7548,3 +7548,15 @@ button.ctx-chip {
   text-transform: none;
   letter-spacing: normal;
 }
+.chat-skill-menu {
+  width: min(420px, calc(100vw - 32px));
+  max-height: 60vh;
+  overflow: auto;
+}
+.chat-skill-menu .sk-pick li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}

@@ -720,6 +720,11 @@ func (a *App) SetChatConnectors(flowID, id string, ids []string) (chat.Session, 
 	return ok(a.hub.SetChatConnectors(flowID, id, ids))
 }
 
+// SetChatSkills sets the skills added to a chat session.
+func (a *App) SetChatSkills(flowID, id string, skills []chat.Skill) (chat.Session, error) {
+	return ok(a.hub.SetChatSkills(flowID, id, skills))
+}
+
 // ToolConnections lists the project's saved tool parameters.
 func (a *App) ToolConnections() (map[string]core.ToolConnection, error) {
 	return ok(a.hub.ToolConnections())

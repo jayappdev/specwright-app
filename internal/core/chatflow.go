@@ -72,7 +72,9 @@ type ChatflowInfo struct {
 	// Instructions: the Chat step's own guidance (Context panel), and Model
 	// when the step sets one
 	Instructions string `json:"instructions,omitempty"`
-	Model        string `json:"model,omitempty"`
+	// Skills: the Chatflow's own skills (its chats read them too)
+	Skills []flow.Skill `json:"skills,omitempty"`
+	Model  string       `json:"model,omitempty"`
 }
 
 func chatKey(flowID, id string) string { return flowID + "/" + id }
@@ -147,7 +149,7 @@ func (h *Hub) chatflowInfo(f *flow.Flow) ChatflowInfo {
 			info.Setup = append(info.Setup, firstNonEmpty(n.Title, n.ID))
 		}
 	}
-	info.CostLimit = c.CostLimit
+	info.CostLimit, info.Skills = c.CostLimit, f.Skills
 	info.Instructions, info.Model = strings.TrimSpace(c.Instructions), c.Model
 	for _, t := range info.Tools {
 		if !h.chatToolReadOnly(f, t) {
@@ -227,6 +229,34 @@ func (h *Hub) ChatData(flowID, id, name string) (string, error) {
 		return "", err
 	}
 	return st.GetData(flowID, id, name)
+}
+
+// SetChatSkills sets the skills added to a session (on top of the
+// Chatflow's); the next message tells an AI already in the conversation.
+func (h *Hub) SetChatSkills(flowID, id string, skills []chat.Skill) (chat.Session, error) {
+	st, _, err := h.chatStore()
+	if err != nil {
+		return chat.Session{}, err
+	}
+	var clean []chat.Skill
+	for _, x := range skills {
+		x.Path = strings.TrimSpace(x.Path)
+		if x.Path == "" || filepath.IsAbs(x.Path) || strings.HasPrefix(filepath.ToSlash(filepath.Clean(x.Path)), "..") {
+			return chat.Session{}, fmt.Errorf("a skill is a file in the project: %q", x.Path)
+		}
+		if x.Mode != "" && x.Mode != "demand" {
+			return chat.Session{}, fmt.Errorf("a skill's mode is always or demand, not %q", x.Mode)
+		}
+		if !slices.ContainsFunc(clean, func(c chat.Skill) bool { return c.Path == x.Path }) {
+			clean = append(clean, x)
+		}
+	}
+	s, err := st.Update(flowID, id, func(s *chat.Session) {
+		s.Skills = clean
+		s.SkillsNew = s.AgentSession != "" && len(clean) > 0
+	})
+	h.chatPublish(s, "Skills")
+	return s, err
 }
 
 // RenameChatSession gives a session a title.
@@ -670,7 +700,13 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	}
 	req := agent.Request{Purpose: "chat", Step: "chat", Dir: root, Model: s.Model, Env: h.childEnv(), ReadOnly: true}
 	memText, memUsed := h.chatMemory(root, f, s)
-	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+h.connectorsText(root, s.Connectors)+memText+h.preferencesBlock(root, f, false), !h.memoryOff(root, f))
+	first := chatPrompt(f, data, s, history, question, h.chatToolsText(f, data.toolsText())+h.connectorsText(root, s.Connectors)+h.skillsBlock(chatSkills(f, s.Skills))+memText+h.preferencesBlock(root, f, false), !h.memoryOff(root, f))
+	if s.SkillsNew && s.AgentSession != "" { // skills added since the AI started
+		if t := h.skillsBlock(chatSkills(&flow.Flow{}, s.Skills)); t != "" {
+			question = "THE PERSON ADDED SKILLS TO THIS CONVERSATION:" + t + "\n\n" + question
+		}
+		_, _ = st.Update(s.Flow, s.ID, func(x *chat.Session) { x.SkillsNew = false })
+	}
 	if s.ConnectorsNew && s.AgentSession != "" { // connectors.go: imported since the AI started
 		question = "THE PERSON CONNECTED DATA SOURCES (you can run them now):" + h.connectorsText(root, s.Connectors) + "\n\n" + question
 		_, _ = st.Update(s.Flow, s.ID, func(x *chat.Session) { x.ConnectorsNew = false })

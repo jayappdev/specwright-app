@@ -6512,6 +6512,14 @@ export function createMockBackend(methods) {
       persist();
       return clone(sess);
     },
+    async SetChatSkills(flow, id, skills) {
+      const sess = db.chats?.sessions.find((s) => s.flow === flow && s.id === id);
+      if (!sess) throw new Error("no session " + id);
+      const seen = new Set();
+      sess.skills = (skills || []).filter((x) => x.path && !seen.has(x.path) && seen.add(x.path));
+      persist();
+      return clone(sess);
+    },
     async ToolConnections() {
       return clone(db.connections || {});
     },
@@ -7356,6 +7364,7 @@ export function createMockBackend(methods) {
             name: f.name,
             desc: f.description || "",
             inputs: f.inputs || [],
+            skills: f.skills || [],
             starters: (chat.starters || []).filter((x) => x.trim()),
             setup: f.nodes
               .filter((n) => setupIds.has(n.id) && n.type !== "start")

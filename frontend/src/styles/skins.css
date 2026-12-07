@@ -419,3 +419,6 @@
 .font-preview code {
   color: var(--syn-function);
 }
+.sk-pick .lib-use {
+  margin: 2px 0 4px 24px;
+}

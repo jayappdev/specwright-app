@@ -125,6 +125,7 @@ const METHODS = [
   "SaveConnector",
   "DeleteConnector",
   "SetChatConnectors",
+  "SetChatSkills",
   "ConnectorCredentials",
   "SetConnectorSecret",
   "ExecutedIn",

@@ -6,6 +6,7 @@
 // charts show at once. Files can be attached; suggested follow-ups and
 // /refresh, /data and /steps work in the message box.
 import { ChatConnectors } from "../components/ChatConnectors.jsx";
+import { ChatSkills } from "../components/ChatSkills.jsx";
 import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
@@ -667,6 +668,15 @@ function Conversation({ s, f }) {
           </div>
         </div>
         <div className="chat-head-acts">
+          <ChatSkills
+            s={s}
+            flowSkills={(c.flows || []).find((x) => x.id === s.flow)?.skills || []}
+            onChange={(n) => {
+              const i = c.sessions.findIndex((x) => x.flow === n.flow && x.id === n.id);
+              if (i >= 0) c.sessions[i] = n;
+              update();
+            }}
+          />
           <ChatConnectors
             s={s}
             onChange={(n) => {
