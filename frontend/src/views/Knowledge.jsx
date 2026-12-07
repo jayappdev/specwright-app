@@ -22,8 +22,20 @@ import { NeedWorkspace } from "./Wizard.jsx";
 import { openFilePicker } from "../components/filePick.js";
 import { categoryOf } from "../toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
+import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
 
-const kn = () => (S.kn ||= { list: null, edit: null, busy: "" });
+const kn = () => (S.kn ||= { list: null, edit: null, busy: "", q: "" });
+
+// "Showing 2 of 5", or that nothing matched the search
+function NoMatch({ q, what }) {
+  return (
+    <p className="muted kn-nomatch">
+      No {what} match “{q.trim()}”.
+    </p>
+  );
+}
+const countOf = (shown, all) =>
+  shown < all ? <span className="kn-count">{`${shown} of ${all}`}</span> : null;
 
 export async function loadKnowledge() {
   const k = kn();
@@ -82,6 +94,8 @@ export function Knowledge() {
     }
   }, [S.ws?.root]);
   if (!S.ws) return <NeedWorkspace what="knowledge" />;
+  const kbs = (k.list || []).filter((kb) => matchesQuery(k.q, kbTexts(kb)));
+  const skills = (S.knSkills || []).filter((x) => matchesQuery(k.q, skillTexts(x)));
   return (
     <section className="view kn-view">
       <div className="kn">
@@ -93,12 +107,23 @@ export function Knowledge() {
               follows. Connect them to a conversation with the + button on Flows › Start.
             </p>
           </div>
+          <input
+            type="search"
+            className="hk-search kn-search"
+            value={k.q}
+            placeholder="Search knowledge bases, connectors and skills"
+            aria-label="Search knowledge bases, connectors and skills"
+            onChange={(e) => {
+              k.q = e.target.value;
+              update();
+            }}
+          />
         </header>
 
         <section className="kn-section">
           <div className="kn-section-head">
             <h2>
-              <Icon.book /> Knowledge bases
+              <Icon.book /> Knowledge bases {k.list && countOf(kbs.length, k.list.length)}
             </h2>
             {!k.edit && (
               <button
@@ -117,9 +142,11 @@ export function Knowledge() {
           {k.edit && <Editor />}
           {k.list === null ? (
             <p className="muted">Loading…</p>
+          ) : k.list.length && !kbs.length ? (
+            <NoMatch q={k.q} what="knowledge bases" />
           ) : k.list.length ? (
             <div className="kn-cards">
-              {k.list.map((kb) => (
+              {kbs.map((kb) => (
                 <article key={kb.id} className="kn-card">
                   <div className="kn-card-top">
                     <b>{kb.name}</b>
@@ -229,12 +256,12 @@ export function Knowledge() {
           )}
         </section>
 
-        <Connectors />
+        <Connectors q={k.q} />
 
         <section className="kn-section">
           <div className="kn-section-head">
             <h2>
-              <Icon.spark /> Skills
+              <Icon.spark /> Skills {countOf(skills.length, (S.knSkills || []).length)}
             </h2>
             <span className="kn-head-actions">
               <button
@@ -253,9 +280,11 @@ export function Knowledge() {
             Instructions agents follow: how to write, which conventions to keep, what to check. The project's
             skills and the ones your organisation publishes. Connect one to a conversation from the + menu.
           </p>
-          {(S.knSkills || []).length ? (
+          {(S.knSkills || []).length && !skills.length ? (
+            <NoMatch q={k.q} what="skills" />
+          ) : (S.knSkills || []).length ? (
             <div className="kn-cards">
-              {S.knSkills.map((x) => (
+              {skills.map((x) => (
                 <article key={x.id || x.path} className="kn-card">
                   <div className="kn-card-top">
                     <b>{x.name}</b>
@@ -309,19 +338,20 @@ function ToolPick({ intro, onPick }) {
 
 // Connectors: a project tool with its configuration fixed; the AI decides
 // only the query or the link each call
-function Connectors() {
+function Connectors({ q }) {
   const [pick, setPick] = useState(false);
   useEffect(() => {
     if (S.ws && !S.ws.extensions) refreshExtensions();
     if (S.ws && !S.toolCats) loadToolCats();
   }, []);
   const list = S.connectors;
+  const shown = (list || []).filter((c) => matchesQuery(q, connectorTexts(c)));
   const edit = (c) => openConnectTool(c.tool, { mode: "connector", connector: c, onDone: loadKnowledge });
   return (
     <section className="kn-section">
       <div className="kn-section-head">
         <h2>
-          <Icon.tool /> Connectors
+          <Icon.tool /> Connectors {list && countOf(shown.length, list.length)}
         </h2>
         <button className="btn primary" onClick={() => setPick(!pick)}>
           <Icon.plus /> New connector
@@ -343,9 +373,11 @@ function Connectors() {
       )}
       {list === undefined ? (
         <p className="muted">Loading…</p>
+      ) : list.length && !shown.length ? (
+        <NoMatch q={q} what="connectors" />
       ) : list.length ? (
         <div className="kn-cards">
-          {list.map((c) => (
+          {shown.map((c) => (
             <article key={c.id} className="kn-card">
               <div className="kn-card-top">
                 <b>{c.name}</b>
