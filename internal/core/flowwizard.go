@@ -621,6 +621,7 @@ func (h *Hub) WizardApply(id, draftID, name string) (FlowState, error) {
 	if f.Context.Text == "" && s.Plan != "" {
 		f.Context.Text = wizContext(s)
 	}
+	starts := s.Intent.applyStart(&f) // flowintent.go: the schedule, files or flow that starts it
 	st, err := h.SaveFlow(f)
 	if err != nil {
 		return FlowState{}, err
@@ -628,6 +629,14 @@ func (h *Hub) WizardApply(id, draftID, name string) (FlowState, error) {
 	d.Applied = st.Flow.ID
 	ap := WizApplied{Draft: d.ID, Flow: st.Flow.ID, At: time.Now()}
 	summary := fmt.Sprintf("You applied %s v%d as the flow %s", d.Title, d.Version, st.Flow.Name)
+	if starts != "" {
+		summary += ", which starts by itself " + starts
+		for _, is := range st.Issues {
+			if is.Node == "start" && (strings.HasPrefix(is.Message, "Trigger") || strings.HasPrefix(is.Message, "Schedule")) {
+				s.Notes = appendOnce(s.Notes, "Its trigger: "+is.Message+" Set it in Flow Designer › Inputs › Triggers.")
+			}
+		}
+	}
 	if s.Intent != nil && s.Intent.Chat { // flowintent.go: chat about its results
 		if ap.Chat, err = h.chatflowFor(root, *st.Flow); err != nil {
 			s.Notes = appendOnce(s.Notes, "The Chatflow could not be made: "+err.Error())

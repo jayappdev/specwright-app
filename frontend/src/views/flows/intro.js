@@ -1,3 +1,5 @@
+import { checkSchedule } from "../../schedule.js";
+
 // The Flow designer's start page (FlowIntro.jsx): which way a request goes.
 //   answer     a question or a one-time ask: answered at once, in a chat
 //   build      work that repeats or runs on its own: a few questions, then the flow wizard
@@ -18,9 +20,26 @@ export function routeOf(text = "") {
 }
 
 // intentOf: the answers to the start page's questions, as the wizard takes
-// them (core.WizIntent)
+// them (core.WizIntent): start is what starts the flow (manual | schedule |
+// files | flow), trigger its schedule, files or flow
 export function intentOf(a = {}) {
-  return { often: a.often === "once" ? "once" : "many", noAI: a.noAI === true, chat: a.chat === true };
+  const i = { often: a.often === "once" ? "once" : "many", noAI: a.noAI === true, chat: a.chat === true };
+  if (START_KINDS.includes(a.start)) i.start = a.start;
+  if (i.start && i.start !== "manual" && a.trigger) i.trigger = { ...a.trigger, kind: i.start };
+  return i;
+}
+
+export const START_KINDS = ["manual", "schedule", "files", "flow"];
+
+// checkStart: what the chosen start still needs ("" when it is complete);
+// the same rules as core WizIntent.checkStart
+export function checkStart(start, t) {
+  if (!start) return "choose what starts it";
+  if (start === "manual") return "";
+  if (start === "schedule") return checkSchedule(t?.schedule);
+  if (start === "files") return t?.files?.paths?.length ? "" : "say which files to watch, e.g. inbox/*.csv";
+  if (start === "flow") return t?.after?.flow ? "" : "choose the flow it starts after";
+  return "choose what starts it";
 }
 
 // answerOf: a run's answer so far (its model text)

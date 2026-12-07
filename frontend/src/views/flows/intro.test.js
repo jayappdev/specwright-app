@@ -17,6 +17,29 @@ describe("routeOf", () => {
   });
 });
 
+describe("checkStart", async () => {
+  const { checkStart } = await import("./intro.js");
+  it("says what a start still needs", () => {
+    expect(checkStart("")).toBe("choose what starts it");
+    expect(checkStart("manual")).toBe("");
+    expect(checkStart("schedule", { schedule: { mode: "daily", time: "09:00" } })).toBe("");
+    expect(checkStart("schedule", { schedule: { mode: "weekly", time: "09:00" } })).toContain("days");
+    expect(checkStart("files", { files: { paths: [] } })).toContain("which files");
+    expect(checkStart("flow", { after: { flow: "" } })).toContain("choose the flow");
+  });
+  it("is sent with the intent only when it starts by itself", () => {
+    const t = { schedule: { mode: "daily", time: "09:00" } };
+    expect(intentOf({ start: "manual", trigger: t })).toEqual({
+      often: "many",
+      noAI: false,
+      chat: false,
+      start: "manual",
+    });
+    expect(intentOf({ start: "schedule", trigger: t }).trigger).toEqual({ ...t, kind: "schedule" });
+    expect(intentOf({ start: "hourly" }).start).toBeUndefined();
+  });
+});
+
 describe("intentOf", () => {
   it("maps the answers, many times by default", () => {
     expect(intentOf({})).toEqual({ often: "many", noAI: false, chat: false });

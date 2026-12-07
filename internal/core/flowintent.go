@@ -9,7 +9,9 @@ package core
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +26,11 @@ type WizIntent struct {
 	Often string `json:"often,omitempty"` // once | many
 	NoAI  bool   `json:"noAI,omitempty"`  // it must run when no AI is available
 	Chat  bool   `json:"chat,omitempty"`  // chat about the results afterwards
+	// Start: what starts it: "manual" (on demand), "schedule", "files" (when
+	// files change) or "flow" (after another flow); "" = not said. Trigger
+	// is the schedule, files or flow, added to the flow when it is applied.
+	Start   string        `json:"start,omitempty"`
+	Trigger *flow.Trigger `json:"trigger,omitempty"`
 	// Sources: what the conversation it came from was connected to (Flows ›
 	// Start): connectors, tools, knowledge bases, files, pages, skills.
 	// The flow is built on them, with their credentials as they were set.
@@ -55,6 +62,9 @@ type WizSource struct {
 func (h *Hub) WizardStartWith(request, model string, in WizIntent) (WizardSession, error) {
 	if len(in.Conversation) > 6000 {
 		in.Conversation = in.Conversation[:6000] + "\n…(cut)"
+	}
+	if err := in.checkStart(); err != nil {
+		return WizardSession{}, err
 	}
 	h.describeSources(&in)
 	in.Executed = h.executedIn(in.Runs)
@@ -367,6 +377,9 @@ func (in *WizIntent) brief() string {
 	case "once":
 		l = append(l, "It runs once.")
 	}
+	if s := in.startBrief(); s != "" {
+		l = append(l, s)
+	}
 	if in.NoAI {
 		l = append(l, "It must run when no AI is available: no AI steps at all (no ai, improve or context step, no Ask AI transform, no field the AI fills); tools and deterministic steps only. What needs judgement becomes a rule the user can set, or a new tool.")
 	}
@@ -400,6 +413,97 @@ func (in *WizIntent) brief() string {
 }
 
 func (in *WizIntent) noAI() bool { return in != nil && in.NoAI }
+
+// The inputs a trigger fills with what started the run (Apply maps them).
+const (
+	triggerFilesInput  = "changed_files"
+	triggerOutputInput = "previous_output"
+)
+
+// startTrigger: the trigger the person chose, nil for on demand or not said
+func (in *WizIntent) startTrigger() *flow.Trigger {
+	if in == nil || in.Trigger == nil || in.Start == "manual" || in.Start == "" {
+		return nil
+	}
+	t := *in.Trigger
+	t.Kind = in.Start
+	return &t
+}
+
+// checkStart: the start is one the app knows, with what it needs
+func (in *WizIntent) checkStart() error {
+	switch in.Start {
+	case "", "manual":
+		in.Trigger = nil
+		return nil
+	case "schedule", "files", "flow":
+	default:
+		return fmt.Errorf("%q is not how a flow starts: on demand (manual), on a schedule, when files change or after another flow", in.Start)
+	}
+	t := in.startTrigger()
+	if t == nil {
+		return errors.New("say when it starts: the schedule, the files to watch or the flow it follows")
+	}
+	g := flow.Flow{ID: "new", Triggers: []flow.Trigger{{ID: "t", Kind: t.Kind, Schedule: t.Schedule, After: t.After, Files: t.Files}}}
+	for _, is := range flow.Validate(&g, nil) {
+		if is.Level == "error" && (strings.HasPrefix(is.Message, "Trigger") || strings.HasPrefix(is.Message, "Schedule")) {
+			return errors.New(is.Message)
+		}
+	}
+	return nil
+}
+
+// startBrief: what starts the flow, for the AI designer ("" when not said)
+func (in *WizIntent) startBrief() string {
+	if in == nil {
+		return ""
+	}
+	t := in.startTrigger()
+	when := ""
+	if t != nil {
+		when = " (" + t.Describe(nil) + ")"
+	}
+	noOne := " Nobody is there to type inputs or approve steps: every other input needs a default value, no step may wait for a person, and the result must be saved or sent somewhere (a file, a report, a message), not only shown."
+	switch in.Start {
+	case "manual":
+		return "It starts on demand: someone presses Run and fills in the inputs each time."
+	case "schedule":
+		return "It starts by itself on a schedule" + when + "." + noOne
+	case "files":
+		return "It starts by itself when files change" + when + ". Give it a text input named `" + triggerFilesInput + "` (the changed files' paths, one per line; the trigger fills it) and work on those files rather than asking for a path." + noOne
+	case "flow":
+		return "It starts by itself after another flow" + when + ". Give it a text input named `" + triggerOutputInput + "` (that run's output; the trigger fills it) and build on it." + noOne
+	}
+	return ""
+}
+
+// applyStart adds the chosen trigger to a flow the wizard applies, its
+// inputs filled with what starts the run, and says so ("" when none).
+func (in *WizIntent) applyStart(f *flow.Flow) string {
+	t := in.startTrigger()
+	if t == nil {
+		return ""
+	}
+	def := map[string]string{"schedule": "schedule", "flow": "after-flow", "files": "files"}[t.Kind]
+	t.ID, t.Enabled = def, true
+	for i := 2; slices.ContainsFunc(f.Triggers, func(x flow.Trigger) bool { return x.ID == t.ID }); i++ {
+		t.ID = fmt.Sprintf("%s-%d", def, i)
+	}
+	if t.Name == "" {
+		t.Name = map[string]string{"schedule": "Schedule", "flow": "After another flow", "files": "When files change"}[t.Kind]
+	}
+	has := func(name string) bool {
+		return slices.ContainsFunc(f.Inputs, func(x flow.Input) bool { return x.Name == name })
+	}
+	switch {
+	case t.Kind == "files" && has(triggerFilesInput):
+		t.Inputs = map[string]string{triggerFilesInput: "{{trigger.files}}"}
+	case t.Kind == "flow" && has(triggerOutputInput):
+		t.Inputs = map[string]string{triggerOutputInput: "{{trigger.output}}"}
+	}
+	f.Triggers = append(f.Triggers, *t)
+	return t.Describe(nil)
+}
 
 // aiSteps counts the steps that need the AI to run.
 func aiSteps(f *flow.Flow) (ids []string) {
