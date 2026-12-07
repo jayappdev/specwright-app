@@ -145,6 +145,7 @@ const METHODS = [
   "SaveSecretToKeychain",
   "RemoveSecretFromKeychain",
   "KeychainAvailable",
+  "GitHubUser",
   "Libraries",
   "SaveProjectLibrary",
   "DeleteProjectLibrary",

@@ -131,7 +131,9 @@ export function FlowIntro() {
   return (
     <section className={"fi" + (x.stage ? " is-going" : "")} aria-label="What's on your mind">
       <header className="fi-hero">
-        <h1>What's on your mind?</h1>
+        <h1 title={S.ghUser ? `Signed in to GitHub as ${S.ghUser.login}` : undefined}>
+          What's on your mind{S.ghUser?.first ? ", " + S.ghUser.first : ""}?
+        </h1>
         {!x.stage && (
           <p className="muted">
             Ask something, or describe work you want done. A question gets an answer here; work that repeats

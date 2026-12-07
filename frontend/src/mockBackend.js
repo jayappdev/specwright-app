@@ -9075,6 +9075,10 @@ export function createMockBackend(methods) {
     async Libraries() {
       return annotated();
     },
+    // the GitHub CLI's account (the preview: a sample one)
+    async GitHubUser() {
+      return { login: "ana-dev", name: "Ana Developer", first: "Ana" };
+    },
     // a GitHub repository's skills (the preview has no network: a sample set)
     async GitHubSkills(link) {
       const g = parseGitHub(link);
