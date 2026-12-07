@@ -168,7 +168,10 @@ function overTime(ledger, r) {
       p.flowRuns++;
       if (e.state === "done") p.flowDone++;
       p.hoursSaved += (e.minutes_saved || 0) / 60;
-    } else p.steps++;
+    } else {
+      p.aiUses = (p.aiUses || 0) + 1;
+      if (["workflow", "ask"].includes(sourceOf(e))) p.steps++;
+    }
   }
   return { over, overUnit: week ? "week" : "day" };
 }
@@ -524,9 +527,52 @@ function seed() {
         premium_requests: 0,
         model_calls: 22,
       },
+      {
+        at: "2026-11-05T09:30:00Z",
+        workspace: "~/src/billing-api",
+        workflow: "chat:billing-questions",
+        step: "answer",
+        state: "done",
+        input_tokens: 64000,
+        output_tokens: 2100,
+        cost_usd: 0.31,
+        model_calls: 3,
+      },
+      {
+        at: "2026-11-05T11:00:00Z",
+        workspace: "~/src/billing-api",
+        workflow: "flow-designer",
+        step: "design",
+        state: "done",
+        input_tokens: 22000,
+        output_tokens: 3000,
+        cost_usd: 0.12,
+        model_calls: 1,
+      },
     ],
   };
 }
+
+// where a ledger entry's AI was used (core ailedger.go sourceOf)
+const SOURCES = [
+  ["workflow", "Spec workflow"],
+  ["ask", "Ask AI and Flows › Start"],
+  ["flows", "Flow runs"],
+  ["chats", "Chats"],
+  ["designer", "Flow designer"],
+  ["memory", "Chat memory"],
+  ["tools", "Tools and scripts"],
+];
+const sourceOf = (e) => {
+  const w = String(e.workflow || "");
+  if (w.startsWith("flow:")) return "flows";
+  if (w.startsWith("chat:")) return "chats";
+  if (w === "playground") return "ask";
+  if (w === "flow-designer") return "designer";
+  if (w === "chat-memory") return "memory";
+  if (w === "tools" || w === "tool-ai") return "tools";
+  return "workflow";
+};
 
 const HOURS = { constitution: 0.5, specify: 3, clarify: 1.5, plan: 4, tasks: 2, analyze: 1, implement: 14 };
 
@@ -5904,7 +5950,7 @@ export function createMockBackend(methods) {
       };
       const groups = {};
       for (const e of ledger) {
-        if (e.workflow === "playground" || String(e.workflow).startsWith("flow:")) continue; // usage only, not workflow progress
+        if (sourceOf(e) !== "workflow") continue; // usage only, not workflow progress
         const g = (groups[e.workspace] ||= {
           name: e.workspace.split("/").pop(),
           at: e.at,
@@ -5937,6 +5983,20 @@ export function createMockBackend(methods) {
         .sort((a, b) => b.at.localeCompare(a.at));
       const sum = (k) => ledger.reduce((a, e) => a + (e[k] || 0), 0);
       const mine = groups[db.root];
+      const KEYS = ["input_tokens", "output_tokens", "cost_usd", "premium_requests", "model_calls"];
+      const bySource = SOURCES.map(([source, label]) => {
+        const es = ledger.filter((e) => sourceOf(e) === source);
+        const tot = (list) =>
+          Object.fromEntries(KEYS.map((k) => [k, list.reduce((a, e) => a + (e[k] || 0), 0)]));
+        return {
+          source,
+          label,
+          uses: es.length,
+          failed: es.filter((e) => e.state && e.state !== "done").length,
+          usage: tot(es),
+          project: tot(es.filter((e) => e.workspace === db.root)),
+        };
+      });
       return {
         project: {
           filesCreated: mine?.files || 0,
@@ -5961,6 +6021,7 @@ export function createMockBackend(methods) {
         flows: flowMetrics(),
         range: { from: r.from || "", to: r.to || "" },
         entries: ledger.length,
+        bySource,
         ...overTime(ledger, r),
       };
     },

@@ -7560,3 +7560,9 @@ button.ctx-chip {
   justify-content: space-between;
   gap: 6px;
 }
+
+/* Metrics › Where the AI was used: the total line */
+.table tr.metrics-total td {
+  border-top: 2px solid var(--border);
+  font-weight: 600;
+}

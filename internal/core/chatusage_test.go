@@ -118,4 +118,17 @@ func TestChatCountsEachAnswersOwnUsage(t *testing.T) {
 	if x.Usage.PremiumRequests != 3 || x.Usage.InputTokens != 60000 || x.Tokens != 60300 || x.AgentSoFar.PremiumRequests != 3 {
 		t.Fatalf("the session: %+v (tokens %d, so far %+v)", x.Usage, x.Tokens, x.AgentSoFar)
 	}
+	// and Activity › Metrics counts the answers
+	m, err := h.Metrics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range m.BySource {
+		if st.Source == srcChats && (st.Uses != 3 || st.Usage.PremiumRequests != 3 || st.Usage.InputTokens != 60000 || st.Project.PremiumRequests != 3) {
+			t.Fatalf("chats in Metrics: %+v", st)
+		}
+	}
+	if m.AllTime.Usage.PremiumRequests < 3 || m.Project.Usage.PremiumRequests < 3 {
+		t.Fatalf("totals: %+v %+v", m.AllTime.Usage, m.Project.Usage)
+	}
 }

@@ -724,6 +724,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	var mu sync.Mutex
 	t0 := time.Now()
 	var used chat.Usage // the answer's: every round, every tool
+	var mine chat.Usage // the chat's own AI only: its tools ran as flows, in the ledger already
 	model := s.Model
 	meter := &chatMeter{} // this round's
 	emit := func(ev agent.Event) {
@@ -757,6 +758,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		res, err = drv.Run(ctx, req, emit)
 		own, reported := ownPart(meter.usage(res), res, soFarLast)
 		used.Add(own)
+		mine.Add(own)
 		soFarLast = reported
 		model = firstNonEmpty(meter.modelName(res), model)
 		reply := strings.TrimSpace(res.Text)
@@ -827,6 +829,8 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		}
 	}
 	used.DurationMS = time.Since(t0).Milliseconds()
+	mine.DurationMS = used.DurationMS
+	h.ledgerAI(root, ledgerChat+s.Flow, "answer", model, err != nil && ctx.Err() == nil, storeUsage(mine)) // ailedger.go
 	answer, followups := splitFollowups(answer)
 	answer, prefs := splitRemember(answer) // chatmemory.go
 	m := chat.Message{Role: "assistant", Text: h.Store.Redactor().String(answer), Steps: steps, Followups: followups,

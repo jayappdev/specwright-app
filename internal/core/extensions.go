@@ -129,6 +129,8 @@ func (h *Hub) Observe(name string, args map[string]any, res extension.RunResult)
 	h.Bus.Publish(e)
 	if used {
 		h.Bus.Publish(ev)
+		// outside any run (a chat, a flow's AI step, a test): its own line
+		h.ledgerAI(h.Root(), ledgerToolAI, name, "", false, u) // ailedger.go
 	}
 }
 
@@ -547,7 +549,9 @@ func (h *Hub) GenerateExtensionTrace(r GenerateRequest) (GenTrace, error) {
 	ctx, cancel := context.WithTimeout(h.ctx, 4*time.Minute)
 	defer cancel()
 	var text strings.Builder
+	meter := &aiMeter{}
 	res, err := drv.Run(ctx, agent.Request{Purpose: "generate", Prompt: prompt, Dir: root, Model: model, Env: h.childEnv()}, func(ev agent.Event) {
+		meter.event(ev)
 		if ev.Type == "model.text" {
 			if t, _ := ev.Data["text"].(string); t != "" {
 				text.WriteString(t + "\n")
@@ -555,6 +559,7 @@ func (h *Hub) GenerateExtensionTrace(r GenerateRequest) (GenTrace, error) {
 		}
 		h.Bus.Publish(bus.Event{Type: "gen." + ev.Type, Summary: ev.Summary})
 	})
+	h.ledgerAI(root, ledgerTools, "generate", firstNonEmpty(res.Model, model), err != nil, meter.usage(res, time.Since(start)))
 	if err != nil {
 		return GenTrace{}, err
 	}
@@ -799,9 +804,11 @@ func (h *Hub) TestExtensionWith(d extension.Extension, question string, files []
 	var callArgs map[string]any
 	var agentText strings.Builder
 	start := time.Now()
+	meter := &aiMeter{}
 	res, runErr := drv.Run(ctx, agent.Request{Purpose: "test", Prompt: question + attachmentPrompt(atts) + "\n\nAnswer using the extension_managed tool from the agentbridge MCP server (tool name: " + d.Name + ").",
 		Dir: root, Model: model, Env: h.childEnv(), MCPConfig: mcp, AllowTools: []string{"mcp__agentbridge"},
 		Hints: []agent.ToolHint{{Name: d.Name, Args: d.Call}}}, func(ev agent.Event) {
+		meter.event(ev)
 		switch ev.Type {
 		case "tool.call":
 			if t, _ := ev.Data["tool"].(string); strings.HasSuffix(t, extension.ToolName) {
@@ -821,6 +828,7 @@ func (h *Hub) TestExtensionWith(d extension.Extension, question string, files []
 		}
 	})
 	elapsed := time.Since(start)
+	h.ledgerAI(root, ledgerTools, "test", firstNonEmpty(res.Model, model), runErr != nil, meter.usage(res, elapsed))
 	// The bridge is the ground truth for what the agent called: CLIs differ
 	// in how (or whether) they report MCP tool calls in their output.
 	var call extension.RunResult

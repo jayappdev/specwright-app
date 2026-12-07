@@ -43,6 +43,7 @@ function normalizeMetrics(m = {}) {
     over: m.over || [],
     overUnit: m.overUnit || "day",
     recent: m.recent || [],
+    bySource: (m.bySource || []).map((x) => ({ ...x, usage: usage(x.usage), project: usage(x.project) })),
     flows: {
       executed: 0,
       completed: 0,
@@ -276,6 +277,69 @@ function OverTime({ m }) {
   );
 }
 
+// BySource: where the AI was used (core ailedger.go): every source that
+// used it in the window, and the total, which is the All time usage above
+function BySource({ m }) {
+  const rows = m.bySource.filter((x) => x.uses > 0);
+  if (!rows.length) return null;
+  const copilot = isCopilot();
+  const spent = (u) => (copilot ? u.premium_requests : "$" + u.cost_usd.toFixed(u.cost_usd < 1 ? 3 : 2));
+  const tokens = (u) => fmtK(u.input_tokens + u.output_tokens);
+  const total = m.allTime.usage;
+  return (
+    <div className="card">
+      <h3>Where the AI was used</h3>
+      <p className="wf-desc">
+        Every use of the AI in this range: spec workflow steps, Ask AI and Flows › Start, flow runs (with the
+        tools chats run), chat answers, the flow designer, chat memory, and writing or testing tools.
+      </p>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Where</th>
+            <th>Uses</th>
+            <th>Model calls</th>
+            <th>Tokens</th>
+            <th>{copilot ? "Premium req" : "Cost"}</th>
+            <th>In this project</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((x) => (
+            <tr key={x.source}>
+              <td>
+                <b>{x.label}</b>
+              </td>
+              <td>
+                {x.uses}
+                {x.failed > 0 && <span className="muted"> ({x.failed} not done)</span>}
+              </td>
+              <td>{x.usage.model_calls}</td>
+              <td>{tokens(x.usage)}</td>
+              <td>{spent(x.usage)}</td>
+              <td className="muted">
+                {tokens(x.project)} tokens · {spent(x.project)}
+              </td>
+            </tr>
+          ))}
+          <tr className="metrics-total">
+            <td>
+              <b>Total</b>
+            </td>
+            <td>{rows.reduce((a, x) => a + x.uses, 0)}</td>
+            <td>{total.model_calls}</td>
+            <td>{tokens(total)}</td>
+            <td>{spent(total)}</td>
+            <td className="muted">
+              {tokens(m.project.usage)} tokens · {spent(m.project.usage)}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function Metrics() {
   useEffect(() => {
     loadMetrics();
@@ -310,6 +374,12 @@ export function Metrics() {
       ["flows_completed", m.flows?.completed || 0],
       ["flow_hours_saved", (m.flows?.hoursSaved || 0).toFixed(2)],
       ["flow_tool_executions", m.flows?.toolExecutions || 0],
+      ...m.bySource.flatMap((x) => [
+        [`${x.source}_uses`, x.uses],
+        [`${x.source}_tokens`, x.usage.input_tokens + x.usage.output_tokens],
+        [`${x.source}_cost_usd`, x.usage.cost_usd.toFixed(4)],
+        [`${x.source}_premium_requests`, x.usage.premium_requests],
+      ]),
     ];
     saveText("codegen-metrics.csv", rows.map((r) => r.join(",")).join("\n") + "\n", "text/csv");
   };
@@ -381,6 +451,7 @@ export function Metrics() {
           sub: fmtK((m.flows?.usage?.input_tokens || 0) + (m.flows?.usage?.output_tokens || 0)) + " tokens",
         })}
       </div>
+      <BySource m={m} />
       {m.flows?.top?.some((t) => t.hoursSaved > 0) && (
         <div className="card">
           <BarList

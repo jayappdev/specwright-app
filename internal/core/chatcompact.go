@@ -354,14 +354,7 @@ func (h *Hub) cheapModel(fallback string) string {
 }
 
 func (h *Hub) recordCompactUsage(root string, u store.Usage) {
-	if u == (store.Usage{}) {
-		return
-	}
-	h.mu.RLock()
-	name := h.agentName
-	h.mu.RUnlock()
-	_ = h.Store.Ledger(store.LedgerEntry{At: time.Now(), RunID: "memory-" + time.Now().UTC().Format("20060102T150405"),
-		Workspace: root, Workflow: "chat-memory", Step: "compact", Agent: name, State: "done", Usage: u})
+	h.ledgerAI(root, ledgerMemory, "compact", "", false, u) // ailedger.go
 }
 
 // summariesText: the MEMORY block's earlier sessions (the same arguments
