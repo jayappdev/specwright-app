@@ -96,3 +96,14 @@ func TestCLIEnv(t *testing.T) {
 		t.Fatal(env)
 	}
 }
+
+func TestFirstName(t *testing.T) {
+	for in, want := range map[string]string{
+		"Ana Smith": "Ana", "Smith, Ana": "Ana", "Smith,Ana Maria": "Ana", "  Smith ,  Ana ": "Ana",
+		"Ana Smith, Jr.": "Ana", "Ana Smith, PhD": "Ana", "Smith,": "Smith", "Ana": "Ana", "": "",
+	} {
+		if got := firstName(in); got != want {
+			t.Errorf("firstName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
