@@ -1938,3 +1938,81 @@
   display: flex;
   gap: 10px;
 }
+
+/* Save as knowledge (views/flows/SaveKnowledge.jsx) */
+.skn-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.skn-working {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.skn-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.skn-md {
+  width: 100%;
+  min-height: 320px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.skn-preview {
+  max-height: 480px;
+  overflow: auto;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.skn-ask {
+  display: flex;
+  gap: 8px;
+}
+.skn-ask input {
+  flex: 1;
+}
+.skn-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.skn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.skn-field > span {
+  font-weight: 600;
+  font-size: 13px;
+}
+.skn-where {
+  align-self: flex-start;
+}
+.skn-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.skn-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.skn-done-acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

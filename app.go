@@ -749,6 +749,20 @@ func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, erro
 	return ok(a.hub.SaveKnowledgeBase(kb))
 }
 
+// SavedNotes is what SaveKnowledgeNotes made: the knowledge base, indexed,
+// and the notes file's project path.
+type SavedNotes struct {
+	KB   core.KnowledgeBase `json:"kb"`
+	File string             `json:"file"`
+}
+
+// SaveKnowledgeNotes saves a conversation's condensed notes into a
+// knowledge base (Flows › Start › Save as knowledge) and indexes it.
+func (a *App) SaveKnowledgeNotes(n core.KnowledgeNotes) (SavedNotes, error) {
+	kb, file, err := a.hub.SaveKnowledgeNotes(n)
+	return ok(SavedNotes{kb, file}, err)
+}
+
 // IndexKnowledgeBase reads a knowledge base's sources and rebuilds its index.
 func (a *App) IndexKnowledgeBase(id string) (core.KnowledgeBase, error) {
 	return ok(a.hub.IndexKnowledgeBase(id))

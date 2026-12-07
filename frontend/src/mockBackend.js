@@ -6030,6 +6030,27 @@ export function createMockBackend(methods) {
         };
         setTimeout(() => emit({ type: "question.request", ...pendingQs[id] }), 300);
       }
+      // Flows › Start › Save as knowledge: the condensed notes, or a change to them
+      if (
+        /^Condense this conversation into notes for a knowledge base/.test(q) ||
+        /^Here are the knowledge-base notes as they are now:/.test(q)
+      ) {
+        const was =
+          q.match(/as they are now:\n\n([\s\S]*)\n\nChange them as asked: ([\s\S]*?)\n\nKeep the rest/) || [];
+        const notes = was[1]
+          ? was[1] + `\n\n> Changed as asked: ${was[2]}`
+          : "# Failed orders last week\n\nWhy orders failed last week and how to find them again, for the support and operations teams.\n\n## Business context\n\nAn order *fails* when payment is declined or the warehouse rejects it. Support follows up on failed orders within one working day; operations reviews the reasons every Monday.\n\n## What we found\n\n- 42 orders failed in the 7 days to Sunday, 31 of them for declined payments.\n- Declines doubled on Thursday, when the card provider had an outage.\n\n## How to get it\n\nCounts by reason, for the last 7 days (`orders.status`, `orders.fail_reason`, `orders.created_at`):\n\n```sql\nSELECT fail_reason, COUNT(*) AS orders\nFROM orders\nWHERE status = 'FAILED'\n  AND created_at >= CURRENT_DATE - INTERVAL '7 days'\nGROUP BY fail_reason\nORDER BY orders DESC;\n```\n\n## Caveats and open questions\n\n- Orders retried by the customer appear twice.\n- Does the warehouse log rejections with the same reason codes?";
+        return startRunP({
+          id: "playground",
+          title: "Playground",
+          input: q,
+          rawPrompt: q,
+          gate: false,
+          status: "pending",
+          lastRun: "",
+          script: [["say", notes]],
+        });
+      }
       if (/^Help me improve the FlowWright tool "/.test(q)) {
         const js = (q.match(/```json\n([\s\S]*?)\n```/) || [])[1];
         let d = {};
@@ -6606,6 +6627,24 @@ export function createMockBackend(methods) {
       kb.indexed = now();
       persist();
       return clone(kb);
+    },
+    async SaveKnowledgeNotes(n) {
+      const md = String(n.markdown || "").trim();
+      if (!md) throw new Error("the notes are empty");
+      let kb = n.kb ? (db.kbs || []).find((k) => k.id === n.kb) : { name: n.name, desc: n.desc, sources: [] };
+      if (!kb) throw new Error("no knowledge base " + n.kb);
+      let file = n.file;
+      if (!file) {
+        const base = slug(n.title || kb.name || "") || "notes";
+        file = `.codegen/knowledge/notes/${base}.md`;
+        for (let i = 2; db.files[file] != null; i++) file = `.codegen/knowledge/notes/${base}-${i}.md`;
+      }
+      db.files[file] = md + "\n";
+      const sources = [...(kb.sources || [])];
+      if (!sources.some((x) => x.kind === "file" && x.value === file))
+        sources.push({ kind: "file", value: file });
+      kb = await api.SaveKnowledgeBase({ ...kb, sources });
+      return { kb: await api.IndexKnowledgeBase(kb.id), file };
     },
     async DeleteKnowledgeBase(id) {
       db.kbs = (db.kbs || []).filter((k) => k.id !== id);

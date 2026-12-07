@@ -134,6 +134,7 @@ const METHODS = [
   "RunConnector",
   "SaveKnowledgeBase",
   "IndexKnowledgeBase",
+  "SaveKnowledgeNotes",
   "DeleteKnowledgeBase",
   "SetToolCategory",
   "FlowOps",
