@@ -27,7 +27,7 @@ import { Activity, AssistantMark, Choices } from "../../components/Activity.jsx"
 import { FlowWizard, wz } from "./FlowWizard.jsx";
 import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizard.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
-import { routeOf, answerOf, endOf, sourcesBlock, CLARIFY_RULE } from "./intro.js";
+import { routeOf, answerOf, endOf, sourcesBlock, sourceDirs, CLARIFY_RULE } from "./intro.js";
 
 const EXAMPLES = [
   "What is the difference between a flow and a Chatflow?",
@@ -82,6 +82,7 @@ async function ask(q, task = false) {
       {
         tools: task || x.allTools || x.sources.some((s) => s.kind === "tool"),
         interactive: task,
+        readDirs: sourceDirs(x.sources),
         model: x.model,
         permissions: x.perm, // core/approvals.go
         web: x.web,
