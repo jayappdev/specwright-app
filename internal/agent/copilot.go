@@ -158,6 +158,11 @@ func (c *Copilot) argsWith(req Request, pluginDir string) []string {
 		// about the rest. Reading files needs no permission in Copilot, so
 		// reads outside the project are not asked.
 		args = append(args, "--plugin-dir", pluginDir, "--allow-tool", "agentbridge", "--allow-all-paths")
+	case pluginDir != "" && len(req.ReadDirs) > 0:
+		// folders to read (--add-dir below) that are not to be changed: no
+		// blanket write permission, so every edit goes to the hook, which
+		// allows those inside the project (and AddDirs) and asks about the rest
+		args = append(args, "--plugin-dir", pluginDir, "--allow-tool", "agentbridge")
 	case pluginDir != "":
 		args = append(args, "--plugin-dir", pluginDir, "--allow-tool", "write", "--allow-tool", "agentbridge")
 	default:
@@ -174,6 +179,11 @@ func (c *Copilot) argsWith(req Request, pluginDir string) []string {
 	}
 	for _, d := range req.AddDirs {
 		args = append(args, "--add-dir", d)
+	}
+	if pluginDir != "" { // only with the hook, which keeps edits there asked
+		for _, d := range req.ReadDirs {
+			args = append(args, "--add-dir", d)
+		}
 	}
 	if req.MCPConfig != "" {
 		args = append(args, "--additional-mcp-config", "@"+req.MCPConfig)

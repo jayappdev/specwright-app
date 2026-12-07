@@ -37,8 +37,12 @@ type Request struct {
 	// AddDirs are more folders the agent may read and write (the workspace
 	// when Dir is a project folder inside it).
 	AddDirs []string
-	Model   string   // optional model override
-	Env     []string // extra KEY=VALUE pairs (session token, bridge address)
+	// ReadDirs are folders the agent may read but should not change (a
+	// conversation's connected sources outside the project). Copilot
+	// otherwise refuses to read them in -p mode, with nobody to ask.
+	ReadDirs []string
+	Model    string   // optional model override
+	Env      []string // extra KEY=VALUE pairs (session token, bridge address)
 	// MCPConfig is a path to an MCP config JSON naming the agentbridge server.
 	MCPConfig  string
 	AllowTools []string

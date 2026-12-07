@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { routeOf, intentOf, answerOf, endOf, CLARIFY_RULE } from "./intro.js";
+import { routeOf, intentOf, answerOf, endOf, sourceDirs, CLARIFY_RULE } from "./intro.js";
 
 describe("routeOf", () => {
   it("answers questions at once", () => {
@@ -139,5 +139,21 @@ describe("CLARIFY_RULE", () => {
     expect(CLARIFY_RULE).toContain("ask_user");
     expect(CLARIFY_RULE).toMatch(/knowledge base/);
     expect(CLARIFY_RULE).toMatch(/answer\s+directly/);
+  });
+});
+
+describe("sourceDirs", () => {
+  it("lists the folders the sources are read from, once each", () => {
+    expect(
+      sourceDirs([
+        { kind: "folder", value: "/srv/docs" },
+        { kind: "file", value: "/srv/docs/a.md" },
+        { kind: "file", value: "C:\\Users\\ana\\notes.txt" },
+        { kind: "skill", value: "/lib/skills/pdf/SKILL.md", dir: "/lib/skills/pdf" },
+        { kind: "skill", value: "/lib/skills/csv/SKILL.md" },
+        { kind: "kb", value: "handbook" },
+        { kind: "url", value: "https://example.com/a" },
+      ]),
+    ).toEqual(["/srv/docs", "C:\\Users\\ana", "/lib/skills/pdf", "/lib/skills/csv"]);
   });
 });

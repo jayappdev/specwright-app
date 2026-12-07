@@ -130,6 +130,8 @@ type StartOptions struct {
 	// (a Spec Kit project folder inside it); AddDirs are opened to it too.
 	Dir     string
 	AddDirs []string
+	// ReadDirs: folders it may read but not change (agent.Request.ReadDirs)
+	ReadDirs []string
 	// Interactive: a person answers permission questions in the app while
 	// it runs (the Playground); see agent.Request.Interactive.
 	Interactive bool
@@ -380,7 +382,7 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 	if o.Dir != "" {
 		dir = o.Dir
 	}
-	req := agent.Request{Purpose: "step", Step: run.Session.Step, Prompt: prompt, Dir: dir, AddDirs: o.AddDirs, Model: o.Model,
+	req := agent.Request{Purpose: "step", Step: run.Session.Step, Prompt: prompt, Dir: dir, AddDirs: o.AddDirs, ReadDirs: o.ReadDirs, Model: o.Model,
 		AllowTools: []string{"mcp__agentbridge"}, Interactive: o.Interactive} // every agentbridge tool: built-ins + extension_managed
 	if rn.Env != nil {
 		req.Env = rn.Env()

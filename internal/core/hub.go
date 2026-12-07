@@ -963,6 +963,10 @@ type PromptOptions struct {
 	// (on by default in the Playground): Copilot asks before editing files
 	// outside the project or running commands, instead of refusing them.
 	Interactive bool `json:"interactive,omitempty"`
+	// ReadDirs: the folders of the conversation's sources (a connected
+	// folder, a file's folder, a skill's folder). Those outside the project
+	// are opened to the agent for reading (readDirs).
+	ReadDirs []string `json:"readDirs,omitempty"`
 	// Memory: add the preferences learned in chats for every Chatflow
 	// (the Flow designer's start page answers with them)
 	Memory bool `json:"memory,omitempty"`
@@ -1006,7 +1010,7 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 	}
 	h.mu.RLock()
 	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(o.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: !o.Tools,
-		Title: firstNonEmpty(o.Title, firstLine(ask)), Ask: ask, Parents: o.Parents, Interactive: o.Interactive}
+		Title: firstNonEmpty(o.Title, firstLine(ask)), Ask: ask, Parents: o.Parents, Interactive: o.Interactive, ReadDirs: h.readDirs(o.ReadDirs)}
 	runner := h.runner
 	h.mu.RUnlock()
 	run, err := runner.Start(h.ctx, PlaygroundStep, PlaygroundStep, so)

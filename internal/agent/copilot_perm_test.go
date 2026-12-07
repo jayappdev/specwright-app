@@ -145,3 +145,17 @@ func TestCopilotInteractive(t *testing.T) {
 		t.Fatal("no hook to ask: no wider paths", d)
 	}
 }
+
+// a conversation's source folders: readable (--add-dir), and edits there go
+// to the hook instead of being allowed by --allow-tool write
+func TestCopilotReadDirs(t *testing.T) {
+	t.Setenv("COPILOT_HOME", t.TempDir())
+	c := NewCopilot()
+	a := strings.Join(c.argsWith(Request{Prompt: "x", ReadDirs: []string{"/srv/docs"}}, "/plugin"), " ")
+	if !strings.Contains(a, "--add-dir /srv/docs") || strings.Contains(a, "--allow-tool write") || !strings.Contains(a, "--allow-tool agentbridge") {
+		t.Fatal(a)
+	}
+	if d := strings.Join(c.argsWith(Request{Prompt: "x", ReadDirs: []string{"/srv/docs"}}, ""), " "); strings.Contains(d, "/srv/docs") {
+		t.Fatal("no hook to keep edits asked: not added", d)
+	}
+}

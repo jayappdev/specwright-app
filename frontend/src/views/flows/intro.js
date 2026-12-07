@@ -127,6 +127,25 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
   );
 }
 
+// sourceDirs: the folders the AI reads the sources from (a connected
+// folder, a file's folder, a skill's folder), so the run may read them when
+// they are outside the project (core/readdirs.go keeps only those).
+export function sourceDirs(sources = []) {
+  const parent = (p) => p.replace(/[\\/][^\\/]*$/, "");
+  const dirs = sources
+    .map((s) =>
+      s.kind === "folder"
+        ? s.value
+        : s.kind === "file"
+          ? parent(s.value)
+          : s.kind === "skill"
+            ? s.dir || parent(s.value)
+            : "",
+    )
+    .filter(Boolean);
+  return [...new Set(dirs)];
+}
+
 // CLARIFY_RULE: on Flows › Start, a request (or what the connected sources
 // hold for it) that is not clear enough is clarified with multiple-choice
 // questions (ask_user, shown as a dialog) before the AI answers.
