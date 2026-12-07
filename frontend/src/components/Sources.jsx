@@ -86,11 +86,21 @@ async function addWebPage(x) {
 // uploadFiles: files from this computer, saved in the project
 // (.codegen/attachments) and connected as files
 export async function uploadFiles(x, files) {
-  const tmp = [];
+  const tmp = [],
+    added = [];
   for (const f of [...files]) {
-    const a = await attachBlob(tmp, f);
-    if (a?.path) addSource(x, "file", a.path, a.name);
+    const a = await attachBlob(tmp, f); // says itself why one could not be saved
+    if (a?.path) {
+      addSource(x, "file", a.path, a.name);
+      added.push(a.name);
+    }
   }
+  if (added.length)
+    toast(
+      added.length === 1
+        ? `Added ${added[0]} to the conversation.`
+        : `Added ${added.length} files to the conversation.`,
+    );
 }
 
 // the switches: [state key, icon, label, what it does, default]
@@ -181,9 +191,11 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
           multiple
           hidden
           onChange={(e) => {
-            const f = e.target.files;
+            // copy the files first: clearing the field empties its live
+            // FileList in WebKit (the desktop app's web view)
+            const f = [...(e.target.files || [])];
             e.target.value = "";
-            if (f?.length) uploadFiles(x, f);
+            if (f.length) uploadFiles(x, f);
           }}
         />
         {open && (
