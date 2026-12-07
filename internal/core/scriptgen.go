@@ -104,7 +104,9 @@ func (h *Hub) GenerateScript(r ScriptRequest) (ScriptDraft, error) {
 	ctx, cancel := context.WithTimeout(h.ctx, 4*time.Minute)
 	defer cancel()
 	var text strings.Builder
+	meter, start := &aiMeter{}, time.Now()
 	res, err := drv.Run(ctx, agent.Request{Purpose: "script", Prompt: b.String(), Dir: root, Model: model, Env: h.childEnv()}, func(ev agent.Event) {
+		meter.event(ev)
 		if ev.Type == "model.text" {
 			if t, _ := ev.Data["text"].(string); t != "" {
 				text.WriteString(t + "\n")
@@ -112,6 +114,7 @@ func (h *Hub) GenerateScript(r ScriptRequest) (ScriptDraft, error) {
 		}
 		h.Bus.Publish(bus.Event{Type: "gen." + ev.Type, Summary: ev.Summary})
 	})
+	h.ledgerAI(root, ledgerTools, "script", firstNonEmpty(res.Model, model), err != nil, meter.usage(res, time.Since(start)))
 	if err != nil {
 		return ScriptDraft{}, err
 	}

@@ -117,6 +117,19 @@ type Metrics struct {
 	// periods included, for the charts
 	Over     []MetricsPeriod `json:"over"`
 	OverUnit string          `json:"overUnit"` // day | week
+	// BySource: where the AI was used (ailedger.go sources), every one
+	// listed, in order
+	BySource []SourceTotals `json:"bySource"`
+}
+
+// SourceTotals is one line of "Where the AI was used".
+type SourceTotals struct {
+	Source  string      `json:"source"`
+	Label   string      `json:"label"`
+	Uses    int         `json:"uses"` // ledger entries: steps, prompts, runs, answers
+	Failed  int         `json:"failed"`
+	Usage   store.Usage `json:"usage"`
+	Project store.Usage `json:"project"` // in this project
 }
 
 // MetricsPeriod is one day (or week) of activity.
@@ -124,7 +137,8 @@ type MetricsPeriod struct {
 	Start      string  `json:"start"` // YYYY-MM-DD, local time
 	FlowRuns   int     `json:"flowRuns"`
 	FlowDone   int     `json:"flowDone"`
-	Steps      int     `json:"steps"` // spec workflow steps and Playground prompts
+	Steps      int     `json:"steps"`  // spec workflow steps and Ask AI prompts
+	AIUses     int     `json:"aiUses"` // every use of the AI that is not a flow run
 	CostUSD    float64 `json:"costUsd"`
 	Premium    int     `json:"premium"`
 	Tokens     int     `json:"tokens"`
@@ -242,8 +256,23 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 	groups := map[key]*RecentRun{}
 	approved := map[key]map[string]bool{}
 	flowTop := map[string]*FlowTotals{}
+	bySrc := map[string]*SourceTotals{}
+	for _, k := range sourceOrder {
+		bySrc[k] = &SourceTotals{Source: k, Label: SourceLabels[k]}
+		m.BySource = append(m.BySource, SourceTotals{})
+	}
 	for _, e := range ents {
 		m.AllTime.Usage.Add(e.Usage)
+		src := sourceOf(e)
+		st := bySrc[src]
+		st.Uses++
+		if e.State != "done" && e.State != "" {
+			st.Failed++
+		}
+		st.Usage.Add(e.Usage)
+		if e.Workspace == root {
+			st.Project.Add(e.Usage)
+		}
 		if id, ok := strings.CutPrefix(e.Workflow, "flow:"); ok {
 			fm := &m.Flows
 			fm.Executed++
@@ -285,7 +314,7 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 			}
 			continue
 		}
-		if e.Workflow == PlaygroundStep { // counts toward usage, not toward workflow progress
+		if src != srcWorkflow { // Ask AI, chats, the designer, memory, tools: usage, not workflow progress
 			if e.Workspace == root {
 				m.Project.Usage.Add(e.Usage)
 			}
@@ -316,6 +345,9 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 			m.Project.Usage.Add(e.Usage)
 			m.Project.FilesCreated += e.FilesCreated
 		}
+	}
+	for i, k := range sourceOrder {
+		m.BySource[i] = *bySrc[k]
 	}
 	for _, t := range flowTop {
 		m.Flows.Top = append(m.Flows.Top, *t)
@@ -401,7 +433,10 @@ func overTime(ents []store.LedgerEntry, from, to, now time.Time) ([]MetricsPerio
 		}
 		return -1
 	}
-	for _, e := range ents {
+	approved := map[string]bool{}
+	sorted := append([]store.LedgerEntry(nil), ents...)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
+	for _, e := range sorted {
 		i := bucket(e.At)
 		if i < 0 {
 			continue
@@ -410,15 +445,23 @@ func overTime(ents []store.LedgerEntry, from, to, now time.Time) ([]MetricsPerio
 		p.CostUSD += e.CostUSD
 		p.Premium += e.PremiumRequests
 		p.Tokens += e.InputTokens + e.OutputTokens
-		if strings.HasPrefix(e.Workflow, "flow:") {
+		switch src := sourceOf(e); src {
+		case srcFlows:
 			p.FlowRuns++
 			if e.State == "done" {
 				p.FlowDone++
 			}
 			p.HoursSaved += float64(e.MinutesSaved) / 60
-		} else {
+		default:
+			p.AIUses++
+			if src != srcWorkflow && src != srcAsk {
+				break
+			}
 			p.Steps++
-			if e.State == "done" {
+			// a step's hours once, when it is first approved (as the totals count them)
+			k := e.Workspace + "\x00" + e.Workflow + "\x00" + e.Step
+			if src == srcWorkflow && e.State == "done" && !approved[k] {
+				approved[k] = true
 				p.HoursSaved += HoursSaved[e.Step]
 			}
 		}

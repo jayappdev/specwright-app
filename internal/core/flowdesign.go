@@ -692,11 +692,7 @@ func (h *Hub) designAgent(root, prompt, model string) (string, store.Usage, erro
 }
 
 func (h *Hub) recordDesignUsage(root string, u store.Usage, model string) {
-	h.mu.RLock()
-	name := h.agentName
-	model = firstNonEmpty(model, h.model)
-	h.mu.RUnlock()
-	_ = h.Store.Ledger(store.LedgerEntry{At: time.Now(), RunID: "design-" + time.Now().UTC().Format("20060102T150405"), Workspace: root, Workflow: "flow-designer", Step: "design", Agent: name, Model: model, State: "done", Usage: u})
+	h.ledgerAI(root, ledgerDesigner, "design", model, false, u) // ailedger.go
 }
 
 // SaveFlowVersion saves f as a new version of the flow baseID: a new flow

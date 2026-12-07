@@ -4,17 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"net/url"
-	"path/filepath"
 	"strings"
+
+	"codegen/internal/sqlitex"
 )
 
 // OpenReadOnly opens an SQLite database file for reading only (the
 // query_data tool): nothing is created or changed, and Query keeps its
 // SELECT-only rule.
 func OpenReadOnly(path string) (*Index, error) {
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "mode=ro"}
-	db, err := sql.Open("sqlite", u.String())
+	db, err := sql.Open("sqlite", sqlitex.DSN(path, "mode=ro"))
 	if err != nil {
 		return nil, err
 	}

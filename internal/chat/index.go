@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -23,6 +22,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
+
+	"codegen/internal/sqlitex"
 )
 
 // IndexFile is the index's name in a session's folder.
@@ -73,7 +74,7 @@ func (s *Store) OpenIndex(flow, id string) (*Index, error) {
 // OpenIndexAt opens (or creates) an index in folder d (a flow's Query with
 // SQL step uses one of its own).
 func OpenIndexAt(d string) (*Index, error) {
-	db, err := sql.Open("sqlite", FileDSN(filepath.Join(d, IndexFile))+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", sqlitex.DSN(filepath.Join(d, IndexFile), "_pragma=busy_timeout(5000)"))
 	if err != nil {
 		return nil, err
 	}
@@ -88,17 +89,6 @@ func OpenIndexAt(d string) (*Index, error) {
 		}
 	}
 	return &Index{db: db}, nil
-}
-
-// FileDSN is a SQLite file URI for path p, escaped: a "#" or "?" in a
-// folder's name would otherwise end the path there, and every index under
-// it would open the same file.
-func FileDSN(p string) string {
-	p = filepath.ToSlash(p)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p // C:/x
-	}
-	return (&url.URL{Scheme: "file", Path: p}).String()
 }
 
 // Close closes the index.

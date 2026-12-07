@@ -3,7 +3,7 @@
    styles; component and view styles (sizes for a particular place) win over
    a skin; the shell (layout of the window) wins over everything.
    Colors come only from theme variables (themes.generated.js). */
-@layer base, app, skins, components, flow-designer, activity, runs, shell;
+@layer base, app, skins, components, flow-designer, activity, runs, metrics, shell;
 @import "./styles/base.css" layer(base);
 @import "./styles/app.css" layer(app);
 @import "./styles/skins.css" layer(skins);
@@ -11,6 +11,7 @@
 @import "./styles/flow-designer.css" layer(flow-designer);
 @import "./styles/activity.css" layer(activity);
 @import "./styles/runs.css" layer(runs);
+@import "./styles/metrics.css" layer(metrics);
 @import "./styles/shell.css" layer(shell);
 
 /* ---- tool export / import --------------------------------------------------------- */

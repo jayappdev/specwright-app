@@ -1,7 +1,38 @@
 import { DateTimeField } from "../DateTimeField.jsx";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { backend } from "../backend.js";
-import { BarList, ColumnChart, LineChart } from "../components/Charts.jsx";
+import { BarList } from "../components/Charts.jsx";
+import {
+  Frame,
+  Heatmap,
+  HeatTable,
+  Kpi,
+  Legend,
+  MeterList,
+  RankBars,
+  SeriesTable,
+  StackedColumns,
+  colorOf,
+} from "../components/MetricsCharts.jsx";
+import {
+  DIMENSIONS,
+  MEASURES,
+  applyFilters,
+  buckets,
+  choices,
+  colorSlots,
+  delta,
+  dimLabel,
+  fmtValue,
+  heat,
+  pivot,
+  previous,
+  series,
+  span,
+  successRate,
+  sum,
+  unitFor,
+} from "./metricsSlice.js";
 import { EmptyState, Skeleton } from "../ui.jsx";
 import { S, update, toast, errMsg, saveText, fmtK, isCopilot } from "../store.js";
 import { Pill, Stat } from "../ui.jsx";
@@ -43,6 +74,7 @@ function normalizeMetrics(m = {}) {
     over: m.over || [],
     overUnit: m.overUnit || "day",
     recent: m.recent || [],
+    bySource: (m.bySource || []).map((x) => ({ ...x, usage: usage(x.usage), project: usage(x.project) })),
     flows: {
       executed: 0,
       completed: 0,
@@ -121,7 +153,16 @@ async function loadMetrics() {
   S.metricsLoading = true;
   update();
   try {
-    S.metrics = normalizeMetrics(await backend.MetricsIn(q));
+    const prev = previous(q);
+    const [m, rows, before] = await Promise.all([
+      backend.MetricsIn(q),
+      backend.MetricsRows ? backend.MetricsRows(q) : [],
+      prev && backend.MetricsRows ? backend.MetricsRows(prev).catch(() => null) : null,
+    ]);
+    S.metrics = normalizeMetrics(m);
+    S.mRows = rows || [];
+    S.mPrev = before;
+    S.mRange = q;
     S.metricsShown = rangeLabel(r);
   } catch (e) {
     toast(errMsg(e), "error");
@@ -215,63 +256,379 @@ function RangeBar() {
       <small className="muted">
         {S.metricsLoading
           ? "Loading…"
-          : `Showing ${S.metricsShown || "All time"} · ${S.metrics?.entries ?? 0} recorded step${S.metrics?.entries === 1 ? "" : "s"} and runs`}
+          : `Showing ${S.metricsShown || "All time"} · ${(S.mRows || []).length.toLocaleString()} recorded use${(S.mRows || []).length === 1 ? "" : "s"} of the AI`}
         . Files and rules are the project's current counts.
       </small>
     </div>
   );
 }
 
-// OverTime: the window period by period: flow runs, and AI use (premium
-// requests with Copilot, cost otherwise)
-function OverTime({ m }) {
-  const week = m.overUnit === "week";
-  const pts = (m.over || []).map((p) => {
-    const d = new Date(p.start + "T00:00:00");
-    const short = d.toLocaleDateString([], { month: "short", day: "numeric" });
-    return {
-      p,
-      key: p.start,
-      short,
-      label: week
-        ? "Week of " + short
-        : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }),
+// --- the explorer: what to measure, how to split it, which rows ---------------------------------
+const mx = () => (S.mx ||= { measure: "uses", split: "source", filters: {}, open: "", sort: "", desc: true });
+
+const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v);
+
+// FilterBar: one control per dimension (a checklist of its values) and
+// the chosen values as chips; every chart and table below follows it
+function FilterBar({ rows }) {
+  const x = mx(),
+    box = useRef(null);
+  useEffect(() => {
+    if (!x.open) return undefined;
+    const close = (e) => {
+      if (box.current && !box.current.contains(e.target)) {
+        x.open = "";
+        update();
+      }
     };
-  });
-  if (pts.length < 2) return null;
-  const per = week ? "per week" : "per day";
-  const copilot = isCopilot();
+    const key = (e) => {
+      if (e.key === "Escape") {
+        x.open = "";
+        update();
+      }
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", key);
+    };
+  }, [x.open]);
+  const toggle = (d, v) => {
+    const cur = x.filters[d] || [];
+    x.filters = { ...x.filters, [d]: cur.includes(v) ? cur.filter((y) => y !== v) : [...cur, v] };
+    update();
+  };
+  const chosen = Object.entries(x.filters).flatMap(([d, vs]) => (vs || []).map((v) => [d, v]));
   return (
-    <div className="viz-row">
-      <div className="card">
-        <ColumnChart
-          title="Flow runs"
-          sub={per}
-          integer
-          fmt={(v) => String(v)}
-          points={pts.map((x) => ({
-            ...x,
-            value: x.p.flowRuns,
-            detail: x.p.flowRuns ? `${x.p.flowDone} completed · ${x.p.flowRuns - x.p.flowDone} not` : "",
-          }))}
+    <div className="mx-filters" ref={box}>
+      <span className="mx-filters-label">Filter</span>
+      {DIMENSIONS.map(([d, l]) => {
+        const n = (x.filters[d] || []).length;
+        const opts = choices(rows, d);
+        return (
+          <span key={d} className="mx-filter">
+            <button
+              type="button"
+              className={"mx-filter-btn" + (n ? " on" : "")}
+              aria-expanded={x.open === d}
+              disabled={!opts.length}
+              onClick={() => ((x.open = x.open === d ? "" : d), update())}
+            >
+              {l}
+              {n > 0 && <span className="mx-filter-n">{n}</span>}
+              <span aria-hidden="true">▾</span>
+            </button>
+            {x.open === d && (
+              <div className="mx-pop" role="group" aria-label={l}>
+                {opts.slice(0, 60).map((v) => (
+                  <label key={v}>
+                    <input
+                      type="checkbox"
+                      checked={(x.filters[d] || []).includes(v)}
+                      onChange={() => toggle(d, v)}
+                    />
+                    <span>{v}</span>
+                  </label>
+                ))}
+                {n > 0 && (
+                  <button
+                    className="link"
+                    onClick={() => ((x.filters = { ...x.filters, [d]: [] }), update())}
+                  >
+                    Clear {l.toLowerCase()}
+                  </button>
+                )}
+              </div>
+            )}
+          </span>
+        );
+      })}
+      {chosen.length > 0 && (
+        <>
+          <span className="mx-chips">
+            {chosen.map(([d, v]) => (
+              <button
+                key={d + v}
+                className="mx-chip"
+                title={`Remove ${dimLabel(d)}: ${v}`}
+                onClick={() => toggle(d, v)}
+              >
+                <small>{dimLabel(d)}</small> {v} <span aria-hidden="true">×</span>
+              </button>
+            ))}
+          </span>
+          <button className="link" onClick={() => ((x.filters = {}), update())}>
+            Clear all
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+// the measures to offer: premium requests with Copilot, cost otherwise
+const measureList = () => [
+  "uses",
+  "tokens",
+  isCopilot() ? "premium" : "cost",
+  isCopilot() ? "cost" : "premium",
+  "calls",
+  "tools",
+  "hours",
+  "minutes",
+];
+
+function Explorer({ all, rows, prevRows }) {
+  const x = mx();
+  const f = (v) => fmtValue(x.measure, v);
+  const range = S.mRange || {};
+  const { from, to } = span(all, range);
+  const unit = unitFor(from, to);
+  const periods = buckets(from, to, unit);
+  const slots = colorSlots(all, x.split, x.measure);
+  const s = series(rows, x.split, x.measure, periods, unit);
+  const per = { hour: "per hour", day: "per day", week: "per week" }[unit];
+  const pv = pivot(rows, x.split, x.measure);
+  const pick = (v) => {
+    x.filters = { ...x.filters, [x.split]: [v] };
+    update();
+  };
+  // KPIs and their trend, from the same rows
+  const trend = (m) =>
+    series(rows, "", m, periods, unit, 1).points.map((p) => Object.values(p.values)[0] || 0);
+  const cmp = (m) => (prevRows ? delta(sum(rows, m), sum(prevRows, m)) : null);
+  const money = isCopilot() ? "premium" : "cost";
+  const ok = successRate(rows),
+    okBefore = prevRows ? successRate(prevRows) : null;
+  const flowRows = rows.filter((r) => r.source === "flows");
+  return (
+    <>
+      <div className="mx-kpis">
+        <Kpi
+          hero
+          label="AI uses"
+          value={fmtValue("uses", sum(rows, "uses"))}
+          change={cmp("uses")}
+          sub={`${fmtValue("calls", sum(rows, "calls"))} model calls`}
+          spark={trend("uses")}
+        />
+        <Kpi
+          label="Tokens"
+          value={fmtValue("tokens", sum(rows, "tokens"))}
+          change={cmp("tokens")}
+          upIsGood={false}
+          sub={`${fmtValue(
+            "tokens",
+            rows.reduce((a, r) => a + (r.cached || 0), 0),
+          )} from cache`}
+          spark={trend("tokens")}
+        />
+        <Kpi
+          label={MEASURES[money].label}
+          value={fmtValue(money, sum(rows, money))}
+          change={cmp(money)}
+          upIsGood={false}
+          sub={rows.length ? `${fmtValue(money, sum(rows, money) / rows.length)} per use` : ""}
+          spark={trend(money)}
+        />
+        <Kpi
+          label="Hours saved"
+          value={fmtValue("hours", sum(rows, "hours"))}
+          change={cmp("hours")}
+          sub="flows and approved steps"
+          spark={trend("hours")}
+        />
+        <Kpi
+          label="Success rate"
+          value={ok == null ? "–" : Math.round(ok * 100) + "%"}
+          change={ok != null && okBefore != null && okBefore > 0 ? (ok - okBefore) / okBefore : null}
+          sub={`${flowRows.length} flow run${flowRows.length === 1 ? "" : "s"}, ${flowRows.filter((r) => r.state === "done").length} done`}
         />
       </div>
-      <div className="card">
-        <LineChart
-          title={copilot ? "Premium requests" : "AI cost"}
-          sub={per}
-          integer={copilot}
-          fmt={copilot ? (v) => String(v) : (v) => "$" + v.toFixed(v < 1 ? 3 : 2)}
-          tick={
-            copilot ? (v) => String(v) : (v) => "$" + (v < 1 && v > 0 ? v.toFixed(2) : v.toLocaleString())
+
+      <div className="card mx-card">
+        <Frame
+          title={`${MEASURES[x.measure].label} over time`}
+          sub={`${per}${x.split ? ", by " + dimLabel(x.split).toLowerCase() : ""}`}
+          actions={
+            <span className="mx-pickers">
+              <label>
+                <span>Measure</span>
+                <select value={x.measure} onChange={(e) => ((x.measure = e.target.value), update())}>
+                  {measureList().map((m) => (
+                    <option key={m} value={m}>
+                      {MEASURES[m].label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>Split by</span>
+                <select value={x.split} onChange={(e) => ((x.split = e.target.value), update())}>
+                  <option value="">Nothing</option>
+                  {DIMENSIONS.map(([d, l]) => (
+                    <option key={d} value={d}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </span>
           }
-          points={pts.map((x) => ({
-            ...x,
-            value: copilot ? x.p.premium : x.p.costUsd,
-            detail: fmtK(x.p.tokens) + " tokens",
-          }))}
-        />
+          table={<SeriesTable keys={s.keys} points={s.points} fmt={f} />}
+        >
+          <Legend keys={s.keys} slots={slots} />
+          <StackedColumns
+            keys={s.keys}
+            points={s.points}
+            slots={slots}
+            fmt={f}
+            integer={MEASURES[x.measure].integer}
+          />
+        </Frame>
       </div>
+
+      <div className="mx-grid2">
+        <div className="card mx-card">
+          <Frame
+            title={x.split ? `By ${dimLabel(x.split).toLowerCase()}` : "Total"}
+            sub={`${MEASURES[x.measure].label.toLowerCase()} and share · click one to filter`}
+            table={<PivotTable rows={pv} measure={x.measure} />}
+          >
+            {x.split ? (
+              <RankBars
+                rows={pv.slice(0, 10).map((p) => ({
+                  key: p.key,
+                  value: p[x.measure],
+                  share: p.share,
+                  color: colorOf(slots, p.key),
+                }))}
+                fmt={f}
+                onPick={pick}
+              />
+            ) : (
+              <p className="mx-big">{f(sum(rows, x.measure))}</p>
+            )}
+          </Frame>
+        </div>
+        <div className="card mx-card">
+          <Frame
+            title="When the AI is used"
+            sub={`${MEASURES[x.measure].label.toLowerCase()} by weekday and hour, your local time`}
+            table={<HeatTable grid={heat(rows, x.measure)} fmt={f} />}
+          >
+            <Heatmap grid={heat(rows, x.measure)} fmt={f} />
+          </Frame>
+        </div>
+      </div>
+
+      <div className="mx-grid2">
+        <div className="card mx-card">
+          <Frame
+            title="Success rate"
+            sub="done of finished, by where the AI was used"
+            table={<PivotTable rows={pivot(rows, "source", "uses")} measure="uses" />}
+          >
+            <MeterList
+              rows={pivot(rows, "source", "uses").map((p) => ({
+                key: p.key,
+                ratio: p.rows ? (p.rows - p.failed) / p.rows : 0,
+                text: `${Math.round(p.rows ? ((p.rows - p.failed) / p.rows) * 100 : 0)}% of ${p.rows}`,
+              }))}
+            />
+          </Frame>
+        </div>
+        <div className="card mx-card">
+          <Frame
+            title="Models"
+            sub={`${MEASURES[x.measure].label.toLowerCase()} by model · click one to filter`}
+            table={<PivotTable rows={pivot(rows, "model", x.measure)} measure={x.measure} />}
+          >
+            <RankBars
+              rows={pivot(rows, "model", x.measure)
+                .slice(0, 8)
+                .map((p) => ({ key: p.key, value: p[x.measure], share: p.share }))}
+              fmt={f}
+              onPick={(v) => ((x.filters = { ...x.filters, model: [v] }), update())}
+            />
+          </Frame>
+        </div>
+      </div>
+
+      {x.split && (
+        <div className="card mx-card">
+          <Frame
+            title={`Breakdown by ${dimLabel(x.split).toLowerCase()}`}
+            sub="every measure; click a heading to sort"
+          >
+            <PivotTable rows={pv} measure={x.measure} sortable />
+          </Frame>
+        </div>
+      )}
+    </>
+  );
+}
+
+// PivotTable: one line per value, every measure, sortable
+function PivotTable({ rows, measure, sortable }) {
+  const x = mx();
+  const cols = ["uses", "tokens", isCopilot() ? "premium" : "cost", "calls", "tools", "hours", "minutes"];
+  const key = sortable && x.sort ? x.sort : measure;
+  const sorted = [...rows].sort((a, b) =>
+    key === "key" ? a.key.localeCompare(b.key) * (x.desc ? -1 : 1) : (b[key] - a[key]) * (x.desc ? 1 : -1),
+  );
+  const head = (k, l, num = true) => (
+    <th className={num ? "num" : ""}>
+      {sortable ? (
+        <button
+          className={"mx-sort" + (key === k ? " on" : "")}
+          onClick={() => {
+            x.desc = key === k ? !x.desc : true;
+            x.sort = k;
+            update();
+          }}
+        >
+          {l} {key === k ? (x.desc ? "↓" : "↑") : ""}
+        </button>
+      ) : (
+        l
+      )}
+    </th>
+  );
+  return (
+    <div className="mx-scroll">
+      <table className="table mx-table">
+        <thead>
+          <tr>
+            {head("key", "Value", false)}
+            {cols.map((c) => head(c, MEASURES[c].label))}
+            <th className="num">Not done</th>
+            <th className="num">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((r) => (
+            <tr key={r.key}>
+              <td>
+                <b>{r.key}</b>
+              </td>
+              {cols.map((c) => (
+                <td key={c} className="num">
+                  {fmtValue(c, r[c])}
+                </td>
+              ))}
+              <td className="num">{r.failed || ""}</td>
+              <td className="num">
+                <span className="mx-share">
+                  <span style={{ width: Math.round(r.share * 100) + "%" }} />
+                </span>
+                {Math.round(r.share * 100)}%
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -283,84 +640,84 @@ export function Metrics() {
   const m = S.metrics;
   if (!m)
     return (
-      <section className="view">
+      <section className="view mx-view">
         <h1>Metrics</h1>
         <Skeleton rows={4} kind="card" />
       </section>
     );
+  const x = mx();
+  const all = S.mRows || [];
+  const rows = applyFilters(all, x.filters);
+  const prevRows = S.mPrev ? applyFilters(S.mPrev, x.filters) : null;
   const max = Math.max(...m.perStep.map((p) => p.hours), 1);
   const csv = () => {
-    const q = rangeOf(mr());
-    const rows = [
-      ["metric", "value"],
-      ["range", `"${S.metricsShown || "All time"}"`],
-      ["from", q.from],
-      ["to", q.to],
-      ["files_created", m.project.filesCreated],
-      ["files", m.project.files],
-      ["rules", m.project.rules],
-      ["hours_saved_project", m.project.hoursSaved],
-      ["times_used", m.allTime.timesUsed],
-      ["hours_saved_all_time", m.allTime.hoursSaved],
-      ["input_tokens", m.allTime.usage.input_tokens],
-      ["output_tokens", m.allTime.usage.output_tokens],
-      ["cost_usd", m.allTime.usage.cost_usd.toFixed(4)],
-      ["premium_requests", m.allTime.usage.premium_requests],
-      ["flows_executed", m.flows?.executed || 0],
-      ["flows_completed", m.flows?.completed || 0],
-      ["flow_hours_saved", (m.flows?.hoursSaved || 0).toFixed(2)],
-      ["flow_tool_executions", m.flows?.toolExecutions || 0],
+    const cols = [
+      "at",
+      "source",
+      "name",
+      "step",
+      "project",
+      "agent",
+      "model",
+      "state",
+      "in",
+      "out",
+      "cached",
+      "cost",
+      "premium",
+      "calls",
+      "tools",
+      "files",
+      "hours",
+      "ms",
     ];
-    saveText("codegen-metrics.csv", rows.map((r) => r.join(",")).join("\n") + "\n", "text/csv");
+    const lines = [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c] ?? "")).join(","))];
+    saveText("flowwright-ai-usage.csv", lines.join("\n") + "\n", "text/csv");
   };
   const S2 = (p) => <Stat cls="stat card" {...p} />;
   return (
-    <section className="view">
-      <header className="view-head">
-        <h1>Metrics</h1>
+    <section className={"view mx-view" + (S.metricsLoading ? " is-loading" : "")}>
+      <header className="mx-head">
+        <div>
+          <h1>Metrics</h1>
+          <p className="muted">
+            Every use of the AI across the spec workflow, Ask AI, flows, chats, the designer and tools. Filter
+            it, split it, and compare it with the period before.
+          </p>
+        </div>
         <div className="head-controls">
-          <button className="btn secondary" onClick={csv}>
+          <button
+            className="btn secondary"
+            onClick={csv}
+            disabled={!rows.length}
+            title="Every use in this range and filter, one row each"
+          >
             Download CSV
           </button>
         </div>
       </header>
       <RangeBar />
-      <OverTime m={m} />
-      <h4>This project</h4>
-      <div className="stats">
-        {S2({ v: m.project.filesCreated, l: "Files created", sub: "by the agent" })}
-        {S2({ v: m.project.files, l: "Files", sub: "in the workspace" })}
-        {S2({ v: m.project.rules, l: "Functionality rules", sub: "in .codegen/rules" })}
-        {S2({
-          v: m.project.hoursSaved.toFixed(1) + " h",
-          l: "Human hours saved",
-          sub: "estimate per approved step",
-        })}
-      </div>
-      <h4>{mr().preset === "all" ? "All time" : "All projects"}</h4>
-      <div className="stats">
-        {S2({ v: m.allTime.timesUsed, l: "Times used", sub: "workflows completed" })}
-        {S2({
-          v: m.allTime.hoursSaved.toFixed(1) + " h",
-          l: "Cumulative hours saved",
-          sub: "across all projects",
-        })}
-        {S2({
-          v: fmtK(m.allTime.usage.input_tokens + m.allTime.usage.output_tokens),
-          l: "Tokens",
-          sub: `${m.allTime.usage.model_calls} model calls`,
-        })}
-        {S2({
-          v: "$" + m.allTime.usage.cost_usd.toFixed(2),
-          l: "Claude cost",
-          sub: `${m.allTime.usage.premium_requests} Copilot premium requests`,
-        })}
-      </div>
-      <h4>Flows</h4>
+      <FilterBar rows={all} />
+      {rows.length ? (
+        <Explorer all={all} rows={rows} prevRows={prevRows} />
+      ) : (
+        <div className="card">
+          <EmptyState
+            compact
+            title={all.length ? "Nothing matches these filters" : "No use of the AI in this range"}
+          >
+            {all.length
+              ? "Clear a filter above to see more."
+              : "Metrics fill in as you use the AI: workflow steps, Ask AI, flows and chats. Try a longer range above."}
+          </EmptyState>
+        </div>
+      )}
+
+      <h2 className="mx-section">Flows</h2>
       <div className="stats">
         {S2({
           v: m.flows?.executed || 0,
-          l: "Flows executed",
+          l: "Flow runs",
           sub: `${m.flows?.completed || 0} completed · ${m.flows?.failed || 0} failed · ${m.flows?.stopped || 0} stopped`,
         })}
         {S2({
@@ -368,11 +725,7 @@ export function Metrics() {
           l: "Hours saved by flows",
           sub: `${(m.flows?.projectHours || 0).toFixed(1)} h in this project`,
         })}
-        {S2({
-          v: m.flows?.toolExecutions || 0,
-          l: "Tool executions",
-          sub: `${m.flows?.aiCalls || 0} AI calls`,
-        })}
+        {S2({ v: m.flows?.toolExecutions || 0, l: "Tool runs", sub: `${m.flows?.aiCalls || 0} AI calls` })}
         {S2({
           v: isCopilot()
             ? m.flows?.usage?.premium_requests || 0
@@ -381,124 +734,128 @@ export function Metrics() {
           sub: fmtK((m.flows?.usage?.input_tokens || 0) + (m.flows?.usage?.output_tokens || 0)) + " tokens",
         })}
       </div>
-      {m.flows?.top?.some((t) => t.hoursSaved > 0) && (
-        <div className="card">
-          <BarList
-            title="Hours saved by flow"
-            sub="estimated manual work each flow replaced"
-            fmt={(v) => v.toFixed(1) + " h"}
-            rows={[...m.flows.top]
-              .filter((t) => t.hoursSaved > 0)
-              .sort((a, b) => b.hoursSaved - a.hoursSaved)
-              .map((t) => ({ key: t.flow, label: t.flow, value: t.hoursSaved }))}
-          />
-        </div>
-      )}
       {m.flows?.top?.length > 0 && (
-        <div className="card">
-          <h3>Flows by runs</h3>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Flow</th>
-                <th>Runs</th>
-                <th>Completed</th>
-                <th>Tool runs</th>
-                <th>Hours saved</th>
-                <th>{isCopilot() ? "Premium req" : "Cost"}</th>
-                <th>Last run</th>
-              </tr>
-            </thead>
-            <tbody>
-              {m.flows.top.map((t) => (
-                <tr key={t.flow}>
-                  <td>
-                    <b>{t.flow}</b>
-                  </td>
-                  <td>{t.runs}</td>
-                  <td>
-                    {t.completed} <span className="muted">({Math.round((t.completed / t.runs) * 100)}%)</span>
-                  </td>
-                  <td>{t.tools}</td>
-                  <td>{t.hoursSaved.toFixed(1)}</td>
-                  <td>{isCopilot() ? t.premium : "$" + t.costUsd.toFixed(3)}</td>
-                  <td>{new Date(t.last).toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mx-grid2">
+          <div className="card mx-card">
+            <BarList
+              title="Hours saved by flow"
+              sub="estimated manual work each flow replaced"
+              fmt={(v) => v.toFixed(1) + " h"}
+              rows={[...m.flows.top]
+                .sort((a, b) => b.hoursSaved - a.hoursSaved)
+                .map((t) => ({ key: t.flow, label: t.flow, value: t.hoursSaved }))}
+            />
+          </div>
+          <div className="card mx-card">
+            <h3>Flows by runs</h3>
+            <div className="mx-scroll">
+              <table className="table mx-table">
+                <thead>
+                  <tr>
+                    <th>Flow</th>
+                    <th className="num">Runs</th>
+                    <th className="num">Done</th>
+                    <th className="num">Tools</th>
+                    <th className="num">{isCopilot() ? "Premium" : "Cost"}</th>
+                    <th>Last run</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.flows.top.map((t) => (
+                    <tr key={t.flow}>
+                      <td>
+                        <b>{t.flow}</b>
+                      </td>
+                      <td className="num">{t.runs}</td>
+                      <td className="num">{Math.round((t.completed / t.runs) * 100)}%</td>
+                      <td className="num">{t.tools}</td>
+                      <td className="num">{isCopilot() ? t.premium : "$" + t.costUsd.toFixed(3)}</td>
+                      <td className="muted">{new Date(t.last).toLocaleDateString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
-      <div className="card">
-        <h3>Hours saved by step</h3>
-        <p className="wf-desc">
-          Team estimate of manual effort for each step, credited once per approved step.
-        </p>
-        {m.perStep.map((p) => (
-          <div className="bar-row" key={p.step}>
-            <span className="bar-label">{TITLE[p.step] || p.step}</span>
-            <span className="bar-track">
-              <span className="bar-fill" style={{ width: (p.hours / max) * 100 + "%" }} />
-            </span>
-            <span className="bar-value">{p.hours} h</span>
-          </div>
-        ))}
+
+      <h2 className="mx-section">Spec workflow</h2>
+      <div className="stats">
+        {S2({ v: m.allTime.timesUsed, l: "Workflows completed", sub: "implemented to the end" })}
+        {S2({
+          v: m.allTime.hoursSaved.toFixed(1) + " h",
+          l: "Hours saved",
+          sub: "all projects, flows included",
+        })}
+        {S2({ v: m.project.filesCreated, l: "Files created", sub: "by the agent, this project" })}
+        {S2({
+          v: m.project.rules,
+          l: "Functionality rules",
+          sub: `in .codegen/rules · ${m.project.files} files in the project`,
+        })}
       </div>
-      <div className="card">
-        <h3>Recent runs</h3>
-        {m.recent.length ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Project</th>
-                <th>Last activity</th>
-                <th>Steps</th>
-                <th>Files</th>
-                <th>Hours saved</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {m.recent.map((r) => (
-                <tr key={r.name + r.at}>
-                  <td>{r.name}</td>
-                  <td>{new Date(r.at).toLocaleString()}</td>
-                  <td>
-                    {r.approved}/{r.steps}
-                  </td>
-                  <td>{r.files}</td>
-                  <td>{r.hours.toFixed(1)}</td>
-                  <td>
-                    <Pill s={r.status === "done" ? "done" : r.status === "failed" ? "failed" : "paused"} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <EmptyState
-            compact
-            title="No runs in this range"
-            actions={[
-              [
-                "Run a workflow step",
-                () => {
-                  S.view = "workflow";
-                  update();
-                },
-              ],
-              [
-                "Run a flow",
-                () => {
-                  S.view = "flowrun";
-                  update();
-                },
-              ],
-            ]}
-          >
-            Metrics fill in as workflow steps and flows run. Try a longer range above if you have older runs.
-          </EmptyState>
-        )}
+      <div className="mx-grid2">
+        <div className="card mx-card">
+          <h3>Hours saved by step</h3>
+          <p className="wf-desc">
+            Team estimate of manual effort for each step, credited once per approved step.
+          </p>
+          {m.perStep.map((p) => (
+            <div className="bar-row" key={p.step}>
+              <span className="bar-label">{TITLE[p.step] || p.step}</span>
+              <span className="bar-track">
+                <span className="bar-fill" style={{ width: (p.hours / max) * 100 + "%" }} />
+              </span>
+              <span className="bar-value">{p.hours} h</span>
+            </div>
+          ))}
+        </div>
+        <div className="card mx-card">
+          <h3>Recent workflow runs</h3>
+          {m.recent.length ? (
+            <div className="mx-scroll">
+              <table className="table mx-table">
+                <thead>
+                  <tr>
+                    <th>Project</th>
+                    <th>Last activity</th>
+                    <th className="num">Steps</th>
+                    <th className="num">Files</th>
+                    <th className="num">Hours</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.recent.map((r) => (
+                    <tr key={r.name + r.at}>
+                      <td>{r.name}</td>
+                      <td className="muted">{new Date(r.at).toLocaleDateString()}</td>
+                      <td className="num">
+                        {r.approved}/{r.steps}
+                      </td>
+                      <td className="num">{r.files}</td>
+                      <td className="num">{r.hours.toFixed(1)}</td>
+                      <td>
+                        <Pill
+                          s={r.status === "done" ? "done" : r.status === "failed" ? "failed" : "paused"}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState
+              compact
+              title="No workflow runs in this range"
+              actions={[["Run a workflow step", () => ((S.view = "workflow"), update())]]}
+            >
+              Steps appear here as you run the spec workflow.
+            </EmptyState>
+          )}
+        </div>
       </div>
     </section>
   );
