@@ -205,7 +205,7 @@ async function boot() {
   // who is signed in to GitHub (else git's user.name), for greetings (not waited for: gh can be slow)
   backend
     .GitHubUser?.()
-    .then((u) => u?.first && ((S.ghUser = u), update()))
+    .then((u) => u && ((S.ghUser = u), update()))
     .catch(() => {});
   // a runner window runs one flow (the desktop app's runner mode; in the
   // browser preview, ?runner=<flow id>)

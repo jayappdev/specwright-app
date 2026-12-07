@@ -134,10 +134,11 @@ export function FlowIntro() {
         <h1
           title={
             S.ghUser?.login
-              ? `Signed in to GitHub as ${S.ghUser.login}`
-              : S.ghUser
+              ? `Signed in to GitHub as ${S.ghUser.login}` +
+                (S.ghUser.host && S.ghUser.host !== "github.com" ? ` (${S.ghUser.host})` : "")
+              : S.ghUser?.first
                 ? "Your name in git's settings"
-                : undefined
+                : S.ghUser?.why || undefined
           }
         >
           What's on your mind{S.ghUser?.first ? ", " + S.ghUser.first : ""}?

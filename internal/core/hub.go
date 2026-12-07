@@ -319,6 +319,29 @@ func (h *Hub) childEnv() []string {
 	return append(h.tokenEnv(), h.agentPackageEnv(root)...)
 }
 
+// cliEnvKeys: the login shell's network settings a command the app runs
+// itself needs and a Finder-launched app does not get (only PATH is taken
+// over at start): the proxy, the company's certificates, gh's host.
+var cliEnvKeys = []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy",
+	"SSL_CERT_FILE", "SSL_CERT_DIR", "GIT_SSL_CAINFO", "GH_HOST", "GH_CONFIG_DIR", "XDG_CONFIG_HOME"}
+
+// cliEnv is the whole environment for a command the app runs itself (gh,
+// git): this process's (HOME, PATH, the keychain), the login shell's
+// network settings it lacks, then childEnv and extra. childEnv alone only
+// adds to an environment: a command given just that has no HOME, so it
+// finds no sign-in.
+func (h *Hub) cliEnv(extra ...string) []string {
+	env := os.Environ()
+	for _, k := range cliEnvKeys {
+		if _, ok := os.LookupEnv(k); !ok {
+			if v := loginShellEnv()[k]; v != "" {
+				env = append(env, k+"="+v)
+			}
+		}
+	}
+	return append(append(env, h.childEnv()...), extra...)
+}
+
 func (h *Hub) tokenEnv() []string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
