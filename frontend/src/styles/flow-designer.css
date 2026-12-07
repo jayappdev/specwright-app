@@ -1818,3 +1818,51 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+/* Automate › What starts it: the schedule, files or flow (AutomateWizard.jsx) */
+.fi-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.fi-start .seg {
+  align-self: flex-start;
+}
+.fi-start-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.fi-start-row input[type="number"] {
+  width: 72px;
+}
+.fi-start-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.fi-start-col textarea {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+.fi-start-col select {
+  max-width: 360px;
+}
+.fi-start-say {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ok, #1a7f37);
+}
+.fi-start-say.is-missing {
+  color: var(--muted);
+}

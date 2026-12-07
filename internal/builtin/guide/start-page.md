@@ -26,15 +26,25 @@ The quickest way in: type what you want.
   1. How often will this run? **Once, now** (the AI does it in this
      conversation, with the project's tools, asking before changes) or
      **Again and again** (a flow).
-  2. Should it work when AI is unavailable? (tools and rules only)
-  3. Will you want to chat about the results afterwards? (a Chatflow too)
-  4. Review: reword the request, then **Design the flow**.
+  2. What starts it? **On demand** (you press Run), **On a schedule**
+     (daily, weekly or every few minutes, hours or days), **When files
+     change** (file patterns, in the project or a folder outside it) or
+     **After another flow** (when one of your flows completes).
+  3. Should it work when AI is unavailable? (tools and rules only)
+  4. Will you want to chat about the results afterwards? (a Chatflow too)
+  5. Review: reword the request, then **Design the flow**.
 
 **Design the flow** opens the **flow wizard**: it lists the requirements,
 asks about what is unclear, writes a plan, builds draft flows tried with
 sample data, and applies the one you choose. Your answers are kept: no
 AI steps when it must work without AI, and a "Chat about <flow>" Chatflow
-when you want to chat afterwards.
+when you want to chat afterwards. A flow that starts by itself is designed
+to run with nobody there (inputs with default values, no step waiting for
+a person, the result saved or sent), and applying it adds the trigger,
+switched on: a file trigger fills its `changed_files` input with the
+changed files, an after-flow trigger its `previous_output` input with that
+run's output. Change it, or add an end date or retries, in Flow Designer ›
+Inputs › Triggers.
 
 **It is built on what the conversation used.** The flow wizard's AI is
 given the conversation's sources, and the conversation itself, shortened:

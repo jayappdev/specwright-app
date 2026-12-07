@@ -253,3 +253,60 @@ func TestWizardGetsWhatRan(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+// what starts the flow: the AI designer is told, a wrong start is refused,
+// and Apply adds the trigger (with its inputs filled from what started it)
+func TestWizardIntentStart(t *testing.T) {
+	h, s := designHub(t)
+	if _, err := h.WizardStartWith("x", "", WizIntent{Often: "many", Start: "hourly"}); err == nil || !strings.Contains(err.Error(), "not how a flow starts") {
+		t.Fatal(err)
+	}
+	if _, err := h.WizardStartWith("x", "", WizIntent{Often: "many", Start: "schedule"}); err == nil || !strings.Contains(err.Error(), "say when it starts") {
+		t.Fatal(err)
+	}
+	bad := &flow.Trigger{Schedule: &flow.Schedule{Mode: "weekly", Time: "09:00"}}
+	if _, err := h.WizardStartWith("x", "", WizIntent{Often: "many", Start: "schedule", Trigger: bad}); err == nil || !strings.Contains(err.Error(), "days") {
+		t.Fatal(err)
+	}
+	s.replies = []string{wizUnderstand1}
+	daily := &flow.Trigger{Schedule: &flow.Schedule{Mode: "daily", Time: "09:00"}}
+	ws, err := h.WizardStartWith("Tell me the blocking issues of the quality gate", "", WizIntent{Often: "many", Start: "schedule", Trigger: daily})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s.prompts[0], "It starts by itself on a schedule (daily at 09:00). Nobody is there to type inputs") {
+		t.Fatalf("the AI is told what starts it:\n%s", s.prompts[0])
+	}
+	s.replies = []string{wizDraftReply}
+	ws, err = h.WizardDraft(ws.ID, 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := h.WizardApply(ws.ID, ws.Drafts[0].ID, "Gate blockers daily")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := st.Flow.Triggers
+	if len(tr) != 1 || tr[0].ID != "schedule" || tr[0].Kind != "schedule" || !tr[0].Enabled || tr[0].Schedule.Time != "09:00" {
+		t.Fatalf("%+v", tr)
+	}
+	ws, _ = h.WizardLoad(ws.ID)
+	if !strings.Contains(ws.Log[len(ws.Log)-1].Summary, "which starts by itself daily at 09:00") {
+		t.Fatalf("%+v", ws.Log[len(ws.Log)-1])
+	}
+
+	// when files change: its changed_files input is filled from the trigger
+	in := WizIntent{Start: "files", Trigger: &flow.Trigger{Files: &flow.FileWatch{Paths: []string{"inbox/*.csv"}}}}
+	if !strings.Contains(in.startBrief(), "a text input named `changed_files`") {
+		t.Fatal(in.startBrief())
+	}
+	f := flow.Flow{Inputs: []flow.Input{{Name: "changed_files"}}, Triggers: []flow.Trigger{{ID: "files"}}}
+	if got := in.applyStart(&f); got != "when inbox/*.csv changes" || f.Triggers[1].ID != "files-2" || f.Triggers[1].Inputs["changed_files"] != "{{trigger.files}}" {
+		t.Fatalf("%q %+v", got, f.Triggers)
+	}
+	// on demand: no trigger
+	m := WizIntent{Start: "manual", Trigger: daily}
+	if g := (flow.Flow{}); m.applyStart(&g) != "" || len(g.Triggers) != 0 || !strings.Contains(m.startBrief(), "on demand") {
+		t.Fatal("on demand adds no trigger")
+	}
+}

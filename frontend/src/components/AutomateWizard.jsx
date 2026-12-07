@@ -1,11 +1,14 @@
-// "Automate this as a flow": the quick wizard (how often, without AI,
-// chat afterwards, review) that opens the flow wizard, built on what the
+// "Automate this as a flow": the quick wizard (how often, what starts it,
+// without AI, chat afterwards, review) that opens the flow wizard, built on what the
 // conversation used (core flowintent.go). Flows › Start and Ask AI show it.
+import { useEffect, useState } from "react";
+import { backend } from "../backend.js";
 import { update } from "../store.js";
 import { Icon } from "../ui.jsx";
+import { describeTrigger } from "../schedule.js";
 import { SRC_ICON, srcLabel } from "./Sources.jsx";
 import { startWizardWith } from "../views/flows/FlowWizard.jsx";
-import { intentOf } from "../views/flows/intro.js";
+import { intentOf, checkStart } from "../views/flows/intro.js";
 
 // openAuto: show the quick wizard (from its first question)
 export function openAuto(x, open = true) {
@@ -47,6 +50,17 @@ const QUESTIONS = {
       ["many", "Again and again", "On demand or on a schedule: it becomes a flow", Icon.history],
     ],
   ],
+  start: [
+    "Start",
+    "What starts it?",
+    "A flow that starts by itself runs with nobody there: its inputs get default values and its result is saved or sent.",
+    [
+      ["manual", "On demand", "You press Run and give its inputs each time", Icon.run],
+      ["schedule", "On a schedule", "Daily, weekly or every few hours", Icon.clock],
+      ["files", "When files change", "A file is added or changed in a folder", Icon.folder],
+      ["flow", "After another flow", "When one of your flows finishes", Icon.flow],
+    ],
+  ],
   noAI: [
     "AI",
     "Should it work when AI is unavailable?",
@@ -69,7 +83,7 @@ const QUESTIONS = {
 
 // stepsOf: the quick wizard's steps ("Once, now" ends it at the first: the
 // AI does it in this conversation)
-const stepsOf = () => ["often", "noAI", "chat", "review"];
+const stepsOf = () => ["often", "start", "noAI", "chat", "review"];
 
 // Automate: "Automate this as a flow" and its quick wizard, for a
 // conversation's state x (x.text, x.turns [{q, id}], x.sources, x.auto,
@@ -92,8 +106,8 @@ export function Automate({ x, busy, onOnce }) {
         <span className="fi-auto-title">
           <b>Automate this as a flow</b>
           <span className="muted">
-            Run it on demand or on a schedule. Three quick questions, then the flow wizard builds it with you.
-            Or have the AI do it once, here.
+            Run it on demand, on a schedule or when files change. Four quick questions, then the flow wizard
+            builds it with you. Or have the AI do it once, here.
           </span>
         </span>
         <span className="fi-auto-chev" aria-hidden="true">
@@ -120,9 +134,15 @@ function QuickWizard({ x, onOnce }) {
       onOnce((au.req || x.text).trim());
       return;
     }
+    if (k === "start") {
+      // starts by itself: its schedule, files or flow first (StartDetails)
+      x.ans.trigger = v === "manual" ? undefined : x.ans.trigger?.kind === v ? x.ans.trigger : newTrigger(v);
+      if (v !== "manual") return update();
+    }
     update();
     setTimeout(() => goTo(stepsOf(x).indexOf(k) + 1), 160); // quick: on to the next question
   };
+  const missing = key === "start" ? checkStart(a.start, a.trigger) : "";
   const req = au.req ?? "";
   return (
     <div className="fi-qw">
@@ -143,11 +163,14 @@ function QuickWizard({ x, onOnce }) {
       </ol>
       <div className="fi-qw-body" key={key}>
         {key !== "review" ? (
-          <Question
-            k={key}
-            value={a[key] ?? (key === "often" ? undefined : null)}
-            onChoose={(v) => choose(key, v)}
-          />
+          <>
+            <Question
+              k={key}
+              value={a[key] ?? (key === "often" || key === "start" ? undefined : null)}
+              onChoose={(v) => choose(key, v)}
+            />
+            {key === "start" && a.trigger && <StartDetails x={x} t={a.trigger} missing={missing} />}
+          </>
         ) : (
           <div className="fi-qw-review">
             <label className="fi-qw-req">
@@ -164,6 +187,14 @@ function QuickWizard({ x, onOnce }) {
               <li>
                 <Icon.history /> Runs again and again
               </li>
+              {a.start && (
+                <li>
+                  {a.start === "manual" ? <Icon.run /> : <Icon.clock />}{" "}
+                  {a.start === "manual"
+                    ? "Starts on demand"
+                    : "Starts by itself " + describeTrigger({ ...a.trigger, kind: a.start }, flowName)}
+                </li>
+              )}
               <li>
                 {a.noAI ? <Icon.tool /> : <Icon.spark />} {a.noAI ? "Works without AI" : "AI may help"}
               </li>
@@ -206,7 +237,12 @@ function QuickWizard({ x, onOnce }) {
           {step + 1} of {steps.length}
         </span>
         {key !== "review" ? (
-          <button className="btn secondary" disabled={a[key] === undefined} onClick={() => goTo(step + 1)}>
+          <button
+            className="btn secondary"
+            disabled={a[key] === undefined || !!missing}
+            title={missing || undefined}
+            onClick={() => goTo(step + 1)}
+          >
             Next
           </button>
         ) : (
@@ -228,6 +264,173 @@ function QuickWizard({ x, onOnce }) {
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+// a new trigger of a kind, with a likely default
+const newTrigger = (kind) =>
+  ({
+    schedule: { kind, schedule: { mode: "daily", time: "09:00" } },
+    files: { kind, files: { paths: [] } },
+    flow: { kind, after: { flow: "", on: ["done"] } },
+  })[kind];
+
+// the flows' names, for "after another flow" (loaded once)
+let flowList = null;
+const flowName = (id) => flowList?.find((f) => f.id === id)?.name || id;
+
+const MODES = [
+  ["daily", "Daily"],
+  ["weekly", "Weekly"],
+  ["every", "Every…"],
+];
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+// StartDetails: the schedule, the files to watch or the flow it follows
+// (more, such as an end date or which changes count, is set later in Flow
+// Designer › Inputs › Triggers)
+function StartDetails({ x, t, missing }) {
+  const [flows, setFlows] = useState(flowList || []);
+  const [paths, setPaths] = useState((t.files?.paths || []).join("\n"));
+  useEffect(() => {
+    if (t.kind === "flow" && !flowList)
+      backend
+        .Flows?.()
+        .then((l) => ((flowList = (l || []).filter((f) => !f.chat)), setFlows(flowList)))
+        .catch(() => {});
+  }, [t.kind]);
+  const set = () => ((x.ans = { ...x.ans, trigger: { ...t } }), update());
+  const s = t.schedule;
+  return (
+    <div className="fi-start" aria-label="When it starts">
+      {t.kind === "schedule" && (
+        <>
+          <div className="seg" role="group" aria-label="How often">
+            {MODES.map(([m, l]) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={s.mode === m}
+                onClick={() => {
+                  t.schedule =
+                    m === "every"
+                      ? { mode: m, every: s.every || 1, unit: s.unit || "hours" }
+                      : {
+                          mode: m,
+                          time: s.time || "09:00",
+                          ...(m === "weekly" ? { days: s.days?.length ? s.days : ["mon"] } : {}),
+                        };
+                  set();
+                }}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          {s.mode === "every" ? (
+            <label className="fi-start-row">
+              <span>Every</span>
+              <input
+                type="number"
+                min={1}
+                value={s.every || ""}
+                aria-label="Every how many"
+                onChange={(e) => ((s.every = Math.max(1, +e.target.value || 1)), set())}
+              />
+              <select value={s.unit} aria-label="Unit" onChange={(e) => ((s.unit = e.target.value), set())}>
+                <option value="minutes">minutes</option>
+                <option value="hours">hours</option>
+                <option value="days">days</option>
+              </select>
+            </label>
+          ) : (
+            <label className="fi-start-row">
+              <span>At</span>
+              <input
+                type="time"
+                value={s.time || ""}
+                aria-label="Time of day"
+                onChange={(e) => ((s.time = e.target.value), set())}
+              />
+            </label>
+          )}
+          {s.mode === "weekly" && (
+            <div className="chips" role="group" aria-label="Days of the week">
+              {DAYS.map((d) => {
+                const on = (s.days || []).includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    className="chip"
+                    aria-pressed={on}
+                    onClick={() => (
+                      (s.days = on ? s.days.filter((x) => x !== d) : [...(s.days || []), d]), set()
+                    )}
+                  >
+                    {d[0].toUpperCase() + d.slice(1)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+      {t.kind === "files" && (
+        <label className="fi-start-col">
+          <span>Files to watch (one pattern a line)</span>
+          <textarea
+            rows={2}
+            value={paths}
+            placeholder={"inbox/*.csv\n~/Downloads/reports/**"}
+            onChange={(e) => {
+              setPaths(e.target.value);
+              t.files = {
+                ...t.files,
+                paths: e.target.value
+                  .split("\n")
+                  .map((l) => l.trim())
+                  .filter(Boolean),
+              };
+              set();
+            }}
+          />
+          <small className="muted">
+            Relative to the project, or a full path to watch a folder outside it. The run gets the changed
+            files.
+          </small>
+        </label>
+      )}
+      {t.kind === "flow" && (
+        <label className="fi-start-col">
+          <span>Starts after a run of</span>
+          <select
+            value={t.after.flow}
+            aria-label="The flow it starts after"
+            onChange={(e) => ((t.after = { ...t.after, flow: e.target.value }), set())}
+          >
+            <option value="">Choose a flow…</option>
+            {flows.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+          <small className="muted">It starts when that run completes, and gets its output.</small>
+        </label>
+      )}
+      <p className={"fi-start-say" + (missing ? " is-missing" : "")}>
+        {missing ? (
+          <>
+            <Icon.info /> {missing[0].toUpperCase() + missing.slice(1)}.
+          </>
+        ) : (
+          <>
+            <Icon.check /> Starts by itself {describeTrigger(t, flowName)}.
+          </>
+        )}
+      </p>
     </div>
   );
 }

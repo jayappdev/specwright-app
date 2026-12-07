@@ -8125,11 +8125,24 @@ export function createMockBackend(methods) {
         skills: d.flow.skills || [],
         updated: new Date().toISOString(),
       };
+      // what starts it (core WizIntent.applyStart)
+      const it = s.intent || {};
+      let starts = "";
+      if (it.trigger && ["schedule", "files", "flow"].includes(it.start)) {
+        const t = { ...clone(it.trigger), kind: it.start, enabled: true };
+        t.id = { schedule: "schedule", files: "files", flow: "after-flow" }[t.kind];
+        t.name = { schedule: "Schedule", files: "When files change", flow: "After another flow" }[t.kind];
+        const has = (n) => (f.inputs || []).some((x) => x.name === n);
+        if (t.kind === "files" && has("changed_files")) t.inputs = { changed_files: "{{trigger.files}}" };
+        if (t.kind === "flow" && has("previous_output")) t.inputs = { previous_output: "{{trigger.output}}" };
+        f.triggers = [...(f.triggers || []), t];
+        starts = ", which starts by itself " + describeTrigger(t, (id) => db.flows[id]?.name || id);
+      }
       db.flows[f.id] = f;
       d.applied = f.id;
       s.applied = [...(s.applied || []), { draft: d.id, flow: f.id, at: now() }];
       s.phase = "applied";
-      wizLog(s, "apply", `You applied ${d.title} v${d.version} as the flow ${f.name}`);
+      wizLog(s, "apply", `You applied ${d.title} v${d.version} as the flow ${f.name}${starts}`);
       wizSave(s);
       return { flow: clone(f), issues: validateFlow(f) };
     },
