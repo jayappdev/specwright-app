@@ -131,7 +131,15 @@ export function FlowIntro() {
   return (
     <section className={"fi" + (x.stage ? " is-going" : "")} aria-label="What's on your mind">
       <header className="fi-hero">
-        <h1 title={S.ghUser ? `Signed in to GitHub as ${S.ghUser.login}` : undefined}>
+        <h1
+          title={
+            S.ghUser?.login
+              ? `Signed in to GitHub as ${S.ghUser.login}`
+              : S.ghUser
+                ? "Your name in git's settings"
+                : undefined
+          }
+        >
           What's on your mind{S.ghUser?.first ? ", " + S.ghUser.first : ""}?
         </h1>
         {!x.stage && (

@@ -13,8 +13,10 @@ func TestGitHubUser(t *testing.T) {
 	reply := func(out string, err error) {
 		ghUserCmd = func(context.Context, []string) ([]byte, error) { calls++; return []byte(out), err }
 	}
-	old := ghUserCmd
-	t.Cleanup(func() { ghUserCmd = old; ghUser.at = time.Time{}; ghUser.got = GitHubUser{} })
+	old, oldGit := ghUserCmd, gitUserName
+	gitName := ""
+	gitUserName = func(context.Context, []string) string { return gitName }
+	t.Cleanup(func() { ghUserCmd, gitUserName = old, oldGit; ghUser.at = time.Time{}; ghUser.got = GitHubUser{} })
 	reset := func() { ghUser.at = time.Time{}; ghUser.got = GitHubUser{} }
 
 	reply(`{"login":"asmith","name":"Ana  Smith"}`, nil)
@@ -31,7 +33,17 @@ func TestGitHubUser(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 	reset()
-	reply("", errors.New("gh: not logged in")) // signed out: nobody, asked again later
+	gitName = "Ana Smith" // no profile name: git's user.name, before the login
+	if g := h.GitHubUser(); g.First != "Ana" || g.Login != "asmith" {
+		t.Fatalf("%+v", g)
+	}
+	reset()
+	reply("", errors.New("gh: not logged in")) // no gh: git's user.name alone
+	if g := h.GitHubUser(); g.First != "Ana" || g.Login != "" {
+		t.Fatalf("%+v", g)
+	}
+	reset()
+	gitName = "" // and without it: nobody, asked again later
 	if g := h.GitHubUser(); g != (GitHubUser{}) {
 		t.Fatalf("%+v", g)
 	}
