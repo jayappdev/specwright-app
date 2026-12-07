@@ -114,7 +114,7 @@ func (h *Hub) fetchGitHub(g GitHubRef, dest string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), GitHubFetchTimeout)
 	defer cancel()
-	env := append(h.childEnv(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
+	env := h.cliEnv("GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never") // HOME: git's sign-in (credential helper)
 	run := func(dir string, args ...string) (string, error) {
 		c := exec.CommandContext(ctx, "git", args...)
 		c.Dir, c.Env = dir, env
