@@ -553,6 +553,80 @@ function seed() {
   };
 }
 
+// demoUsage: a month of made-up AI use for the browser preview's Metrics
+// (seeded, so it is the same every time)
+let demoCache = null;
+function demoUsage() {
+  if (demoCache) return demoCache;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const pick = (xs) => xs[Math.floor(rnd() * xs.length)];
+  const kinds = [
+    [0.22, "flow:nightly-orders", "flow", 30],
+    [0.12, "flow:ticket-summary", "flow", 15],
+    [0.2, "chat:orders-chat", "answer", 0],
+    [0.2, "playground", "playground", 0],
+    [0.08, "flow-designer", "design", 0],
+    [0.06, "tools", "generate", 0],
+    [0.04, "chat-memory", "compact", 0],
+    [0.08, "default", "plan", 0],
+  ];
+  const models = ["claude-sonnet-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"];
+  const projects = [
+    "~/src/orders-service",
+    "~/src/orders-service",
+    "~/src/billing-api",
+    "~/src/inventory-sync",
+  ];
+  const now = Date.now(),
+    out = [];
+  for (let d = 30; d >= 0; d--) {
+    const day = new Date(now - d * 864e5);
+    const weekend = [0, 6].includes(day.getDay());
+    const n = Math.round((weekend ? 3 : 14) * (0.6 + rnd() * 0.8) * (1 + (30 - d) / 60));
+    for (let i = 0; i < n; i++) {
+      let u = rnd(),
+        k = kinds[0];
+      for (const x of kinds) {
+        if ((u -= x[0]) <= 0) {
+          k = x;
+          break;
+        }
+      }
+      const t = new Date(day);
+      t.setHours(
+        weekend ? 10 + Math.floor(rnd() * 8) : 8 + Math.floor(rnd() * 11),
+        Math.floor(rnd() * 60),
+        0,
+        0,
+      );
+      if (t.getTime() > now) continue;
+      const model = pick(models),
+        big = model.includes("opus") ? 3 : model.includes("haiku") ? 0.3 : 1;
+      const inTok = Math.round((8000 + rnd() * 40000) * (k[2] === "flow" ? 1.6 : 1));
+      const failed = rnd() < (k[2] === "flow" ? 0.09 : 0.03);
+      out.push({
+        at: t.toISOString(),
+        workspace: pick(projects),
+        workflow: k[1],
+        step: k[2],
+        agent: "claude",
+        model,
+        state: failed ? "failed" : "done",
+        input_tokens: inTok,
+        output_tokens: Math.round(inTok * (0.04 + rnd() * 0.06)),
+        cached_tokens: Math.round(inTok * rnd() * 0.5),
+        cost_usd: +((inTok / 1e6) * 3 * big + 0.002).toFixed(4),
+        model_calls: 1 + Math.floor(rnd() * 6),
+        tool_calls: Math.floor(rnd() * 8),
+        minutes_saved: failed ? 0 : k[3],
+        duration_ms: Math.round(4000 + rnd() * 90000),
+      });
+    }
+  }
+  return (demoCache = out);
+}
+
 // where a ledger entry's AI was used (core ailedger.go sourceOf)
 const SOURCES = [
   ["workflow", "Spec workflow"],
@@ -5886,6 +5960,51 @@ export function createMockBackend(methods) {
       return api.MetricsIn({});
     },
     // the window day by day (week by week past 62 days), as the Go side does
+    // Activity › Metrics' rows: the ledger, plus (browser preview only) a
+    // month of made-up use so the explorer has something to show
+    async MetricsRows(r = {}) {
+      const from = r.from ? Date.parse(r.from) : -Infinity,
+        to = r.to ? Date.parse(r.to) : Infinity;
+      const done = {};
+      const rows = [...db.ledger, ...demoUsage()]
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .map((e) => {
+          const source = sourceOf(e);
+          let hours = 0;
+          if (source === "flows") hours = (e.minutes_saved || 0) / 60;
+          else if (source === "workflow" && e.state === "done") {
+            const k = e.workspace + "|" + (e.workflow || "") + "|" + e.step;
+            if (!done[k]) hours = done[k] = HOURS[e.step] || 0;
+          }
+          return {
+            at: e.at,
+            source,
+            name: String(e.workflow || "default").replace(/^(flow|chat):/, ""),
+            step: e.step,
+            project: String(e.workspace || "")
+              .split("/")
+              .pop(),
+            workspace: e.workspace,
+            agent: e.agent || "claude",
+            model: e.model || "",
+            state: e.state,
+            in: e.input_tokens || 0,
+            out: e.output_tokens || 0,
+            cached: e.cached_tokens || 0,
+            cost: e.cost_usd || 0,
+            premium: e.premium_requests || 0,
+            calls: e.model_calls || 0,
+            tools: e.tool_calls || 0,
+            files: e.files_created || 0,
+            hours,
+            ms: e.duration_ms || 0,
+          };
+        });
+      return rows.filter((x) => {
+        const t = Date.parse(x.at);
+        return t >= from && t < to;
+      });
+    },
     async MetricsIn(r = {}) {
       const from = r.from ? Date.parse(r.from) : -Infinity,
         to = r.to ? Date.parse(r.to) : Infinity;
