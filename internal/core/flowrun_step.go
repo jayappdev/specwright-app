@@ -19,7 +19,6 @@ import (
 
 	"codegen/internal/flow"
 	"codegen/internal/store"
-	"codegen/internal/workflow"
 )
 
 func (h *Hub) execStep(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, item string) (string, store.Usage, error) {
@@ -318,13 +317,7 @@ func (h *Hub) flowContext(f *flow.Flow) string {
 	return strings.TrimSpace(b.String())
 }
 
-func (h *Hub) flowSkills(f *flow.Flow) string {
-	var parts []string
-	for _, s := range f.Skills {
-		parts = append(parts, s.Path)
-	}
-	return strings.Join(parts, "\n")
-}
+func (h *Hub) flowSkills(f *flow.Flow) string { return h.skillPaths(f.Skills) } // skilluse.go
 
 // aiSuffix adds the flow's context and skills to an AI prompt, and the
 // step's own instructions and skills (n may be nil).
@@ -335,38 +328,13 @@ func (h *Hub) aiSuffix(f *flow.Flow, n *flow.Node, d flow.Data) string {
 		b.WriteString("\n\n## Context\n" + d.Context)
 	}
 	var skills []flow.Skill
-	seen := map[string]bool{}
-	addSkills := func(ss []flow.Skill) {
-		for _, s := range ss {
-			if p := strings.TrimSpace(s.Path); p != "" && !seen[p] {
-				seen[p] = true
-				skills = append(skills, s)
-			}
-		}
-	}
 	if n == nil || !n.FlowSkillsOff {
-		addSkills(f.Skills)
+		skills = append(skills, f.Skills...)
 	}
 	if n != nil {
-		addSkills(n.Skills)
+		skills = append(skills, n.Skills...)
 	}
-	if len(skills) > 0 {
-		b.WriteString("\n\n## Skills (read these files and follow them)\n")
-		// a skill kept in a folder: its docs and scripts too
-		folders := map[string]workflow.Library{}
-		h.mu.RLock()
-		root, p := h.root, h.profile
-		h.mu.RUnlock()
-		if root != "" && p != nil {
-			for _, l := range workflow.Libraries(root, p) {
-				folders[l.Path] = l
-			}
-		}
-		for _, s := range skills {
-			l := folders[strings.TrimSpace(s.Path)]
-			fmt.Fprintf(&b, "- %s%s\n", s.Path, skillFilesNote(l.Dir, l.Files))
-		}
-	}
+	b.WriteString(h.skillsBlock(skills))                 // skilluse.go: read first, or on demand; a pinned version
 	b.WriteString(h.preferencesBlock(h.Root(), f, true)) // preferences.go: before the step's own instructions, which win
 	if n != nil {
 		if ins := strings.TrimSpace(flow.Render(n.Instructions, d)); ins != "" {

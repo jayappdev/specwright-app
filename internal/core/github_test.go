@@ -141,8 +141,20 @@ func TestGitHubKnowledgeAndSkills(t *testing.T) {
 	if _, err := h.ImportGitHubSkills(GitHubSkillImport{Link: "acme/kit", Names: []string{"pdf-tools"}}); err == nil || !strings.Contains(err.Error(), "already has") {
 		t.Fatalf("must ask before replacing: %v", err)
 	}
+	// a version named for the branch, with where it came from
+	if v, err := h.SkillVersions("pdf-tools"); err != nil || len(v.Versions) != 1 || v.Current != "main" || v.Versions[0].Source != "https://github.com/acme/kit/tree/main/skills" {
+		t.Fatalf("imported version: %+v %v", v, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pdf-tools", "local.md"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := h.ImportGitHubSkills(GitHubSkillImport{Link: "acme/kit", Names: []string{"pdf-tools"}, Replace: true}); err != nil {
 		t.Fatal(err)
+	}
+	// the local change stays a version; the same content imported again is
+	// the version saved for it, not a copy
+	if v, _ := h.SkillVersions("pdf-tools"); len(v.Versions) != 2 || v.Versions[0].Source != "before import" || v.Current != "main" {
+		t.Fatalf("re-imported: %+v", v)
 	}
 	// a link to one SKILL.md
 	list, err = h.GitHubSkills("https://github.com/acme/kit/blob/main/skills/pdf-tools/SKILL.md")

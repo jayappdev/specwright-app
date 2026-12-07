@@ -431,6 +431,9 @@ func (h *Hub) SaveProjectLibrary(r LibrarySave) ([]workflow.Library, error) {
 		if oldID, err = h.projectLibraryID(r.OldPath); err != nil {
 			return nil, err
 		}
+		if r.Kind == "skill" { // what it was stays a version
+			h.recordSkillVersion(root, strings.TrimPrefix(oldID, "project:skill:"), "", "before edit")
+		}
 	}
 	renamedDir := false
 	if r.Kind == "skill" && r.OldPath != "" && r.OldPath != rel && strings.HasSuffix(r.OldPath, "/SKILL.md") && strings.HasSuffix(rel, "/SKILL.md") {
@@ -467,6 +470,16 @@ func (h *Hub) SaveProjectLibrary(r LibrarySave) ([]workflow.Library, error) {
 		}
 		h.mu.Unlock()
 		_ = h.SaveProfile(np)
+	}
+	if r.Kind == "skill" {
+		oldName := strings.TrimSuffix(path.Base(strings.TrimSuffix(r.OldPath, "/SKILL.md")), ".md")
+		if r.OldPath != "" && oldName != r.Name { // renamed: its versions go along
+			vd := filepath.Join(root, filepath.FromSlash(workflow.SkillVersionsDir))
+			if _, err := os.Stat(filepath.Join(vd, r.Name)); os.IsNotExist(err) {
+				_ = os.Rename(filepath.Join(vd, oldName), filepath.Join(vd, r.Name))
+			}
+		}
+		h.recordSkillVersion(root, r.Name, "", "edited") // skillversions.go
 	}
 	return h.Libraries()
 }

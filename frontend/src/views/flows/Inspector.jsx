@@ -16,7 +16,7 @@ import { backend } from "../../backend.js";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { AttachBar, onPasteAttach } from "../../Attachments.jsx";
-import { FileLink } from "../../FileLinks.jsx";
+import { SkillPicker } from "../../components/SkillPicker.jsx";
 import { openFlowGuide, GUIDE_TYPES } from "../FlowGuide.jsx";
 import { hasToolGuide } from "../flowGuide.js";
 
@@ -116,14 +116,7 @@ function FlowSettings() {
       changed();
     }
   });
-  const skills = (S.ws.libraries || []).filter((l) => l.kind === "skill");
   const has = (p) => flow.skills.some((s) => s.path === p);
-  const toggle = (l) => {
-    flow.skills = has(l.path)
-      ? flow.skills.filter((s) => s.path !== l.path)
-      : [...flow.skills, { path: l.path, name: l.name }];
-    changed();
-  };
   skillFiles.current ||= [];
   useEffect(() => {
     for (const a of skillFiles.current)
@@ -281,35 +274,13 @@ function FlowSettings() {
         summary={flow.skills.length ? flow.skills.map((x) => x.name || x.path).join(", ") : "none"}
       >
         <p className="muted fl-help">Skill files the AI steps follow ({"{{skills}}"}).</p>
-        <ul className="fl-checks">
-          {skills.map((l) => (
-            <li key={l.id}>
-              <label className="check">
-                <input type="checkbox" checked={has(l.path)} onChange={() => toggle(l)} /> <b>{l.name}</b>{" "}
-                <span className="muted">{l.scope === "global" ? "corporate" : "project"}</span>
-              </label>
-            </li>
-          ))}
-          {flow.skills
-            .filter((s) => !skills.some((l) => l.path === s.path))
-            .map((s) => (
-              <li key={s.path}>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked
-                    onChange={() => {
-                      flow.skills = flow.skills.filter((x) => x.path !== s.path);
-                      changed();
-                    }}
-                  />{" "}
-                  <FileLink path={s.path}>{s.name || s.path}</FileLink>{" "}
-                  <span className="muted">attached</span>
-                </label>
-              </li>
-            ))}
-          {!skills.length && !flow.skills.length && <li className="muted">No skills in this project yet.</li>}
-        </ul>
+        <SkillPicker
+          value={flow.skills}
+          onChange={(v) => {
+            flow.skills = v;
+            changed();
+          }}
+        />
         <AttachBar list={skillFiles.current} />
         <p className="muted fl-help">
           Attach a skill file (.md) that is not in the project's libraries; it is saved with the project and

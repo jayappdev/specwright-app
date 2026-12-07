@@ -75,6 +75,10 @@ type Session struct {
 	// (Knowledge › Connectors); ConnectorsNew: the next message tells the AI
 	Connectors    []string `json:"connectors,omitempty"`
 	ConnectorsNew bool     `json:"connectorsNew,omitempty"`
+	// Skills: the skills the person added to this conversation (on top of
+	// the Chatflow's); SkillsNew: the next message tells the AI
+	Skills    []Skill `json:"skills,omitempty"`
+	SkillsNew bool    `json:"skillsNew,omitempty"`
 	// MemoryUsed: what the AI's first prompt took from the Chatflow's
 	// memory (nil until a first prompt is sent)
 	MemoryUsed *MemoryUsed `json:"memoryUsed,omitempty"`
@@ -481,4 +485,12 @@ func (s *Store) Delete(flow, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return os.RemoveAll(d)
+}
+
+// Skill is a skill added to a conversation (as flow.Skill).
+type Skill struct {
+	Path    string `json:"path"`
+	Name    string `json:"name,omitempty"`
+	Mode    string `json:"mode,omitempty"`    // "" (always) | demand
+	Version string `json:"version,omitempty"` // a saved version; "" = the current one
 }

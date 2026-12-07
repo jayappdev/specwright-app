@@ -196,6 +196,12 @@ type Context struct {
 type Skill struct {
 	Path string `json:"path"`           // workspace path of the SKILL.md / .md file
 	Name string `json:"name,omitempty"` // display name
+	// Mode: "" (always: read it before answering) or "demand" (only its
+	// name and description are listed; the AI reads it when it needs it).
+	Mode string `json:"mode,omitempty"`
+	// Version: a saved version of a project skill (Library › Skills) to use
+	// instead of its folder's; "" = the current one.
+	Version string `json:"version,omitempty"`
 }
 
 // Node is one step on the canvas.

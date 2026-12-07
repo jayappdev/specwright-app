@@ -312,6 +312,16 @@
   flex: none;
   align-self: center;
 }
+.lib-use {
+  display: inline-flex;
+  gap: 6px;
+  flex: none;
+  align-self: center;
+}
+.lib-use select {
+  font-size: 12px;
+  padding: 2px 6px;
+}
 .lib-note {
   display: flex;
   gap: 6px;
@@ -408,4 +418,7 @@
 }
 .font-preview code {
   color: var(--syn-function);
+}
+.sk-pick .lib-use {
+  margin: 2px 0 4px 24px;
 }

@@ -4,9 +4,8 @@
 // into the step's prompt (core aiSuffix) for AI prompts, improve steps, AI
 // decisions and transforms, and tool steps whose arguments the AI fills.
 import { useEffect, useRef, useState } from "react";
-import { S } from "../../store.js";
 import { AttachBar } from "../../Attachments.jsx";
-import { FileLink } from "../../FileLinks.jsx";
+import { SkillPicker } from "../../components/SkillPicker.jsx";
 import { fl } from "./model.jsx";
 
 // aiStep: the steps whose prompt the AI answers.
@@ -23,13 +22,7 @@ export function StepGuidance({ n, set }) {
   const [open, setOpen] = useState(!!((n.instructions || "").trim() || own.length || n.flowSkillsOff));
   const attached = useRef(null);
   attached.current ||= [];
-  const library = (S.ws?.libraries || []).filter((l) => l.kind === "skill");
   const has = (p) => own.some((s) => s.path === p);
-  const toggle = (l) =>
-    set(
-      "skills",
-      has(l.path) ? own.filter((s) => s.path !== l.path) : [...own, { path: l.path, name: l.name }],
-    );
   // a skill file attached here becomes one of the step's skills
   useEffect(() => {
     const add = attached.current.filter((a) => a.path && !a.saving && !has(a.path));
@@ -67,39 +60,11 @@ export function StepGuidance({ n, set }) {
           </label>
           <div className="fl-field">
             <span className="muted">Skills for this step</span>
-            <ul className="fl-checks">
-              {library.map((l) => (
-                <li key={l.id || l.path}>
-                  <label className="check">
-                    <input type="checkbox" checked={has(l.path)} onChange={() => toggle(l)} /> <b>{l.name}</b>{" "}
-                    <span className="muted">{l.scope === "global" ? "corporate" : "project"}</span>
-                  </label>
-                </li>
-              ))}
-              {own
-                .filter((s) => !library.some((l) => l.path === s.path))
-                .map((s) => (
-                  <li key={s.path}>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked
-                        onChange={() =>
-                          set(
-                            "skills",
-                            own.filter((x) => x.path !== s.path),
-                          )
-                        }
-                      />{" "}
-                      <FileLink path={s.path}>{s.name || s.path}</FileLink>{" "}
-                      <span className="muted">attached</span>
-                    </label>
-                  </li>
-                ))}
-              {!library.length && !own.length && (
-                <li className="muted">No skills in this project yet: attach a .md file.</li>
-              )}
-            </ul>
+            <SkillPicker
+              value={own}
+              onChange={(v) => set("skills", v)}
+              empty="No skills in this project yet: attach a .md file."
+            />
             <AttachBar list={attached.current} />
           </div>
           <label className="check fl-field">

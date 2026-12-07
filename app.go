@@ -720,6 +720,11 @@ func (a *App) SetChatConnectors(flowID, id string, ids []string) (chat.Session, 
 	return ok(a.hub.SetChatConnectors(flowID, id, ids))
 }
 
+// SetChatSkills sets the skills added to a chat session.
+func (a *App) SetChatSkills(flowID, id string, skills []chat.Skill) (chat.Session, error) {
+	return ok(a.hub.SetChatSkills(flowID, id, skills))
+}
+
 // ToolConnections lists the project's saved tool parameters.
 func (a *App) ToolConnections() (map[string]core.ToolConnection, error) {
 	return ok(a.hub.ToolConnections())
@@ -1132,4 +1137,24 @@ func (a *App) ArchiveChatSession(flowID, id string, archived bool) (chat.Session
 // ExportChatSession writes a chat session as Markdown and returns its path.
 func (a *App) ExportChatSession(flowID, id string) (string, error) {
 	return ok(a.hub.ExportChatSession(flowID, id))
+}
+
+// SkillVersions lists a project skill's saved versions (Library › Skills).
+func (a *App) SkillVersions(name string) (core.SkillVersionList, error) {
+	return a.hub.SkillVersions(name)
+}
+
+// SaveSkillVersion saves a project skill's folder as a version.
+func (a *App) SaveSkillVersion(name, version, note string) (core.SkillVersionList, error) {
+	return a.hub.SaveSkillVersion(name, version, note)
+}
+
+// UseSkillVersion puts a saved version in the skill's folder.
+func (a *App) UseSkillVersion(name, version string) (core.SkillVersionList, error) {
+	return a.hub.UseSkillVersion(name, version)
+}
+
+// DeleteSkillVersion moves a saved version to the trash.
+func (a *App) DeleteSkillVersion(name, version string) (core.SkillVersionList, error) {
+	return a.hub.DeleteSkillVersion(name, version)
 }

@@ -4,6 +4,8 @@
 package workflow
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -430,6 +432,16 @@ type Profile struct {
 	// SpecProject is the folder (in the workspace) the Spec Kit project was
 	// created in; "" = the workspace itself (projects set up before folders).
 	SpecProject string `json:"specProject,omitempty"`
+	// SkillUse says, per selected skill (Library.ID), how steps use it: read
+	// before the step starts (the default) or only when the step needs it,
+	// and which saved version (project skills; "" = the current one).
+	SkillUse map[string]SkillUse `json:"skillUse,omitempty"`
+}
+
+// SkillUse is how the Spec workflow uses one selected skill.
+type SkillUse struct {
+	Mode    string `json:"mode,omitempty"`    // "" (always) | demand
+	Version string `json:"version,omitempty"` // a saved version; "" = the current one
 }
 
 // Languages and their build tools.
@@ -510,6 +522,11 @@ type Library struct {
 	// Managed is set for a corporate skill published by an admin (a signed
 	// catalog entry copied into the project); nil for a local file.
 	Managed *LibraryManaged `json:"managed,omitempty"`
+	// Versions are the saved versions of a project skill, newest first
+	// (SkillVersionsDir); Version is the one the skill's folder holds now,
+	// "" when it changed since (or none was saved).
+	Versions []string `json:"versions,omitempty"`
+	Version  string   `json:"version,omitempty"`
 }
 
 // LibraryManaged describes the catalog entry behind a managed library.
@@ -526,7 +543,62 @@ const (
 	GlobalSkillsDir  = ".codegen/skills/global"
 	ProjectSkillsDir = ".codegen/skills/project"
 	ScriptsDir       = ".codegen/scripts"
+	// SkillVersionsDir keeps the saved versions of project skills:
+	// <name>/<version>/ (a copy of the skill's folder) and <name>/versions.json.
+	SkillVersionsDir = ".codegen/skill-versions"
 )
+
+// SkillVersionMeta is a project skill's versions.json.
+type SkillVersionMeta struct {
+	// Current is the saved version the skill's folder was last set to (by
+	// saving it, or by Use); Hash is that folder's content hash then, to
+	// tell whether it changed since.
+	Current  string            `json:"current,omitempty"`
+	Hash     string            `json:"hash,omitempty"`
+	Versions []SkillVersionRef `json:"versions"` // oldest first
+}
+
+// SkillVersionRef is one saved version.
+type SkillVersionRef struct {
+	Version string    `json:"version"`
+	Saved   time.Time `json:"saved"`
+	Source  string    `json:"source,omitempty"` // where it came from: a GitHub link, "edited", "saved"
+	Note    string    `json:"note,omitempty"`
+	Hash    string    `json:"hash"`
+}
+
+// ReadSkillMeta reads a project skill's versions.json (empty when none).
+func ReadSkillMeta(root, name string) SkillVersionMeta {
+	var m SkillVersionMeta
+	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(SkillVersionsDir), name, "versions.json"))
+	if err == nil {
+		_ = json.Unmarshal(b, &m)
+	}
+	return m
+}
+
+// SkillVersionDir is a saved version's folder (workspace-relative).
+func SkillVersionDir(name, version string) string {
+	return SkillVersionsDir + "/" + name + "/" + version
+}
+
+// SkillHash hashes a skill's content: SKILL.md (or the single .md file)
+// and the files next to it, so a changed skill is told from a saved one.
+func SkillHash(root string, l Library) string {
+	h := sha256.New()
+	abs := func(rel string) string { return filepath.Join(root, filepath.FromSlash(rel)) }
+	b, _ := os.ReadFile(abs(l.Path))
+	fmt.Fprintf(h, "SKILL.md\x00%d\x00", len(b))
+	h.Write(b)
+	if l.Dir != "" {
+		for _, f := range SkillFiles(abs(l.Dir)) {
+			b, _ := os.ReadFile(abs(l.Dir + "/" + f))
+			fmt.Fprintf(h, "%s\x00%d\x00", f, len(b))
+			h.Write(b)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
 
 // LibraryDir is where a compartment lives for this profile: the folder in
 // the profile's folder structure that starts with def, else def.
@@ -579,6 +651,18 @@ func Libraries(root string, p *Profile) []Library {
 	add(folder(".codegen/skills/global", ".codegen/skills/global"), "skill", "global")
 	add(folder(".codegen/skills/project", ".codegen/skills/project"), "skill", "project")
 	add(folder(".codegen/scripts", ".codegen/scripts"), "script", "project")
+	for i, l := range out {
+		if l.Kind != "skill" || l.Scope != "project" {
+			continue
+		}
+		m := ReadSkillMeta(root, l.Name)
+		for j := len(m.Versions) - 1; j >= 0; j-- {
+			out[i].Versions = append(out[i].Versions, m.Versions[j].Version)
+		}
+		if m.Current != "" && m.Hash == SkillHash(root, l) {
+			out[i].Version = m.Current
+		}
+	}
 	return out
 }
 
@@ -615,11 +699,41 @@ func SkillFiles(dir string) []string {
 	return out
 }
 
+// pinned: the library at a saved version (its copy under SkillVersionsDir);
+// the library itself when version is "" or not saved.
+func pinned(l Library, version string) Library {
+	if version == "" || l.Kind != "skill" || l.Scope != "project" {
+		return l
+	}
+	for _, v := range l.Versions {
+		if v == version {
+			l.Dir = SkillVersionDir(l.Name, v)
+			l.Path = l.Dir + "/SKILL.md"
+			l.Name += " (version " + v + ")"
+			l.Files = nil // the current folder's; the version's may differ
+			return l
+		}
+	}
+	return l
+}
+
+func firstNonBlank(s ...string) string {
+	for _, x := range s {
+		if strings.TrimSpace(x) != "" {
+			return x
+		}
+	}
+	return ""
+}
+
 // skillLine is how a selected library is listed in a prompt; a skill with
 // its own files lists them, so the agent can open what SKILL.md refers to.
 func skillLine(l Library) string {
 	line := fmt.Sprintf("- %s (%s): `%s`\n", l.Name, l.Kind, l.Path)
 	if len(l.Files) == 0 {
+		if strings.HasPrefix(l.Dir, SkillVersionsDir+"/") {
+			line += fmt.Sprintf("  That version's other files, if any, are in `%s/` (paths in SKILL.md are relative to it).\n", l.Dir)
+		}
 		return line
 	}
 	line += fmt.Sprintf("  Its folder `%s/` also has these files (paths in SKILL.md are relative to that folder; run scripts from the project root as `%s/scripts/<file>`):\n", l.Dir, l.Dir)
@@ -688,8 +802,22 @@ func Compose(w *Workflow, i int, p *Profile, libs []Library, tools []ToolRef, fe
 		}
 		return out
 	}
+	// skills chosen "on demand": only listed, read when the step needs one
+	var demand []Library
+	split := func(ls []Library) (always []Library) {
+		for _, l := range ls {
+			u := p.SkillUse[l.ID]
+			l = pinned(l, u.Version)
+			if u.Mode == "demand" && l.Kind == "skill" {
+				demand = append(demand, l)
+			} else {
+				always = append(always, l)
+			}
+		}
+		return always
+	}
 	if s.Options.Global {
-		if ls := sel("global", p.Global); len(ls) > 0 {
+		if ls := split(sel("global", p.Global)); len(ls) > 0 {
 			b.WriteString("\n## Corporate skills (read before you start)\n")
 			for _, l := range ls {
 				b.WriteString(skillLine(l))
@@ -697,11 +825,17 @@ func Compose(w *Workflow, i int, p *Profile, libs []Library, tools []ToolRef, fe
 		}
 	}
 	if s.Options.Project {
-		if ls := sel("project", p.Project); len(ls) > 0 {
+		if ls := split(sel("project", p.Project)); len(ls) > 0 {
 			b.WriteString("\n## Project skills and scripts\n")
 			for _, l := range ls {
 				b.WriteString(skillLine(l))
 			}
+		}
+	}
+	if len(demand) > 0 {
+		b.WriteString("\n## Skills on demand (read one only when this step needs it)\n")
+		for _, l := range demand {
+			fmt.Fprintf(&b, "- %s: %s — `%s`\n", l.Name, firstNonBlank(l.Note, "no description"), l.Path)
 		}
 	}
 	if s.Options.Diagrams && len(p.Diagrams) > 0 {
