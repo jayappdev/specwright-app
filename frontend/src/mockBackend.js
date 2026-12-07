@@ -5474,6 +5474,61 @@ export function createMockBackend(methods) {
     if (!files.length) return text;
     return t ? text.replace(/\n+$/, "") + "\n\nAttached files:\n- " + files.join("\n- ") : files.join("\n");
   };
+  // a knowledge base's documents in the browser preview
+  const kbDocs = (kb) =>
+    (kb.sources || []).flatMap((x) => {
+      const files =
+        x.kind === "folder"
+          ? Object.keys(db.files).filter(
+              (p) => p.startsWith(x.value.replace(/\/$/, "") + "/") && /\.(md|txt|csv)$/.test(p),
+            )
+          : db.files[x.value] != null
+            ? [x.value]
+            : [];
+      const docs = files.length
+        ? files.map((p) => ({ name: p, text: db.files[p] }))
+        : [
+            {
+              name: x.value.replace(/^https?:\/\//, "") + (x.kind === "folder" ? "/README.md" : ""),
+              text: `# ${x.value}\n\n(Browser preview: the desktop app shows what was read from ${x.value}.)`,
+            },
+          ];
+      return docs.map((d) => {
+        const table = /\.csv$/.test(d.name);
+        const lines = d.text.trim().split("\n");
+        return {
+          ...d,
+          title: d.name,
+          kind: table ? "table" : "text",
+          bytes: d.text.length,
+          ...(table
+            ? { table: d.name.split("/").pop().replace(/\W+/g, "_"), rows: lines.length - 1 }
+            : { passages: kbPassages(d.name, d.name, d.text).length }),
+        };
+      });
+    });
+  const kbPassages = (name, title, text) => {
+    const out = [],
+      heads = [];
+    let cur = [];
+    const flush = () => {
+      const t = cur.join("\n").trim();
+      if (t) out.push({ name, title, heading: heads.map((h) => h[1]).join(" › "), text: t });
+      cur = [];
+    };
+    let fence = false;
+    for (const l of text.split("\n")) {
+      if (/^```/.test(l)) fence = !fence;
+      const m = !fence && l.match(/^(#{1,6})\s+(.*)$/);
+      if (m) {
+        flush();
+        while (heads.length && heads[heads.length - 1][0] >= m[1].length) heads.pop();
+        heads.push([m[1].length, m[2].trim()]);
+      } else cur.push(l);
+    }
+    flush();
+    return out;
+  };
   const api = {
     kind: "mock",
     on(cb) {
@@ -6029,6 +6084,27 @@ export function createMockBackend(methods) {
           deadline: new Date(Date.now() + 900000).toISOString(),
         };
         setTimeout(() => emit({ type: "question.request", ...pendingQs[id] }), 300);
+      }
+      // Flows › Start › Save as knowledge: the condensed notes, or a change to them
+      if (
+        /^Condense this conversation into notes for a knowledge base/.test(q) ||
+        /^Here are the knowledge-base notes as they are now:/.test(q)
+      ) {
+        const was =
+          q.match(/as they are now:\n\n([\s\S]*)\n\nChange them as asked: ([\s\S]*?)\n\nKeep the rest/) || [];
+        const notes = was[1]
+          ? was[1] + `\n\n> Changed as asked: ${was[2]}`
+          : "# Failed orders last week\n\nWhy orders failed last week and how to find them again, for the support and operations teams.\n\n## Business context\n\nAn order *fails* when payment is declined or the warehouse rejects it. Support follows up on failed orders within one working day; operations reviews the reasons every Monday.\n\n## What we found\n\n- 42 orders failed in the 7 days to Sunday, 31 of them for declined payments.\n- Declines doubled on Thursday, when the card provider had an outage.\n\n## How to get it\n\nCounts by reason, for the last 7 days (`orders.status`, `orders.fail_reason`, `orders.created_at`):\n\n```sql\nSELECT fail_reason, COUNT(*) AS orders\nFROM orders\nWHERE status = 'FAILED'\n  AND created_at >= CURRENT_DATE - INTERVAL '7 days'\nGROUP BY fail_reason\nORDER BY orders DESC;\n```\n\n## Caveats and open questions\n\n- Orders retried by the customer appear twice.\n- Does the warehouse log rejections with the same reason codes?";
+        return startRunP({
+          id: "playground",
+          title: "Playground",
+          input: q,
+          rawPrompt: q,
+          gate: false,
+          status: "pending",
+          lastRun: "",
+          script: [["say", notes]],
+        });
       }
       if (/^Help me improve the FlowWright tool "/.test(q)) {
         const js = (q.match(/```json\n([\s\S]*?)\n```/) || [])[1];
@@ -6606,6 +6682,59 @@ export function createMockBackend(methods) {
       kb.indexed = now();
       persist();
       return clone(kb);
+    },
+    async SaveKnowledgeNotes(n) {
+      const md = String(n.markdown || "").trim();
+      if (!md) throw new Error("the notes are empty");
+      let kb = n.kb ? (db.kbs || []).find((k) => k.id === n.kb) : { name: n.name, desc: n.desc, sources: [] };
+      if (!kb) throw new Error("no knowledge base " + n.kb);
+      let file = n.file;
+      if (!file) {
+        const base = slug(n.title || kb.name || "") || "notes";
+        file = `.codegen/knowledge/notes/${base}.md`;
+        for (let i = 2; db.files[file] != null; i++) file = `.codegen/knowledge/notes/${base}-${i}.md`;
+      }
+      db.files[file] = md + "\n";
+      const sources = [...(kb.sources || [])];
+      if (!sources.some((x) => x.kind === "file" && x.value === file))
+        sources.push({ kind: "file", value: file });
+      kb = await api.SaveKnowledgeBase({ ...kb, sources });
+      return { kb: await api.IndexKnowledgeBase(kb.id), file };
+    },
+    // Knowledge › View: the documents as indexed (the browser preview splits
+    // the project's files at their headings; a folder shows sample documents)
+    async KnowledgeDocuments(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      if (!kb.indexed) throw new Error("it is not indexed yet: index it first");
+      return kbDocs(kb).map(({ text, ...d }) => d);
+    },
+    async KnowledgeDocument(id, name) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      const d = kb && kbDocs(kb).find((x) => x.name === name);
+      if (!d) throw new Error(name + " is not in this knowledge base");
+      const { text, ...e } = d;
+      if (d.kind === "table") {
+        const [head, ...rows] = text
+          .trim()
+          .split("\n")
+          .map((l) => l.split(","));
+        return { ...e, head, rowsShown: rows, file: db.files[name] != null ? name : "" };
+      }
+      return { ...e, passages: kbPassages(name, d.title, text), file: db.files[name] != null ? name : "" };
+    },
+    async SearchKnowledgeBase(id, q) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      const words = q.toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+      return kbDocs(kb)
+        .filter((d) => d.kind === "text")
+        .flatMap((d) => kbPassages(d.name, d.title, d.text))
+        .map((p) => [p, words.filter((w) => (p.heading + " " + p.text).toLowerCase().includes(w)).length])
+        .filter(([, n]) => n > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 20)
+        .map(([p]) => p);
     },
     async DeleteKnowledgeBase(id) {
       db.kbs = (db.kbs || []).filter((k) => k.id !== id);

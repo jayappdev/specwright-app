@@ -26,6 +26,7 @@ import { continueInPlayground, toolSteps, toolCalls, asksUser, QUICK_REPLIES } f
 import { Activity, AssistantMark, Choices } from "../../components/Activity.jsx";
 import { FlowWizard, wz } from "./FlowWizard.jsx";
 import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizard.jsx";
+import { SaveKnowledge } from "./SaveKnowledge.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
 import { routeOf, answerOf, endOf, sourcesBlock, sourceDirs, CLARIFY_RULE } from "./intro.js";
 
@@ -216,6 +217,7 @@ export function FlowIntro() {
           onOnce={(req) => ask(x.turns.length ? "Do it now, here: " + req : req, true)}
         />
       )}
+      {x.stage === "answer" && x.turns.length > 0 && <SaveKnowledge x={x} busy={busy} />}
     </section>
   );
 }
