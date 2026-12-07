@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -72,7 +73,7 @@ func (s *Store) OpenIndex(flow, id string) (*Index, error) {
 // OpenIndexAt opens (or creates) an index in folder d (a flow's Query with
 // SQL step uses one of its own).
 func OpenIndexAt(d string) (*Index, error) {
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(d, IndexFile)+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", FileDSN(filepath.Join(d, IndexFile))+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, err
 	}
@@ -87,6 +88,17 @@ func OpenIndexAt(d string) (*Index, error) {
 		}
 	}
 	return &Index{db: db}, nil
+}
+
+// FileDSN is a SQLite file URI for path p, escaped: a "#" or "?" in a
+// folder's name would otherwise end the path there, and every index under
+// it would open the same file.
+func FileDSN(p string) string {
+	p = filepath.ToSlash(p)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p // C:/x
+	}
+	return (&url.URL{Scheme: "file", Path: p}).String()
 }
 
 // Close closes the index.
@@ -776,4 +788,23 @@ func firstNonEmpty(xs ...string) string {
 		}
 	}
 	return ""
+}
+
+// Passages returns a text document's passages in the order it was split:
+// together they are the document as indexed.
+func (x *Index) Passages(name string) ([]Passage, error) {
+	rows, err := x.db.Query(`SELECT name, title, heading, body FROM sw_passages WHERE name = ? ORDER BY rowid`, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Passage
+	for rows.Next() {
+		var p Passage
+		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }

@@ -5474,6 +5474,61 @@ export function createMockBackend(methods) {
     if (!files.length) return text;
     return t ? text.replace(/\n+$/, "") + "\n\nAttached files:\n- " + files.join("\n- ") : files.join("\n");
   };
+  // a knowledge base's documents in the browser preview
+  const kbDocs = (kb) =>
+    (kb.sources || []).flatMap((x) => {
+      const files =
+        x.kind === "folder"
+          ? Object.keys(db.files).filter(
+              (p) => p.startsWith(x.value.replace(/\/$/, "") + "/") && /\.(md|txt|csv)$/.test(p),
+            )
+          : db.files[x.value] != null
+            ? [x.value]
+            : [];
+      const docs = files.length
+        ? files.map((p) => ({ name: p, text: db.files[p] }))
+        : [
+            {
+              name: x.value.replace(/^https?:\/\//, "") + (x.kind === "folder" ? "/README.md" : ""),
+              text: `# ${x.value}\n\n(Browser preview: the desktop app shows what was read from ${x.value}.)`,
+            },
+          ];
+      return docs.map((d) => {
+        const table = /\.csv$/.test(d.name);
+        const lines = d.text.trim().split("\n");
+        return {
+          ...d,
+          title: d.name,
+          kind: table ? "table" : "text",
+          bytes: d.text.length,
+          ...(table
+            ? { table: d.name.split("/").pop().replace(/\W+/g, "_"), rows: lines.length - 1 }
+            : { passages: kbPassages(d.name, d.name, d.text).length }),
+        };
+      });
+    });
+  const kbPassages = (name, title, text) => {
+    const out = [],
+      heads = [];
+    let cur = [];
+    const flush = () => {
+      const t = cur.join("\n").trim();
+      if (t) out.push({ name, title, heading: heads.map((h) => h[1]).join(" › "), text: t });
+      cur = [];
+    };
+    let fence = false;
+    for (const l of text.split("\n")) {
+      if (/^```/.test(l)) fence = !fence;
+      const m = !fence && l.match(/^(#{1,6})\s+(.*)$/);
+      if (m) {
+        flush();
+        while (heads.length && heads[heads.length - 1][0] >= m[1].length) heads.pop();
+        heads.push([m[1].length, m[2].trim()]);
+      } else cur.push(l);
+    }
+    flush();
+    return out;
+  };
   const api = {
     kind: "mock",
     on(cb) {
@@ -6645,6 +6700,41 @@ export function createMockBackend(methods) {
         sources.push({ kind: "file", value: file });
       kb = await api.SaveKnowledgeBase({ ...kb, sources });
       return { kb: await api.IndexKnowledgeBase(kb.id), file };
+    },
+    // Knowledge › View: the documents as indexed (the browser preview splits
+    // the project's files at their headings; a folder shows sample documents)
+    async KnowledgeDocuments(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      if (!kb.indexed) throw new Error("it is not indexed yet: index it first");
+      return kbDocs(kb).map(({ text, ...d }) => d);
+    },
+    async KnowledgeDocument(id, name) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      const d = kb && kbDocs(kb).find((x) => x.name === name);
+      if (!d) throw new Error(name + " is not in this knowledge base");
+      const { text, ...e } = d;
+      if (d.kind === "table") {
+        const [head, ...rows] = text
+          .trim()
+          .split("\n")
+          .map((l) => l.split(","));
+        return { ...e, head, rowsShown: rows, file: db.files[name] != null ? name : "" };
+      }
+      return { ...e, passages: kbPassages(name, d.title, text), file: db.files[name] != null ? name : "" };
+    },
+    async SearchKnowledgeBase(id, q) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      const words = q.toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+      return kbDocs(kb)
+        .filter((d) => d.kind === "text")
+        .flatMap((d) => kbPassages(d.name, d.title, d.text))
+        .map((p) => [p, words.filter((w) => (p.heading + " " + p.text).toLowerCase().includes(w)).length])
+        .filter(([, n]) => n > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 20)
+        .map(([p]) => p);
     },
     async DeleteKnowledgeBase(id) {
       db.kbs = (db.kbs || []).filter((k) => k.id !== id);

@@ -749,6 +749,21 @@ func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, erro
 	return ok(a.hub.SaveKnowledgeBase(kb))
 }
 
+// KnowledgeDocuments lists what a knowledge base's index holds.
+func (a *App) KnowledgeDocuments(id string) ([]chat.Entry, error) {
+	return ok(a.hub.KnowledgeDocuments(id))
+}
+
+// KnowledgeDocument is one of a knowledge base's documents, as indexed.
+func (a *App) KnowledgeDocument(id, name string) (core.KBDoc, error) {
+	return ok(a.hub.KnowledgeDocument(id, name))
+}
+
+// SearchKnowledgeBase is what a search finds in one knowledge base.
+func (a *App) SearchKnowledgeBase(id, q string) ([]chat.Passage, error) {
+	return ok(a.hub.SearchKnowledgeBase(id, q))
+}
+
 // SavedNotes is what SaveKnowledgeNotes made: the knowledge base, indexed,
 // and the notes file's project path.
 type SavedNotes struct {

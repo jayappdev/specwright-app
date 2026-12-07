@@ -22,6 +22,7 @@ import { NeedWorkspace } from "./Wizard.jsx";
 import { openFilePicker } from "../components/filePick.js";
 import { categoryOf } from "../toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
+import { KBView, openKBView } from "./KBView.jsx";
 import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
 
 const kn = () => (S.kn ||= { list: null, edit: null, busy: "", q: "" });
@@ -94,6 +95,7 @@ export function Knowledge() {
     }
   }, [S.ws?.root]);
   if (!S.ws) return <NeedWorkspace what="knowledge" />;
+  if (S.knView?.id) return <KBView />;
   const kbs = (k.list || []).filter((kb) => matchesQuery(k.q, kbTexts(kb)));
   const skills = (S.knSkills || []).filter((x) => matchesQuery(k.q, skillTexts(x)));
   return (
@@ -197,6 +199,16 @@ export function Knowledge() {
                     </details>
                   )}
                   <div className="kn-card-acts">
+                    {kb.indexed && (
+                      <button
+                        className="btn secondary btn-sm"
+                        disabled={!!k.busy}
+                        title="See its documents as the AI does, and try a search"
+                        onClick={() => openKBView(kb.id)}
+                      >
+                        View
+                      </button>
+                    )}
                     <button className="btn primary btn-sm" disabled={!!k.busy} onClick={() => index(kb.id)}>
                       {k.busy === kb.id ? (
                         <>

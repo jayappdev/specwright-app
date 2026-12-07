@@ -15,6 +15,7 @@ import { Activity } from "../../components/Activity.jsx";
 import { addSource } from "../../components/Sources.jsx";
 import { toolSteps } from "../Playground.jsx";
 import { loadKnowledge } from "../Knowledge.jsx";
+import { openKBView } from "../KBView.jsx";
 import { answerOf, endOf } from "./intro.js";
 import { CONDENSE, revise, notesOf, titleOf, descOf } from "./knowledgeNotes.js";
 
@@ -338,8 +339,14 @@ function Save({ x }) {
             >
               {connected ? "Connected" : "Connect to this conversation"}
             </button>
-            <button className="btn secondary btn-sm" onClick={() => ((S.view = "knowledge"), update())}>
-              Open Knowledge
+            <button
+              className="btn secondary btn-sm"
+              onClick={() => {
+                S.view = "knowledge";
+                openKBView(s.saved.kb);
+              }}
+            >
+              View it
             </button>
           </span>
         </div>
