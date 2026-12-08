@@ -778,7 +778,11 @@ func (h *Hub) wizUnderstand(root string, s *WizardSession, extra string) error {
 	b.WriteString("You help a user design an automation flow in FlowWright (a pipeline of the project's tools, plain data steps and AI steps). Before anything is built, work out exactly what they need.\n\n")
 	b.WriteString(s.brief())
 	b.WriteString("\nTHE PROJECT'S TOOLS (what is possible):\n" + toolList(h.designTools()))
-	if first {
+	if first && s.Intent.fromConversation() {
+		b.WriteString(`
+This flow repeats work the user ALREADY DID in a conversation (above: their questions, the answers, what ran, the tools in full and the sources). That settles most things: which tools, connectors and data, their arguments, the format and level of detail of the result. Derive the requirements from it and mark "clear" everything it shows; the values it used are inputs with those values as defaults. Do NOT ask about anything it already settles (which tool, connector, query, data source, arguments or format), and never ask the user to describe the tools again. Ask only what it truly leaves open, such as where the result should go or a credential nothing provides: at most 3 questions, and an empty list when nothing is open. Propose the inputs, outputs, constraints and secrets.
+`)
+	} else if first {
 		b.WriteString(`
 Derive the requirements from what the user wants: one per line, specific and testable. Mark a requirement "not-clear" when something needed to build it is missing or ambiguous (which data, how much, what format, where it goes, when it should stop, what counts as success…), and say what in "unclear". Ask questions (at most 8) for every not-clear requirement and for what the flow needs to take as input, give as output, its constraints, and any passwords, tokens or API keys it needs — prefer choice / yesno questions with good options when you can guess them. Propose the inputs, outputs, constraints and secrets you can already see.
 `)
