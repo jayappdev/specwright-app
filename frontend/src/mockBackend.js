@@ -1822,6 +1822,175 @@ export function createMockBackend(methods) {
     return run;
   }
 
+  // ---- the harness (mirrors core harness.go and internal/harness) ----
+  const HN_RULES = [
+    {
+      step: "constitution",
+      lead: "architect",
+      support: ["reviewer"],
+      responsible: ["architect"],
+      doc: "constitution.md",
+    },
+    { step: "specify", lead: "product-owner", responsible: ["product-owner"], doc: "spec.md" },
+    { step: "clarify", lead: "product-owner", responsible: ["product-owner"], doc: "spec.md" },
+    {
+      step: "plan",
+      lead: "architect",
+      support: ["developer"],
+      responsible: ["architect", "developer"],
+      doc: "plan.md",
+    },
+    { step: "tasks", lead: "developer", support: ["devops"], responsible: ["developer"], doc: "tasks.md" },
+    { step: "analyze", lead: "reviewer", responsible: ["reviewer"] },
+    { step: "implement", lead: "developer", support: ["devops"], responsible: ["developer"] },
+    { step: "verify", lead: "qa-engineer", responsible: ["qa-engineer"] },
+  ];
+  const HN_ROLES = [
+    ["product-owner", "Product Owner"],
+    ["architect", "Architect"],
+    ["developer", "Developer"],
+    ["devops", "DevOps"],
+    ["tech-writer", "Tech Writer"],
+    ["reviewer", "Reviewer"],
+    ["qa-engineer", "QA Engineer"],
+  ].map(([id, name]) => ({ id, name }));
+  function hn() {
+    if (db.hn?.v !== 1) {
+      const at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+      db.hn = {
+        v: 1,
+        me: "Jordan Lee",
+        people: [
+          { name: "Jordan Lee", roles: ["product-owner"] },
+          { name: "Priya Shah", roles: ["architect"] },
+          { name: "Sam Ortiz", roles: ["developer"] },
+        ],
+        assign: {},
+        docs: {},
+        status: {},
+        record: [],
+        proposals: [
+          {
+            id: "P-1",
+            item: "FR-005",
+            supersededBy: "FR-004",
+            reason: "CLR-002: 500 ms at the 95th percentile replaces “respond fast”",
+            source: "clarify",
+            by: "AI (Clarify)",
+            at: at(2),
+            state: "open",
+          },
+        ],
+      };
+      db.hn.record.push({
+        at: at(2),
+        step: "clarify",
+        persona: "product-owner",
+        person: "AI (Clarify)",
+        item: "FR-005",
+        action: "proposed",
+        description:
+          "Proposed superseded by FR-004: CLR-002: 500 ms at the 95th percentile replaces “respond fast” (P-1)",
+      });
+    }
+    return db.hn;
+  }
+  const hnTitle = (step) => db.wf?.steps?.find((x) => x.id === step)?.title || step;
+  function hnAddPerson(name, role) {
+    const h = hn();
+    let p = h.people.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (!p) h.people.push((p = { name, roles: [] }));
+    if (role && !p.roles.includes(role)) p.roles.push(role);
+    h.people.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function hnRecord(e) {
+    hn().record.push({ at: new Date().toISOString(), ...e });
+  }
+  function hnDecide(step, kind, comment, by, run) {
+    const h = hn();
+    by = (by || "").trim() || h.me;
+    const a = h.assign[step];
+    if (kind !== "changes" && a?.approver && a.approver.toLowerCase() !== by.toLowerCase())
+      throw new Error(
+        `${a.approver} approves ${hnTitle(step)} (named for this step): approve as ${a.approver}, or change the approver`,
+      );
+    if (a?.approver) by = a.approver;
+    const rule = HN_RULES.find((r) => r.step === step) || { step };
+    const d = rule.doc ? (h.docs[rule.doc] ||= { doc: rule.doc, version: "", approvedVersion: "" }) : null;
+    if (d && run && (!d.version || d.approvedVersion === d.version)) {
+      // the run's draft
+      const [M, m] = (d.version || "0.0").split(".").map(Number);
+      d.version = `${M}.${m + 1}`;
+      hnRecord({
+        step,
+        persona: rule.lead,
+        person: "AI",
+        doc: rule.doc,
+        action: d.version === "0.1" ? "created" : "changed",
+        version: d.version,
+        run,
+        description: `${rule.doc} ${d.version === "0.1" ? "written" : "changed"}`,
+      });
+    }
+    const action = kind === "approve" ? "approved" : kind === "reject" ? "rejected" : "changes-requested";
+    let version = d?.version || "";
+    if (d && kind === "approve") {
+      version = d.approvedVersion ? d.version : "1.0";
+      Object.assign(d, {
+        version,
+        approvedVersion: version,
+        approvedBy: by,
+        approvedAt: new Date().toISOString(),
+        stale: false,
+      });
+    }
+    hnRecord({
+      step,
+      persona: rule.lead,
+      person: by,
+      run,
+      doc: rule.doc,
+      version,
+      action,
+      responsible: a?.responsible,
+      approver: a?.approver,
+      description: (comment || "").trim() || (kind === "approve" ? hnTitle(step) + " approved" : ""),
+    });
+    persist();
+  }
+  function hnView() {
+    const h = hn();
+    const steps = (db.wf?.steps || []).map((s) => {
+      const rule = HN_RULES.find((r) => r.step === s.id) || { step: s.id, responsible: [] };
+      const d = rule.doc && h.docs[rule.doc]?.version ? h.docs[rule.doc] : null;
+      return {
+        rule,
+        title: s.title,
+        assignment: h.assign[s.id] || { step: s.id, responsible: [], approver: "" },
+        doc: d && clone(d),
+      };
+    });
+    const f = { name: "001-portfolio-valuation", dir: "specs/001-portfolio-valuation", current: true };
+    return clone({
+      feature: f,
+      roles: HN_ROLES,
+      people: h.people,
+      steps,
+      record: h.record,
+      proposals: h.proposals,
+      me: h.me,
+    });
+  }
+  function hnApplyStatus(r) {
+    const st = hn().status;
+    for (const it of r.items) if (st[it.id]) Object.assign(it, st[it.id]);
+    if (r.matrix?.rows)
+      for (const row of r.matrix.rows)
+        if (st[row.id])
+          Object.assign(row, { status: st[row.id].status, supersededBy: st[row.id].supersededBy });
+    return r;
+  }
+
   async function startRun(st) {
     const run = makeRun(st);
     live = run;
@@ -6416,9 +6585,12 @@ export function createMockBackend(methods) {
       if (!st.input.trim()) throw new Error(`cannot run ${st.title}: inputs are missing`);
       return startRun(st);
     },
-    async Decide(runId, kind, feedback) {
+    async Decide(runId, kind, feedback, by) {
       if (!live || live.id !== runId || !live.waiter)
         throw new Error(`run ${runId} is not waiting for approval`);
+      // the harness (core harness.go): a named approver only; recorded first
+      const step = db.wf.steps.find((x) => x.lastRun === runId)?.id;
+      if (step && db.wf.id?.startsWith("speckit")) hnDecide(step, kind, feedback, by, runId);
       const w = live.waiter;
       live.waiter = null;
       w({ kind, feedback });
@@ -6489,7 +6661,107 @@ export function createMockBackend(methods) {
       if (db.specReq?.v !== 3) db.specReq = mockSpecReport(); // saved by an older preview
       const r = db.specReq;
       if (feature && !r.features.some((f) => f.name === feature)) throw new Error("no feature " + feature);
-      return clone(r);
+      return hnApplyStatus(clone(r));
+    },
+    // the Spec workflow's harness (core harness.go)
+    async SpecHarness() {
+      return hnView();
+    },
+    async AssignStep(step, responsible, approver) {
+      const names = (responsible || []).map((x) => x.trim()).filter(Boolean);
+      if (!names.length || !approver?.trim()) throw new Error("name who is responsible and who approves");
+      const h = hn();
+      const rule = HN_RULES.find((r) => r.step === step) || { step, responsible: [] };
+      names.forEach((n, i) =>
+        hnAddPerson(n, rule.responsible[Math.min(i, rule.responsible.length - 1)] || ""),
+      );
+      hnAddPerson(approver.trim(), "");
+      h.assign[step] = {
+        step,
+        responsible: names,
+        approver: approver.trim(),
+        at: new Date().toISOString(),
+        by: h.me,
+      };
+      hnRecord({
+        step,
+        persona: rule.lead,
+        person: h.me,
+        action: "assigned",
+        responsible: names,
+        approver: approver.trim(),
+        description: `${hnTitle(step)}: ${names.join(", ")} responsible, ${approver.trim()} approves`,
+      });
+      persist();
+      return hnView();
+    },
+    async ApproveDoc(step, by, comment) {
+      if (!by?.trim()) throw new Error("say who approves");
+      hnDecide(step, "approve", comment, by, "");
+      return hnView();
+    },
+    async People() {
+      return clone(hn().people);
+    },
+    async SavePeople(ps) {
+      hn().people = clone(ps);
+      persist();
+      return clone(hn().people);
+    },
+    async DecideProposal(feature, id, confirm, by) {
+      if (!by?.trim()) throw new Error("say who decides: a person confirms or declines, never the AI");
+      const h = hn();
+      const p = h.proposals.find((x) => x.id === id);
+      if (!p) throw new Error("no proposal " + id);
+      if (p.state !== "open") throw new Error(`${id} was already ${p.state} by ${p.decidedBy}`);
+      Object.assign(p, {
+        state: confirm ? "confirmed" : "declined",
+        decidedBy: by,
+        decidedAt: new Date().toISOString(),
+      });
+      if (confirm)
+        h.status[p.item] = {
+          status: p.supersededBy ? "superseded" : "obsolete",
+          supersededBy: p.supersededBy || "",
+          reason: p.reason,
+          statusBy: by,
+          statusAt: p.decidedAt,
+        };
+      hnRecord({
+        step: "clarify",
+        persona: "product-owner",
+        person: by,
+        item: p.item,
+        action: confirm ? (p.supersededBy ? "superseded" : "obsolete") : "declined",
+        description: confirm
+          ? `${h.status[p.item].status}${p.supersededBy ? " by " + p.supersededBy : ""}: ${p.reason} (${p.id})`
+          : `Declined (${p.id})`,
+      });
+      persist();
+      return hnView();
+    },
+    async MarkObsolete(feature, item, supersededBy, reason, by) {
+      if (!reason?.trim())
+        throw new Error("give the reason: the clarification, conflict or change that makes it obsolete");
+      const h = hn();
+      const id = "P-" + (h.proposals.length + 1);
+      h.proposals.push({
+        id,
+        item,
+        supersededBy,
+        reason,
+        source: "you",
+        by,
+        at: new Date().toISOString(),
+        state: "open",
+      });
+      hnRecord({
+        person: by,
+        item,
+        action: "proposed",
+        description: `Proposed ${supersededBy ? "superseded by " + supersededBy : "obsolete"}: ${reason} (${id})`,
+      });
+      return this.DecideProposal(feature, id, true, by);
     },
     // tracked steps' items (core queue.go)
     async StepQueue(step) {
@@ -6610,13 +6882,14 @@ export function createMockBackend(methods) {
       }
       return out;
     },
-    async ApproveQueue(step) {
+    async ApproveQueue(step, by) {
       const q = ((db.stepQueues ||= {})[step] ||= mockQueue(step));
       mockQueueCounts(q);
       if (!q.complete)
         throw new Error(
           `${q.open} items still open in ${step}: each must be done or waived before the phase is approved`,
         );
+      hnDecide(step, "approve", `All ${q.items.length} items done or waived`, by, "");
       const st = db.wf?.steps?.find((x) => x.id === step);
       if (st) st.status = "done";
       persist();

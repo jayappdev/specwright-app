@@ -14,6 +14,7 @@ import (
 	"codegen/internal/core"
 	"codegen/internal/extension"
 	"codegen/internal/flow"
+	"codegen/internal/harness"
 	"codegen/internal/memory"
 	"codegen/internal/speckit"
 	"codegen/internal/store"
@@ -192,7 +193,12 @@ func (a *App) RunStep(step string) (string, error) { return ok(a.hub.RunStep(ste
 func (a *App) RunPrompt(prompt string, o core.PromptOptions) (string, error) {
 	return ok(a.hub.RunPrompt(prompt, o))
 }
-func (a *App) Decide(runID, kind, feedback string) error   { return a.hub.Decide(runID, kind, feedback) }
+
+// Decide answers a paused run's gate as a named person ("" = git's
+// user.name). In the Spec workflow the decision is recorded first.
+func (a *App) Decide(runID, kind, feedback, by string) error {
+	return a.hub.DecideAs(runID, kind, feedback, by)
+}
 func (a *App) CancelRun(runID string) error                { return a.hub.CancelRun(runID) }
 func (a *App) Live() *core.LiveRun                         { return val(a.hub.Live()) }
 func (a *App) Runs(limit int) ([]store.Run, error)         { return ok(a.hub.Runs(limit)) }
@@ -666,7 +672,7 @@ func (a *App) SetQueueParallel(step string, n int) (core.StepQueueView, error) {
 func (a *App) SpecAttention() []core.SpecWaiting { return a.hub.SpecAttention() }
 
 // ApproveQueue approves a tracked step once every item is done or waived.
-func (a *App) ApproveQueue(step string) error { return a.hub.ApproveQueue(step) }
+func (a *App) ApproveQueue(step, by string) error { return a.hub.ApproveQueueAs(step, by) }
 
 // PrepareTracking: one AI run that numbers a feature's design elements and
 // tags its tasks, for a feature planned before traceability.
@@ -1192,4 +1198,38 @@ func (a *App) UseSkillVersion(name, version string) (core.SkillVersionList, erro
 // DeleteSkillVersion moves a saved version to the trash.
 func (a *App) DeleteSkillVersion(name, version string) (core.SkillVersionList, error) {
 	return a.hub.DeleteSkillVersion(name, version)
+}
+
+// ---- the Spec workflow's harness (core harness.go) ----
+
+// SpecHarness is a feature's harness: each step's people and document
+// version, the record and the open proposals.
+func (a *App) SpecHarness(feature string) (core.HarnessView, error) {
+	return a.hub.SpecHarness(feature)
+}
+
+// AssignStep names who is responsible for a step and who approves it.
+func (a *App) AssignStep(step string, responsible []string, approver string) (core.HarnessView, error) {
+	return a.hub.AssignStep(step, responsible, approver)
+}
+
+// ApproveDoc approves a step's document again after it changed.
+func (a *App) ApproveDoc(step, by, comment string) (core.HarnessView, error) {
+	return a.hub.ApproveDoc(step, by, comment)
+}
+
+// People are the project's people.
+func (a *App) People() ([]harness.Person, error) { return a.hub.People() }
+
+// SavePeople saves the project's people.
+func (a *App) SavePeople(ps []harness.Person) ([]harness.Person, error) { return a.hub.SavePeople(ps) }
+
+// DecideProposal confirms or declines a superseded or obsolete proposal.
+func (a *App) DecideProposal(feature, id string, confirm bool, by, note string) (core.HarnessView, error) {
+	return a.hub.DecideProposal(feature, id, confirm, by, note)
+}
+
+// MarkObsolete marks a requirement superseded or obsolete, as a person.
+func (a *App) MarkObsolete(feature, item, supersededBy, reason, by string) (core.HarnessView, error) {
+	return a.hub.MarkObsolete(feature, item, supersededBy, reason, by)
 }

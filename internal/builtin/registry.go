@@ -72,6 +72,13 @@ var registry = []Tool{
 			"verified": p("boolean", "The build and its tests ran and passed"),
 			"evidence": p("string", "The command and its result, or why it could not run"),
 		}, "item", "outcome")},
+	{Name: "spec_propose_obsolete", Title: "Propose obsolete requirement", Group: "read", ReadOnly: true, run: specPropose,
+		Desc: "In the Spec workflow, propose that a requirement (FR-…) or success criterion (SC-…) is superseded by another, or obsolete: when a clarification contradicts it, Analyze finds a conflict, or a vague statement has been replaced. It only proposes: a person confirms or declines it in the app; until then, change nothing about the item. Give the reason (the clarification or conflict, e.g. \"CLR-003: partial shipments allowed\"). Never delete or rewrite the old item yourself.",
+		Schema: obj(map[string]any{
+			"item":          p("string", "The item that is no longer valid: FR-004"),
+			"superseded_by": p("string", "The item that replaces it (FR-012); leave out when nothing replaces it"),
+			"reason":        p("string", "Why: the clarification or conflict"),
+		}, "item", "reason")},
 	{Name: "search_knowledge", Title: "Search knowledge bases", Group: "read", ReadOnly: true, run: searchKnowledge,
 		Desc: "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from; `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
 		Schema: obj(map[string]any{

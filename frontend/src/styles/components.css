@@ -919,3 +919,166 @@ pre .file-link,
   grid-area: tags;
   margin-top: 3px;
 }
+
+/* the Spec workflow's harness (components/Harness.jsx) */
+.hn-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hn-card.is-unnamed {
+  border-left: 4px solid var(--warn);
+}
+.hn-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hn-head svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.hn-head .btn {
+  margin-left: auto;
+}
+.hn-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+}
+.hn-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.hn-form > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.hn-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+}
+.hn-acts {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.hn-doc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.hn-stale {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+}
+.hn-stale svg {
+  width: 14px;
+  height: 14px;
+}
+.hn-name {
+  width: 160px;
+}
+.hn-approve-as {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.hn-approve-as .field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hn-approve-as .field.grow {
+  flex: 1;
+  min-width: 200px;
+}
+.hn-proposals {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.hn-proposals ul {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hn-proposals li .hn-acts {
+  margin-left: 10px;
+}
+.hn-mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  margin-top: 6px;
+}
+.hn-mark .field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hn-mark .field.grow {
+  flex: 1;
+  min-width: 200px;
+}
+.req-mark {
+  margin-left: auto;
+}
+.req.is-obsolete .req-text,
+.tr-table tr.is-obsolete .tr-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.hn-status {
+  margin: 4px 0 0;
+}
+.hn-prior {
+  margin-top: 4px;
+}
+.hn-prior ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.hn-record {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hn-record input[type="search"] {
+  max-width: 320px;
+}
+.hn-table td {
+  vertical-align: top;
+}
+.hn-desc {
+  min-width: 220px;
+}
+.hn-act-approved .badge {
+  color: var(--ok, var(--accent));
+}
+.hn-act-rejected .badge,
+.hn-act-obsolete .badge,
+.hn-act-superseded .badge {
+  color: var(--warn);
+}

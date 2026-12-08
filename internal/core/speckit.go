@@ -1,6 +1,7 @@
 package core
 
 import (
+	"codegen/internal/builtin"
 	"context"
 	"errors"
 	"fmt"
@@ -388,6 +389,12 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 	if s.ID != "constitution" {
 		g = append(g, specIndexGuide(s.ID))
 	}
+	if s.ID != "constitution" {
+		g = append(g, obsoleteGuide)
+	}
+	if s.ID == "clarify" || s.ID == "analyze" || s.ID == "specify" {
+		g = append(g, proposeGuide)
+	}
 	if s.ID == "implement" {
 		g = append(g, specReportGuide)
 	}
@@ -407,6 +414,13 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 	g = append(g, "You run without a person at the keyboard: where the command would ask and wait, use the input above or make a reasonable assumption and say so.")
 	s.Guide = strings.Join(g, "\n")
 }
+
+// obsoleteGuide: every step ignores superseded and obsolete items
+// (harness.go; design §7).
+const obsoleteGuide = "Items struck through and tagged **[OBSOLETE…]** in spec.md (e.g. `- ~~**FR-004**: …~~ **[OBSOLETE: superseded by FR-012 …]**`) are no longer valid: ignore them. Do not design, plan, build or test for them, do not link tasks or design elements to them, and never remove or reword them: they stay for the audit trail. Use the item that supersedes one instead. Leave the `## Document control` section at the end of a document as it is: FlowWright writes it."
+
+// proposeGuide: the AI proposes; a person confirms (harness.go).
+var proposeGuide = "When a clarification, an answer or a conflict makes an existing requirement (FR-…) or success criterion (SC-…) wrong or replaces it, keep the old item as it is, write the new one with a new id, and propose the old one with the `spec_propose_obsolete` tool (if it is not among your tools, " + builtin.HowToRun("spec_propose_obsolete") + "): the item, the one that supersedes it (if any) and the reason. A person confirms or declines it; do not strike it through yourself."
 
 // specWrites is the document each Spec Kit step writes (it reads that one
 // as the command says; the others through spec_index).

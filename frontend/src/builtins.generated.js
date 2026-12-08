@@ -279,6 +279,36 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "spec_propose_obsolete",
+    "title": "Propose obsolete requirement",
+    "group": "read",
+    "description": "In the Spec workflow, propose that a requirement (FR-…) or success criterion (SC-…) is superseded by another, or obsolete: when a clarification contradicts it, Analyze finds a conflict, or a vague statement has been replaced. It only proposes: a person confirms or declines it in the app; until then, change nothing about the item. Give the reason (the clarification or conflict, e.g. \"CLR-003: partial shipments allowed\"). Never delete or rewrite the old item yourself.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "description": "The item that is no longer valid: FR-004",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why: the clarification or conflict",
+          "type": "string"
+        },
+        "superseded_by": {
+          "description": "The item that replaces it (FR-012); leave out when nothing replaces it",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "search_knowledge",
     "title": "Search knowledge bases",
     "group": "read",

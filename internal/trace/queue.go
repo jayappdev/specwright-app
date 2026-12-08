@@ -99,13 +99,13 @@ func reopen(it *Item, at time.Time) {
 var Tracked = []string{"clarify", "plan", "tasks", "implement", "verify"}
 
 // QueueItems are a phase's items, in order: Implement's tasks (tasks.md
-// order); the requirements for Clarify, Plan and Tasks. Removed items are
-// out.
+// order); the requirements for Clarify, Plan and Tasks. Removed,
+// superseded and obsolete items are out.
 func QueueItems(t File, phase string) []Item {
 	var out []Item
 	for _, it := range t.Items {
-		if !it.Removed.IsZero() {
-			continue
+		if !it.Active() {
+			continue // removed, superseded or obsolete
 		}
 		if phase == "implement" && it.Kind == "task" || phase != "implement" && it.Kind == "requirement" { // verify: the requirements
 			out = append(out, it)

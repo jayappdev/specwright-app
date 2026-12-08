@@ -204,6 +204,18 @@ type Item struct {
 	Code []string `json:"code,omitempty"`
 	// Phases: where the item stands in each phase ("implement": …)
 	Phases map[string]*Phase `json:"phases,omitempty"`
+	// Status: "" (active), superseded (another item replaces it) or
+	// obsolete (no longer valid). A person confirms it (obsolete.go); the
+	// item stays listed, struck through in the spec, and every step ignores it.
+	Status       string    `json:"status,omitempty"`
+	SupersededBy string    `json:"supersededBy,omitempty"`
+	Reason       string    `json:"reason,omitempty"`
+	StatusAt     time.Time `json:"statusAt,omitzero"`
+	StatusBy     string    `json:"statusBy,omitempty"`
+	// Version counts its wordings (1 = as first written); Prior keeps the
+	// earlier ones, each obsolete from the time it was replaced
+	Version int     `json:"version,omitempty"`
+	Prior   []Prior `json:"prior,omitempty"`
 	// when it came, last changed, went (it stays listed, marked)
 	Added   time.Time `json:"added"`
 	Changed time.Time `json:"changed,omitzero"`
@@ -211,6 +223,17 @@ type Item struct {
 	// the EARS check, worked out each time (not saved)
 	EARS *EARS `json:"ears,omitempty"`
 }
+
+// Prior is an earlier wording of an item: obsolete since Until.
+type Prior struct {
+	Version int       `json:"version"`
+	Text    string    `json:"text"`
+	Hash    string    `json:"hash"`
+	Until   time.Time `json:"until"`
+}
+
+// Active: the item is neither removed, superseded nor obsolete.
+func (it Item) Active() bool { return it.Removed.IsZero() && it.Status == "" }
 
 // reqRE: "- **FR-012**: text" (also "**FR-012:**" and "* ").
 var reqRE = regexp.MustCompile(`^\s*[-*]\s+\*\*((?:FR|SC)-\d+):?\*\*:?\s*(.+?)\s*$`)
@@ -237,11 +260,15 @@ func Requirements(spec Doc) []Item {
 	lines := strings.Split(strings.ReplaceAll(spec.Text, "\r\n", "\n"), "\n")
 	for i, ln := range lines {
 		m := reqRE.FindStringSubmatch(ln)
+		var status, by, reason string
+		if o := obsoleteLine(ln); o != nil {
+			m, status, by, reason = o[:3], o[3], o[4], o[5]
+		}
 		if m == nil || seen[m[1]] {
 			continue
 		}
 		seen[m[1]] = true
-		it := Item{ID: m[1], Kind: "requirement", Text: m[2], Hash: hashOf(m[2]), Line: i + 1}
+		it := Item{ID: m[1], Kind: "requirement", Text: m[2], Hash: hashOf(m[2]), Line: i + 1, Status: status, SupersededBy: by, Reason: reason}
 		if strings.HasPrefix(m[1], "SC-") {
 			it.Kind = "criterion"
 		}
@@ -266,6 +293,9 @@ type File struct {
 	Version int    `json:"version"`
 	Feature string `json:"feature"`
 	Items   []Item `json:"items"`
+	// Proposals: items proposed as superseded or obsolete, waiting for a
+	// person to confirm or decline them, and the decisions (obsolete.go)
+	Proposals []Proposal `json:"proposals,omitempty"`
 }
 
 // Load reads a feature's trace.json (empty when there is none).
@@ -298,15 +328,30 @@ func Merge(t *File, now []Item, at time.Time) bool {
 		present[it.ID] = true
 		i, ok := old[it.ID]
 		if !ok {
-			it.Added, it.EARS = at, nil
+			it.Added, it.EARS, it.Version = at, nil, 1
+			if it.Status != "" {
+				it.StatusAt = at
+			}
 			t.Items = append(t.Items, it)
 			changed = true
 			continue
 		}
 		o := &t.Items[i]
+		if markedInDoc(it.Kind) && o.Status != it.Status {
+			// struck through or put back by hand in the spec
+			o.Status, o.SupersededBy, o.Reason, o.StatusAt = it.Status, it.SupersededBy, it.Reason, at
+			if it.Status == "" {
+				o.StatusBy = ""
+			}
+			changed = true
+		}
 		if o.Hash != it.Hash || !o.Removed.IsZero() {
 			if o.Hash != it.Hash {
 				reopen(o, at) // done work on the old text is queued again (design §3.6)
+				// the earlier wording is kept, obsolete from now
+				v := max(o.Version, 1)
+				o.Prior = append(o.Prior, Prior{Version: v, Text: o.Text, Hash: o.Hash, Until: at})
+				o.Version = v + 1
 			}
 			o.Text, o.Hash, o.Changed, o.Removed = it.Text, it.Hash, at, time.Time{}
 			changed = true

@@ -24,7 +24,6 @@ import (
 	"codegen/internal/extension"
 	"codegen/internal/memory"
 	"codegen/internal/safeenv"
-	"codegen/internal/session"
 	"codegen/internal/speckit"
 	"codegen/internal/store"
 	"codegen/internal/watch"
@@ -1030,27 +1029,10 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 	return run.Session.ID, nil
 }
 
-// Decide answers the approval gate of a paused run: approve, changes or reject.
+// Decide answers the approval gate of a paused run: approve, changes or
+// reject, as git's user.name (DecideAs names the person; harness.go).
 func (h *Hub) Decide(runID, kind, feedback string) error {
-	switch kind {
-	case "approve", "changes", "reject":
-	default:
-		return fmt.Errorf("unknown decision %q", kind)
-	}
-	h.mu.RLock()
-	run := h.runs[runID]
-	h.mu.RUnlock()
-	if run == nil {
-		return fmt.Errorf("run %s is not live (it may have been interrupted)", runID)
-	}
-	// the phase rule: a tracked step is approved only when every item is
-	// done or waived (queue.go)
-	if kind == "approve" {
-		if n := h.phaseOpen(run.Session.Step); n > 0 {
-			return openError(run.Session.Step, n)
-		}
-	}
-	return run.Session.Decide(session.Decision{Kind: kind, Feedback: feedback})
+	return h.DecideAs(runID, kind, feedback, "")
 }
 
 // CancelRun stops a live run.

@@ -20,6 +20,7 @@ package core
 // The states live in the feature's trace.json (trace/queue.go).
 
 import (
+	"codegen/internal/harness"
 	"context"
 	"errors"
 	"fmt"
@@ -155,7 +156,7 @@ func (h *Hub) withTrace(feature string, fn func(t *trace.File, x *trace.Index) (
 		return f, err
 	}
 	at := time.Now().UTC().Truncate(time.Second)
-	changed := trace.Merge(&t, now, at)
+	changed := h.mergeTrace(dir, f, &t, now, at)
 	changed = trace.SyncDone(&t, at) || changed
 	changed = applyChecks(&t, now, has, at) || changed
 	if fn != nil {
@@ -422,7 +423,7 @@ func (h *Hub) QueueItemAction(stepID, id, action, note string) (StepQueueView, e
 		if !reports(stepID) {
 			return StepQueueView{}, errors.New("a requirement's check decides it here: redo it, or waive it")
 		}
-		p = trace.Phase{State: trace.Done, By: "you"}
+		p = trace.Phase{State: trace.Done, By: h.me()}
 	case "redo":
 		p = trace.Phase{State: trace.Queued, Note: firstNonEmpty(note, "run again"), By: "redo"}
 	case "reopen":
@@ -431,7 +432,7 @@ func (h *Hub) QueueItemAction(stepID, id, action, note string) (StepQueueView, e
 		if note == "" {
 			return StepQueueView{}, errors.New("say why it is waived")
 		}
-		p = trace.Phase{State: trace.Waived, Note: note, By: "you"}
+		p = trace.Phase{State: trace.Waived, Note: note, By: h.me()}
 	default:
 		return StepQueueView{}, fmt.Errorf("unknown action %q", action)
 	}
@@ -455,13 +456,21 @@ func (h *Hub) QueueItemAction(stepID, id, action, note string) (StepQueueView, e
 	}); err != nil {
 		return StepQueueView{}, err
 	}
+	if a := map[string]string{"accept": harness.Accepted, "waive": harness.Waived}[action]; a != "" && h.harnessOn() {
+		_, _, rec := h.recordFor(stepID)
+		rule, _ := harness.Rule(stepID)
+		_ = harness.Append(rec, harness.Entry{Step: stepID, Persona: rule.Lead, Person: p.By, Item: id, Action: a, Description: firstNonEmpty(note, h.stepTitle(stepID)+": "+id+" "+a)})
+	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", Step: stepID, Summary: "queue " + action + " " + id})
 	return h.StepQueue(stepID)
 }
 
 // ApproveQueue approves a tracked step once every item is done or waived:
 // at its run's gate when one waits there, else directly.
-func (h *Hub) ApproveQueue(stepID string) error {
+func (h *Hub) ApproveQueue(stepID string) error { return h.ApproveQueueAs(stepID, "") }
+
+// ApproveQueueAs is ApproveQueue as a named person ("" = git's user.name).
+func (h *Hub) ApproveQueueAs(stepID, by string) error {
 	v, err := h.StepQueue(stepID)
 	if err != nil {
 		return err
@@ -481,7 +490,15 @@ func (h *Hub) ApproveQueue(stepID string) error {
 	}
 	h.mu.RUnlock()
 	if waiting != "" {
-		return h.Decide(waiting, "approve", "")
+		return h.DecideAs(waiting, "approve", "", by)
+	}
+	if h.harnessOn() {
+		if by = strings.TrimSpace(by); by == "" {
+			by = h.me()
+		}
+		if err := h.recordDecision(stepID, "", "approve", fmt.Sprintf("All %d items done or waived", len(v.Items)), by); err != nil {
+			return err
+		}
 	}
 	h.setStepStatus(stepID, "done", "")
 	_ = h.Store.Append(h.Bus.Publish(bus.Event{Type: "queue.approved", Step: stepID, Summary: fmt.Sprintf("%s approved: all %d items done or waived", stepID, len(v.Items))}))

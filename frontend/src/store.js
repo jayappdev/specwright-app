@@ -257,6 +257,7 @@ export async function openWorkspace(path, viaPicker) {
     loadStepEvents(S.sel);
     refreshSecrets();
     loadSpecAttention();
+    loadHarness();
   } catch (e) {
     S.wsError = errMsg(e);
     update();
@@ -283,6 +284,32 @@ export async function refreshWorkflow() {
   S.wf = wf;
   update();
   loadSpecAttention();
+  loadHarness();
+}
+
+// loadHarness: the Spec workflow's harness (core harness.go): each step's
+// people and document version, the record, the open proposals
+let harnessSeq = 0;
+export function loadHarness() {
+  if (!S.ws || !S.wf?.id?.startsWith("speckit")) {
+    S.harness = null;
+    return Promise.resolve(null);
+  }
+  const n = ++harnessSeq;
+  return Promise.resolve(backend.SpecHarness?.(""))
+    .then((h) => {
+      if (n !== harnessSeq) return;
+      S.harness = h || null;
+      update();
+    })
+    .catch(() => {});
+}
+
+// approverName: who approves a step by default (its named approver, else
+// git's user.name)
+export function approverName(step) {
+  const h = S.harness;
+  return h?.steps?.find((x) => x.rule.step === step)?.assignment?.approver || h?.me || "";
 }
 
 // loadSpecAttention: the Spec workflow's items that wait for a person, for
@@ -411,6 +438,9 @@ export function onHubEvent(e) {
     case "workflow.changed":
       clearTimeout(wfTimer);
       wfTimer = setTimeout(refreshWorkflow, 60);
+      break;
+    case "harness.changed":
+      loadHarness();
       break;
     case "workspace.files":
       // flows changed on disk (an agent in the Playground, another window, git):
@@ -697,6 +727,7 @@ export async function switchProject(name) {
     update();
     loadStepEvents(S.sel);
     loadSpecAttention();
+    loadHarness();
   } catch (e) {
     toast(errMsg(e), "error");
   }

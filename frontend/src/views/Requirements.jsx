@@ -11,6 +11,8 @@ import { FilterChips } from "../Pager.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { ago } from "../time.js";
 import { openPreview } from "../FileLinks.jsx";
+import { Proposals, MarkObsolete, ItemStatus, Record } from "../components/Harness.jsx";
+import { loadHarness } from "../store.js";
 
 const rq = () =>
   (S.req ||= { feature: "", report: null, error: "", filter: "", mode: "requirements", gapFilter: "" });
@@ -29,6 +31,7 @@ export async function loadRequirements(feature) {
   if (feature !== undefined) r.feature = feature;
   try {
     r.report = await backend.SpecRequirements(r.feature || "");
+    loadHarness();
     r.error = "";
   } catch (e) {
     r.report = null;
@@ -95,6 +98,8 @@ const STATUS = {
   building: "Building",
   built: "Built",
   verified: "Verified",
+  superseded: "Superseded",
+  obsolete: "Obsolete",
 };
 
 async function exportTrace(format) {
@@ -179,7 +184,13 @@ function Traceability({ rep }) {
             </thead>
             <tbody>
               {rows.map((x) => (
-                <tr key={x.id} className={byReq[x.id] ? "has-gap" : ""}>
+                <tr
+                  key={x.id}
+                  className={
+                    (byReq[x.id] ? "has-gap" : "") +
+                    (x.supersededBy || x.status === "obsolete" ? " is-obsolete" : "")
+                  }
+                >
                   <td>
                     <code className="req-id">{x.id}</code>
                     <div className="tr-text" title={x.text}>
@@ -190,7 +201,10 @@ function Traceability({ rep }) {
                     )}
                   </td>
                   <td>
-                    <span className={"badge tr-st tr-st-" + x.status}>{STATUS[x.status] || x.status}</span>
+                    <span className={"badge tr-st tr-st-" + x.status}>
+                      {STATUS[x.status] || x.status}
+                      {x.supersededBy ? ` by ${x.supersededBy}` : ""}
+                    </span>
                   </td>
                   <td>
                     <Ids ids={x.design} empty={m.hasPlan ? "missing" : "—"} />
@@ -236,16 +250,21 @@ function Traceability({ rep }) {
   );
 }
 
-function Item({ it }) {
-  const fs = it.ears?.findings || [];
+function Item({ it, active }) {
+  const fs = it.status ? [] : it.ears?.findings || [];
   const gone = !!it.removed;
   return (
     <li
-      className={"req" + (gone ? " is-gone" : "") + (fs.some((f) => f.level === "error") ? " has-error" : "")}
+      className={
+        "req" +
+        (gone ? " is-gone" : "") +
+        (it.status ? " is-obsolete" : "") +
+        (fs.some((f) => f.level === "error") ? " has-error" : "")
+      }
     >
       <div className="req-head">
         <code className="req-id">{it.id}</code>
-        {it.kind === "requirement" && !gone && (
+        {it.kind === "requirement" && !gone && !it.status && (
           <span className={"badge" + (it.pattern ? "" : " badge-warn")}>
             {PATTERNS[it.pattern] || "No EARS pattern"}
           </span>
@@ -256,8 +275,14 @@ function Item({ it }) {
             changed {ago(it.changed)}
           </span>
         )}
+        {!gone && !it.status && active && (
+          <span className="req-mark">
+            <MarkObsolete it={it} active={active} onDone={() => loadRequirements()} />
+          </span>
+        )}
       </div>
       <p className="req-text">{it.kind === "requirement" ? <EarsText text={it.text} /> : it.text}</p>
+      <ItemStatus it={it} />
       {fs.length > 0 && (
         <ul className="req-findings">
           {fs.map((f, i) => (
@@ -308,7 +333,9 @@ export function Requirements() {
   const reqs = rep.items.filter((x) => x.kind === "requirement");
   const crit = rep.items.filter((x) => x.kind === "criterion");
   const clar = rep.items.filter((x) => x.kind === "clarification" && !x.removed);
-  const live = reqs.filter((x) => !x.removed);
+  const live = reqs.filter((x) => !x.removed && !x.status);
+  const struck = reqs.filter((x) => !x.removed && x.status);
+  const activeItems = [...live, ...crit.filter((x) => !x.removed && !x.status)];
   const bad = live.filter((x) => x.ears?.findings?.length);
   const caseIds = live.filter((x) => x.ears?.findings?.some((f) => f.code === "case")).map((x) => x.id);
   const count = (fn) => live.filter(fn).length;
@@ -316,19 +343,23 @@ export function Requirements() {
     ["problems", "With problems", bad.length],
     ...Object.entries(PATTERNS).map(([k, l]) => [k, l, count((x) => x.pattern === k)]),
     ["none", "No pattern", count((x) => !x.pattern)],
-    ["removed", "Removed", reqs.length - live.length],
+    ["obsolete", "Superseded or obsolete", struck.length],
+    ["removed", "Removed", reqs.filter((x) => x.removed).length],
   ];
   const shown = reqs.filter((x) =>
     !r.filter
       ? !x.removed
       : r.filter === "removed"
         ? x.removed
-        : !x.removed &&
-          (r.filter === "problems"
-            ? x.ears?.findings?.length
-            : r.filter === "none"
-              ? !x.pattern
-              : x.pattern === r.filter),
+        : r.filter === "obsolete"
+          ? !x.removed && x.status
+          : !x.removed &&
+            !x.status &&
+            (r.filter === "problems"
+              ? x.ears?.findings?.length
+              : r.filter === "none"
+                ? !x.pattern
+                : x.pattern === r.filter),
   );
   return (
     <section className="view req-view">
@@ -431,10 +462,12 @@ export function Requirements() {
         </div>
       )}
 
+      <Proposals onDone={() => loadRequirements()} />
       <div className="seg req-mode" role="group" aria-label="View">
         {[
           ["requirements", "Requirements"],
           ["trace", "Traceability" + (rep.matrix?.gaps?.length ? ` · ${rep.matrix.gaps.length} gaps` : "")],
+          ["record", "Record"],
         ].map(([k, l]) => (
           <button
             key={k}
@@ -448,7 +481,9 @@ export function Requirements() {
 
       <div className="req-grid">
         <div className="req-main">
-          {r.mode === "trace" ? (
+          {r.mode === "record" ? (
+            <Record />
+          ) : r.mode === "trace" ? (
             <Traceability rep={rep} />
           ) : (
             <>
@@ -462,7 +497,7 @@ export function Requirements() {
               {shown.length ? (
                 <ul className="req-list">
                   {shown.map((it) => (
-                    <Item key={it.id} it={it} />
+                    <Item key={it.id} it={it} active={activeItems} />
                   ))}
                 </ul>
               ) : (
@@ -500,7 +535,7 @@ export function Requirements() {
                   <h2 className="req-h2">Success criteria</h2>
                   <ul className="req-list">
                     {crit.map((it) => (
-                      <Item key={it.id} it={it} />
+                      <Item key={it.id} it={it} active={activeItems} />
                     ))}
                   </ul>
                 </>

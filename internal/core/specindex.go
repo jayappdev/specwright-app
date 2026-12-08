@@ -206,7 +206,7 @@ func (h *Hub) SpecRequirements(feature string) (SpecReport, error) {
 	if err != nil {
 		return r, err
 	}
-	if trace.Merge(&t, now, time.Now().UTC().Truncate(time.Second)) {
+	if h.mergeTrace(dir, f, &t, now, time.Now().UTC().Truncate(time.Second)) {
 		if err := trace.Save(dir, f, t); err != nil {
 			return r, err
 		}

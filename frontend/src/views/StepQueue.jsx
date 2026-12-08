@@ -6,7 +6,7 @@
 // can be run apart: together, per requirement, or one per item.
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
-import { S, toast, errMsg } from "../store.js";
+import { S, toast, errMsg, approverName } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { askText } from "../Dialog.jsx";
 import { ago } from "../time.js";
@@ -202,7 +202,12 @@ export function StepQueue({ step }) {
               className="btn primary btn-sm"
               disabled={busy || !v.complete || v.approved || step.status === "running"}
               title={v.complete ? "Every item is done or waived" : `${v.open} still open`}
-              onClick={() => act(() => backend.ApproveQueue(step.id), `${step.title} approved.`)}
+              onClick={() =>
+                act(
+                  () => backend.ApproveQueue(step.id, approverName(step.id)),
+                  `${step.title} approved by ${approverName(step.id)}.`,
+                )
+              }
             >
               <Icon.check /> {v.approved ? "Approved" : "Approve the phase"}
             </button>

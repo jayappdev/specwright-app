@@ -16,6 +16,7 @@ import {
   fmtK,
   loadStepEvents,
   downloadProjectZip,
+  approverName,
 } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { StepQueue } from "./StepQueue.jsx";
@@ -23,6 +24,7 @@ import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { RunSettings } from "../components/RunSettings.jsx";
+import { StepPeople, ApproveAs } from "../components/Harness.jsx";
 
 export const STATE_LABEL = {
   locked: "Locked",
@@ -313,7 +315,12 @@ const OPTS = [
 
 async function decide(st, kind) {
   try {
-    await backend.Decide(st.lastRun, kind, kind === "changes" ? st.feedback || "" : "");
+    // the person deciding, and their comment, go into the record (core harness.go)
+    const by = (S.wfApproveAs ?? approverName(st.id)) || "";
+    const comment = kind === "changes" ? st.feedback || "" : S.wfComment || "";
+    await backend.Decide(st.lastRun, kind, comment, by);
+    S.wfComment = "";
+    S.wfApproveAs = undefined;
     if (kind === "changes") {
       st.feedback = "";
       saveWorkflow();
@@ -602,6 +609,7 @@ export function Workflow() {
             </button>
           </div>
         )}
+        {wf.id?.startsWith("speckit") && <StepPeople stepId={st.id} locked={!editable} />}
         <StepQueue step={st} />
         {gate && (
           <div className={"gate-banner" + (gate === "loop" ? " loop" : "")}>
@@ -634,10 +642,22 @@ export function Workflow() {
                 )}
               </div>
             </div>
+            {!S.wfChanges && gate !== "loop" && S.harness && (
+              <ApproveAs
+                value={S.wfApproveAs ?? approverName(st.id)}
+                onChange={(v) => ((S.wfApproveAs = v), update())}
+                comment={S.wfComment || ""}
+                onComment={(v) => ((S.wfComment = v), update())}
+              />
+            )}
             {!S.wfChanges ? (
               <div className="gate-actions">
                 <button className="btn primary" onClick={() => decide(st, "approve")}>
-                  {gate === "loop" ? "Accept output" : "Approve and continue"}
+                  {gate === "loop"
+                    ? "Accept output"
+                    : S.harness
+                      ? `Approve as ${(S.wfApproveAs ?? approverName(st.id)) || "…"}`
+                      : "Approve and continue"}
                 </button>
                 <button
                   className="btn secondary"

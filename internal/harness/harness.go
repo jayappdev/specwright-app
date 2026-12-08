@@ -1,0 +1,91 @@
+// Package harness is the Spec workflow's rules layer (design: docs/design/
+// 2026-12-08-spec-personas-approvals.md §0): who is responsible for each
+// step and who approves it, the named approvals, document versions and the
+// add-only record. It is enforced in code, never by asking the AI; the
+// personas (who does a step's work) are a separate layer that cannot change
+// any of it.
+package harness
+
+import (
+	"slices"
+	"strings"
+)
+
+// Persona ids (the roles people are asked for, and the step leads).
+const (
+	ProductOwner = "product-owner"
+	Architect    = "architect"
+	Developer    = "developer"
+	DevOps       = "devops"
+	TechWriter   = "tech-writer"
+	Reviewer     = "reviewer"
+	QAEngineer   = "qa-engineer"
+)
+
+// Roles are the roles a person can have, in order, with their names.
+var Roles = []struct{ ID, Name string }{
+	{ProductOwner, "Product Owner"}, {Architect, "Architect"}, {Developer, "Developer"}, {DevOps, "DevOps"},
+	{TechWriter, "Tech Writer"}, {Reviewer, "Reviewer"}, {QAEngineer, "QA Engineer"},
+}
+
+// RoleName is a role's display name ("" when unknown).
+func RoleName(id string) string {
+	for _, r := range Roles {
+		if r.ID == id {
+			return r.Name
+		}
+	}
+	return ""
+}
+
+// StepRule is what the harness enforces for one Spec workflow step.
+type StepRule struct {
+	Step string `json:"step"`
+	// Lead and Support: the personas that do the step's work (the persona
+	// layer runs them; the harness only names them, and records the lead)
+	Lead    string   `json:"lead"`
+	Support []string `json:"support,omitempty"`
+	// Responsible: the roles asked for as the step's author(s)
+	Responsible []string `json:"responsible"`
+	// Doc: the document the step writes, whose version the approval
+	// covers ("" = none: the approval covers the step's run)
+	Doc string `json:"doc,omitempty"`
+}
+
+// Rules are the default step rules (section 1's table). The step → persona
+// link lives here, never in the persona files.
+var Rules = []StepRule{
+	{Step: "constitution", Lead: Architect, Support: []string{Reviewer}, Responsible: []string{Architect}, Doc: ConstitutionDoc},
+	{Step: "specify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
+	{Step: "clarify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
+	{Step: "plan", Lead: Architect, Support: []string{Developer}, Responsible: []string{Architect, Developer}, Doc: "plan.md"},
+	{Step: "tasks", Lead: Developer, Support: []string{DevOps}, Responsible: []string{Developer}, Doc: "tasks.md"},
+	{Step: "analyze", Lead: Reviewer, Responsible: []string{Reviewer}},
+	{Step: "implement", Lead: Developer, Support: []string{DevOps}, Responsible: []string{Developer}},
+	{Step: "verify", Lead: QAEngineer, Responsible: []string{QAEngineer}},
+}
+
+// ConstitutionDoc is the constitution's name (it belongs to the project, not
+// a feature).
+const ConstitutionDoc = "constitution.md"
+
+// Rule is a step's rule (ok false for a step the harness does not know,
+// such as a custom one: it still gets a named approval and a record).
+func Rule(step string) (StepRule, bool) {
+	step = strings.TrimPrefix(strings.ToLower(step), "speckit.")
+	i := slices.IndexFunc(Rules, func(r StepRule) bool { return r.Step == step })
+	if i < 0 {
+		return StepRule{Step: step}, false
+	}
+	return Rules[i], true
+}
+
+// StepOfDoc is the first step that writes a document ("" = none).
+func StepOfDoc(doc string) string {
+	for _, r := range Rules {
+		if r.Doc == doc {
+			return r.Step
+		}
+	}
+	return ""
+}

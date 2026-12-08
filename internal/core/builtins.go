@@ -51,8 +51,9 @@ func (h *Hub) newToolbox() *builtin.Box {
 		Knowledge:    h.knowledgeForTools,  // search_knowledge (knowledge.go)
 		Connectors:   h.connectorsForTools, // use_connector (connectors.go)
 		UseConnector: h.UseConnector,
-		SpecIndex:    h.SpecIndex,  // spec_index (specindex.go)
-		SpecReport:   h.SpecReport, // spec_report (queue.go)
+		SpecIndex:    h.SpecIndex,   // spec_index (specindex.go)
+		SpecReport:   h.SpecReport,  // spec_report (queue.go)
+		SpecPropose:  h.SpecPropose, // spec_propose_obsolete (harness.go)
 		Problems: func(ctx context.Context) (string, string, error) {
 			res, err := h.Compile()
 			if err != nil {
