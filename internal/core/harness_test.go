@@ -27,10 +27,10 @@ func TestHarnessNamedApproval(t *testing.T) {
 	specKitReady(t, h)
 	ch, unsub := h.Bus.Subscribe(4096, nil)
 	defer unsub()
-	if _, err := h.AssignStep("constitution", []string{"Ada Arch"}, ""); err == nil {
+	if _, err := h.AssignStep("constitution", []string{"Ada Arch"}, "", ""); err == nil {
 		t.Fatal("an assignment needs an approver")
 	}
-	if _, err := h.AssignStep("constitution", []string{"Ada Arch"}, "Rita Rev"); err != nil {
+	if _, err := h.AssignStep("constitution", []string{"Ada Arch"}, "Rita Rev", ""); err != nil {
 		t.Fatal(err)
 	}
 	ps, _ := h.People()
@@ -64,10 +64,13 @@ func TestHarnessNamedApproval(t *testing.T) {
 	for _, e := range es {
 		acts = append(acts, e.Action+":"+e.Version+":"+e.Person)
 	}
-	if got := strings.Join(acts, " "); got != "assigned::Sam Setup created:0.1: changed:0.2:AI approved:1.0:Rita Rev" {
+	if got := strings.Join(acts, " "); got != "assigned::Sam Setup created:0.1: consulted:: changed:0.2:AI approved:1.0:Rita Rev" {
 		t.Fatal(got)
 	}
-	if a := es[3]; a.Persona != harness.Architect || strings.Join(a.Responsible, ",") != "Ada Arch" || a.Run != id || a.Description != "Looks right" {
+	if c := es[2]; c.Persona != harness.Architect || !strings.HasPrefix(c.PersonaVersion, "architect@1 ") || c.Run != id {
+		t.Fatalf("%+v", c)
+	}
+	if a := es[4]; !strings.HasPrefix(a.PersonaVersion, "architect@1 ") || a.Persona != harness.Architect || strings.Join(a.Responsible, ",") != "Ada Arch" || a.Run != id || a.Description != "Looks right" {
 		t.Fatalf("%+v", a)
 	}
 	doc := filepath.Join(ws, ".specify", "memory", "constitution.md")
@@ -201,5 +204,120 @@ func TestHarnessObsolete(t *testing.T) {
 	}
 	if len(v.Proposals) != 2 || v.Proposals[1].State != trace.Confirmed {
 		t.Fatalf("%+v", v.Proposals)
+	}
+}
+
+// Enterprise standards: the Architect's standards knowledge base is
+// searched for Plan and given in its prompt; Plan is approved only with a
+// Standards compliance table, and each departure with a waiver approved by
+// the named waiver approver, for the reason as written.
+func TestHarnessStandards(t *testing.T) {
+	stubGitUser(t, "Sam Setup")
+	h, ws := newHub(t)
+	write := func(rel, s string) {
+		abs := filepath.Join(ws, filepath.FromSlash(rel))
+		_ = os.MkdirAll(filepath.Dir(abs), 0o755)
+		if err := os.WriteFile(abs, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("standards/api.md", "# EA-API-01 REST APIs are versioned\n\nEvery public REST API carries its major version in the path, e.g. /v1/orders.\n")
+	write("standards/db.md", "# EA-DB-03 Approved databases\n\nOnly PostgreSQL and Oracle are approved for order data.\n")
+	kb, err := h.SaveKnowledgeBase(KnowledgeBase{Name: "Enterprise architecture", Sources: []KBSource{{Kind: "folder", Value: "standards"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.IndexKnowledgeBase(kb.ID); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := h.Personas()
+	var arch harness.Persona
+	for _, p := range ps {
+		if p.ID == harness.Architect {
+			arch = p
+		}
+	}
+	if arch.Source != harness.BuiltIn || strings.Join(arch.Leads, ",") != "constitution,plan" {
+		t.Fatalf("%+v", arch)
+	}
+	edited := strings.Replace(arch.Text, "standards: []", "standards: ["+kb.ID+"]", 1)
+	if _, err := h.SavePersona(edited); err == nil || !strings.Contains(err.Error(), "raise the version") {
+		t.Fatal("changed without a new version:", err)
+	}
+	edited = strings.Replace(edited, "version: 1", "version: 2", 1)
+	if _, err := h.SavePersona(strings.Replace(edited, kb.ID, "nope", 1)); err == nil {
+		t.Fatal("a missing knowledge base was saved")
+	}
+	if _, err := h.SavePersona(strings.Replace(edited, "version: 2", "version: 2\ntools: all", 1)); err == nil {
+		t.Fatal("an unknown setting was saved")
+	}
+	if _, err := h.SavePersona(edited); err != nil {
+		t.Fatal(err)
+	}
+
+	write(".specify/feature.json", `{"feature_directory": "specs/001-orders"}`)
+	write("specs/001-orders/spec.md", "# Orders\n\n- **FR-001**: THE SYSTEM SHALL expose the orders through a public REST API.\n- **FR-002**: THE SYSTEM SHALL keep order data for 7 years.\n")
+	extra, p, used := h.personaPrompt("plan")
+	if p == nil || p.Version != 2 || !strings.Contains(extra, "## Persona: Architect") || !strings.Contains(extra, "## Enterprise standards") ||
+		!strings.Contains(extra, "major version in the path") || !strings.Contains(extra, "## Standards compliance") {
+		t.Fatalf("%v\n%s", p, extra)
+	}
+	if len(used) != 1 || !used[0].Standard || used[0].Passages == 0 || used[0].Indexed == "" {
+		t.Fatalf("%+v", used)
+	}
+	if extra, _, _ := h.personaPrompt("specify"); !strings.Contains(extra, "## Persona: Product Owner") || strings.Contains(extra, "Enterprise standards") {
+		t.Fatal(extra)
+	}
+
+	if _, err := h.AssignStep("plan", []string{"Ada Arch", "Dev One"}, "Rita Rev", "Eve Board"); err != nil {
+		t.Fatal(err)
+	}
+	plan := "# Plan\n\n### DES-001: Orders API\n\n- **Satisfies**: FR-001\n"
+	write("specs/001-orders/plan.md", plan)
+	if _, err := h.ApproveDoc("plan", "Rita Rev", ""); err == nil || !strings.Contains(err.Error(), "no \"## Standards compliance\" table") {
+		t.Fatal(err)
+	}
+	table := "\n## Standards compliance\n\n| Standard | Status | Reason | Design elements |\n| --- | --- | --- | --- |\n" +
+		"| EA-API-01 REST APIs are versioned | complies | /v1 in every path | DES-001 |\n" +
+		"| EA-DB-03 Approved databases | departs | A time-series store for 7-year history | DES-002 |\n"
+	write("specs/001-orders/plan.md", plan+table)
+	if _, err := h.ApproveDoc("plan", "Rita Rev", ""); err == nil || !strings.Contains(err.Error(), "EA-DB-03 Approved databases: departs, and has no approved waiver") {
+		t.Fatal(err)
+	}
+	if extra, _, _ := h.personaPrompt("analyze"); !strings.Contains(extra, "EA-DB-03 Approved databases: A time-series store") {
+		t.Fatal(extra)
+	}
+	if _, err := h.DecideWaiver("EA-DB-03 Approved databases", true, "Rita Rev", ""); err == nil || !strings.Contains(err.Error(), "Eve Board approves waivers") {
+		t.Fatal(err)
+	}
+	if _, err := h.DecideWaiver("EA-DB-03 Approved databases", true, "eve board", "Time-series is fine here"); err != nil {
+		t.Fatal(err)
+	}
+	v, err := h.ApproveDoc("plan", "Rita Rev", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st HarnessStep
+	for _, s := range v.Steps {
+		if s.Rule.Step == "plan" {
+			st = s
+		}
+	}
+	if !st.Enforced || len(st.Compliance) != 2 || st.Compliance[1].Waiver == nil || st.Compliance[1].Waiver.Person != "Eve Board" || st.Doc.ApprovedVersion != "1.0" {
+		t.Fatalf("%+v", st)
+	}
+	// a new reason needs a new waiver (and the plan a new approval)
+	write("specs/001-orders/plan.md", plan+strings.Replace(table, "A time-series store", "A document store", 1))
+	v, _ = h.SpecHarness("")
+	for _, s := range v.Steps {
+		if s.Rule.Step == "plan" && (s.Compliance[1].Waiver != nil || !s.Doc.Stale) {
+			t.Fatalf("%+v", s)
+		}
+	}
+	if _, err := h.ResetPersona(harness.Architect); err != nil {
+		t.Fatal(err)
+	}
+	if h.standardsEnforced() {
+		t.Fatal("the built-in Architect has no standards")
 	}
 }

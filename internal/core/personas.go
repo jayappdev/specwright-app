@@ -1,0 +1,369 @@
+package core
+
+// The persona layer (design §1) and the enterprise standards (§0, §4): a
+// step's lead persona goes into its prompt; the persona's standards
+// knowledge bases are always searched for the step and enforced at Plan's
+// approval (harness.go: Standards compliance and waivers).
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"codegen/internal/bus"
+	"codegen/internal/chat"
+	"codegen/internal/harness"
+	"codegen/internal/trace"
+)
+
+// standardsSteps: the steps whose lead's standards are searched and given.
+var standardsSteps = []string{"constitution", "plan"}
+
+const (
+	maxStandardsChars = 14000 // of passages from the standards, per step
+	perQuery          = 3     // passages per query
+	maxQueries        = 30
+)
+
+// consulted is a knowledge base a step's prompt drew on.
+type consulted struct {
+	KB       string
+	Name     string
+	Indexed  string
+	Passages int
+	Standard bool
+}
+
+// personaPrompt is what the persona layer adds to a step's prompt: its
+// lead persona's instructions, the passages its standards and knowledge
+// bases give for the feature, the Standards compliance rule for Plan,
+// and, for Analyze, the departures still without a waiver. It also gives
+// the persona and what was consulted, for the record.
+func (h *Hub) personaPrompt(step string) (string, *harness.Persona, []consulted) {
+	root := h.Root()
+	if root == "" || !h.harnessOn() {
+		return "", nil, nil
+	}
+	var b strings.Builder
+	p, ok, err := harness.PersonaOf(root, step)
+	if err != nil && !ok {
+		fmt.Fprintf(&b, "\n(The persona files could not be read: %v.)\n", err)
+	}
+	var used []consulted
+	if ok {
+		fmt.Fprintf(&b, "## Persona: %s\nYou do this step as the %s. These instructions shape how you work; the workflow's own rules (approvals, the record, OBSOLETE items, the compliance table) always come first.\n\n%s\n", p.Name, p.Name, p.Body)
+		if slices.Contains(standardsSteps, step) && len(p.Standards) > 0 {
+			text, us := h.searchKBs(p.Standards, h.standardsQueries(step), true)
+			used = append(used, us...)
+			b.WriteString("\n## Enterprise standards (you must follow these)\n")
+			if text == "" {
+				b.WriteString("Nothing was found in the standards knowledge base(s) for this feature: search them with `search_knowledge` for the topics the design touches.\n")
+			} else {
+				b.WriteString("Passages from the organization's enterprise architecture standards that apply to this feature. Search for more with `search_knowledge` (or the tools that read them) where the design touches other topics.\n\n" + text)
+			}
+		}
+		if len(p.Knowledge) > 0 {
+			text, us := h.searchKBs(p.Knowledge, h.standardsQueries(step), false)
+			used = append(used, us...)
+			if text != "" {
+				b.WriteString("\n## Context from the persona's knowledge bases\n" + text)
+			}
+		}
+		if step == "plan" && len(p.Standards) > 0 {
+			b.WriteString("\n" + complianceGuide)
+		}
+	}
+	if step == "analyze" {
+		if rows := h.openDepartures(); len(rows) > 0 {
+			b.WriteString("\n## Departures from the enterprise standards without an approved waiver\nReport each one, first among your findings: Plan cannot be approved until a waiver is approved or the design complies.\n")
+			for _, r := range rows {
+				fmt.Fprintf(&b, "- %s: %s (%s)\n", r.Standard, r.Reason, firstNonEmpty(r.Design, "no design element named"))
+			}
+		}
+	}
+	if !ok {
+		return b.String(), nil, used
+	}
+	return b.String(), &p, used
+}
+
+// complianceGuide: the table the harness checks before Plan is approved.
+const complianceGuide = "## Standards compliance (checked before approval)\n" +
+	"End plan.md with a `## Standards compliance` section, before any `## Document control` section, holding one table:\n\n" +
+	"| Standard | Status | Reason | Design elements |\n| --- | --- | --- | --- |\n| <the standard's id and title, as the standards name it> | complies / departs / not applicable | how the design complies, or why it departs | DES-### |\n\n" +
+	"List every standard that applies to this feature. Status is exactly one of complies, departs or not applicable. " +
+	"A departure is allowed only with a reason; a named person must approve a waiver for it before Plan can be approved, so prefer a design that complies. " +
+	"Never mark a standard as complies without saying how."
+
+// standardsQueries are the searches for a step: the feature's active
+// requirements and criteria (Plan), or the step's input (Constitution).
+func (h *Hub) standardsQueries(step string) []string {
+	var qs []string
+	h.mu.RLock()
+	if h.wf != nil {
+		if i := h.wf.Index(step); i >= 0 {
+			if in := strings.TrimSpace(h.wf.Steps[i].Input); in != "" {
+				qs = append(qs, in)
+			}
+		}
+	}
+	h.mu.RUnlock()
+	if step != "constitution" {
+		dir := h.specDir()
+		if f, err := trace.Pick(dir, ""); err == nil {
+			_, _ = h.withTrace(f.Name, nil) // the requirements as the spec has them now
+			if t, err := trace.Load(dir, f); err == nil {
+				for _, it := range t.Items {
+					if it.Active() && (it.Kind == "requirement" || it.Kind == "criterion") {
+						qs = append(qs, it.Text)
+					}
+				}
+			}
+		}
+	}
+	if len(qs) > maxQueries {
+		qs = qs[:maxQueries]
+	}
+	return qs
+}
+
+// searchKBs searches knowledge bases with each query and gives the
+// passages found (each once), up to maxStandardsChars, and what each base
+// gave.
+func (h *Hub) searchKBs(ids, queries []string, standard bool) (string, []consulted) {
+	root := h.Root()
+	kbs := h.loadKBs(root)
+	var b strings.Builder
+	var used []consulted
+	seen := map[string]bool{}
+	for _, id := range ids {
+		c := consulted{KB: id, Name: id, Standard: standard}
+		if i := slicesIndex(kbs, id); i >= 0 {
+			c.Name = kbs[i].Name
+			if !kbs[i].Indexed.IsZero() {
+				c.Indexed = kbs[i].Indexed.UTC().Format("2006-01-02 15:04 UTC")
+			}
+		} else {
+			fmt.Fprintf(&b, "(The knowledge base %q does not exist: fix the persona's settings.)\n", id)
+			used = append(used, c)
+			continue
+		}
+		x, _, err := h.openKB(id)
+		if err != nil {
+			fmt.Fprintf(&b, "(%s: %v)\n", c.Name, err)
+			used = append(used, c)
+			continue
+		}
+		for _, q := range queries {
+			ps, _ := x.Search(q, perQuery)
+			for _, p := range ps {
+				k := id + "\x00" + p.Name + "\x00" + p.Heading
+				if seen[k] || b.Len() > maxStandardsChars {
+					continue
+				}
+				seen[k] = true
+				c.Passages++
+				writePassage(&b, c.Name, p)
+			}
+		}
+		x.Close()
+		used = append(used, c)
+	}
+	return b.String(), used
+}
+
+func writePassage(b *strings.Builder, kb string, p chat.Passage) {
+	src := firstNonEmpty(p.Title, p.Name)
+	if p.Heading != "" {
+		src += " › " + p.Heading
+	}
+	text := strings.TrimSpace(p.Text)
+	if len(text) > 1500 {
+		text = text[:1500] + "…"
+	}
+	fmt.Fprintf(b, "### %s (%s)\n%s\n\n", src, kb, text)
+}
+
+// recordConsulted records what a run's prompt drew on: its persona with
+// its version, and each knowledge base with when it was last indexed.
+func (h *Hub) recordConsulted(step, run string, p *harness.Persona, used []consulted) {
+	if p == nil && len(used) == 0 {
+		return
+	}
+	_, _, rec := h.recordFor(step)
+	var es []harness.Entry
+	if p != nil {
+		es = append(es, harness.Entry{Step: step, Persona: p.ID, PersonaVersion: p.Ref() + " " + p.Hash, Run: run, Action: harness.Consulted,
+			Description: fmt.Sprintf("Ran as %s v%d (%s)", p.Name, p.Version, p.Source)})
+	}
+	for _, c := range used {
+		kind := "knowledge base"
+		if c.Standard {
+			kind = "enterprise standards"
+		}
+		es = append(es, harness.Entry{Step: step, Persona: personaID(p), Run: run, Action: harness.Consulted, Item: c.KB,
+			Description: fmt.Sprintf("%s %s: %d passages, indexed %s", kind, c.Name, c.Passages, firstNonEmpty(c.Indexed, "never"))})
+	}
+	_ = harness.Append(rec, es...)
+}
+
+func personaID(p *harness.Persona) string {
+	if p == nil {
+		return ""
+	}
+	return p.ID
+}
+
+// ---- Standards compliance and waivers ----
+
+// planCompliance is plan.md's Standards compliance table with its waivers
+// (found false when plan.md or the section is missing).
+func (h *Hub) planCompliance() ([]harness.Compliance, bool, error) {
+	project, f, rec := h.recordFor("plan")
+	p := docPath(project, f, "plan.md")
+	if p == "" {
+		return nil, false, nil
+	}
+	b, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	rows, found := harness.ParseCompliance(string(b))
+	es, err := harness.Read(rec)
+	if err != nil {
+		return nil, found, err
+	}
+	return harness.WithWaivers(rows, es), found, nil
+}
+
+// openDepartures are the departures without an approved waiver.
+func (h *Hub) openDepartures() []harness.Compliance {
+	rows, _, _ := h.planCompliance()
+	var out []harness.Compliance
+	for _, r := range rows {
+		if r.Status == harness.Departs && (r.Waiver == nil || r.Waiver.Action != harness.WaiverApproved) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// standardsEnforced: Plan's lead persona has standards (the compliance
+// table is then required).
+func (h *Hub) standardsEnforced() bool {
+	p, ok, _ := harness.PersonaOf(h.Root(), "plan")
+	return ok && len(p.Standards) > 0
+}
+
+// checkCompliance is Plan's approval rule.
+func (h *Hub) checkCompliance() error {
+	if !h.standardsEnforced() {
+		return nil
+	}
+	rows, found, err := h.planCompliance()
+	if err != nil {
+		return err
+	}
+	if ps := harness.ComplianceProblems(rows, found); len(ps) > 0 {
+		return errors.New("Plan cannot be approved yet: " + strings.Join(ps, "; "))
+	}
+	return nil
+}
+
+// DecideWaiver approves or rejects the waiver for a departure from a
+// standard, as the named waiver approver (Plan's waiver approver, else its
+// approver).
+func (h *Hub) DecideWaiver(standard string, approve bool, by, comment string) (HarnessView, error) {
+	by, comment = strings.TrimSpace(by), strings.TrimSpace(comment)
+	if by == "" {
+		return HarnessView{}, errors.New("say who decides the waiver")
+	}
+	if !approve && comment == "" {
+		return HarnessView{}, errors.New("say why the waiver is rejected")
+	}
+	rows, _, err := h.planCompliance()
+	if err != nil {
+		return HarnessView{}, err
+	}
+	i := slices.IndexFunc(rows, func(r harness.Compliance) bool { return r.Standard == standard })
+	if i < 0 || rows[i].Status != harness.Departs {
+		return HarnessView{}, fmt.Errorf("plan.md lists no departure from %q", standard)
+	}
+	_, _, rec := h.recordFor("plan")
+	es, err := harness.Read(rec)
+	if err != nil {
+		return HarnessView{}, err
+	}
+	a := harness.AssignmentOf(es, "plan")
+	who := firstNonEmpty(a.Waiver, a.Approver)
+	if who == "" {
+		return HarnessView{}, errors.New("name Plan's approver (and its waiver approver, if another person) first")
+	}
+	if !strings.EqualFold(who, by) {
+		return HarnessView{}, fmt.Errorf("%s approves waivers for Plan (named for this step): decide as %s, or change the waiver approver", who, who)
+	}
+	e := harness.Entry{Step: "plan", Persona: harness.Architect, Person: who, Item: standard, Doc: "plan.md", Hash: rows[i].Hash,
+		Action: harness.WaiverApproved, Description: firstNonEmpty(comment, "Waiver approved: "+rows[i].Reason)}
+	if !approve {
+		e.Action = harness.WaiverRejected
+	}
+	if err := harness.Append(rec, e); err != nil {
+		return HarnessView{}, err
+	}
+	h.Bus.Publish(bus.Event{Type: "harness.changed", Step: "plan", Summary: fmt.Sprintf("waiver for %s %s by %s", standard, e.Action, who)})
+	return h.SpecHarness("")
+}
+
+// ---- personas in the Library ----
+
+// Personas lists the personas: built-in, and the project's own.
+func (h *Hub) Personas() ([]harness.Persona, error) {
+	root, err := h.need()
+	if err != nil {
+		return nil, err
+	}
+	return harness.LoadPersonas(root)
+}
+
+// SavePersona saves a persona file in the project. Its knowledge bases
+// and standards must exist.
+func (h *Hub) SavePersona(text string) ([]harness.Persona, error) {
+	root, err := h.need()
+	if err != nil {
+		return nil, err
+	}
+	p, err := harness.ParsePersona(text)
+	if err != nil {
+		return nil, err
+	}
+	kbs := h.loadKBs(root)
+	for _, id := range append(slices.Clone(p.Knowledge), p.Standards...) {
+		if slicesIndex(kbs, id) < 0 {
+			return nil, fmt.Errorf("there is no knowledge base %q: use the id shown in Library › Knowledge", id)
+		}
+	}
+	if _, err := harness.SavePersona(root, text); err != nil {
+		return nil, err
+	}
+	h.Bus.Publish(bus.Event{Type: "harness.changed", Summary: "persona " + p.ID + " saved"})
+	return harness.LoadPersonas(root)
+}
+
+// ResetPersona goes back to a built-in persona (the project's own file
+// is removed).
+func (h *Hub) ResetPersona(id string) ([]harness.Persona, error) {
+	root, err := h.need()
+	if err != nil {
+		return nil, err
+	}
+	if err := harness.ResetPersona(root, id); err != nil {
+		return nil, err
+	}
+	h.Bus.Publish(bus.Event{Type: "harness.changed", Summary: "persona " + id + " reset"})
+	return harness.LoadPersonas(root)
+}

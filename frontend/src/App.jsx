@@ -46,6 +46,7 @@ import { Appearance } from "./views/Appearance.jsx";
 import { Flows } from "./views/Flows.jsx";
 import { Knowledge } from "./views/Knowledge.jsx";
 import { Skills } from "./views/Skills.jsx";
+import { Personas } from "./views/Personas.jsx";
 import { FlowStart } from "./views/flows/FlowIntro.jsx";
 import { FlowRun } from "./views/FlowRun.jsx";
 import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
@@ -79,6 +80,7 @@ const VIEWS = [
   { id: "tools", label: "Tools", tab: "Tools", icon: Icon.tool, C: Tools },
   { id: "knowledge", label: "Knowledge", tab: "Knowledge", icon: Icon.book, C: Knowledge },
   { id: "skills", label: "Skills", tab: "Skills", icon: Icon.spark, C: Skills },
+  { id: "personas", label: "Personas", tab: "Personas", icon: Icon.user, C: Personas },
   { id: "files", label: "Files", tab: "Files", icon: Icon.files, C: Files },
   { id: "history", label: "History", tab: "History", icon: Icon.history, C: History },
   { id: "flowguide", label: "Flow step guide", icon: Icon.book, C: FlowGuide },
@@ -106,7 +108,7 @@ export const SECTIONS = {
   library: {
     label: "Library",
     icon: Icon.pkg,
-    views: ["tools", "knowledge", "skills", "files"],
+    views: ["tools", "knowledge", "skills", "personas", "files"],
     first: "tools",
   },
   // what happened: past runs, and what they saved

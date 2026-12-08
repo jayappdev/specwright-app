@@ -833,6 +833,13 @@ func (h *Hub) activeRun() *workflow.Run {
 
 // Compose returns the prompt step stepID would be sent with.
 func (h *Hub) Compose(stepID, feedback string) (string, error) {
+	extra, _, _ := h.personaPrompt(stepID)
+	return h.composeWith(stepID, feedback, extra)
+}
+
+// composeWith composes a step's prompt with the persona layer's part
+// (personas.go) added to its guide.
+func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	root, err := h.need()
 	if err != nil {
 		return "", err
@@ -854,6 +861,9 @@ func (h *Hub) Compose(stepID, feedback string) (string, error) {
 	specKitStep(dir, speckit.Status(dir).Integration, project, &w.Steps[i])
 	if w.Steps[i].Cmd == workflow.VerifyCmd {
 		w.Steps[i].Guide = verifyGuide(dir, project)
+	}
+	if extra = strings.TrimSpace(extra); extra != "" {
+		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
 	}
 	libs, prof := rebased(project, h.libsFor(root, h.profile), h.profile)
 	return workflow.Compose(&w, i, prof, libs, h.toolRefs(), feedback), nil
@@ -914,19 +924,21 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	if specRun {
 		_, _ = speckit.EnsureTemplates(dir) // EARS spec, plan design elements, tagged tasks (speckit/templates.go)
 	}
-	prompt, err := h.Compose(stepID, "")
+	extra, persona, used := h.personaPrompt(stepID)
+	prompt, err := h.composeWith(stepID, "", extra)
 	if err != nil {
 		return "", err
 	}
 	o.Prompt = prompt
 	o.Recompose = func(fb string) string {
-		p, _ := h.Compose(stepID, fb)
+		p, _ := h.composeWith(stepID, fb, extra)
 		return p
 	}
 	run, err := runner.Start(h.ctx, h.wf.ID, stepID, o)
 	if err != nil {
 		return "", err
 	}
+	h.recordConsulted(stepID, run.Session.ID, persona, used)
 	h.mu.Lock()
 	h.runs[run.Session.ID] = run
 	h.mu.Unlock()

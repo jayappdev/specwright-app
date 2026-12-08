@@ -82,9 +82,11 @@ export function StepPeople({ stepId, locked }) {
   const a = step.assignment || {};
   const asked = step.rule.responsible || [];
   const named = !!a.approver;
+  const plan = stepId === "plan";
   const draft = edit || {
     responsible: asked.map((_, i) => a.responsible?.[i] || ""),
     approver: a.approver || "",
+    waiver: a.waiver || "",
   };
   const save = async () => {
     try {
@@ -92,6 +94,7 @@ export function StepPeople({ stepId, locked }) {
         stepId,
         draft.responsible.filter((x) => x.trim()),
         draft.approver,
+        plan ? draft.waiver : "",
       );
       setEdit(null);
       update();
@@ -106,7 +109,8 @@ export function StepPeople({ stepId, locked }) {
         <Icon.user />
         <b>People</b>
         <span className="muted">
-          Lead persona: {roleName(step.rule.lead)}
+          Lead persona:{" "}
+          {step.persona ? `${step.persona.name} v${step.persona.version}` : roleName(step.rule.lead)}
           {step.rule.support?.length ? ` · reviewed by ${step.rule.support.map(roleName).join(", ")}` : ""}
         </span>
         {named && !edit && !locked && (
@@ -123,6 +127,11 @@ export function StepPeople({ stepId, locked }) {
           <span>
             Approves: <b>{a.approver}</b>
           </span>
+          {plan && step.enforced && (
+            <span>
+              Waivers: <b>{a.waiver || a.approver}</b>
+            </span>
+          )}
           <span className="muted">
             named by {a.by} {ago(a.at)}
           </span>
@@ -159,6 +168,18 @@ export function StepPeople({ stepId, locked }) {
               onChange={(e) => setEdit({ ...draft, approver: e.target.value })}
             />
           </label>
+          {plan && (
+            <label className="field">
+              <span>Waivers approved by</span>
+              <input
+                list="hn-people"
+                value={draft.waiver}
+                placeholder="The approver"
+                title="Who approves a departure from an enterprise standard (e.g. the architecture board); empty: the approver"
+                onChange={(e) => setEdit({ ...draft, waiver: e.target.value })}
+              />
+            </label>
+          )}
           <div className="hn-acts">
             <button
               className="btn primary btn-sm"
@@ -176,6 +197,108 @@ export function StepPeople({ stepId, locked }) {
         </div>
       )}
       <DocVersion step={step} d={step.doc} />
+      {plan && step.enforced && <Compliance step={step} />}
+    </div>
+  );
+}
+
+// Compliance: plan.md's Standards compliance table, and the waivers its
+// departures need before Plan can be approved
+function Compliance({ step }) {
+  const [by, setBy] = useState("");
+  const [why, setWhy] = useState({});
+  const rows = step.compliance || [];
+  const who = by || step.assignment?.waiver || step.assignment?.approver || S.harness?.me || "";
+  const decide = async (r, approve) => {
+    try {
+      S.harness = await backend.DecideWaiver(r.standard, approve, who, why[r.standard] || "");
+      toast(`Waiver for ${r.standard} ${approve ? "approved" : "rejected"} by ${who}.`);
+      update();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
+  const open = rows.filter((r) => r.status === "departs" && r.waiver?.action !== "waiver-approved");
+  return (
+    <div className="hn-comp">
+      <div className="hn-head">
+        <Icon.shield />
+        <b>Enterprise standards</b>
+        <span className="muted">
+          {!step.complianceFound
+            ? "plan.md has no Standards compliance table yet: Plan cannot be approved without it"
+            : open.length
+              ? `${open.length} departure${open.length === 1 ? "" : "s"} waiting for a waiver: Plan cannot be approved until then`
+              : `${rows.length} standard${rows.length === 1 ? "" : "s"} checked`}
+        </span>
+      </div>
+      {rows.length > 0 && (
+        <div className="tr-wrap">
+          <table className="tr-table hn-table">
+            <thead>
+              <tr>
+                <th>Standard</th>
+                <th>Status</th>
+                <th>Reason</th>
+                <th>Design</th>
+                <th>Waiver</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.standard} className={"hn-st-" + r.status.replace(" ", "-")}>
+                  <td>{r.standard}</td>
+                  <td>
+                    <span className={"badge" + (r.status === "departs" ? " badge-warn" : "")}>
+                      {r.status}
+                    </span>
+                  </td>
+                  <td>{r.reason}</td>
+                  <td>{r.design || "—"}</td>
+                  <td>
+                    {r.status !== "departs" ? (
+                      <span className="muted">—</span>
+                    ) : r.waiver ? (
+                      <span className={r.waiver.action === "waiver-approved" ? "" : "hn-stale"}>
+                        {r.waiver.action === "waiver-approved" ? "Approved" : "Rejected"} by{" "}
+                        <b>{r.waiver.person}</b> {ago(r.waiver.at)}
+                      </span>
+                    ) : (
+                      <span className="hn-waive">
+                        <input
+                          value={why[r.standard] || ""}
+                          placeholder="Comment (needed to reject)"
+                          onChange={(e) => setWhy({ ...why, [r.standard]: e.target.value })}
+                        />
+                        <button
+                          className="btn primary btn-sm"
+                          disabled={!who.trim()}
+                          onClick={() => decide(r, true)}
+                        >
+                          Approve waiver
+                        </button>
+                        <button
+                          className="btn secondary btn-sm"
+                          disabled={!who.trim()}
+                          onClick={() => decide(r, false)}
+                        >
+                          Reject
+                        </button>
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {open.length > 0 && (
+        <label className="field hn-as">
+          <span className="muted">Decide waivers as</span>
+          <input list="hn-people" value={who} onChange={(e) => setBy(e.target.value)} className="hn-name" />
+        </label>
+      )}
     </div>
   );
 }

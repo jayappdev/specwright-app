@@ -32,6 +32,13 @@ type HarnessStep struct {
 	Title      string             `json:"title"`
 	Assignment harness.Assignment `json:"assignment"`
 	Doc        *harness.Doc       `json:"doc,omitempty"` // the document the step writes, when it exists
+	// Persona: the step's lead persona (nil: the step runs without one)
+	Persona *harness.Persona `json:"persona,omitempty"`
+	// Compliance: Plan's Standards compliance table with its waivers, when
+	// its persona has standards (Enforced)
+	Compliance      []harness.Compliance `json:"compliance,omitempty"`
+	ComplianceFound bool                 `json:"complianceFound,omitempty"`
+	Enforced        bool                 `json:"enforced,omitempty"`
 }
 
 // HarnessView is the Spec workflow's harness for a feature.
@@ -159,6 +166,11 @@ func (h *Hub) recordDecision(step, run, kind, comment, by string) error {
 			return err
 		}
 	}
+	if kind == "approve" && step == "plan" {
+		if err := h.checkCompliance(); err != nil {
+			return err
+		}
+	}
 	if a.Approver != "" && strings.EqualFold(a.Approver, by) {
 		by = a.Approver // as the project lists them
 	}
@@ -169,6 +181,9 @@ func (h *Hub) recordDecision(step, run, kind, comment, by string) error {
 	}
 	e := harness.Entry{Step: step, Persona: rule.Lead, Person: by, Run: run, Description: strings.TrimSpace(comment),
 		Responsible: a.Responsible, Approver: a.Approver, Doc: rule.Doc}
+	if p, ok, _ := harness.PersonaOf(h.Root(), step); ok {
+		e.PersonaVersion = p.Ref() + " " + p.Hash
+	}
 	switch kind {
 	case "approve":
 		e.Action = harness.Approved
@@ -288,7 +303,7 @@ func (h *Hub) ApproveDoc(step, by, comment string) (HarnessView, error) {
 
 // AssignStep names who is responsible for a step and who approves it. New
 // names are added to the project's people with the step's role.
-func (h *Hub) AssignStep(step string, responsible []string, approver string) (HarnessView, error) {
+func (h *Hub) AssignStep(step string, responsible []string, approver, waiver string) (HarnessView, error) {
 	if h.Root() == "" {
 		return HarnessView{}, errors.New("no workspace is open")
 	}
@@ -318,6 +333,12 @@ func (h *Hub) AssignStep(step string, responsible []string, approver string) (Ha
 		ps, names[i] = harness.AddPerson(ps, n, role)
 	}
 	ps, approver = harness.AddPerson(ps, approver, "")
+	if waiver = strings.Join(strings.Fields(waiver), " "); waiver != "" {
+		ps, waiver = harness.AddPerson(ps, waiver, "")
+	}
+	if strings.EqualFold(waiver, approver) {
+		waiver = ""
+	}
 	if err := harness.SavePeople(h.Root(), ps); err != nil {
 		return HarnessView{}, err
 	}
@@ -326,9 +347,13 @@ func (h *Hub) AssignStep(step string, responsible []string, approver string) (Ha
 	if err != nil {
 		return HarnessView{}, err
 	}
-	if old := harness.AssignmentOf(es, step); strings.Join(old.Responsible, "\n") != strings.Join(names, "\n") || old.Approver != approver {
-		e := harness.Entry{Step: step, Persona: rule.Lead, Person: h.me(), Action: harness.Assigned, Responsible: names, Approver: approver,
-			Description: fmt.Sprintf("%s: %s responsible, %s approves", h.stepTitle(step), strings.Join(names, ", "), approver)}
+	if old := harness.AssignmentOf(es, step); strings.Join(old.Responsible, "\n") != strings.Join(names, "\n") || old.Approver != approver || old.Waiver != waiver {
+		desc := fmt.Sprintf("%s: %s responsible, %s approves", h.stepTitle(step), strings.Join(names, ", "), approver)
+		if waiver != "" {
+			desc += ", " + waiver + " approves waivers"
+		}
+		e := harness.Entry{Step: step, Persona: rule.Lead, Person: h.me(), Action: harness.Assigned, Responsible: names, Approver: approver, Waiver: waiver,
+			Description: desc}
 		if err := harness.Append(rec, e); err != nil {
 			return HarnessView{}, err
 		}
@@ -403,7 +428,17 @@ func (h *Hub) SpecHarness(feature string) (HarnessView, error) {
 		if err != nil {
 			return v, err
 		}
-		v.Steps = append(v.Steps, HarnessStep{Rule: rule, Title: s.Title, Assignment: harness.AssignmentOf(es, s.ID), Doc: d})
+		hs := HarnessStep{Rule: rule, Title: s.Title, Assignment: harness.AssignmentOf(es, s.ID), Doc: d}
+		if p, ok, _ := harness.PersonaOf(h.Root(), s.ID); ok {
+			hs.Persona = &p
+		}
+		if s.ID == "plan" && h.standardsEnforced() {
+			hs.Enforced = true
+			if rows, found, err := h.planCompliance(); err == nil {
+				hs.Compliance, hs.ComplianceFound = rows, found
+			}
+		}
+		v.Steps = append(v.Steps, hs)
 	}
 	pr, err := harness.Read(harness.Path(project, ""))
 	if err != nil {

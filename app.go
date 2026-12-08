@@ -1209,9 +1209,24 @@ func (a *App) SpecHarness(feature string) (core.HarnessView, error) {
 }
 
 // AssignStep names who is responsible for a step and who approves it.
-func (a *App) AssignStep(step string, responsible []string, approver string) (core.HarnessView, error) {
-	return a.hub.AssignStep(step, responsible, approver)
+func (a *App) AssignStep(step string, responsible []string, approver, waiver string) (core.HarnessView, error) {
+	return a.hub.AssignStep(step, responsible, approver, waiver)
 }
+
+// DecideWaiver approves or rejects the waiver for a departure from an
+// enterprise standard in plan.md, as Plan's waiver approver.
+func (a *App) DecideWaiver(standard string, approve bool, by, comment string) (core.HarnessView, error) {
+	return a.hub.DecideWaiver(standard, approve, by, comment)
+}
+
+// Personas lists the Spec workflow's personas.
+func (a *App) Personas() ([]harness.Persona, error) { return a.hub.Personas() }
+
+// SavePersona saves a persona file in the project.
+func (a *App) SavePersona(text string) ([]harness.Persona, error) { return a.hub.SavePersona(text) }
+
+// ResetPersona goes back to a built-in persona.
+func (a *App) ResetPersona(id string) ([]harness.Persona, error) { return a.hub.ResetPersona(id) }
 
 // ApproveDoc approves a step's document again after it changed.
 func (a *App) ApproveDoc(step, by, comment string) (core.HarnessView, error) {

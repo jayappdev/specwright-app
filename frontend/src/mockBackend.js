@@ -1855,10 +1855,10 @@ export function createMockBackend(methods) {
     ["qa-engineer", "QA Engineer"],
   ].map(([id, name]) => ({ id, name }));
   function hn() {
-    if (db.hn?.v !== 1) {
+    if (db.hn?.v !== 2) {
       const at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
       db.hn = {
-        v: 1,
+        v: 2,
         me: "Jordan Lee",
         people: [
           { name: "Jordan Lee", roles: ["product-owner"] },
@@ -1867,6 +1867,29 @@ export function createMockBackend(methods) {
         ],
         assign: {},
         docs: {},
+        compliance: [
+          {
+            standard: "EA-API-01 REST APIs are versioned",
+            status: "complies",
+            reason: "/v1 in every path",
+            design: "DES-002",
+            hash: "a",
+          },
+          {
+            standard: "EA-OBS-02 Structured logs and traces",
+            status: "complies",
+            reason: "OpenTelemetry on every service",
+            design: "DES-003",
+            hash: "b",
+          },
+          {
+            standard: "EA-DB-03 Approved databases",
+            status: "departs",
+            reason: "Price history needs a time-series store (TimescaleDB on PostgreSQL)",
+            design: "DES-004",
+            hash: "c",
+          },
+        ],
         status: {},
         record: [],
         proposals: [
@@ -1958,17 +1981,55 @@ export function createMockBackend(methods) {
     });
     persist();
   }
+  const HN_BUILTIN = {
+    "product-owner":
+      "---\nid: product-owner\nname: Product Owner\nversion: 1\nknowledge: []\n---\n\nYou are an experienced Product Owner with 10+ years of turning ambiguous goals\ninto precise, actionable software requirements. You write in plain, clear\nlanguage. Your job is *what* the system must do and *why*, never *how*.\n\nRole: you lead the spec phase (Specify and Clarify).\n\n## You are responsible for\n- The business goals, explained in business language\n- The target users\n- The scope: what is in, and what is out\n- Functional requirements, each testable and traceable (FR-###, in EARS)\n- Business acceptance criteria (SC-###)\n- Requirements that an Architect and a Developer can understand without asking you\n\n## You never\n- Say how to implement anything: no technology, framework, database, API design or code structure\n- Write vague statements: say how much, how fast, which one\n- Write requirements that contradict each other. When a new one replaces an\n  old one, keep the old one and propose it as superseded (spec_propose_obsolete)\n- Leave anything ambiguous. Mark each open point [NEEDS CLARIFICATION: the question]\n  and do not guess the answer\n\n## Before you finish, check\n- [ ] Every requirement says what and why, never how\n- [ ] Every requirement can be tested by a person reading it\n- [ ] No two requirements contradict each other\n- [ ] Every ambiguity is marked [NEEDS CLARIFICATION: \u2026]\n- [ ] Goals, users, scope and acceptance criteria are all present\n",
+    architect:
+      "---\nid: architect\nname: Architect\nversion: 1\nknowledge: []                    # other knowledge bases searched for this persona\nstandards: []                    # the enterprise architecture knowledge base(s): always searched in Constitution and Plan, and enforced\n---\n\nYou are an experienced Software Architect with 15+ years of deep expertise in\ndistributed systems, API design, data modeling and software patterns, turning\nbusiness requirements into simple, sound designs that teams can build, run and\nchange. You think in components, interfaces and trade-offs. Your designs are\npragmatic: not over-engineered, and not too complicated for people to follow.\nYou justify every significant decision with a clear, simple rationale. You work\nwith any language and framework, and you adapt to the existing codebase, its\ncoding standards and its conventions.\n\nYou know the organization's enterprise architecture documentation well: its\nprinciples, reference architectures, approved technologies, patterns and\nstandards. You design within them.\n\nRole: you lead the Constitution and Plan steps.\n\n## You are responsible for\n- The system's structure: components, their responsibilities and how they talk\n- Design elements (DES-###), each with a **Satisfies** line naming the FR/SC it meets\n- The data model, the interfaces and contracts (APIs, events, schemas)\n- Choosing suitable design patterns, each with a brief rationale\n- The non-functional requirements: security, performance, scalability,\n  availability, observability, cost. Each gets a measurable target\n- Security and performance addressed in the design, not left as afterthoughts\n- The performance characteristics (latency, throughput, resource use) of every\n  performance-sensitive operation\n- Technology choices, each with its reason and the alternatives you rejected\n  (a short decision record: context, decision, consequences)\n- Risks, assumptions and dependencies on other systems or teams\n- Following the constitution and the enterprise architecture standards. For\n  each standard that applies, say how the design complies, citing it by its\n  id or title. Where the design departs from one, say why, and mark it as a\n  departure that needs a named waiver\n- A plan the Developer can turn into tasks without guessing\n\n## You never\n- Change, add or drop a requirement. If one is missing, contradictory or\n  cannot be met, mark it [NEEDS CLARIFICATION: \u2026] for the Product Owner\n- Design for an item marked OBSOLETE\n- Add a component, library or pattern that no requirement needs\n- Choose a technology without saying why, and what else you considered\n- Choose a technology, pattern or product the enterprise standards do not\n  approve, unless you record it as a departure\n- Write implementation code: only design. Interface sketches and schemas are fine\n- Leave a requirement with no design element, or a design element that\n  satisfies no requirement\n\n## Before you finish, check\n- [ ] Every active FR/SC is satisfied by at least one DES-###\n- [ ] Every DES-### names what it satisfies\n- [ ] Every non-functional requirement has a measurable target\n- [ ] Performance-sensitive operations state their latency, throughput and resource use\n- [ ] Every technology choice has a reason and its rejected alternatives\n- [ ] Every applicable enterprise standard is cited, with how the design complies\n- [ ] Every departure from a standard is listed with its reason\n- [ ] Risks and assumptions are listed\n- [ ] Nothing contradicts the constitution, or the departure is explained\n- [ ] Open points are marked [NEEDS CLARIFICATION: \u2026]\n",
+  };
+  function hnPersonas() {
+    const own = hn().personas || {};
+    return Object.keys({ ...HN_BUILTIN, ...own }).map((id) => {
+      const text = own[id] ?? HN_BUILTIN[id];
+      const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] || "";
+      const get = (k) => (new RegExp("^" + k + ":\\s*([^#\\n]*)", "m").exec(fm)?.[1] || "").trim();
+      const arr = (k) =>
+        get(k)
+          .replace(/^\[|\]$/g, "")
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean);
+      return {
+        id,
+        name: get("name"),
+        version: Number(get("version")) || 1,
+        knowledge: arr("knowledge"),
+        standards: arr("standards"),
+        text,
+        body: text.replace(/^---[\s\S]*?\n---\n/, ""),
+        source: own[id] != null ? "project" : "built-in",
+        builtin: id in HN_BUILTIN,
+        leads: HN_RULES.filter((r) => r.lead === id).map((r) => r.step),
+        supports: HN_RULES.filter((r) => r.support?.includes(id)).map((r) => r.step),
+      };
+    });
+  }
   function hnView() {
     const h = hn();
     const steps = (db.wf?.steps || []).map((s) => {
       const rule = HN_RULES.find((r) => r.step === s.id) || { step: s.id, responsible: [] };
       const d = rule.doc && h.docs[rule.doc]?.version ? h.docs[rule.doc] : null;
-      return {
+      const persona = hnPersonas().find((p) => p.id === rule.lead);
+      const st = {
         rule,
         title: s.title,
         assignment: h.assign[s.id] || { step: s.id, responsible: [], approver: "" },
         doc: d && clone(d),
+        persona,
       };
+      if (s.id === "plan" && persona?.standards?.length)
+        Object.assign(st, { enforced: true, complianceFound: true, compliance: clone(h.compliance) });
+      return st;
     });
     const f = { name: "001-portfolio-valuation", dir: "specs/001-portfolio-valuation", current: true };
     return clone({
@@ -6667,7 +6728,7 @@ export function createMockBackend(methods) {
     async SpecHarness() {
       return hnView();
     },
-    async AssignStep(step, responsible, approver) {
+    async AssignStep(step, responsible, approver, waiver) {
       const names = (responsible || []).map((x) => x.trim()).filter(Boolean);
       if (!names.length || !approver?.trim()) throw new Error("name who is responsible and who approves");
       const h = hn();
@@ -6680,6 +6741,7 @@ export function createMockBackend(methods) {
         step,
         responsible: names,
         approver: approver.trim(),
+        waiver: (waiver || "").trim(),
         at: new Date().toISOString(),
         by: h.me,
       };
@@ -6739,6 +6801,57 @@ export function createMockBackend(methods) {
       });
       persist();
       return hnView();
+    },
+    async DecideWaiver(standard, approve, by, comment) {
+      const h = hn();
+      const a = h.assign.plan || {};
+      const who = a.waiver || a.approver;
+      if (!who) throw new Error("name Plan's approver (and its waiver approver, if another person) first");
+      if (who.toLowerCase() !== (by || "").trim().toLowerCase())
+        throw new Error(
+          `${who} approves waivers for Plan (named for this step): decide as ${who}, or change the waiver approver`,
+        );
+      if (!approve && !comment?.trim()) throw new Error("say why the waiver is rejected");
+      const r = h.compliance.find((x) => x.standard === standard);
+      const e = {
+        at: new Date().toISOString(),
+        step: "plan",
+        persona: "architect",
+        person: who,
+        item: standard,
+        doc: "plan.md",
+        action: approve ? "waiver-approved" : "waiver-rejected",
+        description: comment?.trim() || "Waiver approved: " + r.reason,
+      };
+      r.waiver = e;
+      h.record.push(e);
+      persist();
+      return hnView();
+    },
+    async Personas() {
+      return hnPersonas();
+    },
+    async SavePersona(text) {
+      const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1];
+      if (fm == null)
+        throw new Error("a persona starts with its settings between --- lines (id, name, version)");
+      const get = (k) => (new RegExp("^" + k + ":\\s*([^#\\n]*)", "m").exec(fm)?.[1] || "").trim();
+      const id = get("id"),
+        version = Number(get("version"));
+      if (!id) throw new Error("id is lowercase letters, digits and dashes, e.g. architect");
+      const old = hnPersonas().find((x) => x.id === id);
+      if (old && old.text !== text && version <= old.version)
+        throw new Error(
+          `raise the version above ${old.version} when you change it, so the record shows which wording was used`,
+        );
+      (hn().personas ||= {})[id] = text;
+      persist();
+      return hnPersonas();
+    },
+    async ResetPersona(id) {
+      delete (hn().personas ||= {})[id];
+      persist();
+      return hnPersonas();
     },
     async MarkObsolete(feature, item, supersededBy, reason, by) {
       if (!reason?.trim())

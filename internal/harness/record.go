@@ -33,25 +33,30 @@ const (
 	Accepted         = "accepted"          // a queue item accepted
 	Waived           = "waived"            // a queue item waived
 	Verified         = "verified"          // a requirement signed off by QA
+	Consulted        = "consulted"         // a run's persona, and the knowledge bases its prompt drew on
 )
 
 // Entry is one event of the record. The record is add-only: entries are
 // never changed or removed.
 type Entry struct {
-	At          time.Time `json:"at"`
-	Version     string    `json:"version,omitempty"` // the document's version
-	Step        string    `json:"step,omitempty"`
-	Persona     string    `json:"persona,omitempty"` // the step's lead persona
-	Person      string    `json:"person,omitempty"`  // who did it ("AI" for a run's own changes)
-	Item        string    `json:"item,omitempty"`    // FR-012, T014…
-	Action      string    `json:"action"`
-	Description string    `json:"description,omitempty"`
-	Run         string    `json:"run,omitempty"`
-	Doc         string    `json:"doc,omitempty"`
-	Hash        string    `json:"hash,omitempty"` // the document's hash (Doc) or the item's
+	At      time.Time `json:"at"`
+	Version string    `json:"version,omitempty"` // the document's version
+	Step    string    `json:"step,omitempty"`
+	Persona string    `json:"persona,omitempty"` // the step's lead persona
+	// PersonaVersion: the persona's id@version and hash, on the entries of
+	// a run and its approval
+	PersonaVersion string `json:"personaVersion,omitempty"`
+	Person         string `json:"person,omitempty"` // who did it ("AI" for a run's own changes)
+	Item           string `json:"item,omitempty"`   // FR-012, T014…
+	Action         string `json:"action"`
+	Description    string `json:"description,omitempty"`
+	Run            string `json:"run,omitempty"`
+	Doc            string `json:"doc,omitempty"`
+	Hash           string `json:"hash,omitempty"` // the document's hash (Doc) or the item's
 	// Assigned (and kept on an approval): the step's people
 	Responsible []string `json:"responsible,omitempty"`
 	Approver    string   `json:"approver,omitempty"`
+	Waiver      string   `json:"waiver,omitempty"` // Plan: who approves waivers ("" = the approver)
 }
 
 // FileName is a feature's record, next to its spec and trace.json
@@ -134,6 +139,7 @@ type Assignment struct {
 	Step        string    `json:"step"`
 	Responsible []string  `json:"responsible"`
 	Approver    string    `json:"approver"`
+	Waiver      string    `json:"waiver,omitempty"`
 	At          time.Time `json:"at,omitzero"`
 	By          string    `json:"by,omitempty"`
 }
@@ -143,7 +149,7 @@ func AssignmentOf(es []Entry, step string) Assignment {
 	a := Assignment{Step: step, Responsible: []string{}}
 	for _, e := range es {
 		if e.Action == Assigned && e.Step == step {
-			a.Responsible, a.Approver, a.At, a.By = append([]string{}, e.Responsible...), e.Approver, e.At, e.Person
+			a.Responsible, a.Approver, a.Waiver, a.At, a.By = append([]string{}, e.Responsible...), e.Approver, e.Waiver, e.At, e.Person
 		}
 	}
 	return a
