@@ -72,9 +72,10 @@ const shortName = (d) => (d.title && d.title !== d.name ? d.title : baseName(d.n
 
 const isMarkdown = (name) => /\.(md|markdown|mdx|txt)$/i.test(name) || !/\.[a-z0-9]+$/i.test(name);
 
-export function KBView() {
+// back: where the back button goes (Personas opens it too)
+export function KBView({ back = "Knowledge" } = {}) {
   const v = kv();
-  const kb = (S.kn?.list || []).find((k) => k.id === v.id);
+  const kb = [...(S.kn?.list || []), ...(S.personas?.kbs || [])].find((k) => k.id === v.id);
   useEffect(() => {
     if (v.at) document.getElementById("kbv-at")?.scrollIntoView({ block: "start" });
   }, [v.doc]);
@@ -84,7 +85,7 @@ export function KBView() {
       <div className="kn kbv">
         <header className="kbv-head">
           <button className="btn secondary btn-sm" onClick={closeKBView}>
-            ‹ Knowledge
+            ‹ {back}
           </button>
           <div className="kbv-title">
             <h1>

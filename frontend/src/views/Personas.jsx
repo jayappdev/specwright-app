@@ -11,9 +11,11 @@ import { Icon } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { Editor as KBEditor } from "./Knowledge.jsx";
+import { KBView, openKBView } from "./KBView.jsx";
+import { mdRender } from "../markdown.js";
 
 const ps = () =>
-  (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "", tab: "text" });
+  (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "", tab: "overview" });
 
 async function load() {
   const p = ps();
@@ -42,6 +44,7 @@ export function Personas() {
   const cur = p.list.find((x) => x.id === p.sel);
   const text = p.draft ?? cur?.text ?? "";
   const dirty = p.draft != null && p.draft !== cur?.text;
+  const tab = TABS.some(([id]) => id === p.tab) ? p.tab : "overview";
   const save = async () => {
     setBusy(true);
     try {
@@ -99,7 +102,10 @@ export function Personas() {
                 update();
               }}
             >
-              <b>{x.name}</b>
+              <span className="pe-item-top">
+                <Avatar p={x} />
+                <b>{x.name}</b>
+              </span>
               <span className="muted">
                 v{x.version} · {x.source}
                 {x.leads.length
@@ -124,16 +130,19 @@ export function Personas() {
         {cur && (
           <div className="pe-edit">
             <div className="pe-head">
-              <div>
-                <h2>
-                  {cur.name} <span className="badge">v{cur.version}</span>{" "}
-                  <span className="badge">{cur.source}</span>
-                </h2>
-                <p className="muted">
-                  {cur.leads.length ? `Leads ${cur.leads.map(stepName).join(", ")}` : "Leads no step"}
-                  {cur.supports.length ? ` · reviews ${cur.supports.map(stepName).join(", ")}` : ""}
-                  {cur.standards?.length ? ` · enforces ${cur.standards.join(", ")}` : ""}
-                </p>
+              <div className="pe-title">
+                <Avatar p={cur} big />
+                <div>
+                  <h2>
+                    {cur.name} <span className="badge">v{cur.version}</span>{" "}
+                    <span className="badge">{cur.source}</span>
+                  </h2>
+                  <p className="muted">
+                    {cur.leads.length ? `Leads ${cur.leads.map(stepName).join(", ")}` : "Leads no step"}
+                    {cur.supports.length ? ` · reviews ${cur.supports.map(stepName).join(", ")}` : ""}
+                    {cur.standards?.length ? ` · enforces ${cur.standards.join(", ")}` : ""}
+                  </p>
+                </div>
               </div>
               <div className="hn-acts">
                 {cur.source === "project" && cur.builtin && (
@@ -165,43 +174,52 @@ export function Personas() {
                 </ul>
               </div>
             )}
-            <div className="pe-tabs" role="tablist">
-              {[
-                ["text", "Text"],
-                ["history", "History"],
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  role="tab"
-                  aria-selected={(p.tab || "text") === id}
-                  className={"pe-tab" + ((p.tab || "text") === id ? " active" : "")}
-                  onClick={() => ((p.tab = id), update())}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {p.tab === "history" ? (
-              <PersonaHistory cur={cur} />
+            {S.knView?.id ? (
+              <div className="pe-kbview">
+                <KBView back={cur.name} />
+              </div>
             ) : (
               <>
-                <PersonaKnowledge cur={cur} dirty={dirty} />
-                <textarea
-                  className="pe-text"
-                  aria-label={`${cur.name} persona`}
-                  spellCheck
-                  value={text}
-                  onChange={(e) => ((p.draft = e.target.value), update())}
-                />
-                <div className="pe-help muted">
-                  <p>
-                    <b>Settings</b> between the <code>---</code> lines: <code>id</code>, <code>name</code>,{" "}
-                    <code>version</code> (raise it with every change), <code>knowledge: [ids]</code> (searched
-                    as context) and <code>standards: [ids]</code> (enterprise standards: always searched in
-                    Constitution and Plan, and Plan cannot be approved without its Standards compliance
-                    table).
-                  </p>
+                <div className="pe-tabs" role="tablist">
+                  {TABS.map(([id, label]) => (
+                    <button
+                      key={id}
+                      role="tab"
+                      aria-selected={tab === id}
+                      className={"pe-tab" + (tab === id ? " active" : "")}
+                      onClick={() => ((p.tab = id), update())}
+                    >
+                      {label}
+                      {id === "edit" && dirty ? " •" : ""}
+                      {id === "knowledge"
+                        ? ` (${(cur.knowledge?.length || 0) + (cur.standards?.length || 0)})`
+                        : ""}
+                    </button>
+                  ))}
                 </div>
+                {tab === "overview" && <PersonaOverview cur={cur} text={text} dirty={dirty} />}
+                {tab === "knowledge" && <PersonaKnowledge cur={cur} dirty={dirty} />}
+                {tab === "history" && <PersonaHistory cur={cur} />}
+                {tab === "edit" && (
+                  <>
+                    <textarea
+                      className="pe-text"
+                      aria-label={`${cur.name} persona`}
+                      spellCheck
+                      value={text}
+                      onChange={(e) => ((p.draft = e.target.value), update())}
+                    />
+                    <div className="pe-help muted">
+                      <p>
+                        <b>Settings</b> between the <code>---</code> lines: <code>id</code>, <code>name</code>
+                        , <code>version</code> (raise it with every change), <code>knowledge: [ids]</code>{" "}
+                        (searched as context) and <code>standards: [ids]</code> (enterprise standards: always
+                        searched in Constitution and Plan, and Plan cannot be approved without its Standards
+                        compliance table). The rest is Markdown: the Overview tab shows it as the AI reads it.
+                      </p>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -211,7 +229,180 @@ export function Personas() {
   );
 }
 
+const TABS = [
+  ["overview", "Overview"],
+  ["knowledge", "Knowledge"],
+  ["edit", "Edit"],
+  ["history", "History"],
+];
+
+// a persona's colour and initials, the same everywhere (white initials
+// read on each colour)
+const AV_COLORS = ["#2a6fc4", "#0f7f81", "#6f45c0", "#9a5b0c", "#2b7a4f", "#b23a62", "#4a5d7a", "#b04a14"];
+const AV_ORDER = [
+  "product-owner",
+  "architect",
+  "developer",
+  "devops",
+  "tech-documentor",
+  "reviewer",
+  "qa-engineer",
+];
+function Avatar({ p, big }) {
+  const i = AV_ORDER.indexOf(p.id);
+  const color =
+    AV_COLORS[(i >= 0 ? i : [...p.id].reduce((a, c) => a + c.charCodeAt(0), 0)) % AV_COLORS.length];
+  const ini = (p.name || p.id)
+    .replace(/([a-z])([A-Z])/g, "$1 $2") // DevOps → D O
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+  return (
+    <span className={"pe-av" + (big ? " big" : "")} style={{ "--pe-c": color }} aria-hidden="true">
+      {ini}
+    </span>
+  );
+}
+
 const docs = (n) => `${n} document${n === 1 ? "" : "s"}`;
+
+// a persona's body split into its intro (before the first heading), the
+// "Role:" line and its "## " sections
+function parseBody(text) {
+  const body = String(text || "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/^---\n[\s\S]*?\n---\n?/, "");
+  const parts = body.split(/^## +/m);
+  let intro = parts.shift() || "";
+  let role = "";
+  intro = intro.replace(/^Role:\s*([\s\S]*?)(?:\n\n|$)/m, (_, r) => ((role = r.trim()), ""));
+  const sections = parts.map((x) => {
+    const nl = x.indexOf("\n");
+    return { title: (nl < 0 ? x : x.slice(0, nl)).trim(), md: nl < 0 ? "" : x.slice(nl + 1).trim() };
+  });
+  return { intro: intro.trim(), role, sections };
+}
+
+// the kind of a section, for its look: what it owns, what it must never
+// do, a checklist, or the rest
+function sectionKind(title) {
+  const t = title.toLowerCase();
+  if (/never|avoid|do not|don't/.test(t)) return "never";
+  if (/check/.test(t)) return "check";
+  if (/responsible|you own/.test(t)) return "owns";
+  return "other";
+}
+const KIND_ICON = { never: "x", check: "check", owns: "user", other: "book" };
+
+// PersonaOverview: the persona as the AI reads it, laid out to be read by
+// people: who it is, the steps it leads and reviews, its knowledge, and
+// each section as a card (checklists as checklists).
+function PersonaOverview({ cur, text, dirty }) {
+  const { intro, role, sections } = parseBody(text);
+  const items = (md) => (md.match(/^\s*[-*] /gm) || []).length;
+  const checks = sections
+    .filter((s) => sectionKind(s.title) === "check")
+    .reduce((n, s) => n + items(s.md), 0);
+  const kbIds = [...(cur.standards || []), ...(cur.knowledge || [])];
+  const kbs = ps().kbs;
+  return (
+    <div className="pe-ov">
+      {dirty && (
+        <p className="pe-ov-note muted">
+          <Icon.pencil /> Showing your unsaved edits.
+        </p>
+      )}
+      <div className="pe-hero">
+        {intro && (
+          <div className="pe-hero-intro rich md" dangerouslySetInnerHTML={{ __html: mdRender(intro) }} />
+        )}
+        {role && (
+          <div className="pe-hero-role">
+            <span className="pe-kicker">Role</span>
+            <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(role) }} />
+          </div>
+        )}
+        <div className="pe-steps">
+          {cur.leads.map((s) => (
+            <span key={"l" + s} className="pe-step lead" title={`Leads ${stepName(s)}: does the step's work`}>
+              <Icon.run /> Leads {stepName(s)}
+            </span>
+          ))}
+          {cur.supports.map((s) => (
+            <span key={"r" + s} className="pe-step review" title={`Reviews ${stepName(s)} at its gate`}>
+              <Icon.search /> Reviews {stepName(s)}
+            </span>
+          ))}
+          {!cur.leads.length && !cur.supports.length && <span className="muted">Not in any step yet</span>}
+        </div>
+        <dl className="pe-stats">
+          <div>
+            <dt>Version</dt>
+            <dd>
+              v{cur.version} <small className="muted">{cur.source}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Sections</dt>
+            <dd>{sections.length}</dd>
+          </div>
+          <div>
+            <dt>Checks</dt>
+            <dd>{checks}</dd>
+          </div>
+          <div>
+            <dt>Knowledge bases</dt>
+            <dd>
+              <button className="linkish" onClick={() => ((ps().tab = "knowledge"), update())}>
+                {kbIds.length}
+              </button>
+            </dd>
+          </div>
+          <div className={cur.warnings?.length ? "warn" : ""}>
+            <dt>Warnings</dt>
+            <dd>{cur.warnings?.length || 0}</dd>
+          </div>
+        </dl>
+        {kbIds.length > 0 && (
+          <div className="pe-ov-kbs">
+            {kbIds.map((id) => {
+              const kb = kbs.find((k) => k.id === id);
+              return (
+                <button
+                  key={id}
+                  className={"pe-chip" + (!kb ? " bad" : !kb.indexed ? " warn" : "")}
+                  title={kb ? "View it as the AI sees it" : "No such knowledge base"}
+                  disabled={!kb}
+                  onClick={() => openKBView(id)}
+                >
+                  <Icon.book /> {kb?.name || id}
+                  {cur.standards?.includes(id) && <span className="pe-chip-tag">standards</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="pe-cards">
+        {sections.map((s, i) => {
+          const k = sectionKind(s.title);
+          const I = Icon[KIND_ICON[k]] || Icon.book;
+          return (
+            <section key={i} className={"pe-card pe-k-" + k}>
+              <h3>
+                <I /> {s.title}
+                {items(s.md) > 0 && <span className="pe-count">{items(s.md)}</span>}
+              </h3>
+              <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(s.md) }} />
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 // the two settings that name knowledge bases, as the panel shows them
 const KEYS = [
@@ -227,35 +418,86 @@ const KEYS = [
   },
 ];
 
-// PersonaKnowledge: which knowledge bases a persona uses, set with a
-// click (each change raises its version), and a new one made here and
-// added at once: how an architect brings their own documents to the spec.
+// the words a knowledge base is found by
+const kbWords = (kb) =>
+  [kb.name, kb.id, kb.desc, ...(kb.sources || []).map((x) => x.value)].join(" ").toLowerCase();
+
+// PersonaKnowledge: the knowledge bases a persona searches. Each one is
+// added from a search (or made here), indexed at once if it is not, so it
+// is searchable before a step uses it, and viewed as the AI sees it. A
+// test search runs over all of them. Each change raises its version.
 function PersonaKnowledge({ cur, dirty }) {
   const p = ps();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [find, setFind] = useState({});
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState(null);
   const k = S.kn;
   if (p.newFor && !k?.edit) p.newFor = ""; // the editor was cancelled
   const making = p.newFor && k?.edit && !k.edit.id;
-  const set = async (key, ids) => {
-    setBusy(true);
+  const lock = dirty ? "Save or discard your edits to the text first" : "";
+  const reloadKBs = async () => (p.kbs = (await backend.KnowledgeBases()) || []);
+  const ensureIndexed = async (kb) => {
+    if (kb.indexed) return kb;
+    setBusy("index:" + kb.id);
+    try {
+      const done = await backend.IndexKnowledgeBase(kb.id);
+      toast(`Indexed ${done.name}: ${docs(done.stats?.documents ?? 0)}, now searchable.`);
+      return done;
+    } finally {
+      await reloadKBs();
+      setBusy("");
+      update();
+    }
+  };
+  const set = async (key, ids, note) => {
+    setBusy("set");
     try {
       p.list = await backend.SetPersonaKnowledge(cur.id, key, ids);
       const now = p.list.find((x) => x.id === cur.id);
       toast(
-        `${cur.name} is now v${now?.version}: its steps use ${ids.length ? ids.join(", ") : "no " + key}.`,
+        note ||
+          `${cur.name} is now v${now?.version}: its steps use ${ids.length ? ids.join(", ") : "no " + key}.`,
       );
     } catch (e) {
       toast(errMsg(e), "error");
     }
-    setBusy(false);
+    setBusy("");
     update();
+  };
+  const add = async (key, kb) => {
+    try {
+      await ensureIndexed(kb);
+    } catch (e) {
+      return toast(`${kb.name} could not be indexed, so it was not added: ${errMsg(e)}`, "error");
+    }
+    const now = ps().list.find((x) => x.id === cur.id) || cur;
+    await set(key, [...(now[key] || []).filter((x) => x !== kb.id), kb.id]);
+    setFind((f) => ({ ...f, [key]: "" }));
   };
   const startNew = (key) => {
     p.newFor = key;
     S.kn = { ...(S.kn || { list: null, busy: "", q: "" }), edit: { name: "", desc: "", sources: [] } };
     update();
   };
-  const lock = dirty ? "Save or discard your edits to the text first" : "";
+  const linked = [...new Set([...(cur.standards || []), ...(cur.knowledge || [])])];
+  const trySearch = async (e) => {
+    e?.preventDefault();
+    const text = q.trim();
+    if (!text) return setHits(null);
+    setHits("busy");
+    const out = [];
+    for (const id of linked) {
+      const kb = p.kbs.find((x) => x.id === id);
+      if (!kb?.indexed) continue;
+      try {
+        for (const h of (await backend.SearchKnowledgeBase(id, text)) || []) out.push({ ...h, kb });
+      } catch (err) {
+        out.push({ kb, error: errMsg(err) });
+      }
+    }
+    setHits(out);
+  };
   return (
     <div className="pe-kb" aria-label={`${cur.name}'s knowledge bases`} role="group">
       {KEYS.filter(
@@ -264,75 +506,190 @@ function PersonaKnowledge({ cur, dirty }) {
           key !== "standards" ||
           cur.standards?.length ||
           cur.leads.some((x) => x === "constitution" || x === "plan"),
-      ).map(({ key, label, help }) => (
-        <div key={key} className="pe-kb-group">
-          <div className="pe-kb-head">
-            <b>{label}</b>
-            <span className="muted">{help}</span>
+      ).map(({ key, label, help }) => {
+        const ids = cur[key] || [];
+        const f = (find[key] || "").trim().toLowerCase();
+        const words = f.split(/\s+/).filter(Boolean);
+        const options = p.kbs.filter(
+          (kb) => !ids.includes(kb.id) && words.every((w) => kbWords(kb).includes(w)),
+        );
+        return (
+          <div key={key} className="pe-kb-group">
+            <div className="pe-kb-head">
+              <b>{label}</b>
+              <span className="muted">{help}</span>
+            </div>
+            <ul className="pe-kb-cards">
+              {ids.map((id) => {
+                const kb = p.kbs.find((x) => x.id === id);
+                const indexing = busy === "index:" + id;
+                return (
+                  <li key={id} className={"pe-kb-card" + (!kb ? " bad" : !kb.indexed ? " warn" : "")}>
+                    <Icon.book />
+                    <div className="pe-kb-card-main">
+                      <b>{kb?.name || id}</b>
+                      <span className="muted">
+                        {!kb
+                          ? "No such knowledge base: steps find nothing in it"
+                          : indexing
+                            ? "Indexing…"
+                            : kb.indexed
+                              ? `Searchable · ${docs(kb.stats?.documents ?? 0)}${kb.stats?.passages ? ` · ${kb.stats.passages} passages` : ""}`
+                              : "Not indexed: steps find nothing in it yet"}
+                      </span>
+                    </div>
+                    <span className="hn-acts">
+                      {kb && !kb.indexed && (
+                        <button
+                          className="btn primary btn-sm"
+                          disabled={!!busy}
+                          onClick={() => ensureIndexed(kb).catch((e) => toast(errMsg(e), "error"))}
+                        >
+                          <Icon.refresh /> Index now
+                        </button>
+                      )}
+                      {kb && (
+                        <button
+                          className="btn secondary btn-sm"
+                          disabled={!kb.indexed}
+                          onClick={() => openKBView(id)}
+                        >
+                          View
+                        </button>
+                      )}
+                      <button
+                        className="btn secondary btn-sm"
+                        disabled={!!busy || !!lock}
+                        title={lock}
+                        onClick={() =>
+                          set(
+                            key,
+                            ids.filter((x) => x !== id),
+                          )
+                        }
+                      >
+                        Remove
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+              {!ids.length && <li className="pe-kb-empty muted">None yet: add one below.</li>}
+            </ul>
+            <div className="pe-kb-add">
+              <div className="pe-kb-find">
+                <Icon.search />
+                <input
+                  type="search"
+                  value={find[key] || ""}
+                  placeholder={`Find a knowledge base to add to ${label.toLowerCase()}`}
+                  aria-label={`Find a knowledge base to add to ${cur.name}'s ${label.toLowerCase()}`}
+                  disabled={!!lock}
+                  title={lock}
+                  onChange={(e) => setFind({ ...find, [key]: e.target.value })}
+                />
+              </div>
+              {(f || options.length <= 6) && (
+                <ul className="pe-kb-options" aria-label="Knowledge bases you can add">
+                  {options.slice(0, 8).map((kb) => (
+                    <li key={kb.id}>
+                      <button
+                        className="pe-kb-option"
+                        disabled={!!busy || !!lock}
+                        onClick={() => add(key, kb)}
+                        title={kb.indexed ? "Add it" : "It is indexed first, so steps can search it"}
+                      >
+                        <Icon.plus />
+                        <span>
+                          <b>{kb.name}</b>
+                          <span className="muted">
+                            {kb.desc ? kb.desc + " · " : ""}
+                            {kb.indexed
+                              ? docs(kb.stats?.documents ?? 0)
+                              : "not indexed: it is indexed when you add it"}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                  {f && !options.length && (
+                    <li className="muted">No knowledge base matches “{find[key]}”.</li>
+                  )}
+                </ul>
+              )}
+              <button
+                className="btn secondary btn-sm"
+                disabled={!!busy || !!lock || !!making}
+                title={
+                  lock ||
+                  `A new knowledge base, indexed and added to ${cur.name}'s ${label.toLowerCase()} when it is saved`
+                }
+                onClick={() => startNew(key)}
+              >
+                <Icon.plus /> New knowledge base…
+              </button>
+            </div>
+            {making && p.newFor === key && (
+              <KBEditor
+                onSaved={async (kb) => {
+                  p.newFor = "";
+                  await reloadKBs();
+                  await add(key, p.kbs.find((x) => x.id === kb.id) || kb);
+                }}
+              />
+            )}
           </div>
-          <div className="pe-kb-list">
-            {p.kbs.map((kb) => {
-              const on = (cur[key] || []).includes(kb.id);
-              return (
-                <label key={kb.id} className={"pe-kb-item" + (on ? " on" : "")} title={kb.desc || kb.name}>
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    disabled={busy || !!lock}
-                    title={lock}
-                    onChange={() =>
-                      set(key, on ? cur[key].filter((x) => x !== kb.id) : [...(cur[key] || []), kb.id])
-                    }
-                  />
-                  <span>{kb.name}</span>
-                  <span className="muted">
-                    {kb.indexed ? docs(kb.stats?.documents ?? 0) : "not indexed: finds nothing yet"}
-                  </span>
-                </label>
-              );
-            })}
-            {(cur[key] || [])
-              .filter((id) => !p.kbs.some((kb) => kb.id === id))
-              .map((id) => (
-                <span key={id} className="pe-kb-item req-f-error">
-                  <Icon.warn /> {id}: no such knowledge base
-                  <button
-                    className="btn secondary btn-sm"
-                    disabled={busy || !!lock}
-                    onClick={() =>
-                      set(
-                        key,
-                        cur[key].filter((x) => x !== id),
-                      )
-                    }
-                  >
-                    Remove
-                  </button>
-                </span>
-              ))}
-            <button
-              className="btn secondary btn-sm"
-              disabled={busy || !!lock || !!making}
-              title={
-                lock || `A new knowledge base, added to ${cur.name}'s ${label.toLowerCase()} when it is saved`
-              }
-              onClick={() => startNew(key)}
-            >
-              <Icon.plus /> New knowledge base…
+        );
+      })}
+      {linked.length > 0 && (
+        <form className="pe-kb-try" onSubmit={trySearch}>
+          <div className="pe-kb-head">
+            <b>Try a search</b>
+            <span className="muted">What a step would find in {cur.name}'s knowledge bases.</span>
+          </div>
+          <div className="pe-kb-find">
+            <Icon.search />
+            <input
+              type="search"
+              value={q}
+              placeholder="e.g. API versioning"
+              aria-label={`Search ${cur.name}'s knowledge bases`}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <button className="btn primary btn-sm" disabled={!q.trim() || hits === "busy"}>
+              Search
             </button>
           </div>
-          {making && p.newFor === key && (
-            <KBEditor
-              onSaved={async (kb) => {
-                p.newFor = "";
-                p.kbs = (await backend.KnowledgeBases()) || [];
-                const now = ps().list.find((x) => x.id === cur.id) || cur;
-                await set(key, [...(now[key] || []).filter((x) => x !== kb.id), kb.id]);
-              }}
-            />
+          {hits === "busy" && <p className="muted">Searching…</p>}
+          {Array.isArray(hits) && !hits.length && (
+            <p className="muted">Nothing found in the indexed knowledge bases.</p>
           )}
-        </div>
-      ))}
+          {Array.isArray(hits) &&
+            hits.slice(0, 12).map((h, i) =>
+              h.error ? (
+                <p key={i} className="req-f req-f-error">
+                  {h.kb.name}: {h.error}
+                </p>
+              ) : (
+                <article key={i} className="pe-hit">
+                  <header>
+                    <span className="pe-chip">
+                      <Icon.book /> {h.kb.name}
+                    </span>
+                    <b>{h.title || h.name}</b>
+                    {h.heading && <span className="muted">› {h.heading}</span>}
+                  </header>
+                  <div
+                    className="rich md"
+                    dangerouslySetInnerHTML={{
+                      __html: mdRender(h.text.length > 700 ? h.text.slice(0, 700) + "…" : h.text),
+                    }}
+                  />
+                </article>
+              ),
+            )}
+        </form>
+      )}
       {!p.kbs.length && !making && (
         <p className="muted">
           No knowledge bases yet. Make one here from folders, files, git repositories, web pages or a tool's
@@ -342,7 +699,6 @@ function PersonaKnowledge({ cur, dirty }) {
     </div>
   );
 }
-
 const when = (at) => (at ? new Date(at).toLocaleString() : "");
 const vlabel = (v) => `v${v.version} · ${v.source === "?" ? "text not kept" : v.source}`;
 
