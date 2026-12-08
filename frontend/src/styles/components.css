@@ -1276,3 +1276,134 @@ pre .file-link,
 .pe-help p {
   margin: 0 0 6px;
 }
+.pe-warn-n {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 0.9em;
+  color: var(--warn);
+}
+.pe-warns {
+  padding: 8px 12px;
+  border: 1px solid var(--warn);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pe-warns b {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.pe-warns ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+.pe-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.pe-tab {
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pe-tab.active {
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+}
+.pe-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+}
+.pe-hist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pe-hist-list .pe-item {
+  min-width: 150px;
+}
+.pe-hist-list .badge {
+  margin-left: 6px;
+}
+.pe-hist-detail {
+  min-width: 0;
+}
+.pe-hist-detail h3 {
+  margin: 0 0 6px;
+  font-size: 1.05em;
+}
+.pe-hist-detail h4 {
+  margin: 14px 0 6px;
+  font-size: 0.95em;
+}
+.pe-runs {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.92em;
+}
+.pe-runs th,
+.pe-runs td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.pe-diff {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: auto;
+}
+.pe-diff-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.pe-diff-row span {
+  padding: 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 1.5em;
+}
+.pe-diff-row span + span {
+  border-left: 1px solid var(--border);
+}
+.pe-diff-head span {
+  font-family: inherit;
+  font-weight: 600;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.pe-diff .del {
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+}
+.pe-diff .add {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+.pe-diff .none {
+  background: var(--surface);
+}
+.pe-diff-fold {
+  padding: 2px 8px;
+  background: var(--surface);
+  font-style: italic;
+}
+.pe-diff-text {
+  white-space: pre-wrap;
+  font-size: 12px;
+  max-height: 420px;
+  overflow: auto;
+}

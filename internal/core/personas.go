@@ -217,12 +217,14 @@ func (h *Hub) recordConsulted(step, run string, p *harness.Persona, used []consu
 	}
 	_, _, rec := h.recordFor(step)
 	var es []harness.Entry
+	h.keepPersona(p)
 	if p != nil {
 		es = append(es, harness.Entry{Step: step, Persona: p.ID, PersonaVersion: p.Ref() + " " + p.Hash, Run: run, Action: harness.Consulted,
 			Description: fmt.Sprintf("Ran as %s v%d (%s)", p.Name, p.Version, p.Source)})
 	}
 	for _, c := range used {
 		if r := c.Reviewer; r != nil {
+			h.keepPersona(r)
 			es = append(es, harness.Entry{Step: step, Persona: r.ID, PersonaVersion: r.Ref() + " " + r.Hash, Run: run, Action: harness.Consulted,
 				Description: fmt.Sprintf("Checked against the %s persona's review, v%d (%s)", r.Name, r.Version, r.Source)})
 			continue
@@ -348,13 +350,22 @@ func (h *Hub) DecideWaiver(standard string, approve bool, by, comment string) (H
 
 // ---- personas in the Library ----
 
-// Personas lists the personas: built-in, and the project's own.
+// Personas lists the personas: built-in, and the project's own, with
+// what may be wrong with each (personaWarnings).
 func (h *Hub) Personas() ([]harness.Persona, error) {
 	root, err := h.need()
 	if err != nil {
 		return nil, err
 	}
-	return harness.LoadPersonas(root)
+	return h.listPersonas(root)
+}
+
+func (h *Hub) listPersonas(root string) ([]harness.Persona, error) {
+	ps, err := harness.LoadPersonas(root)
+	for i := range ps {
+		ps[i].Warnings = h.personaWarnings(root, ps[i])
+	}
+	return ps, err
 }
 
 // SavePersona saves a persona file in the project. Its knowledge bases
@@ -384,7 +395,7 @@ func (h *Hub) SavePersona(text string) ([]harness.Persona, error) {
 		h.recordPersona(old, saved, "")
 	}
 	h.Bus.Publish(bus.Event{Type: "harness.changed", Summary: "persona " + p.ID + " saved"})
-	return harness.LoadPersonas(root)
+	return h.listPersonas(root)
 }
 
 // SetPersonaKnowledge sets the knowledge bases a persona searches (key
@@ -427,6 +438,8 @@ func (h *Hub) personaByID(root, id string) (*harness.Persona, error) {
 // and which knowledge bases it gained or lost, so a run's persona version
 // can be traced to the person and the knowledge behind it.
 func (h *Hub) recordPersona(old *harness.Persona, now harness.Persona, what string) {
+	h.keepPersona(old)
+	h.keepPersona(&now)
 	from := "new"
 	if old != nil {
 		from = fmt.Sprintf("v%d (%s)", old.Version, old.Source)
@@ -522,5 +535,5 @@ func (h *Hub) ResetPersona(id string) ([]harness.Persona, error) {
 		h.recordPersona(old, *now, "back to the built-in")
 	}
 	h.Bus.Publish(bus.Event{Type: "harness.changed", Summary: "persona " + id + " reset"})
-	return harness.LoadPersonas(root)
+	return h.listPersonas(root)
 }

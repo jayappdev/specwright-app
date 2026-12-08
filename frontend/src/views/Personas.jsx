@@ -12,7 +12,8 @@ import { confirmDialog } from "../Dialog.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { Editor as KBEditor } from "./Knowledge.jsx";
 
-const ps = () => (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "" });
+const ps = () =>
+  (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "", tab: "text" });
 
 async function load() {
   const p = ps();
@@ -107,6 +108,11 @@ export function Personas() {
                     ? ` · reviews ${x.supports.map(stepName).join(", ")}`
                     : ""}
               </span>
+              {x.warnings?.length > 0 && (
+                <span className="pe-warn-n" title={x.warnings.join("\n")}>
+                  <Icon.warn /> {x.warnings.length} warning{x.warnings.length === 1 ? "" : "s"}
+                </span>
+              )}
             </button>
           ))}
           {p.error && (
@@ -147,22 +153,57 @@ export function Personas() {
                 </button>
               </div>
             </div>
-            <PersonaKnowledge cur={cur} dirty={dirty} />
-            <textarea
-              className="pe-text"
-              aria-label={`${cur.name} persona`}
-              spellCheck
-              value={text}
-              onChange={(e) => ((p.draft = e.target.value), update())}
-            />
-            <div className="pe-help muted">
-              <p>
-                <b>Settings</b> between the <code>---</code> lines: <code>id</code>, <code>name</code>,{" "}
-                <code>version</code> (raise it with every change), <code>knowledge: [ids]</code> (searched as
-                context) and <code>standards: [ids]</code> (enterprise standards: always searched in
-                Constitution and Plan, and Plan cannot be approved without its Standards compliance table).
-              </p>
+            {cur.warnings?.length > 0 && (
+              <div className="pe-warns" role="note" aria-label={`Warnings on ${cur.name}`}>
+                <b>
+                  <Icon.warn /> {cur.warnings.length === 1 ? "1 warning" : `${cur.warnings.length} warnings`}
+                </b>
+                <ul>
+                  {cur.warnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="pe-tabs" role="tablist">
+              {[
+                ["text", "Text"],
+                ["history", "History"],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={(p.tab || "text") === id}
+                  className={"pe-tab" + ((p.tab || "text") === id ? " active" : "")}
+                  onClick={() => ((p.tab = id), update())}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
+            {p.tab === "history" ? (
+              <PersonaHistory cur={cur} />
+            ) : (
+              <>
+                <PersonaKnowledge cur={cur} dirty={dirty} />
+                <textarea
+                  className="pe-text"
+                  aria-label={`${cur.name} persona`}
+                  spellCheck
+                  value={text}
+                  onChange={(e) => ((p.draft = e.target.value), update())}
+                />
+                <div className="pe-help muted">
+                  <p>
+                    <b>Settings</b> between the <code>---</code> lines: <code>id</code>, <code>name</code>,{" "}
+                    <code>version</code> (raise it with every change), <code>knowledge: [ids]</code> (searched
+                    as context) and <code>standards: [ids]</code> (enterprise standards: always searched in
+                    Constitution and Plan, and Plan cannot be approved without its Standards compliance
+                    table).
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -297,6 +338,161 @@ function PersonaKnowledge({ cur, dirty }) {
           No knowledge bases yet. Make one here from folders, files, git repositories, web pages or a tool's
           output (such as your Confluence reader); it is indexed and added to {cur.name}.
         </p>
+      )}
+    </div>
+  );
+}
+
+const when = (at) => (at ? new Date(at).toLocaleString() : "");
+const vlabel = (v) => `v${v.version} · ${v.source === "?" ? "text not kept" : v.source}`;
+
+// rows for a side-by-side diff: unchanged lines on both sides, a run of
+// removed and added lines paired up, and long unchanged stretches folded
+function sideBySide(diff, context = 2) {
+  const rows = [];
+  for (let i = 0; i < diff.length; ) {
+    if (diff[i].op === " ") {
+      rows.push({ l: diff[i].text, r: diff[i].text, same: true });
+      i++;
+      continue;
+    }
+    const del = [],
+      add = [];
+    while (i < diff.length && diff[i].op !== " ") (diff[i].op === "-" ? del : add).push(diff[i++].text);
+    for (let k = 0; k < Math.max(del.length, add.length); k++) rows.push({ l: del[k], r: add[k] });
+  }
+  const keep = rows.map(
+    (r, i) => !r.same || rows.slice(Math.max(0, i - context), i + context + 1).some((x) => !x.same),
+  );
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (keep[i]) out.push(rows[i]);
+    else {
+      let n = 0;
+      while (i < rows.length && !keep[i]) n++, i++;
+      i--;
+      out.push({ fold: n });
+    }
+  }
+  return out;
+}
+
+// PersonaHistory: each version (newest first), who changed it and what,
+// the runs that used it, and its text beside the version before it.
+function PersonaHistory({ cur }) {
+  const [vs, setVs] = useState(null);
+  const [sel, setSel] = useState(0);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let live = true;
+    setVs(null);
+    setErr("");
+    backend
+      .PersonaHistory(cur.id)
+      .then((x) => live && (setVs(x || []), setSel(0)))
+      .catch((e) => live && setErr(errMsg(e)));
+    return () => (live = false);
+  }, [cur.id, cur.version, cur.source]);
+  if (err) return <p className="req-f req-f-error">{err}</p>;
+  if (!vs) return <p className="muted">Loading…</p>;
+  const v = vs[sel];
+  const prev = vs[sel + 1];
+  const rows = v?.diff?.length ? sideBySide(v.diff) : [];
+  return (
+    <div className="pe-hist">
+      <ol className="pe-hist-list" aria-label={`${cur.name}'s versions`}>
+        {vs.map((x, i) => (
+          <li key={x.version + x.source + i}>
+            <button className={"pe-item" + (i === sel ? " active" : "")} onClick={() => setSel(i)}>
+              <b>
+                {vlabel(x)}
+                {x.current && <span className="badge">in use</span>}
+              </b>
+              <span className="muted">
+                {x.runs.length ? `${x.runs.length} run${x.runs.length === 1 ? "" : "s"}` : "no runs"}
+                {x.changed ? ` · ${x.changed.person}, ${when(x.changed.at)}` : ""}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {v && (
+        <div className="pe-hist-detail">
+          <h3>{vlabel(v)}</h3>
+          {v.changed ? (
+            <p>
+              Saved by <b>{v.changed.person}</b> on {when(v.changed.at)}: {v.changed.description}
+            </p>
+          ) : (
+            <p className="muted">
+              {v.source === "built-in" ? "Ships with the app." : "Who saved it is not in the record."}
+            </p>
+          )}
+          <h4>Runs that used it</h4>
+          {v.runs.length ? (
+            <table className="pe-runs">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Feature</th>
+                  <th>Step</th>
+                  <th>How</th>
+                  <th>Run</th>
+                </tr>
+              </thead>
+              <tbody>
+                {v.runs.map((r, i) => (
+                  <tr key={i}>
+                    <td>{when(r.at)}</td>
+                    <td>{r.feature || "the project"}</td>
+                    <td>{stepName(r.step)}</td>
+                    <td>{r.how}</td>
+                    <td className="mono">{r.run || ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted">No step has run with this version yet.</p>
+          )}
+          <h4>{prev ? `What changed from ${vlabel(prev)}` : "Text"}</h4>
+          {!v.kept ? (
+            <p className="muted">
+              This version's text was not kept: it was used before the app kept persona versions.
+            </p>
+          ) : prev && !prev.kept ? (
+            <p className="muted">The version before it was not kept, so there is nothing to compare.</p>
+          ) : prev ? (
+            rows.length ? (
+              <div className="pe-diff" role="table" aria-label={`${vlabel(prev)} beside ${vlabel(v)}`}>
+                <div className="pe-diff-row pe-diff-head" role="row">
+                  <span role="columnheader">{vlabel(prev)}</span>
+                  <span role="columnheader">{vlabel(v)}</span>
+                </div>
+                {rows.map((r, i) =>
+                  r.fold ? (
+                    <div key={i} className="pe-diff-fold muted" role="row">
+                      … {r.fold} unchanged line{r.fold === 1 ? "" : "s"}
+                    </div>
+                  ) : (
+                    <div key={i} className="pe-diff-row" role="row">
+                      <span role="cell" className={r.same ? "" : r.l != null ? "del" : "none"}>
+                        {r.l ?? ""}
+                      </span>
+                      <span role="cell" className={r.same ? "" : r.r != null ? "add" : "none"}>
+                        {r.r ?? ""}
+                      </span>
+                    </div>
+                  ),
+                )}
+              </div>
+            ) : (
+              <p className="muted">The text is the same.</p>
+            )
+          ) : (
+            <pre className="pe-diff-text">{v.text}</pre>
+          )}
+        </div>
       )}
     </div>
   );

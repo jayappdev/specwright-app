@@ -162,6 +162,7 @@ func (h *Hub) runReview(path string, r harness.Review, p harness.Persona) {
 		delete(h.reviewing, r.ID)
 		h.mu.Unlock()
 	}()
+	h.keepPersona(&p)
 	text, err := h.reviewAgent(r.Step, h.reviewPrompt(r.Step, p))
 	r.Ended = time.Now().UTC().Truncate(time.Second)
 	if err == nil {

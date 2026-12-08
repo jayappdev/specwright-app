@@ -1213,6 +1213,11 @@ func (a *App) AssignStep(step string, responsible []string, approver, waiver str
 	return a.hub.AssignStep(step, responsible, approver, waiver)
 }
 
+// PersonaHistory is a persona's versions, what changed and the runs that used each.
+func (a *App) PersonaHistory(id string) ([]core.PersonaVersion, error) {
+	return a.hub.PersonaHistory(id)
+}
+
 // ReviewStep runs a Spec workflow step's reviews again.
 func (a *App) ReviewStep(step string) (core.HarnessView, error) { return a.hub.ReviewStep(step) }
 

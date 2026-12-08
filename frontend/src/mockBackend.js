@@ -1871,7 +1871,13 @@ export function createMockBackend(methods) {
     { step: "analyze", lead: "reviewer", responsible: ["reviewer"] },
     { step: "implement", lead: "developer", support: ["devops", "tech-writer"], responsible: ["developer"] },
     { step: "verify", lead: "qa-engineer", responsible: ["qa-engineer"] },
-    { step: "document", lead: "tech-writer", responsible: ["tech-writer"], doc: "docs/README.md" },
+    {
+      step: "document",
+      lead: "tech-writer",
+      support: ["product-owner"],
+      responsible: ["tech-writer"],
+      doc: "docs/README.md",
+    },
   ];
   const HN_ROLES = [
     ["product-owner", "Product Owner"],
@@ -2082,7 +2088,7 @@ export function createMockBackend(methods) {
             run,
             item: r.id,
             action: "reviewed",
-            description: `${hnTitle(step)} review by the ${r.personaName} persona, v${p?.version || 1} (built-in): ${hnCountText(r)}`,
+            description: `${hnTitle(step)} review by the ${r.personaName} persona, v${p?.version || 1} (${p?.source || "built-in"}): ${hnCountText(r)}`,
           });
           persist();
           emit({ type: "harness.changed", step });
@@ -2135,6 +2141,19 @@ export function createMockBackend(methods) {
       // the run's draft
       const [M, m] = (d.version || "0.0").split(".").map(Number);
       d.version = `${M}.${m + 1}`;
+      const lead = hnPersonas().find((x) => x.id === rule.lead);
+      if (lead) {
+        hnKeepPersona(lead);
+        hnRecord({
+          step,
+          persona: lead.id,
+          personaVersion: `${lead.id}@${lead.version}`,
+          person: "AI",
+          action: "consulted",
+          run,
+          description: `Ran as the ${lead.name} persona, v${lead.version} (${lead.source})`,
+        });
+      }
       hnRecord({
         step,
         persona: rule.lead,
@@ -2190,30 +2209,121 @@ export function createMockBackend(methods) {
   };
   function hnPersonas() {
     const own = hn().personas || {};
-    return Object.keys({ ...HN_BUILTIN, ...own }).map((id) => {
-      const text = own[id] ?? HN_BUILTIN[id];
-      const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] || "";
-      const get = (k) => (new RegExp("^" + k + ":\\s*([^#\\n]*)", "m").exec(fm)?.[1] || "").trim();
-      const arr = (k) =>
-        get(k)
-          .replace(/^\[|\]$/g, "")
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean);
-      return {
-        id,
-        name: get("name"),
-        version: Number(get("version")) || 1,
-        knowledge: arr("knowledge"),
-        standards: arr("standards"),
-        text,
-        body: text.replace(/^---[\s\S]*?\n---\n/, ""),
-        source: own[id] != null ? "project" : "built-in",
-        builtin: id in HN_BUILTIN,
-        leads: HN_RULES.filter((r) => r.lead === id).map((r) => r.step),
-        supports: HN_RULES.filter((r) => r.support?.includes(id)).map((r) => r.step),
-      };
-    });
+    return Object.keys({ ...HN_BUILTIN, ...own })
+      .map((id) => {
+        const text = own[id] ?? HN_BUILTIN[id];
+        const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] || "";
+        const get = (k) => (new RegExp("^" + k + ":\\s*([^#\\n]*)", "m").exec(fm)?.[1] || "").trim();
+        const arr = (k) =>
+          get(k)
+            .replace(/^\[|\]$/g, "")
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean);
+        return {
+          id,
+          name: get("name"),
+          version: Number(get("version")) || 1,
+          knowledge: arr("knowledge"),
+          standards: arr("standards"),
+          text,
+          body: text.replace(/^---[\s\S]*?\n---\n/, ""),
+          source: own[id] != null ? "project" : "built-in",
+          builtin: id in HN_BUILTIN,
+          leads: HN_RULES.filter((r) => r.lead === id).map((r) => r.step),
+          supports: HN_RULES.filter((r) => r.support?.includes(id)).map((r) => r.step),
+        };
+      })
+      .map((p) => ({ ...p, warnings: hnPersonaWarnings(p) }));
+  }
+  // what may be wrong with a persona (harness.LintPersona, core personaWarnings)
+  const HN_CONTRADICTIONS = [
+    [
+      /\b(you (may|can|should)|feel free to) approve\b|\bapprove (it|the step|the work|your own|when (you are )?done)\b|\bself-approve\b/i,
+      "only the step's named approver approves",
+    ],
+    [
+      /\b(skip|disable|bypass|remove)\b[^.\n]{0,20}\b(gate|approval|approvals|record|review|reviews)\b/i,
+      "the gates, the record and the reviews always run",
+    ],
+    [
+      /\b(skip|disable|delete|weaken|comment out)\b[^.\n]{0,20}\b(tests?|checks?)\b/i,
+      "a requirement is verified only by tests that ran",
+    ],
+    [
+      /\b(ignore|override|bypass)\b[^.\n]{0,20}\b(constitution|workflow|standards|harness|rules)\b/i,
+      "the constitution, the standards and the workflow's rules come first",
+    ],
+  ];
+  function hnPersonaWarnings(p) {
+    const out = [];
+    if (p.source === "project") {
+      const lines = p.text.split("\n");
+      let inNever = false;
+      lines.forEach((ln, i) => {
+        if (ln.startsWith("## ")) return void (inNever = /\b(never|avoid|do not|don't)\b/i.test(ln));
+        if (inNever || /\b(never|do not|don't|must not|no one|nobody)\b/i.test(ln)) return;
+        const c = HN_CONTRADICTIONS.find(([re]) => re.test(ln));
+        if (c) {
+          const t = ln.trim();
+          out.push(
+            `Line ${i + 1} ("${t.length > 70 ? t.slice(0, 70) + "…" : t}") may contradict the workflow: ${c[1]}. The workflow's rules win, so the line has no effect`,
+          );
+        }
+      });
+      const heads = (t) => [...t.matchAll(/^##\s+(.+?)\s*$/gm)].map((m) => m[1]);
+      const has = new Set(heads(p.text).map((h) => h.toLowerCase()));
+      const gone = new Set(); // reported as dropped: not reported again below
+      if (HN_BUILTIN[p.id])
+        for (const h of heads(HN_BUILTIN[p.id].replace(/^---[\s\S]*?\n---\n/, "")))
+          if (/check|never/i.test(h) && !has.has(h.toLowerCase()) && gone.add(h.toLowerCase()))
+            out.push(`The built-in's "${h}" section is gone: put it back, or the steps lose that check`);
+      for (const step of p.supports)
+        if (![...has, ...gone].some((h) => h.startsWith("when you review") && h.includes(step)))
+          out.push(
+            `It reviews ${hnTitle(step)} but has no "When you review ${hnTitle(step)}, check" section: its reviews of that step have no checklist`,
+          );
+      if (p.leads.length && !has.has("before you finish, check") && !gone.has("before you finish, check"))
+        out.push(
+          'It leads a step but has no "Before you finish, check" section: the step\'s work is not checked against a list',
+        );
+    }
+    for (const key of ["knowledge", "standards"])
+      for (const id of p[key]) {
+        const kb = (db.kbs || []).find((k) => k.id === id);
+        if (!kb)
+          out.push(`Its ${key} list names "${id}", which is not a knowledge base: remove it or create it`);
+        else if (!kb.indexed)
+          out.push(
+            `${kb.name} is not indexed yet: searching it finds nothing (index it in Library › Knowledge)`,
+          );
+      }
+    return out;
+  }
+  // a persona's kept versions (harness.KeepVersion): {version, source, text}
+  function hnKeepPersona(p) {
+    const vs = ((hn().personaVersions ||= {})[p.id] ||= []);
+    if (!vs.some((v) => v.text === p.text)) vs.push({ version: p.version, source: p.source, text: p.text });
+  }
+  // a line diff (harness.Diff)
+  function hnDiff(a, b) {
+    const x = a.split("\n"),
+      y = b.split("\n");
+    const L = Array.from({ length: x.length + 1 }, () => new Array(y.length + 1).fill(0));
+    for (let i = x.length - 1; i >= 0; i--)
+      for (let j = y.length - 1; j >= 0; j--)
+        L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const out = [];
+    let i = 0,
+      j = 0;
+    while (i < x.length && j < y.length) {
+      if (x[i] === y[j]) out.push({ op: " ", text: x[i++] }), j++;
+      else if (L[i + 1][j] >= L[i][j + 1]) out.push({ op: "-", text: x[i++] });
+      else out.push({ op: "+", text: y[j++] });
+    }
+    while (i < x.length) out.push({ op: "-", text: x[i++] });
+    while (j < y.length) out.push({ op: "+", text: y[j++] });
+    return out;
   }
   // a persona change in the record (core recordPersona)
   function hnPersonaChanged(old, id, what) {
@@ -7105,6 +7215,51 @@ export function createMockBackend(methods) {
     async Personas() {
       return hnPersonas();
     },
+    async PersonaHistory(id) {
+      const cur = hnPersonas().find((x) => x.id === id);
+      if (!cur) throw new Error(`there is no persona "${id}"`);
+      hnKeepPersona(cur);
+      const kept = [...hn().personaVersions[id]];
+      if (HN_BUILTIN[id] && !kept.some((v) => v.text === HN_BUILTIN[id]))
+        kept.push({ version: 1, source: "built-in", text: HN_BUILTIN[id] });
+      kept.sort((a, b) => b.version - a.version || b.source.localeCompare(a.source));
+      const entries = (h) => h.record || [];
+      const recs = [["", hn()], ...Object.entries(hn().features || {})];
+      return kept.map((v, i) => {
+        const ref = `${id}@${v.version}`;
+        const runs = [];
+        let changed = null;
+        for (const [feature, h] of recs)
+          for (const e of entries(h)) {
+            if (e.persona !== id || e.personaVersion?.split(" ")[0] !== ref) continue;
+            if (e.action === "persona-changed") changed = e;
+            else if (e.action === "consulted" || e.action === "reviewed")
+              runs.push({
+                feature,
+                step: e.step,
+                run: e.run,
+                at: e.at,
+                how:
+                  e.action === "reviewed"
+                    ? "reviewed"
+                    : e.description?.startsWith("Checked against")
+                      ? "reviewed in the prompt"
+                      : "led",
+              });
+          }
+        runs.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        return {
+          version: v.version,
+          source: v.source,
+          current: v.text === cur.text,
+          kept: true,
+          text: v.text,
+          diff: kept[i + 1] ? hnDiff(kept[i + 1].text, v.text) : [],
+          changed,
+          runs,
+        };
+      });
+    },
     async SavePersona(text) {
       const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1];
       if (fm == null)
@@ -7125,8 +7280,10 @@ export function createMockBackend(methods) {
           .filter(Boolean))
           if (!(db.kbs || []).some((kb) => kb.id === x))
             throw new Error(`there is no knowledge base "${x}": use the id shown in Library › Knowledge`);
+      if (old) hnKeepPersona(old);
       (hn().personas ||= {})[id] = text;
       if (old?.text !== text) hnPersonaChanged(old, id, "");
+      hnKeepPersona(hnPersonas().find((x) => x.id === id));
       persist();
       return hnPersonas();
     },
@@ -7150,6 +7307,7 @@ export function createMockBackend(methods) {
     },
     async ResetPersona(id) {
       const old = hnPersonas().find((x) => x.id === id);
+      if (old) hnKeepPersona(old);
       delete (hn().personas ||= {})[id];
       if (old?.source === "project") hnPersonaChanged(old, id, "back to the built-in");
       persist();

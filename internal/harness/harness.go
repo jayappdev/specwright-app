@@ -64,7 +64,7 @@ var Rules = []StepRule{
 	{Step: "implement", Lead: Developer, Support: []string{DevOps, TechWriter}, Responsible: []string{Developer}},
 	{Step: "verify", Lead: QAEngineer, Responsible: []string{QAEngineer}},
 	// Document is optional (the last step): the feature's docs set, home page first
-	{Step: "document", Lead: TechWriter, Responsible: []string{TechWriter}, Doc: DocsHome},
+	{Step: "document", Lead: TechWriter, Support: []string{ProductOwner}, Responsible: []string{TechWriter}, Doc: DocsHome},
 }
 
 // ConstitutionDoc is the constitution's name (it belongs to the project, not

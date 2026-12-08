@@ -43,6 +43,9 @@ type Persona struct {
 	Leads    []string `json:"leads"`
 	Supports []string `json:"supports"`
 	Builtin  bool     `json:"builtin"` // a built-in persona exists with this id
+	// Warnings: what may be wrong with it (LintPersona, and its knowledge
+	// bases), set by the app when it lists the personas
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Persona sources.

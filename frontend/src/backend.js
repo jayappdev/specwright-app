@@ -128,6 +128,7 @@ const METHODS = [
   "MarkObsolete",
   "DecideWaiver",
   "ReviewStep",
+  "PersonaHistory",
   "DismissFinding",
   "Personas",
   "SavePersona",
