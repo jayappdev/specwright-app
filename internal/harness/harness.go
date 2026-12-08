@@ -59,9 +59,9 @@ var Rules = []StepRule{
 	{Step: "specify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
 	{Step: "clarify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
 	{Step: "plan", Lead: Architect, Support: []string{Developer}, Responsible: []string{Architect, Developer}, Doc: "plan.md"},
-	{Step: "tasks", Lead: Developer, Support: []string{DevOps}, Responsible: []string{Developer}, Doc: "tasks.md"},
+	{Step: "tasks", Lead: Developer, Support: []string{DevOps, TechWriter}, Responsible: []string{Developer}, Doc: "tasks.md"},
 	{Step: "analyze", Lead: Reviewer, Responsible: []string{Reviewer}},
-	{Step: "implement", Lead: Developer, Support: []string{DevOps}, Responsible: []string{Developer}},
+	{Step: "implement", Lead: Developer, Support: []string{DevOps, TechWriter}, Responsible: []string{Developer}},
 	{Step: "verify", Lead: QAEngineer, Responsible: []string{QAEngineer}},
 }
 

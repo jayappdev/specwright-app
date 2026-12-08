@@ -85,13 +85,13 @@ func (h *Hub) personaPrompt(step string) (string, *harness.Persona, []consulted)
 		for _, id := range r.Support {
 			for i := range all {
 				if rp := all[i]; rp.ID == id {
-					fmt.Fprintf(&b, "\n## Reviewed by: %s\nThe %s reviews this step's work. Their instructions follow. They do not change your role or what you are asked to write, but before you finish, check your work as they would (their checklist for this step), and follow their \"never\" rules too. Fix what they would find; mark what you cannot fix as [NEEDS CLARIFICATION: …].\n\n%s\n", rp.Name, rp.Name, rp.Body)
+					fmt.Fprintf(&b, "\n## Reviewed by: %s\nThe %s persona reviews this step's work. Their instructions follow. They do not change your role or what you are asked to write, but before you finish, check your work as they would (their checklist for this step), and follow their \"never\" rules too. Fix what they would find; mark what you cannot fix as [NEEDS CLARIFICATION: …].\n\n%s\n", rp.Name, rp.Name, rp.Body)
 					used = append(used, consulted{Reviewer: &rp})
 					if len(rp.Knowledge) > 0 {
 						text, us := h.searchKBs(rp.Knowledge, h.standardsQueries(step), false)
 						used = append(used, us...)
 						if text != "" {
-							b.WriteString("\n### Context from the " + rp.Name + "'s knowledge bases\n" + text)
+							b.WriteString("\n### Context from the " + rp.Name + " persona's knowledge bases\n" + text)
 						}
 					}
 				}
@@ -224,7 +224,7 @@ func (h *Hub) recordConsulted(step, run string, p *harness.Persona, used []consu
 	for _, c := range used {
 		if r := c.Reviewer; r != nil {
 			es = append(es, harness.Entry{Step: step, Persona: r.ID, PersonaVersion: r.Ref() + " " + r.Hash, Run: run, Action: harness.Consulted,
-				Description: fmt.Sprintf("Checked against the %s's review, v%d (%s)", r.Name, r.Version, r.Source)})
+				Description: fmt.Sprintf("Checked against the %s persona's review, v%d (%s)", r.Name, r.Version, r.Source)})
 			continue
 		}
 		kind := "knowledge base"

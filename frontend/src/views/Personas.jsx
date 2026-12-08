@@ -101,7 +101,11 @@ export function Personas() {
               <b>{x.name}</b>
               <span className="muted">
                 v{x.version} · {x.source}
-                {x.leads.length ? ` · leads ${x.leads.map(stepName).join(", ")}` : ""}
+                {x.leads.length
+                  ? ` · leads ${x.leads.map(stepName).join(", ")}`
+                  : x.supports.length
+                    ? ` · reviews ${x.supports.map(stepName).join(", ")}`
+                    : ""}
               </span>
             </button>
           ))}

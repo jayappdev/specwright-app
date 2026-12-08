@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -345,6 +346,7 @@ func TestHarnessStandards(t *testing.T) {
 	}
 	// its reviewer's instructions come with it: DevOps for Implement
 	if !strings.Contains(extra, "## Reviewed by: DevOps") || !strings.Contains(extra, "Force-push") ||
+		!strings.Contains(extra, "## Reviewed by: Tech Writer") || !strings.Contains(extra, "PRICE_NOT_FOUND") ||
 		strings.Contains(extra, "## Reviewed by: Developer") {
 		t.Fatalf("%q", extra)
 	}
@@ -356,8 +358,8 @@ func TestHarnessStandards(t *testing.T) {
 	if _, err := h.SetPersonaKnowledge(harness.DevOps, harness.KnowledgeKey, []string{kb.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if ex, _, used := h.personaPrompt("implement"); !strings.Contains(ex, "### Context from the DevOps's knowledge bases") ||
-		used[len(used)-1].KB != kb.ID {
+	if ex, _, used := h.personaPrompt("implement"); !strings.Contains(ex, "### Context from the DevOps persona's knowledge bases") ||
+		!slices.ContainsFunc(used, func(c consulted) bool { return c.KB == kb.ID }) {
 		t.Fatalf("%q %+v", ex, used)
 	}
 	group, err := h.composeGroup("implement", []trace.Item{{ID: "T001", Text: "Create the valuation endpoint"}}, "- T001", "", extra)
