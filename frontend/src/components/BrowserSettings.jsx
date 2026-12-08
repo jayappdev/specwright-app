@@ -19,11 +19,79 @@ export function domainOf(s) {
   return d;
 }
 
+// an address as typed: "wiki.example.com/x" → "https://wiki.example.com/x"
+export function addressOf(s) {
+  const t = String(s || "").trim();
+  if (!t) return "";
+  return /^https?:\/\//i.test(t) ? t : "https://" + t;
+}
+
+const secs = (ms) => (ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s");
+
+// Test read: one page read as browse_page would, or why it stopped, with
+// the fix next to it
+function TestResult({ r, onSignIn, onAddHost, onAllow, busy }) {
+  const dom = domainOf(r.url);
+  if (r.ok)
+    return (
+      <div className="bs-result ok" role="status">
+        <p className="bs-result-head">
+          <Icon.check /> <b>Read {r.title ? "“" + r.title + "”" : "the page"}</b>
+          <small className="muted">
+            {r.chars.toLocaleString()} characters · {secs(r.ms)}
+          </small>
+        </p>
+        <p className="bs-result-url muted">Ended on {r.url}</p>
+        {r.preview ? (
+          <pre className="bs-preview">{r.preview}</pre>
+        ) : (
+          <p className="muted">The page has no text.</p>
+        )}
+        <small className="muted">This is what the AI and flows get from this page.</small>
+      </div>
+    );
+  const why = {
+    signin: "The sign-in provider asks you to sign in again, so the read stopped there.",
+    provider: `${dom || "The site"} sent the browser to ${r.host}, which is neither an allowed site nor a sign-in host. It is most likely the sign-in page of your provider.`,
+    notallowed: `${dom || "This address"} is not one of the allowed sites.`,
+  }[r.problem];
+  return (
+    <div className="bs-result fail" role="alert">
+      <p className="bs-result-head">
+        <Icon.warn /> <b>Could not read the page</b>
+        <small className="muted">{secs(r.ms)}</small>
+      </p>
+      {why && <p>{why}</p>}
+      {!why && <p className="bs-result-err muted">{r.error}</p>}
+      <div className="bs-acts">
+        {(r.problem === "signin" || r.problem === "provider") && dom && (
+          <button className="btn secondary btn-sm" disabled={busy} onClick={() => onSignIn(dom)}>
+            Sign in to {dom}…
+          </button>
+        )}
+        {r.problem === "provider" && r.host && (
+          <button className="btn secondary btn-sm" disabled={busy} onClick={() => onAddHost(r.host)}>
+            <Icon.plus /> Add {r.host} as a sign-in host
+          </button>
+        )}
+        {r.problem === "notallowed" && dom && (
+          <button className="btn secondary btn-sm" disabled={busy} onClick={() => onAllow(dom)}>
+            <Icon.plus /> Allow {dom}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function BrowserSettings() {
   const [st, setSt] = useState(null);
   const [add, setAdd] = useState("");
   const [host, setHost] = useState("");
   const [busy, setBusy] = useState(false);
+  const [testUrl, setTestUrl] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState(null);
   const load = () =>
     backend
       .BrowserState()
@@ -101,8 +169,24 @@ export function BrowserSettings() {
     }
   };
 
+  const testRead = async (raw) => {
+    const u = addressOf(raw);
+    if (!u) return;
+    setTestUrl(u);
+    setTesting(true);
+    setResult(null);
+    try {
+      setResult(await backend.BrowserTestRead(u));
+    } catch (e) {
+      setResult({ ok: false, url: u, problem: "other", error: errMsg(e), ms: 0 });
+    } finally {
+      setTesting(false);
+    }
+  };
+
   if (!st) return <p className="muted">Loading…</p>;
   const domains = st.domains || [];
+  const canTest = !!st.chrome && !st.signInOpen && !testing;
   return (
     <>
       <p className="wf-desc">
@@ -138,6 +222,14 @@ export function BrowserSettings() {
                   <small className="muted">and subdomains</small>
                 </span>
                 <span className="bs-acts">
+                  <button
+                    className="btn secondary btn-sm"
+                    disabled={!canTest}
+                    onClick={() => testRead("https://" + x + "/")}
+                    title={"Read https://" + x + "/ as the AI would, to check the sign-in"}
+                  >
+                    Test read
+                  </button>
                   <button
                     className="btn secondary btn-sm"
                     disabled={!st.chrome || st.signInOpen}
@@ -182,6 +274,49 @@ export function BrowserSettings() {
           {add.trim() && !d && <small className="bs-error">Not a domain: e.g. wiki.example.com</small>}
           {d && d !== add.trim().toLowerCase() && <small className="muted">Adds {d}</small>}
         </form>
+      </div>
+      <div className="card bs-card">
+        <h3>Test read</h3>
+        <p className="wf-desc">
+          Read one page now, as <code className="inline-code">browse_page</code> would, to check that your
+          sign-in works, single sign-on included. Nothing is sent to the AI.
+        </p>
+        <form
+          className="bs-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            testRead(testUrl || (domains[0] ? "https://" + domains[0] + "/" : ""));
+          }}
+        >
+          <input
+            value={testUrl}
+            onChange={(e) => setTestUrl(e.target.value)}
+            placeholder={domains[0] ? "https://" + domains[0] + "/" : "https://intranet.example.com/page"}
+            aria-label="Address of a page to read"
+            spellCheck={false}
+          />
+          <button className="btn primary btn-sm" disabled={!canTest || (!testUrl.trim() && !domains.length)}>
+            {testing ? "Reading…" : "Test read"}
+          </button>
+          {testing && (
+            <small className="muted">
+              Opening the page in the app's Chrome; this can take a few seconds.
+            </small>
+          )}
+        </form>
+        {result && !testing && (
+          <TestResult
+            r={result}
+            busy={busy}
+            onSignIn={signIn}
+            onAddHost={(x) =>
+              saveHosts([...new Set([...hosts, x])]).then((ok) => ok && toast("Added " + x + ": test again"))
+            }
+            onAllow={(x) =>
+              save([...new Set([...domains, x])]).then((ok) => ok && toast("Allowed " + x + ": test again"))
+            }
+          />
+        )}
       </div>
       <div className="card bs-card">
         <h3>Sign-in provider</h3>

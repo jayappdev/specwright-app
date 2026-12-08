@@ -225,6 +225,17 @@ var ErrSignIn = errors.New("the sign-in has expired")
 // ErrNotAllowed: the address is not on the allowlist.
 var ErrNotAllowed = errors.New("not on the allowlist")
 
+// BlockedError: the site sent the browser to a host that is neither an
+// allowed site nor a sign-in host, most likely its sign-in provider.
+type BlockedError struct {
+	Site string // the site read
+	Host string // where it sent the browser
+}
+
+func (e *BlockedError) Error() string {
+	return fmt.Sprintf("%s sent the browser to %s, which is not on the allowlist: most likely its sign-in page (sign in from Settings › Signed-in sites, and add the sign-in provider there), or a site it needs that can be added there", e.Site, e.Host)
+}
+
 // check: an absolute http(s) address on the allowlist
 func (b *Browser) check(raw string) (*url.URL, []string, error) {
 	u, s, err := b.checkAll(raw)
@@ -443,7 +454,7 @@ func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Pag
 	off := blocked
 	blockedMu.Unlock()
 	if off != "" {
-		return Page{}, fmt.Errorf("%s sent the browser to %s, which is not on the allowlist: most likely its sign-in page (sign in from Settings › Signed-in sites, and add the sign-in provider there), or a site it needs that can be added there", u.Hostname(), off)
+		return Page{}, &BlockedError{Site: u.Hostname(), Host: off}
 	}
 	if host != "" && Allowed(host, signIn) {
 		// nothing of the sign-in page is given

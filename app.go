@@ -998,8 +998,9 @@ func (a *App) SetBrowserDomains(domains []string) (browser.State, error) {
 func (a *App) SetBrowserSignInHosts(hosts []string) (browser.State, error) {
 	return ok(a.hub.SetBrowserSignInHosts(hosts))
 }
-func (a *App) BrowserSignIn(url string) error { return a.hub.BrowserSignIn(url) }
-func (a *App) BrowserSignOut() error          { return a.hub.BrowserSignOut() }
+func (a *App) BrowserSignIn(url string) error              { return a.hub.BrowserSignIn(url) }
+func (a *App) BrowserSignOut() error                       { return a.hub.BrowserSignOut() }
+func (a *App) BrowserTestRead(url string) core.BrowserTest { return a.hub.BrowserTestRead(url) }
 
 // SecretInfo says where each secret's value will come from (session, env, ask).
 func (a *App) SecretInfo(secrets []extension.Secret) []core.SecretState {
