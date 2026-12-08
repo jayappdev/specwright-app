@@ -27,26 +27,29 @@ export function addressOf(s) {
   return /^https?:\/\//i.test(t) ? t : "https://" + t;
 }
 
-const secs = (ms) => (ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s");
+const secs = (ms) => (!(ms >= 1000) ? ms + " ms" : (ms / 1000).toFixed(1) + " s");
 
 // Test read: one page read as browse_page would, or why it stopped, with
 // the fix next to it
 function TestResult({ r, onSignIn, onAddHost, onAllow, busy }) {
-  const dom = domainOf(r.url);
+  const dom = domainOf(r.url || "");
   if (r.ok)
     return (
       <div className="bs-result ok" role="status">
         <p className="bs-result-head">
           <Icon.check /> <b>Read {r.title ? "“" + r.title + "”" : "the page"}</b>
           <small className="muted">
-            {r.chars.toLocaleString()} characters · {secs(r.ms)}
+            {(r.chars || 0).toLocaleString()} characters · {secs(r.ms || 0)}
           </small>
         </p>
         <p className="bs-result-url muted">Ended on {r.url}</p>
         {r.preview ? (
           <pre className="bs-preview">{r.preview}</pre>
         ) : (
-          <p className="muted">The page has no text.</p>
+          <p className="muted">
+            The page has no text, even after waiting a few seconds for it. If it shows text in the sign-in
+            window, it may be a page the AI cannot read; try a page further in.
+          </p>
         )}
         <small className="muted">This is what the AI and flows get from this page.</small>
       </div>
@@ -60,7 +63,7 @@ function TestResult({ r, onSignIn, onAddHost, onAllow, busy }) {
     <div className="bs-result fail" role="alert">
       <p className="bs-result-head">
         <Icon.warn /> <b>Could not read the page</b>
-        <small className="muted">{secs(r.ms)}</small>
+        <small className="muted">{secs(r.ms || 0)}</small>
       </p>
       {why && <p>{why}</p>}
       {!why && <p className="bs-result-err muted">{r.error}</p>}

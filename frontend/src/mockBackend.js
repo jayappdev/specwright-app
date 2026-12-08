@@ -848,6 +848,8 @@ export function createMockBackend(methods) {
         error: `the sign-in has expired: ${h} needs a sign-in at ${idp}. The person signs in again from Settings › Signed-in sites`,
       };
     }
+    // an app that never shows text to a read (/empty): the old view broke on it
+    if (u.pathname.startsWith("/empty")) return { ...t, ok: true, url: u.href, title: "App", ms: 8200 };
     const text = `Team wiki\n\nWelcome back. Recent pages:\n- Release checklist (updated today)\n- On-call rota\n- Architecture overview\n\nRevenue dashboard: Q4 on track.`;
     return {
       ...t,

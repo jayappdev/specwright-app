@@ -1,6 +1,8 @@
 package core
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"codegen/internal/browser"
@@ -26,5 +28,13 @@ func TestBrowserTestRead(t *testing.T) {
 	}
 	if e := (&browser.BlockedError{Site: "a.example.com", Host: "login.example.net"}).Error(); e == "" {
 		t.Fatal("empty")
+	}
+}
+
+// An empty page still says how long its text is: the result view reads it.
+func TestBrowserTestJSON(t *testing.T) {
+	data, err := json.Marshal(BrowserTest{OK: true, URL: "https://wiki.example.com/"})
+	if err != nil || !strings.Contains(string(data), `"chars":0`) || !strings.Contains(string(data), `"ms":0`) {
+		t.Fatalf("%s %v", data, err)
 	}
 }

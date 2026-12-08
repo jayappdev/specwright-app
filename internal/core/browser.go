@@ -10,6 +10,7 @@ import (
 	"codegen/internal/builtin"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -52,7 +53,7 @@ type BrowserTest struct {
 	OK      bool   `json:"ok"`
 	URL     string `json:"url"`               // where the read ended
 	Title   string `json:"title,omitempty"`   // the page's title
-	Chars   int    `json:"chars,omitempty"`   // the length of its text
+	Chars   int    `json:"chars"`             // the length of its text
 	Preview string `json:"preview,omitempty"` // its first lines, redacted
 	MS      int64  `json:"ms"`
 	// why it stopped: signin (the provider asks to sign in again),
@@ -63,17 +64,28 @@ type BrowserTest struct {
 	Error   string `json:"error,omitempty"`
 }
 
-// previewChars: how much of the page Test read shows
-const previewChars = 600
+// previewChars: how much of the page Test read shows; testWait: how long
+// Test read lets a page that builds itself with scripts settle (pages
+// behind single sign-on often do), as browse_page does when asked to wait
+const (
+	previewChars = 600
+	testWait     = 8 * time.Second
+)
 
 // BrowserTestRead reads one page as browse_page would and says how it went.
 // A failed read is a result, not an error.
-func (h *Hub) BrowserTestRead(url string) BrowserTest {
+func (h *Hub) BrowserTestRead(url string) (t BrowserTest) {
 	start := time.Now()
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	// a failure inside the read is a result too: it never takes the app down
+	defer func() {
+		if r := recover(); r != nil {
+			t = BrowserTest{URL: url, MS: time.Since(start).Milliseconds(), Problem: "other", Error: fmt.Sprintf("the read failed unexpectedly: %v", r)}
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	p, err := h.browsePage(ctx, url, 0)
-	t := BrowserTest{URL: url, MS: time.Since(start).Milliseconds()}
+	p, err := h.browsePage(ctx, url, testWait)
+	t = BrowserTest{URL: url, MS: time.Since(start).Milliseconds()}
 	if err != nil {
 		t.Error = h.Store.Redactor().String(err.Error())
 		var blocked *browser.BlockedError

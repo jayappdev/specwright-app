@@ -465,3 +465,28 @@ func TestSignInRecords(t *testing.T) {
 		t.Fatal(err, b.State().SignIns)
 	}
 }
+
+// A page that builds its text after loading, as apps behind single sign-on
+// often do: without a wait it reads empty; with one, its text.
+func TestReadScriptBuiltPage(t *testing.T) {
+	if testing.Short() || FindChrome() == "" {
+		t.Skip("needs Chrome")
+	}
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<html><title>App</title><body><div id="root"></div><script>setTimeout(()=>{document.getElementById("root").textContent="Dashboard ready"},1500)</script></body></html>`)
+	}))
+	defer site.Close()
+	_, port, _ := net.SplitHostPort(strings.TrimPrefix(site.URL, "http://"))
+	b := New(t.TempDir())
+	if _, err := b.SetDomains([]string{"localhost"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Read(context.Background(), "http://localhost:"+port+"/", 0)
+	if err != nil || p.Text != "" {
+		t.Fatalf("no wait: %q %v", p.Text, err)
+	}
+	p, err = b.Read(context.Background(), "http://localhost:"+port+"/", 8*time.Second)
+	if err != nil || p.Text != "Dashboard ready" {
+		t.Fatalf("with a wait: %q %v", p.Text, err)
+	}
+}
