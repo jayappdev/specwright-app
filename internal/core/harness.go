@@ -94,6 +94,19 @@ func (h *Hub) recordFor(step string) (dir string, f trace.Feature, path string) 
 	return dir, trace.Feature{}, harness.Path(dir, "")
 }
 
+// stepAssignment is a step's people: the feature's own assignment, else
+// the one named in the project's record before the feature existed (people
+// are often named for every step before Specify makes the feature).
+func (h *Hub) stepAssignment(step string) harness.Assignment {
+	project, f, rec := h.recordFor(step)
+	es, _ := harness.Read(rec)
+	if f.Dir != "" {
+		pr, _ := harness.Read(harness.Path(project, ""))
+		es = append(pr, es...)
+	}
+	return harness.AssignmentOf(es, step)
+}
+
 // docPath is a step document's path ("" when the step writes none).
 func docPath(project string, f trace.Feature, doc string) string {
 	switch {
@@ -165,7 +178,7 @@ func (h *Hub) recordDecision(step, run, kind, comment, by string) error {
 	if err != nil {
 		return err
 	}
-	a := harness.AssignmentOf(es, step)
+	a := h.stepAssignment(step)
 	title := h.stepTitle(step)
 	if kind != "changes" {
 		if err := checkApprover(a, by, title); err != nil {
@@ -354,11 +367,10 @@ func (h *Hub) AssignStep(step string, responsible []string, approver, waiver str
 		return HarnessView{}, err
 	}
 	_, _, rec := h.recordFor(step)
-	es, err := harness.Read(rec)
-	if err != nil {
+	if _, err := harness.Read(rec); err != nil {
 		return HarnessView{}, err
 	}
-	if old := harness.AssignmentOf(es, step); strings.Join(old.Responsible, "\n") != strings.Join(names, "\n") || old.Approver != approver || old.Waiver != waiver {
+	if old := h.stepAssignment(step); strings.Join(old.Responsible, "\n") != strings.Join(names, "\n") || old.Approver != approver || old.Waiver != waiver {
 		desc := fmt.Sprintf("%s: %s responsible, %s approves", h.stepTitle(step), strings.Join(names, ", "), approver)
 		if waiver != "" {
 			desc += ", " + waiver + " approves waivers"
@@ -435,11 +447,10 @@ func (h *Hub) SpecHarness(feature string) (HarnessView, error) {
 			}
 		}
 		_, _, rec := h.recordFor(s.ID)
-		es, err := harness.Read(rec)
-		if err != nil {
+		if _, err := harness.Read(rec); err != nil {
 			return v, err
 		}
-		hs := HarnessStep{Rule: rule, Title: s.Title, Assignment: harness.AssignmentOf(es, s.ID), Doc: d, Reviews: h.stepReviews(s.ID)}
+		hs := HarnessStep{Rule: rule, Title: s.Title, Assignment: h.stepAssignment(s.ID), Doc: d, Reviews: h.stepReviews(s.ID)}
 		hs.Blocking = harness.Blocking(hs.Reviews)
 		if p, ok, _ := harness.PersonaOf(h.Root(), s.ID); ok {
 			hs.Persona = &p
@@ -478,13 +489,12 @@ func (h *Hub) mergeTrace(project string, f trace.Feature, t *trace.File, now []t
 		return changed
 	}
 	rec := harness.Path(project, f.Dir)
-	es, _ := harness.Read(rec)
 	people := map[string][]string{}
 	entry := func(it trace.Item) harness.Entry {
 		step := harness.StepOfDoc(firstNonEmpty(it.Doc, "spec.md"))
 		rule, _ := harness.Rule(step)
 		if _, ok := people[step]; !ok {
-			people[step] = harness.AssignmentOf(es, step).Responsible
+			people[step] = h.stepAssignment(step).Responsible
 		}
 		// who changed the text is not known here (a run or a hand edit):
 		// the entry names the step's responsible people

@@ -353,11 +353,10 @@ func (h *Hub) DismissFinding(step, reviewID, findingID, by, reason string) (Harn
 		return HarnessView{}, errors.New("say who dismisses the finding, and why")
 	}
 	_, _, rec := h.recordFor(step)
-	es, err := harness.Read(rec)
-	if err != nil {
+	if _, err := harness.Read(rec); err != nil {
 		return HarnessView{}, err
 	}
-	a := harness.AssignmentOf(es, step)
+	a := h.stepAssignment(step)
 	if a.Approver == "" {
 		return HarnessView{}, fmt.Errorf("name %s's approver first: only they dismiss its findings", h.stepTitle(step))
 	}
@@ -366,7 +365,7 @@ func (h *Hub) DismissFinding(step, reviewID, findingID, by, reason string) (Harn
 	}
 	var f harness.Finding
 	var r harness.Review
-	_, err = harness.UpdateReviews(h.reviewsPath(step), func(rs []harness.Review) ([]harness.Review, error) {
+	_, err := harness.UpdateReviews(h.reviewsPath(step), func(rs []harness.Review) ([]harness.Review, error) {
 		for i := range rs {
 			if rs[i].ID != reviewID {
 				continue

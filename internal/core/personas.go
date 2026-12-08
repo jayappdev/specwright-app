@@ -323,11 +323,10 @@ func (h *Hub) DecideWaiver(standard string, approve bool, by, comment string) (H
 		return HarnessView{}, fmt.Errorf("plan.md lists no departure from %q", standard)
 	}
 	_, _, rec := h.recordFor("plan")
-	es, err := harness.Read(rec)
-	if err != nil {
+	if _, err := harness.Read(rec); err != nil {
 		return HarnessView{}, err
 	}
-	a := harness.AssignmentOf(es, "plan")
+	a := h.stepAssignment("plan")
 	who := firstNonEmpty(a.Waiver, a.Approver)
 	if who == "" {
 		return HarnessView{}, errors.New("name Plan's approver (and its waiver approver, if another person) first")
