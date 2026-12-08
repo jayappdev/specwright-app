@@ -20,6 +20,7 @@ import { ModelPicker } from "../../ModelPicker.jsx";
 import { PermMode } from "../../components/PermMode.jsx";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
+import { useFileDrop } from "../../Attachments.jsx";
 import { mdRender } from "../../markdown.js";
 import { CopyButton } from "../../CopyButton.jsx";
 import { continueInPlayground, toolSteps, toolCalls, asksUser, QUICK_REPLIES } from "../Playground.jsx";
@@ -230,7 +231,9 @@ export function FlowIntro() {
 function Composer({ value, onChange, onSend, label, placeholder, disabled, big, history = [] }) {
   const box = useRef(null),
     [tall, setTall] = useState(false),
-    hist = usePromptHistory(history, value, (v) => (onChange(v), update()), box);
+    hist = usePromptHistory(history, value, (v) => (onChange(v), update()), box),
+    // files dropped from this computer are saved in the project and connected
+    drop = useFileDrop(uploadFiles, { disabled, label: "Drop files to connect them to the conversation" });
   // grows with what is typed, up to the CSS max-height, then scrolls. It
   // never shrinks below a height the user dragged it to (the corner
   // handle); an empty box goes back to its own size.
@@ -248,7 +251,10 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big, 
     }
   };
   return (
-    <div className={"fi-composer" + (big ? " is-big" : "") + (tall ? " is-tall" : "")}>
+    <div
+      className={"fi-composer" + (big ? " is-big" : "") + (tall ? " is-tall" : "") + drop.className}
+      {...drop.props}
+    >
       <button
         type="button"
         className="fi-expand"

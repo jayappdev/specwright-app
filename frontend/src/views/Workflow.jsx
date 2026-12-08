@@ -20,6 +20,7 @@ import {
   approverName,
 } from "../store.js";
 import { Icon } from "../ui.jsx";
+import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { StepQueue } from "./StepQueue.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
@@ -352,6 +353,9 @@ function goSetUpSpecKit() {
   update();
   setTimeout(() => document.querySelector(".sk-card")?.scrollIntoView({ block: "start" }), 50);
 }
+
+// the heading the step's input lists dropped files under
+const FILES_HEAD = "Files (saved in the project; read them):";
 
 export function Workflow() {
   if (!S.ws || !S.wf) return <NeedWorkspace what="the workflow" />;
@@ -788,7 +792,29 @@ export function Workflow() {
         )}
 
         <div className="two-col">
-          <div className="card">
+          <FileDrop
+            className="card"
+            disabled={!editable}
+            label="Drop files to give them to this step"
+            onFiles={async (files) => {
+              // saved in the project; the input lists them, so the agent opens them
+              const saved = await saveDropped(files);
+              if (!saved.length) return;
+              const list = saved.map((f) => "- `" + f.path + "`").join("\n");
+              const now = st.input.trimEnd();
+              edit(
+                "input",
+                now.includes(FILES_HEAD)
+                  ? now + "\n" + list
+                  : (now ? now + "\n\n" : "") + FILES_HEAD + "\n" + list,
+              );
+              toast(
+                saved.length === 1
+                  ? `${saved[0].name} is saved in the project and listed in the ${st.title} step's input.`
+                  : `${saved.length} files are saved in the project and listed in the ${st.title} step's input.`,
+              );
+            }}
+          >
             <div className="card-head">
               <span className="card-index">1</span>
               <h3>Inputs</h3>
@@ -799,7 +825,8 @@ export function Workflow() {
               )}
             </div>
             <p className="wf-desc">
-              {st.ask}. Passed to <code className="inline-code">{st.cmd}</code> as its argument.
+              {st.ask}. Passed to <code className="inline-code">{st.cmd}</code> as its argument. Drop files
+              here to give them to the step.
             </p>
             <textarea
               rows={5}
@@ -808,7 +835,7 @@ export function Workflow() {
               value={st.input}
               onChange={(e) => edit("input", e.target.value)}
             />
-          </div>
+          </FileDrop>
           <div className="card">
             <div className="card-head">
               <span className="card-index">2</span>

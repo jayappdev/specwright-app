@@ -13,6 +13,61 @@ import { ago } from "../time.js";
 import { openGitHubImport } from "../components/GitHubImport.jsx";
 import { openLibraryEditor, deleteLibrary } from "./LibraryEditor.jsx";
 import { NeedWorkspace, SkillFiles } from "./Wizard.jsx";
+import { FileDrop } from "../Attachments.jsx";
+
+// dropped files: a skill's text, or a reason it is not one
+const SCRIPT_RE = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|ps1|bat|cmd|go|pl)$/i;
+const safeName = (n) => n.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "file";
+async function readText(f) {
+  if (f.size > 2 << 20) throw new Error(`${f.name} is larger than 2 MB`);
+  const t = await f.text();
+  if (t.includes("\u0000")) throw new Error(`${f.name} is not a text file`);
+  return t;
+}
+
+// newSkillFrom: a Markdown file dropped on Project skills opens a new skill
+// with it as its SKILL.md, named from its name: line or its file name
+async function newSkillFrom(files) {
+  const md = files.find((f) => /\.(md|markdown)$/i.test(f.name));
+  if (!md)
+    return toast(
+      "Drop a skill's SKILL.md (or another .md file) here to make a skill; drop other files on a skill to add them to it.",
+    );
+  try {
+    const text = await readText(md);
+    const named = /^---\n[\s\S]*?^name:\s*["']?([^"'\n]+)/m.exec(text)?.[1]?.trim();
+    const base = /^skill\.md$/i.test(md.name) ? "" : md.name.replace(/\.[^.]+$/, "");
+    await openLibraryEditor("project", "skill", null);
+    if (S.libEdit) {
+      S.libEdit.content = text;
+      S.libEdit.name = safeName((named || base).toLowerCase());
+      update();
+    }
+    if (files.length > 1)
+      toast("Made a skill from " + md.name + "; save it, then drop the other files on it.");
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+// addToSkill: files dropped on a skill are saved in its folder: scripts in
+// scripts/, the rest in docs/
+async function addToSkill(l, files) {
+  const done = [];
+  for (const f of files) {
+    const path = (SCRIPT_RE.test(f.name) ? "scripts/" : "docs/") + safeName(f.name);
+    try {
+      await backend.SaveSkillFile({ skill: l.name, path, content: await readText(f), oldPath: "" });
+      done.push(path);
+    } catch (e) {
+      toast(`${f.name}: ${errMsg(e)}`, "error");
+    }
+  }
+  if (done.length) {
+    toast(`Added ${done.join(", ")} to ${l.name}.`);
+    refresh();
+  }
+}
 
 const vers = () => (S.skVers ||= {});
 
@@ -70,7 +125,7 @@ export function Skills() {
           </div>
         </header>
 
-        <section className="kn-section">
+        <FileDrop className="kn-section" label="Drop a SKILL.md to make a skill of it" onFiles={newSkillFrom}>
           <div className="kn-section-head">
             <h2>
               <Icon.spark /> Project skills
@@ -101,7 +156,7 @@ export function Skills() {
               SKILL.md, docs and scripts.
             </p>
           )}
-        </section>
+        </FileDrop>
 
         <section className="kn-section">
           <div className="kn-section-head">
@@ -170,7 +225,11 @@ function SkillCard({ l }) {
     </span>
   );
   return (
-    <article className="kn-card sk-card">
+    <FileDrop
+      className="kn-card sk-card"
+      label={`Drop files to add them to ${l.name}`}
+      onFiles={(files) => addToSkill(l, files)}
+    >
       <div className="kn-card-top">
         <b>{l.name}</b>
         {state}
@@ -203,7 +262,7 @@ function SkillCard({ l }) {
         </button>
       </div>
       {open && <Versions l={l} v={v} />}
-    </article>
+    </FileDrop>
   );
 }
 

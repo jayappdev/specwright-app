@@ -44,7 +44,15 @@ import { AiProgress } from "../AiProgress.jsx";
 import { applyToolRevision, reloadTool } from "./tools/model.jsx";
 import { proposedTool } from "./tools/toolHistory.js";
 import { conversations, contextWindow, savedVersionOf } from "./askai.js";
-import { Sources, SWITCHES, SRC_ICON, srcLabel, prepareConnectors } from "../components/Sources.jsx";
+import {
+  Sources,
+  SWITCHES,
+  SRC_ICON,
+  srcLabel,
+  prepareConnectors,
+  uploadFiles,
+} from "../components/Sources.jsx";
+import { useFileDrop } from "../Attachments.jsx";
 import { sourcesBlock } from "./flows/intro.js";
 import { Automate } from "../components/AutomateWizard.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
@@ -940,6 +948,10 @@ function AskComposer({ box, last, running, anyRunning, turns }) {
   const p = pg();
   const lc = lastContext(turns);
   const send = () => (last ? reply(last.id, p.prompt) : run());
+  // files dropped from this computer are saved in the project and connected
+  const drop = useFileDrop((files) => uploadFiles(pg(), files), {
+    label: "Drop files to connect them to the conversation",
+  });
   // Up and Down: this conversation's earlier questions
   const hist = usePromptHistory(
     turns.map(promptOf).filter((q) => q !== "(prompt)"),
@@ -948,7 +960,7 @@ function AskComposer({ box, last, running, anyRunning, turns }) {
     box,
   );
   return (
-    <div className="chat-composer pg-composer">
+    <div className={"chat-composer pg-composer" + drop.className} {...drop.props}>
       <div className="chat-compose-card">
         <ContextChips />
         <textarea

@@ -306,6 +306,25 @@
   border-color: var(--focus) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent);
 }
+/* a place files can be dropped, while files are over it */
+.file-drop-over {
+  position: relative;
+  outline: 2px dashed var(--focus);
+  outline-offset: 2px;
+}
+.file-drop-over::after {
+  content: attr(data-drop-label);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--focus) 12%, var(--bg) 78%);
+  color: var(--fg);
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 5;
+}
 .lib-actions {
   display: inline-flex;
   gap: 2px;
