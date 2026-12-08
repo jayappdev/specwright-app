@@ -33,6 +33,11 @@ func LoadPeople(root string) ([]Person, error) {
 	if err := json.Unmarshal(b, &ps); err != nil {
 		return nil, errors.New(".codegen/people.json is not valid JSON: " + err.Error())
 	}
+	for i := range ps {
+		for j, r := range ps[i].Roles {
+			ps[i].Roles[j] = CurrentID(r)
+		}
+	}
 	return ps, nil
 }
 

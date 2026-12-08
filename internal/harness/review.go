@@ -186,7 +186,7 @@ func Blocking(latest []Review) []string {
 
 // reviewPrefix gives each persona's findings their own ids (DEV-001).
 var reviewPrefix = map[string]string{
-	ProductOwner: "PO", Architect: "ARC", Developer: "DEV", DevOps: "OPS", TechWriter: "DOC", Reviewer: "REV", QAEngineer: "QA",
+	ProductOwner: "PO", Architect: "ARC", Developer: "DEV", DevOps: "OPS", TechDocumentor: "DOC", Reviewer: "REV", QAEngineer: "QA",
 }
 
 var fenceRE = regexp.MustCompile("(?s)```(?:json|findings)?[ \\t]*\\n(.*?)```")

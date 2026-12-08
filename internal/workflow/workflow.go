@@ -228,7 +228,7 @@ func verifyStep(o Options) Step {
 const DocumentCmd = "/flowwright.document"
 
 // documentStep writes the feature's docs set after Verify (optional), led
-// by the Tech Writer persona: a home page, the spec, the design, the
+// by the Tech Documentor persona: a home page, the spec, the design, the
 // reviews, the test results and the release notes.
 func documentStep(o Options) Step {
 	return Step{ID: "document", Title: "Document", Cmd: DocumentCmd, Ask: "What to document, beyond the feature's docs set",

@@ -92,7 +92,7 @@ func ParsePersona(text string) (Persona, error) {
 		k, v = strings.TrimSpace(k), strings.Trim(strings.TrimSpace(v), `"'`)
 		switch k {
 		case "id":
-			p.ID = v
+			p.ID = CurrentID(v)
 		case "name":
 			p.Name = v
 		case "version":
@@ -167,8 +167,14 @@ func LoadPersonas(root string) ([]Persona, error) {
 		if err != nil {
 			return nil, err
 		}
+		name := strings.TrimSuffix(e.Name(), ".md")
+		if n := CurrentID(name); n != name {
+			if _, err := os.Stat(filepath.Join(PersonaDir(root), n+".md")); err == nil {
+				continue // saved again under its new id
+			}
+		}
 		p, err := ParsePersona(string(b))
-		if err == nil && p.ID+".md" != e.Name() {
+		if err == nil && p.ID != CurrentID(name) {
 			err = fmt.Errorf("its id is %s: name the file %s.md", p.ID, p.ID)
 		}
 		if err != nil {
@@ -248,13 +254,22 @@ func SavePersona(root, text string) (Persona, error) {
 	if err := os.WriteFile(tmp, []byte(p.Text), 0o644); err != nil {
 		return p, err
 	}
-	return p, os.Rename(tmp, path)
+	if err := os.Rename(tmp, path); err != nil {
+		return p, err
+	}
+	for _, o := range oldIDs(p.ID) { // the file under its old id is replaced
+		_ = os.Remove(filepath.Join(PersonaDir(root), o+".md"))
+	}
+	return p, nil
 }
 
 // ResetPersona removes a project's own file of a built-in persona.
 func ResetPersona(root, id string) error {
 	if _, ok := builtins()[id]; !ok {
 		return fmt.Errorf("%s is not a built-in persona", id)
+	}
+	for _, o := range oldIDs(id) {
+		_ = os.Remove(filepath.Join(PersonaDir(root), o+".md"))
 	}
 	err := os.Remove(filepath.Join(PersonaDir(root), id+".md"))
 	if errors.Is(err, os.ErrNotExist) {

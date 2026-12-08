@@ -1,6 +1,6 @@
 ---
-id: tech-writer
-name: Tech Writer
+id: tech-documentor
+name: Tech Documentor
 version: 2
 knowledge: []                    # e.g. the style guide, the product glossary, the docs site's templates
 ---

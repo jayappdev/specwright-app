@@ -398,7 +398,7 @@ func TestHarnessStandards(t *testing.T) {
 	}
 	// its reviewer's instructions come with it: DevOps for Implement
 	if !strings.Contains(extra, "## Reviewed by: DevOps") || !strings.Contains(extra, "Force-push") ||
-		!strings.Contains(extra, "## Reviewed by: Tech Writer") || !strings.Contains(extra, "PRICE_NOT_FOUND") ||
+		!strings.Contains(extra, "## Reviewed by: Tech Documentor") || !strings.Contains(extra, "PRICE_NOT_FOUND") ||
 		strings.Contains(extra, "## Reviewed by: Developer") {
 		t.Fatalf("%q", extra)
 	}
@@ -406,11 +406,11 @@ func TestHarnessStandards(t *testing.T) {
 		!strings.Contains(pl, "When you review the Plan") || used[len(used)-1].Reviewer.ID != harness.Developer {
 		t.Fatalf("%q", pl)
 	}
-	// QA reviews Tasks; the optional Document step runs as the Tech Writer, with the docs set to write
+	// QA reviews Tasks; the optional Document step runs as the Tech Documentor, with the docs set to write
 	if ta, _, _ := h.personaPrompt("tasks"); !strings.Contains(ta, "## Reviewed by: QA Engineer") || !strings.Contains(ta, "When you review Tasks, check\n- [ ] Every active FR/SC has a test task") {
 		t.Fatalf("%q", ta)
 	}
-	if do, tw, _ := h.personaPrompt("document"); tw == nil || tw.ID != harness.TechWriter || !strings.Contains(do, "Home page") && !strings.Contains(do, "home page") {
+	if do, tw, _ := h.personaPrompt("document"); tw == nil || tw.ID != harness.TechDocumentor || !strings.Contains(do, "Home page") && !strings.Contains(do, "home page") {
 		t.Fatalf("%v %q", tw, do)
 	}
 	if g := h.documentGuide(h.specDir(), ""); !strings.Contains(g, "`specs/001-orders/docs/README.md`") || !strings.Contains(g, "`specs/001-orders/docs/release.md`") ||

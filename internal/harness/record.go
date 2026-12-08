@@ -128,6 +128,12 @@ func Read(path string) ([]Entry, error) {
 		if err := json.Unmarshal([]byte(ln), &e); err != nil {
 			return out, fmt.Errorf("%s line %d is not valid JSON: %v", filepath.Base(path), n, err)
 		}
+		if e.Persona != "" { // a persona renamed since
+			if n := CurrentID(e.Persona); n != e.Persona {
+				e.PersonaVersion = strings.Replace(e.PersonaVersion, e.Persona+"@", n+"@", 1)
+				e.Persona = n
+			}
+		}
 		out = append(out, e)
 	}
 	return out, sc.Err()

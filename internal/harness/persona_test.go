@@ -25,12 +25,12 @@ func TestPersonas(t *testing.T) {
 		!strings.Contains(ps[3].Body, "Force-push") {
 		t.Fatalf("%+v", ps[3])
 	}
-	if ps[4].ID != TechWriter || strings.Join(ps[4].Leads, ",") != "document" || strings.Join(ps[4].Supports, ",") != "tasks,implement" ||
+	if ps[4].ID != TechDocumentor || strings.Join(ps[4].Leads, ",") != "document" || strings.Join(ps[4].Supports, ",") != "tasks,implement" ||
 		!strings.Contains(ps[4].Body, "When you review Tasks") {
 		t.Fatalf("%+v", ps[4])
 	}
 	if !strings.Contains(ps[2].Body, "dependency injection") || !strings.Contains(ps[4].Body, "[Home](README.md)") {
-		t.Fatal("the Developer's design rules and the Tech Writer's home page")
+		t.Fatal("the Developer's design rules and the Tech Documentor's home page")
 	}
 	if ps[5].ID != Reviewer || ps[5].Source != BuiltIn || strings.Join(ps[5].Leads, ",") != "analyze" ||
 		strings.Join(ps[5].Supports, ",") != "constitution" || !strings.Contains(ps[5].Body, "A-001") {

@@ -48,29 +48,33 @@ var versionFileRE = regexp.MustCompile(`^v(\d+)-([a-z-]+)-([0-9a-f]+)\.md$`)
 
 // KeptVersions are a persona's kept versions, newest first.
 func KeptVersions(project, id string) ([]Persona, error) {
-	ents, err := os.ReadDir(filepath.Join(VersionsDir(project), id))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
 	var out []Persona
-	for _, e := range ents {
-		m := versionFileRE.FindStringSubmatch(e.Name())
-		if m == nil {
+	seen := map[string]bool{}
+	for _, dir := range append([]string{id}, oldIDs(id)...) { // and those kept under an old id
+		ents, err := os.ReadDir(filepath.Join(VersionsDir(project), dir))
+		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(VersionsDir(project), id, e.Name()))
 		if err != nil {
-			continue
+			return nil, err
 		}
-		p, err := ParsePersona(string(b))
-		if err != nil {
-			continue
+		for _, e := range ents {
+			m := versionFileRE.FindStringSubmatch(e.Name())
+			if m == nil {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join(VersionsDir(project), dir, e.Name()))
+			if err != nil {
+				continue
+			}
+			p, err := ParsePersona(string(b))
+			if err != nil || seen[p.Hash] {
+				continue
+			}
+			seen[p.Hash] = true
+			p.Source = m[2]
+			out = append(out, p)
 		}
-		p.Source = m[2]
-		out = append(out, p)
 	}
 	SortVersions(out)
 	return out, nil

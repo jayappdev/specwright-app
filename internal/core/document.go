@@ -1,6 +1,6 @@
 package core
 
-// The Document step (optional, after Verify): the Tech Writer persona
+// The Document step (optional, after Verify): the Tech Documentor persona
 // writes the feature's docs set, home page first, from the approved
 // documents, the reviews and Verify's results, which the guide gives it.
 

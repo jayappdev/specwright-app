@@ -13,19 +13,43 @@ import (
 
 // Persona ids (the roles people are asked for, and the step leads).
 const (
-	ProductOwner = "product-owner"
-	Architect    = "architect"
-	Developer    = "developer"
-	DevOps       = "devops"
-	TechWriter   = "tech-writer"
-	Reviewer     = "reviewer"
-	QAEngineer   = "qa-engineer"
+	ProductOwner   = "product-owner"
+	Architect      = "architect"
+	Developer      = "developer"
+	DevOps         = "devops"
+	TechDocumentor = "tech-documentor"
+	Reviewer       = "reviewer"
+	QAEngineer     = "qa-engineer"
 )
 
 // Roles are the roles a person can have, in order, with their names.
 var Roles = []struct{ ID, Name string }{
 	{ProductOwner, "Product Owner"}, {Architect, "Architect"}, {Developer, "Developer"}, {DevOps, "DevOps"},
-	{TechWriter, "Tech Writer"}, {Reviewer, "Reviewer"}, {QAEngineer, "QA Engineer"},
+	{TechDocumentor, "Tech Documentor"}, {Reviewer, "Reviewer"}, {QAEngineer, "QA Engineer"},
+}
+
+// Renamed are persona ids that changed, old to new. A project's persona
+// files, people's roles, kept versions and record entries that use an old
+// id are read as the new one, so nothing saved before the rename is lost.
+var Renamed = map[string]string{"tech-writer": TechDocumentor}
+
+// CurrentID is a persona id after any rename.
+func CurrentID(id string) string {
+	if n, ok := Renamed[id]; ok {
+		return n
+	}
+	return id
+}
+
+// oldIDs are the ids a persona had before (none for most).
+func oldIDs(id string) []string {
+	var out []string
+	for o, n := range Renamed {
+		if n == id {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // RoleName is a role's display name ("" when unknown).
@@ -59,12 +83,12 @@ var Rules = []StepRule{
 	{Step: "specify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
 	{Step: "clarify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
 	{Step: "plan", Lead: Architect, Support: []string{Developer}, Responsible: []string{Architect, Developer}, Doc: "plan.md"},
-	{Step: "tasks", Lead: Developer, Support: []string{DevOps, TechWriter, QAEngineer}, Responsible: []string{Developer}, Doc: "tasks.md"},
+	{Step: "tasks", Lead: Developer, Support: []string{DevOps, TechDocumentor, QAEngineer}, Responsible: []string{Developer}, Doc: "tasks.md"},
 	{Step: "analyze", Lead: Reviewer, Responsible: []string{Reviewer}},
-	{Step: "implement", Lead: Developer, Support: []string{DevOps, TechWriter}, Responsible: []string{Developer}},
+	{Step: "implement", Lead: Developer, Support: []string{DevOps, TechDocumentor}, Responsible: []string{Developer}},
 	{Step: "verify", Lead: QAEngineer, Responsible: []string{QAEngineer}},
 	// Document is optional (the last step): the feature's docs set, home page first
-	{Step: "document", Lead: TechWriter, Support: []string{ProductOwner}, Responsible: []string{TechWriter}, Doc: DocsHome},
+	{Step: "document", Lead: TechDocumentor, Support: []string{ProductOwner}, Responsible: []string{TechDocumentor}, Doc: DocsHome},
 }
 
 // ConstitutionDoc is the constitution's name (it belongs to the project, not
