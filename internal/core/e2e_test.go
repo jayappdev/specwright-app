@@ -107,6 +107,14 @@ func TestSpecWorkflowEndToEnd(t *testing.T) {
 		waitFor(t, ch, id, "gate.wait")
 		if f := docs[s.ID]; f != nil {
 			f()
+			// the reviews started at the gate, maybe before the document
+			// was written: review it again, as the gate's button does
+			if len(rule.Support) > 0 {
+				waitReviews(t, h, s.ID)
+				if _, err := h.ReviewStep(s.ID); err != nil {
+					t.Fatal(s.ID, err)
+				}
+			}
 		}
 		switch s.ID {
 		case "implement":
@@ -194,7 +202,7 @@ func TestSpecWorkflowEndToEnd(t *testing.T) {
 	}
 	for _, s := range wf.Steps {
 		rule, _ := harness.Rule(s.ID)
-		if count["approved:"+s.ID] != 1 || count["consulted:"+s.ID] < 1+len(rule.Support) || count["reviewed:"+s.ID] != len(rule.Support) {
+		if count["approved:"+s.ID] != 1 || count["consulted:"+s.ID] < 1+len(rule.Support) || count["reviewed:"+s.ID] < len(rule.Support) {
 			t.Errorf("%s: approved %d, consulted %d, reviewed %d", s.ID, count["approved:"+s.ID], count["consulted:"+s.ID], count["reviewed:"+s.ID])
 		}
 	}

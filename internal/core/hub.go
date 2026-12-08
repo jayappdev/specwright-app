@@ -852,6 +852,22 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// The Document step's guide reads the reviews, the record and the step
+	// titles, which take h.mu themselves: build it before taking the lock.
+	// A read lock is not re-entrant: a writer waiting between the two read
+	// locks blocks both for ever.
+	docGuide := ""
+	h.mu.RLock()
+	isDoc := h.wf != nil && h.wf.Index(stepID) >= 0 && h.wf.Steps[h.wf.Index(stepID)].Cmd == workflow.DocumentCmd
+	docProject := h.profile.SpecProject
+	h.mu.RUnlock()
+	if isDoc {
+		docDir := root
+		if docProject != "" {
+			docDir = filepath.Join(root, filepath.FromSlash(docProject))
+		}
+		docGuide = h.documentGuide(docDir, docProject)
+	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	i := h.wf.Index(stepID)
@@ -871,7 +887,7 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	case workflow.VerifyCmd:
 		w.Steps[i].Guide = verifyGuide(dir, project)
 	case workflow.DocumentCmd:
-		w.Steps[i].Guide = h.documentGuide(dir, project)
+		w.Steps[i].Guide = docGuide
 	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
