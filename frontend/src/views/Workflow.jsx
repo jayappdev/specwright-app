@@ -11,11 +11,13 @@ import {
   errMsg,
   saveWorkflow,
   currentStep,
+  wfComplete,
   totals,
   isCopilot,
   fmtK,
   loadStepEvents,
   downloadProjectZip,
+  approverName,
 } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { StepQueue } from "./StepQueue.jsx";
@@ -23,6 +25,7 @@ import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { RunSettings } from "../components/RunSettings.jsx";
+import { StepPeople, ApproveAs, GateEvidence } from "../components/Harness.jsx";
 
 export const STATE_LABEL = {
   locked: "Locked",
@@ -69,7 +72,7 @@ function Lifecycle({ wf }) {
     Y = 72,
     H = 62,
     cur = currentStep(wf),
-    allDone = wf.steps.every((s) => s.status === "done");
+    allDone = wfComplete(wf);
   const x = (k) => X0 + k * (W + G),
     total = x(n - 1) + W + X0;
   const tone = {
@@ -313,7 +316,12 @@ const OPTS = [
 
 async function decide(st, kind) {
   try {
-    await backend.Decide(st.lastRun, kind, kind === "changes" ? st.feedback || "" : "");
+    // the person deciding, and their comment, go into the record (core harness.go)
+    const by = (S.wfApproveAs ?? approverName(st.id)) || "";
+    const comment = kind === "changes" ? st.feedback || "" : S.wfComment || "";
+    await backend.Decide(st.lastRun, kind, comment, by);
+    S.wfComment = "";
+    S.wfApproveAs = undefined;
     if (kind === "changes") {
       st.feedback = "";
       saveWorkflow();
@@ -352,7 +360,7 @@ export function Workflow() {
     st = wf.steps[i],
     state = stepState(wf, i),
     cur = currentStep(wf);
-  const allDone = wf.steps.every((s) => s.status === "done");
+  const allDone = wfComplete(wf);
   const lcHidden = !!S.layout["wf:lc:c"];
   const editable = !["running", "paused"].includes(state);
   const evs = st.lastRun ? S.events[st.lastRun] || [] : [];
@@ -362,6 +370,7 @@ export function Workflow() {
     state === "paused" && !evs.some((e) => e.type === "run.end")
       ? [...evs].reverse().find((e) => e.type === "gate.wait")?.gate || "approval"
       : null;
+  const blocking = S.harness?.steps?.find((x) => x.rule.step === st.id)?.blocking || [];
   const prov = S.setup.provider;
   const checks = [
     [
@@ -405,6 +414,7 @@ export function Workflow() {
               </span>
               <span className="grow">
                 {s.title}
+                {s.optional && <span className="muted"> (optional)</span>}
                 {k === cur && !allDone && (
                   <>
                     {" "}
@@ -602,6 +612,7 @@ export function Workflow() {
             </button>
           </div>
         )}
+        {wf.id?.startsWith("speckit") && <StepPeople stepId={st.id} locked={!editable} />}
         <StepQueue step={st} />
         {gate && (
           <div className={"gate-banner" + (gate === "loop" ? " loop" : "")}>
@@ -634,10 +645,43 @@ export function Workflow() {
                 )}
               </div>
             </div>
+            {gate !== "loop" && S.harness && wf.id?.startsWith("speckit") && (
+              <GateEvidence
+                stepId={st.id}
+                runId={st.lastRun}
+                onRequestChanges={(text) => {
+                  st.feedback = text;
+                  S.wfChanges = true;
+                  update();
+                  setTimeout(() => document.getElementById("wf-feedback")?.focus(), 30);
+                }}
+              />
+            )}
+            {!S.wfChanges && gate !== "loop" && S.harness && (
+              <ApproveAs
+                value={S.wfApproveAs ?? approverName(st.id)}
+                onChange={(v) => ((S.wfApproveAs = v), update())}
+                comment={S.wfComment || ""}
+                onComment={(v) => ((S.wfComment = v), update())}
+              />
+            )}
             {!S.wfChanges ? (
               <div className="gate-actions">
-                <button className="btn primary" onClick={() => decide(st, "approve")}>
-                  {gate === "loop" ? "Accept output" : "Approve and continue"}
+                <button
+                  className="btn primary"
+                  disabled={gate !== "loop" && blocking.length > 0}
+                  title={
+                    gate !== "loop" && blocking.length
+                      ? "Cannot be approved yet: " + blocking.join("; ")
+                      : undefined
+                  }
+                  onClick={() => decide(st, "approve")}
+                >
+                  {gate === "loop"
+                    ? "Accept output"
+                    : S.harness
+                      ? `Approve as ${(S.wfApproveAs ?? approverName(st.id)) || "…"}`
+                      : "Approve and continue"}
                 </button>
                 <button
                   className="btn secondary"

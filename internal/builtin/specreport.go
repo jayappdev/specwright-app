@@ -8,7 +8,9 @@ package builtin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 )
 
@@ -19,6 +21,10 @@ type SpecReportArgs struct {
 	Verified bool     // its build and tests ran and passed
 	Evidence string   // the command and its result, or why it could not run
 	Files    []string // the files the run changed for it (its code links)
+	// Verify: the tests run for the requirement, and the coverage (percent;
+	// -1 when not given)
+	Tests    []string
+	Coverage float64
 }
 
 func specReport(ctx context.Context, b *Box, a args) (string, error) {
@@ -26,7 +32,7 @@ func specReport(ctx context.Context, b *Box, a args) (string, error) {
 		return "", errors.New("there is no Spec workflow run here")
 	}
 	r := SpecReportArgs{Item: strings.ToUpper(strings.TrimSpace(a.str("item"))), Outcome: strings.ToLower(strings.TrimSpace(a.str("outcome"))),
-		Verified: a.flag("verified"), Evidence: a.str("evidence"), Files: a.strs("files")}
+		Verified: a.flag("verified"), Evidence: a.str("evidence"), Files: a.strs("files"), Tests: a.strs("tests"), Coverage: a.percent("coverage")}
 	if r.Item == "" {
 		return "", errors.New("say which item: a task (T012) in Implement, a requirement (FR-003) in Verify")
 	}
@@ -39,4 +45,28 @@ func specReport(ctx context.Context, b *Box, a args) (string, error) {
 		return "", errors.New("give the evidence: the command you ran and its result")
 	}
 	return b.specReport(ctx, r)
+}
+
+// percent reads a percentage (82.5, "82.5%"); -1 when not given or not a
+// number from 0 to 100.
+func (a args) percent(k string) float64 {
+	n := -1.0
+	switch v := a[k].(type) {
+	case float64:
+		n = v
+	case int:
+		n = float64(v)
+	case json.Number:
+		if f, err := v.Float64(); err == nil {
+			n = f
+		}
+	case string:
+		if f, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(v), "%")), 64); err == nil {
+			n = f
+		}
+	}
+	if n < 0 || n > 100 {
+		return -1
+	}
+	return n
 }

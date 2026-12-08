@@ -30,10 +30,14 @@ type Phase struct {
 	Note  string `json:"note,omitempty"` // what is missing, the waiver's reason, the redo's feedback, why it failed
 	// Verified: the run reported its build and tests passed (spec_report),
 	// with Evidence ("mvn test: 14 passed")
-	Verified bool      `json:"verified,omitempty"`
-	Evidence string    `json:"evidence,omitempty"`
-	Files    []string  `json:"files,omitempty"` // what the run changed for it
-	By       string    `json:"by,omitempty"`    // who accepted or waived it: "you", "the done check"
+	Verified bool     `json:"verified,omitempty"`
+	Evidence string   `json:"evidence,omitempty"`
+	Files    []string `json:"files,omitempty"` // what the run changed for it
+	// Tests and Coverage: what Verify ran for a requirement, and the line
+	// coverage (percent) it reported
+	Tests    []string  `json:"tests,omitempty"`
+	Coverage *float64  `json:"coverage,omitempty"`
+	By       string    `json:"by,omitempty"` // who accepted or waived it: "you", "the done check"
 	At       time.Time `json:"at"`
 }
 
@@ -99,13 +103,13 @@ func reopen(it *Item, at time.Time) {
 var Tracked = []string{"clarify", "plan", "tasks", "implement", "verify"}
 
 // QueueItems are a phase's items, in order: Implement's tasks (tasks.md
-// order); the requirements for Clarify, Plan and Tasks. Removed items are
-// out.
+// order); the requirements for Clarify, Plan and Tasks. Removed,
+// superseded and obsolete items are out.
 func QueueItems(t File, phase string) []Item {
 	var out []Item
 	for _, it := range t.Items {
-		if !it.Removed.IsZero() {
-			continue
+		if !it.Active() {
+			continue // removed, superseded or obsolete
 		}
 		if phase == "implement" && it.Kind == "task" || phase != "implement" && it.Kind == "requirement" { // verify: the requirements
 			out = append(out, it)

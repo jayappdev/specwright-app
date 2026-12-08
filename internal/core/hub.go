@@ -25,7 +25,6 @@ import (
 	"codegen/internal/extension"
 	"codegen/internal/memory"
 	"codegen/internal/safeenv"
-	"codegen/internal/session"
 	"codegen/internal/speckit"
 	"codegen/internal/store"
 	"codegen/internal/watch"
@@ -93,6 +92,7 @@ type Hub struct {
 	traceMu   sync.Mutex          // trace.json: one writer at a time
 	perms     permissionState     // permission prompts (permissions.go)
 	runs      map[string]*workflow.Run
+	reviewing map[string]bool // the reviews running now (reviews.go)
 	testCalls chan testCall
 	trig      *triggerStore  // triggers.go: the open project's trigger state
 	sched     sync.WaitGroup // the triggers' scheduler goroutines (Close waits for them)
@@ -789,6 +789,9 @@ func (h *Hub) onStepStatus(stepID, status, runID string) {
 	if status != "running" {
 		h.specReadDone(stepID, runID)
 	}
+	if status == "paused" && h.harnessOn() {
+		h.onGate(stepID, runID) // the step's reviewers review its work, in the background (reviews.go)
+	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 }
 
@@ -838,6 +841,13 @@ func (h *Hub) activeRun() *workflow.Run {
 
 // Compose returns the prompt step stepID would be sent with.
 func (h *Hub) Compose(stepID, feedback string) (string, error) {
+	extra, _, _ := h.personaPrompt(stepID)
+	return h.composeWith(stepID, feedback, extra)
+}
+
+// composeWith composes a step's prompt with the persona layer's part
+// (personas.go) added to its guide.
+func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	root, err := h.need()
 	if err != nil {
 		return "", err
@@ -857,8 +867,14 @@ func (h *Hub) Compose(stepID, feedback string) (string, error) {
 		dir = filepath.Join(root, filepath.FromSlash(project))
 	}
 	specKitStep(dir, speckit.Status(dir).Integration, project, &w.Steps[i])
-	if w.Steps[i].Cmd == workflow.VerifyCmd {
+	switch w.Steps[i].Cmd {
+	case workflow.VerifyCmd:
 		w.Steps[i].Guide = verifyGuide(dir, project)
+	case workflow.DocumentCmd:
+		w.Steps[i].Guide = h.documentGuide(dir, project)
+	}
+	if extra = strings.TrimSpace(extra); extra != "" {
+		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
 	}
 	libs, prof := rebased(project, h.libsFor(root, h.profile), h.profile)
 	return workflow.Compose(&w, i, prof, libs, h.toolRefs(), feedback), nil
@@ -897,7 +913,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 		h.mu.RUnlock()
 		return "", fmt.Errorf("cannot run %s: %s", h.wf.Steps[i].Title, why)
 	}
-	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit") || h.wf.Steps[i].Cmd == workflow.VerifyCmd
+	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit") || h.wf.Steps[i].Cmd == workflow.VerifyCmd || h.wf.Steps[i].Cmd == workflow.DocumentCmd
 	h.mu.RUnlock()
 	dir := h.specDir()
 	if specRun && !speckit.Status(dir).Initialized {
@@ -919,19 +935,21 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	if specRun {
 		_, _ = speckit.EnsureTemplates(dir) // EARS spec, plan design elements, tagged tasks (speckit/templates.go)
 	}
-	prompt, err := h.Compose(stepID, "")
+	extra, persona, used := h.personaPrompt(stepID)
+	prompt, err := h.composeWith(stepID, "", extra)
 	if err != nil {
 		return "", err
 	}
 	o.Prompt = prompt
 	o.Recompose = func(fb string) string {
-		p, _ := h.Compose(stepID, fb)
+		p, _ := h.composeWith(stepID, fb, extra)
 		return p
 	}
 	run, err := runner.Start(h.ctx, h.wf.ID, stepID, o)
 	if err != nil {
 		return "", err
 	}
+	h.recordConsulted(stepID, run.Session.ID, persona, used)
 	h.mu.Lock()
 	h.runs[run.Session.ID] = run
 	h.mu.Unlock()
@@ -1034,27 +1052,10 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 	return run.Session.ID, nil
 }
 
-// Decide answers the approval gate of a paused run: approve, changes or reject.
+// Decide answers the approval gate of a paused run: approve, changes or
+// reject, as git's user.name (DecideAs names the person; harness.go).
 func (h *Hub) Decide(runID, kind, feedback string) error {
-	switch kind {
-	case "approve", "changes", "reject":
-	default:
-		return fmt.Errorf("unknown decision %q", kind)
-	}
-	h.mu.RLock()
-	run := h.runs[runID]
-	h.mu.RUnlock()
-	if run == nil {
-		return fmt.Errorf("run %s is not live (it may have been interrupted)", runID)
-	}
-	// the phase rule: a tracked step is approved only when every item is
-	// done or waived (queue.go)
-	if kind == "approve" {
-		if n := h.phaseOpen(run.Session.Step); n > 0 {
-			return openError(run.Session.Step, n)
-		}
-	}
-	return run.Session.Decide(session.Decision{Kind: kind, Feedback: feedback})
+	return h.DecideAs(runID, kind, feedback, "")
 }
 
 // CancelRun stops a live run.

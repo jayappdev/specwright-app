@@ -148,13 +148,15 @@ type Row struct {
 	Code      []string `json:"code"`      // files its tasks changed (as their runs reported)
 	Verified  int      `json:"verified"`  // its test tasks reported verified
 	// Status: specified | designed | planned | building | built | verified
-	// (built, and every test task verified; or Verify passed it)
-	Status string `json:"status"`
+	// (built, and every test task verified; or Verify passed it); or
+	// superseded | obsolete (not counted)
+	Status       string `json:"status"`
+	SupersededBy string `json:"supersededBy,omitempty"`
 }
 
 // Gap is one thing the coverage check found missing.
 type Gap struct {
-	Code    string `json:"code"` // no-design, no-tasks, no-test, task-untraced, design-untraced, dangling, removed-linked, no-design-elements
+	Code    string `json:"code"` // no-design, no-tasks, no-test, task-untraced, design-untraced, dangling, removed-linked, obsolete-linked, no-design-elements
 	ID      string `json:"id,omitempty"`
 	Level   string `json:"level"` // error | warning
 	Message string `json:"message"`
@@ -198,6 +200,9 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 	ids := sortedIDs(byID)
 	for _, id := range ids {
 		it := byID[id]
+		if it.Status != "" {
+			continue // superseded or obsolete: ignored, and links to it flagged
+		}
 		switch it.Kind {
 		case "clarification":
 			for _, l := range it.Links {
@@ -265,7 +270,10 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 			}
 		}
 		for _, l := range it.Links {
-			if _, ok := byID[l]; ok {
+			if to, ok := byID[l]; ok {
+				if to.Status != "" {
+					gap("obsolete-linked", it.ID, "warning", "%s still points to %s, which is %s%s.", it.ID, l, to.Status, byText(to.SupersededBy))
+				}
 				continue
 			}
 			if removed[l] {
@@ -281,6 +289,12 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 	for _, id := range ids {
 		it := byID[id]
 		if it.Kind != "requirement" {
+			continue
+		}
+		if it.Status != "" {
+			// listed, marked, and not counted: no coverage gaps
+			m.Rows = append(m.Rows, Row{ID: id, Text: it.Text, Pattern: it.Pattern, Status: it.Status, SupersededBy: it.SupersededBy,
+				Design: []string{}, Tasks: []string{}, Tests: []string{}, Code: []string{}, Clarified: []string{}})
 			continue
 		}
 		m.Requirements++
@@ -313,6 +327,13 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 		m.Rows = append(m.Rows, r)
 	}
 	return m
+}
+
+func byText(id string) string {
+	if id == "" {
+		return ""
+	}
+	return " by " + id
 }
 
 func sortedIDs(m map[string]Item) []string {

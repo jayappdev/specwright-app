@@ -66,6 +66,8 @@ type Box struct {
 	specIndex func(ctx context.Context, q SpecQuery) (string, error)
 	// specReport: spec_report
 	specReport func(ctx context.Context, r SpecReportArgs) (string, error)
+	// specPropose: spec_propose_obsolete
+	specPropose func(ctx context.Context, r SpecProposeArgs) (string, error)
 	// catalogFn: find_tools
 	catalogFn func() []CatalogTool
 	// browse: browse_page
@@ -103,6 +105,9 @@ type Config struct {
 	// SpecReport records an Implement run's report on one task (core
 	// queue.go): what spec_report does
 	SpecReport func(ctx context.Context, r SpecReportArgs) (string, error)
+	// SpecPropose records the AI's proposal that a requirement is
+	// superseded or obsolete, for a person to confirm (core harness.go)
+	SpecPropose func(ctx context.Context, r SpecProposeArgs) (string, error)
 	// Catalog lists every tool an agent can call (built-in, FlowWright's
 	// own and the project's) for find_tools; nil: the built-ins only.
 	Catalog func() []CatalogTool
@@ -113,7 +118,7 @@ type Config struct {
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, catalogFn: c.Catalog, browse: c.Browse, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, catalogFn: c.Catalog, browse: c.Browse, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

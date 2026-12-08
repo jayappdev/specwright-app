@@ -240,10 +240,14 @@ export const BUILTINS = [
     "name": "spec_report",
     "title": "Spec report",
     "group": "read",
-    "description": "In the Spec workflow's Implement step, report one task you worked on (after building it and running its tests); in Verify, one requirement (after running its tests). outcome: done, partial or blocked; verified: true only when the build and the tests ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run; files: the files you changed for it. An item counts as done only when it is reported verified. Call it once per item.",
+    "description": "In the Spec workflow's Implement step, report one task you worked on (after building it and running its tests); in Verify, one requirement (after running its tests). outcome: done, partial or blocked; verified: true only when the build and the tests ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run; files: the files you changed for it; in Verify, tests: the tests you ran for it, and coverage: the line coverage in percent of its code. An item counts as done only when it is reported verified. Call it once per item.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "coverage": {
+          "description": "Verify: the line coverage in percent (e.g. 84.5) of the code this requirement's tasks changed, from the project's coverage tool",
+          "type": "number"
+        },
         "evidence": {
           "description": "The command and its result, or why it could not run",
           "type": "string"
@@ -264,6 +268,14 @@ export const BUILTINS = [
           "description": "done | partial | blocked",
           "type": "string"
         },
+        "tests": {
+          "description": "Verify: the tests you ran for this requirement",
+          "items": {
+            "description": "a test file or test name",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "verified": {
           "description": "The build and its tests ran and passed",
           "type": "boolean"
@@ -272,6 +284,36 @@ export const BUILTINS = [
       "required": [
         "item",
         "outcome"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "spec_propose_obsolete",
+    "title": "Propose obsolete requirement",
+    "group": "read",
+    "description": "In the Spec workflow, propose that a requirement (FR-…) or success criterion (SC-…) is superseded by another, or obsolete: when a clarification contradicts it, Analyze finds a conflict, or a vague statement has been replaced. It only proposes: a person confirms or declines it in the app; until then, change nothing about the item. Give the reason (the clarification or conflict, e.g. \"CLR-003: partial shipments allowed\"). Never delete or rewrite the old item yourself.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "description": "The item that is no longer valid: FR-004",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why: the clarification or conflict",
+          "type": "string"
+        },
+        "superseded_by": {
+          "description": "The item that replaces it (FR-012); leave out when nothing replaces it",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "reason"
       ],
       "type": "object"
     },
