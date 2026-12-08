@@ -11165,6 +11165,57 @@ export function createMockBackend(methods) {
       if (mockBrowser.signInOpen) throw new Error("close the sign-in window first");
       mockBrowser.session = false;
     },
+    // Test read: not signed in → the site sends the browser to Microsoft's
+    // sign-in (a sign-in host or not); signed in → the page
+    async BrowserTestRead(url) {
+      await new Promise((r) => setTimeout(r, 700));
+      const t = { ok: false, url, ms: 700 };
+      let u;
+      try {
+        u = new URL(url);
+      } catch {
+        return { ...t, problem: "other", error: "url must be an absolute http(s) address" };
+      }
+      const on = (h, list) => list.some((d) => h === d || h.endsWith("." + d));
+      const h = u.hostname;
+      if (!mockBrowser.domains.length)
+        return {
+          ...t,
+          problem: "other",
+          error: "no site is allowed yet: the person adds the domains in Settings › Signed-in sites",
+        };
+      if (!on(h, mockBrowser.domains))
+        return {
+          ...t,
+          problem: "notallowed",
+          error: `${h} is not on the allowlist (Settings › Signed-in sites allows ${mockBrowser.domains.join(", ")})`,
+        };
+      const idp = "login.microsoftonline.com";
+      if (!mockBrowser.session) {
+        if (!on(idp, mockBrowser.signInHosts || []))
+          return {
+            ...t,
+            problem: "provider",
+            host: idp,
+            error: `${h} sent the browser to ${idp}, which is not on the allowlist: most likely its sign-in page (sign in from Settings › Signed-in sites, and add the sign-in provider there), or a site it needs that can be added there`,
+          };
+        return {
+          ...t,
+          problem: "signin",
+          error: `the sign-in has expired: ${h} needs a sign-in at ${idp}. The person signs in again from Settings › Signed-in sites`,
+        };
+      }
+      const text = `Team wiki\n\nWelcome back. Recent pages:\n- Release checklist (updated today)\n- On-call rota\n- Architecture overview\n\nRevenue dashboard: Q4 on track.`;
+      return {
+        ...t,
+        ok: true,
+        url: u.origin + (u.pathname || "/"),
+        title: "Home · " + h,
+        chars: text.length,
+        preview: text,
+        ms: 1840,
+      };
+    },
     async SecretInfo(list) {
       return (list || []).map(infoOf);
     },

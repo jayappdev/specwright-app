@@ -9,6 +9,8 @@ import (
 	"codegen/internal/browser"
 	"codegen/internal/builtin"
 	"context"
+	"errors"
+	"strings"
 	"time"
 )
 
@@ -41,4 +43,57 @@ func (h *Hub) browsePage(ctx context.Context, url string, wait time.Duration) (b
 	}
 	red := h.Store.Redactor()
 	return builtin.BrowsedPage{URL: red.String(p.URL), Title: red.String(p.Title), Text: red.String(p.Text)}, nil
+}
+
+// BrowserTest is Settings › Signed-in sites › Test read: what a read of one
+// page gives, or why it stopped, so the person can check a sign-in (single
+// sign-on included) before the AI or a flow relies on it.
+type BrowserTest struct {
+	OK      bool   `json:"ok"`
+	URL     string `json:"url"`               // where the read ended
+	Title   string `json:"title,omitempty"`   // the page's title
+	Chars   int    `json:"chars,omitempty"`   // the length of its text
+	Preview string `json:"preview,omitempty"` // its first lines, redacted
+	MS      int64  `json:"ms"`
+	// why it stopped: signin (the provider asks to sign in again),
+	// provider (sent to a host that is not a sign-in host: Host),
+	// notallowed (the address is not an allowed site), other
+	Problem string `json:"problem,omitempty"`
+	Host    string `json:"host,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+// previewChars: how much of the page Test read shows
+const previewChars = 600
+
+// BrowserTestRead reads one page as browse_page would and says how it went.
+// A failed read is a result, not an error.
+func (h *Hub) BrowserTestRead(url string) BrowserTest {
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	p, err := h.browsePage(ctx, url, 0)
+	t := BrowserTest{URL: url, MS: time.Since(start).Milliseconds()}
+	if err != nil {
+		t.Error = h.Store.Redactor().String(err.Error())
+		var blocked *browser.BlockedError
+		switch {
+		case errors.Is(err, browser.ErrSignIn):
+			t.Problem = "signin"
+		case errors.As(err, &blocked):
+			t.Problem, t.Host = "provider", blocked.Host
+		case errors.Is(err, browser.ErrNotAllowed):
+			t.Problem = "notallowed"
+		default:
+			t.Problem = "other"
+		}
+		return t
+	}
+	text := strings.TrimSpace(p.Text)
+	t.OK, t.URL, t.Title, t.Chars = true, p.URL, p.Title, len([]rune(text))
+	if r := []rune(text); len(r) > previewChars {
+		text = string(r[:previewChars]) + "…"
+	}
+	t.Preview = text
+	return t
 }

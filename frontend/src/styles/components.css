@@ -1859,3 +1859,49 @@ button.pe-chip:hover:not(:disabled) {
 .bs-hint {
   font-size: 12px;
 }
+.bs-result {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ok);
+  border-radius: 8px;
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.bs-result.fail {
+  border-left-color: var(--warn);
+}
+.bs-result p {
+  margin: 0;
+}
+.bs-result-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bs-result.ok .bs-result-head svg {
+  color: var(--ok);
+}
+.bs-result.fail .bs-result-head svg {
+  color: var(--warn);
+}
+.bs-result-url,
+.bs-result-err {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.bs-preview {
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
