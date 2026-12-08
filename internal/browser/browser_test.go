@@ -410,11 +410,58 @@ func TestSignInWindowKeepsSession(t *testing.T) {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
+	// the app checks the sign-in by itself, and records it
+	for end := time.Now().Add(60 * time.Second); b.State().Checking != ""; {
+		if time.Now().After(end) {
+			t.Fatal("the sign-in check did not end")
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if st := b.State(); len(st.SignIns) != 1 || st.SignIns[0].Domain != "localhost" || !st.SignIns[0].OK {
+		t.Fatalf("sign-ins %+v", st.SignIns)
+	}
 	p, err := b.Read(context.Background(), siteURL()+"/report", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(p.Text, "Revenue 42") {
 		t.Fatalf("%+v", p)
+	}
+}
+
+// What a read finds about its site's sign-in is recorded, for Settings ›
+// Sign-ins; other failures change nothing, and signing out forgets them.
+func TestSignInRecords(t *testing.T) {
+	b := New(t.TempDir())
+	if _, err := b.SetDomains([]string{"example.com", "wiki.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	b.noteRead("https://wiki.example.com/a", nil)
+	b.noteRead("https://www.example.com/", fmt.Errorf("%w: needs a sign-in", ErrSignIn))
+	b.noteRead("https://wiki.example.com/b", errors.New("net::ERR_CONNECTION_RESET")) // no change
+	b.noteRead("https://other.org/", nil)                                             // not an allowed site
+	st := b.State()
+	if len(st.SignIns) != 2 {
+		t.Fatalf("%+v", st.SignIns)
+	}
+	if r := st.SignIns[0]; r.Domain != "example.com" || r.OK || r.Problem != "signin" {
+		t.Fatalf("%+v", r)
+	}
+	if r := st.SignIns[1]; r.Domain != "wiki.example.com" || !r.OK {
+		t.Fatalf("the most specific site, and a failed read of another kind changes nothing: %+v", r)
+	}
+	b.noteRead("https://x.example.com/", &BlockedError{Site: "x.example.com", Host: "login.microsoftonline.com"})
+	if r := b.State().SignIns[0]; r.Problem != "provider" {
+		t.Fatalf("%+v", r)
+	}
+	// a site removed from the list is not shown
+	if _, err := b.SetDomains([]string{"wiki.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if st := b.State(); len(st.SignIns) != 1 {
+		t.Fatalf("%+v", st.SignIns)
+	}
+	if err := b.SignOut(); err != nil || len(b.State().SignIns) != 0 {
+		t.Fatal(err, b.State().SignIns)
 	}
 }

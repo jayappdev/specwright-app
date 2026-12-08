@@ -75,6 +75,11 @@ type State struct {
 	Chrome      string     `json:"chrome"`     // the browser found ("" = none)
 	SignInOpen  bool       `json:"signInOpen"` // the sign-in window is open
 	Session     bool       `json:"session"`    // a profile exists (signed in somewhere)
+	// each allowed site's sign-in, as the last read of it found it
+	SignIns []SignInRecord `json:"signIns"`
+	// the allowed site whose sign-in is being checked, just after the
+	// sign-in window closed ("" = none)
+	Checking string `json:"checking,omitempty"`
 }
 
 // Page is what Read gives: no cookies, no headers.
@@ -92,6 +97,7 @@ type Browser struct {
 	signIn    context.CancelFunc // the open sign-in window (it closes it)
 	signInCtx context.Context    // its Chrome, for the tests
 	busy      bool               // a page is being read
+	checking  string             // the site checked after the sign-in window closed
 	chrome    func() string
 }
 
@@ -171,11 +177,18 @@ func (b *Browser) SetDomains(domains []string) (State, error) {
 // State is the allowlist, the browser found and the session.
 func (b *Browser) State() State {
 	b.mu.Lock()
-	open := b.signIn != nil
+	open, checking := b.signIn != nil, b.checking
 	b.mu.Unlock()
 	_, err := os.Stat(b.profile())
 	s := b.Settings()
-	return State{Domains: s.Domains, SignInHosts: s.SignInHosts, Providers: Providers, Chrome: b.chrome(), SignInOpen: open, Session: err == nil}
+	var signIns []SignInRecord
+	for _, r := range b.signIns() {
+		if slices.Contains(s.Domains, r.Domain) {
+			signIns = append(signIns, r)
+		}
+	}
+	return State{Domains: s.Domains, SignInHosts: s.SignInHosts, Providers: Providers, Chrome: b.chrome(),
+		SignInOpen: open, Session: err == nil, SignIns: signIns, Checking: checking}
 }
 
 // NormalizeDomain is a domain as the allowlist keeps it: lowercase, no
@@ -333,8 +346,17 @@ func (b *Browser) SignIn(raw string) error {
 			}
 		}
 		stop()
+		// the person closed the window: check the sign-in with a read of
+		// the site, so Settings shows whether it worked
 		b.mu.Lock()
 		b.signIn, b.signInCtx = nil, nil
+		b.checking = b.Settings().siteOf(u.Hostname())
+		b.mu.Unlock()
+		ctx, done := context.WithTimeout(context.Background(), 60*time.Second)
+		_, _ = b.Read(ctx, u.String(), 0)
+		done()
+		b.mu.Lock()
+		b.checking = ""
 		b.mu.Unlock()
 	}()
 	return nil
@@ -442,6 +464,7 @@ func (b *Browser) SignOut() error {
 	if b.busy {
 		return errors.New("a page is being read; try again in a moment")
 	}
+	_ = os.Remove(b.signInsFile())
 	return os.RemoveAll(b.profile())
 }
 
@@ -449,6 +472,12 @@ func (b *Browser) SignOut() error {
 // its final address, title and text. wait is how long to let a page that
 // builds itself with scripts settle after it has loaded.
 func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Page, error) {
+	p, err := b.read(ctx, raw, wait)
+	b.noteRead(raw, err)
+	return p, err
+}
+
+func (b *Browser) read(ctx context.Context, raw string, wait time.Duration) (Page, error) {
 	u, set, err := b.checkAll(raw)
 	if err != nil {
 		return Page{}, err
@@ -643,4 +672,77 @@ func FindChrome() string {
 		}
 	}
 	return ""
+}
+
+// SignInRecord is one allowed site's sign-in, as Settings › Sign-ins shows
+// it: what the last read of it found. A read that failed for another
+// reason (the network, a page off the allowlist) changes nothing.
+type SignInRecord struct {
+	Domain  string    `json:"domain"`            // the allowed site
+	At      time.Time `json:"at"`                // when
+	OK      bool      `json:"ok"`                // a read worked: signed in
+	Problem string    `json:"problem,omitempty"` // signin (sign in again), provider (sent to a host that is not a sign-in host), other
+	Error   string    `json:"error,omitempty"`
+}
+
+func (b *Browser) signInsFile() string { return filepath.Join(b.dir, "signins.json") }
+
+func (b *Browser) signIns() []SignInRecord {
+	var rs []SignInRecord
+	if data, err := os.ReadFile(b.signInsFile()); err == nil {
+		_ = json.Unmarshal(data, &rs)
+	}
+	return rs
+}
+
+// siteOf is the allowed site that covers host ("" when none does).
+func (s Settings) siteOf(host string) string {
+	best := ""
+	for _, d := range s.Domains {
+		if Allowed(host, []string{d}) && len(d) > len(best) {
+			best = d
+		}
+	}
+	return best
+}
+
+var signInsMu sync.Mutex
+
+// noteRead records what a read found about its site's sign-in. The check
+// after the sign-in window closes records every outcome.
+func (b *Browser) noteRead(raw string, err error) {
+	u, perr := url.Parse(strings.TrimSpace(raw))
+	if perr != nil {
+		return
+	}
+	b.mu.Lock()
+	checking := b.checking
+	b.mu.Unlock()
+	site := b.Settings().siteOf(u.Hostname())
+	if site == "" {
+		return
+	}
+	r := SignInRecord{Domain: site, At: time.Now().UTC(), OK: err == nil}
+	var blocked *BlockedError
+	switch {
+	case err == nil:
+	case errors.Is(err, ErrSignIn):
+		r.Problem, r.Error = "signin", err.Error()
+	case errors.As(err, &blocked):
+		r.Problem, r.Error = "provider", err.Error()
+	case checking == site:
+		r.Problem, r.Error = "other", err.Error()
+	default:
+		return
+	}
+	signInsMu.Lock()
+	defer signInsMu.Unlock()
+	rs := slices.DeleteFunc(b.signIns(), func(x SignInRecord) bool { return x.Domain == site })
+	rs = append(rs, r)
+	slices.SortFunc(rs, func(a, c SignInRecord) int { return strings.Compare(a.Domain, c.Domain) })
+	if mkErr := os.MkdirAll(b.dir, 0o700); mkErr != nil {
+		return
+	}
+	data, _ := json.MarshalIndent(rs, "", "  ")
+	_ = os.WriteFile(b.signInsFile(), data, 0o600)
 }

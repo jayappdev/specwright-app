@@ -2,7 +2,8 @@
 // Chrome window to sign in to them (core/browser.go). The AI reads pages of
 // these sites only, read-only; it never sees the cookies or the password,
 // and no tool can change this list.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ago } from "../time.js";
 import { backend } from "../backend.js";
 import { toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
@@ -84,6 +85,33 @@ function TestResult({ r, onSignIn, onAddHost, onAllow, busy }) {
   );
 }
 
+// why a sign-in did not work, in a few words
+function signInWhy(r) {
+  return (
+    {
+      signin: "the provider asks you to sign in again",
+      provider: "the site sends the browser to a host not listed under Sign-in provider",
+    }[r.problem] ||
+    r.error ||
+    "the read failed"
+  );
+}
+
+// a site's sign-in, at a glance
+function SignInBadge({ r, checking }) {
+  if (checking) return <span className="bs-badge">Checking…</span>;
+  if (!r) return null;
+  return r.ok ? (
+    <span className="bs-badge ok" title={"Read " + ago(r.at)}>
+      <Icon.check /> Signed in
+    </span>
+  ) : (
+    <span className="bs-badge warn" title={signInWhy(r)}>
+      <Icon.warn /> Sign-in needed
+    </span>
+  );
+}
+
 export function BrowserSettings() {
   const [st, setSt] = useState(null);
   const [add, setAdd] = useState("");
@@ -100,12 +128,35 @@ export function BrowserSettings() {
   useEffect(() => {
     load();
   }, []);
-  // while the sign-in window is open, notice when it closes
+  // while the sign-in window is open, and while the app then checks the
+  // sign-in, keep this page current
+  const waiting = !!(st?.signInOpen || st?.checking);
   useEffect(() => {
-    if (!st?.signInOpen) return undefined;
-    const t = setInterval(load, 2000);
+    if (!waiting) return undefined;
+    const t = setInterval(load, 1500);
     return () => clearInterval(t);
-  }, [st?.signInOpen]);
+  }, [waiting]);
+  // when the check ends, say how it went
+  const checked = useRef("");
+  useEffect(() => {
+    if (!st) return;
+    if (st.checking) {
+      checked.current = st.checking;
+      return;
+    }
+    const site = checked.current;
+    if (!site) return;
+    checked.current = "";
+    const r = (st.signIns || []).find((x) => x.domain === site);
+    if (r?.ok) toast("Signed in to " + site);
+    else if (r) toast("The sign-in to " + site + " did not work: " + signInWhy(r), "error");
+  }, [st]);
+  // back from the Chrome window: refresh
+  useEffect(() => {
+    const f = () => load();
+    window.addEventListener("focus", f);
+    return () => window.removeEventListener("focus", f);
+  }, []);
 
   const save = async (domains) => {
     setBusy(true);
@@ -177,6 +228,7 @@ export function BrowserSettings() {
     setResult(null);
     try {
       setResult(await backend.BrowserTestRead(u));
+      load(); // the read updates the site's sign-in
     } catch (e) {
       setResult({ ok: false, url: u, problem: "other", error: errMsg(e), ms: 0 });
     } finally {
@@ -186,7 +238,9 @@ export function BrowserSettings() {
 
   if (!st) return <p className="muted">Loading…</p>;
   const domains = st.domains || [];
-  const canTest = !!st.chrome && !st.signInOpen && !testing;
+  const canTest = !!st.chrome && !st.signInOpen && !st.checking && !testing;
+  const signIns = st.signIns || [];
+  const signInOf = (d) => signIns.find((r) => r.domain === d);
   return (
     <>
       <p className="wf-desc">
@@ -209,8 +263,14 @@ export function BrowserSettings() {
         )}
         {st.signInOpen && (
           <p className="bs-open" role="status">
-            <Icon.info /> The sign-in window is open. Sign in there, then close it: pages can be read once it
-            is closed.
+            <Icon.info /> The sign-in window is open. Sign in there, then close it: the app then checks the
+            sign-in and shows it here.
+          </p>
+        )}
+        {!st.signInOpen && st.checking && (
+          <p className="bs-open" role="status">
+            <span className="spinner" aria-hidden="true" /> Checking the sign-in to {st.checking}: reading it
+            once, as the AI would…
           </p>
         )}
         {domains.length ? (
@@ -220,6 +280,7 @@ export function BrowserSettings() {
                 <span className="bs-domain">
                   <Icon.link /> {x}
                   <small className="muted">and subdomains</small>
+                  <SignInBadge r={signInOf(x)} checking={st.checking === x} />
                 </span>
                 <span className="bs-acts">
                   <button
@@ -398,12 +459,55 @@ export function BrowserSettings() {
         </ul>
       </div>
       <div className="card">
-        <h3>Sign-ins</h3>
+        <div className="bs-head">
+          <h3>Sign-ins</h3>
+          <button className="btn secondary btn-sm" onClick={load} title="Refresh this page">
+            <Icon.refresh /> Refresh
+          </button>
+        </div>
         <p className="wf-desc">
           {st.session
-            ? "The app's Chrome profile keeps your sign-ins until the sites end them. Forget them to sign out of every site."
+            ? "Each site's sign-in, as the last read of it found it. The app's Chrome profile keeps them until the sites end them, at least 12 hours after you sign in. Forget them to sign out of every site."
             : "Not signed in to any site yet."}
         </p>
+        {signIns.length > 0 && (
+          <ul className="bs-list">
+            {signIns.map((r) => (
+              <li key={r.domain}>
+                <span className="bs-signin">
+                  <span className="bs-domain">
+                    <Icon.link /> {r.domain}
+                    <SignInBadge r={r} checking={st.checking === r.domain} />
+                  </span>
+                  <small className="muted">
+                    {r.ok ? "Read " : "Tried "}
+                    {ago(r.at)}
+                    {!r.ok && " · " + signInWhy(r)}
+                  </small>
+                </span>
+                <span className="bs-acts">
+                  <button
+                    className="btn secondary btn-sm"
+                    disabled={!canTest}
+                    onClick={() => testRead("https://" + r.domain + "/")}
+                    title="Read the site again to check the sign-in"
+                  >
+                    Check again
+                  </button>
+                  {!r.ok && (
+                    <button
+                      className="btn secondary btn-sm"
+                      disabled={!st.chrome || st.signInOpen}
+                      onClick={() => signIn(r.domain)}
+                    >
+                      Sign in…
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         <button className="btn secondary" disabled={!st.session || st.signInOpen} onClick={signOut}>
           <Icon.trash /> Forget sign-ins
         </button>

@@ -806,6 +806,77 @@ export function createMockBackend(methods) {
     chrome: "/Applications/Google Chrome.app",
     signInOpen: false,
     session: false,
+    signIns: [],
+    checking: "",
+  };
+
+  const mockTestRead = async (url) => {
+    await new Promise((r) => setTimeout(r, 700));
+    const t = { ok: false, url, ms: 700 };
+    let u;
+    try {
+      u = new URL(url);
+    } catch {
+      return { ...t, problem: "other", error: "url must be an absolute http(s) address" };
+    }
+    const on = (h, list) => list.some((d) => h === d || h.endsWith("." + d));
+    const h = u.hostname;
+    if (!mockBrowser.domains.length)
+      return {
+        ...t,
+        problem: "other",
+        error: "no site is allowed yet: the person adds the domains in Settings › Signed-in sites",
+      };
+    if (!on(h, mockBrowser.domains))
+      return {
+        ...t,
+        problem: "notallowed",
+        error: `${h} is not on the allowlist (Settings › Signed-in sites allows ${mockBrowser.domains.join(", ")})`,
+      };
+    const idp = "login.microsoftonline.com";
+    if (!mockBrowser.session) {
+      if (!on(idp, mockBrowser.signInHosts || []))
+        return {
+          ...t,
+          problem: "provider",
+          host: idp,
+          error: `${h} sent the browser to ${idp}, which is not on the allowlist: most likely its sign-in page (sign in from Settings › Signed-in sites, and add the sign-in provider there), or a site it needs that can be added there`,
+        };
+      return {
+        ...t,
+        problem: "signin",
+        error: `the sign-in has expired: ${h} needs a sign-in at ${idp}. The person signs in again from Settings › Signed-in sites`,
+      };
+    }
+    const text = `Team wiki\n\nWelcome back. Recent pages:\n- Release checklist (updated today)\n- On-call rota\n- Architecture overview\n\nRevenue dashboard: Q4 on track.`;
+    return {
+      ...t,
+      ok: true,
+      url: u.origin + (u.pathname || "/"),
+      title: "Home · " + h,
+      chars: text.length,
+      preview: text,
+      ms: 1840,
+    };
+  };
+  // what a read found about its site's sign-in (browser.noteRead)
+  const mockNoteRead = (url, r) => {
+    let h;
+    try {
+      h = new URL(url).hostname;
+    } catch {
+      return;
+    }
+    const site = mockBrowser.domains
+      .filter((d) => h === d || h.endsWith("." + d))
+      .sort((a, b) => b.length - a.length)[0];
+    if (!site) return;
+    if (!r.ok && r.problem !== "signin" && r.problem !== "provider" && mockBrowser.checking !== site) return;
+    const rec = { domain: site, at: new Date().toISOString(), ok: !!r.ok };
+    if (!r.ok) Object.assign(rec, { problem: r.problem, error: r.error });
+    mockBrowser.signIns = [...mockBrowser.signIns.filter((x) => x.domain !== site), rec].sort((a, b) =>
+      a.domain.localeCompare(b.domain),
+    );
   };
   const secrets = {};
   // environment variables the preview pretends are exported in ~/.zshrc
@@ -11108,6 +11179,7 @@ export function createMockBackend(methods) {
       return {
         ...mockBrowser,
         domains: [...mockBrowser.domains],
+        signIns: mockBrowser.signIns.filter((r) => mockBrowser.domains.includes(r.domain)),
         signInHosts: [...(mockBrowser.signInHosts || [])],
         providers: [
           {
@@ -11156,65 +11228,31 @@ export function createMockBackend(methods) {
       mockBrowser.signInHosts = [...new Set(hosts)].sort();
       return this.BrowserState();
     },
-    async BrowserSignIn() {
+    async BrowserSignIn(url) {
       mockBrowser.signInOpen = true;
       mockBrowser.session = true;
-      setTimeout(() => (mockBrowser.signInOpen = false), 6000); // "closed" after a while
+      // "closed" after a while; then the sign-in is checked with a read
+      setTimeout(async () => {
+        mockBrowser.signInOpen = false;
+        const h = new URL(url).hostname;
+        mockBrowser.checking = mockBrowser.domains.find((d) => h === d || h.endsWith("." + d)) || "";
+        const r = await mockTestRead(url);
+        await new Promise((res) => setTimeout(res, 1500));
+        mockNoteRead(url, r);
+        mockBrowser.checking = "";
+      }, 6000);
     },
     async BrowserSignOut() {
       if (mockBrowser.signInOpen) throw new Error("close the sign-in window first");
       mockBrowser.session = false;
+      mockBrowser.signIns = [];
     },
     // Test read: not signed in → the site sends the browser to Microsoft's
     // sign-in (a sign-in host or not); signed in → the page
     async BrowserTestRead(url) {
-      await new Promise((r) => setTimeout(r, 700));
-      const t = { ok: false, url, ms: 700 };
-      let u;
-      try {
-        u = new URL(url);
-      } catch {
-        return { ...t, problem: "other", error: "url must be an absolute http(s) address" };
-      }
-      const on = (h, list) => list.some((d) => h === d || h.endsWith("." + d));
-      const h = u.hostname;
-      if (!mockBrowser.domains.length)
-        return {
-          ...t,
-          problem: "other",
-          error: "no site is allowed yet: the person adds the domains in Settings › Signed-in sites",
-        };
-      if (!on(h, mockBrowser.domains))
-        return {
-          ...t,
-          problem: "notallowed",
-          error: `${h} is not on the allowlist (Settings › Signed-in sites allows ${mockBrowser.domains.join(", ")})`,
-        };
-      const idp = "login.microsoftonline.com";
-      if (!mockBrowser.session) {
-        if (!on(idp, mockBrowser.signInHosts || []))
-          return {
-            ...t,
-            problem: "provider",
-            host: idp,
-            error: `${h} sent the browser to ${idp}, which is not on the allowlist: most likely its sign-in page (sign in from Settings › Signed-in sites, and add the sign-in provider there), or a site it needs that can be added there`,
-          };
-        return {
-          ...t,
-          problem: "signin",
-          error: `the sign-in has expired: ${h} needs a sign-in at ${idp}. The person signs in again from Settings › Signed-in sites`,
-        };
-      }
-      const text = `Team wiki\n\nWelcome back. Recent pages:\n- Release checklist (updated today)\n- On-call rota\n- Architecture overview\n\nRevenue dashboard: Q4 on track.`;
-      return {
-        ...t,
-        ok: true,
-        url: u.origin + (u.pathname || "/"),
-        title: "Home · " + h,
-        chars: text.length,
-        preview: text,
-        ms: 1840,
-      };
+      const r = await mockTestRead(url);
+      mockNoteRead(url, r);
+      return r;
     },
     async SecretInfo(list) {
       return (list || []).map(infoOf);
