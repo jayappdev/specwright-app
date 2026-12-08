@@ -985,3 +985,16 @@ pre .file-link,
   display: grid;
   gap: 6px;
 }
+.bs-providers {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.bs-provider span {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bs-hint {
+  font-size: 12px;
+}

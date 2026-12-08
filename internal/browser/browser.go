@@ -34,17 +34,43 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// Settings are what the person chose: the domains pages may be read from.
+// Settings are what the person chose: the domains pages may be read from,
+// and the sign-in hosts (an identity provider such as Microsoft Entra ID)
+// a read may pass through on its way there, but never open or end on.
 type Settings struct {
-	Domains []string `json:"domains"`
+	Domains     []string `json:"domains"`
+	SignInHosts []string `json:"signInHosts,omitempty"`
+}
+
+// Provider is a sign-in provider's hosts, offered in Settings.
+type Provider struct {
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Hosts []string `json:"hosts"`
+	Hint  string   `json:"hint,omitempty"`
+}
+
+// Providers are the usual single sign-on providers. A host covers its
+// subdomains (b2clogin.com: every tenant's).
+var Providers = []Provider{
+	{ID: "entra", Name: "Microsoft Entra ID (Azure AD)", Hosts: []string{
+		"login.microsoftonline.com", "login.microsoft.com", "login.windows.net", "login.live.com",
+		"autologon.microsoftazuread-sso.com", "b2clogin.com", "ciamlogin.com",
+		"login.microsoftonline.us", "login.partner.microsoftonline.cn"},
+		Hint: "When Microsoft asks \"Stay signed in?\", choose Yes: later reads then sign in again by themselves. With AD FS, also add your AD FS host."},
+	{ID: "okta", Name: "Okta", Hosts: []string{"okta.com", "oktapreview.com", "okta-emea.com"},
+		Hint: "Tick \"Keep me signed in\" so later reads sign in again by themselves."},
+	{ID: "google", Name: "Google Workspace", Hosts: []string{"accounts.google.com"}},
 }
 
 // State is what Settings › Signed-in sites shows.
 type State struct {
-	Domains    []string `json:"domains"`
-	Chrome     string   `json:"chrome"`     // the browser found ("" = none)
-	SignInOpen bool     `json:"signInOpen"` // the sign-in window is open
-	Session    bool     `json:"session"`    // a profile exists (signed in somewhere)
+	Domains     []string   `json:"domains"`
+	SignInHosts []string   `json:"signInHosts"`
+	Providers   []Provider `json:"providers"`
+	Chrome      string     `json:"chrome"`     // the browser found ("" = none)
+	SignInOpen  bool       `json:"signInOpen"` // the sign-in window is open
+	Session     bool       `json:"session"`    // a profile exists (signed in somewhere)
 }
 
 // Page is what Read gives: no cookies, no headers.
@@ -77,22 +103,61 @@ func (b *Browser) Settings() Settings {
 		_ = json.Unmarshal(data, &s)
 	}
 	s.Domains = NormalizeDomains(s.Domains)
+	s.SignInHosts = NormalizeDomains(s.SignInHosts)
 	return s
+}
+
+func (b *Browser) save(s Settings) error {
+	if err := os.MkdirAll(b.dir, 0o700); err != nil {
+		return err
+	}
+	data, _ := json.MarshalIndent(s, "", "  ")
+	return os.WriteFile(b.settings(), data, 0o600)
+}
+
+// checkDomains: every entry is a domain
+func checkDomains(ds []string) error {
+	for _, d := range ds {
+		if strings.TrimSpace(d) != "" && NormalizeDomain(d) == "" {
+			return fmt.Errorf("%q is not a domain (e.g. intranet.example.com)", d)
+		}
+	}
+	return nil
+}
+
+// SetSignInHosts saves the sign-in hosts. A host that is also an allowed
+// site is refused: a sign-in page must never be what a read gives.
+func (b *Browser) SetSignInHosts(hosts []string) (State, error) {
+	if err := checkDomains(hosts); err != nil {
+		return b.State(), err
+	}
+	s := b.Settings()
+	clean := NormalizeDomains(hosts)
+	for _, h := range clean {
+		if Allowed(h, s.Domains) {
+			return b.State(), fmt.Errorf("%s is an allowed site: a sign-in host cannot be one", h)
+		}
+	}
+	s.SignInHosts = clean
+	if err := b.save(s); err != nil {
+		return b.State(), err
+	}
+	return b.State(), nil
 }
 
 // SetDomains saves the allowlist.
 func (b *Browser) SetDomains(domains []string) (State, error) {
-	clean := NormalizeDomains(domains)
-	for _, d := range domains {
-		if strings.TrimSpace(d) != "" && NormalizeDomain(d) == "" {
-			return b.State(), fmt.Errorf("%q is not a domain (e.g. intranet.example.com)", d)
-		}
-	}
-	if err := os.MkdirAll(b.dir, 0o700); err != nil {
+	if err := checkDomains(domains); err != nil {
 		return b.State(), err
 	}
-	data, _ := json.MarshalIndent(Settings{Domains: clean}, "", "  ")
-	if err := os.WriteFile(b.settings(), data, 0o600); err != nil {
+	s := b.Settings()
+	s.Domains = NormalizeDomains(domains)
+	for _, h := range s.SignInHosts {
+		if Allowed(h, s.Domains) {
+			return b.State(), fmt.Errorf("%s is a sign-in host: remove it there first", h)
+		}
+	}
+	if err := b.save(s); err != nil {
 		return b.State(), err
 	}
 	return b.State(), nil
@@ -104,7 +169,8 @@ func (b *Browser) State() State {
 	open := b.signIn != nil
 	b.mu.Unlock()
 	_, err := os.Stat(b.profile())
-	return State{Domains: b.Settings().Domains, Chrome: b.chrome(), SignInOpen: open, Session: err == nil}
+	s := b.Settings()
+	return State{Domains: s.Domains, SignInHosts: s.SignInHosts, Providers: Providers, Chrome: b.chrome(), SignInOpen: open, Session: err == nil}
 }
 
 // NormalizeDomain is a domain as the allowlist keeps it: lowercase, no
@@ -153,23 +219,32 @@ func Allowed(host string, domains []string) bool {
 	return false
 }
 
+// ErrSignIn: the session has ended; the person signs in again.
+var ErrSignIn = errors.New("the sign-in has expired")
+
 // ErrNotAllowed: the address is not on the allowlist.
 var ErrNotAllowed = errors.New("not on the allowlist")
 
 // check: an absolute http(s) address on the allowlist
 func (b *Browser) check(raw string) (*url.URL, []string, error) {
+	u, s, err := b.checkAll(raw)
+	return u, s.Domains, err
+}
+
+// checkAll: check, with the settings
+func (b *Browser) checkAll(raw string) (*url.URL, Settings, error) {
+	s := b.Settings()
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, nil, errors.New("url must be an absolute http(s) address")
+		return nil, s, errors.New("url must be an absolute http(s) address")
 	}
-	domains := b.Settings().Domains
-	if len(domains) == 0 {
-		return nil, nil, errors.New("no site is allowed yet: the person adds the domains in Settings › Signed-in sites")
+	if len(s.Domains) == 0 {
+		return nil, s, errors.New("no site is allowed yet: the person adds the domains in Settings › Signed-in sites")
 	}
-	if !Allowed(u.Hostname(), domains) {
-		return nil, nil, fmt.Errorf("%s is %w (Settings › Signed-in sites allows %s)", u.Hostname(), ErrNotAllowed, strings.Join(domains, ", "))
+	if !Allowed(u.Hostname(), s.Domains) {
+		return nil, s, fmt.Errorf("%s is %w (Settings › Signed-in sites allows %s)", u.Hostname(), ErrNotAllowed, strings.Join(s.Domains, ", "))
 	}
-	return u, domains, nil
+	return u, s, nil
 }
 
 // SignIn opens a visible Chrome window with the profile at the address, for
@@ -256,10 +331,11 @@ func (b *Browser) SignOut() error {
 // its final address, title and text. wait is how long to let a page that
 // builds itself with scripts settle after it has loaded.
 func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Page, error) {
-	u, domains, err := b.check(raw)
+	u, set, err := b.checkAll(raw)
 	if err != nil {
 		return Page{}, err
 	}
+	domains, signIn := set.Domains, set.SignInHosts
 	chrome := b.chrome()
 	if chrome == "" {
 		return Page{}, errors.New("no Chrome, Chromium or Edge was found: install Google Chrome")
@@ -290,7 +366,6 @@ func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Pag
 		chromedp.NoDefaultBrowserCheck,
 		chromedp.Headless,
 		chromedp.Flag("disable-background-networking", true),
-		chromedp.Flag("disable-extensions", true),
 		chromedp.Flag("disable-sync", true),
 		chromedp.Flag("disable-default-apps", true),
 		chromedp.Flag("disable-dev-shm-usage", true),
@@ -321,7 +396,9 @@ func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Pag
 					h = ru.Hostname()
 				}
 			}
-			if Allowed(h, domains) {
+			// a sign-in host is passed through (single sign-on renews the
+			// session there), never ended on: see below
+			if Allowed(h, domains) || Allowed(h, signIn) {
 				_, _ = chromedp.Call(tctx, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID})
 				continue
 			}
@@ -340,13 +417,39 @@ func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Pag
 		return Page{}, fmt.Errorf("could not start Chrome: %v", err)
 	}
 	err = chromedp.Do(tctx, chromedp.Navigate(u.String()))
+	// single sign-on: the site may send the browser to its sign-in host,
+	// which sends it back signed in (a redirect, or a form it posts by
+	// itself). Wait until it is back on an allowed site.
+	// A sign-in page that stays put (loaded, same address for 3 s) asks the
+	// person to sign in: stop there.
+	host, lastHref, still := "", "", time.Now()
+	for end := time.Now().Add(20 * time.Second); ; {
+		href, herr := chromedp.Run(tctx, chromedp.Evaluate[string](`document.readyState === "complete" ? location.href : ""`))
+		host = ""
+		if hu, perr := url.Parse(href); herr == nil && perr == nil {
+			host = hu.Hostname()
+		}
+		if href != "" && !Allowed(host, signIn) || time.Now().After(end) {
+			break
+		}
+		if href != lastHref {
+			lastHref, still = href, time.Now()
+		} else if href != "" && time.Since(still) > 3*time.Second {
+			break
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
 	blockedMu.Lock()
 	off := blocked
 	blockedMu.Unlock()
 	if off != "" {
-		return Page{}, fmt.Errorf("%s sent the browser to %s, which is not on the allowlist: most likely its sign-in page (sign in from Settings › Signed-in sites), or a site it needs that can be added there", u.Hostname(), off)
+		return Page{}, fmt.Errorf("%s sent the browser to %s, which is not on the allowlist: most likely its sign-in page (sign in from Settings › Signed-in sites, and add the sign-in provider there), or a site it needs that can be added there", u.Hostname(), off)
 	}
-	if err != nil {
+	if host != "" && Allowed(host, signIn) {
+		// nothing of the sign-in page is given
+		return Page{}, fmt.Errorf("%w: %s needs a sign-in at %s. The person signs in again from Settings › Signed-in sites", ErrSignIn, u.Hostname(), host)
+	}
+	if err != nil && !Allowed(host, domains) {
 		return Page{}, fmt.Errorf("could not open %s: %v", u, err)
 	}
 	const textJS = `document.body ? document.body.innerText : ""`

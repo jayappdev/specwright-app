@@ -989,6 +989,9 @@ func (a *App) BrowserState() browser.State { return a.hub.BrowserState() }
 func (a *App) SetBrowserDomains(domains []string) (browser.State, error) {
 	return ok(a.hub.SetBrowserDomains(domains))
 }
+func (a *App) SetBrowserSignInHosts(hosts []string) (browser.State, error) {
+	return ok(a.hub.SetBrowserSignInHosts(hosts))
+}
 func (a *App) BrowserSignIn(url string) error { return a.hub.BrowserSignIn(url) }
 func (a *App) BrowserSignOut() error          { return a.hub.BrowserSignOut() }
 

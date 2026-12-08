@@ -10231,7 +10231,36 @@ export function createMockBackend(methods) {
     },
     // Settings › Signed-in sites (browser preview: no real Chrome window)
     async BrowserState() {
-      return { ...mockBrowser, domains: [...mockBrowser.domains] };
+      return {
+        ...mockBrowser,
+        domains: [...mockBrowser.domains],
+        signInHosts: [...(mockBrowser.signInHosts || [])],
+        providers: [
+          {
+            id: "entra",
+            name: "Microsoft Entra ID (Azure AD)",
+            hosts: [
+              "login.microsoftonline.com",
+              "login.microsoft.com",
+              "login.windows.net",
+              "login.live.com",
+              "autologon.microsoftazuread-sso.com",
+              "b2clogin.com",
+              "ciamlogin.com",
+              "login.microsoftonline.us",
+              "login.partner.microsoftonline.cn",
+            ],
+            hint: 'When Microsoft asks "Stay signed in?", choose Yes: later reads then sign in again by themselves. With AD FS, also add your AD FS host.',
+          },
+          {
+            id: "okta",
+            name: "Okta",
+            hosts: ["okta.com", "oktapreview.com", "okta-emea.com"],
+            hint: 'Tick "Keep me signed in" so later reads sign in again by themselves.',
+          },
+          { id: "google", name: "Google Workspace", hosts: ["accounts.google.com"] },
+        ],
+      };
     },
     async SetBrowserDomains(domains) {
       const clean = [];
@@ -10247,6 +10276,10 @@ export function createMockBackend(methods) {
         if (!clean.includes(d)) clean.push(d);
       }
       mockBrowser.domains = clean.sort();
+      return this.BrowserState();
+    },
+    async SetBrowserSignInHosts(hosts) {
+      mockBrowser.signInHosts = [...new Set(hosts)].sort();
       return this.BrowserState();
     },
     async BrowserSignIn() {

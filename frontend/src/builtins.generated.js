@@ -831,7 +831,7 @@ export const BUILTINS = [
     "name": "browse_page",
     "title": "Read a signed-in page",
     "group": "web",
-    "description": "Read a page of a site the user is signed in to (intranet, wiki, dashboards behind single sign-on), as that user, and return its address, title and readable text. Read-only: it only opens the address, never clicks, types or submits. Only the domains the user allowed in Settings › Signed-in sites can be opened, and a page that redirects elsewhere (e.g. to a sign-in page) fails: then ask the user to sign in there. For public pages use fetch_webpage.",
+    "description": "Read a page of a site the user is signed in to (intranet, wiki, dashboards behind single sign-on), as that user, and return its address, title and readable text. Read-only: it only opens the address, never clicks, types or submits. Only the domains the user allowed in Settings › Signed-in sites can be opened, and a page that redirects elsewhere fails. Single sign-on through the sign-in provider set there (e.g. Microsoft Entra ID) happens by itself; when it asks for a sign-in, the call fails: then ask the user to sign in again in Settings › Signed-in sites. For public pages use fetch_webpage.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

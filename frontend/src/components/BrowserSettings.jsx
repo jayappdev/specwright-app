@@ -22,6 +22,7 @@ export function domainOf(s) {
 export function BrowserSettings() {
   const [st, setSt] = useState(null);
   const [add, setAdd] = useState("");
+  const [host, setHost] = useState("");
   const [busy, setBusy] = useState(false);
   const load = () =>
     backend
@@ -56,6 +57,24 @@ export function BrowserSettings() {
     if (await save([...(st?.domains || []), d])) setAdd("");
   };
   const remove = (x) => save(st.domains.filter((y) => y !== x));
+  // the sign-in provider's hosts: reads pass through them, never end there
+  const saveHosts = async (hosts) => {
+    setBusy(true);
+    try {
+      setSt(await backend.SetBrowserSignInHosts(hosts));
+      return true;
+    } catch (e) {
+      toast(errMsg(e), "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const hosts = st?.signInHosts || [];
+  const h = domainOf(host);
+  const usedBy = (p) => p.hosts.every((x) => hosts.includes(x));
+  const toggleProvider = (p) =>
+    saveHosts(usedBy(p) ? hosts.filter((x) => !p.hosts.includes(x)) : [...new Set([...hosts, ...p.hosts])]);
   const signIn = async (domain) => {
     try {
       await backend.BrowserSignIn("https://" + domain);
@@ -94,8 +113,8 @@ export function BrowserSettings() {
       <div className="card bs-card">
         <h3>Allowed sites</h3>
         <p className="wf-desc">
-          Only these domains and their subdomains can be opened. A page that sends the browser anywhere else,
-          such as a sign-in page, stops with an error. No tool can change this list.
+          Only these domains and their subdomains can be opened. A page that sends the browser anywhere else
+          stops with an error, except through the sign-in provider below. No tool can change this list.
         </p>
         {st.error && <p className="bs-error">{st.error}</p>}
         {!st.chrome && (
@@ -162,6 +181,65 @@ export function BrowserSettings() {
           </button>
           {add.trim() && !d && <small className="bs-error">Not a domain: e.g. wiki.example.com</small>}
           {d && d !== add.trim().toLowerCase() && <small className="muted">Adds {d}</small>}
+        </form>
+      </div>
+      <div className="card bs-card">
+        <h3>Sign-in provider</h3>
+        <p className="wf-desc">
+          With single sign-on, a site sends the browser to its sign-in provider (Microsoft Entra ID, Okta…)
+          when its session ends, and the provider sends it back signed in. Reads may pass through these hosts,
+          but never open or end on them: if the provider asks you to sign in, the read stops and asks you to
+          sign in again here.
+        </p>
+        <div className="bs-providers" role="group" aria-label="Sign-in providers">
+          {(st.providers || []).map((p) => (
+            <label key={p.id} className="check bs-provider">
+              <input type="checkbox" checked={usedBy(p)} disabled={busy} onChange={() => toggleProvider(p)} />{" "}
+              <span>
+                <b>{p.name}</b>
+                {usedBy(p) && p.hint && <small className="muted bs-hint">{p.hint}</small>}
+              </span>
+            </label>
+          ))}
+        </div>
+        {hosts.length > 0 && (
+          <ul className="bs-list">
+            {hosts.map((x) => (
+              <li key={x}>
+                <span className="bs-domain">
+                  <Icon.lock /> {x}
+                </span>
+                <button
+                  className="btn secondary btn-sm"
+                  disabled={busy}
+                  onClick={() => saveHosts(hosts.filter((y) => y !== x))}
+                  aria-label={"Remove " + x}
+                  title="Remove this sign-in host"
+                >
+                  <Icon.x />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="bs-add"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (h && (await saveHosts([...hosts, h]))) setHost("");
+          }}
+        >
+          <input
+            value={host}
+            onChange={(e) => setHost(e.target.value)}
+            placeholder="adfs.example.com"
+            aria-label="Sign-in host to add"
+            spellCheck={false}
+          />
+          <button className="btn secondary btn-sm" disabled={!h || busy || hosts.includes(h)}>
+            <Icon.plus /> Add host
+          </button>
+          <small className="muted">Your own sign-in server, such as AD FS or PingFederate.</small>
         </form>
       </div>
       <div className="card">

@@ -20,6 +20,12 @@ func (h *Hub) SetBrowserDomains(domains []string) (browser.State, error) {
 	return h.Browser.SetDomains(domains)
 }
 
+// SetBrowserSignInHosts saves the sign-in hosts (an identity provider's)
+// reads may pass through.
+func (h *Hub) SetBrowserSignInHosts(hosts []string) (browser.State, error) {
+	return h.Browser.SetSignInHosts(hosts)
+}
+
 // BrowserSignIn opens the sign-in window at the address.
 func (h *Hub) BrowserSignIn(url string) error { return h.Browser.SignIn(url) }
 

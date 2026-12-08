@@ -196,6 +196,7 @@ const METHODS = [
   "SecretInfo",
   "BrowserState",
   "SetBrowserDomains",
+  "SetBrowserSignInHosts",
   "BrowserSignIn",
   "BrowserSignOut",
   "AnswerSecrets",

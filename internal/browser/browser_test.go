@@ -141,3 +141,94 @@ func TestReadWithChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Single sign-on as Microsoft Entra ID does it: the site's own session
+// ends with Chrome, so each read goes through the sign-in host, which
+// remembers the person ("Stay signed in") and posts them back signed in.
+func TestReadThroughSignInHost(t *testing.T) {
+	if testing.Short() || FindChrome() == "" {
+		t.Skip("needs Chrome")
+	}
+	var site *httptest.Server
+	siteURL := func() string {
+		_, port, _ := net.SplitHostPort(strings.TrimPrefix(site.URL, "http://"))
+		return "http://localhost:" + port
+	}
+	// the identity provider, on 127.0.0.1
+	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/signin": // the person signs in and ticks "Stay signed in"
+			http.SetCookie(w, &http.Cookie{Name: "idp", Value: "person", Path: "/", Expires: time.Now().Add(time.Hour)})
+			http.Redirect(w, r, siteURL()+"/", http.StatusFound)
+		case "/authorize":
+			if c, err := r.Cookie("idp"); err != nil || c.Value != "person" {
+				fmt.Fprint(w, "<html><title>Sign in to your account</title><body>Email, phone or Skype: TOP SECRET LOGIN PAGE</body></html>")
+				return
+			}
+			// form_post: the page posts the token back by itself
+			fmt.Fprintf(w, `<html><body onload="document.forms[0].submit()"><form method="post" action="%s/callback"><input type="hidden" name="id_token" value="tok"></form></body></html>`, siteURL())
+		}
+	}))
+	defer idp.Close()
+	site = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			fmt.Fprint(w, "<html><body>home</body></html>")
+		case "/callback":
+			if r.Method != http.MethodPost || r.FormValue("id_token") != "tok" {
+				http.Error(w, "bad", http.StatusBadRequest)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: "app", Value: "ok", Path: "/"}) // a session cookie
+			http.Redirect(w, r, "/report", http.StatusFound)
+		case "/report":
+			if c, err := r.Cookie("app"); err != nil || c.Value != "ok" {
+				http.Redirect(w, r, idp.URL+"/authorize", http.StatusFound)
+				return
+			}
+			fmt.Fprint(w, "<html><title>Report</title><body>Revenue 42</body></html>")
+		case "/login-start":
+			http.Redirect(w, r, idp.URL+"/signin", http.StatusFound)
+		}
+	}))
+	defer site.Close()
+
+	b := New(t.TempDir())
+	if _, err := b.SetDomains([]string{"localhost"}); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	// without the provider as a sign-in host, the redirect is blocked
+	if _, err := b.Read(ctx, siteURL()+"/report", 0); err == nil || !strings.Contains(err.Error(), "add the sign-in provider") {
+		t.Fatal(err)
+	}
+	if _, err := b.SetSignInHosts([]string{"localhost"}); err == nil {
+		t.Fatal("an allowed site cannot be a sign-in host")
+	}
+	st, err := b.SetSignInHosts([]string{"127.0.0.1"})
+	if err != nil || len(st.SignInHosts) != 1 || len(st.Providers) == 0 {
+		t.Fatal(st, err)
+	}
+	// not signed in at the provider: the read stops there, giving nothing of it
+	_, err = b.Read(ctx, siteURL()+"/report", 0)
+	if !errors.Is(err, ErrSignIn) || strings.Contains(err.Error(), "TOP SECRET") {
+		t.Fatalf("an expired sign-in: %v", err)
+	}
+	// the provider's pages cannot be opened directly
+	if _, err := b.Read(ctx, idp.URL+"/authorize", 0); !errors.Is(err, ErrNotAllowed) {
+		t.Fatal(err)
+	}
+	// the person signs in (here through the site, as the sign-in window would)
+	if _, err := b.Read(ctx, siteURL()+"/login-start", 0); err != nil {
+		t.Fatal(err)
+	}
+	// a later read, in a new Chrome: the site's session cookie is gone,
+	// and single sign-on brings the person back signed in
+	p, err := b.Read(ctx, siteURL()+"/report", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Title != "Report" || !strings.Contains(p.Text, "Revenue 42") || !strings.HasPrefix(p.URL, siteURL()) {
+		t.Fatalf("%+v", p)
+	}
+}
