@@ -34,6 +34,7 @@ import { mdRender } from "../markdown.js";
 import { ago } from "../time.js";
 import { InfoTip } from "./ChatUsage.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
+import { usePromptHistory } from "../promptHistory.js";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { Linkify, FileLink } from "../FileLinks.jsx";
@@ -939,6 +940,13 @@ function AskComposer({ box, last, running, anyRunning, turns }) {
   const p = pg();
   const lc = lastContext(turns);
   const send = () => (last ? reply(last.id, p.prompt) : run());
+  // Up and Down: this conversation's earlier questions
+  const hist = usePromptHistory(
+    turns.map(promptOf).filter((q) => q !== "(prompt)"),
+    p.prompt,
+    (v) => ((p.prompt = v), update()),
+    box,
+  );
   return (
     <div className="chat-composer pg-composer">
       <div className="chat-compose-card">
@@ -950,10 +958,12 @@ function AskComposer({ box, last, running, anyRunning, turns }) {
           aria-label="Your question"
           placeholder={last ? "Ask a follow-up…" : "Ask anything about this project…"}
           onChange={(e) => {
+            hist.onEdit();
             p.prompt = e.target.value;
             update();
           }}
           onKeyDown={(e) => {
+            if (hist.onKeyDown(e)) return;
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               if (!anyRunning && p.prompt.trim()) send();

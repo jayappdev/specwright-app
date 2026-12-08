@@ -19,6 +19,7 @@ import { Icon, ListHead, Skeleton, EmptyState, Crumbs } from "../ui.jsx";
 import { mdRender } from "../markdown.js";
 import { ago } from "../time.js";
 import { NeedWorkspace } from "./Wizard.jsx";
+import { usePromptHistory } from "../promptHistory.js";
 import { agentLabel } from "./Setup.jsx";
 import { confirmDialog, askText } from "../Dialog.jsx";
 import { openRunnerWindow, showFlowRun } from "./flowrun/model.jsx";
@@ -505,7 +506,13 @@ function Conversation({ s, f }) {
     notes = c.notes[k] || [],
     files = c.attach[k] || [],
     end = useRef(null),
-    picker = useRef(null);
+    picker = useRef(null),
+    // Up and Down: this session's earlier questions
+    hist = usePromptHistory(
+      msgs.filter((m) => m.role === "user" && m.text).map((m) => m.text),
+      c.draft,
+      (v) => ((c.draft = v), update()),
+    );
   // frequent questions as starters, read while the chat is empty
   const hints = useMemoryHints(s.flow, !(c.messages[keyOf(s)] || []).length);
   const answering = live !== undefined || (msgs.length && msgs[msgs.length - 1].role === "user");
@@ -799,6 +806,7 @@ function Conversation({ s, f }) {
             aria-label="Your question"
             placeholder={s.status === "ready" ? "Ask about the data…" : "The session is not ready"}
             onChange={(e) => {
+              hist.onEdit();
               c.draft = e.target.value;
               update();
             }}
@@ -810,6 +818,7 @@ function Conversation({ s, f }) {
               }
             }}
             onKeyDown={(e) => {
+              if (hist.onKeyDown(e)) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 if (!answering || c.draft.trim().startsWith("/")) send();
