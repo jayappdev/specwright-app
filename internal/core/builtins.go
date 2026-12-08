@@ -53,6 +53,7 @@ func (h *Hub) newToolbox() *builtin.Box {
 		UseConnector: h.UseConnector,
 		SpecIndex:    h.SpecIndex,  // spec_index (specindex.go)
 		SpecReport:   h.SpecReport, // spec_report (queue.go)
+		Browse:       h.browsePage, // browse_page (browser.go)
 		Problems: func(ctx context.Context) (string, string, error) {
 			res, err := h.Compile()
 			if err != nil {

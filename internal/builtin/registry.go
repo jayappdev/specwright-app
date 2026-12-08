@@ -187,6 +187,15 @@ var registry = []Tool{
 			"format":    map[string]any{"type": "string", "enum": []string{"text", "json", "raw"}, "description": "text (default): the URL and status, then the readable text; json: the response as a JSON object (status, headers, parsed body); raw: exactly the response body, nothing added (fails on an error status)"},
 		}, "url"),
 		OutputBy: map[string]map[string]*flow.Schema{"format": {"json": FetchJSONShape}}},
+	{Name: "browse_page", Title: "Read a signed-in page", Group: "web", ReadOnly: true, run: browsePage,
+		Desc: "Read a page of a site the user is signed in to (intranet, wiki, dashboards behind single sign-on), as that user, and return its address, title and readable text. Read-only: it only opens the address, never clicks, types or submits. Only the domains the user allowed in Settings › Signed-in sites can be opened, and a page that redirects elsewhere (e.g. to a sign-in page) fails: then ask the user to sign in there. For public pages use fetch_webpage.",
+		Schema: obj(map[string]any{
+			"url":       p("string", "Absolute http(s) address on an allowed domain"),
+			"max_chars": p("integer", "Characters of text to return (default 20000)"),
+			"wait_ms":   p("integer", "How long to let a page that builds itself with scripts settle after it loads, in milliseconds (default 1500, up to 10000)"),
+			"format":    map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default): the address, title and text; json: {url, title, text} for later steps"},
+		}, "url"),
+		OutputBy: map[string]map[string]*flow.Schema{"format": {"json": BrowseJSONShape}}},
 	// --- git, compare, tests, documents --------------------------------------
 	{Name: "git", Title: "Git", Group: "search", ReadOnly: true, run: gitTool,
 		Desc: "Read the project's git history and state, never changing it. action: status (branch, ahead/behind, changed files) | diff (base..ref, ref against the working tree, or uncommitted changes; with path for one file) | log (commits: max_count, since a date or a tag/commit, ref, path) | branches | tags | show (one commit, ref) | blame (path, start_line/end_line). format \"json\" returns data for later steps (commits with hash, author, date, subject, body; files with added/removed lines; branches; tags).",

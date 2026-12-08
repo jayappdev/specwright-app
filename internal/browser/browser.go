@@ -1,0 +1,414 @@
+// Package browser reads pages of sites the person is signed in to, for the
+// browse_page tool: read-only, and only on the domains they allow.
+//
+// The person signs in once in a real Chrome window (SignIn) that uses a
+// profile of its own, kept in the app's data folder (never the project).
+// Read then opens pages headless with that profile, so they come back
+// signed in. What leaves this package is a page's address, title and text:
+// never its cookies, the profile or anything typed into the sign-in window.
+//
+// Read only opens addresses; it never clicks, types or submits. Every
+// navigation of a page or frame to a host that is not on the allowlist is
+// blocked (a redirect to a sign-in page included), and downloads are refused.
+package browser
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/fetch"
+	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/chromedp"
+)
+
+// Settings are what the person chose: the domains pages may be read from.
+type Settings struct {
+	Domains []string `json:"domains"`
+}
+
+// State is what Settings › Signed-in sites shows.
+type State struct {
+	Domains    []string `json:"domains"`
+	Chrome     string   `json:"chrome"`     // the browser found ("" = none)
+	SignInOpen bool     `json:"signInOpen"` // the sign-in window is open
+	Session    bool     `json:"session"`    // a profile exists (signed in somewhere)
+}
+
+// Page is what Read gives: no cookies, no headers.
+type Page struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// Browser is the signed-in browser of one app.
+type Browser struct {
+	dir string // <app data>/browser: settings.json and profile/
+
+	mu     sync.Mutex
+	signIn *exec.Cmd // the open sign-in window
+	busy   bool      // a page is being read
+	chrome func() string
+}
+
+// New returns the browser kept in dir.
+func New(dir string) *Browser { return &Browser{dir: dir, chrome: FindChrome} }
+
+func (b *Browser) profile() string  { return filepath.Join(b.dir, "profile") }
+func (b *Browser) settings() string { return filepath.Join(b.dir, "settings.json") }
+
+// Settings reads the allowlist (none when it was never set).
+func (b *Browser) Settings() Settings {
+	var s Settings
+	if data, err := os.ReadFile(b.settings()); err == nil {
+		_ = json.Unmarshal(data, &s)
+	}
+	s.Domains = NormalizeDomains(s.Domains)
+	return s
+}
+
+// SetDomains saves the allowlist.
+func (b *Browser) SetDomains(domains []string) (State, error) {
+	clean := NormalizeDomains(domains)
+	for _, d := range domains {
+		if strings.TrimSpace(d) != "" && NormalizeDomain(d) == "" {
+			return b.State(), fmt.Errorf("%q is not a domain (e.g. intranet.example.com)", d)
+		}
+	}
+	if err := os.MkdirAll(b.dir, 0o700); err != nil {
+		return b.State(), err
+	}
+	data, _ := json.MarshalIndent(Settings{Domains: clean}, "", "  ")
+	if err := os.WriteFile(b.settings(), data, 0o600); err != nil {
+		return b.State(), err
+	}
+	return b.State(), nil
+}
+
+// State is the allowlist, the browser found and the session.
+func (b *Browser) State() State {
+	b.mu.Lock()
+	open := b.signIn != nil
+	b.mu.Unlock()
+	_, err := os.Stat(b.profile())
+	return State{Domains: b.Settings().Domains, Chrome: b.chrome(), SignInOpen: open, Session: err == nil}
+}
+
+// NormalizeDomain is a domain as the allowlist keeps it: lowercase, no
+// scheme, port, path or leading "*." or "." ("" when it is not a domain).
+func NormalizeDomain(d string) string {
+	d = strings.ToLower(strings.TrimSpace(d))
+	if strings.Contains(d, "://") {
+		if u, err := url.Parse(d); err == nil {
+			d = u.Hostname()
+		}
+	}
+	d = strings.TrimPrefix(strings.TrimPrefix(d, "*."), ".")
+	if i := strings.IndexAny(d, "/?#"); i >= 0 {
+		d = d[:i]
+	}
+	if h, _, err := net.SplitHostPort(d); err == nil {
+		d = h
+	}
+	d = strings.TrimSuffix(d, ".")
+	if d == "" || strings.ContainsAny(d, " \t*@") || (!strings.Contains(d, ".") && d != "localhost") {
+		return ""
+	}
+	return d
+}
+
+// NormalizeDomains is the allowlist without blanks or repeats, sorted.
+func NormalizeDomains(ds []string) []string {
+	out := []string{}
+	for _, d := range ds {
+		if n := NormalizeDomain(d); n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Allowed: the host is a domain on the list, or a subdomain of one.
+func Allowed(host string, domains []string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	for _, d := range domains {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
+// ErrNotAllowed: the address is not on the allowlist.
+var ErrNotAllowed = errors.New("not on the allowlist")
+
+// check: an absolute http(s) address on the allowlist
+func (b *Browser) check(raw string) (*url.URL, []string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, nil, errors.New("url must be an absolute http(s) address")
+	}
+	domains := b.Settings().Domains
+	if len(domains) == 0 {
+		return nil, nil, errors.New("no site is allowed yet: the person adds the domains in Settings › Signed-in sites")
+	}
+	if !Allowed(u.Hostname(), domains) {
+		return nil, nil, fmt.Errorf("%s is %w (Settings › Signed-in sites allows %s)", u.Hostname(), ErrNotAllowed, strings.Join(domains, ", "))
+	}
+	return u, domains, nil
+}
+
+// SignIn opens a visible Chrome window with the profile at the address, for
+// the person to sign in. It is plain Chrome (no automation), so sign-in
+// pages that refuse controlled browsers work; it stays open until closed.
+func (b *Browser) SignIn(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return errors.New("give the address of the site to sign in to (https://…)")
+	}
+	chrome := b.chrome()
+	if chrome == "" {
+		return errors.New("no Chrome, Chromium or Edge was found: install Google Chrome")
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.signIn != nil {
+		return errors.New("the sign-in window is already open")
+	}
+	if b.busy {
+		return errors.New("a page is being read; try again in a moment")
+	}
+	if err := b.startClean(); err != nil {
+		return err
+	}
+	cmd := exec.Command(chrome, "--user-data-dir="+b.profile(), "--no-first-run", "--no-default-browser-check", "--new-window", u.String())
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("could not open Chrome: %v", err)
+	}
+	b.signIn = cmd
+	go func() {
+		_ = cmd.Wait()
+		b.mu.Lock()
+		b.signIn = nil
+		b.mu.Unlock()
+	}()
+	return nil
+}
+
+// startClean makes the profile start with a new tab: never the pages it
+// had open before (a page off the allowlist, a sign-in page), also after
+// Chrome was stopped rather than closed
+func (b *Browser) startClean() error {
+	if err := os.MkdirAll(filepath.Join(b.profile(), "Default"), 0o700); err != nil {
+		return err
+	}
+	path := filepath.Join(b.profile(), "Default", "Preferences")
+	prefs := map[string]any{}
+	if data, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(data, &prefs)
+	}
+	sub := func(k string) map[string]any {
+		m, _ := prefs[k].(map[string]any)
+		if m == nil {
+			m = map[string]any{}
+			prefs[k] = m
+		}
+		return m
+	}
+	p := sub("profile")
+	p["exit_type"], p["exited_cleanly"] = "Normal", true
+	sub("session")["restore_on_startup"] = 5 // the new tab page
+	data, err := json.Marshal(prefs)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o600)
+}
+
+// SignOut forgets every sign-in: the profile is deleted.
+func (b *Browser) SignOut() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.signIn != nil {
+		return errors.New("close the sign-in window first")
+	}
+	if b.busy {
+		return errors.New("a page is being read; try again in a moment")
+	}
+	return os.RemoveAll(b.profile())
+}
+
+// Read opens the address headless, signed in with the profile, and gives
+// its final address, title and text. wait is how long to let a page that
+// builds itself with scripts settle after it has loaded.
+func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Page, error) {
+	u, domains, err := b.check(raw)
+	if err != nil {
+		return Page{}, err
+	}
+	chrome := b.chrome()
+	if chrome == "" {
+		return Page{}, errors.New("no Chrome, Chromium or Edge was found: install Google Chrome")
+	}
+	b.mu.Lock()
+	switch {
+	case b.signIn != nil:
+		b.mu.Unlock()
+		return Page{}, errors.New("the sign-in window is open: the person closes it when signed in, then the page can be read")
+	case b.busy:
+		b.mu.Unlock()
+		return Page{}, errors.New("another page is being read; read pages one at a time")
+	}
+	b.busy = true
+	b.mu.Unlock()
+	defer func() { b.mu.Lock(); b.busy = false; b.mu.Unlock() }()
+	if err := b.startClean(); err != nil {
+		return Page{}, err
+	}
+
+	// Chrome's own flags, without chromedp's mock keychain and basic
+	// password store: the profile's cookies stay encrypted with the
+	// system's key, as in the sign-in window
+	opts := []chromedp.ExecAllocatorOption{
+		chromedp.ExecPath(chrome),
+		chromedp.UserDataDir(b.profile()),
+		chromedp.NoFirstRun,
+		chromedp.NoDefaultBrowserCheck,
+		chromedp.Headless,
+		chromedp.Flag("disable-background-networking", true),
+		chromedp.Flag("disable-extensions", true),
+		chromedp.Flag("disable-sync", true),
+		chromedp.Flag("disable-default-apps", true),
+		chromedp.Flag("disable-dev-shm-usage", true),
+		chromedp.Flag("mute-audio", true),
+	}
+	actx, cancelA := chromedp.NewExecAllocator(ctx, opts...)
+	defer cancelA()
+	bctx, cancelT := chromedp.NewContext(actx)
+	defer cancelT()
+	tctx, cancel := context.WithTimeout(bctx, 45*time.Second)
+	defer cancel()
+	// close Chrome cleanly (it runs first): it saves the cookies the page
+	// set, and restores nothing next time
+	defer func() { _ = chromedp.Cancel(bctx) }()
+
+	// every page and frame navigation is checked against the allowlist
+	var blockedMu sync.Mutex
+	blocked := ""
+	paused := chromedp.Events(tctx, fetch.RequestPaused) // starts the browser
+	go func() {
+		for e, err := range paused {
+			if err != nil {
+				return
+			}
+			h := ""
+			if e.Request != nil {
+				if ru, err := url.Parse(e.Request.URL); err == nil {
+					h = ru.Hostname()
+				}
+			}
+			if Allowed(h, domains) {
+				_, _ = chromedp.Call(tctx, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID})
+				continue
+			}
+			blockedMu.Lock()
+			if blocked == "" {
+				blocked = h
+			}
+			blockedMu.Unlock()
+			_, _ = chromedp.Call(tctx, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+		}
+	}()
+	if _, err := chromedp.CallBrowser(tctx, browser.SetDownloadBehavior, browser.SetDownloadBehaviorParams{Behavior: browser.SetDownloadBehaviorBehaviorDeny}); err != nil {
+		return Page{}, fmt.Errorf("could not start Chrome: %v", err)
+	}
+	if _, err := chromedp.Call(tctx, fetch.Enable, fetch.EnableParams{Patterns: []*fetch.RequestPattern{{URLPattern: "*", ResourceType: network.ResourceTypeDocument, RequestStage: fetch.RequestStageRequest}}}); err != nil {
+		return Page{}, fmt.Errorf("could not start Chrome: %v", err)
+	}
+	err = chromedp.Do(tctx, chromedp.Navigate(u.String()))
+	blockedMu.Lock()
+	off := blocked
+	blockedMu.Unlock()
+	if off != "" {
+		return Page{}, fmt.Errorf("%s sent the browser to %s, which is not on the allowlist: most likely its sign-in page (sign in from Settings › Signed-in sites), or a site it needs that can be added there", u.Hostname(), off)
+	}
+	if err != nil {
+		return Page{}, fmt.Errorf("could not open %s: %v", u, err)
+	}
+	const textJS = `document.body ? document.body.innerText : ""`
+	// a page that builds itself: wait until its text stops changing
+	if wait > 0 {
+		end := time.Now().Add(wait)
+		last := -1
+		for time.Now().Before(end) {
+			n, err := chromedp.Run(tctx, chromedp.Evaluate[int](`(document.body && document.body.innerText || "").length`))
+			if err != nil || n == last && n > 0 {
+				break
+			}
+			last = n
+			time.Sleep(400 * time.Millisecond)
+		}
+	}
+	var page Page
+	if page.URL, err = chromedp.Run(tctx, chromedp.Evaluate[string](`location.href`)); err == nil {
+		if page.Title, err = chromedp.Run(tctx, chromedp.Title()); err == nil {
+			page.Text, err = chromedp.Run(tctx, chromedp.Evaluate[string](textJS))
+		}
+	}
+	if err != nil {
+		return Page{}, fmt.Errorf("could not read %s: %v", u, err)
+	}
+	if fu, err := url.Parse(page.URL); err == nil && !Allowed(fu.Hostname(), domains) {
+		return Page{}, fmt.Errorf("%s ended on %s, which is not on the allowlist", u.Hostname(), fu.Hostname())
+	}
+	page.Text = strings.TrimSpace(page.Text)
+	return page, nil
+}
+
+// FindChrome is the Chrome (or Chromium, Edge, Brave) to use ("" = none).
+func FindChrome() string {
+	var paths []string
+	switch runtime.GOOS {
+	case "darwin":
+		paths = []string{
+			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+			"/Applications/Chromium.app/Contents/MacOS/Chromium",
+			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+			"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+		}
+		if home, err := os.UserHomeDir(); err == nil {
+			paths = append(paths, filepath.Join(home, "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))
+		}
+	case "windows":
+		pf, pf86, local := os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("LOCALAPPDATA")
+		paths = []string{
+			filepath.Join(pf, `Google\Chrome\Application\chrome.exe`),
+			filepath.Join(pf86, `Google\Chrome\Application\chrome.exe`),
+			filepath.Join(local, `Google\Chrome\Application\chrome.exe`),
+			filepath.Join(pf86, `Microsoft\Edge\Application\msedge.exe`),
+			filepath.Join(pf, `Microsoft\Edge\Application\msedge.exe`),
+		}
+	default:
+		paths = []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"}
+	}
+	for _, p := range paths {
+		if found, err := exec.LookPath(p); err == nil {
+			return found
+		}
+	}
+	return ""
+}
