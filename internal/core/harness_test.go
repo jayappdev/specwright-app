@@ -338,6 +338,19 @@ func TestHarnessStandards(t *testing.T) {
 	if !h.standardsEnforced() {
 		t.Fatal("standards set from the app are enforced")
 	}
+	// every persona change is in the project's record: who, versions, what
+	pr, _ := harness.Read(harness.Path(h.specDir(), ""))
+	var changes []string
+	for _, e := range pr {
+		if e.Action == harness.PersonaChanged {
+			changes = append(changes, e.Person+": "+e.Description)
+		}
+	}
+	if len(changes) != 3 || !strings.Contains(changes[0], "Sam Setup: Architect v1 (built-in) → v2 (project): standards +"+kb.ID) ||
+		!strings.Contains(changes[1], "back to the built-in") ||
+		!strings.Contains(changes[2], "v1 (built-in) → v2 (project): standards +"+kb.ID) {
+		t.Fatalf("%q", changes)
+	}
 	v, _ = h.SpecHarness("")
 	for _, s := range v.Steps {
 		if s.Rule.Step == "plan" && (len(s.Knowledge) != 1 || s.Knowledge[0].Key != harness.StandardsKey ||

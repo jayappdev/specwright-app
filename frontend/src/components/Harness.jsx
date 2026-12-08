@@ -345,6 +345,8 @@ const ACTION = {
   accepted: "Accepted",
   waived: "Waived",
   verified: "Verified",
+  consulted: "Consulted",
+  "persona-changed": "Persona changed",
 };
 
 async function decideProposal(p, confirm, by, onDone) {

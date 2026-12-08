@@ -347,8 +347,14 @@ func (h *Hub) SavePersona(text string) ([]harness.Persona, error) {
 			return nil, fmt.Errorf("there is no knowledge base %q: use the id shown in Library › Knowledge", id)
 		}
 	}
-	if _, err := harness.SavePersona(root, text); err != nil {
+	old, _ := h.personaByID(root, p.ID)
+	saved, err := harness.SavePersona(root, text)
+	if err != nil {
 		return nil, err
+	}
+	saved.Source = harness.Project
+	if old == nil || old.Hash != saved.Hash {
+		h.recordPersona(old, saved, "")
 	}
 	h.Bus.Publish(bus.Event{Type: "harness.changed", Summary: "persona " + p.ID + " saved"})
 	return harness.LoadPersonas(root)
@@ -376,6 +382,71 @@ func (h *Hub) SetPersonaKnowledge(id, key string, ids []string) ([]harness.Perso
 		}
 	}
 	return nil, fmt.Errorf("there is no persona %q", id)
+}
+
+// personaByID is a persona as the project has it now (nil: none).
+func (h *Hub) personaByID(root, id string) (*harness.Persona, error) {
+	ps, err := harness.LoadPersonas(root)
+	for _, p := range ps {
+		if p.ID == id {
+			return &p, err
+		}
+	}
+	return nil, err
+}
+
+// recordPersona adds a persona change to the project's record (next to
+// the constitution's): who changed it (git's user.name), the versions,
+// and which knowledge bases it gained or lost, so a run's persona version
+// can be traced to the person and the knowledge behind it.
+func (h *Hub) recordPersona(old *harness.Persona, now harness.Persona, what string) {
+	from := "new"
+	if old != nil {
+		from = fmt.Sprintf("v%d (%s)", old.Version, old.Source)
+	}
+	parts := []string{}
+	if what != "" {
+		parts = append(parts, what)
+	}
+	for _, l := range []struct {
+		name     string
+		was, now []string
+	}{{"standards", personaList(old, true), now.Standards}, {"knowledge", personaList(old, false), now.Knowledge}} {
+		var add, drop []string
+		for _, x := range l.now {
+			if !slices.Contains(l.was, x) {
+				add = append(add, "+"+x)
+			}
+		}
+		for _, x := range l.was {
+			if !slices.Contains(l.now, x) {
+				drop = append(drop, "-"+x)
+			}
+		}
+		if d := append(add, drop...); len(d) > 0 {
+			parts = append(parts, l.name+" "+strings.Join(d, " "))
+		}
+	}
+	if old != nil && old.Body != now.Body {
+		parts = append(parts, "instructions changed")
+	}
+	if len(parts) == 0 {
+		parts = append(parts, "settings changed")
+	}
+	_ = harness.Append(harness.Path(h.specDir(), ""), harness.Entry{
+		Persona: now.ID, PersonaVersion: now.Ref() + " " + now.Hash, Person: h.me(), Action: harness.PersonaChanged,
+		Description: fmt.Sprintf("%s %s → v%d (%s): %s", now.Name, from, now.Version, now.Source, strings.Join(parts, "; ")),
+	})
+}
+
+func personaList(p *harness.Persona, standards bool) []string {
+	switch {
+	case p == nil:
+		return nil
+	case standards:
+		return p.Standards
+	}
+	return p.Knowledge
 }
 
 // KBUse is a knowledge base a step's persona uses, and whether a search
@@ -416,8 +487,12 @@ func (h *Hub) ResetPersona(id string) ([]harness.Persona, error) {
 	if err != nil {
 		return nil, err
 	}
+	old, _ := h.personaByID(root, id)
 	if err := harness.ResetPersona(root, id); err != nil {
 		return nil, err
+	}
+	if now, _ := h.personaByID(root, id); old != nil && now != nil && old.Source == harness.Project {
+		h.recordPersona(old, *now, "back to the built-in")
 	}
 	h.Bus.Publish(bus.Event{Type: "harness.changed", Summary: "persona " + id + " reset"})
 	return harness.LoadPersonas(root)

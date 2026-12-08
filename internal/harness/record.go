@@ -34,6 +34,7 @@ const (
 	Waived           = "waived"            // a queue item waived
 	Verified         = "verified"          // a requirement signed off by QA
 	Consulted        = "consulted"         // a run's persona, and the knowledge bases its prompt drew on
+	PersonaChanged   = "persona-changed"   // a persona saved, its knowledge bases set, or reset to the built-in
 )
 
 // Entry is one event of the record. The record is add-only: entries are

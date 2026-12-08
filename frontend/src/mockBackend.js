@@ -2014,6 +2014,29 @@ export function createMockBackend(methods) {
       };
     });
   }
+  // a persona change in the record (core recordPersona)
+  function hnPersonaChanged(old, id, what) {
+    const now = hnPersonas().find((x) => x.id === id);
+    const parts = what ? [what] : [];
+    for (const k of ["standards", "knowledge"]) {
+      const was = old?.[k] || [];
+      const d = [
+        ...now[k].filter((x) => !was.includes(x)).map((x) => "+" + x),
+        ...was.filter((x) => !now[k].includes(x)).map((x) => "-" + x),
+      ];
+      if (d.length) parts.push(k + " " + d.join(" "));
+    }
+    if (old && old.body !== now.body) parts.push("instructions changed");
+    const from = old ? `v${old.version} (${old.source})` : "new";
+    hn().record.push({
+      at: new Date().toISOString(),
+      persona: id,
+      personaVersion: `${id}@${now.version}`,
+      person: hn().me,
+      action: "persona-changed",
+      description: `${now.name} ${from} → v${now.version} (${now.source}): ${parts.join("; ") || "settings changed"}`,
+    });
+  }
   // a persona's knowledge bases, as the step card shows them (core kbUses)
   function hnKBUses(p) {
     const out = [];
@@ -6867,6 +6890,7 @@ export function createMockBackend(methods) {
           if (!(db.kbs || []).some((kb) => kb.id === x))
             throw new Error(`there is no knowledge base "${x}": use the id shown in Library › Knowledge`);
       (hn().personas ||= {})[id] = text;
+      if (old?.text !== text) hnPersonaChanged(old, id, "");
       persist();
       return hnPersonas();
     },
@@ -6889,7 +6913,9 @@ export function createMockBackend(methods) {
       return this.SavePersona("---\n" + lines.join("\n") + "\n---" + rest.join("\n---"));
     },
     async ResetPersona(id) {
+      const old = hnPersonas().find((x) => x.id === id);
       delete (hn().personas ||= {})[id];
+      if (old?.source === "project") hnPersonaChanged(old, id, "back to the built-in");
       persist();
       return hnPersonas();
     },
