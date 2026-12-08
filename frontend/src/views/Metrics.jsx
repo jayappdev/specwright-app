@@ -579,7 +579,7 @@ function PivotTable({ rows, measure, sortable }) {
     key === "key" ? a.key.localeCompare(b.key) * (x.desc ? -1 : 1) : (b[key] - a[key]) * (x.desc ? 1 : -1),
   );
   const head = (k, l, num = true) => (
-    <th className={num ? "num" : ""}>
+    <th key={k} className={num ? "num" : ""}>
       {sortable ? (
         <button
           className={"mx-sort" + (key === k ? " on" : "")}

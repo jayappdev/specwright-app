@@ -941,12 +941,16 @@
   font-size: 14px;
   color: var(--fg);
   outline: none;
+  line-height: 1.5;
   padding: 4px 0;
-  min-height: 1.6em;
+  min-height: 3.2em;
+  max-height: 40vh;
+  overflow-y: auto;
 }
 .fi-composer.is-big textarea {
   font-size: 15px;
-  min-height: 4.4em;
+  min-height: 7.6em;
+  max-height: 50vh;
 }
 .fi-composer-bar {
   display: flex;

@@ -28,6 +28,7 @@ import { FlowWizard, wz } from "./FlowWizard.jsx";
 import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizard.jsx";
 import { SaveKnowledge } from "./SaveKnowledge.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
+import { freshNav, remember, step, atEdge } from "./promptHistory.js";
 import { routeOf, answerOf, endOf, sourcesBlock, sourceDirs, CLARIFY_RULE } from "./intro.js";
 
 const EXAMPLES = [
@@ -43,6 +44,7 @@ const blank = () => ({
   turns: [],
   ans: {},
   follow: "",
+  sent: [], // this conversation's prompts, for Up and Down in the composer
   task: false,
   auto: { open: false, step: 0, req: "" },
   // what the conversation is connected to, kept for every turn
@@ -109,6 +111,7 @@ function go() {
   const x = fi(),
     t = x.text.trim();
   if (!t) return;
+  remember(x.sent, t);
   const r = routeOf(t);
   if (r === "answer") return ask(t, false);
   x.ans = r === "build" ? { often: "many" } : {};
@@ -159,6 +162,7 @@ export function FlowIntro() {
             value={x.text}
             onChange={(v) => (x.text = v)}
             onSend={go}
+            history={x.sent}
             label="What's on your mind"
             placeholder="Ask anything, or describe work: “Every morning, tell me which orders failed overnight”"
           />
@@ -223,16 +227,30 @@ export function FlowIntro() {
 }
 
 // Composer: the message box, with the conversation's sources and Send under it
-function Composer({ value, onChange, onSend, label, placeholder, disabled, big }) {
+function Composer({ value, onChange, onSend, label, placeholder, disabled, big, history = [] }) {
+  const box = useRef(null),
+    nav = useRef(freshNav());
+  // grows with what is typed, up to the CSS max-height, then scrolls
+  useEffect(() => {
+    const t = box.current;
+    if (!t) return;
+    t.style.height = "auto";
+    t.style.height = t.scrollHeight + 2 + "px";
+  }, [value]);
+  // a new prompt sent starts from the draft again
+  useEffect(() => {
+    nav.current = freshNav();
+  }, [history.length]);
   return (
     <div className={"fi-composer" + (big ? " is-big" : "")}>
       <textarea
-        rows={big ? 3 : 1}
+        ref={box}
+        rows={big ? 4 : 2}
         aria-label={label}
         placeholder={placeholder}
         value={value}
         disabled={disabled}
-        onChange={(e) => (onChange(e.target.value), update())}
+        onChange={(e) => ((nav.current.at = -1), onChange(e.target.value), update())}
         onPaste={(e) => {
           // pasted files and images are uploaded and connected
           const files = [...(e.clipboardData?.files || [])];
@@ -242,6 +260,24 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big }
           }
         }}
         onKeyDown={(e) => {
+          // Up and Down: this conversation's earlier prompts
+          const dir = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+          if (dir && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
+            const t = e.currentTarget;
+            if (atEdge(value, t.selectionStart, t.selectionEnd, dir)) {
+              const next = step(history, nav.current, value, dir);
+              if (next != null) {
+                e.preventDefault();
+                onChange(next);
+                update();
+                requestAnimationFrame(() => {
+                  const n = box.current;
+                  if (n) n.selectionStart = n.selectionEnd = dir < 0 ? 0 : n.value.length;
+                });
+              }
+            }
+            return;
+          }
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             if (!disabled && value.trim()) onSend();
@@ -286,6 +322,7 @@ function QuickChat({ busy }) {
     const q = x.follow.trim();
     if (!q || busy) return;
     x.follow = "";
+    remember(x.sent, q);
     ask(q);
   };
   return (
@@ -334,6 +371,7 @@ function QuickChat({ busy }) {
           value={x.follow}
           onChange={(v) => (x.follow = v)}
           onSend={follow}
+          history={x.sent}
           disabled={busy}
           label="Ask a follow-up"
           placeholder={busy ? "Answering…" : "Ask a follow-up"}
