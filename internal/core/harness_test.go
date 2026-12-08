@@ -262,7 +262,7 @@ func TestHarnessStandards(t *testing.T) {
 		!strings.Contains(extra, "major version in the path") || !strings.Contains(extra, "## Standards compliance") {
 		t.Fatalf("%v\n%s", p, extra)
 	}
-	if len(used) != 1 || !used[0].Standard || used[0].Passages == 0 || used[0].Indexed == "" {
+	if len(used) != 2 || !used[0].Standard || used[0].Passages == 0 || used[0].Indexed == "" || used[1].Reviewer == nil {
 		t.Fatalf("%+v", used)
 	}
 	if extra, _, _ := h.personaPrompt("specify"); !strings.Contains(extra, "## Persona: Product Owner") || strings.Contains(extra, "Enterprise standards") {
@@ -343,6 +343,23 @@ func TestHarnessStandards(t *testing.T) {
 	if dev == nil || dev.ID != harness.Developer || !strings.Contains(extra, "## Persona: Developer") {
 		t.Fatalf("%v %q", dev, extra)
 	}
+	// its reviewer's instructions come with it: DevOps for Implement
+	if !strings.Contains(extra, "## Reviewed by: DevOps") || !strings.Contains(extra, "Force-push") ||
+		strings.Contains(extra, "## Reviewed by: Developer") {
+		t.Fatalf("%q", extra)
+	}
+	if pl, _, used := h.personaPrompt("plan"); !strings.Contains(pl, "## Reviewed by: Developer") ||
+		!strings.Contains(pl, "When you review the Plan") || used[len(used)-1].Reviewer.ID != harness.Developer {
+		t.Fatalf("%q", pl)
+	}
+	// a reviewer's knowledge bases are searched for the lead too
+	if _, err := h.SetPersonaKnowledge(harness.DevOps, harness.KnowledgeKey, []string{kb.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if ex, _, used := h.personaPrompt("implement"); !strings.Contains(ex, "### Context from the DevOps's knowledge bases") ||
+		used[len(used)-1].KB != kb.ID {
+		t.Fatalf("%q %+v", ex, used)
+	}
 	group, err := h.composeGroup("implement", []trace.Item{{ID: "T001", Text: "Create the valuation endpoint"}}, "- T001", "", extra)
 	if err != nil || !strings.Contains(group, "## Persona: Developer") || !strings.Contains(group, "T001: Create the valuation endpoint") {
 		t.Fatalf("%v %q", err, group)
@@ -355,7 +372,7 @@ func TestHarnessStandards(t *testing.T) {
 			changes = append(changes, e.Person+": "+e.Description)
 		}
 	}
-	if len(changes) != 3 || !strings.Contains(changes[0], "Sam Setup: Architect v1 (built-in) → v2 (project): standards +"+kb.ID) ||
+	if len(changes) != 4 || !strings.Contains(changes[0], "Sam Setup: Architect v1 (built-in) → v2 (project): standards +"+kb.ID) ||
 		!strings.Contains(changes[1], "back to the built-in") ||
 		!strings.Contains(changes[2], "v1 (built-in) → v2 (project): standards +"+kb.ID) {
 		t.Fatalf("%q", changes)

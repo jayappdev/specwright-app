@@ -21,6 +21,10 @@ func TestPersonas(t *testing.T) {
 		strings.Join(ps[2].Supports, ",") != "plan" || !strings.Contains(ps[2].Body, "build tool") {
 		t.Fatalf("%+v", ps[2])
 	}
+	if ps[3].ID != DevOps || len(ps[3].Leads) != 0 || strings.Join(ps[3].Supports, ",") != "tasks,implement" ||
+		!strings.Contains(ps[3].Body, "Force-push") {
+		t.Fatalf("%+v", ps[3])
+	}
 	for _, bad := range []string{
 		"no settings",
 		"---\nid: x\n---\nbody",

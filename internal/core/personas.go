@@ -34,6 +34,9 @@ type consulted struct {
 	Indexed  string
 	Passages int
 	Standard bool
+	// Reviewer: a supporting persona whose review the prompt carries
+	// (then the knowledge-base fields are empty)
+	Reviewer *harness.Persona
 }
 
 // personaPrompt is what the persona layer adds to a step's prompt: its
@@ -73,6 +76,26 @@ func (h *Hub) personaPrompt(step string) (string, *harness.Persona, []consulted)
 		}
 		if step == "plan" && len(p.Standards) > 0 {
 			b.WriteString("\n" + complianceGuide)
+		}
+	}
+	// the step's reviewers (its supporting personas): their instructions
+	// in the lead's prompt, so the lead checks its work as they would
+	if r, _ := harness.Rule(step); len(r.Support) > 0 {
+		all, _ := harness.LoadPersonas(root)
+		for _, id := range r.Support {
+			for i := range all {
+				if rp := all[i]; rp.ID == id {
+					fmt.Fprintf(&b, "\n## Reviewed by: %s\nThe %s reviews this step's work. Their instructions follow. They do not change your role or what you are asked to write, but before you finish, check your work as they would (their checklist for this step), and follow their \"never\" rules too. Fix what they would find; mark what you cannot fix as [NEEDS CLARIFICATION: …].\n\n%s\n", rp.Name, rp.Name, rp.Body)
+					used = append(used, consulted{Reviewer: &rp})
+					if len(rp.Knowledge) > 0 {
+						text, us := h.searchKBs(rp.Knowledge, h.standardsQueries(step), false)
+						used = append(used, us...)
+						if text != "" {
+							b.WriteString("\n### Context from the " + rp.Name + "'s knowledge bases\n" + text)
+						}
+					}
+				}
+			}
 		}
 	}
 	if step == "analyze" {
@@ -199,6 +222,11 @@ func (h *Hub) recordConsulted(step, run string, p *harness.Persona, used []consu
 			Description: fmt.Sprintf("Ran as %s v%d (%s)", p.Name, p.Version, p.Source)})
 	}
 	for _, c := range used {
+		if r := c.Reviewer; r != nil {
+			es = append(es, harness.Entry{Step: step, Persona: r.ID, PersonaVersion: r.Ref() + " " + r.Hash, Run: run, Action: harness.Consulted,
+				Description: fmt.Sprintf("Checked against the %s's review, v%d (%s)", r.Name, r.Version, r.Source)})
+			continue
+		}
 		kind := "knowledge base"
 		if c.Standard {
 			kind = "enterprise standards"

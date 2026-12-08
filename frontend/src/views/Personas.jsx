@@ -175,7 +175,11 @@ const KEYS = [
     label: "Enterprise standards",
     help: "Always searched in Constitution and Plan, and enforced: Plan needs its Standards compliance table, and a departure needs a waiver.",
   },
-  { key: "knowledge", label: "Knowledge", help: "Searched as context in every step this persona leads." },
+  {
+    key: "knowledge",
+    label: "Knowledge",
+    help: "Searched as context in every step this persona leads or reviews.",
+  },
 ];
 
 // PersonaKnowledge: which knowledge bases a persona uses, set with a
