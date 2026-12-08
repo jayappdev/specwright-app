@@ -4,10 +4,12 @@ import (
 	"codegen/internal/bus"
 	"strings"
 	"testing"
+	"time"
 
 	"codegen/internal/extension"
 	"codegen/internal/flow"
 	"codegen/internal/memory"
+	"codegen/internal/store"
 )
 
 // a draft that uses an ai step: wrong when it must run without AI
@@ -251,6 +253,47 @@ func TestWizardGetsWhatRan(t *testing.T) {
 	}
 	if p := s.prompts[0]; !strings.Contains(p, "WHAT RAN TO GET THE ANSWER") || !strings.Contains(p, "leave out the ones that FAILED") || !strings.Contains(p, "GROUP BY region") {
 		t.Fatal(p)
+	}
+}
+
+// a flow made from a conversation: the designer gets its questions and
+// answers and the used tools in full, and is told not to ask about them
+func TestWizardGetsTheConversationAndTools(t *testing.T) {
+	h, s := designHub(t)
+	if _, err := h.SaveExtension(extension.Extension{Name: "pg-query", Desc: "Runs a SQL query on the orders database and prints the rows as JSON.", Lang: "Bash", Scope: "project", Command: "echo []",
+		Params: []extension.Param{{Name: "sql", Type: "string", Required: true}, {Name: "limit", Type: "number"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.ApproveExtension("pg-query"); err != nil {
+		t.Fatal(err)
+	}
+	run := "20261206-110000-bbbb"
+	if err := h.Store.SaveRun(store.Run{ID: run, Ask: "Revenue by region last week", Started: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	for i, e := range []bus.Event{
+		{Type: "tool.call", Data: map[string]any{"tool": "mcp__agentbridge__extension_managed", "id": "c1", "args": map[string]any{"name": "pg-query", "args": map[string]any{"sql": "SELECT region, sum(total) FROM orders GROUP BY region"}}}},
+		{Type: "tool.result", Data: map[string]any{"tool": "extension_managed", "id": "c1", "ok": true, "output": `[{"region":"North","sum":1200}]`}},
+		{Type: "model.text", Data: map[string]any{"text": "North sold 1,200 last week."}},
+	} {
+		e.RunID, e.Seq = run, i+1
+		if err := h.Store.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.replies = []string{wizUnderstand1}
+	if _, err := h.WizardStartWith("Revenue by region last week", "", WizIntent{Often: "many", Runs: []string{run}}); err != nil {
+		t.Fatal(err)
+	}
+	p := s.prompts[0]
+	for _, want := range []string{
+		"Q1: Revenue by region last week", "A1: North sold 1,200 last week.", // the conversation
+		"THE TOOLS THE CONVERSATION USED, IN FULL", "- pg-query: Runs a SQL query", "sql string", "limit number?", // the tool's contract
+		"Do NOT ask about anything it already settles", // no questions about them
+	} {
+		if !strings.Contains(p, want) {
+			t.Errorf("missing %q in\n%s", want, p)
+		}
 	}
 }
 

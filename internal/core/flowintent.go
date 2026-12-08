@@ -35,9 +35,12 @@ type WizIntent struct {
 	// Start): connectors, tools, knowledge bases, files, pages, skills.
 	// The flow is built on them, with their credentials as they were set.
 	Sources []WizSource `json:"sources,omitempty"`
-	// Conversation: that conversation, shortened (no longer sent by the
-	// app: Runs and Executed replace it)
+	// Conversation: that conversation, shortened: each question and its
+	// answer, worked out by the app from Runs
 	Conversation string `json:"conversation,omitempty"`
+	// Tools: the contracts (arguments, output) of the tools the
+	// conversation used or ran, worked out by the app
+	Tools string `json:"tools,omitempty"`
 	// Runs: the conversation's runs (Flows › Start's turns); Executed is
 	// what ran in them, worked out by the app: each tool and command, its
 	// arguments, whether it worked and what it gave
@@ -68,7 +71,90 @@ func (h *Hub) WizardStartWith(request, model string, in WizIntent) (WizardSessio
 	}
 	h.describeSources(&in)
 	in.Executed = h.executedIn(in.Runs)
+	if c := h.conversationIn(in.Runs); c != "" {
+		in.Conversation = c
+	}
+	in.Tools = h.usedToolsText(&in)
 	return h.wizardStart(request, model, &in)
+}
+
+// fromConversation: the flow is made from a conversation where the work
+// was already done (Flows › Start, Ask AI)
+func (in *WizIntent) fromConversation() bool {
+	return in != nil && (len(in.Runs) > 0 || len(in.Sources) > 0 || in.Conversation != "")
+}
+
+// conversationIn is a conversation's runs as its questions and answers,
+// shortened, for the flow builder ("" when there are none)
+func (h *Hub) conversationIn(runs []string) string {
+	var b strings.Builder
+	for i, id := range runs {
+		d, err := h.Digest(id)
+		if err != nil {
+			continue
+		}
+		q := d.Ask
+		if k := strings.Index(q, "\n\n---"); k >= 0 {
+			q = q[:k] // what the app added: the sources, the rules
+		}
+		if q = strings.TrimSpace(q); q == "" {
+			continue
+		}
+		fmt.Fprintf(&b, "Q%d: %s\n", i+1, clipText2(q, 1200))
+		if a := strings.TrimSpace(d.Answer); a != "" {
+			fmt.Fprintf(&b, "A%d: %s\n", i+1, clipText2(a, 2000))
+		}
+		if b.Len() > 9000 {
+			b.WriteString("…(the rest left out)\n")
+			break
+		}
+	}
+	return h.Store.Redactor().String(b.String())
+}
+
+// calledTools: the tools called in these runs, by name
+func (h *Hub) calledTools(runs []string) map[string]bool {
+	names := map[string]bool{}
+	for _, id := range runs {
+		evs, _ := h.Store.Events(id)
+		for _, e := range evs {
+			if e.Type != "tool.call" {
+				continue
+			}
+			n, _ := e.Data["tool"].(string)
+			n = strings.TrimPrefix(strings.TrimPrefix(n, "mcp__agentbridge__"), "mcp__")
+			// a project tool is called through extension_managed, by name
+			if args, _ := e.Data["args"].(map[string]any); n == extension.ToolName && args != nil {
+				n, _ = args["name"].(string)
+			}
+			if n != "" {
+				names[n] = true
+			}
+		}
+	}
+	return names
+}
+
+// usedToolsText: the contracts of the project's tools the conversation
+// connected or ran (what each does, its arguments, its output), so the
+// flow builder needs to ask nothing about them
+func (h *Hub) usedToolsText(in *WizIntent) string {
+	used := h.calledTools(in.Runs)
+	for _, s := range in.Sources {
+		if s.Kind == "tool" {
+			used[s.Value] = true
+		}
+	}
+	var tools []designTool
+	for _, t := range h.designTools() {
+		if used[t.Name] {
+			tools = append(tools, t)
+		}
+	}
+	if len(tools) == 0 {
+		return ""
+	}
+	return designToolsText(tools)
 }
 
 // ExecutedIn is executedIn for the app: what ran in these runs.
@@ -404,10 +490,14 @@ func (in *WizIntent) brief() string {
 	if len(src) > 0 {
 		b.WriteString("\nWHAT THE CONVERSATION USED (the person set these up and used them to get the answer; build the flow on them, in the same way, rather than on other tools or data):\n- " + strings.Join(src, "\n- ") + "\n")
 	}
+	if strings.TrimSpace(in.Conversation) != "" {
+		b.WriteString("\nTHE CONVERSATION IT CAME FROM (each question and the answer it got, shortened; the flow repeats what worked there, and the answers show the result the person expects):\n" + strings.TrimSpace(in.Conversation) + "\n")
+	}
 	if strings.TrimSpace(in.Executed) != "" {
 		b.WriteString("\nWHAT RAN TO GET THE ANSWER (the tools and commands the conversation used, their arguments, whether each worked and what it gave): build the flow from the calls that worked, with the same tools, commands and arguments, in the same order; leave out the ones that FAILED or found nothing:\n" + strings.TrimSpace(in.Executed) + "\n")
-	} else if strings.TrimSpace(in.Conversation) != "" {
-		b.WriteString("\nTHE CONVERSATION IT CAME FROM (shortened; the flow repeats what worked there):\n" + strings.TrimSpace(in.Conversation) + "\n")
+	}
+	if strings.TrimSpace(in.Tools) != "" {
+		b.WriteString("\nTHE TOOLS THE CONVERSATION USED, IN FULL (use these arguments and outputs as they are):\n" + strings.TrimSpace(in.Tools) + "\n")
 	}
 	return b.String()
 }
