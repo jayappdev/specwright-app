@@ -453,7 +453,10 @@ function Connectors({ q }) {
 }
 
 // Editor: a knowledge base's name, what it holds, and its sources
-function Editor() {
+// Editor: a knowledge base's name, description and sources. onSaved runs
+// after it is saved (and indexed): Library › Personas uses it to add the
+// new knowledge base to a persona.
+export function Editor({ onSaved } = {}) {
   const k = kn(),
     e = k.edit;
   const [saving, setSaving] = useState(false);
@@ -474,6 +477,7 @@ function Editor() {
       k.edit = null;
       await loadKnowledge();
       if (andIndex) await index(kb.id);
+      if (onSaved) await onSaved(kb);
     } catch (err) {
       toast(errMsg(err), "error");
     } finally {

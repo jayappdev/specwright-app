@@ -34,6 +34,8 @@ type HarnessStep struct {
 	Doc        *harness.Doc       `json:"doc,omitempty"` // the document the step writes, when it exists
 	// Persona: the step's lead persona (nil: the step runs without one)
 	Persona *harness.Persona `json:"persona,omitempty"`
+	// Knowledge: the knowledge bases the persona brings to the step
+	Knowledge []KBUse `json:"knowledge,omitempty"`
 	// Compliance: Plan's Standards compliance table with its waivers, when
 	// its persona has standards (Enforced)
 	Compliance      []harness.Compliance `json:"compliance,omitempty"`
@@ -431,6 +433,7 @@ func (h *Hub) SpecHarness(feature string) (HarnessView, error) {
 		hs := HarnessStep{Rule: rule, Title: s.Title, Assignment: harness.AssignmentOf(es, s.ID), Doc: d}
 		if p, ok, _ := harness.PersonaOf(h.Root(), s.ID); ok {
 			hs.Persona = &p
+			hs.Knowledge = h.kbUses(h.Root(), p)
 		}
 		if s.ID == "plan" && h.standardsEnforced() {
 			hs.Enforced = true

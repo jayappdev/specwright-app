@@ -119,6 +119,7 @@ export function StepPeople({ stepId, locked }) {
           </button>
         )}
       </div>
+      {step.persona && <StepKnowledge step={step} />}
       {named && !edit ? (
         <p className="hn-who">
           <span>
@@ -596,5 +597,43 @@ export function Record() {
         <p className="muted">{q ? "None match." : "Nothing recorded yet."}</p>
       )}
     </div>
+  );
+}
+
+// StepKnowledge: the knowledge bases the step's persona brings (its
+// standards first), and a way to add one: Library › Personas.
+function StepKnowledge({ step }) {
+  const ks = step.knowledge || [];
+  const open = () => {
+    (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "" }).sel =
+      step.persona.id;
+    S.view = "personas";
+    update();
+  };
+  return (
+    <p className="hn-kb">
+      <Icon.book />
+      {ks.length ? (
+        ks.map((k, i) => (
+          <span key={k.key + k.id} className={k.missing || !k.indexed ? "req-f-error" : ""}>
+            {i ? " · " : ""}
+            <b>{k.name}</b>{" "}
+            <span className="muted">
+              {k.key === "standards" ? "standards, enforced" : "knowledge"}
+              {k.missing
+                ? ": no such knowledge base"
+                : k.indexed
+                  ? `, ${k.documents} document${k.documents === 1 ? "" : "s"}`
+                  : ": not indexed, finds nothing yet"}
+            </span>
+          </span>
+        ))
+      ) : (
+        <span className="muted">{step.persona.name} uses no knowledge base.</span>
+      )}
+      <button className="btn secondary btn-sm" onClick={open}>
+        {ks.length ? "Change" : "Add a knowledge base"}
+      </button>
+    </p>
   );
 }

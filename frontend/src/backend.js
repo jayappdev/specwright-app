@@ -129,6 +129,7 @@ const METHODS = [
   "DecideWaiver",
   "Personas",
   "SavePersona",
+  "SetPersonaKnowledge",
   "ResetPersona",
   "SpecAttention",
   "SetItemBudget",

@@ -354,6 +354,61 @@ func (h *Hub) SavePersona(text string) ([]harness.Persona, error) {
 	return harness.LoadPersonas(root)
 }
 
+// SetPersonaKnowledge sets the knowledge bases a persona searches (key
+// knowledge) or must follow (key standards), raising its version: how an
+// architect adds the knowledge base they just made to their steps.
+func (h *Hub) SetPersonaKnowledge(id, key string, ids []string) ([]harness.Persona, error) {
+	root, err := h.need()
+	if err != nil {
+		return nil, err
+	}
+	ps, err := harness.LoadPersonas(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range ps {
+		if p.ID == id {
+			text, err := harness.WithKnowledge(p, key, ids)
+			if err != nil {
+				return nil, err
+			}
+			return h.SavePersona(text)
+		}
+	}
+	return nil, fmt.Errorf("there is no persona %q", id)
+}
+
+// KBUse is a knowledge base a step's persona uses, and whether a search
+// would find anything in it.
+type KBUse struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Key       string `json:"key"` // knowledge or standards
+	Documents int    `json:"documents"`
+	Indexed   bool   `json:"indexed"`
+	Missing   bool   `json:"missing,omitempty"`
+}
+
+// kbUses lists a persona's knowledge bases (standards first).
+func (h *Hub) kbUses(root string, p harness.Persona) []KBUse {
+	kbs := h.loadKBs(root)
+	out := []KBUse{}
+	add := func(key string, ids []string) {
+		for _, id := range ids {
+			u := KBUse{ID: id, Name: id, Key: key}
+			if i := slicesIndex(kbs, id); i >= 0 {
+				u.Name, u.Documents, u.Indexed = kbs[i].Name, kbs[i].Stats.Documents, !kbs[i].Indexed.IsZero()
+			} else {
+				u.Missing = true
+			}
+			out = append(out, u)
+		}
+	}
+	add(harness.StandardsKey, p.Standards)
+	add(harness.KnowledgeKey, p.Knowledge)
+	return out
+}
+
 // ResetPersona goes back to a built-in persona (the project's own file
 // is removed).
 func (h *Hub) ResetPersona(id string) ([]harness.Persona, error) {

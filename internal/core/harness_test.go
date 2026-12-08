@@ -320,4 +320,29 @@ func TestHarnessStandards(t *testing.T) {
 	if h.standardsEnforced() {
 		t.Fatal("the built-in Architect has no standards")
 	}
+	// the architect adds a knowledge base from the app: version 2, its line set
+	ps, err = h.SetPersonaKnowledge(harness.Architect, harness.StandardsKey, []string{kb.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ps[1].ID != harness.Architect || ps[1].Version != 2 || strings.Join(ps[1].Standards, ",") != kb.ID ||
+		!strings.Contains(ps[1].Text, "# the enterprise architecture") {
+		t.Fatalf("%+v", ps[1])
+	}
+	if _, err := h.SetPersonaKnowledge(harness.Architect, harness.KnowledgeKey, []string{"nope"}); err == nil {
+		t.Fatal("a knowledge base that does not exist")
+	}
+	if _, err := h.SetPersonaKnowledge(harness.Architect, "tools", nil); err == nil {
+		t.Fatal("only knowledge and standards")
+	}
+	if !h.standardsEnforced() {
+		t.Fatal("standards set from the app are enforced")
+	}
+	v, _ = h.SpecHarness("")
+	for _, s := range v.Steps {
+		if s.Rule.Step == "plan" && (len(s.Knowledge) != 1 || s.Knowledge[0].Key != harness.StandardsKey ||
+			!s.Knowledge[0].Indexed || s.Knowledge[0].Documents != 2 || s.Knowledge[0].Name != "Enterprise architecture") {
+			t.Fatalf("%+v", s.Knowledge)
+		}
+	}
 }

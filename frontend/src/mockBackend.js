@@ -2014,6 +2014,20 @@ export function createMockBackend(methods) {
       };
     });
   }
+  // a persona's knowledge bases, as the step card shows them (core kbUses)
+  function hnKBUses(p) {
+    const out = [];
+    for (const key of ["standards", "knowledge"])
+      for (const id of p[key] || []) {
+        const kb = (db.kbs || []).find((k) => k.id === id);
+        out.push(
+          kb
+            ? { id, name: kb.name, key, documents: kb.stats?.documents || 0, indexed: !!kb.indexed }
+            : { id, name: id, key, documents: 0, indexed: false, missing: true },
+        );
+      }
+    return out;
+  }
   function hnView() {
     const h = hn();
     const steps = (db.wf?.steps || []).map((s) => {
@@ -2026,6 +2040,7 @@ export function createMockBackend(methods) {
         assignment: h.assign[s.id] || { step: s.id, responsible: [], approver: "" },
         doc: d && clone(d),
         persona,
+        knowledge: persona ? hnKBUses(persona) : undefined,
       };
       if (s.id === "plan" && persona?.standards?.length)
         Object.assign(st, { enforced: true, complianceFound: true, compliance: clone(h.compliance) });
@@ -6844,9 +6859,34 @@ export function createMockBackend(methods) {
         throw new Error(
           `raise the version above ${old.version} when you change it, so the record shows which wording was used`,
         );
+      for (const k of ["knowledge", "standards"])
+        for (const x of (get(k).replace(/^\[|\]$/g, "") || "")
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean))
+          if (!(db.kbs || []).some((kb) => kb.id === x))
+            throw new Error(`there is no knowledge base "${x}": use the id shown in Library › Knowledge`);
       (hn().personas ||= {})[id] = text;
       persist();
       return hnPersonas();
+    },
+    async SetPersonaKnowledge(id, key, ids) {
+      if (key !== "knowledge" && key !== "standards")
+        throw new Error(`"${key}" is not a knowledge-base setting: use knowledge or standards`);
+      const p = hnPersonas().find((x) => x.id === id);
+      if (!p) throw new Error(`there is no persona "${id}"`);
+      const [fm, ...rest] = p.text.replace(/^---\n/, "").split("\n---");
+      let set = false;
+      const lines = fm.split("\n").map((ln) => {
+        const k = ln.split(":")[0].trim();
+        if (k === "version") return "version: " + (p.version + 1);
+        if (k !== key) return ln;
+        set = true;
+        const c = ln.indexOf(" #");
+        return `${key}: [${ids.join(", ")}]` + (c >= 0 ? "  " + ln.slice(c).trim() : "");
+      });
+      if (!set) lines.push(`${key}: [${ids.join(", ")}]`);
+      return this.SavePersona("---\n" + lines.join("\n") + "\n---" + rest.join("\n---"));
     },
     async ResetPersona(id) {
       delete (hn().personas ||= {})[id];

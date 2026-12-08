@@ -1222,6 +1222,12 @@ func (a *App) DecideWaiver(standard string, approve bool, by, comment string) (c
 // Personas lists the Spec workflow's personas.
 func (a *App) Personas() ([]harness.Persona, error) { return a.hub.Personas() }
 
+// SetPersonaKnowledge sets a persona's knowledge bases (key knowledge) or
+// standards (key standards), raising its version.
+func (a *App) SetPersonaKnowledge(id, key string, ids []string) ([]harness.Persona, error) {
+	return a.hub.SetPersonaKnowledge(id, key, ids)
+}
+
 // SavePersona saves a persona file in the project.
 func (a *App) SavePersona(text string) ([]harness.Persona, error) { return a.hub.SavePersona(text) }
 

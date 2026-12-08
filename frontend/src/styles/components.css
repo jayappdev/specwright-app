@@ -1170,6 +1170,45 @@ pre .file-link,
   line-height: 1.5;
   resize: vertical;
 }
+.pe-kb {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.pe-kb-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.pe-kb-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin-top: 6px;
+}
+.pe-kb-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.pe-kb .kn-editor {
+  margin-top: 8px;
+}
+.hn-kb {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+.hn-kb .btn {
+  margin-left: auto;
+}
 .pe-help p {
   margin: 0 0 6px;
 }

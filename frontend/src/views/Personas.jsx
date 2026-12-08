@@ -10,8 +10,9 @@ import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
+import { Editor as KBEditor } from "./Knowledge.jsx";
 
-const ps = () => (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "" });
+const ps = () => (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "" });
 
 async function load() {
   const p = ps();
@@ -142,6 +143,7 @@ export function Personas() {
                 </button>
               </div>
             </div>
+            <PersonaKnowledge cur={cur} dirty={dirty} />
             <textarea
               className="pe-text"
               aria-label={`${cur.name} persona`}
@@ -156,25 +158,138 @@ export function Personas() {
                 context) and <code>standards: [ids]</code> (enterprise standards: always searched in
                 Constitution and Plan, and Plan cannot be approved without its Standards compliance table).
               </p>
-              {p.kbs.length > 0 ? (
-                <p>
-                  Knowledge bases:{" "}
-                  {p.kbs.map((k, i) => (
-                    <span key={k.id}>
-                      {i ? ", " : ""}
-                      <code title={k.desc || k.name}>{k.id}</code> ({k.name})
-                    </span>
-                  ))}
-                  . A knowledge base can index folders, files, git repos, and the output of your tools (e.g.
-                  the one that reads Confluence): Library › Knowledge.
-                </p>
-              ) : (
-                <p>No knowledge bases yet: add one in Library › Knowledge to use it here.</p>
-              )}
             </div>
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+const docs = (n) => `${n} document${n === 1 ? "" : "s"}`;
+
+// the two settings that name knowledge bases, as the panel shows them
+const KEYS = [
+  {
+    key: "standards",
+    label: "Enterprise standards",
+    help: "Always searched in Constitution and Plan, and enforced: Plan needs its Standards compliance table, and a departure needs a waiver.",
+  },
+  { key: "knowledge", label: "Knowledge", help: "Searched as context in every step this persona leads." },
+];
+
+// PersonaKnowledge: which knowledge bases a persona uses, set with a
+// click (each change raises its version), and a new one made here and
+// added at once: how an architect brings their own documents to the spec.
+function PersonaKnowledge({ cur, dirty }) {
+  const p = ps();
+  const [busy, setBusy] = useState(false);
+  const k = S.kn;
+  if (p.newFor && !k?.edit) p.newFor = ""; // the editor was cancelled
+  const making = p.newFor && k?.edit && !k.edit.id;
+  const set = async (key, ids) => {
+    setBusy(true);
+    try {
+      p.list = await backend.SetPersonaKnowledge(cur.id, key, ids);
+      const now = p.list.find((x) => x.id === cur.id);
+      toast(
+        `${cur.name} is now v${now?.version}: its steps use ${ids.length ? ids.join(", ") : "no " + key}.`,
+      );
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+    update();
+  };
+  const startNew = (key) => {
+    p.newFor = key;
+    S.kn = { ...(S.kn || { list: null, busy: "", q: "" }), edit: { name: "", desc: "", sources: [] } };
+    update();
+  };
+  const lock = dirty ? "Save or discard your edits to the text first" : "";
+  return (
+    <div className="pe-kb" aria-label={`${cur.name}'s knowledge bases`} role="group">
+      {KEYS.filter(
+        // standards only apply where they are enforced (or to take one away)
+        ({ key }) =>
+          key !== "standards" ||
+          cur.standards?.length ||
+          cur.leads.some((x) => x === "constitution" || x === "plan"),
+      ).map(({ key, label, help }) => (
+        <div key={key} className="pe-kb-group">
+          <div className="pe-kb-head">
+            <b>{label}</b>
+            <span className="muted">{help}</span>
+          </div>
+          <div className="pe-kb-list">
+            {p.kbs.map((kb) => {
+              const on = (cur[key] || []).includes(kb.id);
+              return (
+                <label key={kb.id} className={"pe-kb-item" + (on ? " on" : "")} title={kb.desc || kb.name}>
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={busy || !!lock}
+                    title={lock}
+                    onChange={() =>
+                      set(key, on ? cur[key].filter((x) => x !== kb.id) : [...(cur[key] || []), kb.id])
+                    }
+                  />
+                  <span>{kb.name}</span>
+                  <span className="muted">
+                    {kb.indexed ? docs(kb.stats?.documents ?? 0) : "not indexed: finds nothing yet"}
+                  </span>
+                </label>
+              );
+            })}
+            {(cur[key] || [])
+              .filter((id) => !p.kbs.some((kb) => kb.id === id))
+              .map((id) => (
+                <span key={id} className="pe-kb-item req-f-error">
+                  <Icon.warn /> {id}: no such knowledge base
+                  <button
+                    className="btn secondary btn-sm"
+                    disabled={busy || !!lock}
+                    onClick={() =>
+                      set(
+                        key,
+                        cur[key].filter((x) => x !== id),
+                      )
+                    }
+                  >
+                    Remove
+                  </button>
+                </span>
+              ))}
+            <button
+              className="btn secondary btn-sm"
+              disabled={busy || !!lock || !!making}
+              title={
+                lock || `A new knowledge base, added to ${cur.name}'s ${label.toLowerCase()} when it is saved`
+              }
+              onClick={() => startNew(key)}
+            >
+              <Icon.plus /> New knowledge base…
+            </button>
+          </div>
+          {making && p.newFor === key && (
+            <KBEditor
+              onSaved={async (kb) => {
+                p.newFor = "";
+                p.kbs = (await backend.KnowledgeBases()) || [];
+                const now = ps().list.find((x) => x.id === cur.id) || cur;
+                await set(key, [...(now[key] || []).filter((x) => x !== kb.id), kb.id]);
+              }}
+            />
+          )}
+        </div>
+      ))}
+      {!p.kbs.length && !making && (
+        <p className="muted">
+          No knowledge bases yet. Make one here from folders, files, git repositories, web pages or a tool's
+          output (such as your Confluence reader); it is indexed and added to {cur.name}.
+        </p>
+      )}
+    </div>
   );
 }

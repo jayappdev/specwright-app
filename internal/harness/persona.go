@@ -259,3 +259,42 @@ func ResetPersona(root, id string) error {
 	}
 	return err
 }
+
+// Persona list settings that name knowledge bases.
+const (
+	KnowledgeKey = "knowledge"
+	StandardsKey = "standards"
+)
+
+// WithKnowledge is a persona's file with one of its knowledge-base lists
+// (knowledge or standards) set to ids, and its version raised by one, so
+// the record tells the wordings apart. A comment on the line is kept.
+func WithKnowledge(p Persona, key string, ids []string) (string, error) {
+	if key != KnowledgeKey && key != StandardsKey {
+		return "", fmt.Errorf("%q is not a knowledge-base setting: use knowledge or standards", key)
+	}
+	fm, body, ok := strings.Cut(strings.TrimPrefix(p.Text, "---\n"), "\n---")
+	if !ok {
+		return "", errors.New("the persona has no settings")
+	}
+	val := "[" + strings.Join(ids, ", ") + "]"
+	lines := strings.Split(fm, "\n")
+	set := false
+	for i, ln := range lines {
+		k, _, _ := strings.Cut(ln, ":")
+		switch strings.TrimSpace(k) {
+		case "version":
+			lines[i] = fmt.Sprintf("version: %d", p.Version+1)
+		case key:
+			comment := ""
+			if j := strings.Index(ln, " #"); j >= 0 {
+				comment = "  " + strings.TrimSpace(ln[j:])
+			}
+			lines[i], set = key+": "+val+comment, true
+		}
+	}
+	if !set {
+		lines = append(lines, key+": "+val)
+	}
+	return "---\n" + strings.Join(lines, "\n") + "\n---" + body, nil
+}
