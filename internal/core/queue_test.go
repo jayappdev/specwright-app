@@ -227,11 +227,38 @@ wait:
 		t.Fatal("Verify lists each requirement with its tests")
 	}
 	waitFor(t, ch, id, "gate.wait")
-	if _, err := h.SpecReport(context.Background(), builtin.SpecReportArgs{Item: "FR-001", Outcome: "done", Verified: true, Evidence: "go test ./...: 5 passed"}); err != nil {
+	// verified only by named tests, at the constitution's minimum coverage (enforced, not asked)
+	ctx := context.Background()
+	if msg, err := h.SpecReport(ctx, builtin.SpecReportArgs{Item: "FR-001", Outcome: "done", Verified: true, Evidence: "go test ./...: 5 passed", Coverage: -1}); err != nil ||
+		!strings.Contains(msg, "not verified: no tests were named") {
+		t.Fatal(msg, err)
+	}
+	if x := state("verify", "FR-001"); x.State != trace.Failed {
+		t.Fatalf("%+v", x)
+	}
+	if err := os.WriteFile(filepath.Join(h.specDir(), ".specify", "memory", "constitution.md"), []byte("# Constitution\n\n## Testing\nMinimum test coverage: 80%\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if min, ok := minCoverage(h.specDir()); !ok || min != 80 {
+		t.Fatal(min, ok)
+	}
+	tests := []string{"alerts/price_test.go", "alerts/integration_test.go"}
+	for cov, want := range map[float64]string{-1: "no coverage was reported: the constitution sets a minimum of 80%", 72.5: "coverage 72.5% is under the constitution's minimum of 80%"} {
+		if _, err := h.SpecReport(ctx, builtin.SpecReportArgs{Item: "FR-001", Outcome: "done", Verified: true, Evidence: "go test ./...: 5 passed", Tests: tests, Coverage: cov}); err != nil {
+			t.Fatal(err)
+		}
+		if x := state("verify", "FR-001"); x.State != trace.Failed || x.Note != want {
+			t.Fatalf("%v: %+v", cov, x)
+		}
+	}
+	if _, err := h.SpecReport(ctx, builtin.SpecReportArgs{Item: "FR-001", Outcome: "done", Verified: true, Evidence: "go test ./...: 5 passed", Tests: tests, Coverage: 84}); err != nil {
 		t.Fatal(err)
 	}
 	if x := state("verify", "FR-001"); x.State != trace.Done || !x.Verified {
 		t.Fatalf("%+v", x)
+	}
+	if g := verifyGuide(h.specDir(), ""); !strings.Contains(g, "minimum test coverage of 80%") {
+		t.Fatal(g)
 	}
 	if x := state("verify", "FR-002"); x.State != trace.Queued || x.Note != "the run did not report it" {
 		t.Fatalf("%+v", x)
@@ -368,6 +395,23 @@ wait:
 	for _, x := range v.Items {
 		if x.ID == "T011" && (x.State != trace.Review || !x.Verified) {
 			t.Fatalf("%+v", x)
+		}
+	}
+}
+
+func TestMinCoverage(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(dir, ".specify", "memory"), 0o755)
+	for text, want := range map[string]float64{
+		"Minimum test coverage: 80%":                    80,
+		"- Line coverage of at least 85.5 % per module": 85.5,
+		"Keep code coverage >= 90% on services":         90,
+		"Tests matter; coverage is a guide, not a goal": 0,
+		"Minimum coverage: 250%":                        0,
+	} {
+		_ = os.WriteFile(filepath.Join(dir, ".specify", "memory", "constitution.md"), []byte("# C\n\n"+text+"\n"), 0o644)
+		if got, ok := minCoverage(dir); got != want || ok != (want > 0) {
+			t.Errorf("%q: %v %v", text, got, ok)
 		}
 	}
 }

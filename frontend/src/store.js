@@ -363,6 +363,13 @@ export async function loadStepEvents(i) {
   update();
 }
 
+// wfComplete: every step is done, an optional one (the Spec workflow's
+// Document) aside unless it is running or waiting for approval
+export const wfComplete = (wf) =>
+  wf.steps.every(
+    (s) => s.status === "done" || (s.optional && s.status !== "running" && s.status !== "paused"),
+  );
+
 export const currentStep = (wf) => {
   if (!wf) return 0;
   const k = wf.steps.findIndex((s) => s.status !== "done");

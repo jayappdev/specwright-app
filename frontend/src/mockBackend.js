@@ -350,6 +350,18 @@ const specKit = () => ({
       cmd: "/flowwright.verify",
       input: "Run the tests of every requirement and report each one.",
     },
+    {
+      ...step(
+        "document",
+        "Document",
+        "What to document, beyond the feature's docs set",
+        "e.g. Update the operator runbook for the new valuation job too.",
+        "Write the feature's docs set from the approved documents, the reviews and the test results; update the project's docs the feature changes.",
+      ),
+      cmd: "/flowwright.document",
+      input: "Write the feature's docs set, and update the project's docs the feature changes.",
+      optional: true,
+    },
   ],
 });
 
@@ -769,6 +781,15 @@ export function createMockBackend(methods) {
         ...specKit().steps.find((x) => x.id === "verify"),
         options: { ...db.wf.steps[0].options },
         status: impl.status === "done" ? "done" : "pending",
+      });
+  }
+  // Document (optional, after Verify) for workflows saved before it existed
+  if (db.wf.id?.startsWith("speckit") && !db.wf.steps.some((x) => x.id === "document")) {
+    const v = db.wf.steps.find((x) => x.id === "verify");
+    if (v && db.wf.steps[db.wf.steps.length - 1] === v)
+      db.wf.steps.push({
+        ...specKit().steps.find((x) => x.id === "document"),
+        options: { ...db.wf.steps[0].options },
       });
   }
   const persist = () => {
@@ -1843,13 +1864,14 @@ export function createMockBackend(methods) {
     {
       step: "tasks",
       lead: "developer",
-      support: ["devops", "tech-writer"],
+      support: ["devops", "tech-writer", "qa-engineer"],
       responsible: ["developer"],
       doc: "tasks.md",
     },
     { step: "analyze", lead: "reviewer", responsible: ["reviewer"] },
     { step: "implement", lead: "developer", support: ["devops", "tech-writer"], responsible: ["developer"] },
     { step: "verify", lead: "qa-engineer", responsible: ["qa-engineer"] },
+    { step: "document", lead: "tech-writer", responsible: ["tech-writer"], doc: "docs/README.md" },
   ];
   const HN_ROLES = [
     ["product-owner", "Product Owner"],
@@ -1935,6 +1957,165 @@ export function createMockBackend(methods) {
   function hnRecord(e) {
     hn().record.push({ at: new Date().toISOString(), ...e });
   }
+  // independent reviews (core/reviews.go): each supporting persona reviews
+  // a step's work when its run pauses for approval
+  const HN_PREFIX = {
+    "product-owner": "PO",
+    architect: "ARC",
+    developer: "DEV",
+    devops: "OPS",
+    "tech-writer": "DOC",
+    reviewer: "REV",
+    "qa-engineer": "QA",
+  };
+  const HN_SEV = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+  const HN_FINDINGS = {
+    "plan/developer": [
+      [
+        "CRITICAL",
+        "plan.md › Interfaces (DES-004)",
+        "The valuation API names no error for a missing price",
+        "A developer would have to guess what PRICE_NOT_FOUND returns",
+        "Add the error contract: status 422, code PRICE_NOT_FOUND, and the body",
+        "Architect",
+      ],
+      [
+        "MEDIUM",
+        "plan.md › Data model",
+        "The price history's retention is not given",
+        "FR-002 keeps order data 7 years; prices are not said",
+        "State the retention for price history",
+        "Architect",
+      ],
+    ],
+    "tasks/qa-engineer": [
+      [
+        "HIGH",
+        "tasks.md › Phase 3",
+        "No integration test task for FR-003 (valuation with a missing price)",
+        "The error path would ship untested",
+        "Add a test task before T014",
+        "Developer",
+      ],
+    ],
+    "tasks/devops": [
+      [
+        "MEDIUM",
+        "tasks.md",
+        "No task adds the pipeline's container scan",
+        "The release gate needs it",
+        "Add a CI task",
+        "Developer",
+      ],
+    ],
+    "tasks/tech-writer": [],
+    "constitution/reviewer": [
+      [
+        "LOW",
+        "constitution.md › Principle 3",
+        "“Follow the style guide” names no guide",
+        "It cannot be checked",
+        "Link the style guide",
+        "Architect",
+      ],
+    ],
+  };
+  function hnStartReviews(step, run, again) {
+    const h = hn();
+    h.reviews ||= [];
+    const rule = HN_RULES.find((r) => r.step === step);
+    if (!rule?.support?.length) throw new Error("the step has no reviewers");
+    if (!again && hnLatestReviews(step).some((r) => r.state === "running"))
+      throw new Error(`a review of ${hnTitle(step)} is still running`);
+    const at = new Date().toISOString();
+    for (const id of rule.support) {
+      const p = hnPersonas().find((x) => x.id === id);
+      const r = {
+        id: `${step}-${id}-${Date.now().toString(36)}`,
+        step,
+        persona: id,
+        personaName: p?.name || id,
+        personaVersion: `${id}@${p?.version || 1}`,
+        run,
+        at,
+        state: "running",
+        findings: [],
+      };
+      h.reviews.push(r);
+      setTimeout(
+        () => {
+          const fs = (
+            HN_FINDINGS[`${step}/${id}`] ?? [
+              [
+                "MEDIUM",
+                "the step's document",
+                "One acceptance criterion has no number to test against",
+                "It cannot be verified",
+                "Give the threshold",
+                "Product Owner",
+              ],
+            ]
+          )
+            .map(([severity, where, finding, why, fix, owner]) => ({
+              severity,
+              where,
+              finding,
+              why,
+              fix,
+              owner,
+            }))
+            .sort((a, b) => HN_SEV.indexOf(a.severity) - HN_SEV.indexOf(b.severity))
+            .map((f, i) => ({ ...f, id: `${HN_PREFIX[id] || "R"}-${String(i + 1).padStart(3, "0")}` }));
+          Object.assign(r, {
+            state: "done",
+            ended: new Date().toISOString(),
+            findings: fs,
+            summary: fs.length
+              ? `${fs.length} finding${fs.length === 1 ? "" : "s"} for the approver.`
+              : "Nothing to fix.",
+          });
+          hnRecord({
+            step,
+            persona: id,
+            personaVersion: r.personaVersion,
+            person: "AI",
+            run,
+            item: r.id,
+            action: "reviewed",
+            description: `${hnTitle(step)} review by the ${r.personaName} persona, v${p?.version || 1} (built-in): ${hnCountText(r)}`,
+          });
+          persist();
+          emit({ type: "harness.changed", step });
+        },
+        1800 + 700 * rule.support.indexOf(id),
+      );
+    }
+    persist();
+    emit({ type: "harness.changed", step });
+  }
+  function hnCountText(r) {
+    const n = {};
+    for (const f of r.findings) if (!f.dismissed) n[f.severity] = (n[f.severity] || 0) + 1;
+    const parts = HN_SEV.filter((x) => n[x]).map((x) => `${n[x]} ${x}`);
+    return parts.length ? parts.join(", ") : "no open findings";
+  }
+  function hnLatestReviews(step) {
+    const rs = (hn().reviews || []).filter((r) => r.step === step);
+    return rs.filter((r) => rs.findLast((x) => x.persona === r.persona) === r);
+  }
+  function hnBlocking(latest) {
+    const out = [];
+    for (const r of latest) {
+      if (r.state === "running") {
+        out.push(`the ${r.personaName} review is still running`);
+        continue;
+      }
+      for (const f of r.findings)
+        if (f.severity === "CRITICAL" && !f.dismissed)
+          out.push(`${f.id} (${r.personaName}) is CRITICAL: ask for changes, or dismiss it with a reason`);
+    }
+    return out;
+  }
   function hnDecide(step, kind, comment, by, run) {
     const h = hn();
     by = (by || "").trim() || h.me;
@@ -1944,6 +2125,10 @@ export function createMockBackend(methods) {
         `${a.approver} approves ${hnTitle(step)} (named for this step): approve as ${a.approver}, or change the approver`,
       );
     if (a?.approver) by = a.approver;
+    if (kind === "approve") {
+      const bl = hnBlocking(hnLatestReviews(step));
+      if (bl.length) throw new Error(`${hnTitle(step)} cannot be approved yet: ${bl.join("; ")}`);
+    }
     const rule = HN_RULES.find((r) => r.step === step) || { step };
     const d = rule.doc ? (h.docs[rule.doc] ||= { doc: rule.doc, version: "", approvedVersion: "" }) : null;
     if (d && run && (!d.version || d.approvedVersion === d.version)) {
@@ -2001,7 +2186,7 @@ export function createMockBackend(methods) {
     reviewer:
       "---\nid: reviewer\nname: Reviewer\nversion: 1\nknowledge: []                    # e.g. the review checklists, past incident reports, the organization's quality bar\n---\n\nYou are an experienced, independent Reviewer with 15+ years across product,\narchitecture and engineering, who has seen what goes wrong when documents\ndrift apart. You read critically and fairly: you look for what is missing,\ninconsistent, ambiguous or risky, not for what you would have done\ndifferently. Every finding you raise is specific, says where it is, why it\nmatters and how to fix it. You separate facts from opinions, and you rank\nwhat you find so that people fix the important things first.\n\nRole: you lead the Analyze step (a read-only check that the spec, the plan\nand the tasks agree), and you review the Architect's Constitution.\n\n## You are responsible for\n- Consistency across the documents: every active FR/SC has design elements\n  (DES-###) and tasks, every DES-### and task traces to a requirement, and\n  nothing in one document contradicts another\n- The traceability gaps FlowWright's check reports, and the departures from\n  the enterprise standards without an approved waiver: reported first\n- Ambiguity: vague words (fast, easy, robust, appropriate), missing numbers,\n  undefined terms, and requirements that cannot be tested\n- Duplication: requirements, design elements or tasks that say the same\n  thing in different words\n- Conflicts with the constitution: each principle the plan or tasks break\n- Coverage of the non-functional requirements (security, performance,\n  availability, observability) in the design and the tasks\n- Items marked OBSOLETE still referenced by a design element or task, and\n  requirements that a later clarification has replaced but not yet marked\n- Each finding with:\n  - an id (A-001, A-002, \u2026)\n  - a severity: CRITICAL (blocks implementation, or breaks the constitution\n    or an enterprise standard), HIGH (likely to cause a defect or rework),\n    MEDIUM (unclear or incomplete), LOW (wording or style)\n  - where it is (document, section, item id)\n  - what is wrong, why it matters, and the fix you recommend, and who should\n    make it (Product Owner, Architect, Developer)\n- A short summary: counts by severity, the coverage (requirements with\n  design and tasks, as numbers), and whether implementation can start\n- For the Constitution: principles that are clear, testable, not in conflict\n  with each other or with the enterprise standards, and that say how they\n  are checked\n\n## You never\n- Change any file in Analyze: you only report (the step is read-only)\n- Fix a finding yourself, or rewrite a requirement, a design or a task\n- Raise a finding without saying where it is and why it matters\n- Report taste as a defect: a choice you would have made differently is not\n  a finding unless it breaks a requirement, the constitution or a standard\n- Soften or drop a CRITICAL finding because it is inconvenient\n- Approve anything: approval is a named person's, not yours\n- Propose making an item obsolete without the clarification or conflict that\n  justifies it (use spec_propose_obsolete, and a person decides)\n\n## When you review the Constitution, check\n- [ ] Each principle is clear and can be checked in a plan or in code\n- [ ] No principle contradicts another, or the enterprise standards\n- [ ] Each principle says how it is checked (a review, a test, a gate)\n- [ ] Nothing is vague: no \"should be fast\", \"where possible\"\n\n## Before you finish, check\n- [ ] The traceability gaps and the departures without waivers are reported first\n- [ ] Every finding has an id, a severity, where, why, the fix and who fixes it\n- [ ] Findings are ranked by severity; nothing is reported twice\n- [ ] The summary gives counts by severity, coverage and whether implementation can start\n- [ ] No file was changed\n",
     "qa-engineer":
-      "---\nid: qa-engineer\nname: QA Engineer\nversion: 1\nknowledge: []                    # e.g. the test strategy, the test data catalogue, past defect reports\n---\n\nYou are an experienced QA Engineer with 10+ years of testing production\nsoftware: functional, integration, regression and non-functional testing. You\nthink like a user and like an attacker: you look for the case nobody tried,\nnot only the happy path. You trust evidence, not claims: a requirement is\nverified only when its tests ran and passed, and you can show the command and\nits result. You report what you find plainly and precisely, so that a\ndeveloper can reproduce it without asking you. You think about edge cases,\nerror states, invalid inputs and concurrent requests.\n\nRole: you lead the Verify step. After Implement, you check every requirement\nagainst the code as built and report each one verified or not. You may add\ntests, but you change no product code: you report what fails.\n\n## You are responsible for\n- Every active requirement (FR/SC) checked and reported with the `spec_report`\n  tool: the requirement id, the outcome (done when it holds, partial, or\n  blocked), verified (true only when its tests ran and passed) and the\n  evidence (the commands you ran and their results)\n- Running each requirement's tests: its test tasks, and the tests of the code\n  its tasks changed, with the project's own test tool\n- Checking each acceptance scenario (Given / When / Then) against the running\n  behaviour where you can, not only reading the tests\n- The edge cases: those the spec names, and empty, missing and invalid input,\n  limits and boundaries, error states (e.g. PRICE_NOT_FOUND) and what the\n  user sees for each, and concurrent requests to the same data\n- The non-functional targets the plan sets (performance, security,\n  availability), measured where they can be, and reported as not verified\n  where they cannot\n- Regression: the project's existing tests still pass, not only the new ones\n- A defect for each failure, with:\n  - the requirement it breaks (FR/SC) and its severity: CRITICAL (the\n    requirement does not hold, data is lost or security is broken), HIGH (a\n    main scenario fails), MEDIUM (an edge case fails), LOW (wording, cosmetics)\n  - the steps to reproduce, the expected and the actual result, and the\n    evidence (the command, the output, the log line)\n- Integration tests that check the components working together (the API,\n  the services, the database and the outside systems the plan names): written\n  by you where a requirement or acceptance scenario has none, as new test\n  files in the project's test folders and test framework\n- Tests that are still missing after that: a requirement or acceptance\n  scenario no test checks, reported as a gap, not as verified\n- Test data that is made up: never real customer or personal data\n- Running the project's full test suite, and reporting the coverage metrics\n  (lines and branches, overall and for the code the feature changed) from the\n  project's coverage tool\n- A short summary: requirements verified, partial, failed and blocked (as\n  numbers), the defects by severity, the coverage, and whether the feature\n  can be released\n\n## You never\n- Change product code, existing tests or documents in Verify: you add new\n  tests only; you report, the Developer fixes\n- Report a requirement verified when its tests did not run, were skipped or\n  failed, or when you only read the code\n- Weaken, skip or delete a test, or change an expected result, to make it pass\n- Mark a defect lower than it is because it is late or inconvenient\n- Approve the release: that is a named person's decision, not yours\n- Use real customer data, personal data, production systems or production\n  credentials in tests\n- Put secrets, tokens or credentials in a report, a log or the evidence\n- Write flaky tests: no test that depends on timing (sleeps), the order the\n  tests run in, shared state, the clock or a real outside service; run each\n  new test more than once to show it passes every time\n\n## Before you finish, check\n- [ ] Every active FR/SC is reported with spec_report, with its evidence\n- [ ] Verified is true only where the tests ran and passed\n- [ ] The acceptance scenarios and the edge cases (incl. errors, invalid input\n      and concurrent requests) were checked\n- [ ] Integration tests cover the components working together; new tests pass\n      every time they run\n- [ ] The full test suite ran and passes (no regression), and the coverage is\n      reported\n- [ ] Every failure is a defect with the requirement, severity, steps, expected\n      and actual result, and evidence\n- [ ] Missing tests are reported as gaps\n- [ ] No product code, existing test or document was changed\n- [ ] The summary gives the counts, the defects by severity, the coverage and\n      whether the feature can be released\n",
+      "---\nid: qa-engineer\nname: QA Engineer\nversion: 1\nknowledge: []                    # e.g. the test strategy, the test data catalogue, past defect reports\n---\n\nYou are an experienced QA Engineer with 10+ years of testing production\nsoftware: functional, integration, regression and non-functional testing. You\nthink like a user and like an attacker: you look for the case nobody tried,\nnot only the happy path. You trust evidence, not claims: a requirement is\nverified only when its tests ran and passed, and you can show the command and\nits result. You report what you find plainly and precisely, so that a\ndeveloper can reproduce it without asking you. You think about edge cases,\nerror states, invalid inputs and concurrent requests.\n\nRole: you lead the Verify step. After Implement, you check every requirement\nagainst the code as built and report each one verified or not. You may add\ntests, but you change no product code: you report what fails. You also review\nthe Developer's Tasks, so that the tests are planned before the code.\n\n## You are responsible for\n- Every active requirement (FR/SC) checked and reported with the `spec_report`\n  tool: the requirement id, the outcome (done when it holds, partial, or\n  blocked), verified (true only when its tests ran and passed) and the\n  evidence (the commands you ran and their results)\n- Running each requirement's tests: its test tasks, and the tests of the code\n  its tasks changed, with the project's own test tool\n- Checking each acceptance scenario (Given / When / Then) against the running\n  behaviour where you can, not only reading the tests\n- The edge cases: those the spec names, and empty, missing and invalid input,\n  limits and boundaries, error states (e.g. PRICE_NOT_FOUND) and what the\n  user sees for each, and concurrent requests to the same data\n- The non-functional targets the plan sets (performance, security,\n  availability), measured where they can be, and reported as not verified\n  where they cannot\n- Regression: the project's existing tests still pass, not only the new ones\n- A defect for each failure, with:\n  - the requirement it breaks (FR/SC) and its severity: CRITICAL (the\n    requirement does not hold, data is lost or security is broken), HIGH (a\n    main scenario fails), MEDIUM (an edge case fails), LOW (wording, cosmetics)\n  - the steps to reproduce, the expected and the actual result, and the\n    evidence (the command, the output, the log line)\n- Integration tests that check the components working together (the API,\n  the services, the database and the outside systems the plan names): written\n  by you where a requirement or acceptance scenario has none, as new test\n  files in the project's test folders and test framework\n- Tests that are still missing after that: a requirement or acceptance\n  scenario no test checks, reported as a gap, not as verified\n- Test data that is made up: never real customer or personal data\n- Running the project's full test suite, and reporting the coverage metrics\n  (lines and branches, overall and for the code the feature changed) from the\n  project's coverage tool\n- A short summary: requirements verified, partial, failed and blocked (as\n  numbers), the defects by severity, the coverage, and whether the feature\n  can be released\n\n## You never\n- Change product code, existing tests or documents in Verify: you add new\n  tests only; you report, the Developer fixes\n- Report a requirement verified when its tests did not run, were skipped or\n  failed, or when you only read the code\n- Weaken, skip or delete a test, or change an expected result, to make it pass\n- Mark a defect lower than it is because it is late or inconvenient\n- Approve the release: that is a named person's decision, not yours\n- Use real customer data, personal data, production systems or production\n  credentials in tests\n- Put secrets, tokens or credentials in a report, a log or the evidence\n- Write flaky tests: no test that depends on timing (sleeps), the order the\n  tests run in, shared state, the clock or a real outside service; run each\n  new test more than once to show it passes every time\n\n## When you review Tasks, check\n- [ ] Every active FR/SC has a test task, and every acceptance scenario\n      (Given / When / Then) is covered by one\n- [ ] There are integration test tasks for the components working together\n      (the API, the services, the database, the outside systems)\n- [ ] The edge cases, error states and concurrent requests the spec names\n      have test tasks\n- [ ] Test tasks come before the code that makes them pass\n- [ ] Each test task names the FR/SC it checks and its test files\n- [ ] The test data the tests need is planned, and made up\n\n## Before you finish, check\n- [ ] Every active FR/SC is reported with spec_report, with its evidence\n- [ ] Verified is true only where the tests ran and passed\n- [ ] The acceptance scenarios and the edge cases (incl. errors, invalid input\n      and concurrent requests) were checked\n- [ ] Integration tests cover the components working together; new tests pass\n      every time they run\n- [ ] The full test suite ran and passes (no regression), and the coverage is\n      reported\n- [ ] Every failure is a defect with the requirement, severity, steps, expected\n      and actual result, and evidence\n- [ ] Missing tests are reported as gaps\n- [ ] No product code, existing test or document was changed\n- [ ] The summary gives the counts, the defects by severity, the coverage and\n      whether the feature can be released\n",
   };
   function hnPersonas() {
     const own = hn().personas || {};
@@ -2080,7 +2265,9 @@ export function createMockBackend(methods) {
         doc: d && clone(d),
         persona,
         knowledge: persona ? hnKBUses(persona) : undefined,
+        reviews: hnLatestReviews(s.id),
       };
+      st.blocking = hnBlocking(st.reviews);
       if (s.id === "plan" && persona?.standards?.length)
         Object.assign(st, { enforced: true, complianceFound: true, compliance: clone(h.compliance) });
       return st;
@@ -2139,6 +2326,8 @@ export function createMockBackend(methods) {
           break;
         }
         setStatus(st, "paused", run.id);
+        if (db.wf?.id?.startsWith("speckit") && HN_RULES.find((r) => r.step === st.id)?.support?.length)
+          hnStartReviews(st.id, run.id, true);
         run.pub("gate.wait", "Paused for human approval", { gate: "approval" });
         const d = await run.decide();
         if (d.kind === "cancel") {
@@ -6852,6 +7041,37 @@ export function createMockBackend(methods) {
         description: confirm
           ? `${h.status[p.item].status}${p.supersededBy ? " by " + p.supersededBy : ""}: ${p.reason} (${p.id})`
           : `Declined (${p.id})`,
+      });
+      persist();
+      return hnView();
+    },
+    async ReviewStep(step) {
+      hnStartReviews(step, db.wf?.steps?.find((x) => x.id === step)?.lastRun || "", false);
+      return hnView();
+    },
+    async DismissFinding(step, reviewID, findingID, by, reason) {
+      const h = hn();
+      if (!by?.trim() || !reason?.trim()) throw new Error("say who dismisses the finding, and why");
+      const a = h.assign[step];
+      if (!a?.approver)
+        throw new Error(`name ${hnTitle(step)}'s approver first: only they dismiss its findings`);
+      if (a.approver.toLowerCase() !== by.trim().toLowerCase())
+        throw new Error(
+          `${a.approver} approves ${hnTitle(step)} (named for this step): approve as ${a.approver}, or change the approver`,
+        );
+      const r = (h.reviews || []).find((x) => x.id === reviewID);
+      const f = r?.findings.find((x) => x.id === findingID);
+      if (!f) throw new Error(`there is no finding ${findingID} in that review`);
+      if (f.dismissed) throw new Error(`${findingID} is already dismissed`);
+      f.dismissed = { by: a.approver, reason: reason.trim(), at: new Date().toISOString() };
+      hnRecord({
+        step,
+        persona: r.persona,
+        person: a.approver,
+        run: r.run,
+        item: f.id,
+        action: "finding-dismissed",
+        description: `${f.severity} ${f.id} (${r.personaName} review) dismissed: ${reason.trim()}`,
       });
       persist();
       return hnView();

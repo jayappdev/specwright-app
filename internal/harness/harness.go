@@ -59,15 +59,20 @@ var Rules = []StepRule{
 	{Step: "specify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
 	{Step: "clarify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
 	{Step: "plan", Lead: Architect, Support: []string{Developer}, Responsible: []string{Architect, Developer}, Doc: "plan.md"},
-	{Step: "tasks", Lead: Developer, Support: []string{DevOps, TechWriter}, Responsible: []string{Developer}, Doc: "tasks.md"},
+	{Step: "tasks", Lead: Developer, Support: []string{DevOps, TechWriter, QAEngineer}, Responsible: []string{Developer}, Doc: "tasks.md"},
 	{Step: "analyze", Lead: Reviewer, Responsible: []string{Reviewer}},
 	{Step: "implement", Lead: Developer, Support: []string{DevOps, TechWriter}, Responsible: []string{Developer}},
 	{Step: "verify", Lead: QAEngineer, Responsible: []string{QAEngineer}},
+	// Document is optional (the last step): the feature's docs set, home page first
+	{Step: "document", Lead: TechWriter, Responsible: []string{TechWriter}, Doc: DocsHome},
 }
 
 // ConstitutionDoc is the constitution's name (it belongs to the project, not
 // a feature).
 const ConstitutionDoc = "constitution.md"
+
+// DocsHome is the Document step's home page, in the feature's folder.
+const DocsHome = "docs/README.md"
 
 // Rule is a step's rule (ok false for a step the harness does not know,
 // such as a custom one: it still gets a named approval and a record).

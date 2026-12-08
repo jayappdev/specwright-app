@@ -240,10 +240,14 @@ export const BUILTINS = [
     "name": "spec_report",
     "title": "Spec report",
     "group": "read",
-    "description": "In the Spec workflow's Implement step, report one task you worked on (after building it and running its tests); in Verify, one requirement (after running its tests). outcome: done, partial or blocked; verified: true only when the build and the tests ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run; files: the files you changed for it. An item counts as done only when it is reported verified. Call it once per item.",
+    "description": "In the Spec workflow's Implement step, report one task you worked on (after building it and running its tests); in Verify, one requirement (after running its tests). outcome: done, partial or blocked; verified: true only when the build and the tests ran and passed; evidence: the command and its result (\"mvn test: 14 passed\") or why it could not run; files: the files you changed for it; in Verify, tests: the tests you ran for it, and coverage: the line coverage in percent of its code. An item counts as done only when it is reported verified. Call it once per item.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "coverage": {
+          "description": "Verify: the line coverage in percent (e.g. 84.5) of the code this requirement's tasks changed, from the project's coverage tool",
+          "type": "number"
+        },
         "evidence": {
           "description": "The command and its result, or why it could not run",
           "type": "string"
@@ -263,6 +267,14 @@ export const BUILTINS = [
         "outcome": {
           "description": "done | partial | blocked",
           "type": "string"
+        },
+        "tests": {
+          "description": "Verify: the tests you ran for this requirement",
+          "items": {
+            "description": "a test file or test name",
+            "type": "string"
+          },
+          "type": "array"
         },
         "verified": {
           "description": "The build and its tests ran and passed",

@@ -64,8 +64,11 @@ type Step struct {
 	Options      Options `json:"options"`
 	Gate         bool    `json:"gate"`    // stop for human approval after the step
 	Retries      int     `json:"retries"` // automatic retries on agent failure
-	Status       string  `json:"status"`  // pending|running|paused|done|failed|cancelled|interrupted
-	LastRun      string  `json:"lastRun,omitempty"`
+	// Optional: the workflow is complete without it (the Spec workflow's
+	// Document step)
+	Optional bool   `json:"optional,omitempty"`
+	Status   string `json:"status"` // pending|running|paused|done|failed|cancelled|interrupted
+	LastRun  string `json:"lastRun,omitempty"`
 	// Queue: how its open items run apart from the phase's own run
 	Queue *Queue `json:"queue,omitempty"`
 	// Guide is how to run the step in this project (the Spec Kit skill to
@@ -196,6 +199,7 @@ func SpecKit() *Workflow {
 			analyzeStep(mk),
 			mk("implement", "Implement", "Scope for this implementation pass", "e.g. Implement phase 1 and 2 tasks only.", "Work task by task, run the build after each one, stop on the first failure."),
 			verifyStep(o),
+			documentStep(o),
 		}}
 }
 
@@ -218,6 +222,33 @@ func verifyStep(o Options) Step {
 		Template:    "Run each requirement's tests; report it verified only when they ran and passed.",
 		Input:       "Run the tests of every requirement and report each one.",
 		Options:     o, Gate: true, Retries: 1, Status: "pending"}
+}
+
+// DocumentCmd is the Document step's command: FlowWright's, not Spec Kit's.
+const DocumentCmd = "/flowwright.document"
+
+// documentStep writes the feature's docs set after Verify (optional), led
+// by the Tech Writer persona: a home page, the spec, the design, the
+// reviews, the test results and the release notes.
+func documentStep(o Options) Step {
+	return Step{ID: "document", Title: "Document", Cmd: DocumentCmd, Ask: "What to document, beyond the feature's docs set",
+		Placeholder: "e.g. Update the operator runbook for the new valuation job too.",
+		Template:    "Write the feature's docs set from the approved documents, the reviews and the test results; update the project's docs the feature changes.",
+		Input:       "Write the feature's docs set, and update the project's docs the feature changes.",
+		Options:     o, Gate: true, Retries: 1, Status: "pending", Optional: true}
+}
+
+// addDocument adds the optional Document step to a Spec workflow saved
+// before it existed (after Verify).
+func addDocument(w *Workflow) {
+	if !IsSpecKit(w.ID) || w.Index("document") >= 0 {
+		return
+	}
+	i := w.Index("verify")
+	if i < 0 || i != len(w.Steps)-1 {
+		return
+	}
+	w.Steps = append(w.Steps, documentStep(w.Steps[i].Options))
 }
 
 // addVerify adds the Verify step to a Spec workflow saved before it existed
@@ -354,6 +385,7 @@ func Parse(b []byte) (*Workflow, error) {
 	}
 	addAnalyze(&w)
 	addVerify(&w)
+	addDocument(&w)
 	seen := map[string]bool{}
 	for i := range w.Steps {
 		s := &w.Steps[i]

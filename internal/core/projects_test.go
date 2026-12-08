@@ -30,6 +30,7 @@ func TestSeveralSpecProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, ch, id, "gate.wait")
+	waitReviews(t, h, "constitution")
 	_ = h.Decide(id, "approve", "")
 	waitFor(t, ch, id, "run.end")
 	waitDone := func() {

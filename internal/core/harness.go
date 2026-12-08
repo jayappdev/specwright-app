@@ -41,6 +41,10 @@ type HarnessStep struct {
 	Compliance      []harness.Compliance `json:"compliance,omitempty"`
 	ComplianceFound bool                 `json:"complianceFound,omitempty"`
 	Enforced        bool                 `json:"enforced,omitempty"`
+	// Reviews: the latest review by each supporting persona; Blocking: why
+	// they stop the approval (a review running, an open CRITICAL finding)
+	Reviews  []harness.Review `json:"reviews"`
+	Blocking []string         `json:"blocking,omitempty"`
 }
 
 // HarnessView is the Spec workflow's harness for a feature.
@@ -100,7 +104,7 @@ func docPath(project string, f trace.Feature, doc string) string {
 	case f.Dir == "":
 		return ""
 	}
-	return filepath.Join(project, filepath.FromSlash(f.Dir), doc)
+	return filepath.Join(project, filepath.FromSlash(f.Dir), filepath.FromSlash(doc))
 }
 
 // snapshotDoc records a step document's new version when its text changed
@@ -170,6 +174,11 @@ func (h *Hub) recordDecision(step, run, kind, comment, by string) error {
 	}
 	if kind == "approve" && step == "plan" {
 		if err := h.checkCompliance(); err != nil {
+			return err
+		}
+	}
+	if kind == "approve" {
+		if err := h.reviewBlocks(step); err != nil {
 			return err
 		}
 	}
@@ -430,7 +439,8 @@ func (h *Hub) SpecHarness(feature string) (HarnessView, error) {
 		if err != nil {
 			return v, err
 		}
-		hs := HarnessStep{Rule: rule, Title: s.Title, Assignment: harness.AssignmentOf(es, s.ID), Doc: d}
+		hs := HarnessStep{Rule: rule, Title: s.Title, Assignment: harness.AssignmentOf(es, s.ID), Doc: d, Reviews: h.stepReviews(s.ID)}
+		hs.Blocking = harness.Blocking(hs.Reviews)
 		if p, ok, _ := harness.PersonaOf(h.Root(), s.ID); ok {
 			hs.Persona = &p
 			hs.Knowledge = h.kbUses(h.Root(), p)

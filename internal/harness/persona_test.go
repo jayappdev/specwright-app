@@ -25,7 +25,7 @@ func TestPersonas(t *testing.T) {
 		!strings.Contains(ps[3].Body, "Force-push") {
 		t.Fatalf("%+v", ps[3])
 	}
-	if ps[4].ID != TechWriter || len(ps[4].Leads) != 0 || strings.Join(ps[4].Supports, ",") != "tasks,implement" ||
+	if ps[4].ID != TechWriter || strings.Join(ps[4].Leads, ",") != "document" || strings.Join(ps[4].Supports, ",") != "tasks,implement" ||
 		!strings.Contains(ps[4].Body, "When you review Tasks") {
 		t.Fatalf("%+v", ps[4])
 	}
@@ -37,7 +37,7 @@ func TestPersonas(t *testing.T) {
 		t.Fatalf("%+v", ps[5])
 	}
 	if ps[6].ID != QAEngineer || ps[6].Source != BuiltIn || strings.Join(ps[6].Leads, ",") != "verify" ||
-		len(ps[6].Supports) != 0 || !strings.Contains(ps[6].Body, "flaky") {
+		strings.Join(ps[6].Supports, ",") != "tasks" || !strings.Contains(ps[6].Body, "flaky") || !strings.Contains(ps[6].Body, "When you review Tasks") {
 		t.Fatalf("%+v", ps[6])
 	}
 	for _, bad := range []string{

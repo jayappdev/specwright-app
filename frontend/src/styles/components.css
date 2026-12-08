@@ -1104,6 +1104,70 @@ pre .file-link,
   gap: 8px;
 }
 
+/* Reviews and the gate's evidence (Harness.jsx Reviews, GateEvidence) */
+.hn-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.hn-review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hn-review p {
+  margin: 0;
+}
+.hn-review.is-failed .hn-review-head,
+.hn-review.is-interrupted .hn-review-head {
+  color: var(--warn);
+}
+.hn-finding {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: baseline;
+}
+.hn-finding.is-dismissed {
+  opacity: 0.65;
+}
+.hn-finding.is-dismissed b {
+  text-decoration: line-through;
+}
+.hn-finding-more {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.92em;
+}
+.badge.hn-sev-crit {
+  background: color-mix(in srgb, var(--error) 18%, var(--surface));
+  color: var(--error);
+  font-weight: 600;
+}
+.badge.hn-sev-high {
+  color: var(--warn);
+}
+.badge.hn-sev-low {
+  opacity: 0.75;
+}
+.hn-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.hn-gate-line {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+}
+
 /* Library › Personas */
 .pe {
   display: grid;

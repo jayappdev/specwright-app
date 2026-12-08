@@ -120,6 +120,7 @@ func TestSpecKitProjectFolderAndZip(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, ch, id, "gate.wait")
+	waitReviews(t, h, "constitution")
 	if got := listed(); len(got) == 0 || !slices.Equal(got[0], extension.SpecTools) {
 		t.Fatalf("a Spec step lists spec_index and spec_report in full: %v", got)
 	}

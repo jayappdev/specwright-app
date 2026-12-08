@@ -199,6 +199,7 @@ export function StepPeople({ stepId, locked }) {
       )}
       <DocVersion step={step} d={step.doc} />
       {plan && step.enforced && <Compliance step={step} />}
+      {!locked && step.reviews?.length > 0 && <Reviews step={step} />}
     </div>
   );
 }
@@ -347,6 +348,7 @@ const ACTION = {
   verified: "Verified",
   consulted: "Consulted",
   "persona-changed": "Persona changed",
+  "finding-dismissed": "Finding dismissed",
 };
 
 async function decideProposal(p, confirm, by, onDone) {
@@ -637,5 +639,206 @@ function StepKnowledge({ step }) {
         {ks.length ? "Change" : "Add a knowledge base"}
       </button>
     </p>
+  );
+}
+
+const SEV = { CRITICAL: "hn-sev-crit", HIGH: "hn-sev-high", MEDIUM: "hn-sev-med", LOW: "hn-sev-low" };
+
+// Reviews: the step's supporting personas' own reviews of its work (core
+// reviews.go), their ranked findings, and dismissing one as the approver.
+export function Reviews({ step, onRequestChanges }) {
+  const [why, setWhy] = useState({});
+  const [as, setAs] = useState("");
+  const rs = step.reviews || [];
+  const who = as || step.assignment?.approver || S.harness?.me || "";
+  const again = async () => {
+    try {
+      S.harness = await backend.ReviewStep(step.rule.step);
+      update();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
+  const dismiss = async (r, f) => {
+    try {
+      S.harness = await backend.DismissFinding(step.rule.step, r.id, f.id, who, why[f.id] || "");
+      toast(`${f.id} dismissed by ${who}.`);
+      update();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
+  const open = rs.flatMap((r) =>
+    r.findings.filter((f) => !f.dismissed).map((f) => ({ ...f, by: r.personaName })),
+  );
+  const running = rs.some((r) => r.state === "running");
+  return (
+    <div className="hn-reviews">
+      <div className="hn-head">
+        <Icon.check />
+        <b>Reviews</b>
+        <span className="muted">
+          {running
+            ? "running: approval waits for them"
+            : `by ${rs.map((r) => r.personaName).join(", ")}, each in a run of its own (read-only)`}
+        </span>
+        {!running && (
+          <button className="btn secondary btn-sm" onClick={again}>
+            Review again
+          </button>
+        )}
+      </div>
+      {rs.map((r) => (
+        <div key={r.id} className={"hn-review is-" + r.state}>
+          <p className="hn-review-head">
+            <b>{r.personaName}</b>{" "}
+            <span className="muted">
+              {r.personaVersion?.split(" ")[0]} ·{" "}
+              {r.state === "running"
+                ? "reviewing…"
+                : r.state === "done"
+                  ? `${counts(r)} · ${ago(r.ended || r.at)}`
+                  : r.state === "interrupted"
+                    ? "interrupted: the app stopped while it ran (review again)"
+                    : "failed: " + (r.error || "no answer")}
+            </span>
+          </p>
+          {r.summary && <p className="hn-review-sum">{r.summary}</p>}
+          {r.findings.map((f) => (
+            <div key={f.id} className={"hn-finding" + (f.dismissed ? " is-dismissed" : "")}>
+              <span className={"badge " + (SEV[f.severity] || "")}>{f.severity}</span>{" "}
+              <code className="req-id">{f.id}</code> <b>{f.finding}</b>
+              {f.where && <span className="muted"> · {f.where}</span>}
+              {(f.why || f.fix) && (
+                <p className="hn-finding-more">
+                  {f.why && <>Why: {f.why}. </>}
+                  {f.fix && <>Fix: {f.fix}</>}
+                  {f.owner && <span className="muted"> ({f.owner})</span>}
+                </p>
+              )}
+              {f.dismissed ? (
+                <p className="hn-finding-more muted">
+                  Dismissed by <b>{f.dismissed.by}</b> {ago(f.dismissed.at)}: {f.dismissed.reason}
+                </p>
+              ) : (
+                <span className="hn-waive">
+                  <input
+                    value={why[f.id] || ""}
+                    placeholder="Why it can be set aside (recorded)"
+                    onChange={(e) => setWhy({ ...why, [f.id]: e.target.value })}
+                  />
+                  <button
+                    className="btn secondary btn-sm"
+                    disabled={!who.trim() || !(why[f.id] || "").trim()}
+                    title={`Dismiss as ${who}: only the step's approver can`}
+                    onClick={() => dismiss(r, f)}
+                  >
+                    Dismiss
+                  </button>
+                </span>
+              )}
+            </div>
+          ))}
+          {r.state === "done" && !r.findings.length && <p className="muted hn-finding-more">No findings.</p>}
+        </div>
+      ))}
+      <div className="hn-acts">
+        {open.length > 0 && onRequestChanges && (
+          <button
+            className="btn secondary btn-sm"
+            onClick={() =>
+              onRequestChanges(
+                "Fix these review findings:\n" +
+                  open
+                    .map(
+                      (f) =>
+                        `- ${f.id} (${f.severity}, ${f.by}): ${f.finding}${f.fix ? ". Fix: " + f.fix : ""}`,
+                    )
+                    .join("\n"),
+              )
+            }
+          >
+            Request changes with the open findings
+          </button>
+        )}
+        {open.length > 0 && (
+          <label className="field hn-as">
+            <span className="muted">Dismiss as</span>
+            <input list="hn-people" value={who} onChange={(e) => setAs(e.target.value)} className="hn-name" />
+          </label>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function counts(r) {
+  const n = {};
+  for (const f of r.findings) if (!f.dismissed) n[f.severity] = (n[f.severity] || 0) + 1;
+  const parts = ["CRITICAL", "HIGH", "MEDIUM", "LOW"].filter((x) => n[x]).map((x) => `${n[x]} ${x}`);
+  return parts.length ? parts.join(", ") : "no open findings";
+}
+
+// GateEvidence: what the approver approves with, at the gate: the persona
+// versions the run used, the reviews, Plan's standards, and what still
+// stops the approval.
+export function GateEvidence({ stepId, runId, onRequestChanges }) {
+  const step = S.harness?.steps?.find((x) => x.rule.step === stepId);
+  if (!step) return null;
+  const used = (S.harness.record || []).filter((e) => e.run === runId && e.action === "consulted");
+  const personas = used.filter((e) => e.personaVersion && !e.item);
+  const kbs = used.filter((e) => e.item);
+  const rows = step.compliance || [];
+  const departs = rows.filter((r) => r.status === "departs");
+  const waived = departs.filter((r) => r.waiver?.action === "waiver-approved");
+  return (
+    <div className="hn-gate">
+      {personas.length > 0 && (
+        <p className="hn-gate-line">
+          <Icon.user />
+          <span>
+            <b>Personas:</b>{" "}
+            {personas.map((e, i) => (
+              <span key={i}>
+                {i ? " · " : ""}
+                {e.description
+                  .replace(/^Ran as /, "")
+                  .replace(/^Checked against the (.*) persona's review, /, "$1 (in the prompt), ")}
+              </span>
+            ))}
+            {kbs.length > 0 && (
+              <span className="muted">
+                {" "}
+                · {kbs.length} knowledge base{kbs.length === 1 ? "" : "s"} searched
+              </span>
+            )}
+          </span>
+        </p>
+      )}
+      {step.enforced && (
+        <p
+          className={
+            "hn-gate-line" + (!step.complianceFound || waived.length < departs.length ? " req-f-error" : "")
+          }
+        >
+          <Icon.shield />
+          <span>
+            <b>Enterprise standards:</b>{" "}
+            {!step.complianceFound
+              ? "plan.md has no Standards compliance table yet"
+              : `${rows.length - departs.length} of ${rows.length} comply or do not apply; ${departs.length} depart${departs.length === 1 ? "s" : ""}, ${waived.length} with an approved waiver (decide them above)`}
+          </span>
+        </p>
+      )}
+      {step.reviews?.length > 0 && <Reviews step={step} onRequestChanges={onRequestChanges} />}
+      {step.blocking?.length > 0 && (
+        <p className="hn-gate-line req-f-error">
+          <Icon.lock />
+          <span>
+            <b>Cannot be approved yet:</b> {step.blocking.join("; ")}.
+          </span>
+        </p>
+      )}
+    </div>
   );
 }

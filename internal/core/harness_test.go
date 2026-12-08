@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"codegen/internal/harness"
 	"codegen/internal/trace"
@@ -44,6 +45,15 @@ func TestHarnessNamedApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, ch, id, "gate.wait")
+	// the Reviewer reviews the constitution in a run of its own: approval waits for it
+	if err := h.DecideAs(id, "approve", "", "rita rev"); err == nil || !strings.Contains(err.Error(), "Reviewer review is still running") {
+		t.Fatalf("approved while its review ran: %v", err)
+	}
+	rv := waitReviews(t, h, "constitution")
+	if len(rv) != 1 || rv[0].Persona != harness.Reviewer || rv[0].State != harness.ReviewDone || len(rv[0].Findings) != 1 ||
+		rv[0].Findings[0].ID != "REV-001" || rv[0].Findings[0].Severity != harness.Medium || rv[0].Run != id {
+		t.Fatalf("%+v", rv)
+	}
 	if err := h.DecideAs(id, "approve", "", "Mallory"); err == nil || !strings.Contains(err.Error(), "Rita Rev approves") {
 		t.Fatalf("someone else approved: %v", err)
 	}
@@ -65,7 +75,7 @@ func TestHarnessNamedApproval(t *testing.T) {
 	for _, e := range es {
 		acts = append(acts, e.Action+":"+e.Version+":"+e.Person)
 	}
-	if got := strings.Join(acts, " "); got != "assigned::Sam Setup created:0.1: consulted:: consulted:: changed:0.2:AI approved:1.0:Rita Rev" {
+	if got := strings.Join(acts, " "); got != "assigned::Sam Setup created:0.1: consulted:: consulted:: reviewed::AI changed:0.2:AI approved:1.0:Rita Rev" {
 		t.Fatal(got)
 	}
 	if c := es[2]; c.Persona != harness.Architect || !strings.HasPrefix(c.PersonaVersion, "architect@1 ") || c.Run != id {
@@ -74,7 +84,7 @@ func TestHarnessNamedApproval(t *testing.T) {
 	if r := es[3]; !strings.Contains(r.Description, "Reviewer persona's review, v1") {
 		t.Fatalf("%+v", r)
 	}
-	if a := es[5]; !strings.HasPrefix(a.PersonaVersion, "architect@1 ") || a.Persona != harness.Architect || strings.Join(a.Responsible, ",") != "Ada Arch" || a.Run != id || a.Description != "Looks right" {
+	if a := es[6]; !strings.HasPrefix(a.PersonaVersion, "architect@1 ") || a.Persona != harness.Architect || strings.Join(a.Responsible, ",") != "Ada Arch" || a.Run != id || a.Description != "Looks right" {
 		t.Fatalf("%+v", a)
 	}
 	doc := filepath.Join(ws, ".specify", "memory", "constitution.md")
@@ -84,7 +94,7 @@ func TestHarnessNamedApproval(t *testing.T) {
 	}
 
 	// changed after its approval: stale until approved again
-	if err := os.WriteFile(doc, []byte(strings.Replace(string(b), "\n", "\nAdded principle: accessibility.\n", 1)), 0o644); err != nil {
+	if err := os.WriteFile(doc, []byte(strings.Replace(string(b), "\n", "\nAdded principle: accessibility. [mock:critical]\n", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	v, err := h.SpecHarness("")
@@ -97,6 +107,30 @@ func TestHarnessNamedApproval(t *testing.T) {
 	}
 	if _, err := h.ApproveDoc("constitution", "Mallory", ""); err == nil {
 		t.Fatal("someone else approved the change")
+	}
+	// reviewed again: a CRITICAL finding stops the approval until the approver dismisses it
+	if _, err := h.ReviewStep("constitution"); err != nil {
+		t.Fatal(err)
+	}
+	rv = waitReviews(t, h, "constitution")
+	if len(rv[0].Findings) != 2 || rv[0].Findings[0].Severity != harness.Critical {
+		t.Fatalf("%+v", rv)
+	}
+	if _, err := h.ApproveDoc("constitution", "Rita Rev", ""); err == nil || !strings.Contains(err.Error(), "REV-001 (Reviewer) is CRITICAL") {
+		t.Fatalf("approved with a CRITICAL finding open: %v", err)
+	}
+	if _, err := h.DismissFinding("constitution", rv[0].ID, "REV-001", "Mallory", "fine"); err == nil {
+		t.Fatal("someone other than the approver dismissed it")
+	}
+	if _, err := h.DismissFinding("constitution", rv[0].ID, "REV-001", "Rita Rev", ""); err == nil {
+		t.Fatal("dismissed without a reason")
+	}
+	v, err = h.DismissFinding("constitution", rv[0].ID, "REV-001", "rita rev", "Accessibility is a team goal, not a breach")
+	if err != nil || len(v.Steps[0].Blocking) != 0 || v.Steps[0].Reviews[0].Findings[0].Dismissed.By != "Rita Rev" {
+		t.Fatalf("%v %+v", err, v.Steps[0])
+	}
+	if last := v.Record[len(v.Record)-1]; last.Action != harness.FindingDismissed || last.Person != "Rita Rev" || last.Item != "REV-001" {
+		t.Fatalf("%+v", last)
 	}
 	v, _ = h.ApproveDoc("constitution", "Rita Rev", "")
 	if d := v.Steps[0].Doc; d.Stale || d.ApprovedVersion != "1.1" {
@@ -372,6 +406,17 @@ func TestHarnessStandards(t *testing.T) {
 		!strings.Contains(pl, "When you review the Plan") || used[len(used)-1].Reviewer.ID != harness.Developer {
 		t.Fatalf("%q", pl)
 	}
+	// QA reviews Tasks; the optional Document step runs as the Tech Writer, with the docs set to write
+	if ta, _, _ := h.personaPrompt("tasks"); !strings.Contains(ta, "## Reviewed by: QA Engineer") || !strings.Contains(ta, "When you review Tasks, check\n- [ ] Every active FR/SC has a test task") {
+		t.Fatalf("%q", ta)
+	}
+	if do, tw, _ := h.personaPrompt("document"); tw == nil || tw.ID != harness.TechWriter || !strings.Contains(do, "Home page") && !strings.Contains(do, "home page") {
+		t.Fatalf("%v %q", tw, do)
+	}
+	if g := h.documentGuide(h.specDir(), ""); !strings.Contains(g, "`specs/001-orders/docs/README.md`") || !strings.Contains(g, "`specs/001-orders/docs/release.md`") ||
+		!strings.Contains(g, "## Verify's results") || !strings.Contains(g, "FR-001: queued") {
+		t.Fatal(g)
+	}
 	// a reviewer's knowledge bases are searched for the lead too
 	if _, err := h.SetPersonaKnowledge(harness.DevOps, harness.KnowledgeKey, []string{kb.ID}); err != nil {
 		t.Fatal(err)
@@ -404,4 +449,17 @@ func TestHarnessStandards(t *testing.T) {
 			t.Fatalf("%+v", s.Knowledge)
 		}
 	}
+}
+
+// waitReviews waits for a step's reviews to end, and gives them.
+func waitReviews(t *testing.T, h *Hub, step string) []harness.Review {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		rs := h.stepReviews(step)
+		if len(rs) > 0 && !slices.ContainsFunc(rs, func(r harness.Review) bool { return r.State == harness.ReviewRunning }) {
+			return rs
+		}
+	}
+	t.Fatalf("the %s reviews did not end", step)
+	return nil
 }

@@ -89,6 +89,7 @@ func TestStepGateChangesApprove(t *testing.T) {
 		t.Fatalf("feedback not in prompt: %s", p)
 	}
 	waitFor(t, ch, id, "gate.wait")
+	waitReviews(t, h, "constitution")
 	if err := h.Decide(id, "approve", ""); err != nil {
 		t.Fatal(err)
 	}

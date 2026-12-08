@@ -30,10 +30,14 @@ type Phase struct {
 	Note  string `json:"note,omitempty"` // what is missing, the waiver's reason, the redo's feedback, why it failed
 	// Verified: the run reported its build and tests passed (spec_report),
 	// with Evidence ("mvn test: 14 passed")
-	Verified bool      `json:"verified,omitempty"`
-	Evidence string    `json:"evidence,omitempty"`
-	Files    []string  `json:"files,omitempty"` // what the run changed for it
-	By       string    `json:"by,omitempty"`    // who accepted or waived it: "you", "the done check"
+	Verified bool     `json:"verified,omitempty"`
+	Evidence string   `json:"evidence,omitempty"`
+	Files    []string `json:"files,omitempty"` // what the run changed for it
+	// Tests and Coverage: what Verify ran for a requirement, and the line
+	// coverage (percent) it reported
+	Tests    []string  `json:"tests,omitempty"`
+	Coverage *float64  `json:"coverage,omitempty"`
+	By       string    `json:"by,omitempty"` // who accepted or waived it: "you", "the done check"
 	At       time.Time `json:"at"`
 }
 

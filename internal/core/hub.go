@@ -89,6 +89,7 @@ type Hub struct {
 	traceMu   sync.Mutex          // trace.json: one writer at a time
 	perms     permissionState     // permission prompts (permissions.go)
 	runs      map[string]*workflow.Run
+	reviewing map[string]bool // the reviews running now (reviews.go)
 	testCalls chan testCall
 	trig      *triggerStore  // triggers.go: the open project's trigger state
 	sched     sync.WaitGroup // the triggers' scheduler goroutines (Close waits for them)
@@ -784,6 +785,9 @@ func (h *Hub) onStepStatus(stepID, status, runID string) {
 	if status != "running" {
 		h.specReadDone(stepID, runID)
 	}
+	if status == "paused" && h.harnessOn() {
+		h.onGate(stepID, runID) // the step's reviewers review its work, in the background (reviews.go)
+	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 }
 
@@ -859,8 +863,11 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 		dir = filepath.Join(root, filepath.FromSlash(project))
 	}
 	specKitStep(dir, speckit.Status(dir).Integration, project, &w.Steps[i])
-	if w.Steps[i].Cmd == workflow.VerifyCmd {
+	switch w.Steps[i].Cmd {
+	case workflow.VerifyCmd:
 		w.Steps[i].Guide = verifyGuide(dir, project)
+	case workflow.DocumentCmd:
+		w.Steps[i].Guide = h.documentGuide(dir, project)
 	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
@@ -902,7 +909,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 		h.mu.RUnlock()
 		return "", fmt.Errorf("cannot run %s: %s", h.wf.Steps[i].Title, why)
 	}
-	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit") || h.wf.Steps[i].Cmd == workflow.VerifyCmd
+	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit") || h.wf.Steps[i].Cmd == workflow.VerifyCmd || h.wf.Steps[i].Cmd == workflow.DocumentCmd
 	h.mu.RUnlock()
 	dir := h.specDir()
 	if specRun && !speckit.Status(dir).Initialized {

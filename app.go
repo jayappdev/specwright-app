@@ -1213,6 +1213,14 @@ func (a *App) AssignStep(step string, responsible []string, approver, waiver str
 	return a.hub.AssignStep(step, responsible, approver, waiver)
 }
 
+// ReviewStep runs a Spec workflow step's reviews again.
+func (a *App) ReviewStep(step string) (core.HarnessView, error) { return a.hub.ReviewStep(step) }
+
+// DismissFinding sets a review's finding aside, as the step's approver.
+func (a *App) DismissFinding(step, reviewID, findingID, by, reason string) (core.HarnessView, error) {
+	return a.hub.DismissFinding(step, reviewID, findingID, by, reason)
+}
+
 // DecideWaiver approves or rejects the waiver for a departure from an
 // enterprise standard in plan.md, as Plan's waiver approver.
 func (a *App) DecideWaiver(standard string, approve bool, by, comment string) (core.HarnessView, error) {

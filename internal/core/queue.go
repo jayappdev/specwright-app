@@ -25,8 +25,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -860,13 +864,16 @@ var specReportGuide = "For each task: build it, then run the build and the tests
 
 // verifyReportGuide: how Verify runs report each requirement.
 var verifyReportGuide = "For each requirement: run its tests (its test tasks below, and the tests of the code its tasks changed), and check its acceptance scenarios against the running behaviour where you can. " +
-	"Then report it with the `spec_report` tool (if it is not among your tools, " + builtin.HowToRun("spec_report") + "): the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results). Change no product code, existing test or document here: you may add new test files (e.g. integration tests for a requirement that has none), and report what fails instead of fixing it."
+	"Then report it with the `spec_report` tool (if it is not among your tools, " + builtin.HowToRun("spec_report") + "): the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results), tests (the tests you ran for it: test files or names) and coverage (the line coverage in percent of its code, from the project's coverage tool). A requirement with no tests named, or under the constitution's minimum coverage, is recorded as not verified. Change no product code, existing test or document here: you may add new test files (e.g. integration tests for a requirement that has none), and report what fails instead of fixing it."
 
 // verifyGuide is the Verify step's guide: every requirement with its test
 // tasks and the code its tasks changed, from the feature's trace.
 func verifyGuide(dir, project string) string {
 	g := []string{"This is FlowWright's Verify step (after Spec Kit's Implement): it checks that every requirement of the current feature holds.", verifyReportGuide,
 		"Read the feature's documents through `spec_index` (outline, a section, an item), not whole."}
+	if min, ok := minCoverage(dir); ok {
+		g = append(g, fmt.Sprintf("The constitution sets a minimum test coverage of %s%%: measure it with the project's coverage tool and report it for every requirement.", fmtPercent(min)))
+	}
 	if project != "" {
 		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is).")
 	}
@@ -1082,8 +1089,20 @@ func (h *Hub) SpecReport(ctx context.Context, r builtin.SpecReportArgs) (string,
 	if !covered {
 		return "", fmt.Errorf("%s is not one of this run's items", r.Item)
 	}
-	p := trace.Phase{Run: runID, Verified: r.Verified, Evidence: strings.TrimSpace(r.Evidence), Files: r.Files, At: time.Now().UTC().Truncate(time.Second)}
+	p := trace.Phase{Run: runID, Verified: r.Verified, Evidence: strings.TrimSpace(r.Evidence), Files: r.Files, Tests: r.Tests, At: time.Now().UTC().Truncate(time.Second)}
+	if r.Coverage >= 0 {
+		p.Coverage = &r.Coverage
+	}
+	// Verify: a requirement is verified only by named tests that ran, at
+	// the constitution's minimum coverage when it sets one (enforced here,
+	// not left to the run)
+	notMet := ""
+	if stepID == "verify" && r.Outcome == "done" && r.Verified {
+		notMet = h.verifyShortfall(r)
+	}
 	switch {
+	case notMet != "":
+		p.State, p.Note = trace.Failed, notMet
 	case r.Outcome == "done" && r.Verified && auto:
 		p.State, p.By = trace.Done, "the run's report (verified)"
 	case r.Outcome == "done" && r.Verified:
@@ -1102,8 +1121,56 @@ func (h *Hub) SpecReport(ctx context.Context, r builtin.SpecReportArgs) (string,
 		return "", err
 	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", RunID: runID, Step: stepID, Summary: "report " + r.Item})
+	if notMet != "" {
+		return fmt.Sprintf("Recorded %s as not verified: %s. Report it as a defect (or a gap) in your summary.", r.Item, notMet), nil
+	}
 	return fmt.Sprintf("Recorded %s: %s.", r.Item, firstNonEmpty(p.Note, p.By)), nil
 }
+
+// verifyShortfall is why a requirement Verify reported verified is not
+// ("" when it is): no tests named, or coverage under the constitution's
+// minimum.
+func (h *Hub) verifyShortfall(r builtin.SpecReportArgs) string {
+	if len(r.Tests) == 0 {
+		return "no tests were named: a requirement is verified only by the tests that ran for it"
+	}
+	min, ok := minCoverage(h.specDir())
+	switch {
+	case !ok:
+		return ""
+	case r.Coverage < 0:
+		return fmt.Sprintf("no coverage was reported: the constitution sets a minimum of %s%%", fmtPercent(min))
+	case r.Coverage < min:
+		return fmt.Sprintf("coverage %s%% is under the constitution's minimum of %s%%", fmtPercent(r.Coverage), fmtPercent(min))
+	}
+	return ""
+}
+
+// coverageRE finds the constitution's minimum coverage: "Minimum test
+// coverage: 80%", "coverage of at least 85 %", "coverage >= 90%".
+var coverageRE = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)minimum\s+(?:test\s+|line\s+|code\s+)?coverage[^\n\d%]{0,20}(\d{1,3}(?:\.\d+)?)\s*%`),
+	regexp.MustCompile(`(?i)coverage[^\n\d%]{0,30}(?:at least|minimum(?: of)?|>=|≥|no less than)\s*(\d{1,3}(?:\.\d+)?)\s*%`),
+}
+
+// minCoverage is the minimum test coverage the project's constitution
+// sets (ok false when it sets none).
+func minCoverage(project string) (float64, bool) {
+	b, err := os.ReadFile(filepath.Join(project, ".specify", "memory", "constitution.md"))
+	if err != nil {
+		return 0, false
+	}
+	for _, re := range coverageRE {
+		if m := re.FindStringSubmatch(string(b)); m != nil {
+			if f, err := strconv.ParseFloat(m[1], 64); err == nil && f > 0 && f <= 100 {
+				return f, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func fmtPercent(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
 
 // SpecWaiting is a tracked step's items that wait for a person: to review
 // (accept or redo), or failed. Home lists them.

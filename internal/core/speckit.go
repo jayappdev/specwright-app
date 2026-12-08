@@ -357,7 +357,7 @@ func upsertBlock(file, body string) (bool, error) {
 // stepScope is what each Spec Kit step may produce, so a step does its
 // own job only.
 var stepScope = map[string]string{
-	"constitution": "Only create or update `.specify/memory/constitution.md` (with its Sync Impact Report). Do not create specs, plans, tasks or code; list anything else as Next Actions.",
+	"constitution": "Only create or update `.specify/memory/constitution.md` (with its Sync Impact Report). Do not create specs, plans, tasks or code; list anything else as Next Actions. If the project has a minimum test coverage, state it on a line of its own as `Minimum test coverage: 80%` (your number): FlowWright's Verify step enforces it.",
 	"specify":      "Create this feature's spec only: the feature folder under `specs/` (made by `.specify/scripts/bash/create-new-feature.sh`), its `spec.md` and requirements checklist. No plan, tasks or code.",
 	"clarify":      "Only update the current feature's `spec.md` (its Clarifications and the sections the answers touch). This run is not interactive: use the answers given above, and record any question still open in the spec instead of waiting for a reply.",
 	"plan":         "Only write the plan documents in the current feature folder: `plan.md`, `research.md`, `data-model.md`, `contracts/` and `quickstart.md`. No tasks or code.",
