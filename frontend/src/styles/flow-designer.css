@@ -916,6 +916,7 @@
 
 /* the composer */
 .fi-composer {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -936,7 +937,6 @@
 .fi-composer textarea {
   border: 0;
   background: transparent;
-  resize: none;
   font: inherit;
   font-size: 14px;
   color: var(--fg);
@@ -951,6 +951,40 @@
   font-size: 15px;
   min-height: 7.6em;
   max-height: 50vh;
+}
+/* drag the corner to resize; the expand button makes it tall */
+.fi-composer textarea {
+  resize: vertical;
+  padding-right: 30px;
+}
+.fi-composer.is-tall textarea {
+  min-height: 55vh;
+  max-height: 75vh;
+}
+.fi-expand {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.7;
+}
+.fi-expand:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--fg);
+}
+.fi-expand:hover,
+.fi-expand:focus-visible,
+.fi-composer:focus-within .fi-expand {
+  opacity: 1;
 }
 .fi-composer-bar {
   display: flex;

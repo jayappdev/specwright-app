@@ -14,7 +14,7 @@ import {
 } from "../../components/Sources.jsx";
 import { Visuals } from "../../components/Visuals.jsx";
 import { linkSaved, savedFiles } from "../../activity.js";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { backend } from "../../backend.js";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { PermMode } from "../../components/PermMode.jsx";
@@ -229,20 +229,40 @@ export function FlowIntro() {
 // Composer: the message box, with the conversation's sources and Send under it
 function Composer({ value, onChange, onSend, label, placeholder, disabled, big, history = [] }) {
   const box = useRef(null),
-    nav = useRef(freshNav());
-  // grows with what is typed, up to the CSS max-height, then scrolls
+    nav = useRef(freshNav()),
+    [tall, setTall] = useState(false);
+  // grows with what is typed, up to the CSS max-height, then scrolls. It
+  // never shrinks below a height the user dragged it to (the corner
+  // handle); an empty box goes back to its own size.
   useEffect(() => {
     const t = box.current;
     if (!t) return;
-    t.style.height = "auto";
-    t.style.height = t.scrollHeight + 2 + "px";
+    if (!value) t.style.height = "";
+    else if (t.scrollHeight > t.clientHeight) t.style.height = t.scrollHeight + 2 + "px";
   }, [value]);
+  const toggleTall = () => {
+    setTall(!tall);
+    if (box.current) {
+      box.current.style.height = "";
+      box.current.focus();
+    }
+  };
   // a new prompt sent starts from the draft again
   useEffect(() => {
     nav.current = freshNav();
   }, [history.length]);
   return (
-    <div className={"fi-composer" + (big ? " is-big" : "")}>
+    <div className={"fi-composer" + (big ? " is-big" : "") + (tall ? " is-tall" : "")}>
+      <button
+        type="button"
+        className="fi-expand"
+        onClick={toggleTall}
+        aria-pressed={tall}
+        aria-label={tall ? "Make the box smaller" : "Make the box larger"}
+        title={tall ? "Make the box smaller (Esc)" : "Make the box larger — or drag the bottom-right corner"}
+      >
+        {tall ? <Icon.collapse /> : <Icon.expand />}
+      </button>
       <textarea
         ref={box}
         rows={big ? 4 : 2}
@@ -260,6 +280,11 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big, 
           }
         }}
         onKeyDown={(e) => {
+          if (e.key === "Escape" && tall) {
+            e.preventDefault();
+            toggleTall();
+            return;
+          }
           // Up and Down: this conversation's earlier prompts
           const dir = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
           if (dir && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
