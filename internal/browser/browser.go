@@ -29,8 +29,12 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/storage"
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
 
@@ -57,9 +61,9 @@ var Providers = []Provider{
 		"login.microsoftonline.com", "login.microsoft.com", "login.windows.net", "login.live.com",
 		"autologon.microsoftazuread-sso.com", "b2clogin.com", "ciamlogin.com",
 		"login.microsoftonline.us", "login.partner.microsoftonline.cn"},
-		Hint: "When Microsoft asks \"Stay signed in?\", choose Yes: later reads then sign in again by themselves. With AD FS, also add your AD FS host."},
+		Hint: "A sign-in lasts 12 hours after you close the window. If Microsoft asks \"Stay signed in?\", choose Yes: reads then sign in again by themselves for as long as your organization allows. With AD FS, also add your AD FS host."},
 	{ID: "okta", Name: "Okta", Hosts: []string{"okta.com", "oktapreview.com", "okta-emea.com"},
-		Hint: "Tick \"Keep me signed in\" so later reads sign in again by themselves."},
+		Hint: "A sign-in lasts 12 hours after you close the window. Tick \"Keep me signed in\" so reads sign in again by themselves for longer."},
 	{ID: "google", Name: "Google Workspace", Hosts: []string{"accounts.google.com"}},
 }
 
@@ -84,10 +88,11 @@ type Page struct {
 type Browser struct {
 	dir string // <app data>/browser: settings.json and profile/
 
-	mu     sync.Mutex
-	signIn *exec.Cmd // the open sign-in window
-	busy   bool      // a page is being read
-	chrome func() string
+	mu        sync.Mutex
+	signIn    context.CancelFunc // the open sign-in window (it closes it)
+	signInCtx context.Context    // its Chrome, for the tests
+	busy      bool               // a page is being read
+	chrome    func() string
 }
 
 // New returns the browser kept in dir.
@@ -281,15 +286,55 @@ func (b *Browser) SignIn(raw string) error {
 	if err := b.startClean(); err != nil {
 		return err
 	}
-	cmd := exec.Command(chrome, "--user-data-dir="+b.profile(), "--no-first-run", "--no-default-browser-check", "--new-window", u.String())
-	if err := cmd.Start(); err != nil {
+	// plain Chrome, with no automation flags (sign-in pages that refuse a
+	// controlled browser work), over a private pipe rather than a port: the
+	// app only copies the cookies, see keepSessionCookies
+	ctx, cancel := context.WithCancel(context.Background())
+	actx, cancelA := chromedp.NewExecAllocator(ctx,
+		chromedp.ExecPath(chrome),
+		chromedp.UserDataDir(b.profile()),
+		chromedp.NoFirstRun,
+		chromedp.NoDefaultBrowserCheck,
+		chromedp.Flag("new-window", true),
+		// the site, not about:blank, is the first page
+		chromedp.ModifyCmdFunc(func(c *exec.Cmd) { c.Args[len(c.Args)-1] = u.String() }),
+	)
+	nop := func(string, ...any) {}
+	bctx, cancelB := chromedp.NewContext(actx, chromedp.WithBrowserOption(chromedp.WithBrowserLogf(nop), chromedp.WithBrowserErrorf(nop)))
+	stop := func() { cancelB(); cancelA(); cancel() }
+	if _, err := keepSessionCookies(bctx); err != nil { // starts Chrome
+		stop()
 		return fmt.Errorf("could not open Chrome: %v", err)
 	}
-	b.signIn = cmd
+	b.signIn, b.signInCtx = stop, bctx
 	go func() {
-		_ = cmd.Wait()
+		closed := make(chan struct{})
+		go func() { _ = chromedp.WaitClosed(bctx); close(closed) }()
+		t := time.NewTicker(keepEvery)
+		defer t.Stop()
+	watch:
+		for {
+			select {
+			case <-closed:
+				break watch
+			case <-t.C:
+			}
+			// with no window left Chrome refuses this: the check below
+			_, _ = keepSessionCookies(bctx)
+			// on macOS Chrome keeps running when its last window closes:
+			// no window left is closed, and Chrome quits (saving the cookies)
+			if ts, err := chromedp.Targets(bctx); err == nil && !hasPage(ts) {
+				_, _ = chromedp.CallBrowser(bctx, browser.Close, cdp.Empty{})
+				select {
+				case <-closed:
+				case <-time.After(5 * time.Second):
+				}
+				break watch
+			}
+		}
+		stop()
 		b.mu.Lock()
-		b.signIn = nil
+		b.signIn, b.signInCtx = nil, nil
 		b.mu.Unlock()
 	}()
 	return nil
@@ -323,6 +368,68 @@ func (b *Browser) startClean() error {
 		return err
 	}
 	return os.WriteFile(path, data, 0o600)
+}
+
+// hasPage: a window (tab) is open
+func hasPage(ts []*target.Info) bool {
+	for _, t := range ts {
+		if t.Type == "page" {
+			return true
+		}
+	}
+	return false
+}
+
+// keepFor is how long a sign-in made of session cookies lasts after the
+// Chrome that made it closes; keepEvery is how often the sign-in window's
+// cookies are kept.
+const (
+	keepFor   = 12 * time.Hour
+	keepEvery = 2 * time.Second
+)
+
+// keepSessionCookies gives the profile's session cookies an expiry keepFor
+// from now, so that they outlive Chrome: company single sign-on often sets
+// session cookies only (no "Stay signed in?"), at the provider and at the
+// site, and Chrome drops them when it closes. They stay in the profile's own
+// cookie store, encrypted like the others; the app never keeps or sees them
+// otherwise. It reports how many it kept.
+func keepSessionCookies(ctx context.Context) (int, error) {
+	r, err := chromedp.CallBrowser(ctx, storage.GetCookies, storage.GetCookiesParams{})
+	if err != nil {
+		return 0, err
+	}
+	until := cdp.TimeSinceEpoch(time.Now().Add(keepFor).Unix())
+	var keep []*network.CookieParam
+	for _, c := range r.Cookies {
+		if !c.Session {
+			continue
+		}
+		p := &network.CookieParam{
+			Name: c.Name, Value: c.Value, Path: c.Path,
+			Secure: c.Secure, HTTPOnly: c.HTTPOnly, SameSite: c.SameSite,
+			Expires: until, Priority: c.Priority, SourceScheme: c.SourceScheme,
+			SourcePort: c.SourcePort, PartitionKey: c.PartitionKey,
+		}
+		if strings.HasPrefix(c.Domain, ".") {
+			p.Domain = c.Domain // a domain cookie
+		} else {
+			// a host-only cookie stays host-only (__Host- cookies need it)
+			scheme := "http"
+			if c.Secure {
+				scheme = "https"
+			}
+			p.URL = scheme + "://" + c.Domain + c.Path
+		}
+		keep = append(keep, p)
+	}
+	if len(keep) == 0 {
+		return 0, nil
+	}
+	if _, err := chromedp.CallBrowser(ctx, storage.SetCookies, storage.SetCookiesParams{Cookies: keep}); err != nil {
+		return 0, err
+	}
+	return len(keep), nil
 }
 
 // SignOut forgets every sign-in: the profile is deleted.
@@ -389,8 +496,14 @@ func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Pag
 	tctx, cancel := context.WithTimeout(bctx, 45*time.Second)
 	defer cancel()
 	// close Chrome cleanly (it runs first): it saves the cookies the page
-	// set, and restores nothing next time
-	defer func() { _ = chromedp.Cancel(bctx) }()
+	// set, session cookies included (a renewed sign-in), and restores
+	// nothing next time
+	defer func() {
+		kctx, done := context.WithTimeout(bctx, 3*time.Second)
+		_, _ = keepSessionCookies(kctx)
+		done()
+		_ = chromedp.Cancel(bctx)
+	}()
 
 	// every page and frame navigation is checked against the allowlist
 	var blockedMu sync.Mutex
@@ -423,6 +536,11 @@ func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Pag
 	}()
 	if _, err := chromedp.CallBrowser(tctx, browser.SetDownloadBehavior, browser.SetDownloadBehaviorParams{Behavior: browser.SetDownloadBehaviorBehaviorDeny}); err != nil {
 		return Page{}, fmt.Errorf("could not start Chrome: %v", err)
+	}
+	// headless Chrome names itself HeadlessChrome: some sign-in providers
+	// (conditional access) and sites refuse that as an unknown browser
+	if v, err := chromedp.CallBrowser(tctx, browser.GetVersion, cdp.Empty{}); err == nil && strings.Contains(v.UserAgent, "HeadlessChrome") {
+		_, _ = chromedp.Call(tctx, emulation.SetUserAgentOverride, emulation.SetUserAgentOverrideParams{UserAgent: strings.Replace(v.UserAgent, "HeadlessChrome", "Chrome", 1)})
 	}
 	if _, err := chromedp.Call(tctx, fetch.Enable, fetch.EnableParams{Patterns: []*fetch.RequestPattern{{URLPattern: "*", ResourceType: network.ResourceTypeDocument, RequestStage: fetch.RequestStageRequest}}}); err != nil {
 		return Page{}, fmt.Errorf("could not start Chrome: %v", err)
