@@ -273,6 +273,11 @@ func TestHarnessStandards(t *testing.T) {
 		t.Fatal(extra)
 	}
 
+	// Verify runs as the QA Engineer, who may add tests but change no product code
+	if ve, q, _ := h.personaPrompt("verify"); q == nil || q.ID != harness.QAEngineer || !strings.Contains(ve, "## Persona: QA Engineer") ||
+		!strings.Contains(ve, "coverage") || !strings.Contains(verifyReportGuide, "you may add new test files") {
+		t.Fatalf("%v %q", q, ve)
+	}
 	// Analyze runs as the Reviewer, who also reviews the Constitution
 	if an, r, _ := h.personaPrompt("analyze"); r == nil || r.ID != harness.Reviewer || !strings.Contains(an, "## Persona: Reviewer") {
 		t.Fatalf("%v %q", r, an)

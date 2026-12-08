@@ -860,7 +860,7 @@ var specReportGuide = "For each task: build it, then run the build and the tests
 
 // verifyReportGuide: how Verify runs report each requirement.
 var verifyReportGuide = "For each requirement: run its tests (its test tasks below, and the tests of the code its tasks changed), and check its acceptance scenarios against the running behaviour where you can. " +
-	"Then report it with the `spec_report` tool (if it is not among your tools, " + builtin.HowToRun("spec_report") + "): the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results). Change no code here: report what fails instead."
+	"Then report it with the `spec_report` tool (if it is not among your tools, " + builtin.HowToRun("spec_report") + "): the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results). Change no product code, existing test or document here: you may add new test files (e.g. integration tests for a requirement that has none), and report what fails instead of fixing it."
 
 // verifyGuide is the Verify step's guide: every requirement with its test
 // tasks and the code its tasks changed, from the feature's trace.

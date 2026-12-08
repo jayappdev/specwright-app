@@ -36,6 +36,10 @@ func TestPersonas(t *testing.T) {
 		strings.Join(ps[5].Supports, ",") != "constitution" || !strings.Contains(ps[5].Body, "A-001") {
 		t.Fatalf("%+v", ps[5])
 	}
+	if ps[6].ID != QAEngineer || ps[6].Source != BuiltIn || strings.Join(ps[6].Leads, ",") != "verify" ||
+		len(ps[6].Supports) != 0 || !strings.Contains(ps[6].Body, "flaky") {
+		t.Fatalf("%+v", ps[6])
+	}
 	for _, bad := range []string{
 		"no settings",
 		"---\nid: x\n---\nbody",
@@ -48,11 +52,11 @@ func TestPersonas(t *testing.T) {
 			t.Fatalf("parsed: %q", bad)
 		}
 	}
-	p, err := SavePersona(root, "---\nid: qa-engineer\nname: QA Engineer\nversion: 1\nknowledge: [test-std, \"qa\"]  # bases\n---\n\nTest everything.\n")
+	p, err := SavePersona(root, "---\nid: qa-engineer\nname: QA Engineer\nversion: 2\nknowledge: [test-std, \"qa\"]  # bases\n---\n\nTest everything.\n")
 	if err != nil || strings.Join(p.Knowledge, ",") != "test-std,qa" {
 		t.Fatal(p, err)
 	}
-	if _, err := SavePersona(root, "---\nid: qa-engineer\nname: QA Engineer\nversion: 1\n---\n\nTest more.\n"); err == nil {
+	if _, err := SavePersona(root, "---\nid: qa-engineer\nname: QA Engineer\nversion: 2\n---\n\nTest more.\n"); err == nil {
 		t.Fatal("changed without a new version")
 	}
 	if p, _, _ := PersonaOf(root, "verify"); p.Body != "Test everything." || p.Source != Project {
@@ -62,7 +66,16 @@ func TestPersonas(t *testing.T) {
 	if _, err := LoadPersonas(root); err == nil || !strings.Contains(err.Error(), "wrong.md") {
 		t.Fatal(err)
 	}
-	if err := ResetPersona(root, "qa-engineer"); err == nil {
+	if _, err := SavePersona(root, "---\nid: qa-engineer\nname: QA Engineer\nversion: 1\n---\n\nTest less.\n"); err == nil {
+		t.Fatal("an override at the built-in's version")
+	}
+	if err := ResetPersona(root, "qa-engineer"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _, _ := PersonaOf(root, "verify"); p.Source != BuiltIn || !strings.Contains(p.Body, "flaky") {
+		t.Fatalf("%+v", p)
+	}
+	if err := ResetPersona(root, "nope"); err == nil {
 		t.Fatal("reset a persona with no built-in")
 	}
 }
