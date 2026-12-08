@@ -338,6 +338,15 @@ func TestHarnessStandards(t *testing.T) {
 	if !h.standardsEnforced() {
 		t.Fatal("standards set from the app are enforced")
 	}
+	// an Implement item run is shaped by the Developer, as the step's own run is
+	extra, dev, _ := h.personaPrompt("implement")
+	if dev == nil || dev.ID != harness.Developer || !strings.Contains(extra, "## Persona: Developer") {
+		t.Fatalf("%v %q", dev, extra)
+	}
+	group, err := h.composeGroup("implement", []trace.Item{{ID: "T001", Text: "Create the valuation endpoint"}}, "- T001", "", extra)
+	if err != nil || !strings.Contains(group, "## Persona: Developer") || !strings.Contains(group, "T001: Create the valuation endpoint") {
+		t.Fatalf("%v %q", err, group)
+	}
 	// every persona change is in the project's record: who, versions, what
 	pr, _ := harness.Read(harness.Path(h.specDir(), ""))
 	var changes []string

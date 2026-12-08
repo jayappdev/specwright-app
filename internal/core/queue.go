@@ -778,19 +778,23 @@ func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback stri
 		return "", errors.New("no runner")
 	}
 	_, _ = h.writeAgentContext()
-	prompt, err := h.composeGroup(stepID, group, slice, feedback)
+	// the step's persona (and its knowledge) shapes item runs as it does
+	// the step's own
+	extra, persona, used := h.personaPrompt(stepID)
+	prompt, err := h.composeGroup(stepID, group, slice, feedback, extra)
 	if err != nil {
 		return "", err
 	}
 	o.Prompt = prompt
 	o.Recompose = func(fb string) string {
-		p, _ := h.composeGroup(stepID, group, slice, fb)
+		p, _ := h.composeGroup(stepID, group, slice, fb, extra)
 		return p
 	}
 	run, err := runner.Start(h.ctx, h.wf.ID, stepID, o)
 	if err != nil {
 		return "", err
 	}
+	h.recordConsulted(stepID, run.Session.ID, persona, used)
 	h.mu.Lock()
 	h.runs[run.Session.ID] = run
 	h.mu.Unlock()
@@ -806,7 +810,7 @@ func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback stri
 // composeGroup is a scoped run's prompt: the step's instructions and
 // context (rules, skills, tools), with its items and their context slices
 // in place of the whole-phase Spec Kit command.
-func (h *Hub) composeGroup(stepID string, group []trace.Item, slice, feedback string) (string, error) {
+func (h *Hub) composeGroup(stepID string, group []trace.Item, slice, feedback, extra string) (string, error) {
 	root, err := h.need()
 	if err != nil {
 		return "", err
@@ -841,6 +845,9 @@ func (h *Hub) composeGroup(stepID string, group []trace.Item, slice, feedback st
 		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is): keep every file inside it.")
 	}
 	g = append(g, "You run without a person at the keyboard: where you would ask, make a reasonable assumption and say so.")
+	if extra != "" {
+		g = append(g, extra)
+	}
 	s.Guide = strings.Join(g, "\n") + "\n\n## These items and what they link to\n" + slice
 	libs, prof := rebased(project, h.libsFor(root, h.profile), h.profile)
 	return workflow.Compose(&w, i, prof, libs, h.toolRefs(), feedback), nil

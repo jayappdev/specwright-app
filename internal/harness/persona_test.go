@@ -17,6 +17,10 @@ func TestPersonas(t *testing.T) {
 	if !strings.Contains(ps[0].Body, "[NEEDS CLARIFICATION") || ps[0].Version != 1 {
 		t.Fatal(ps[0].Body)
 	}
+	if ps[2].ID != Developer || ps[2].Source != BuiltIn || strings.Join(ps[2].Leads, ",") != "tasks,implement" ||
+		strings.Join(ps[2].Supports, ",") != "plan" || !strings.Contains(ps[2].Body, "build tool") {
+		t.Fatalf("%+v", ps[2])
+	}
 	for _, bad := range []string{
 		"no settings",
 		"---\nid: x\n---\nbody",
