@@ -68,6 +68,8 @@ type Box struct {
 	specReport func(ctx context.Context, r SpecReportArgs) (string, error)
 	// catalogFn: find_tools
 	catalogFn func() []CatalogTool
+	// browse: browse_page
+	browse func(ctx context.Context, url string, wait time.Duration) (BrowsedPage, error)
 }
 
 // Config wires a Box to the app.
@@ -104,11 +106,14 @@ type Config struct {
 	// Catalog lists every tool an agent can call (built-in, FlowWright's
 	// own and the project's) for find_tools; nil: the built-ins only.
 	Catalog func() []CatalogTool
+	// Browse reads a page of a site the person signed in to, read-only and
+	// on their allowlist (browse_page); nil: not available.
+	Browse func(ctx context.Context, url string, wait time.Duration) (BrowsedPage, error)
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, catalogFn: c.Catalog, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, catalogFn: c.Catalog, browse: c.Browse, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

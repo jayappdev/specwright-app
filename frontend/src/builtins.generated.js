@@ -828,6 +828,68 @@ export const BUILTINS = [
     }
   },
   {
+    "name": "browse_page",
+    "title": "Read a signed-in page",
+    "group": "web",
+    "description": "Read a page of a site the user is signed in to (intranet, wiki, dashboards behind single sign-on), as that user, and return its address, title and readable text. Read-only: it only opens the address, never clicks, types or submits. Only the domains the user allowed in Settings › Signed-in sites can be opened, and a page that redirects elsewhere fails. Single sign-on through the sign-in provider set there (e.g. Microsoft Entra ID) happens by itself; when it asks for a sign-in, the call fails: then ask the user to sign in again in Settings › Signed-in sites. For public pages use fetch_webpage.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "description": "text (default): the address, title and text; json: {url, title, text} for later steps",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Characters of text to return (default 20000)",
+          "type": "integer"
+        },
+        "url": {
+          "description": "Absolute http(s) address on an allowed domain",
+          "type": "string"
+        },
+        "wait_ms": {
+          "description": "How long to let a page that builds itself with scripts settle after it loads, in milliseconds (default 1500, up to 10000)",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true,
+    "outputBy": {
+      "format": {
+        "json": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "the page's address, after redirects"
+            },
+            "title": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "description": "the page's readable text"
+            }
+          },
+          "required": [
+            "url",
+            "title",
+            "text"
+          ]
+        }
+      }
+    }
+  },
+  {
     "name": "git",
     "title": "Git",
     "group": "search",
