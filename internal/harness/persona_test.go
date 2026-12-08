@@ -14,7 +14,7 @@ func TestPersonas(t *testing.T) {
 		strings.Join(ps[0].Leads, ",") != "specify,clarify" || strings.Join(ps[1].Supports, ",") != "" {
 		t.Fatalf("%+v %v", ps, err)
 	}
-	if !strings.Contains(ps[0].Body, "[NEEDS CLARIFICATION") || ps[0].Version != 1 {
+	if !strings.Contains(ps[0].Body, "[NEEDS CLARIFICATION") || ps[0].Version != 2 {
 		t.Fatal(ps[0].Body)
 	}
 	if ps[2].ID != Developer || ps[2].Source != BuiltIn || strings.Join(ps[2].Leads, ",") != "tasks,implement" ||
