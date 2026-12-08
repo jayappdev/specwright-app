@@ -20,6 +20,7 @@ import (
 
 	"codegen/internal/agent"
 	"codegen/internal/aishim"
+	"codegen/internal/browser"
 	"codegen/internal/bus"
 	"codegen/internal/extension"
 	"codegen/internal/memory"
@@ -39,6 +40,8 @@ type Hub struct {
 	Store  *store.Store
 	Agents *agent.Registry
 	Bridge *extension.Bridge
+	// Browser: pages of sites the person signed in to (browse_page)
+	Browser *browser.Browser
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -133,6 +136,7 @@ func New(o Options) (*Hub, error) {
 	}
 	h.managed = extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json"))
 	h.libs = extension.NewLibraryStore(filepath.Join(st.Dir(), "managed-libraries.json"))
+	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()
 	if o.AIShimExe != "" {
 		dir := filepath.Join(st.Dir(), "aishim")

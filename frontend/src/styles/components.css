@@ -1407,3 +1407,81 @@ pre .file-link,
   max-height: 420px;
   overflow: auto;
 }
+/* ---- Settings › Signed-in sites ------------------------------------------- */
+.bs-list {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.bs-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.bs-list li + li {
+  border-top: 1px solid var(--border);
+}
+.bs-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bs-acts {
+  display: inline-flex;
+  gap: 6px;
+  flex: none;
+}
+.bs-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bs-add input {
+  flex: 1 1 240px;
+  max-width: 420px;
+  font-family: var(--font-mono);
+}
+.bs-error {
+  color: var(--error);
+}
+.bs-warn,
+.bs-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.bs-warn {
+  border-color: var(--warn);
+}
+.bs-points {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.bs-providers {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.bs-provider span {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bs-hint {
+  font-size: 12px;
+}

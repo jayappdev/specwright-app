@@ -11,6 +11,7 @@ import { RunSettings } from "../components/RunSettings.jsx";
 import { SecretsSettings } from "../components/SecretsSettings.jsx";
 import { YourPreferences } from "../components/YourPreferences.jsx";
 import { ApprovalsSettings } from "../components/ApprovalsSettings.jsx";
+import { BrowserSettings } from "../components/BrowserSettings.jsx";
 
 // Settings: one place for the app's settings, in tabs. The same settings stay
 // where they were used before too (Run settings on the workflow, Packages &
@@ -23,6 +24,7 @@ const TABS = [
   ["network", "Network and packages"],
   ["secrets", "Secrets"],
   ["approvals", "Approvals"],
+  ["browser", "Signed-in sites"],
 ];
 export function openSettings(tab) {
   S.settingsTab = tab;
@@ -372,6 +374,7 @@ export function Appearance() {
         {tab === "you" && <YourPreferences />}
         {tab === "secrets" && <SecretsSettings />}
         {tab === "approvals" && <ApprovalsSettings />}
+        {tab === "browser" && <BrowserSettings />}
         {tab === "network" &&
           (S.ws ? (
             <PackagesCard />

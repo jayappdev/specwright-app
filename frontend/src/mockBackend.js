@@ -800,6 +800,13 @@ export function createMockBackend(methods) {
     }
   };
   const listeners = new Set();
+  // Settings › Signed-in sites
+  const mockBrowser = {
+    domains: ["wiki.example.com"],
+    chrome: "/Applications/Google Chrome.app",
+    signInOpen: false,
+    session: false,
+  };
   const secrets = {};
   // environment variables the preview pretends are exported in ~/.zshrc
   const ENV = { SONAR_TOKEN: "sonar-preview-token", PGHOST: "localhost", PGUSER: "orders_ro" };
@@ -11095,6 +11102,68 @@ export function createMockBackend(methods) {
     },
     async SecretStatus(names) {
       return Object.fromEntries(names.map((n) => [n, ["session", "env"].includes(infoOf({ name: n }).via)]));
+    },
+    // Settings › Signed-in sites (browser preview: no real Chrome window)
+    async BrowserState() {
+      return {
+        ...mockBrowser,
+        domains: [...mockBrowser.domains],
+        signInHosts: [...(mockBrowser.signInHosts || [])],
+        providers: [
+          {
+            id: "entra",
+            name: "Microsoft Entra ID (Azure AD)",
+            hosts: [
+              "login.microsoftonline.com",
+              "login.microsoft.com",
+              "login.windows.net",
+              "login.live.com",
+              "autologon.microsoftazuread-sso.com",
+              "b2clogin.com",
+              "ciamlogin.com",
+              "login.microsoftonline.us",
+              "login.partner.microsoftonline.cn",
+            ],
+            hint: 'When Microsoft asks "Stay signed in?", choose Yes: later reads then sign in again by themselves. With AD FS, also add your AD FS host.',
+          },
+          {
+            id: "okta",
+            name: "Okta",
+            hosts: ["okta.com", "oktapreview.com", "okta-emea.com"],
+            hint: 'Tick "Keep me signed in" so later reads sign in again by themselves.',
+          },
+          { id: "google", name: "Google Workspace", hosts: ["accounts.google.com"] },
+        ],
+      };
+    },
+    async SetBrowserDomains(domains) {
+      const clean = [];
+      for (const x of domains || []) {
+        const d = String(x)
+          .trim()
+          .toLowerCase()
+          .replace(/^[a-z]+:\/\//, "")
+          .replace(/^\*?\./, "")
+          .split(/[/?#]/)[0];
+        if (!d.includes(".") && d !== "localhost")
+          throw new Error(`"${x}" is not a domain (e.g. intranet.example.com)`);
+        if (!clean.includes(d)) clean.push(d);
+      }
+      mockBrowser.domains = clean.sort();
+      return this.BrowserState();
+    },
+    async SetBrowserSignInHosts(hosts) {
+      mockBrowser.signInHosts = [...new Set(hosts)].sort();
+      return this.BrowserState();
+    },
+    async BrowserSignIn() {
+      mockBrowser.signInOpen = true;
+      mockBrowser.session = true;
+      setTimeout(() => (mockBrowser.signInOpen = false), 6000); // "closed" after a while
+    },
+    async BrowserSignOut() {
+      if (mockBrowser.signInOpen) throw new Error("close the sign-in window first");
+      mockBrowser.session = false;
     },
     async SecretInfo(list) {
       return (list || []).map(infoOf);

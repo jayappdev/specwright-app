@@ -9,6 +9,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"codegen/internal/agent"
+	"codegen/internal/browser"
 	"codegen/internal/bus"
 	"codegen/internal/chat"
 	"codegen/internal/core"
@@ -987,6 +988,18 @@ func (a *App) SaveManagedTool(e extension.Extension) (extension.Extension, error
 
 func (a *App) SetSecret(name, value string)                { a.hub.SetSecret(name, value) }
 func (a *App) SecretStatus(names []string) map[string]bool { return val(a.hub.SecretStatus(names)) }
+
+// Signed-in sites (core/browser.go): the domains browse_page may read,
+// the sign-in window, and forgetting the sign-ins.
+func (a *App) BrowserState() browser.State { return a.hub.BrowserState() }
+func (a *App) SetBrowserDomains(domains []string) (browser.State, error) {
+	return ok(a.hub.SetBrowserDomains(domains))
+}
+func (a *App) SetBrowserSignInHosts(hosts []string) (browser.State, error) {
+	return ok(a.hub.SetBrowserSignInHosts(hosts))
+}
+func (a *App) BrowserSignIn(url string) error { return a.hub.BrowserSignIn(url) }
+func (a *App) BrowserSignOut() error          { return a.hub.BrowserSignOut() }
 
 // SecretInfo says where each secret's value will come from (session, env, ask).
 func (a *App) SecretInfo(secrets []extension.Secret) []core.SecretState {
