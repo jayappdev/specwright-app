@@ -11251,6 +11251,17 @@ export function createMockBackend(methods) {
     },
     // Test read: not signed in → the site sends the browser to Microsoft's
     // sign-in (a sign-in host or not); signed in → the page
+    // a crash report waiting (set localStorage "codegen.mock.crash" to see one)
+    async LastCrash() {
+      if (!localStorage.getItem("codegen.mock.crash")) return null;
+      localStorage.removeItem("codegen.mock.crash");
+      return {
+        at: new Date(Date.now() - 90e3).toISOString(),
+        kind: "app",
+        path: "~/Library/Application Support/codegen/crashes/crash-2026-12-08-141502-app.log",
+        text: "panic: assignment to entry in nil map\n\ngoroutine 81 [running]:\ncodegen/internal/core.(*Hub).example(...)\n",
+      };
+    },
     async BrowserTestRead(url) {
       const r = await mockTestRead(url);
       mockNoteRead(url, r);
