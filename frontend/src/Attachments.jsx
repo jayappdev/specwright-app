@@ -233,27 +233,92 @@ export function AttachBar({ list, insertText, disabled, accept, single, textInli
   );
 }
 
-export function DropZone({ list, children, className = "", single }) {
+// a drag that carries files from this computer (not text or a link)
+export const dragHasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+
+// useFileDrop: makes an element a place to drop files from this computer.
+// Spread `props` on it and add `className` (the highlight and its label
+// while files are over it). onFiles gets the dropped File objects.
+// Disabled, it takes nothing, and a drop there does nothing.
+export function useFileDrop(onFiles, { disabled = false, label = "Drop files to add them" } = {}) {
   const [over, setOver] = useState(false);
-  return (
-    <div
-      className={className + (over ? " att-drop-over" : "")}
-      onDragOver={(e) => {
-        if ([...e.dataTransfer.types].includes("Files")) {
-          e.preventDefault();
-          setOver(true);
-        }
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOver(false);
-      }}
-      onDrop={(e) => {
-        if (!e.dataTransfer.files.length) return;
+  const depth = useRef(0); // dragenter/dragleave fire for each child too
+  if (disabled) return { over: false, className: "", props: {} };
+  return {
+    over,
+    className: over ? " file-drop-over att-drop-over" : "",
+    props: {
+      "data-drop-label": label,
+      onDragEnter: (e) => {
+        if (!dragHasFiles(e)) return;
         e.preventDefault();
+        depth.current++;
+        setOver(true);
+      },
+      onDragOver: (e) => {
+        if (!dragHasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      },
+      onDragLeave: (e) => {
+        if (!dragHasFiles(e)) return;
+        if (--depth.current <= 0) {
+          depth.current = 0;
+          setOver(false);
+        }
+      },
+      onDrop: (e) => {
+        depth.current = 0;
         setOver(false);
-        addFiles(list, e.dataTransfer.files, { single });
-      }}
-    >
+        if (!e.dataTransfer?.files?.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onFiles([...e.dataTransfer.files]);
+      },
+    },
+  };
+}
+
+// guardWindowDrops: a file dropped where nothing takes it would open in
+// the window and replace the app (the desktop app's web view does that).
+// Called once at start.
+export function guardWindowDrops() {
+  window.addEventListener("dragover", (e) => {
+    if (dragHasFiles(e)) e.preventDefault();
+  });
+  window.addEventListener("drop", (e) => {
+    if (!dragHasFiles(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    toast("Drop files on a message box, a step's input, a knowledge base or a skill to add them.");
+  });
+}
+
+// FileDrop: an element files can be dropped on (useFileDrop as a component,
+// for places that cannot call a hook)
+export function FileDrop({ onFiles, disabled, label, className = "", children, ...rest }) {
+  const drop = useFileDrop(onFiles, { disabled, label });
+  return (
+    <div className={className + drop.className} {...rest} {...drop.props}>
+      {children}
+    </div>
+  );
+}
+
+// saveDropped: saves dropped files in the project (.codegen/attachments)
+// and returns their paths; each one that cannot be saved says why itself.
+export async function saveDropped(files) {
+  const out = [];
+  for (const f of files) {
+    const a = await attachBlob([], f);
+    if (a?.path) out.push({ path: a.path, name: a.name });
+  }
+  return out;
+}
+
+export function DropZone({ list, children, className = "", single }) {
+  const drop = useFileDrop((files) => addFiles(list, files, { single }));
+  return (
+    <div className={className + drop.className} {...drop.props}>
       {children}
     </div>
   );

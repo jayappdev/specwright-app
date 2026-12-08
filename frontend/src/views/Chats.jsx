@@ -16,6 +16,7 @@ import { FileLink } from "../FileLinks.jsx";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg, setChatListener } from "../store.js";
 import { Icon, ListHead, Skeleton, EmptyState, Crumbs } from "../ui.jsx";
+import { useFileDrop } from "../Attachments.jsx";
 import { mdRender } from "../markdown.js";
 import { ago } from "../time.js";
 import { NeedWorkspace } from "./Wizard.jsx";
@@ -617,6 +618,8 @@ function Conversation({ s, f }) {
     }
     update();
   };
+  // files dropped from this computer are attached to the next message
+  const drop = useFileDrop(attach, { label: "Drop files to attach them to your message" });
   // notes (/data, /steps) sit after the message they followed
   const rows = [];
   msgs.forEach((m, i) => {
@@ -759,14 +762,7 @@ function Conversation({ s, f }) {
         )}
         <div ref={end} />
       </div>
-      <div
-        className="chat-composer"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          if (e.dataTransfer.files.length) attach([...e.dataTransfer.files]);
-        }}
-      >
+      <div className={"chat-composer" + drop.className} {...drop.props}>
         {slash.length > 0 && (
           <div className="chat-slash" role="listbox" aria-label="Commands">
             {slash.map(([a, b]) => (

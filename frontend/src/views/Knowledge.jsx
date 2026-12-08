@@ -23,6 +23,7 @@ import { openFilePicker } from "../components/filePick.js";
 import { categoryOf } from "../toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
 import { KBView, openKBView } from "./KBView.jsx";
+import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
 
 const kn = () => (S.kn ||= { list: null, edit: null, busy: "", q: "" });
@@ -83,6 +84,19 @@ async function index(id) {
   }
 }
 
+// dropNew: files dropped on the knowledge bases (no editor open) start a
+// new knowledge base of them, saved in the project, named after the first
+async function dropNew(files) {
+  const saved = await saveDropped(files);
+  if (!saved.length) return;
+  const name = saved.length === 1 ? saved[0].name.replace(/\.[^.]+$/, "") : "";
+  kn().edit = { name, desc: "", sources: saved.map((f) => ({ kind: "file", value: f.path })) };
+  update();
+  toast(
+    `Saved ${saved.length === 1 ? saved[0].name : saved.length + " files"} in the project: name the knowledge base, then save and index it.`,
+  );
+}
+
 export function Knowledge() {
   const k = kn();
   useEffect(() => {
@@ -122,7 +136,12 @@ export function Knowledge() {
           />
         </header>
 
-        <section className="kn-section">
+        <FileDrop
+          className="kn-section"
+          disabled={!!k.edit}
+          label="Drop files to make a knowledge base of them"
+          onFiles={dropNew}
+        >
           <div className="kn-section-head">
             <h2>
               <Icon.book /> Knowledge bases {k.list && countOf(kbs.length, k.list.length)}
@@ -266,7 +285,7 @@ export function Knowledge() {
               </div>
             )
           )}
-        </section>
+        </FileDrop>
 
         <Connectors q={k.q} />
 
@@ -506,7 +525,14 @@ export function Editor({ onSaved } = {}) {
         />
         <small className="muted">The AI reads this to decide when to search it.</small>
       </label>
-      <div className="field">
+      <FileDrop
+        className="field"
+        label="Drop files to add them as sources"
+        onFiles={async (files) => {
+          // saved in the project, then indexed with the knowledge base
+          for (const f of await saveDropped(files)) add("file", f.path);
+        }}
+      >
         <span>Sources</span>
         <div className="kn-srcs">
           {e.sources.map((x, i) => {
@@ -615,7 +641,7 @@ export function Editor({ onSaved } = {}) {
             }}
           />
         )}
-      </div>
+      </FileDrop>
       <div className="row-actions">
         <button
           className="btn primary"
