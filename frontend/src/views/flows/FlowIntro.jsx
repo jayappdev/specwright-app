@@ -28,7 +28,7 @@ import { FlowWizard, wz } from "./FlowWizard.jsx";
 import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizard.jsx";
 import { SaveKnowledge } from "./SaveKnowledge.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
-import { freshNav, remember, step, atEdge } from "./promptHistory.js";
+import { remember, usePromptHistory } from "../../promptHistory.js";
 import { routeOf, answerOf, endOf, sourcesBlock, sourceDirs, CLARIFY_RULE } from "./intro.js";
 
 const EXAMPLES = [
@@ -229,8 +229,8 @@ export function FlowIntro() {
 // Composer: the message box, with the conversation's sources and Send under it
 function Composer({ value, onChange, onSend, label, placeholder, disabled, big, history = [] }) {
   const box = useRef(null),
-    nav = useRef(freshNav()),
-    [tall, setTall] = useState(false);
+    [tall, setTall] = useState(false),
+    hist = usePromptHistory(history, value, (v) => (onChange(v), update()), box);
   // grows with what is typed, up to the CSS max-height, then scrolls. It
   // never shrinks below a height the user dragged it to (the corner
   // handle); an empty box goes back to its own size.
@@ -247,10 +247,6 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big, 
       box.current.focus();
     }
   };
-  // a new prompt sent starts from the draft again
-  useEffect(() => {
-    nav.current = freshNav();
-  }, [history.length]);
   return (
     <div className={"fi-composer" + (big ? " is-big" : "") + (tall ? " is-tall" : "")}>
       <button
@@ -270,7 +266,7 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big, 
         placeholder={placeholder}
         value={value}
         disabled={disabled}
-        onChange={(e) => ((nav.current.at = -1), onChange(e.target.value), update())}
+        onChange={(e) => (hist.onEdit(), onChange(e.target.value), update())}
         onPaste={(e) => {
           // pasted files and images are uploaded and connected
           const files = [...(e.clipboardData?.files || [])];
@@ -286,23 +282,7 @@ function Composer({ value, onChange, onSend, label, placeholder, disabled, big, 
             return;
           }
           // Up and Down: this conversation's earlier prompts
-          const dir = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-          if (dir && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
-            const t = e.currentTarget;
-            if (atEdge(value, t.selectionStart, t.selectionEnd, dir)) {
-              const next = step(history, nav.current, value, dir);
-              if (next != null) {
-                e.preventDefault();
-                onChange(next);
-                update();
-                requestAnimationFrame(() => {
-                  const n = box.current;
-                  if (n) n.selectionStart = n.selectionEnd = dir < 0 ? 0 : n.value.length;
-                });
-              }
-            }
-            return;
-          }
+          if (hist.onKeyDown(e)) return;
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             if (!disabled && value.trim()) onSend();

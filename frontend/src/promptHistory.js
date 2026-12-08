@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 // Prompt history for a composer, like a shell's: Up brings the prompt sent
 // before, Down the one after, and past the newest the draft comes back.
 // nav: { at: index into list, or -1 while editing the draft; draft }.
@@ -37,4 +39,32 @@ export function step(list, nav, text, dir) {
 export function atEdge(value, start, end, dir) {
   if (start !== end) return false;
   return dir < 0 ? !value.slice(0, start).includes("\n") : !value.slice(end).includes("\n");
+}
+
+// usePromptHistory: Up and Down in a prompt box bring back this
+// conversation's earlier prompts. history: the prompts sent, oldest first;
+// set(text) puts a prompt in the box. Returns onKeyDown (true when it
+// handled the key) and onEdit, for the box's onChange.
+export function usePromptHistory(history, value, set, box) {
+  const nav = useRef(freshNav());
+  // a new prompt sent starts from the draft again
+  useEffect(() => {
+    nav.current = freshNav();
+  }, [history.length]);
+  const onKeyDown = (e) => {
+    const dir = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    if (!dir || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || e.nativeEvent?.isComposing) return false;
+    const t = e.currentTarget;
+    if (!atEdge(value, t.selectionStart, t.selectionEnd, dir)) return false;
+    const next = step(history, nav.current, value, dir);
+    if (next == null) return false;
+    e.preventDefault();
+    set(next);
+    requestAnimationFrame(() => {
+      const n = box?.current || t;
+      if (n) n.selectionStart = n.selectionEnd = dir < 0 ? 0 : n.value.length;
+    });
+    return true;
+  };
+  return { onKeyDown, onEdit: () => (nav.current.at = -1) };
 }
