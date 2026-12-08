@@ -65,13 +65,16 @@ func TestHarnessNamedApproval(t *testing.T) {
 	for _, e := range es {
 		acts = append(acts, e.Action+":"+e.Version+":"+e.Person)
 	}
-	if got := strings.Join(acts, " "); got != "assigned::Sam Setup created:0.1: consulted:: changed:0.2:AI approved:1.0:Rita Rev" {
+	if got := strings.Join(acts, " "); got != "assigned::Sam Setup created:0.1: consulted:: consulted:: changed:0.2:AI approved:1.0:Rita Rev" {
 		t.Fatal(got)
 	}
 	if c := es[2]; c.Persona != harness.Architect || !strings.HasPrefix(c.PersonaVersion, "architect@1 ") || c.Run != id {
 		t.Fatalf("%+v", c)
 	}
-	if a := es[4]; !strings.HasPrefix(a.PersonaVersion, "architect@1 ") || a.Persona != harness.Architect || strings.Join(a.Responsible, ",") != "Ada Arch" || a.Run != id || a.Description != "Looks right" {
+	if r := es[3]; !strings.Contains(r.Description, "Reviewer persona's review, v1") {
+		t.Fatalf("%+v", r)
+	}
+	if a := es[5]; !strings.HasPrefix(a.PersonaVersion, "architect@1 ") || a.Persona != harness.Architect || strings.Join(a.Responsible, ",") != "Ada Arch" || a.Run != id || a.Description != "Looks right" {
 		t.Fatalf("%+v", a)
 	}
 	doc := filepath.Join(ws, ".specify", "memory", "constitution.md")
@@ -268,6 +271,16 @@ func TestHarnessStandards(t *testing.T) {
 	}
 	if extra, _, _ := h.personaPrompt("specify"); !strings.Contains(extra, "## Persona: Product Owner") || strings.Contains(extra, "Enterprise standards") {
 		t.Fatal(extra)
+	}
+
+	// Analyze runs as the Reviewer, who also reviews the Constitution
+	if an, r, _ := h.personaPrompt("analyze"); r == nil || r.ID != harness.Reviewer || !strings.Contains(an, "## Persona: Reviewer") {
+		t.Fatalf("%v %q", r, an)
+	}
+	if co, _, used := h.personaPrompt("constitution"); !strings.Contains(co, "## Reviewed by: Reviewer") ||
+		!strings.Contains(co, "When you review the Constitution") ||
+		!slices.ContainsFunc(used, func(c consulted) bool { return c.Reviewer != nil && c.Reviewer.ID == harness.Reviewer }) {
+		t.Fatalf("%q", co)
 	}
 
 	if _, err := h.AssignStep("plan", []string{"Ada Arch", "Dev One"}, "Rita Rev", "Eve Board"); err != nil {

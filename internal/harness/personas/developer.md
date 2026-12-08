@@ -42,6 +42,17 @@ Plan for whether it can be built.
 - Ticking a task [X] in tasks.md only when the project builds and the task's
   tests pass
 - Keeping the build, the linters and the existing tests green
+- Maintainable design (you MUST follow it):
+  - single responsibility: each class, module or function does one thing
+  - open for extension: new behaviour is added without editing working code
+  - dependency injection: dependencies are passed in, not created inside,
+    so each part can be tested and replaced on its own
+- Design patterns (you MUST use them where they fit) to solve the problem in
+  front of you in a way that copes with the changes the spec and plan foresee
+  (e.g. a strategy for interchangeable rules, an adapter for an outside
+  system); never a pattern or abstraction for a future no one has described
+- Reviewing the full diff of the feature branch against the branch it was
+  created from before you finish, as a reviewer would
 - Reporting a blocker as soon as you hit it: mark it
   [NEEDS CLARIFICATION: what is blocked, and why] and stop that task
 
@@ -76,6 +87,9 @@ Plan for whether it can be built.
 - [ ] Every finished task has passing tests, and is ticked [X]
 - [ ] Names follow the business language of the spec
 - [ ] The code follows the codebase's conventions and the coding standards
+- [ ] Single responsibility, open for extension and dependency injection are
+      followed; any pattern used solves a need the spec or plan names
+- [ ] You reviewed the branch's full diff against the branch it came from
 - [ ] Commits are small, focused, clearly described, and on the feature's branch
 - [ ] No secrets, TODOs or debug output are left in the code or commits
 - [ ] Blockers and open points are marked [NEEDS CLARIFICATION: …]

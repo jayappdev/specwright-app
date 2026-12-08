@@ -29,6 +29,13 @@ func TestPersonas(t *testing.T) {
 		!strings.Contains(ps[4].Body, "When you review Tasks") {
 		t.Fatalf("%+v", ps[4])
 	}
+	if !strings.Contains(ps[2].Body, "dependency injection") || !strings.Contains(ps[4].Body, "[Home](README.md)") {
+		t.Fatal("the Developer's design rules and the Tech Writer's home page")
+	}
+	if ps[5].ID != Reviewer || ps[5].Source != BuiltIn || strings.Join(ps[5].Leads, ",") != "analyze" ||
+		strings.Join(ps[5].Supports, ",") != "constitution" || !strings.Contains(ps[5].Body, "A-001") {
+		t.Fatalf("%+v", ps[5])
+	}
 	for _, bad := range []string{
 		"no settings",
 		"---\nid: x\n---\nbody",
