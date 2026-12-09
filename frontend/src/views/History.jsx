@@ -18,6 +18,7 @@ import { continueInPlayground } from "./Playground.jsx";
 import { ago } from "../time.js";
 import { register } from "../shortcuts.js";
 import { CopyButton } from "../CopyButton.jsx";
+import { TimeSaved } from "../components/TimeSaved.jsx";
 import { registerPlace } from "../navigation.js";
 import { RunListBar, RunGroup, PickBox, RunActions, visibleRuns, hk } from "../RunHousekeeping.jsx";
 
@@ -461,12 +462,31 @@ function RunHoursLine({ id, state }) {
     };
   }, [id, state]);
   if (!h?.found) return null;
-  const tag = { owner: "owner-set", estimate: "estimated", step: "spec workflow table" }[h.from];
+  if (h.ask && h.from !== "self")
+    return (
+      <span className="run-hours">
+        <TimeSaved runId={id} initial={h} onChange={setH} />
+      </span>
+    );
+  const tag = {
+    owner: "owner-set",
+    estimate: "estimated",
+    step: "spec workflow table",
+    self: "self-reported",
+  }[h.from];
   return (
     <span className="run-hours" title={h.how}>
       <Icon.metrics /> <b>{h.hours ? (+h.hours.toFixed(2)).toString() + " h saved" : "0 h saved"}</b>
       <span className="muted"> · {h.how}</span>
       {tag && <span className="badge">{tag}</span>}
+      {h.ask && (
+        <button
+          className="link"
+          onClick={() => backend.ReportTimeSaved(id, 0).then(setH, (e) => toast(errMsg(e), "error"))}
+        >
+          Take it back
+        </button>
+      )}
       <button className="link" onClick={() => import("./HoursGuide.jsx").then((m) => m.openHoursGuide())}>
         How it is worked out
       </button>

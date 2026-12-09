@@ -42,3 +42,29 @@ export function money(n, currency = "USD") {
 
 // ratio: 18.2 → "18×", 1.46 → "1.5×"
 export const ratioText = (r) => (r == null ? "–" : (r >= 10 ? Math.round(r) : r.toFixed(1)) + "×");
+
+// hoursRange: the headline as a range. High: every hour counted. Low: less
+// the time people spend reviewing, with hours from estimated flows counted
+// at half (their minutes are a guess from the steps, not a person's).
+export const ESTIMATE_LOW = 0.5;
+export function hoursRange(rows) {
+  let high = 0,
+    low = 0,
+    review = 0,
+    estimated = 0,
+    calibrated = 0;
+  for (const r of rows) {
+    const h = r.hours || 0,
+      rv = Math.min(h, r.reviewHours || 0);
+    high += h;
+    review += rv;
+    if (r.hoursFrom === "estimate") {
+      estimated += h;
+      low += (h - rv) * ESTIMATE_LOW;
+    } else {
+      if (r.hoursFrom === "owner") calibrated += h;
+      low += h - rv;
+    }
+  }
+  return { low, high, net: high - review, review, estimated, calibrated };
+}

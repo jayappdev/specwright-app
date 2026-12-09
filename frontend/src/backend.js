@@ -217,6 +217,8 @@ const METHODS = [
   "BrowserTestRead",
   "LastCrash",
   "HoursSavedRules",
+  "SaveStepHours",
+  "ReportTimeSaved",
   "RunHoursSaved",
   "MetricsValue",
   "SaveMetricsValue",

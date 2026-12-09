@@ -33,7 +33,8 @@ import {
   sum,
   unitFor,
 } from "./metricsSlice.js";
-import { DEFAULT_VALUE, valueOf, money, ratioText } from "./metricsValue.js";
+import { DEFAULT_VALUE, valueOf, money, ratioText, hoursRange } from "./metricsValue.js";
+import { reportHTML } from "./leadershipReport.js";
 import { openFlowInDesigner } from "./flows/model.jsx";
 import { EmptyState, Skeleton } from "../ui.jsx";
 import { S, update, toast, errMsg, saveText, fmtK, isCopilot } from "../store.js";
@@ -442,7 +443,7 @@ function Explorer({ all, rows, prevRows }) {
           label="Hours saved"
           value={fmtValue("hours", sum(rows, "hours"))}
           change={cmp("hours")}
-          sub="flows and approved steps"
+          sub={rangeText(rows)}
           spark={trend("hours")}
         />
         <Kpi
@@ -677,6 +678,9 @@ export function Metrics() {
       "tools",
       "files",
       "hours",
+      "reviewHours",
+      "hoursFrom",
+      "hoursHow",
       "ms",
     ];
     const lines = [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c] ?? "")).join(","))];
@@ -697,6 +701,14 @@ export function Metrics() {
           </button>
         </div>
         <div className="head-controls">
+          <button
+            className="btn secondary"
+            onClick={() => leadershipReport(rows, prevRows)}
+            disabled={!rows.length}
+            title="A one-page report for leadership: headline figures, trend, top flows and how it is worked out. Opens in a browser; print it to PDF."
+          >
+            Leadership report
+          </button>
           <button
             className="btn secondary"
             onClick={csv}
@@ -738,6 +750,9 @@ export function Metrics() {
             `${(m.flows?.projectHours || 0).toFixed(1)} h in this project` +
             (m.flows?.hoursSaved > 0
               ? ` · ${Math.round(((m.flows.hoursOwnerSet || 0) / m.flows.hoursSaved) * 100)}% from owners' figures`
+              : "") +
+            (m.flows?.hoursReview > 0
+              ? ` · ${(m.flows.hoursSaved - m.flows.hoursReview).toFixed(1)} h net of review`
               : ""),
         })}
         {S2({ v: m.flows?.toolExecutions || 0, l: "Tool runs", sub: `${m.flows?.aiCalls || 0} AI calls` })}
@@ -1081,4 +1096,28 @@ function MinutesCell({ t }) {
       )}
     </span>
   );
+}
+
+// rangeText: the headline's range (metricsValue.hoursRange)
+function rangeText(rows) {
+  const r = hoursRange(rows);
+  if (!r.high) return "flows, approved steps and reported answers";
+  const f = (v) => (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1));
+  return r.low < r.high - 0.05
+    ? `likely ${f(r.low)}–${f(r.high)} h · ${f(r.net)} h net of review`
+    : "flows, approved steps and reported answers";
+}
+
+// leadershipReport: the one-page report for the rows in view, saved as HTML
+async function leadershipReport(rows, prevRows) {
+  const rules = await backend.HoursSavedRules?.().catch(() => null);
+  const f = mx().filters || {};
+  const filtered = Object.entries(f)
+    .filter(([, v]) => v?.length)
+    .map(([k, v]) => `${dimLabel(k)}: ${v.join(", ")}`)
+    .join("; ");
+  const period = S.metricsShown || "All time";
+  const html = reportHTML({ rows, prevRows, period, value: S.mValue || DEFAULT_VALUE, rules, filtered });
+  const day = new Date().toISOString().slice(0, 10);
+  await saveText(`flowwright-hours-saved-${day}.html`, html, "text/html");
 }

@@ -3,7 +3,7 @@
 // totals use; the story animates one flow run adding to the total.
 import { useEffect, useRef, useState } from "react";
 import { backend } from "../backend.js";
-import { S, update } from "../store.js";
+import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 
 export function openHoursGuide() {
@@ -80,6 +80,18 @@ export function HoursGuide() {
     Object.entries(min).reduce((acc, [k, m]) => ((acc[m] ||= []).push(KIND[k] || k), acc), {}),
   ).sort((a, b) => b[0] - a[0]);
   const featureHours = r.stepHours.reduce((s, x) => s + x.hours, 0);
+  const [edit, setEdit] = useState(null); // step → hours, while editing
+  const def = Object.fromEntries((r.defaults || r.stepHours).map((x) => [x.step, x.hours]));
+  const custom = r.stepHours.some((x) => def[x.step] !== x.hours);
+  const saveSteps = async (hours) => {
+    try {
+      setRules(await backend.SaveStepHours(hours));
+      setEdit(null);
+      toast(hours ? "Saved. Metrics uses your team's hours from now on." : "Back to the default hours.");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
 
   return (
     <section className="view mx-view hg">
@@ -172,17 +184,77 @@ export function HoursGuide() {
                     <b>{STEP[s.step]?.[0] || s.step}</b>{" "}
                     <span className="muted">{STEP[s.step]?.[1] || ""}</span>
                   </td>
-                  <td className="num">{fmtH(s.hours)}</td>
+                  <td className="num">
+                    {edit ? (
+                      <input
+                        className="hg-hours-input"
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        aria-label={`Hours for ${STEP[s.step]?.[0] || s.step}`}
+                        value={edit[s.step]}
+                        onChange={(e) => setEdit({ ...edit, [s.step]: e.target.value })}
+                      />
+                    ) : (
+                      <>
+                        {fmtH(s.hours)}
+                        {def[s.step] !== s.hours && (
+                          <span className="muted hg-default"> (default {fmtH(def[s.step])})</span>
+                        )}
+                      </>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
                 <td>One feature, end to end</td>
-                <td className="num">{fmtH(featureHours)}</td>
+                <td className="num">
+                  {fmtH(edit ? Object.values(edit).reduce((a, v) => a + (+v || 0), 0) : featureHours)}
+                </td>
               </tr>
             </tfoot>
           </table>
+          <div className="hg-steps-foot">
+            {edit ? (
+              <>
+                <button
+                  className="btn primary btn-sm"
+                  onClick={() =>
+                    saveSteps(Object.fromEntries(Object.entries(edit).map(([k, v]) => [k, +v || 0])))
+                  }
+                >
+                  Save
+                </button>
+                <button className="btn secondary btn-sm" onClick={() => setEdit(null)}>
+                  Cancel
+                </button>
+                <span className="muted">Applies to every approval, past ones included.</span>
+              </>
+            ) : (
+              <>
+                <span className="muted">
+                  {custom
+                    ? `Your team's figures${r.setBy ? ", set by " + r.setBy : ""}${
+                        r.setAt ? " on " + new Date(r.setAt).toLocaleDateString() : ""
+                      }.`
+                    : "The product's default figures."}
+                </span>
+                <button
+                  className="btn secondary btn-sm"
+                  onClick={() => setEdit(Object.fromEntries(r.stepHours.map((x) => [x.step, x.hours])))}
+                >
+                  Set your team&apos;s hours
+                </button>
+                {custom && (
+                  <button className="link" onClick={() => saveSteps(null)}>
+                    Back to the defaults
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </article>
       </div>
 
@@ -191,7 +263,8 @@ export function HoursGuide() {
           <h2>What counts as zero</h2>
           <ul className="hg-list">
             <li>
-              <b>Ask AI chats.</b> Questions and answers have no agreed manual equivalent.
+              <b>Ask AI answers</b>, unless the person who asked says one saved time (5, 15, 30 or 60 min).
+              Those count, marked as self-reported.
             </li>
             <li>
               <b>Failed or stopped runs.</b> Only work that finished is counted.
@@ -242,10 +315,16 @@ export function HoursGuide() {
                 Assumed manual effort per task, applied to the work FlowWright <b>finished</b>.
               </li>
               <li>
-                The spec workflow&apos;s hours and the per-step minutes are defaults set in the product.
+                The spec workflow&apos;s hours are the product&apos;s defaults until your team sets its own
+                (above); a flow&apos;s minutes are estimated from its steps until its owner sets them.
               </li>
               <li>
-                The time people spend reviewing or correcting the AI&apos;s work is <b>not subtracted</b>.
+                Review time is taken off only where a flow sets <i>Time to review one run&apos;s output</i>;
+                Metrics then shows the figure net of review as well.
+              </li>
+              <li>
+                The headline shows a <b>likely range</b>: the high end counts every hour; the low end takes
+                off review time and counts hours from estimated flows at half.
               </li>
             </ul>
           </div>
@@ -258,11 +337,13 @@ export function HoursGuide() {
                 estimated flow opens it.
               </li>
               <li>
-                Present it as a range: the Metrics figure as the upper bound, less the time spent on review.
+                Set the review time on the flows people check by hand, so the net figure and the low end of
+                the range reflect it.
               </li>
+              <li>Agree the spec workflow&apos;s hours with your team and enter them above.</li>
               <li>
-                Show it with the counts that are not estimates: runs completed, items processed, the success
-                rate, and the AI&apos;s cost.
+                For leadership, use Metrics&apos; <i>Leadership report</i>: the range, the counts that are not
+                estimates (runs completed, the success rate, the AI&apos;s cost) and this method on one page.
               </li>
             </ul>
           </div>

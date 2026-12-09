@@ -633,7 +633,12 @@ function demoUsage() {
         tool_calls: Math.floor(rnd() * 8),
         minutes_saved: failed ? 0 : k[3],
         ...(k[2] === "flow"
-          ? { minutes_each: k[3], units: 1, minutes_from: k[1].includes("ticket") ? "owner" : "estimate" }
+          ? {
+              minutes_each: k[3],
+              units: 1,
+              minutes_from: k[1].includes("ticket") ? "owner" : "estimate",
+              review_minutes: failed || k[1].includes("ticket") ? 0 : 5,
+            }
           : {}),
         duration_ms: Math.round(4000 + rnd() * 90000),
       });
@@ -671,9 +676,13 @@ function mockHoursHow(e) {
   const h = +((e.minutes_saved || 0) / 60).toFixed(2);
   if (!e.minutes_each) return `${e.minutes_saved || 0} min = ${h} h`;
   const src = e.minutes_from === "owner" ? "set by the flow's owner" : "estimated from the flow's steps";
-  return e.units > 1
-    ? `${e.minutes_each} min × ${e.units} items = ${e.minutes_saved} min = ${h} h, ${src}`
-    : `${e.minutes_saved} min = ${h} h, ${src}`;
+  const how =
+    e.units > 1
+      ? `${e.minutes_each} min × ${e.units} items = ${e.minutes_saved} min = ${h} h, ${src}`
+      : `${e.minutes_saved} min = ${h} h, ${src}`;
+  return e.review_minutes
+    ? `${how}; less ${e.review_minutes} min of review: ${+((e.minutes_saved - e.review_minutes) / 60).toFixed(2)} h net`
+    : how;
 }
 
 const HOURS = { constitution: 0.5, specify: 3, clarify: 1.5, plan: 4, tasks: 2, analyze: 1, implement: 14 };
@@ -772,6 +781,8 @@ const S_KEY = { store: "file", locked: false, pass: "" };
 
 export function createMockBackend(methods) {
   let db;
+  // the hours per spec workflow step: the team's where it set them (core.stepHours)
+  const stepHrs = () => ({ ...HOURS, ...(db.stepHours?.hours || {}) });
   try {
     db = JSON.parse(localStorage.getItem(KEY) || "null");
   } catch {
@@ -6168,6 +6179,8 @@ export function createMockBackend(methods) {
         minutes_each: st.minutesSaved,
         units: st.passes * st.items,
         minutes_from: f.minutesSaved > 0 ? "owner" : "estimate",
+        review_minutes:
+          final === "done" ? Math.min(st.minutesSaved, f.reviewMinutes || 0) * st.passes * st.items : 0,
         ...st.usage,
       });
       flowLive.delete(id);
@@ -6687,7 +6700,16 @@ export function createMockBackend(methods) {
     async RunHoursSaved(id) {
       const rows = await api.MetricsRows({});
       const r = [...rows].reverse().find((x) => x.runId === id);
-      return r ? { found: true, hours: r.hours, how: r.hoursHow, from: r.hoursFrom } : { found: false };
+      return r
+        ? {
+            found: true,
+            ask: r.source === "ask",
+            hours: r.hours,
+            review: r.reviewHours,
+            how: r.hoursHow,
+            from: r.hoursFrom,
+          }
+        : { found: false };
     },
     // the window day by day (week by week past 62 days), as the Go side does
     // Activity › Metrics' rows: the ledger, plus (browser preview only) a
@@ -6701,10 +6723,18 @@ export function createMockBackend(methods) {
         .map((e) => {
           const source = sourceOf(e);
           let hours = 0,
-            hoursHow = "0 h: only flows and approved spec workflow steps count",
+            reviewHours = 0,
+            hoursHow = "0 h: only flows, approved spec workflow steps and reported Ask AI answers count",
             hoursFrom = "";
-          if (source === "flows") {
+          if (source === "ask") {
+            const m = db.selfReports?.[e.run_id];
+            hoursHow = m
+              ? `${m} min = ${+(m / 60).toFixed(2)} h, as the person who asked reported it`
+              : "0 h: not reported as saving time";
+            if (m) [hours, hoursFrom] = [m / 60, "self"];
+          } else if (source === "flows") {
             hours = (e.minutes_saved || 0) / 60;
+            reviewHours = (e.review_minutes || 0) / 60;
             hoursHow = mockHoursHow(e);
             hoursFrom = e.minutes_from || "";
           } else if (source === "workflow") {
@@ -6714,7 +6744,7 @@ export function createMockBackend(methods) {
                 ? cap(e.step) + " approved again: counted once, at its first approval"
                 : "not approved: 0 h";
             if (e.state === "done" && !done[k]) {
-              hours = done[k] = HOURS[e.step] || 0;
+              hours = done[k] = stepHrs()[e.step] || 0;
               hoursHow = `${cap(e.step)} approved for the first time: ${hours} h, from the spec workflow's table`;
               hoursFrom = "step";
             }
@@ -6722,6 +6752,7 @@ export function createMockBackend(methods) {
           return {
             at: e.at,
             runId: e.run_id || "",
+            reviewHours,
             hoursHow,
             hoursFrom,
             source,
@@ -6778,6 +6809,7 @@ export function createMockBackend(methods) {
           hoursSaved: 0,
           hoursOwnerSet: 0,
           hoursEstimated: 0,
+          hoursReview: 0,
           projectRuns: 0,
           projectHours: 0,
           usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0, premium_requests: 0 },
@@ -6790,6 +6822,7 @@ export function createMockBackend(methods) {
           const h = (e.minutes_saved || 0) / 60;
           m.hoursSaved += h;
           if (e.minutes_from === "owner") m.hoursOwnerSet += h;
+          m.hoursReview += (e.review_minutes || 0) / 60;
           if (e.minutes_from === "estimate") m.hoursEstimated += h;
           if (e.workspace === db.root) {
             m.projectRuns++;
@@ -6849,7 +6882,7 @@ export function createMockBackend(methods) {
         } else if (e.state === "done" && !g.seen[e.step]) {
           g.seen[e.step] = 1;
           g.approved++;
-          g.hours += HOURS[e.step];
+          g.hours += stepHrs()[e.step];
         }
       }
       const recent = Object.values(groups)
@@ -6893,7 +6926,7 @@ export function createMockBackend(methods) {
             model_calls: sum("model_calls"),
           },
         },
-        perStep: Object.entries(HOURS).map(([step, hours]) => ({ step, hours })),
+        perStep: Object.entries(stepHrs()).map(([step, hours]) => ({ step, hours })),
         recent,
         flows: flowMetrics(),
         range: { from: r.from || "", to: r.to || "" },
@@ -11320,17 +11353,34 @@ export function createMockBackend(methods) {
     // sign-in (a sign-in host or not); signed in → the page
     // a crash report waiting (set localStorage "codegen.mock.crash" to see one)
     // how Metrics works out hours saved (core.HoursSavedRules)
+    async SaveStepHours(hours) {
+      if (!hours || !Object.keys(hours).length) delete db.stepHours;
+      else {
+        for (const [k, v] of Object.entries(hours)) {
+          if (!(k in HOURS)) throw new Error(`"${k}" is not a spec workflow step`);
+          if (v < 0 || v > 1000) throw new Error(`${cap(k)}: give between 0 and 1,000 hours`);
+        }
+        db.stepHours = { hours, setBy: "Ana Dev", setAt: now() };
+      }
+      return api.HoursSavedRules();
+    },
+    async ReportTimeSaved(id, minutes) {
+      if (minutes < 0 || minutes > 480) throw new Error("give between 0 and 480 minutes");
+      if (!db.ledger.some((e) => e.run_id === id && sourceOf(e) === "ask"))
+        throw new Error("only a finished Ask AI answer can be counted");
+      db.selfReports ||= {};
+      if (minutes) db.selfReports[id] = minutes;
+      else delete db.selfReports[id];
+      return api.RunHoursSaved(id);
+    },
     async HoursSavedRules() {
+      const hrs = stepHrs();
       return {
-        stepHours: [
-          { step: "constitution", hours: 0.5 },
-          { step: "specify", hours: 3 },
-          { step: "clarify", hours: 1.5 },
-          { step: "plan", hours: 4 },
-          { step: "tasks", hours: 2 },
-          { step: "analyze", hours: 1 },
-          { step: "implement", hours: 14 },
-        ],
+        stepHours: Object.keys(HOURS).map((step) => ({ step, hours: hrs[step] })),
+        defaults: Object.entries(HOURS).map(([step, hours]) => ({ step, hours })),
+        setBy: db.stepHours?.setBy || "",
+        setAt: db.stepHours?.setAt,
+        selfReportLimit: 480,
         flowStepMinutes: {
           ai: 20,
           improve: 20,

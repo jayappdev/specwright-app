@@ -38,8 +38,10 @@ type MetricsRow struct {
 	// 10 h, set by the flow's owner"); HoursFrom: owner, estimate, step
 	// (the spec workflow's table), or empty
 	HoursHow  string `json:"hoursHow,omitempty"`
-	HoursFrom string `json:"hoursFrom,omitempty"`
-	MS        int64  `json:"ms"`
+	HoursFrom string `json:"hoursFrom,omitempty"` // or self (an Ask AI answer)
+	// ReviewHours: of Hours, the time people spend checking the output
+	ReviewHours float64 `json:"reviewHours,omitempty"`
+	MS          int64   `json:"ms"`
 }
 
 const metricsMaxRows = 100000
@@ -58,28 +60,35 @@ func (h *Hub) MetricsRows(r MetricsRange) ([]MetricsRow, error) {
 	sorted := append([]store.LedgerEntry(nil), all...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
 	approved := map[string]bool{} // a step's hours on its first approval, over the whole ledger
+	cfg, selfSeen := h.hoursCfg(), map[string]bool{}
 	out := []MetricsRow{}
 	for _, e := range sorted {
 		src := sourceOf(e)
-		hours, how, hfrom := 0.0, "", ""
+		hours, review, how, hfrom := 0.0, 0.0, "", ""
 		switch src {
 		case srcFlows:
-			hours = float64(e.MinutesSaved) / 60
+			hours, review = float64(e.MinutesSaved)/60, float64(e.ReviewMinutes)/60
 			how, hfrom = flowHoursHow(e), e.MinutesFrom
 		case srcWorkflow:
 			k := e.Workspace + "\x00" + e.Workflow + "\x00" + e.Step
 			switch {
 			case e.State == "done" && !approved[k]:
 				approved[k] = true
-				hours = HoursSaved[e.Step]
+				hours = cfg.step[e.Step]
 				how, hfrom = fmt.Sprintf("%s approved for the first time: %s h, from the spec workflow's table", stepTitle(e.Step), fmtHours(hours)), "step"
 			case e.State == "done":
 				how = stepTitle(e.Step) + " approved again: counted once, at its first approval"
 			default:
 				how = "not approved: 0 h"
 			}
+		case srcAsk:
+			if hours = cfg.selfHours(e, selfSeen); hours > 0 {
+				how, hfrom = fmt.Sprintf("%d min = %s h, as the person who asked reported it", cfg.self[e.RunID].Minutes, fmtHours(hours)), "self"
+			} else {
+				how = "0 h: not reported as saving time"
+			}
 		default:
-			how = "0 h: only flows and approved spec workflow steps count"
+			how = "0 h: only flows, approved spec workflow steps and reported Ask AI answers count"
 		}
 		if (!from.IsZero() && e.At.Before(from)) || (!to.IsZero() && !e.At.Before(to)) {
 			continue
@@ -87,7 +96,7 @@ func (h *Hub) MetricsRows(r MetricsRange) ([]MetricsRow, error) {
 		out = append(out, MetricsRow{At: e.At.Format("2006-01-02T15:04:05Z07:00"), RunID: e.RunID, Source: src, Name: rowName(e, src), Step: e.Step,
 			Project: filepath.Base(e.Workspace), Workspace: e.Workspace, Agent: e.Agent, Model: e.Model, State: e.State,
 			In: e.InputTokens, Out: e.OutputTokens, Cached: e.CachedTokens, Cost: e.CostUSD, Premium: e.PremiumRequests,
-			Calls: e.ModelCalls, Tools: e.ToolCalls, Files: e.FilesCreated, Hours: hours, HoursHow: how, HoursFrom: hfrom, MS: e.DurationMS})
+			Calls: e.ModelCalls, Tools: e.ToolCalls, Files: e.FilesCreated, Hours: hours, ReviewHours: review, HoursHow: how, HoursFrom: hfrom, MS: e.DurationMS})
 	}
 	if len(out) > metricsMaxRows {
 		out = out[len(out)-metricsMaxRows:]
@@ -129,10 +138,14 @@ func flowHoursHow(e store.LedgerEntry) string {
 	if e.MinutesFrom == "owner" {
 		src = "set by the flow's owner"
 	}
+	how := fmt.Sprintf("%d min = %s h, %s", e.MinutesSaved, fmtHours(float64(e.MinutesSaved)/60), src)
 	if e.Units > 1 {
-		return fmt.Sprintf("%d min × %d items = %d min = %s h, %s", e.MinutesEach, e.Units, e.MinutesSaved, fmtHours(float64(e.MinutesSaved)/60), src)
+		how = fmt.Sprintf("%d min × %d items = %d min = %s h, %s", e.MinutesEach, e.Units, e.MinutesSaved, fmtHours(float64(e.MinutesSaved)/60), src)
 	}
-	return fmt.Sprintf("%d min = %s h, %s", e.MinutesSaved, fmtHours(float64(e.MinutesSaved)/60), src)
+	if e.ReviewMinutes > 0 {
+		how += fmt.Sprintf("; less %d min of review: %s h net", e.ReviewMinutes, fmtHours(float64(e.MinutesSaved-e.ReviewMinutes)/60))
+	}
+	return how
 }
 
 // fmtHours: 10, 1.5, 0.75 (no trailing zeros)
@@ -144,10 +157,12 @@ func fmtHours(h float64) string {
 // is false for a run with no usage recorded (still running, or never used
 // the AI).
 type RunHours struct {
-	Found bool    `json:"found"`
-	Hours float64 `json:"hours"`
-	How   string  `json:"how"`
-	From  string  `json:"from,omitempty"` // owner, estimate, step
+	Found  bool    `json:"found"`
+	Ask    bool    `json:"ask,omitempty"` // an Ask AI answer: its asker can report time saved
+	Hours  float64 `json:"hours"`
+	Review float64 `json:"review,omitempty"`
+	How    string  `json:"how"`
+	From   string  `json:"from,omitempty"` // owner, estimate, step
 }
 
 // RunHoursSaved returns a run's hours saved and how they were worked out.
@@ -158,7 +173,7 @@ func (h *Hub) RunHoursSaved(runID string) (RunHours, error) {
 	}
 	for i := len(rows) - 1; i >= 0; i-- {
 		if r := rows[i]; r.RunID == runID && runID != "" {
-			return RunHours{Found: true, Hours: r.Hours, How: r.HoursHow, From: r.HoursFrom}, nil
+			return RunHours{Found: true, Ask: r.Source == srcAsk, Hours: r.Hours, Review: r.ReviewHours, How: r.HoursHow, From: r.HoursFrom}, nil
 		}
 	}
 	return RunHours{}, nil

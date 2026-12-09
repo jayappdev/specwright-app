@@ -10,6 +10,7 @@ import { registerPlace } from "../navigation.js";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { PermMode } from "../components/PermMode.jsx";
 import { PROMPT_STATUS_LABEL, RUN_KIND_LONG } from "../labels.js";
+import { TimeSaved } from "../components/TimeSaved.jsx";
 import { CopyButton } from "../CopyButton.jsx";
 import { RunListBar, RunGroup, PickBox, visibleRuns, hk } from "../RunHousekeeping.jsx";
 import { useEffect, useRef, useState } from "react";
@@ -777,6 +778,7 @@ function Turn({ t, last, anyRunning }) {
           {ended && (
             <div className="pg-turn-acts">
               {answer && <CopyButton text={answer} format="md" />}
+              {answer && <TimeSaved runId={t.id} />}
               <details className="pg-more">
                 <summary className="muted">Details: results folder and full activity</summary>
                 <ResultsLink id={t.id} ended={ended} />

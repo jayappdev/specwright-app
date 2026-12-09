@@ -1064,3 +1064,20 @@
   background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: color-mix(in srgb, var(--warn) 80%, var(--fg));
 }
+
+/* the help page: the team's hours per spec workflow step */
+.hg-hours-input {
+  width: 72px;
+  text-align: right;
+}
+.hg-default {
+  font-size: 12px;
+}
+.hg-steps-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+  font-size: 13px;
+}

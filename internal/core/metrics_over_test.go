@@ -15,7 +15,7 @@ func TestMetricsOverTime(t *testing.T) {
 		{At: d(2026, 11, 22, 11), Workflow: "wf", Step: "plan", State: "done"},
 	}
 	now := d(2026, 11, 23, 12)
-	over, unit := overTime(ents, time.Time{}, time.Time{}, now)
+	over, unit := overTime(ents, time.Time{}, time.Time{}, now, hoursCfg{step: HoursSaved})
 	if unit != "day" || len(over) != 4 { // 20, 21 (empty), 22, 23 (empty)
 		t.Fatalf("%s %+v", unit, over)
 	}
@@ -27,7 +27,7 @@ func TestMetricsOverTime(t *testing.T) {
 		t.Fatalf("%+v", over)
 	}
 	// a long window is weekly, Monday first
-	over, unit = overTime(ents, d(2026, 8, 1, 0), time.Time{}, now)
+	over, unit = overTime(ents, d(2026, 8, 1, 0), time.Time{}, now, hoursCfg{step: HoursSaved})
 	if unit != "week" || over[0].Start != "2026-07-27" {
 		t.Fatalf("%s first %s", unit, over[0].Start)
 	}
@@ -38,7 +38,7 @@ func TestMetricsOverTime(t *testing.T) {
 	if total != 2 {
 		t.Fatalf("weekly runs %d", total)
 	}
-	if over, _ := overTime(nil, time.Time{}, time.Time{}, now); len(over) != 0 {
+	if over, _ := overTime(nil, time.Time{}, time.Time{}, now, hoursCfg{step: HoursSaved}); len(over) != 0 {
 		t.Fatalf("no entries: %+v", over)
 	}
 }
