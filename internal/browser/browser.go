@@ -99,6 +99,7 @@ type Browser struct {
 	busy      bool               // a page is being read
 	checking  string             // the site checked after the sign-in window closed
 	chrome    func() string
+	helper    []string // the command that reads a page in a process of its own (helper.go)
 }
 
 // New returns the browser kept in dir.
@@ -509,13 +510,22 @@ func (b *Browser) read(ctx context.Context, raw string, wait time.Duration) (Pag
 	if err := b.startClean(); err != nil {
 		return Page{}, err
 	}
+	if b.helper != nil { // in a process of its own (helper.go)
+		return b.readInHelper(ctx, u, wait)
+	}
+	return readChrome(ctx, u, domains, signIn, chrome, b.profile(), wait)
+}
 
+// readChrome reads u with a headless Chrome on profile: the part of a read
+// that runs in the helper process when there is one.
+func readChrome(ctx context.Context, u *url.URL, domains, signIn []string, chrome, profile string, wait time.Duration) (Page, error) {
+	var err error
 	// Chrome's own flags, without chromedp's mock keychain and basic
 	// password store: the profile's cookies stay encrypted with the
 	// system's key, as in the sign-in window
 	opts := []chromedp.ExecAllocatorOption{
 		chromedp.ExecPath(chrome),
-		chromedp.UserDataDir(b.profile()),
+		chromedp.UserDataDir(profile),
 		chromedp.NoFirstRun,
 		chromedp.NoDefaultBrowserCheck,
 		chromedp.Headless,
@@ -531,10 +541,20 @@ func (b *Browser) read(ctx context.Context, raw string, wait time.Duration) (Pag
 	defer cancelT()
 	tctx, cancel := context.WithTimeout(bctx, 45*time.Second)
 	defer cancel()
+	// start Chrome once, and stop here when it fails: chromedp does not
+	// keep a failed start, so any later action on this context would start
+	// a second Chrome, and chromedp panics in a goroutine of its own when
+	// that one stops (close of closed channel in ExecAllocator.Allocate)
+	if err := chromedp.Do(tctx); err != nil {
+		return Page{}, fmt.Errorf("could not start Chrome (%s): %v", chrome, err)
+	}
 	// close Chrome cleanly (it runs first): it saves the cookies the page
 	// set, session cookies included (a renewed sign-in), and restores
 	// nothing next time
 	defer func() {
+		if c := chromedp.FromContext(bctx); c == nil || c.Browser == nil {
+			return // never start another Chrome to close this one
+		}
 		kctx, done := context.WithTimeout(bctx, 3*time.Second)
 		_, _ = keepSessionCookies(kctx)
 		done()
@@ -544,7 +564,7 @@ func (b *Browser) read(ctx context.Context, raw string, wait time.Duration) (Pag
 	// every page and frame navigation is checked against the allowlist
 	var blockedMu sync.Mutex
 	blocked := ""
-	paused := chromedp.Events(tctx, fetch.RequestPaused) // starts the browser
+	paused := chromedp.Events(tctx, fetch.RequestPaused)
 	go func() {
 		defer func() { _ = recover() }() // never take the app down
 		for e, err := range paused {
