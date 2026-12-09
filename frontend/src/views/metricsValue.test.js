@@ -52,3 +52,18 @@ describe("hoursRange", () => {
     expect(r.estimated).toBe(4);
   });
 });
+
+import { hoursBySource } from "./metricsValue.js";
+describe("hoursBySource", () => {
+  it("splits hours by where they come from, in a fixed order", () => {
+    const s = hoursBySource([
+      { hours: 6, hoursFrom: "owner" },
+      { hours: 2, hoursFrom: "estimate" },
+      { hours: 2, hoursFrom: "" },
+      { hours: 0, hoursFrom: "self" },
+    ]);
+    expect(s.map((x) => x.key)).toEqual(["owner", "step", "self", "estimate"]);
+    expect(s[0].share).toBe(0.6);
+    expect(s[3].hours).toBe(4);
+  });
+});

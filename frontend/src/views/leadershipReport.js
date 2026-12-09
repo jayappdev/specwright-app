@@ -2,7 +2,11 @@
 // report): the headline figures, where the hours came from, the trend, the
 // top flows and how it is worked out. One self-contained HTML file that
 // prints to PDF.
-import { hoursRange, valueOf, money, ratioText } from "./metricsValue.js";
+import { hoursRange, hoursBySource, valueOf, money, ratioText } from "./metricsValue.js";
+
+// the report's own palette: Metrics' validated categorical colours (light),
+// in the fixed order of HOUR_SOURCES; the estimate is hatched grey
+const SRC_COLOR = { owner: "#257de0", step: "#f47230", self: "#00b894", estimate: "#a3a9b1" };
 
 const esc = (s) =>
   String(s ?? "").replace(
@@ -75,8 +79,12 @@ export function reportHTML({ rows, prevRows, period, value, rules, filtered, now
   const flows = rows.filter((x) => x.source === "flows");
   const done = flows.filter((x) => x.state === "done").length;
   const v = valueOf(rows, value);
-  const bySrc = { owner: 0, estimate: 0, step: 0, self: 0 };
-  for (const x of rows) if (x.hoursFrom in bySrc) bySrc[x.hoursFrom] += x.hours || 0;
+  const src = hoursBySource(rows).filter((x) => x.hours > 0);
+  // the range on an axis that spans it (read by position)
+  const span = Math.max(r.high - r.low, r.high * 0.05),
+    lo = Math.max(0, r.low - span * 0.25),
+    hi = r.high + span * 0.25 || 1;
+  const at = (x) => (((x - lo) / (hi - lo)) * 100).toFixed(1);
   const trend = hoursByPeriod(rows);
   const tmax = Math.max(...trend.map((p) => p.hours), 0.001);
   const top = topFlows(rows);
@@ -124,12 +132,16 @@ export function reportHTML({ rows, prevRows, period, value, rules, filtered, now
       ),
     );
 
-  const sources = [
-    ["Flows, minutes set by their owners", bySrc.owner],
-    ["Flows, minutes estimated from their steps", bySrc.estimate],
-    ["Spec workflow steps, first approval", bySrc.step],
-    ["Ask AI answers, reported by the people who asked", bySrc.self],
-  ].filter(([, h]) => h > 0);
+  const seg = (x) =>
+    `background:${SRC_COLOR[x.key]};${x.hatch ? "background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 6px);" : ""}`;
+  const rangeChart = r.high
+    ? `<div class="range">
+  <div class="rtop"><span style="left:${at(r.net)}%"><small>net of review</small><b>${h1(r.net)} h</b></span></div>
+  <div class="rtrack"><i></i><em style="left:${at(r.low)}%;width:${(at(r.high) - at(r.low)).toFixed(1)}%"></em>
+    <u class="mk lo" style="left:${at(r.low)}%"></u><u class="mk net" style="left:${at(r.net)}%"></u><u class="mk hi" style="left:${at(r.high)}%"></u></div>
+  <div class="rlab"><span style="left:${at(r.low)}%"><b>${h1(r.low)} h</b><small>low</small></span><span style="left:${at(r.high)}%"><b>${h1(r.high)} h</b><small>high</small></span></div>
+</div>`
+    : "";
 
   const stepRows = (rules?.stepHours || [])
     .map((s) => `<tr><td>${esc(STEP[s.step] || s.step)}</td><td class="n">${s.hours} h</td></tr>`)
@@ -139,7 +151,7 @@ export function reportHTML({ rows, prevRows, period, value, rules, filtered, now
 <html lang="en"><head><meta charset="utf-8">
 <title>Hours saved with AI: ${esc(period)}</title>
 <style>
-  :root { --fg:#1a1d21; --muted:#5f6670; --line:#e3e6ea; --accent:#2f6fde; --soft:#f5f7fa; }
+  :root { --fg:#1a1d21; --muted:#5f6670; --line:#e3e6ea; --accent:#257de0; --soft:#f5f7fa; }
   * { box-sizing:border-box; }
   body { font:14px/1.5 -apple-system, "Segoe UI", Inter, Roboto, sans-serif; color:var(--fg); margin:0; background:#fff; }
   main { max-width:880px; margin:0 auto; padding:40px 36px 56px; }
@@ -159,12 +171,29 @@ export function reportHTML({ rows, prevRows, period, value, rules, filtered, now
   .n { text-align:right; }
   .bars { display:grid; gap:4px; }
   .bar { display:grid; grid-template-columns:90px 1fr 64px; align-items:center; gap:8px; font-size:12px; }
-  .bar i { display:block; height:12px; background:var(--accent); border-radius:0 4px 4px 0; min-width:2px; }
+  .bar i { display:block; height:14px; background:var(--accent); border-radius:0 4px 4px 0; min-width:2px; }
   .bar span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
   .tag { font-size:11px; padding:1px 6px; border-radius:10px; background:var(--soft); border:1px solid var(--line); }
   .cols { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
   ul { padding-left:18px; margin:6px 0; }
   footer { margin-top:32px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); padding-top:10px; }
+  .stack { display:flex; gap:2px; height:18px; }
+  .stack span { display:block; height:100%; }
+  .stack span:first-child { border-radius:4px 0 0 4px; } .stack span:last-child { border-radius:0 4px 4px 0; } .stack span:only-child { border-radius:4px; }
+  .legend { list-style:none; padding:0; margin:10px 0 0; display:grid; gap:5px; font-size:13px; }
+  .legend li { display:grid; grid-template-columns:12px 1fr auto 36px; gap:8px; align-items:center; }
+  .legend i { width:12px; height:12px; border-radius:3px; display:block; }
+  .legend b { font-variant-numeric:tabular-nums; } .legend em { font-style:normal; color:var(--muted); text-align:right; }
+  .range { margin-top:4px; }
+  .rtop, .rlab { position:relative; height:30px; font-size:12px; color:var(--muted); }
+  .rtop span, .rlab span { position:absolute; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; line-height:1.2; white-space:nowrap; }
+  .rtop span { bottom:2px; } .rtop b { color:var(--accent); }
+  .rlab b, .rtop b { font-variant-numeric:tabular-nums; } .rlab b { color:var(--fg); }
+  .rtrack { position:relative; height:26px; }
+  .rtrack i { position:absolute; left:0; right:0; top:11px; height:4px; border-radius:2px; background:#e8ebef; }
+  .rtrack em { position:absolute; top:5px; height:16px; border-radius:4px; background:rgba(37,125,224,.22); border:1px solid rgba(37,125,224,.5); }
+  .mk { position:absolute; top:1px; width:10px; height:24px; margin-left:-5px; border-radius:5px; border:2px solid #fff; background:var(--fg); }
+  .mk.net { background:var(--accent); } .mk.lo { background:var(--muted); }
   @media print { main { padding:0; } .tile { break-inside:avoid; } h2 { break-after:avoid; } }
 </style></head>
 <body><main>
@@ -179,10 +208,15 @@ export function reportHTML({ rows, prevRows, period, value, rules, filtered, now
 <div class="cols">
 <section>
   <h2>Where the hours came from</h2>
-  <table><thead><tr><th>Source</th><th class="n">Hours</th><th class="n">Share</th></tr></thead><tbody>
-  ${sources.map(([l, h]) => `<tr><td>${esc(l)}</td><td class="n">${h1(h)}</td><td class="n">${pct(h, r.high)}%</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No hours saved in this period.</td></tr>`}
-  </tbody></table>
-  <p class="muted">${pct(r.high - r.estimated, r.high)}% of the hours come from figures people set; the rest are estimates from flows' steps.</p>
+  ${
+    src.length
+      ? `<div class="stack">${src.map((x) => `<span style="width:${(x.share * 100).toFixed(2)}%;${seg(x)}"></span>`).join("")}</div>
+  <ul class="legend">${src.map((x) => `<li><i style="${seg(x)}"></i><span>${esc(x.label)}</span><b>${h1(x.hours)} h</b><em>${Math.round(x.share * 100)}%</em></li>`).join("")}</ul>`
+      : `<p class="muted">No hours saved in this period.</p>`
+  }
+  <p class="muted"><b>${pct(r.high - r.estimated, r.high)}%</b> of the hours come from figures people set; the rest are estimates from flows' steps.</p>
+  <h2>Likely range</h2>
+  ${rangeChart}
 </section>
 <section>
   <h2>Hours saved over time</h2>

@@ -1,7 +1,6 @@
 import { DateTimeField } from "../DateTimeField.jsx";
 import { useEffect, useRef } from "react";
 import { backend } from "../backend.js";
-import { BarList } from "../components/Charts.jsx";
 import {
   Frame,
   Heatmap,
@@ -34,7 +33,8 @@ import {
   unitFor,
 } from "./metricsSlice.js";
 import { DEFAULT_VALUE, valueOf, money, ratioText, hoursRange } from "./metricsValue.js";
-import { reportHTML } from "./leadershipReport.js";
+import { reportHTML, topFlows } from "./leadershipReport.js";
+import { HoursBreakdown, FlowHours, ValueBars } from "../components/HoursCharts.jsx";
 import { openFlowInDesigner } from "./flows/model.jsx";
 import { EmptyState, Skeleton } from "../ui.jsx";
 import { S, update, toast, errMsg, saveText, fmtK, isCopilot } from "../store.js";
@@ -454,6 +454,8 @@ function Explorer({ all, rows, prevRows }) {
         />
       </div>
 
+      <HoursBreakdown rows={rows} onHow={openHoursGuide} />
+
       <ValueCard rows={rows} prevRows={prevRows} />
 
       <div className="card mx-card">
@@ -767,20 +769,11 @@ export function Metrics() {
       {m.flows?.top?.length > 0 && (
         <div className="mx-grid2">
           <div className="card mx-card">
-            <BarList
-              title="Hours saved by flow"
-              sub="estimated manual work each flow replaced"
-              fmt={(v) => v.toFixed(1) + " h"}
-              rows={[...m.flows.top]
-                .sort((a, b) => b.hoursSaved - a.hoursSaved)
-                .map((t) => ({
-                  key: t.flow,
-                  label:
-                    t.flow +
-                    (t.minutesFrom === "owner" ? " · owner-set" : t.minutesFrom ? " · estimated" : ""),
-                  value: t.hoursSaved,
-                }))}
-            />
+            <h3>Hours saved by flow</h3>
+            <p className="wf-desc">
+              The manual work each flow replaced, net of review time, in this range and filter.
+            </p>
+            <FlowHours flows={topFlows(rows)} />
           </div>
           <div className="card mx-card">
             <h3>Flows by runs</h3>
@@ -791,10 +784,9 @@ export function Metrics() {
                     <th>Flow</th>
                     <th className="num">Runs</th>
                     <th className="num">Done</th>
-                    <th className="num">Tools</th>
                     <th className="num">{isCopilot() ? "Premium" : "Cost"}</th>
                     <th>Last run</th>
-                    <th>Manual work per run</th>
+                    <th title="The manual work one run replaces, and where the figure comes from">Per run</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -805,8 +797,7 @@ export function Metrics() {
                       </td>
                       <td className="num">{t.runs}</td>
                       <td className="num">{Math.round((t.completed / t.runs) * 100)}%</td>
-                      <td className="num">{t.tools}</td>
-                      <td className="num">{isCopilot() ? t.premium : "$" + t.costUsd.toFixed(3)}</td>
+                      <td className="num">{isCopilot() ? t.premium : "$" + t.costUsd.toFixed(2)}</td>
                       <td className="muted">{new Date(t.last).toLocaleDateString()}</td>
                       <td>
                         <MinutesCell t={t} />
@@ -978,12 +969,16 @@ function ValueCard({ rows, prevRows }) {
             }
           />
         </div>
-      ) : (
-        <p className="muted mx-value-empty">
-          Set what an hour of your people&apos;s work costs to see the value of the {f.hours.toFixed(1)} hours
-          saved in this range, the AI&apos;s cost beside it, and the return.
-        </p>
-      )}
+      ) : null}
+      {!editing &&
+        (v.hourlyRate ? (
+          <ValueBars value={f.value} cost={f.cost} currency={v.currency} ratio={f.ratio} />
+        ) : (
+          <p className="muted mx-value-empty">
+            Set what an hour of your people&apos;s work costs to see the value of the {f.hours.toFixed(1)}{" "}
+            hours saved in this range, the AI&apos;s cost beside it, and the return.
+          </p>
+        ))}
     </div>
   );
 }
@@ -1104,7 +1099,7 @@ function rangeText(rows) {
   if (!r.high) return "flows, approved steps and reported answers";
   const f = (v) => (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1));
   return r.low < r.high - 0.05
-    ? `likely ${f(r.low)}–${f(r.high)} h · ${f(r.net)} h net of review`
+    ? `likely ${f(r.low)}–${f(r.high)} h`
     : "flows, approved steps and reported answers";
 }
 
