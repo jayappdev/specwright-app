@@ -224,6 +224,20 @@ func (a *App) Decide(runID, kind, feedback, by string) error {
 func (a *App) CancelRun(runID string) error { return a.hub.CancelRun(runID) }
 func (a *App) Live() *core.LiveRun          { return val(a.hub.Live()) }
 
+// MetricsValue: the hourly rate and prices behind Metrics' return on
+// investment.
+func (a *App) MetricsValue() core.ValueSettings { return val(a.hub.MetricsValue()) }
+
+// SaveMetricsValue stores them.
+func (a *App) SaveMetricsValue(v core.ValueSettings) (core.ValueSettings, error) {
+	return ok(a.hub.SaveMetricsValue(v))
+}
+
+// RunHoursSaved is what a run added to hours saved, and how (History).
+func (a *App) RunHoursSaved(runID string) (core.RunHours, error) {
+	return ok(a.hub.RunHoursSaved(runID))
+}
+
 // HoursSavedRules is how Metrics works out hours saved (its help page).
 func (a *App) HoursSavedRules() core.HoursRules { return a.hub.HoursSavedRules() }
 

@@ -995,3 +995,72 @@
   width: 14px;
   height: 14px;
 }
+
+/* Return on investment (Metrics' ValueCard) */
+.mx-value-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mx-value-head h3 {
+  margin: 0 0 4px;
+}
+.mx-value-kpis {
+  margin-top: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width: 640px) {
+  .mx-value-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .mx-value-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mx-value-empty {
+  margin: 8px 0 0;
+}
+.mx-value-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 16px;
+  margin-top: 12px;
+  align-items: start;
+}
+.mx-value-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.mx-value-form label > span {
+  font-weight: 600;
+}
+.mx-value-form small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.mx-value-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+}
+/* a flow's manual minutes: the owner's figure, or the estimate */
+.mx-minutes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.mx-badge-owner {
+  background: color-mix(in srgb, var(--mx-good) 14%, transparent);
+  color: var(--mx-good);
+}
+.mx-badge-est {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: color-mix(in srgb, var(--warn) 80%, var(--fg));
+}

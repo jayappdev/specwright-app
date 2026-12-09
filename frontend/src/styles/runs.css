@@ -7566,3 +7566,18 @@ button.ctx-chip {
   border-top: 2px solid var(--border);
   font-weight: 600;
 }
+
+/* History: what a run added to hours saved, and how (RunHoursLine) */
+.run-hours {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.run-hours svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}

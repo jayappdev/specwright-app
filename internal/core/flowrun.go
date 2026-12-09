@@ -157,7 +157,7 @@ func (h *Hub) startFlow(root string, f *flow.Flow, o FlowRunOptions, trial *Flow
 	runID := workflow.NewRunID()
 	fr := &flowRun{Flow: f, Decide: make(chan FlowDecision, 1), Done: make(chan struct{}), T0: time.Now(), RefSecrets: refs}
 	fr.St = FlowRunState{ID: runID, FlowID: f.ID, FlowName: f.Name, Status: "running", Started: time.Now(), Options: o, Agent: agentName, Model: model,
-		Outputs: []FlowOutputState{}, MinutesSaved: f.EstimatedMinutes(), Trial: trial}
+		Outputs: []FlowOutputState{}, MinutesSaved: f.EstimatedMinutes(), MinutesFrom: minutesFrom(f), Trial: trial}
 	fr.St.Steps = stepStates(f)
 	h.keepRunSecrets(runRoot(fr.St), o.Secrets) // for trials on this run, this app session (flowrun_secrets.go)
 	ctx, cancel := context.WithCancel(h.ctx)
@@ -379,4 +379,12 @@ func (h *Hub) flowPublish(fr *flowRun, typ, summary string, data map[string]any)
 func (h *Hub) flowState(fr *flowRun) {
 	st := fr.Snapshot()
 	h.flowPublish(fr, "flow.state", st.Status, map[string]any{"state": st, "flow": st.FlowID})
+}
+
+// minutesFrom says where a flow's minutes saved come from (Metrics).
+func minutesFrom(f *flow.Flow) string {
+	if f.MinutesSaved > 0 {
+		return "owner"
+	}
+	return "estimate"
 }

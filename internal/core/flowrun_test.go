@@ -102,6 +102,11 @@ func TestFlowRunEndToEnd(t *testing.T) {
 	if m.Flows.Executed != 1 || m.Flows.Completed != 1 || m.Flows.ToolExecutions < 1 || m.Flows.HoursSaved <= 0 || len(m.Flows.Top) != 1 {
 		t.Fatalf("%+v", m.Flows)
 	}
+	// its hours can be traced: the flow sets no minutes, so they are the
+	// estimate from its steps
+	if m.Flows.HoursEstimated != m.Flows.HoursSaved || m.Flows.Top[0].MinutesFrom != "estimate" || m.Flows.Top[0].MinutesEach <= 0 {
+		t.Fatalf("%+v", m.Flows)
+	}
 	// finished runs are read back from the store
 	h.mu.Lock()
 	delete(h.flowRuns, st.ID)
