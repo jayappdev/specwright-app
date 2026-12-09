@@ -21,3 +21,14 @@ describe("markdown: nothing in a result can run or send data out", () => {
     expect((h.match(/<img /g) || []).length).toBe(2);
   });
 });
+
+// A list ending in an empty item ("-" or "2." alone) crashed the renderer
+// (the file preview showed "u.lines[0] is undefined").
+describe("empty list items", () => {
+  it("render as empty items", () => {
+    expect(mdRender("- a\n-")).toBe("<ul><li>a</li><li></li></ul>");
+    expect(mdRender("1. one\n2.")).toBe("<ol><li>one</li><li></li></ol>");
+    expect(mdRender("-")).toBe("<ul><li></li></ul>");
+    expect(mdRender("- [ ] a\n-\n\ntext")).toContain("<p>text</p>");
+  });
+});
