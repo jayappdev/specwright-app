@@ -18,3 +18,7 @@ func processAlive(pid int) bool {
 	}
 	return code == 259 // STILL_ACTIVE
 }
+
+// appAlive reports whether pid is a running FlowWright (on Windows: any
+// running process with this id).
+func appAlive(pid int) bool { return processAlive(pid) }

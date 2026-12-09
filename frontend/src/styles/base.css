@@ -992,6 +992,11 @@ input[type="range"] {
   min-height: 0;
   flex: 1;
 }
+/* its parts keep their height: squeezed to the pane's, the header's buttons
+   spilled over the question below it; the pane (.fview) scrolls instead */
+.replay > * {
+  flex-shrink: 0;
+}
 .replay-bar {
   display: flex;
   align-items: flex-end;

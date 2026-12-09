@@ -355,24 +355,59 @@ func (s *Store) Runs(workspace string, limit int) ([]Run, error) {
 	return out, nil
 }
 
-// MarkInterrupted flags runs that were still live when the app last quit.
 func liveState(st string) bool { return st == "running" || st == "paused" || st == "idle" }
 
+// MarkInterrupted flags runs that were still live when the app last quit.
 func (s *Store) MarkInterrupted() int {
 	runs, _ := s.Runs("", 0)
 	n := 0
 	for _, r := range runs {
 		if liveState(r.State) {
-			if r.Owner != 0 && r.Owner != os.Getpid() && processAlive(r.Owner) {
+			if r.Owner != 0 && r.Owner != os.Getpid() && appAlive(r.Owner) {
 				continue // another FlowWright window is running it
 			}
-			r.State, r.Reason, r.Ended = "interrupted", "the app closed during the run", time.Now()
-			if s.SaveRun(r) == nil {
+			if s.EndRun(r, "interrupted", "the app closed during the run", nil) == nil {
 				n++
 			}
 		}
 	}
 	return n
+}
+
+// Orphaned reports whether r is recorded as live but no FlowWright runs it
+// any more: the process that ran it is gone, or it is this one and
+// live(r.ID) is false (the run stopped without saving its end). A run
+// younger than grace is not judged: it may be starting.
+func Orphaned(r Run, live func(string) bool, grace time.Duration) bool {
+	if !liveState(r.State) {
+		return false
+	}
+	if r.Owner != 0 && r.Owner != os.Getpid() {
+		return !appAlive(r.Owner)
+	}
+	return !live(r.ID) && time.Since(r.Started) >= grace
+}
+
+// EndRun records the end of a run that cannot record it itself: its state
+// and reason, and a run.end event, without which its views show it running.
+// publish, when given, also sends the event to open views (it numbers it).
+func (s *Store) EndRun(r Run, state, reason string, publish func(bus.Event) bus.Event) error {
+	r.State, r.Reason, r.Ended = state, reason, time.Now()
+	if err := s.SaveRun(r); err != nil {
+		return err
+	}
+	evs, _ := s.Events(r.ID)
+	if n := len(evs); n > 0 && evs[n-1].Type == "run.end" {
+		return nil
+	}
+	e := bus.Event{TS: time.Now(), RunID: r.ID, Step: r.Step, Type: "run.end", Summary: "Run " + state + ": " + reason,
+		Data: map[string]any{"state": state, "reason": reason}}
+	if publish != nil {
+		e = publish(e)
+	} else if n := len(evs); n > 0 {
+		e.Seq = evs[n-1].Seq + 1
+	}
+	return s.Append(e)
 }
 
 // Ledger appends a usage entry.
