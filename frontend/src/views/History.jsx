@@ -335,6 +335,7 @@ export function History() {
                 {shortId(run.id)} <CopyButton text={run.id} />
                 {run.reason ? " · " + run.reason : ""}
               </span>
+              <RunHoursLine id={run.id} state={run.state} />
               <div className="head-controls">
                 <RunActions area="history" runs={h.runs} run={run} />
                 <button className="btn secondary" onClick={() => continueInPlayground([run.id])}>
@@ -444,3 +445,31 @@ export function History() {
 
 // Back / Forward: the run being replayed (navigation.js)
 registerPlace("history", { key: () => S.history?.sel || "", restore: (id) => select(id) });
+
+// RunHoursLine: what this run added to hours saved in Metrics, and how
+function RunHoursLine({ id, state }) {
+  const [h, setH] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setH(null);
+    backend
+      .RunHoursSaved?.(id)
+      .then((r) => live && setH(r))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [id, state]);
+  if (!h?.found) return null;
+  const tag = { owner: "owner-set", estimate: "estimated", step: "spec workflow table" }[h.from];
+  return (
+    <span className="run-hours" title={h.how}>
+      <Icon.metrics /> <b>{h.hours ? (+h.hours.toFixed(2)).toString() + " h saved" : "0 h saved"}</b>
+      <span className="muted"> · {h.how}</span>
+      {tag && <span className="badge">{tag}</span>}
+      <button className="link" onClick={() => import("./HoursGuide.jsx").then((m) => m.openHoursGuide())}>
+        How it is worked out
+      </button>
+    </span>
+  );
+}

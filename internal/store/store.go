@@ -114,8 +114,14 @@ type LedgerEntry struct {
 	Agent     string    `json:"agent"`
 	Model     string    `json:"model,omitempty"`
 	State     string    `json:"state"`
-	// MinutesSaved is the manual work a successful flow run replaced.
-	MinutesSaved int `json:"minutes_saved,omitempty"`
+	// MinutesSaved is the manual work a successful flow run replaced:
+	// MinutesEach × Units. MinutesFrom says where MinutesEach came from:
+	// "owner" (the flow's owner set it) or "estimate" (from its steps);
+	// empty in entries written before it was recorded.
+	MinutesSaved int    `json:"minutes_saved,omitempty"`
+	MinutesEach  int    `json:"minutes_each,omitempty"`
+	Units        int    `json:"units,omitempty"` // passes × items
+	MinutesFrom  string `json:"minutes_from,omitempty"`
 	Usage
 }
 

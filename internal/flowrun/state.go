@@ -236,6 +236,8 @@ type FlowRunState struct {
 	Review       *FlowReview       `json:"review,omitempty"`
 	Changes      []string          `json:"changes,omitempty"` // improvements saved to the flow
 	MinutesSaved int               `json:"minutesSaved"`
+	// MinutesFrom: "owner" (set in the flow) or "estimate" (from its steps)
+	MinutesFrom string `json:"minutesFrom,omitempty"`
 	// Trial: this run tried changed steps on an unsaved copy of the flow
 	Trial *FlowTrial `json:"trial,omitempty"`
 }

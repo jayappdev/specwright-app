@@ -202,13 +202,17 @@ func (r MetricsRange) window() (from, to time.Time, err error) {
 
 // FlowMetrics summarizes flow runs (all projects, plus this one).
 type FlowMetrics struct {
-	Executed       int          `json:"executed"`
-	Completed      int          `json:"completed"`
-	Failed         int          `json:"failed"`
-	Stopped        int          `json:"stopped"`
-	ToolExecutions int          `json:"toolExecutions"`
-	AICalls        int          `json:"aiCalls"`
-	HoursSaved     float64      `json:"hoursSaved"`
+	Executed       int     `json:"executed"`
+	Completed      int     `json:"completed"`
+	Failed         int     `json:"failed"`
+	Stopped        int     `json:"stopped"`
+	ToolExecutions int     `json:"toolExecutions"`
+	AICalls        int     `json:"aiCalls"`
+	HoursSaved     float64 `json:"hoursSaved"`
+	// of HoursSaved: from minutes the flows' owners set, and from the
+	// estimate (the rest: runs recorded before this was kept)
+	HoursOwnerSet  float64      `json:"hoursOwnerSet"`
+	HoursEstimated float64      `json:"hoursEstimated"`
 	Usage          store.Usage  `json:"usage"`
 	ProjectRuns    int          `json:"projectRuns"`
 	ProjectHours   float64      `json:"projectHours"`
@@ -225,6 +229,10 @@ type FlowTotals struct {
 	CostUSD    float64   `json:"costUsd"`
 	Premium    int       `json:"premium"`
 	Last       time.Time `json:"last"`
+	// of its latest run: where its minutes came from (owner, estimate, or
+	// empty when not recorded) and the minutes one run counted
+	MinutesFrom string `json:"minutesFrom,omitempty"`
+	MinutesEach int    `json:"minutesEach,omitempty"`
 }
 
 // StepHours is one bar of "Hours saved by step".
@@ -312,6 +320,12 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 			fm.AICalls += e.ModelCalls
 			hours := float64(e.MinutesSaved) / 60
 			fm.HoursSaved += hours
+			switch e.MinutesFrom {
+			case "owner":
+				fm.HoursOwnerSet += hours
+			case "estimate":
+				fm.HoursEstimated += hours
+			}
 			m.AllTime.HoursSaved += hours
 			fm.Usage.Add(e.Usage)
 			if e.Workspace == root {
@@ -335,6 +349,9 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 			t.Premium += e.PremiumRequests
 			if e.At.After(t.Last) {
 				t.Last = e.At
+				if e.MinutesFrom != "" {
+					t.MinutesFrom, t.MinutesEach = e.MinutesFrom, e.MinutesEach
+				}
 			}
 			continue
 		}
@@ -395,7 +412,7 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 	if len(m.Recent) > 10 {
 		m.Recent = m.Recent[:10]
 	}
-	for _, s := range []string{"constitution", "specify", "clarify", "plan", "tasks", "implement"} {
+	for _, s := range stepOrder {
 		m.PerStep = append(m.PerStep, StepHours{Step: s, Hours: HoursSaved[s]})
 	}
 	m.Over, m.OverUnit = overTime(ents, from, to, time.Now())

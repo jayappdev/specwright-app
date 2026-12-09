@@ -211,7 +211,19 @@ export function HoursGuide() {
               <b>Hours saved by flows</b>: flows only, with this project&apos;s share.
             </li>
             <li>
-              <b>Hours saved by flow</b>: which automations deliver the most.
+              <b>Hours saved by flow</b>: which automations deliver the most. Each flow is marked{" "}
+              <i>owner-set</i> or <i>estimated</i>, and the tile shows the share that comes from owners&apos;
+              figures.
+            </li>
+            <li>
+              <b>Each run</b>: Activity › History shows what a run added and how, for example{" "}
+              <i>50 min × 12 items = 600 min = 10 h, estimated from the flow&apos;s steps</i>. The Metrics
+              export carries the same explanation.
+            </li>
+            <li>
+              <b>Return on investment</b>: once an hourly rate is set, hours saved are valued at it and set
+              beside the AI&apos;s cost: API spend, and Copilot premium requests at their price. It shows the
+              cost of one hour saved and the return per unit of cost.
             </li>
             <li>
               <b>The time range and filters</b> apply to every figure, and the trend shows hours over time.
@@ -242,7 +254,8 @@ export function HoursGuide() {
             <ul className="hg-list">
               <li>
                 For the flows you run most, ask their owners how long the task took by hand, and enter it as
-                the flow&apos;s <i>Manual work one run replaces</i>.
+                the flow&apos;s <i>Manual work one run replaces</i>. Metrics&apos; <i>Set</i> link beside an
+                estimated flow opens it.
               </li>
               <li>
                 Present it as a range: the Metrics figure as the upper bound, less the time spent on review.

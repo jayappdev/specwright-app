@@ -4,6 +4,7 @@ package core
 // explorer filters them and groups them by source, model, project, …).
 
 import (
+	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -15,6 +16,7 @@ import (
 // measures.
 type MetricsRow struct {
 	At        string  `json:"at"` // RFC 3339
+	RunID     string  `json:"runId,omitempty"`
 	Source    string  `json:"source"`
 	Name      string  `json:"name"`    // the flow, Chatflow, workflow or tool
 	Step      string  `json:"step"`    // the spec step, "answer", "design", …
@@ -32,7 +34,12 @@ type MetricsRow struct {
 	Tools     int     `json:"tools"`
 	Files     int     `json:"files"`
 	Hours     float64 `json:"hours"` // saved: a done flow's, a spec step's first approval
-	MS        int64   `json:"ms"`
+	// HoursHow: how Hours was worked out, in words ("50 min × 12 items =
+	// 10 h, set by the flow's owner"); HoursFrom: owner, estimate, step
+	// (the spec workflow's table), or empty
+	HoursHow  string `json:"hoursHow,omitempty"`
+	HoursFrom string `json:"hoursFrom,omitempty"`
+	MS        int64  `json:"ms"`
 }
 
 const metricsMaxRows = 100000
@@ -54,24 +61,33 @@ func (h *Hub) MetricsRows(r MetricsRange) ([]MetricsRow, error) {
 	out := []MetricsRow{}
 	for _, e := range sorted {
 		src := sourceOf(e)
-		hours := 0.0
+		hours, how, hfrom := 0.0, "", ""
 		switch src {
 		case srcFlows:
 			hours = float64(e.MinutesSaved) / 60
+			how, hfrom = flowHoursHow(e), e.MinutesFrom
 		case srcWorkflow:
 			k := e.Workspace + "\x00" + e.Workflow + "\x00" + e.Step
-			if e.State == "done" && !approved[k] {
+			switch {
+			case e.State == "done" && !approved[k]:
 				approved[k] = true
 				hours = HoursSaved[e.Step]
+				how, hfrom = fmt.Sprintf("%s approved for the first time: %s h, from the spec workflow's table", stepTitle(e.Step), fmtHours(hours)), "step"
+			case e.State == "done":
+				how = stepTitle(e.Step) + " approved again: counted once, at its first approval"
+			default:
+				how = "not approved: 0 h"
 			}
+		default:
+			how = "0 h: only flows and approved spec workflow steps count"
 		}
 		if (!from.IsZero() && e.At.Before(from)) || (!to.IsZero() && !e.At.Before(to)) {
 			continue
 		}
-		out = append(out, MetricsRow{At: e.At.Format("2006-01-02T15:04:05Z07:00"), Source: src, Name: rowName(e, src), Step: e.Step,
+		out = append(out, MetricsRow{At: e.At.Format("2006-01-02T15:04:05Z07:00"), RunID: e.RunID, Source: src, Name: rowName(e, src), Step: e.Step,
 			Project: filepath.Base(e.Workspace), Workspace: e.Workspace, Agent: e.Agent, Model: e.Model, State: e.State,
 			In: e.InputTokens, Out: e.OutputTokens, Cached: e.CachedTokens, Cost: e.CostUSD, Premium: e.PremiumRequests,
-			Calls: e.ModelCalls, Tools: e.ToolCalls, Files: e.FilesCreated, Hours: hours, MS: e.DurationMS})
+			Calls: e.ModelCalls, Tools: e.ToolCalls, Files: e.FilesCreated, Hours: hours, HoursHow: how, HoursFrom: hfrom, MS: e.DurationMS})
 	}
 	if len(out) > metricsMaxRows {
 		out = out[len(out)-metricsMaxRows:]
@@ -99,4 +115,59 @@ func rowName(e store.LedgerEntry, src string) string {
 		return "Chat memory"
 	}
 	return e.Workflow
+}
+
+// flowHoursHow says how a flow run's hours were worked out.
+func flowHoursHow(e store.LedgerEntry) string {
+	if e.State != "done" {
+		return "the run did not finish (" + e.State + "): 0 h"
+	}
+	if e.MinutesEach == 0 { // recorded before the parts were kept
+		return fmt.Sprintf("%d min = %s h", e.MinutesSaved, fmtHours(float64(e.MinutesSaved)/60))
+	}
+	src := "estimated from the flow's steps"
+	if e.MinutesFrom == "owner" {
+		src = "set by the flow's owner"
+	}
+	if e.Units > 1 {
+		return fmt.Sprintf("%d min × %d items = %d min = %s h, %s", e.MinutesEach, e.Units, e.MinutesSaved, fmtHours(float64(e.MinutesSaved)/60), src)
+	}
+	return fmt.Sprintf("%d min = %s h, %s", e.MinutesSaved, fmtHours(float64(e.MinutesSaved)/60), src)
+}
+
+// fmtHours: 10, 1.5, 0.75 (no trailing zeros)
+func fmtHours(h float64) string {
+	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", h), "0"), ".")
+}
+
+// RunHours is how much a run added to hours saved, and how (History). Found
+// is false for a run with no usage recorded (still running, or never used
+// the AI).
+type RunHours struct {
+	Found bool    `json:"found"`
+	Hours float64 `json:"hours"`
+	How   string  `json:"how"`
+	From  string  `json:"from,omitempty"` // owner, estimate, step
+}
+
+// RunHoursSaved returns a run's hours saved and how they were worked out.
+func (h *Hub) RunHoursSaved(runID string) (RunHours, error) {
+	rows, err := h.MetricsRows(MetricsRange{})
+	if err != nil {
+		return RunHours{}, err
+	}
+	for i := len(rows) - 1; i >= 0; i-- {
+		if r := rows[i]; r.RunID == runID && runID != "" {
+			return RunHours{Found: true, Hours: r.Hours, How: r.HoursHow, From: r.HoursFrom}, nil
+		}
+	}
+	return RunHours{}, nil
+}
+
+// stepTitle: "specify" → "Specify"
+func stepTitle(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

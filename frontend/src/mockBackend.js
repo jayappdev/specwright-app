@@ -632,6 +632,9 @@ function demoUsage() {
         model_calls: 1 + Math.floor(rnd() * 6),
         tool_calls: Math.floor(rnd() * 8),
         minutes_saved: failed ? 0 : k[3],
+        ...(k[2] === "flow"
+          ? { minutes_each: k[3], units: 1, minutes_from: k[1].includes("ticket") ? "owner" : "estimate" }
+          : {}),
         duration_ms: Math.round(4000 + rnd() * 90000),
       });
     }
@@ -659,6 +662,19 @@ const sourceOf = (e) => {
   if (w === "tools" || w === "tool-ai") return "tools";
   return "workflow";
 };
+
+const cap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
+
+// how a flow run's hours were worked out (core.flowHoursHow)
+function mockHoursHow(e) {
+  if (e.state !== "done") return `the run did not finish (${e.state}): 0 h`;
+  const h = +((e.minutes_saved || 0) / 60).toFixed(2);
+  if (!e.minutes_each) return `${e.minutes_saved || 0} min = ${h} h`;
+  const src = e.minutes_from === "owner" ? "set by the flow's owner" : "estimated from the flow's steps";
+  return e.units > 1
+    ? `${e.minutes_each} min × ${e.units} items = ${e.minutes_saved} min = ${h} h, ${src}`
+    : `${e.minutes_saved} min = ${h} h, ${src}`;
+}
 
 const HOURS = { constitution: 0.5, specify: 3, clarify: 1.5, plan: 4, tasks: 2, analyze: 1, implement: 14 };
 
@@ -2594,6 +2610,7 @@ export function createMockBackend(methods) {
       setTimeout(() => writeResults(run.id), 150);
       db.ledger.push({
         at: now(),
+        run_id: run.id,
         workspace: db.root,
         workflow: st.id === "playground" ? "playground" : "speckit",
         step: st.id,
@@ -6146,7 +6163,11 @@ export function createMockBackend(methods) {
         workflow: "flow:" + f.id,
         step: "flow",
         state: final,
+        run_id: id,
         minutes_saved: final === "done" ? st.minutesSaved * st.passes * st.items : 0,
+        minutes_each: st.minutesSaved,
+        units: st.passes * st.items,
+        minutes_from: f.minutesSaved > 0 ? "owner" : "estimate",
         ...st.usage,
       });
       flowLive.delete(id);
@@ -6650,6 +6671,24 @@ export function createMockBackend(methods) {
     async Metrics() {
       return api.MetricsIn({});
     },
+    // Metrics' return on investment: the rates (core.ValueSettings)
+    async MetricsValue() {
+      return { hourlyRate: 0, currency: "USD", premiumPrice: 0.04, usdRate: 1, ...(db.metricsValue || {}) };
+    },
+    async SaveMetricsValue(v) {
+      const c = String(v.currency || "").toUpperCase();
+      if (!/^[A-Z]{3}$/.test(c))
+        throw new Error("give the currency as a three-letter code, such as USD, EUR or INR");
+      if (v.hourlyRate < 0) throw new Error("the hourly rate must be between 0 and 100,000");
+      db.metricsValue = { ...v, currency: c, usdRate: c === "USD" ? 1 : v.usdRate || 1 };
+      return api.MetricsValue();
+    },
+    // what one run added to hours saved, and how (History)
+    async RunHoursSaved(id) {
+      const rows = await api.MetricsRows({});
+      const r = [...rows].reverse().find((x) => x.runId === id);
+      return r ? { found: true, hours: r.hours, how: r.hoursHow, from: r.hoursFrom } : { found: false };
+    },
     // the window day by day (week by week past 62 days), as the Go side does
     // Activity › Metrics' rows: the ledger, plus (browser preview only) a
     // month of made-up use so the explorer has something to show
@@ -6661,14 +6700,30 @@ export function createMockBackend(methods) {
         .sort((a, b) => a.at.localeCompare(b.at))
         .map((e) => {
           const source = sourceOf(e);
-          let hours = 0;
-          if (source === "flows") hours = (e.minutes_saved || 0) / 60;
-          else if (source === "workflow" && e.state === "done") {
+          let hours = 0,
+            hoursHow = "0 h: only flows and approved spec workflow steps count",
+            hoursFrom = "";
+          if (source === "flows") {
+            hours = (e.minutes_saved || 0) / 60;
+            hoursHow = mockHoursHow(e);
+            hoursFrom = e.minutes_from || "";
+          } else if (source === "workflow") {
             const k = e.workspace + "|" + (e.workflow || "") + "|" + e.step;
-            if (!done[k]) hours = done[k] = HOURS[e.step] || 0;
+            hoursHow =
+              e.state === "done"
+                ? cap(e.step) + " approved again: counted once, at its first approval"
+                : "not approved: 0 h";
+            if (e.state === "done" && !done[k]) {
+              hours = done[k] = HOURS[e.step] || 0;
+              hoursHow = `${cap(e.step)} approved for the first time: ${hours} h, from the spec workflow's table`;
+              hoursFrom = "step";
+            }
           }
           return {
             at: e.at,
+            runId: e.run_id || "",
+            hoursHow,
+            hoursFrom,
             source,
             name: String(e.workflow || "default").replace(/^(flow|chat):/, ""),
             step: e.step,
@@ -6707,7 +6762,11 @@ export function createMockBackend(methods) {
       });
       const all = !r.from && !r.to;
       const flowMetrics = () => {
-        const fl = ledger.filter((e) => String(e.workflow).startsWith("flow:")),
+        // the ledger's flow runs, plus the preview's made-up month (as the rows)
+        const inRange = (e) => Date.parse(e.at) >= from && Date.parse(e.at) < to;
+        const fl = [...ledger, ...demoUsage().filter(inRange)].filter((e) =>
+            String(e.workflow).startsWith("flow:"),
+          ),
           top = {};
         const m = {
           executed: fl.length,
@@ -6717,6 +6776,8 @@ export function createMockBackend(methods) {
           toolExecutions: 0,
           aiCalls: 0,
           hoursSaved: 0,
+          hoursOwnerSet: 0,
+          hoursEstimated: 0,
           projectRuns: 0,
           projectHours: 0,
           usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0, premium_requests: 0 },
@@ -6728,6 +6789,8 @@ export function createMockBackend(methods) {
           m.aiCalls += e.model_calls || 0;
           const h = (e.minutes_saved || 0) / 60;
           m.hoursSaved += h;
+          if (e.minutes_from === "owner") m.hoursOwnerSet += h;
+          if (e.minutes_from === "estimate") m.hoursEstimated += h;
           if (e.workspace === db.root) {
             m.projectRuns++;
             m.projectHours += h;
@@ -6751,7 +6814,11 @@ export function createMockBackend(methods) {
           t.hoursSaved += h;
           t.costUsd += e.cost_usd || 0;
           t.premium += e.premium_requests || 0;
-          if (e.at > t.last) t.last = e.at;
+          if (e.at >= t.last) {
+            t.last = e.at;
+            if (e.minutes_from)
+              Object.assign(t, { minutesFrom: e.minutes_from, minutesEach: e.minutes_each });
+          }
         }
         m.top = Object.values(top)
           .sort((a, b) => b.runs - a.runs)
