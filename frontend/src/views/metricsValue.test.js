@@ -35,3 +35,35 @@ describe("formats", () => {
     expect(ratioText(1.46)).toBe("1.5×");
   });
 });
+
+import { hoursRange } from "./metricsValue.js";
+describe("hoursRange", () => {
+  it("takes off review time and halves estimated flows for the low end", () => {
+    const r = hoursRange([
+      { hours: 10, reviewHours: 2, hoursFrom: "owner" },
+      { hours: 4, hoursFrom: "estimate" },
+      { hours: 3, hoursFrom: "step" },
+      { hours: 0.5, hoursFrom: "self" },
+    ]);
+    expect(r.high).toBe(17.5);
+    expect(r.net).toBe(15.5);
+    expect(r.low).toBe(8 + 2 + 3 + 0.5);
+    expect(r.calibrated).toBe(10);
+    expect(r.estimated).toBe(4);
+  });
+});
+
+import { hoursBySource } from "./metricsValue.js";
+describe("hoursBySource", () => {
+  it("splits hours by where they come from, in a fixed order", () => {
+    const s = hoursBySource([
+      { hours: 6, hoursFrom: "owner" },
+      { hours: 2, hoursFrom: "estimate" },
+      { hours: 2, hoursFrom: "" },
+      { hours: 0, hoursFrom: "self" },
+    ]);
+    expect(s.map((x) => x.key)).toEqual(["owner", "step", "self", "estimate"]);
+    expect(s[0].share).toBe(0.6);
+    expect(s[3].hours).toBe(4);
+  });
+});

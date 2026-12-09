@@ -34,12 +34,13 @@ func (h *Hub) execFlow(ctx context.Context, root string, fr *flowRun) {
 		h.flowPublish(fr, "run.end", "Flow "+final, map[string]any{"state": final, "reason": reason})
 		_ = h.Store.SaveRun(store.Run{ID: st.ID, Workspace: root, Workflow: st.FlowID, Step: "flow", Agent: st.Agent, Model: st.Model, State: final, Reason: reason, Started: st.Started, Ended: st.Ended, Events: fr.Events(), Usage: st.Usage,
 			Kind: "flow", Title: st.FlowName, Ask: flowAsk(st.Options.Inputs), Trigger: triggerTag(st.Options.Trigger), TriggerName: triggerName(st.Options.Trigger)})
-		minutes, units := 0, max(1, st.Passes*max(1, st.Items))
+		minutes, review, units := 0, 0, max(1, st.Passes*max(1, st.Items))
 		if final == "done" {
 			minutes = st.MinutesSaved * units
+			review = min(minutes, st.ReviewMinutes*units)
 		}
 		_ = h.Store.Ledger(store.LedgerEntry{At: time.Now(), RunID: st.ID, Workspace: root, Workflow: "flow:" + st.FlowID, Step: "flow", Agent: st.Agent, Model: st.Model, State: final, Usage: st.Usage,
-			MinutesSaved: minutes, MinutesEach: st.MinutesSaved, Units: units, MinutesFrom: st.MinutesFrom})
+			MinutesSaved: minutes, MinutesEach: st.MinutesSaved, Units: units, MinutesFrom: st.MinutesFrom, ReviewMinutes: review})
 		h.mu.Lock()
 		delete(h.flowRuns, st.ID)
 		h.mu.Unlock()

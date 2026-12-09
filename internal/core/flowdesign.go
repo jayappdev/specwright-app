@@ -421,7 +421,7 @@ func (h *Hub) checkDesigns(raw []rawDesign, base *flow.Flow, tools []designTool,
 		f.Name = firstNonEmpty(strings.TrimSpace(f.Name), r.Title, "Designed flow")
 		f.Description = firstNonEmpty(f.Description, r.Summary)
 		if base != nil {
-			f.Context, f.Skills, f.MinutesSaved = base.Context, base.Skills, base.MinutesSaved
+			f.Context, f.Skills, f.MinutesSaved, f.ReviewMinutes = base.Context, base.Skills, base.MinutesSaved, base.ReviewMinutes
 		}
 		f.Layout()
 		o := FlowOption{Title: firstNonEmpty(r.Title, f.Name), Summary: r.Summary, Why: r.Why, Flow: *f, Tools: []string{}, Test: r.Test}

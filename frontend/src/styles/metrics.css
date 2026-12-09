@@ -247,9 +247,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  gap: 4px 8px;
   font-size: 12px;
-  padding-right: 100px;
 }
 .mx-kpi-sub {
   color: var(--muted);
@@ -265,10 +264,13 @@
 .mx-delta.bad {
   color: var(--mx-bad);
 }
+/* the trend: its own row under the figures, so they keep the tile's width */
 .mx-spark {
-  position: absolute;
-  right: 14px;
-  bottom: 12px;
+  display: block;
+  flex: none;
+  margin: auto 0 0 auto;
+  padding-top: 6px;
+  box-sizing: content-box;
 }
 .mx-spark path {
   fill: none;
@@ -1053,7 +1055,8 @@
 .mx-minutes {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   white-space: nowrap;
 }
 .mx-badge-owner {
@@ -1063,4 +1066,330 @@
 .mx-badge-est {
   background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: color-mix(in srgb, var(--warn) 80%, var(--fg));
+}
+
+/* the help page: the team's hours per spec workflow step */
+.hg-hours-input {
+  width: 72px;
+  text-align: right;
+}
+.hg-default {
+  font-size: 12px;
+}
+.hg-steps-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+/* --- Hours saved, explained (components/HoursCharts.jsx) ------------------ */
+.hc-card h3 {
+  margin: 0 0 4px;
+}
+.hc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.hc-solid {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.hc-solid-num {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.hc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 20px 32px;
+  margin-top: 14px;
+}
+.hc-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.hc-tip {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+/* the likely range: a track, the band between low and high, three marks */
+.hc-range {
+  position: relative;
+  height: 28px;
+}
+.hc-track {
+  position: absolute;
+  inset: 12px 0;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.hc-band {
+  position: absolute;
+  top: 6px;
+  height: 16px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cat-1) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cat-1) 55%, transparent);
+  cursor: default;
+}
+.hc-mark {
+  position: absolute;
+  top: 2px;
+  width: 10px;
+  height: 24px;
+  margin-left: -5px;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 5px;
+  background: var(--fg);
+  cursor: default;
+}
+.hc-mark-net {
+  background: var(--cat-1);
+}
+.hc-mark-low {
+  background: var(--muted);
+}
+.hc-mark:focus-visible {
+  outline: 2px solid var(--cat-1);
+  outline-offset: 2px;
+}
+.hc-range-labels {
+  position: relative;
+  height: 34px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.hc-range-labels > span {
+  position: absolute;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.hc-range-labels small {
+  font-size: 11px;
+}
+.hc-range-top {
+  height: 30px;
+  margin: 0 0 2px;
+}
+.hc-range-top > span {
+  flex-direction: column-reverse;
+  bottom: 0;
+}
+.hc-range-net b {
+  color: var(--cat-1);
+}
+.hc-range-labels b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+/* where the hours come from: one stacked bar, 2px surface gaps */
+.hc-stack {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 18px;
+}
+.hc-seg {
+  height: 100%;
+  min-width: 3px;
+  cursor: default;
+}
+.hc-seg:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.hc-seg:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+.hc-seg:only-of-type {
+  border-radius: 4px;
+}
+.hc-stack:hover .hc-seg:not(:hover) {
+  opacity: 0.55;
+}
+.hc-hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--surface) 55%, transparent) 0 2px,
+    transparent 2px 6px
+  ) !important;
+}
+.hc-legend {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.hc-legend li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto 40px;
+  align-items: center;
+  gap: 8px;
+}
+.hc-legend li > i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.hc-legend b {
+  font-variant-numeric: tabular-nums;
+}
+.hc-legend .muted {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hc-legend-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.hc-legend-inline li {
+  display: inline-flex;
+}
+.hc-review-swatch {
+  background: color-mix(in srgb, var(--cat-1) 25%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--cat-1) 70%, transparent);
+}
+/* each flow's hours: net (solid, or hatched when estimated) then review */
+.hc-flows {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.hc-flow {
+  display: grid;
+  grid-template-columns: minmax(120px, 40%) 1fr 64px;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 0 4px;
+}
+.hc-flow:hover {
+  background: color-mix(in srgb, var(--muted) 8%, transparent);
+}
+.hc-flow-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hc-flow-name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.hc-flow-name .badge {
+  flex: none;
+}
+.hc-flow-track {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+}
+.hc-flow-net {
+  background: var(--cat-1);
+  border-radius: 0 4px 4px 0;
+  min-width: 2px;
+}
+.hc-flow-net.hc-hatch {
+  background-color: var(--cat-other);
+}
+.hc-flow-review {
+  background: color-mix(in srgb, var(--cat-1) 25%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--cat-1) 70%, transparent);
+  border-radius: 0 4px 4px 0;
+}
+.hc-flow-net:has(+ .hc-flow-review) {
+  border-radius: 0;
+}
+.hc-flow-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+/* value of time saved against the AI's cost */
+.hc-value {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.hc-value-line {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.hc-value-big {
+  font-size: 18px;
+  color: var(--mx-good);
+}
+.hc-value-row {
+  display: grid;
+  grid-template-columns: 150px 1fr 90px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+.hc-value-row b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hc-value-track {
+  display: block;
+  height: 14px;
+}
+.hc-value-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+.hc-value-v {
+  background: var(--cat-1);
+}
+.hc-value-c {
+  background: var(--cat-2);
+}
+/* motion: bars grow in once from their baseline */
+.hc-grow {
+  transform-origin: left center;
+  animation: hc-grow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes hc-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-grow {
+    animation: none;
+  }
 }

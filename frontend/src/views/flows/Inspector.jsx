@@ -158,6 +158,7 @@ function FlowSettings() {
             flow.group,
             ...(flow.tags || []).map((t) => "#" + t),
             flow.minutesSaved ? flow.minutesSaved + " min" : "",
+            flow.reviewMinutes ? flow.reviewMinutes + " min review" : "",
           ]
             .filter(Boolean)
             .join(" · ") || "not in a group, no tags"
@@ -214,6 +215,21 @@ function FlowSettings() {
             placeholder="estimate"
             onChange={(e) => {
               flow.minutesSaved = +e.target.value || 0;
+              changed();
+            }}
+          />
+        </Field>
+        <Field
+          label="Time to review one run's output (minutes)"
+          hint="The time a person spends checking what a run produced. Metrics takes it off hours saved for the net figure. Empty: none."
+        >
+          <input
+            type="number"
+            min="0"
+            value={flow.reviewMinutes || ""}
+            placeholder="0"
+            onChange={(e) => {
+              flow.reviewMinutes = Math.max(0, +e.target.value || 0);
               changed();
             }}
           />

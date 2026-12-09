@@ -157,7 +157,7 @@ func (h *Hub) startFlow(root string, f *flow.Flow, o FlowRunOptions, trial *Flow
 	runID := workflow.NewRunID()
 	fr := &flowRun{Flow: f, Decide: make(chan FlowDecision, 1), Done: make(chan struct{}), T0: time.Now(), RefSecrets: refs}
 	fr.St = FlowRunState{ID: runID, FlowID: f.ID, FlowName: f.Name, Status: "running", Started: time.Now(), Options: o, Agent: agentName, Model: model,
-		Outputs: []FlowOutputState{}, MinutesSaved: f.EstimatedMinutes(), MinutesFrom: minutesFrom(f), Trial: trial}
+		Outputs: []FlowOutputState{}, MinutesSaved: f.EstimatedMinutes(), MinutesFrom: minutesFrom(f), ReviewMinutes: max(0, f.ReviewMinutes), Trial: trial}
 	fr.St.Steps = stepStates(f)
 	h.keepRunSecrets(runRoot(fr.St), o.Secrets) // for trials on this run, this app session (flowrun_secrets.go)
 	ctx, cancel := context.WithCancel(h.ctx)

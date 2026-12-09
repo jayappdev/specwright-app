@@ -7581,3 +7581,24 @@ button.ctx-chip {
   height: 14px;
   color: var(--muted);
 }
+
+/* Ask AI: "Did this save you time?" (components/TimeSaved.jsx) */
+.time-saved {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.time-saved .chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+  font-size: 12px;
+}
+.time-saved .chip:hover:not(:disabled) {
+  border-color: var(--accent, var(--fg));
+}

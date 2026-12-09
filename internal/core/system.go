@@ -102,13 +102,26 @@ type HoursRules struct {
 	// FlowStepMinutes: a flow step's kind and the manual minutes it is
 	// assumed to replace when the flow's owner did not set them
 	FlowStepMinutes map[string]int `json:"flowStepMinutes"`
+	// Defaults: the product's hours per step; StepHours differ where the
+	// team set its own (SetBy, SetAt)
+	Defaults []StepHours `json:"defaults"`
+	SetBy    string      `json:"setBy,omitempty"`
+	SetAt    time.Time   `json:"setAt,omitzero"`
+	// SelfReportLimit: the most minutes one Ask AI answer can be said to save
+	SelfReportLimit int `json:"selfReportLimit"`
 }
 
 // HoursSavedRules returns the rules behind hours saved.
 func (h *Hub) HoursSavedRules() HoursRules {
-	r := HoursRules{FlowStepMinutes: flow.StepMinutes}
+	f := h.readStepHours()
+	r := HoursRules{FlowStepMinutes: flow.StepMinutes, SetAt: f.SetAt, SelfReportLimit: SelfReportLimit}
+	if len(f.Hours) > 0 {
+		r.SetBy = f.SetBy
+	}
+	hrs := h.stepHours()
 	for _, s := range stepOrder {
-		r.StepHours = append(r.StepHours, StepHours{Step: s, Hours: HoursSaved[s]})
+		r.StepHours = append(r.StepHours, StepHours{Step: s, Hours: hrs[s]})
+		r.Defaults = append(r.Defaults, StepHours{Step: s, Hours: HoursSaved[s]})
 	}
 	return r
 }
@@ -130,9 +143,12 @@ type Metrics struct {
 		HoursSaved float64     `json:"hoursSaved"`
 		Usage      store.Usage `json:"usage"`
 	} `json:"allTime"`
-	PerStep []StepHours `json:"perStep"`
-	Recent  []RecentRun `json:"recent"`
-	Flows   FlowMetrics `json:"flows"`
+	// HoursSelf: of AllTime.HoursSaved, what Ask AI answers saved, as the
+	// people who asked reported it
+	HoursSelf float64     `json:"hoursSelf"`
+	PerStep   []StepHours `json:"perStep"`
+	Recent    []RecentRun `json:"recent"`
+	Flows     FlowMetrics `json:"flows"`
 	// Range is the time window the numbers cover (empty ends: unbounded);
 	// Entries counts the ledger entries inside it.
 	Range   MetricsRange `json:"range"`
@@ -211,12 +227,14 @@ type FlowMetrics struct {
 	HoursSaved     float64 `json:"hoursSaved"`
 	// of HoursSaved: from minutes the flows' owners set, and from the
 	// estimate (the rest: runs recorded before this was kept)
-	HoursOwnerSet  float64      `json:"hoursOwnerSet"`
-	HoursEstimated float64      `json:"hoursEstimated"`
-	Usage          store.Usage  `json:"usage"`
-	ProjectRuns    int          `json:"projectRuns"`
-	ProjectHours   float64      `json:"projectHours"`
-	Top            []FlowTotals `json:"top"`
+	HoursOwnerSet  float64 `json:"hoursOwnerSet"`
+	HoursEstimated float64 `json:"hoursEstimated"`
+	// HoursReview: of HoursSaved, the time people spend checking the output
+	HoursReview  float64      `json:"hoursReview"`
+	Usage        store.Usage  `json:"usage"`
+	ProjectRuns  int          `json:"projectRuns"`
+	ProjectHours float64      `json:"projectHours"`
+	Top          []FlowTotals `json:"top"`
 }
 
 // FlowTotals is one flow's line in Metrics.
@@ -263,6 +281,7 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 		return m, err
 	}
 	m.Range = r
+	cfg := h.hoursCfg()
 	all, err := h.Store.LedgerEntries()
 	if err != nil {
 		return m, err
@@ -288,6 +307,7 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 	groups := map[key]*RecentRun{}
 	approved := map[key]map[string]bool{}
 	flowTop := map[string]*FlowTotals{}
+	selfSeen := map[string]bool{}
 	bySrc := map[string]*SourceTotals{}
 	for _, k := range sourceOrder {
 		bySrc[k] = &SourceTotals{Source: k, Label: SourceLabels[k]}
@@ -320,6 +340,7 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 			fm.AICalls += e.ModelCalls
 			hours := float64(e.MinutesSaved) / 60
 			fm.HoursSaved += hours
+			fm.HoursReview += float64(e.ReviewMinutes) / 60
 			switch e.MinutesFrom {
 			case "owner":
 				fm.HoursOwnerSet += hours
@@ -356,8 +377,12 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 			continue
 		}
 		if src != srcWorkflow { // Ask AI, chats, the designer, memory, tools: usage, not workflow progress
+			self := cfg.selfHours(e, selfSeen) // an Ask AI answer its asker said saved time
+			m.AllTime.HoursSaved += self
+			m.HoursSelf += self
 			if e.Workspace == root {
 				m.Project.Usage.Add(e.Usage)
+				m.Project.HoursSaved += self
 			}
 			continue
 		}
@@ -376,8 +401,8 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 		if e.State == "done" && !approved[k][e.Step] {
 			approved[k][e.Step] = true
 			g.Approved++
-			g.Hours += HoursSaved[e.Step]
-			m.AllTime.HoursSaved += HoursSaved[e.Step]
+			g.Hours += cfg.step[e.Step]
+			m.AllTime.HoursSaved += cfg.step[e.Step]
 			if e.Step == "implement" {
 				m.AllTime.TimesUsed++
 			}
@@ -413,16 +438,16 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 		m.Recent = m.Recent[:10]
 	}
 	for _, s := range stepOrder {
-		m.PerStep = append(m.PerStep, StepHours{Step: s, Hours: HoursSaved[s]})
+		m.PerStep = append(m.PerStep, StepHours{Step: s, Hours: cfg.step[s]})
 	}
-	m.Over, m.OverUnit = overTime(ents, from, to, time.Now())
+	m.Over, m.OverUnit = overTime(ents, from, to, time.Now(), cfg)
 	return m, nil
 }
 
 // overTime buckets ledger entries by local day (by week, Monday first, past
 // 62 days) from the window's start (else the first entry) to its end (else
 // now), empty periods included.
-func overTime(ents []store.LedgerEntry, from, to, now time.Time) ([]MetricsPeriod, string) {
+func overTime(ents []store.LedgerEntry, from, to, now time.Time, cfg hoursCfg) ([]MetricsPeriod, string) {
 	day := func(t time.Time) time.Time {
 		t = t.Local()
 		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
@@ -474,6 +499,7 @@ func overTime(ents []store.LedgerEntry, from, to, now time.Time) ([]MetricsPerio
 		}
 		return -1
 	}
+	selfSeen := map[string]bool{}
 	approved := map[string]bool{}
 	sorted := append([]store.LedgerEntry(nil), ents...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
@@ -503,8 +529,9 @@ func overTime(ents []store.LedgerEntry, from, to, now time.Time) ([]MetricsPerio
 			k := e.Workspace + "\x00" + e.Workflow + "\x00" + e.Step
 			if src == srcWorkflow && e.State == "done" && !approved[k] {
 				approved[k] = true
-				p.HoursSaved += HoursSaved[e.Step]
+				p.HoursSaved += cfg.step[e.Step]
 			}
+			p.HoursSaved += cfg.selfHours(e, selfSeen)
 		}
 	}
 	return out, unit

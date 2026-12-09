@@ -122,6 +122,9 @@ type LedgerEntry struct {
 	MinutesEach  int    `json:"minutes_each,omitempty"`
 	Units        int    `json:"units,omitempty"` // passes × items
 	MinutesFrom  string `json:"minutes_from,omitempty"`
+	// ReviewMinutes: of MinutesSaved, the time people spend checking the
+	// output (the flow's review minutes × Units); net = saved − review
+	ReviewMinutes int `json:"review_minutes,omitempty"`
 	Usage
 }
 

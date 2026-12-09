@@ -238,6 +238,18 @@ func (a *App) RunHoursSaved(runID string) (core.RunHours, error) {
 	return ok(a.hub.RunHoursSaved(runID))
 }
 
+// SaveStepHours stores the team's hours per spec workflow step (empty: the
+// defaults again).
+func (a *App) SaveStepHours(hours map[string]float64) (core.HoursRules, error) {
+	return ok(a.hub.SaveStepHours(hours))
+}
+
+// ReportTimeSaved records the minutes an Ask AI answer saved, as its asker
+// says (0 takes it back).
+func (a *App) ReportTimeSaved(runID string, minutes int) (core.RunHours, error) {
+	return ok(a.hub.ReportTimeSaved(runID, minutes))
+}
+
 // HoursSavedRules is how Metrics works out hours saved (its help page).
 func (a *App) HoursSavedRules() core.HoursRules { return a.hub.HoursSavedRules() }
 

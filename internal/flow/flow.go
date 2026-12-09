@@ -55,8 +55,11 @@ type Flow struct {
 	Secrets []SecretVar `json:"secrets,omitempty"`
 	// MinutesSaved is the manual work one successful run replaces (for
 	// Metrics); 0 means "estimate from the steps".
-	MinutesSaved int       `json:"minutesSaved,omitempty"`
-	Updated      time.Time `json:"updated,omitzero"`
+	MinutesSaved int `json:"minutesSaved,omitempty"`
+	// ReviewMinutes: the time a person spends checking one run's output,
+	// taken off hours saved for the net figure (Metrics)
+	ReviewMinutes int       `json:"reviewMinutes,omitempty"`
+	Updated       time.Time `json:"updated,omitzero"`
 	// Versions: a flow saved as a new version of another (by the AI
 	// designer's "improve", or by hand) names the flow it came from and its
 	// number in that family (the original is 1).
