@@ -221,8 +221,12 @@ func (a *App) RunPrompt(prompt string, o core.PromptOptions) (string, error) {
 func (a *App) Decide(runID, kind, feedback, by string) error {
 	return a.hub.DecideAs(runID, kind, feedback, by)
 }
-func (a *App) CancelRun(runID string) error                { return a.hub.CancelRun(runID) }
-func (a *App) Live() *core.LiveRun                         { return val(a.hub.Live()) }
+func (a *App) CancelRun(runID string) error { return a.hub.CancelRun(runID) }
+func (a *App) Live() *core.LiveRun          { return val(a.hub.Live()) }
+
+// HoursSavedRules is how Metrics works out hours saved (its help page).
+func (a *App) HoursSavedRules() core.HoursRules { return a.hub.HoursSavedRules() }
+
 func (a *App) Runs(limit int) ([]store.Run, error)         { return ok(a.hub.Runs(limit)) }
 func (a *App) RunEvents(runID string) ([]bus.Event, error) { return ok(a.hub.RunEvents(runID)) }
 func (a *App) SearchHistory(q string, limit int) ([]store.Hit, error) {

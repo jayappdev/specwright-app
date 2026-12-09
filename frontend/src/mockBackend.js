@@ -11252,6 +11252,31 @@ export function createMockBackend(methods) {
     // Test read: not signed in → the site sends the browser to Microsoft's
     // sign-in (a sign-in host or not); signed in → the page
     // a crash report waiting (set localStorage "codegen.mock.crash" to see one)
+    // how Metrics works out hours saved (core.HoursSavedRules)
+    async HoursSavedRules() {
+      return {
+        stepHours: [
+          { step: "constitution", hours: 0.5 },
+          { step: "specify", hours: 3 },
+          { step: "clarify", hours: 1.5 },
+          { step: "plan", hours: 4 },
+          { step: "tasks", hours: 2 },
+          { step: "analyze", hours: 1 },
+          { step: "implement", hours: 14 },
+        ],
+        flowStepMinutes: {
+          ai: 20,
+          improve: 20,
+          context: 15,
+          tool: 10,
+          merge: 5,
+          transform: 5,
+          loop: 5,
+          gather: 5,
+          output: 5,
+        },
+      };
+    },
     async LastCrash() {
       if (!localStorage.getItem("codegen.mock.crash")) return null;
       localStorage.removeItem("codegen.mock.crash");

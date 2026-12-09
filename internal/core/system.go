@@ -2,6 +2,7 @@ package core
 
 import (
 	"bufio"
+	"codegen/internal/flow"
 	"context"
 	"errors"
 	"fmt"
@@ -87,6 +88,29 @@ func ghAccount(s string) string {
 		}
 	}
 	return "signed in"
+}
+
+// stepOrder: the spec workflow's steps that count hours, in order
+var stepOrder = []string{"constitution", "specify", "clarify", "plan", "tasks", "analyze", "implement"}
+
+// HoursRules is how hours saved are worked out, for the help page: the
+// same tables the totals use.
+type HoursRules struct {
+	// StepHours: each spec workflow step, in order, and the hours its first
+	// approval counts
+	StepHours []StepHours `json:"stepHours"`
+	// FlowStepMinutes: a flow step's kind and the manual minutes it is
+	// assumed to replace when the flow's owner did not set them
+	FlowStepMinutes map[string]int `json:"flowStepMinutes"`
+}
+
+// HoursSavedRules returns the rules behind hours saved.
+func (h *Hub) HoursSavedRules() HoursRules {
+	r := HoursRules{FlowStepMinutes: flow.StepMinutes}
+	for _, s := range stepOrder {
+		r.StepHours = append(r.StepHours, StepHours{Step: s, Hours: HoursSaved[s]})
+	}
+	return r
 }
 
 // HoursSaved estimates human hours saved per approved step.
