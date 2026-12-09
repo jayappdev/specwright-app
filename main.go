@@ -8,6 +8,7 @@
 package main
 
 import (
+	"codegen/internal/browser"
 	"codegen/internal/crashlog"
 	"codegen/internal/store"
 	"embed"
@@ -42,6 +43,9 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "browser-read" { // one page read with Chrome (internal/browser/helper.go)
+		os.Exit(browser.HelperMain(os.Stdin, os.Stdout))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "tool" { // FlowWright's tools without MCP (agents' shell)
 		os.Exit(extension.RunToolCLI(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))

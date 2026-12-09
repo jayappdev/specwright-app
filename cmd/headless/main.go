@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"codegen/internal/aishim"
+	"codegen/internal/browser"
 	"codegen/internal/bus"
 	"codegen/internal/core"
 	"codegen/internal/extension"
@@ -35,6 +36,9 @@ func (m *multi) Set(s string) error { *m = append(*m, s); return nil }
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "aishim" {
 		os.Exit(aishim.Main(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "browser-read" { // one page read with Chrome (internal/browser/helper.go)
+		os.Exit(browser.HelperMain(os.Stdin, os.Stdout))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "agentbridge" {
 		if err := extension.ServeMCP(os.Stdin, os.Stdout); err != nil {

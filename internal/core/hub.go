@@ -139,6 +139,9 @@ func New(o Options) (*Hub, error) {
 	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()
 	if o.AIShimExe != "" {
+		// a page is read in a process of its own: a failure in Chrome or
+		// its driver never takes the app down
+		h.Browser.SetHelper(o.AIShimExe, "browser-read")
 		dir := filepath.Join(st.Dir(), "aishim")
 		if err := aishim.Install(dir, o.AIShimExe); err == nil {
 			h.aiShimDir = dir
