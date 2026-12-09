@@ -161,7 +161,13 @@ async function ask(text, kind) {
   text = (text ?? a.prompt).trim();
   if (!text) return toast("Type what you want the AI to do.");
   try {
-    const id = await backend.RunPrompt(compose(text, kind ?? a.kind), { tools: true, model: a.model || "" });
+    // history shows what the person asked, not the composed instructions
+    const id = await backend.RunPrompt(compose(text, kind ?? a.kind), {
+      tools: true,
+      model: a.model || "",
+      ask: text,
+      title: text.split("\n")[0].slice(0, 100),
+    });
     S.loaded[id] = true;
     S.events[id] ||= [];
     Object.assign(a, { runId: id, asked: text, kind: "", prompt: "", seen: "" });

@@ -77,6 +77,42 @@ export function skillFilesNote(dir, files) {
   return note;
 }
 
+// askOf: the person's question in a prompt the app sent, without the
+// sections it adds (sources, what ran earlier, no web, the clarify rule).
+// Conversations saved before the app kept the question apart had them in.
+const ADDED =
+  /\n\n---\n(?:SOURCES connected|SIGNED-IN SITES|WHAT RAN EARLIER|Do not fetch web pages|IF IT IS NOT CLEAR)/;
+export function askOf(text = "") {
+  const i = text.search(ADDED);
+  return (i >= 0 ? text.slice(0, i) : text).trim();
+}
+
+// signedInBlock: the sites the person signed in to (Settings › Signed-in
+// sites). fetch_webpage has no sign-in, so a Confluence or intranet page
+// gives its login page: those are read with browse_page. Without MCP
+// (Copilot with FlowWright's extension) it is specwright_tool.
+export function signedInBlock(domains = []) {
+  if (!domains.length) return "";
+  return (
+    "\n\n---\nSIGNED-IN SITES: pages on " +
+    domains.join(", ") +
+    " (and their subdomains) need the person's sign-in. Read them with browse_page (through extension_managed," +
+    ' or specwright_tool with name "browse_page" where that is how FlowWright\'s tools are offered), never with' +
+    " fetch_webpage, which gets only their login page. If browse_page says the sign-in has expired, ask the person" +
+    " to sign in again in Settings › Signed-in sites."
+  );
+}
+
+// the signed-in sites now, for signedInBlock ([] when unknown)
+export async function signedInDomains(backend) {
+  try {
+    const st = await backend.BrowserState();
+    return st?.domains || [];
+  } catch {
+    return [];
+  }
+}
+
 // sourcesBlock: the sources connected to a conversation, for the AI; sent
 // with every turn so they stay in context for the whole conversation.
 // sources: [{kind: file|folder|url|data|tool|kb|connector|skill, value}]

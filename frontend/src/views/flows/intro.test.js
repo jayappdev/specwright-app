@@ -157,3 +157,26 @@ describe("sourceDirs", () => {
     ).toEqual(["/srv/docs", "C:\\Users\\ana", "/lib/skills/pdf", "/lib/skills/csv"]);
   });
 });
+
+describe("askOf", async () => {
+  const { askOf, sourcesBlock, CLARIFY_RULE } = await import("./intro.js");
+  it("keeps the question, without what the app adds", () => {
+    const q = "How do I deploy?\nOn staging.";
+    expect(askOf(q + sourcesBlock([], { guide: true }))).toBe(q);
+    expect(askOf(q + sourcesBlock([], { web: false }))).toBe(q);
+    expect(askOf(q + CLARIFY_RULE)).toBe(q);
+    expect(askOf("a\n\n---\nmy own rule")).toBe("a\n\n---\nmy own rule");
+  });
+});
+
+describe("signedInBlock", async () => {
+  const { signedInBlock, askOf } = await import("./intro.js");
+  it("is empty without signed-in sites", () => expect(signedInBlock([])).toBe(""));
+  it("names the sites and browse_page, and is not part of the question", () => {
+    const b = signedInBlock(["confluence.example.com"]);
+    expect(b).toContain("confluence.example.com");
+    expect(b).toContain("browse_page");
+    expect(b).toContain("specwright_tool");
+    expect(askOf("Summarize the page" + b)).toBe("Summarize the page");
+  });
+});

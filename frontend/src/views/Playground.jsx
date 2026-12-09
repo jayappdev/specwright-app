@@ -53,7 +53,7 @@ import {
   uploadFiles,
 } from "../components/Sources.jsx";
 import { useFileDrop } from "../Attachments.jsx";
-import { sourcesBlock } from "./flows/intro.js";
+import { sourcesBlock, askOf, signedInBlock, signedInDomains } from "./flows/intro.js";
 import { Automate } from "../components/AutomateWizard.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
@@ -206,8 +206,8 @@ export async function loadPast(force) {
     else
       p.runs.push({
         id: r.id,
-        prompt: r.ask || "",
-        title: r.title || "",
+        prompt: askOf(r.ask || ""),
+        title: askOf(r.title || ""),
         parents: r.parents || [],
         at: r.started,
         state: r.state,
@@ -276,7 +276,10 @@ async function run() {
           ran;
     }
     const id = await backend.RunPrompt(
-      prompt + sourcesBlock(added, { guide: p.guide !== false, web: p.web !== false }) + carried,
+      prompt +
+        sourcesBlock(added, { guide: p.guide !== false, web: p.web !== false }) +
+        signedInBlock(await signedInDomains(backend)) +
+        carried,
       {
         tools: p.tools || added.some((x) => x.kind === "tool"),
         model: p.model.trim(),
@@ -284,8 +287,10 @@ async function run() {
         web: p.web !== false,
         parents,
         interactive: p.ask !== false,
-        // history shows the question itself, not the list of what was added
-        ...(added.length || carried ? { ask: prompt, title: prompt.split("\n")[0].slice(0, 100) } : {}),
+        // history shows the question itself, never what goes with it (the
+        // sources block, with the FlowWright guide, is sent with every turn)
+        ask: prompt,
+        title: prompt.split("\n")[0].slice(0, 100),
       },
     );
     S.loaded[id] = true;
