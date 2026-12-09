@@ -30,7 +30,16 @@ import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizar
 import { SaveKnowledge } from "./SaveKnowledge.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
 import { remember, usePromptHistory } from "../../promptHistory.js";
-import { routeOf, answerOf, endOf, sourcesBlock, sourceDirs, CLARIFY_RULE } from "./intro.js";
+import {
+  routeOf,
+  answerOf,
+  endOf,
+  sourcesBlock,
+  sourceDirs,
+  CLARIFY_RULE,
+  signedInBlock,
+  signedInDomains,
+} from "./intro.js";
 
 const EXAMPLES = [
   "What is the difference between a flow and a Chatflow?",
@@ -82,7 +91,10 @@ async function ask(q, task = false) {
     await prepareConnectors(x.sources);
     // what is not clear is asked as multiple-choice questions (ask_user)
     const id = await backend.RunPrompt(
-      q + sourcesBlock(x.sources, { guide: x.guide, web: x.web }) + CLARIFY_RULE,
+      q +
+        sourcesBlock(x.sources, { guide: x.guide, web: x.web }) +
+        signedInBlock(await signedInDomains(backend)) +
+        CLARIFY_RULE,
       {
         tools: task || x.allTools || x.sources.some((s) => s.kind === "tool"),
         interactive: task,
