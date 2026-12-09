@@ -92,6 +92,17 @@ func handleMCP(c *bridgeClient, req rpcReq) (any, *rpcErr) {
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
+	// no resources or prompts: everything is a tool. Empty lists, and a read
+	// that says where to look, rather than "method not found" (Copilot asks
+	// for resources/read when the model tries to open one)
+	case "resources/list":
+		return map[string]any{"resources": []any{}}, nil
+	case "resources/templates/list":
+		return map[string]any{"resourceTemplates": []any{}}, nil
+	case "prompts/list":
+		return map[string]any{"prompts": []any{}}, nil
+	case "resources/read":
+		return nil, &rpcErr{Code: -32002, Message: "agentbridge has no resources: use its tools instead (read_file for a file; browse_page through extension_managed for a web page)"}
 	case "tools/list":
 		return map[string]any{"tools": c.toolsList()}, nil
 	case "tools/call":

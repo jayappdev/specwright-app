@@ -848,6 +848,8 @@ export function createMockBackend(methods) {
         error: `the sign-in has expired: ${h} needs a sign-in at ${idp}. The person signs in again from Settings › Signed-in sites`,
       };
     }
+    // an app that never shows text to a read (/empty): the old view broke on it
+    if (u.pathname.startsWith("/empty")) return { ...t, ok: true, url: u.href, title: "App", ms: 8200 };
     const text = `Team wiki\n\nWelcome back. Recent pages:\n- Release checklist (updated today)\n- On-call rota\n- Architecture overview\n\nRevenue dashboard: Q4 on track.`;
     return {
       ...t,
@@ -11249,6 +11251,17 @@ export function createMockBackend(methods) {
     },
     // Test read: not signed in → the site sends the browser to Microsoft's
     // sign-in (a sign-in host or not); signed in → the page
+    // a crash report waiting (set localStorage "codegen.mock.crash" to see one)
+    async LastCrash() {
+      if (!localStorage.getItem("codegen.mock.crash")) return null;
+      localStorage.removeItem("codegen.mock.crash");
+      return {
+        at: new Date(Date.now() - 90e3).toISOString(),
+        kind: "app",
+        path: "~/Library/Application Support/codegen/crashes/crash-2026-12-08-141502-app.log",
+        text: "panic: assignment to entry in nil map\n\ngoroutine 81 [running]:\ncodegen/internal/core.(*Hub).example(...)\n",
+      };
+    },
     async BrowserTestRead(url) {
       const r = await mockTestRead(url);
       mockNoteRead(url, r);

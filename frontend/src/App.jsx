@@ -2,6 +2,9 @@ import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { ConnectToolDialog } from "./components/ConnectTool.jsx";
 import { GitHubImportDialog } from "./components/GitHubImport.jsx";
 import { useEffect, useSyncExternalStore } from "react";
+import { confirmDialog } from "./Dialog.jsx";
+import { writeText } from "./CopyButton.jsx";
+import { ago } from "./time.js";
 import { backend } from "./backend.js";
 import {
   S,
@@ -15,6 +18,8 @@ import {
   fmtK,
   currentStep,
   hideToast,
+  toast,
+  errMsg,
   toastHold,
   toastRelease,
 } from "./store.js";
@@ -244,6 +249,10 @@ export function App() {
   const isWide = useSyncExternalStore(onWide, wide);
   S.railOpen = S.rail ? S.rail === "open" : isWide;
   useCommandPalette(NAV, toggleRail);
+  // the app (or a flow's window) crashed last time: say so, once, with the report
+  useEffect(() => {
+    showLastCrash();
+  }, []);
   // Back / Forward (navigation.js): ⌘[ ⌘], Alt+← Alt+→, and the mouse's side buttons
   useEffect(() => {
     const off = [
@@ -756,4 +765,29 @@ function NavArrows() {
       </button>
     </div>
   );
+}
+
+// A crash closes the window without a word (internal/crashlog keeps why):
+// the next start says when and what, and copies the report to send on.
+async function showLastCrash() {
+  let r;
+  try {
+    r = await backend.LastCrash();
+  } catch {
+    return;
+  }
+  if (!r) return;
+  const who = r.kind === "runner" ? "A flow's window" : "FlowWright";
+  const reason = (r.text || "").split("\n").find((l) => l.trim()) || "no reason was written";
+  const ok = await confirmDialog(
+    `${who} closed unexpectedly (${ago(r.at)}): ${reason}. The crash report is saved at ${r.path}. Copy it, to send it on?`,
+    { title: who + " closed unexpectedly", ok: "Copy report" },
+  );
+  if (!ok) return;
+  try {
+    await writeText(r.text);
+    toast("Crash report copied");
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
 }

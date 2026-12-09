@@ -321,6 +321,7 @@ func (b *Browser) SignIn(raw string) error {
 	}
 	b.signIn, b.signInCtx = stop, bctx
 	go func() {
+		defer func() { _ = recover() }() // never take the app down
 		closed := make(chan struct{})
 		go func() { _ = chromedp.WaitClosed(bctx); close(closed) }()
 		t := time.NewTicker(keepEvery)
@@ -471,8 +472,14 @@ func (b *Browser) SignOut() error {
 // Read opens the address headless, signed in with the profile, and gives
 // its final address, title and text. wait is how long to let a page that
 // builds itself with scripts settle after it has loaded.
-func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (Page, error) {
-	p, err := b.read(ctx, raw, wait)
+func (b *Browser) Read(ctx context.Context, raw string, wait time.Duration) (p Page, err error) {
+	// a failure inside Chrome's driver is an error, never a crash of the app
+	defer func() {
+		if r := recover(); r != nil {
+			p, err = Page{}, fmt.Errorf("could not read %s: the browser failed unexpectedly (%v)", raw, r)
+		}
+	}()
+	p, err = b.read(ctx, raw, wait)
 	b.noteRead(raw, err)
 	return p, err
 }
@@ -539,6 +546,7 @@ func (b *Browser) read(ctx context.Context, raw string, wait time.Duration) (Pag
 	blocked := ""
 	paused := chromedp.Events(tctx, fetch.RequestPaused) // starts the browser
 	go func() {
+		defer func() { _ = recover() }() // never take the app down
 		for e, err := range paused {
 			if err != nil {
 				return

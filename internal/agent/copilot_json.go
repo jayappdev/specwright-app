@@ -137,7 +137,7 @@ func (p *copilotJSON) line(l string) {
 		ms := time.Since(p.started[d.ID]).Milliseconds()
 		out := d.Result.Content
 		if out == "" && d.Error != nil {
-			out = fmt.Sprint(d.Error)
+			out = errorText(d.Error)
 		}
 		p.emit(Event{Type: "tool.result", Summary: fmt.Sprintf("%s %s · %dms", name, map[bool]string{true: "ok", false: "failed"}[d.Success], ms),
 			Data: map[string]any{"tool": name, "id": d.ID, "ok": d.Success, "duration_ms": ms, "bytes": len(out), "output": short(out, 2000)}})
@@ -190,4 +190,22 @@ func (p *copilotJSON) usage(path string) {
 	p.emit(Event{Type: "run.usage", Summary: fmt.Sprintf("Copilot: %d premium request(s) · %.2f AI units · %d in / %d out tokens", p.res.PremiumRequests, aiu, in, out),
 		Data: map[string]any{"premium_requests": p.res.PremiumRequests, "ai_units": aiu, "input_tokens": in, "output_tokens": out, "cached_tokens": cached,
 			"model": p.res.Model, "api_duration_ms": u.Duration}})
+}
+
+// errorText is a tool error as Copilot sends it: a string, or an object
+// such as {"code": "failure", "message": "MCP error -32601: …"}, whose
+// message is the part to show (fmt would print map[code:… message:…]).
+func errorText(e any) string {
+	switch v := e.(type) {
+	case string:
+		return v
+	case map[string]any:
+		if m, ok := v["message"].(string); ok && m != "" {
+			return m
+		}
+		if b, err := json.Marshal(v); err == nil {
+			return string(b)
+		}
+	}
+	return fmt.Sprint(e)
 }

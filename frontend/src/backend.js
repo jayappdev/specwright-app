@@ -215,6 +215,7 @@ const METHODS = [
   "BrowserSignIn",
   "BrowserSignOut",
   "BrowserTestRead",
+  "LastCrash",
   "AnswerSecrets",
   "CancelSecrets",
   "AnswerPermission",

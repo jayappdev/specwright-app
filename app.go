@@ -2,8 +2,10 @@ package main
 
 import (
 	"codegen/internal/builtin"
+	"codegen/internal/crashlog"
 	"context"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -29,6 +31,22 @@ type App struct {
 	ctx   context.Context
 	hub   *core.Hub
 	unsub func()
+}
+
+// lastCrash is the crash report of the app's last run, shown once.
+var (
+	lastCrash   *crashlog.Report
+	lastCrashMu sync.Mutex
+)
+
+// LastCrash is the report of a crash that closed the app (or a flow's
+// window) since it was last shown, once; nil when there is none.
+func (a *App) LastCrash() *crashlog.Report {
+	lastCrashMu.Lock()
+	defer lastCrashMu.Unlock()
+	r := lastCrash
+	lastCrash = nil
+	return r
 }
 
 // NewApp creates the hub.

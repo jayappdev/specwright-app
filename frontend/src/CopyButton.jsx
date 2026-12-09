@@ -135,7 +135,7 @@ function copyEvent(parts) {
   return done;
 }
 
-async function writeText(text) {
+export async function writeText(text) {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);

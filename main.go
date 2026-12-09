@@ -8,6 +8,8 @@
 package main
 
 import (
+	"codegen/internal/crashlog"
+	"codegen/internal/store"
 	"embed"
 	"fmt"
 	"os"
@@ -52,12 +54,16 @@ func main() {
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == "runner" { // a window for one flow (runner.go)
+		crashlog.Start(store.DefaultDir(), "runner")
 		if err := runnerMain(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "runner:", err)
 			os.Exit(1)
 		}
 		return
 	}
+	// a crash closes the window with no word: keep why, and say so next time
+	lastCrash = crashlog.Take(store.DefaultDir())
+	crashlog.Start(store.DefaultDir(), "app")
 	app, err := NewApp()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "codegen:", err)

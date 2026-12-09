@@ -11,6 +11,7 @@ import { RunSettings } from "../components/RunSettings.jsx";
 import { SecretsSettings } from "../components/SecretsSettings.jsx";
 import { YourPreferences } from "../components/YourPreferences.jsx";
 import { ApprovalsSettings } from "../components/ApprovalsSettings.jsx";
+import { ErrorBoundary } from "../ErrorBoundary.jsx";
 import { BrowserSettings } from "../components/BrowserSettings.jsx";
 
 // Settings: one place for the app's settings, in tabs. The same settings stay
@@ -374,7 +375,11 @@ export function Appearance() {
         {tab === "you" && <YourPreferences />}
         {tab === "secrets" && <SecretsSettings />}
         {tab === "approvals" && <ApprovalsSettings />}
-        {tab === "browser" && <BrowserSettings />}
+        {tab === "browser" && (
+          <ErrorBoundary name="Signed-in sites" resetKey="browser">
+            <BrowserSettings />
+          </ErrorBoundary>
+        )}
         {tab === "network" &&
           (S.ws ? (
             <PackagesCard />
