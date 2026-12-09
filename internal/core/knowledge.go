@@ -110,6 +110,20 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 		return kb, errors.New("name the knowledge base")
 	}
 	kb.Desc = strings.TrimSpace(kb.Desc)
+	list := h.loadKBs(root)
+	isNew := kb.ID == ""
+	if isNew {
+		base := flow.Slug(kb.Name)
+		if base == "" {
+			base = "knowledge"
+		}
+		kb.ID = base
+		for n := 2; slicesIndex(list, kb.ID) >= 0; n++ {
+			kb.ID = fmt.Sprintf("%s-%d", base, n)
+		}
+	} else if slicesIndex(list, kb.ID) < 0 {
+		return kb, fmt.Errorf("no knowledge base %q", kb.ID)
+	}
 	var srcs []KBSource
 	for _, s := range kb.Sources {
 		s.Value = strings.TrimSpace(s.Value)
@@ -118,8 +132,17 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 		}
 		switch s.Kind {
 		case "folder", "file":
-			if _, _, err := kbSourcePath(root, s.Value); err != nil {
+			abs, outside, err := kbSourcePath(root, s.Value)
+			if err != nil {
 				return kb, fmt.Errorf("%s: %v", s.Value, err)
+			}
+			if outside { // copied into the project: it no longer needs the original
+				rel, err := kbCopyIn(root, kb.ID, abs)
+				if err != nil {
+					return kb, fmt.Errorf("%s: %v", s.Value, err)
+				}
+				s.Args = map[string]string{"from": abs}
+				s.Value = rel
 			}
 		case "url":
 			if !strings.HasPrefix(s.Value, "http://") && !strings.HasPrefix(s.Value, "https://") {
@@ -141,24 +164,18 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 		return kb, errors.New("add at least one source: a folder, a file, a web page, a GitHub link or a tool")
 	}
 	kb.Sources = srcs
-	list := h.loadKBs(root)
-	if kb.ID == "" {
-		base := flow.Slug(kb.Name)
-		if base == "" {
-			base = "knowledge"
-		}
-		kb.ID = base
-		for n := 2; slicesIndex(list, kb.ID) >= 0; n++ {
-			kb.ID = fmt.Sprintf("%s-%d", base, n)
-		}
+	if isNew {
 		list = append(list, kb)
-	} else if i := slicesIndex(list, kb.ID); i >= 0 {
+	} else {
+		i := slicesIndex(list, kb.ID)
 		kb.Indexed, kb.Stats = list[i].Indexed, list[i].Stats
 		list[i] = kb
-	} else {
-		return kb, fmt.Errorf("no knowledge base %q", kb.ID)
 	}
-	return kb, h.saveKBs(root, list)
+	if err := h.saveKBs(root, list); err != nil {
+		return kb, err
+	}
+	h.kbDropUnusedCopies(root, kb)
+	return kb, nil
 }
 
 func slicesIndex(list []KnowledgeBase, id string) int {
@@ -181,9 +198,11 @@ func (h *Hub) DeleteKnowledgeBase(id string) error {
 	if i < 0 {
 		return fmt.Errorf("no knowledge base %q", id)
 	}
-	if d := h.kbIndexDir(root, id); dirExists(d) {
-		if err := h.toTrash(d); err != nil {
-			return err
+	for _, d := range []string{h.kbIndexDir(root, id), kbCopyDir(root, id)} {
+		if dirExists(d) {
+			if err := h.toTrash(d); err != nil {
+				return err
+			}
 		}
 	}
 	return h.saveKBs(root, append(list[:i], list[i+1:]...))
@@ -253,6 +272,14 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 		return KnowledgeBase{}, fmt.Errorf("no knowledge base %q", id)
 	}
 	kb := list[i]
+	// a knowledge base saved before copies were made: its files from
+	// outside the project are copied in now, while they are still there
+	if kbAdoptOutside(root, &kb) {
+		list[i] = kb
+		if err := h.saveKBs(root, list); err != nil {
+			return kb, err
+		}
+	}
 	dir := h.kbIndexDir(root, id)
 	tmp := dir + ".new"
 	_ = os.RemoveAll(tmp)
@@ -321,9 +348,16 @@ func (h *Hub) kbRead(root string, s KBSource, add func(name, title, content stri
 			}
 			return "outside/" + base
 		}
+		from := s.Args["from"] // a copy: titled with where the original was
 		title := func(p string) string {
-			if outside {
+			switch {
+			case outside:
 				return p
+			case from != "":
+				if r, err := filepath.Rel(abs, p); err == nil && r != "." {
+					return filepath.Join(from, r)
+				}
+				return from
 			}
 			return name(p)
 		}

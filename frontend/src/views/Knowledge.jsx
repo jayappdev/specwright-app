@@ -54,18 +54,26 @@ const SRC = {
   tool: [Icon.tool, "Tool output"],
 };
 // a source's short text: a GitHub link as owner/repo/path
-const srcText = (x) => (x.kind === "github" && parseGitHub(x.value)?.label) || x.value;
+// a file or folder from outside the project is kept as a copy in it (args
+// "from": the original): shown by its name
+const copied = (x) => (x.kind === "file" || x.kind === "folder") && x.args?.from;
+const srcText = (x) =>
+  (x.kind === "github" && parseGitHub(x.value)?.label) ||
+  (copied(x) && x.value.split("/").pop() + " (copy)") ||
+  x.value;
 // a source's tooltip: what it is, and a tool's parameters
 const srcTitle = (l, x) =>
-  l +
-  ": " +
-  x.value +
-  (x.args && Object.keys(x.args).length
-    ? " · " +
-      Object.entries(x.args)
-        .map(([k, v]) => k + "=" + v)
-        .join(", ")
-    : "");
+  copied(x)
+    ? `${l}: a copy in the project (${x.value}) of ${x.args.from}. Removing or moving the original changes nothing.`
+    : l +
+      ": " +
+      x.value +
+      (x.args && Object.keys(x.args).length
+        ? " · " +
+          Object.entries(x.args)
+            .map(([k, v]) => k + "=" + v)
+            .join(", ")
+        : "");
 const fmtBytes = (n) =>
   n > 1 << 20 ? (n / (1 << 20)).toFixed(1) + " MB" : n > 1024 ? Math.round(n / 1024) + " KB" : n + " B";
 
