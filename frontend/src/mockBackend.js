@@ -11262,6 +11262,37 @@ export function createMockBackend(methods) {
         text: "panic: assignment to entry in nil map\n\ngoroutine 81 [running]:\ncodegen/internal/core.(*Hub).example(...)\n",
       };
     },
+    // a clicked link, read for the panel: a signed-in site as the person
+    async ReadLinkPage(url) {
+      await new Promise((r) => setTimeout(r, 600));
+      let u;
+      try {
+        u = new URL(url);
+      } catch {
+        return { url, problem: "other", error: "not a web address (http or https)" };
+      }
+      const h = u.hostname;
+      if (mockBrowser.domains.some((d) => h === d || h.endsWith("." + d))) {
+        if (!mockBrowser.session)
+          return { url, signedIn: true, problem: "signin", error: "the sign-in has expired" };
+        return {
+          url,
+          signedIn: true,
+          title: "Release checklist · Team wiki",
+          text: "Release checklist\n\n1. Freeze the branch on Monday.\n2. Run the full test suite and the smoke tests on staging.\n3. Ask QA to sign off in the release ticket.\n4. Tag the release and deploy with the pipeline.\n\nOwner: Platform team",
+        };
+      }
+      return {
+        url,
+        title: "Example page",
+        text:
+          "This is the text of " + url + " as the app reads it.\n\nThe page itself opens in your browser.",
+      };
+    },
+    // the person's own browser: the preview has none to hand over to
+    async OpenURL(url) {
+      console.info("[preview] would open in the browser:", url);
+    },
     async BrowserTestRead(url) {
       const r = await mockTestRead(url);
       mockNoteRead(url, r);

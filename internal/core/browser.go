@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -108,4 +109,70 @@ func (h *Hub) BrowserTestRead(url string) (t BrowserTest) {
 	}
 	t.Preview = text
 	return t
+}
+
+// LinkPage is a page opened from a link in the app, for its reader panel:
+// links never take over the app's window.
+type LinkPage struct {
+	URL      string `json:"url"`
+	Title    string `json:"title"`
+	Text     string `json:"text"`
+	SignedIn bool   `json:"signedIn"` // read through the person's sign-in (a signed-in site)
+	// why it could not be read: signin, provider, other (as BrowserTest)
+	Problem string `json:"problem,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+// linkChars caps the text the reader panel shows.
+const linkChars = 200000
+
+// ReadLinkPage reads the page a link points to: a signed-in site through the
+// person's sign-in (as browse_page does), any other page as a browser would
+// fetch it. A failure is a result, never an error.
+func (h *Hub) ReadLinkPage(raw string) (lp LinkPage) {
+	lp.URL = raw
+	defer func() {
+		if r := recover(); r != nil {
+			lp = LinkPage{URL: raw, Problem: "other", Error: fmt.Sprintf("the page could not be read: %v", r)}
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err == nil && browser.Allowed(u.Hostname(), h.Browser.Settings().Domains) {
+		lp.SignedIn = true
+		p, err := h.browsePage(ctx, raw, testWait)
+		if err != nil {
+			var blocked *browser.BlockedError
+			switch {
+			case errors.Is(err, browser.ErrSignIn):
+				lp.Problem = "signin"
+			case errors.As(err, &blocked):
+				lp.Problem = "provider"
+			default:
+				lp.Problem = "other"
+			}
+			lp.Error = h.Store.Redactor().String(err.Error())
+			return lp
+		}
+		lp.URL, lp.Title, lp.Text = p.URL, p.Title, cut(p.Text, linkChars)
+		return lp
+	}
+	final, title, text, err := builtin.ReadablePage(ctx, raw, linkChars)
+	if final != "" {
+		lp.URL = final
+	}
+	if err != nil {
+		lp.Problem, lp.Error = "other", err.Error()
+		return lp
+	}
+	lp.Title, lp.Text = title, text
+	return lp
+}
+
+func cut(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "\n…"
+	}
+	return s
 }

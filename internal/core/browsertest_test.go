@@ -2,6 +2,8 @@ package core
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -36,5 +38,22 @@ func TestBrowserTestJSON(t *testing.T) {
 	data, err := json.Marshal(BrowserTest{OK: true, URL: "https://wiki.example.com/"})
 	if err != nil || !strings.Contains(string(data), `"chars":0`) || !strings.Contains(string(data), `"ms":0`) {
 		t.Fatalf("%s %v", data, err)
+	}
+}
+
+// A link to a page that is not a signed-in site is fetched as a browser would.
+func TestReadLinkPage(t *testing.T) {
+	h, _ := newHub(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><title>Notes</title><body>Hello reader</body></html>"))
+	}))
+	defer srv.Close()
+	lp := h.ReadLinkPage(srv.URL + "/")
+	if lp.Problem != "" || lp.SignedIn || lp.Title != "Notes" || !strings.Contains(lp.Text, "Hello reader") {
+		t.Fatalf("%+v", lp)
+	}
+	if lp := h.ReadLinkPage("ftp://x"); lp.Problem != "other" {
+		t.Fatalf("%+v", lp)
 	}
 }
