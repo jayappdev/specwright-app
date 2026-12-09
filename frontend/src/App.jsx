@@ -32,6 +32,7 @@ import { SecretPrompt } from "./SecretPrompt.jsx";
 import { QuestionPrompt, loadPendingQuestions } from "./QuestionPrompt.jsx";
 import { PermissionPrompt } from "./PermissionPrompt.jsx";
 import { RulesEditors } from "./views/RulesEditors.jsx";
+import { LinkPanel } from "./LinkPanel.jsx";
 import { Setup, agentLabel } from "./views/Setup.jsx";
 import { Wizard } from "./views/Wizard.jsx";
 import { Tools } from "./views/Tools.jsx";
@@ -627,6 +628,9 @@ export function App() {
       </div>
       <ErrorBoundary floating name="The rules editor">
         <RulesEditors />
+      </ErrorBoundary>
+      <ErrorBoundary floating name="The link panel">
+        <LinkPanel />
       </ErrorBoundary>
       <ErrorBoundary floating name="The secret prompt">
         <SecretPrompt />

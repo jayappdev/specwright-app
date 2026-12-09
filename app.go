@@ -4,7 +4,10 @@ import (
 	"codegen/internal/builtin"
 	"codegen/internal/crashlog"
 	"context"
+	"fmt"
+	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -1019,6 +1022,23 @@ func (a *App) SetBrowserSignInHosts(hosts []string) (browser.State, error) {
 func (a *App) BrowserSignIn(url string) error              { return a.hub.BrowserSignIn(url) }
 func (a *App) BrowserSignOut() error                       { return a.hub.BrowserSignOut() }
 func (a *App) BrowserTestRead(url string) core.BrowserTest { return a.hub.BrowserTestRead(url) }
+
+// ReadLinkPage reads the page a clicked link points to, for the reader panel.
+func (a *App) ReadLinkPage(url string) core.LinkPage { return a.hub.ReadLinkPage(url) }
+
+// OpenURL opens a web (or mailto) address in the person's own browser: a
+// link never takes over the app's window.
+func (a *App) OpenURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "mailto") {
+		return fmt.Errorf("only web and mail addresses open in the browser")
+	}
+	if a.ctx == nil {
+		return fmt.Errorf("the app is not ready")
+	}
+	runtime.BrowserOpenURL(a.ctx, u.String())
+	return nil
+}
 
 // SecretInfo says where each secret's value will come from (session, env, ask).
 func (a *App) SecretInfo(secrets []extension.Secret) []core.SecretState {
