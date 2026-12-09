@@ -1083,10 +1083,38 @@ func (h *Hub) CancelRun(runID string) error {
 	run := h.runs[runID]
 	h.mu.RUnlock()
 	if run == nil {
-		return fmt.Errorf("run %s is not live", runID)
+		return h.stopStuckRun(runID)
 	}
 	run.Cancel()
 	return nil
+}
+
+// stuckGrace: a run this young that is not live yet may be starting.
+const stuckGrace = 30 * time.Second
+
+// liveHere reports whether this app runs the run.
+func (h *Hub) liveHere(id string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.runs[id] != nil || h.flowRuns[id] != nil
+}
+
+// stopStuckRun: Stop on a run this app does not run. One that nothing runs
+// any more (FlowWright closed or crashed during it) is ended, so it no
+// longer shows running and can be continued; one another FlowWright window
+// runs is stopped there.
+func (h *Hub) stopStuckRun(runID string) error {
+	r, err := h.Store.GetRun(runID)
+	if err != nil {
+		return fmt.Errorf("run %s is not live", runID)
+	}
+	if !store.Orphaned(r, h.liveHere, 0) {
+		if r.State == "running" || r.State == "paused" || r.State == "idle" {
+			return fmt.Errorf("this run belongs to another FlowWright window (a flow's own window): stop it there")
+		}
+		return nil // it has ended already
+	}
+	return h.Store.EndRun(r, "interrupted", "stopped: it was no longer running (FlowWright closed or stopped during it)", h.Bus.Publish)
 }
 
 // LiveRun describes the run in progress, if any.
@@ -1112,7 +1140,19 @@ func (h *Hub) Runs(limit int) ([]store.Run, error) {
 	h.mu.RLock()
 	root := h.root
 	h.mu.RUnlock()
-	return h.Store.Runs(root, limit)
+	runs, err := h.Store.Runs(root, limit)
+	// a run that shows running but that nothing runs any more (the app
+	// crashed during it) is ended, so it can be continued
+	for i, r := range runs {
+		if store.Orphaned(r, h.liveHere, stuckGrace) {
+			if h.Store.EndRun(r, "interrupted", "it stopped without finishing: FlowWright closed or stopped during it", h.Bus.Publish) == nil {
+				if fresh, e := h.Store.GetRun(r.ID); e == nil {
+					runs[i] = fresh
+				}
+			}
+		}
+	}
+	return runs, err
 }
 
 // RunEvents returns the recorded events of a run (for replay and debug).

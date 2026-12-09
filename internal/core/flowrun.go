@@ -284,7 +284,7 @@ func (h *Hub) StopFlowRun(runID string) error {
 	fr := h.flowRuns[runID]
 	h.mu.RUnlock()
 	if fr == nil {
-		return fmt.Errorf("run %s is not live", runID)
+		return h.stopStuckRun(runID)
 	}
 	select {
 	case fr.Decide <- FlowDecision{Action: "stop"}:
