@@ -15,3 +15,7 @@ func hideWindow(cmd *exec.Cmd) {
 // killStray: on Windows the profile lock is a file held open by Chrome,
 // which closes with its parent's pipe; nothing to do.
 func killStray(string) {}
+
+// freeProfile: on Windows Chrome's profile lock is a file that is released
+// when its Chrome stops; nothing to do.
+func freeProfile(string) error { return nil }

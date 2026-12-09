@@ -368,6 +368,9 @@ func (b *Browser) SignIn(raw string) error {
 // had open before (a page off the allowlist, a sign-in page), also after
 // Chrome was stopped rather than closed
 func (b *Browser) startClean() error {
+	if err := freeProfile(b.profile()); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Join(b.profile(), "Default"), 0o700); err != nil {
 		return err
 	}
