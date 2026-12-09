@@ -21,7 +21,7 @@ const KINDS = {
   read: /^(read_file|list_directory|read|view|ls|workspace_changes|git)$/i,
   search: /^(text_search|file_search|find_usages|search_knowledge|app_guide|grep|glob|search)$/i,
   command: /^(run_command|get_command_output|bash|shell|test_runner|get_problems)$/i,
-  edit: /^(create_file|create_directory|edit_file|move_path|delete_path|write|edit|multiedit|str_replace_editor)$/i,
+  edit: /^(save_knowledge|create_file|create_directory|edit_file|move_path|delete_path|write|edit|multiedit|str_replace_editor)$/i,
   web: /^(fetch_webpage|http_request|webfetch|websearch|fetch)$/i,
   data: /^(query_data|jsonata|use_connector)$/i,
   chart: /^(chart|table|dashboard|json_report|export_doc)$/i,
@@ -69,6 +69,8 @@ export function stepOf(tool, args = {}) {
         return { kind, title: c ? `Ran ${short(c, 48)}` : humanize(t) };
       }
       case "edit":
+        if (/save_knowledge/i.test(t))
+          return { kind, title: `Saved to the knowledge base “${short(args.kb || "", 40)}”` };
         return {
           kind,
           title: p

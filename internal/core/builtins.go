@@ -43,18 +43,19 @@ func (h *Hub) newToolbox() *builtin.Box {
 			}
 			return ""
 		},
-		Secret:       h.secretByName, // http_request, notify (desktop.go)
-		Notify:       h.desktopNotify,
-		Ask:          h.askQuestions,       // ask_user (questions.go)
-		Guides:       h.toolGuidePages,     // app_guide's page about the project's tools (appguide.go)
-		Catalog:      h.toolCatalog,        // find_tools (findtools.go)
-		Knowledge:    h.knowledgeForTools,  // search_knowledge (knowledge.go)
-		Connectors:   h.connectorsForTools, // use_connector (connectors.go)
-		UseConnector: h.UseConnector,
-		SpecIndex:    h.SpecIndex,   // spec_index (specindex.go)
-		SpecReport:   h.SpecReport,  // spec_report (queue.go)
-		SpecPropose:  h.SpecPropose, // spec_propose_obsolete (harness.go)
-		Browse:       h.browsePage,  // browse_page (browser.go)
+		Secret:        h.secretByName, // http_request, notify (desktop.go)
+		Notify:        h.desktopNotify,
+		Ask:           h.askQuestions,         // ask_user (questions.go)
+		Guides:        h.toolGuidePages,       // app_guide's page about the project's tools (appguide.go)
+		Catalog:       h.toolCatalog,          // find_tools (findtools.go)
+		Knowledge:     h.knowledgeForTools,    // search_knowledge (knowledge.go)
+		SaveKnowledge: h.saveKnowledgeForTool, // save_knowledge (knowledgesave.go)
+		Connectors:    h.connectorsForTools,   // use_connector (connectors.go)
+		UseConnector:  h.UseConnector,
+		SpecIndex:     h.SpecIndex,   // spec_index (specindex.go)
+		SpecReport:    h.SpecReport,  // spec_report (queue.go)
+		SpecPropose:   h.SpecPropose, // spec_propose_obsolete (harness.go)
+		Browse:        h.browsePage,  // browse_page (browser.go)
 		Problems: func(ctx context.Context) (string, string, error) {
 			res, err := h.Compile()
 			if err != nil {
