@@ -304,19 +304,21 @@ function list(lines, i, out) {
     } // a lazy continuation line
     break;
   }
+  // trailing blank lines of the last item go, but never its first line: an
+  // empty item ("-" or "1." alone) keeps [""]
   while (
     items.length &&
-    items[items.length - 1].lines.length &&
+    items[items.length - 1].lines.length > 1 &&
     !items[items.length - 1].lines[items[items.length - 1].lines.length - 1].trim()
   )
     items[items.length - 1].lines.pop();
   const tag = ordered ? "ol" : "ul",
     start = ordered && items[0].start !== 1 ? ` start="${items[0].start}"` : "";
-  const tasks = items.some((x) => /^\[[ xX]\]\s/.test(x.lines[0]));
+  const tasks = items.some((x) => /^\[[ xX]\]\s/.test(x.lines[0] ?? ""));
   const html = items
     .map((it) => {
       let task = "";
-      const t = it.lines[0].match(/^\[([ xX])\]\s+(.*)$/);
+      const t = (it.lines[0] ?? "").match(/^\[([ xX])\]\s+(.*)$/);
       if (t) {
         task = `<input type="checkbox" disabled${t[1] !== " " ? " checked" : ""}> `;
         it.lines[0] = t[2];
@@ -330,12 +332,20 @@ function list(lines, i, out) {
   return i;
 }
 
-// mdRender: Markdown → safe HTML for display.
+// mdRender: Markdown → safe HTML for display. Should the renderer fail on
+// some input, the text is shown as it is rather than nothing (or an error
+// in place of a whole view).
 export function mdRender(md = "") {
-  return blocks(
-    String(md)
-      .replace(/\r\n?/g, "\n")
-      .replace(/^\ufeff/, "")
-      .split("\n"),
-  );
+  const text = String(md ?? "");
+  try {
+    return blocks(
+      text
+        .replace(/\r\n?/g, "\n")
+        .replace(/^\ufeff/, "")
+        .split("\n"),
+    );
+  } catch (e) {
+    console.warn("markdown: shown as plain text:", e);
+    return `<pre class="md-plain">${esc(text)}</pre>`;
+  }
 }
