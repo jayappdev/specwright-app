@@ -58,6 +58,7 @@ import { FlowRun } from "./views/FlowRun.jsx";
 import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
 import { Chats } from "./views/Chats.jsx";
 import { FlowGuide, HelpPanel, openFlowGuide, GUIDE_TYPES } from "./views/FlowGuide.jsx";
+import { HoursGuide } from "./views/HoursGuide.jsx";
 import { FilePreview } from "./FilePreview.jsx";
 import { LibraryEditor } from "./views/LibraryEditor.jsx";
 import { DialogHost } from "./Dialog.jsx";
@@ -90,6 +91,7 @@ const VIEWS = [
   { id: "files", label: "Files", tab: "Files", icon: Icon.files, C: Files },
   { id: "history", label: "History", tab: "History", icon: Icon.history, C: History },
   { id: "flowguide", label: "Flow step guide", icon: Icon.book, C: FlowGuide },
+  { id: "hoursguide", label: "How hours saved are worked out", icon: Icon.metrics, C: HoursGuide },
   { id: "metrics", label: "Metrics", tab: "Metrics", icon: Icon.metrics, C: Metrics },
   { id: "appearance", label: "Settings", icon: Icon.appearance, C: Appearance },
   { id: "admin", label: "Admin", icon: Icon.shield, C: Admin },
@@ -125,7 +127,10 @@ export const SECTIONS = {
     first: "history",
   },
 };
-const sectionOf = (view) => Object.keys(SECTIONS).find((k) => SECTIONS[k].views.includes(view)) || "";
+// a page that belongs to a tab without being one (its help page)
+const UNDER = { hoursguide: "metrics" };
+const sectionOf = (view) =>
+  Object.keys(SECTIONS).find((k) => SECTIONS[k].views.includes(UNDER[view] || view)) || "";
 
 // the sidebar: entries (a view id, or a section id) by group
 const GROUPS = [
@@ -163,6 +168,7 @@ const NAV = [
     "files",
     "metrics",
     "flowguide",
+    "hoursguide",
   ].map((id) => ({
     id,
     label: viewOf(id).label,
@@ -703,7 +709,7 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
       <div className="section-tabs-list" role="tablist">
         {sec.views.map((id, i) => {
           const v = viewOf(id),
-            on = S.view === id;
+            on = (UNDER[S.view] || S.view) === id;
           return (
             <button
               key={id}

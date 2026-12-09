@@ -35,7 +35,8 @@ import {
 } from "./metricsSlice.js";
 import { EmptyState, Skeleton } from "../ui.jsx";
 import { S, update, toast, errMsg, saveText, fmtK, isCopilot } from "../store.js";
-import { Pill, Stat } from "../ui.jsx";
+import { Pill, Stat, Icon } from "../ui.jsx";
+import { openHoursGuide } from "./HoursGuide.jsx";
 
 const TITLE = {
   constitution: "Constitution",
@@ -684,6 +685,9 @@ export function Metrics() {
             Every use of the AI across the spec workflow, Ask AI, flows, chats, the designer and tools. Filter
             it, split it, and compare it with the period before.
           </p>
+          <button className="link mx-howlink" onClick={openHoursGuide}>
+            <Icon.info /> How are hours saved worked out?
+          </button>
         </div>
         <div className="head-controls">
           <button
@@ -799,7 +803,10 @@ export function Metrics() {
         <div className="card mx-card">
           <h3>Hours saved by step</h3>
           <p className="wf-desc">
-            Team estimate of manual effort for each step, credited once per approved step.
+            Team estimate of manual effort for each step, credited once per approved step.{" "}
+            <button className="link" onClick={openHoursGuide}>
+              How it is worked out
+            </button>
           </p>
           {m.perStep.map((p) => (
             <div className="bar-row" key={p.step}>

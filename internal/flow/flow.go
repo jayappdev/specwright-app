@@ -74,6 +74,17 @@ type Flow struct {
 	Repairs []string `json:"repairs,omitempty"`
 }
 
+// StepMinutes is the manual work each kind of step is assumed to replace,
+// for a flow whose owner did not set MinutesSaved (Metrics' hours saved; the
+// help page shows this table).
+var StepMinutes = map[string]int{
+	"ai": 20, "improve": 20, // an AI step: write, analyze, improve
+	"context": 15, // gather documents, code, sources
+	"tool":    10, // call a system, run a command
+	"merge":   5, "transform": 5, "loop": 5, "gather": 5,
+	"output": 5, // produce a file or report
+}
+
 // EstimatedMinutes is MinutesSaved, or an estimate from the steps.
 func (f *Flow) EstimatedMinutes() int {
 	if f.MinutesSaved > 0 {
@@ -81,18 +92,7 @@ func (f *Flow) EstimatedMinutes() int {
 	}
 	m := 0
 	for _, n := range f.Nodes {
-		switch n.Type {
-		case "tool":
-			m += 10
-		case "ai", "improve":
-			m += 20
-		case "context":
-			m += 15
-		case "merge", "transform", "loop", "gather":
-			m += 5
-		case "output":
-			m += 5
-		}
+		m += StepMinutes[n.Type]
 	}
 	return m
 }
