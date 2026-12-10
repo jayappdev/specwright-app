@@ -244,7 +244,7 @@ export function CondenseReview() {
                     {d?.file && (
                       <>
                         {" · "}
-                        <FileLink path={d.file}>open the file</FileLink>
+                        <FileLink path={d.file}>edit the condensed file</FileLink>
                       </>
                     )}
                   </p>

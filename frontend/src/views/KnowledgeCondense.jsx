@@ -99,6 +99,8 @@ async function start(kb) {
   }
 }
 
+export const setKnowledgeUse = (kb, use) => setUse(kb, use);
+
 async function setUse(kb, use) {
   try {
     const saved = await backend.SetKnowledgeUse(kb.id, use);
@@ -201,9 +203,9 @@ export function CondenseRow({ kb, busy }) {
         onChange={(e) => setUse(kb, e.target.value)}
         disabled={busy}
       >
-        <option value="">Reads originals</option>
-        <option value="condensed">Reads condensed</option>
-        <option value="both">Reads both</option>
+        <option value="">AI reads originals</option>
+        <option value="condensed">AI reads condensed</option>
+        <option value="both">AI reads both</option>
       </select>
       <button className="btn secondary btn-sm" onClick={review}>
         Review
@@ -240,8 +242,12 @@ export function CondensedView({ d }) {
   return (
     <>
       <div className="kbv-doc-head">
-        <b>Condensed</b>
-        {d.file && <FileLink path={d.file}>{d.file}</FileLink>}
+        <b>Condensed copy</b>
+        {d.file && (
+          <span title="The AI-written copy: editing it changes what the AI reads">
+            <FileLink path={d.file}>Edit the condensed file</FileLink>
+          </span>
+        )}
         {d.bytes > 0 && (
           <span className="muted">
             {d.bytes.toLocaleString()} → {d.size.toLocaleString()} characters ({pct(d.bytes, d.size)}%

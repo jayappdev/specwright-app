@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"codegen/internal/chat"
@@ -93,16 +94,48 @@ func (h *Hub) KnowledgeDocument(id, name string) (KBDoc, error) {
 	return d, err
 }
 
-// SearchKnowledgeBase is what a search finds in one knowledge base.
-func (h *Hub) SearchKnowledgeBase(id, q string) ([]chat.Passage, error) {
-	x, _, err := h.openKB(id)
+// KBHit is a passage a search found, and which version it is from:
+// "original", "condensed", or "original" for a part whose condensed
+// version was rejected
+type KBHit struct {
+	chat.Passage
+	Version string `json:"version"`
+}
+
+// SearchKnowledgeBase is what a search finds in one knowledge base: what
+// the AI would find, so in what its search reads (the originals, the
+// condensed versions or both, best first).
+func (h *Hub) SearchKnowledgeBase(id, q string) ([]KBHit, error) {
+	x, root, err := h.openKB(id)
 	if err != nil {
 		return nil, err
 	}
-	defer x.Close()
-	p, err := x.Search(q, 20)
-	if p == nil {
-		p = []chat.Passage{}
+	x.Close()
+	kb := h.loadKBs(root)[slicesIndex(h.loadKBs(root), id)]
+	cond := filepath.Join(condenseDir(root, id), "index")
+	out := []KBHit{}
+	for _, dir := range h.kbSearchDirs(root, kb) {
+		y, err := chat.OpenIndexAt(dir)
+		if err != nil {
+			return out, err
+		}
+		ps, err := y.Search(q, 20)
+		y.Close()
+		if err != nil {
+			return out, err
+		}
+		for _, p := range ps {
+			v := "original"
+			if dir == cond && !strings.HasSuffix(p.Title, " (original)") {
+				v = "condensed"
+			}
+			p.Title = strings.TrimSuffix(strings.TrimSuffix(p.Title, " (condensed)"), " (original)")
+			out = append(out, KBHit{Passage: p, Version: v})
+		}
 	}
-	return p, err
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Score < out[j].Score })
+	if len(out) > 20 {
+		out = out[:20]
+	}
+	return out, nil
 }
