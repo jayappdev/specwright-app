@@ -7912,8 +7912,11 @@ export function createMockBackend(methods) {
         passages: docs * 7,
         tables: kb.sources.some((x) => /\.(csv|json)$/.test(x.value)) ? 1 : 0,
         bytes: docs * 4200,
+        // indexed before: only the changed files are read again
+        kept: kb.indexed ? Math.max(0, docs - (kb.changed ? 2 : 0)) : 0,
       };
       kb.indexed = now();
+      delete kb.changed;
       persist();
       return clone(kb);
     },
@@ -7969,6 +7972,11 @@ export function createMockBackend(methods) {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 20)
         .map(([p]) => p);
+    },
+    // the knowledge bases whose files changed since they were indexed (the
+    // preview: those marked changed)
+    async KnowledgeChanged() {
+      return (db.kbs || []).filter((k) => k.indexed && k.changed).map((k) => k.id);
     },
     async DeleteKnowledgeBase(id) {
       db.kbs = (db.kbs || []).filter((k) => k.id !== id);

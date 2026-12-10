@@ -109,6 +109,7 @@ const METHODS = [
   "SetTags",
   "ToolCategories",
   "KnowledgeBases",
+  "KnowledgeChanged",
   "ToolConnections",
   "Connectors",
   "SpecRequirements",

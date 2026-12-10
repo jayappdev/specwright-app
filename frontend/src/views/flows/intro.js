@@ -159,8 +159,19 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
     "\n\n---\nSOURCES connected to this conversation. Use them quietly whenever they help answer (no need to ask " +
     "first); read and query them, do not change them unless the person asks:\n" +
     sources.map(line).join("\n") +
+    kbsTogether(sources) +
     noWeb
   );
+}
+
+// kbsTogether: with several knowledge bases connected, one search_knowledge
+// call searches them all (their best passages, best first) instead of one
+// call each, or every knowledge base of the project
+function kbsTogether(sources) {
+  const ids = sources.filter((x) => x.kind === "kb").map((x) => x.value);
+  return ids.length > 1
+    ? `\nTo search the connected knowledge bases, search them together in one call: search_knowledge with kbs ${JSON.stringify(ids)} (one kb only when the question is clearly about it).`
+    : "";
 }
 
 // sourceDirs: the folders the AI reads the sources from (a connected

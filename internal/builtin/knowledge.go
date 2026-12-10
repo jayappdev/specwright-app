@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"sort"
 	"strings"
 
 	"codegen/internal/chat"
@@ -30,22 +32,34 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 	if len(all) == 0 {
 		return "This project has no knowledge bases yet (they are made on the Knowledge screen).", nil
 	}
-	pick := strings.ToLower(strings.TrimSpace(a.str("kb")))
+	// which: kb (one, or several separated by commas) and kbs; none: all
+	var picks []string
+	for _, p := range append(strings.Split(a.str("kb"), ","), a.strs("kbs")...) {
+		if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
+			picks = append(picks, p)
+		}
+	}
 	var kbs []KnowledgeInfo
 	for _, k := range all {
-		if pick == "" || strings.ToLower(k.ID) == pick || strings.ToLower(k.Name) == pick {
+		if len(picks) == 0 || slices.Contains(picks, strings.ToLower(k.ID)) || slices.Contains(picks, strings.ToLower(k.Name)) {
 			kbs = append(kbs, k)
 		}
 	}
-	if len(kbs) == 0 {
-		return "", fmt.Errorf("no knowledge base %q; call search_knowledge with no arguments to list them", a.str("kb"))
+	for _, p := range picks {
+		found := false
+		for _, k := range kbs {
+			found = found || strings.ToLower(k.ID) == p || strings.ToLower(k.Name) == p
+		}
+		if !found {
+			return "", fmt.Errorf("no knowledge base %q; call search_knowledge with no arguments to list them", p)
+		}
 	}
 	open := func(k KnowledgeInfo) (*chat.Index, error) { return chat.OpenIndexAt(k.Dir) }
 	q, sqlq := strings.TrimSpace(a.str("query")), strings.TrimSpace(a.str("sql"))
 	switch {
 	case sqlq != "":
 		if len(kbs) != 1 {
-			return "", errors.New(`name the knowledge base ("kb") to run SQL on`)
+			return "", errors.New(`name one knowledge base ("kb") to run SQL on`)
 		}
 		x, err := open(kbs[0])
 		if err != nil {
@@ -98,12 +112,14 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		}
 		return o.String(), nil
 	}
+	// the best passages of all of them together, best first (each
+	// knowledge base gives its k best; their BM25 scores are compared)
 	k := a.num("max_results", 6, 1, 15)
 	type hit struct {
 		kb string
 		p  chat.Passage
 	}
-	var per [][]hit
+	var hits []hit
 	for _, kb := range kbs {
 		x, err := open(kb)
 		if err != nil {
@@ -111,35 +127,27 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		}
 		ps, _ := x.Search(q, k)
 		x.Close()
-		var hs []hit
 		for _, p := range ps {
-			hs = append(hs, hit{kb.Name, p})
+			hits = append(hits, hit{kb.Name, p})
 		}
-		per = append(per, hs)
 	}
+	sort.SliceStable(hits, func(i, j int) bool { return hits[i].p.Score < hits[j].p.Score })
 	var out strings.Builder
 	n := 0
-	for i := 0; n < k; i++ { // the best of each knowledge base in turn
-		more := false
-		for _, hs := range per {
-			if i < len(hs) && n < k {
-				h := hs[i]
-				where := h.p.Title
-				if h.p.Heading != "" {
-					where += " › " + h.p.Heading
-				}
-				text := h.p.Text
-				if len(text) > kbPassageMax {
-					text = text[:kbPassageMax] + "…"
-				}
-				fmt.Fprintf(&out, "## %s — %s\n%s\n\n", h.kb, where, strings.TrimSpace(text))
-				n++
-				more = true
-			}
-		}
-		if !more {
+	for _, h := range hits {
+		if n == k {
 			break
 		}
+		where := h.p.Title
+		if h.p.Heading != "" {
+			where += " › " + h.p.Heading
+		}
+		text := h.p.Text
+		if len(text) > kbPassageMax {
+			text = text[:kbPassageMax] + "…"
+		}
+		fmt.Fprintf(&out, "## %s — %s\n%s\n\n", h.kb, where, strings.TrimSpace(text))
+		n++
 	}
 	if n == 0 {
 		return "Nothing in the knowledge bases matches. Try other words, or list them (no arguments).", nil

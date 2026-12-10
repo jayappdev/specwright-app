@@ -669,6 +669,10 @@ func (a *App) SaveHousekeeping(s core.HousekeepingSettings) (core.HousekeepingSe
 	return ok(a.hub.SaveHousekeeping(s))
 }
 
+// KnowledgeChanged lists the knowledge bases whose files changed since
+// they were indexed.
+func (a *App) KnowledgeChanged() ([]string, error) { return ok(a.hub.KnowledgeChanged()) }
+
 // Tags returns the project's knowledge base and skill tags.
 func (a *App) Tags() (map[string][]string, error) { return ok(a.hub.Tags()) }
 

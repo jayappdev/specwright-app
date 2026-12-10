@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 
 	"codegen/internal/bus"
@@ -159,7 +160,15 @@ func (h *Hub) searchKBs(ids, queries []string, standard bool) (string, []consult
 	root := h.Root()
 	kbs := h.loadKBs(root)
 	var b strings.Builder
-	var used []consulted
+	used := make([]consulted, 0, len(ids))
+	// every knowledge base's passages for every query, then the best of
+	// them all first, so the budget goes to the best matches (not to the
+	// first knowledge base listed)
+	type hit struct {
+		at int // in used
+		p  chat.Passage
+	}
+	var hits []hit
 	seen := map[string]bool{}
 	for _, id := range ids {
 		c := consulted{KB: id, Name: id, Standard: standard}
@@ -179,20 +188,26 @@ func (h *Hub) searchKBs(ids, queries []string, standard bool) (string, []consult
 			used = append(used, c)
 			continue
 		}
+		used = append(used, c)
 		for _, q := range queries {
 			ps, _ := x.Search(q, perQuery)
 			for _, p := range ps {
 				k := id + "\x00" + p.Name + "\x00" + p.Heading
-				if seen[k] || b.Len() > maxStandardsChars {
-					continue
+				if !seen[k] {
+					seen[k] = true
+					hits = append(hits, hit{len(used) - 1, p})
 				}
-				seen[k] = true
-				c.Passages++
-				writePassage(&b, c.Name, p)
 			}
 		}
 		x.Close()
-		used = append(used, c)
+	}
+	sort.SliceStable(hits, func(i, j int) bool { return hits[i].p.Score < hits[j].p.Score })
+	for _, h := range hits {
+		if b.Len() > maxStandardsChars {
+			break
+		}
+		used[h.at].Passages++
+		writePassage(&b, used[h.at].Name, h.p)
 	}
 	return b.String(), used
 }
