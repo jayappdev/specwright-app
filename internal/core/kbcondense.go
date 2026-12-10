@@ -70,7 +70,16 @@ type CondensedDoc struct {
 	// place in it (from 1)
 	Doc  string `json:"doc,omitempty"`
 	Part int    `json:"part,omitempty"`
+	// Review: the person's decision on it: "" not reviewed yet,
+	// "approved", or "rejected" (search reads the original in its place,
+	// and condensing again redoes it); a new condensed version clears it
+	Review string `json:"review,omitempty"`
 }
+
+const (
+	ReviewApproved = "approved"
+	ReviewRejected = "rejected"
+)
 
 // docKey: the document a condensed version belongs to, for ordering
 func (d CondensedDoc) docKey() string { return firstNonEmpty(d.Doc, d.Name) }
@@ -403,7 +412,7 @@ func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
 	p.Documents, p.Split = len(docs), len(split)
 	var todo []condenseSource
 	for _, s := range srcs {
-		if d, ok := old[s.name]; ok && d.Stamp == s.stamp && d.Error == "" && fileExists(filepath.Join(root, filepath.FromSlash(d.File))) {
+		if d, ok := old[s.name]; ok && d.Stamp == s.stamp && d.Error == "" && d.Review != ReviewRejected && fileExists(filepath.Join(root, filepath.FromSlash(d.File))) {
 			continue
 		}
 		todo = append(todo, s)
@@ -454,7 +463,7 @@ func (h *Hub) CondenseKnowledgeBase(id string) (CondenseState, error) {
 	var todo []condenseSource
 	var keep []CondensedDoc
 	for _, s := range srcs {
-		if d, ok := old[s.name]; ok && d.Stamp == s.stamp && d.Error == "" && fileExists(filepath.Join(root, filepath.FromSlash(d.File))) {
+		if d, ok := old[s.name]; ok && d.Stamp == s.stamp && d.Error == "" && d.Review != ReviewRejected && fileExists(filepath.Join(root, filepath.FromSlash(d.File))) {
 			keep = append(keep, d)
 			continue
 		}
@@ -519,9 +528,10 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 	ai := h.jobAI(ctx, kb, job, h.cheapModel(""))
 	dir := condenseDir(root, kb.ID)
 	_ = os.MkdirAll(filepath.Join(dir, "docs"), 0o755)
-	used := map[string]bool{}
+	used := map[string]bool{} // files in docs/, by their path there
+	docsDir := kbCondensedDir + "/" + kb.ID + "/docs/"
 	for _, d := range st.Docs {
-		used[filepath.Base(d.File)] = true
+		used[strings.TrimPrefix(d.File, docsDir)] = true
 	}
 	// save keeps one document's condensed version (or its error)
 	save := func(s condenseSource, md string, missing []string, u store.Usage, err error) {
@@ -530,12 +540,8 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		if err != nil {
 			d.Error = shortErr(err)
 		} else {
-			fname := s.name
-			if s.doc != "" { // a section: the document's name, then the section's
-				_, sec, _ := strings.Cut(s.name, "#")
-				fname = strings.TrimSuffix(s.doc, filepath.Ext(s.doc)) + " " + sec + ".md"
-			}
-			rel := kbCondensedDir + "/" + kb.ID + "/docs/" + condenseFileName(fname, used)
+			rel := docsDir + condensePath(s, used)
+			_ = os.MkdirAll(filepath.Dir(filepath.Join(root, filepath.FromSlash(rel))), 0o755)
 			if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(md+"\n"), 0o644); err != nil {
 				d.Error = shortErr(err)
 			} else {
@@ -601,6 +607,26 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		st.Error = "its index: " + shortErr(err)
 		condenseMu.Unlock()
 	}
+}
+
+// condensePath: where a condensed version goes in docs/: a document as
+// one file named after it; a long document's sections in a folder named
+// after it, one file each, numbered in its order ("manual/02-refunds.md")
+func condensePath(s condenseSource, used map[string]bool) string {
+	if s.doc == "" {
+		return condenseFileName(s.name, used)
+	}
+	folder := strings.TrimSuffix(condenseFileName(s.doc, map[string]bool{}), ".md")
+	_, sec, _ := strings.Cut(s.name, "#")
+	sub := map[string]bool{}
+	for f := range used {
+		if rest, ok := strings.CutPrefix(f, folder+"/"); ok {
+			sub[rest] = true
+		}
+	}
+	f := folder + "/" + condenseFileName(fmt.Sprintf("%02d-%s", s.part, sec), sub)
+	used[f] = true
+	return f
 }
 
 // condenseFileName: the document's condensed file, named after it
@@ -1211,6 +1237,18 @@ func (h *Hub) condenseSummary(root string, ai aiFunc, kb KnowledgeBase, docs []C
 // indexCondensed builds the condensed versions' own index (and the summary
 // as one more document), swapped in at the end.
 func (h *Hub) indexCondensed(root, id string, docs []CondensedDoc, summary string) error {
+	defer h.writeContents(root, id, docs, summary)
+	// a rejected one: its original, so search loses nothing
+	orig := map[string]condenseSource{}
+	for _, d := range docs {
+		if d.Review == ReviewRejected {
+			srcs, _, _ := h.condenseSources(id)
+			for _, s := range srcs {
+				orig[s.name] = s
+			}
+			break
+		}
+	}
 	dir := filepath.Join(condenseDir(root, id), "index")
 	tmp := dir + ".new"
 	_ = os.RemoveAll(tmp)
@@ -1222,6 +1260,13 @@ func (h *Hub) indexCondensed(root, id string, docs []CondensedDoc, summary strin
 		return err
 	}
 	for _, d := range docs {
+		if s, ok := orig[d.Name]; ok && d.Review == ReviewRejected {
+			if _, err := x.Add(chat.Data{Name: d.Name, Title: d.Title + " (original)"}, s.text); err != nil {
+				x.Close()
+				return err
+			}
+			continue
+		}
 		if d.File == "" {
 			continue
 		}
@@ -1249,10 +1294,27 @@ func (h *Hub) indexCondensed(root, id string, docs []CondensedDoc, summary strin
 type CondensedDocument struct {
 	CondensedDoc
 	Markdown string `json:"markdown"`
+	Original string `json:"original"` // the original, as condensed, to compare
 }
 
 // CondensedDocument reads a document's condensed version.
 func (h *Hub) CondensedDocument(id, name string) (CondensedDocument, error) {
+	d, err := h.condensedDocument(id, name)
+	if err == nil {
+		if srcs, _, e := h.condenseSources(id); e == nil {
+			var parts []string
+			for _, s := range srcs {
+				if s.name == name || s.doc == name {
+					parts = append(parts, s.text)
+				}
+			}
+			d.Original = strings.Join(parts, "\n\n")
+		}
+	}
+	return d, err
+}
+
+func (h *Hub) condensedDocument(id, name string) (CondensedDocument, error) {
 	root, err := h.need()
 	if err != nil {
 		return CondensedDocument{}, err
@@ -1282,6 +1344,14 @@ func (h *Hub) CondensedDocument(id, name string) (CondensedDocument, error) {
 		}
 		out.Bytes += d.Bytes
 		out.Size += d.Size
+		switch { // the document's review: rejected if a section is, approved when all are
+		case out.Part == 0:
+			out.Review, out.Part = d.Review, 1
+		case d.Review == ReviewRejected || out.Review == ReviewRejected:
+			out.Review = ReviewRejected
+		case d.Review != out.Review:
+			out.Review = ""
+		}
 		out.Missing = append(out.Missing, d.Missing...)
 		if d.At.After(out.At) {
 			out.At = d.At
@@ -1296,6 +1366,7 @@ func (h *Hub) CondensedDocument(id, name string) (CondensedDocument, error) {
 		}
 	}
 	if out.Name != "" {
+		out.Part = 0
 		out.Markdown = strings.Join(md, "\n\n") + "\n"
 		return out, nil
 	}
@@ -1361,4 +1432,133 @@ func keyTerms(root, id string) string {
 		}
 	}
 	return ""
+}
+
+// contentsFile: the condensed versions' table of contents, beside them
+const contentsFile = "contents.md"
+
+// writeContents writes contents.md: each document, a long one's sections
+// in order, with its file, size, the topics it covers and its review, and
+// the name search_knowledge reads it by. The AI reads it to pull in only
+// what a conversation needs; people open it to find their way.
+func (h *Hub) writeContents(root, id string, docs []CondensedDoc, summary string) {
+	name := id
+	if list := h.loadKBs(root); len(list) > 0 {
+		for _, k := range list {
+			if k.ID == id {
+				name = k.Name
+			}
+		}
+	}
+	dir := condenseDir(root, id)
+	var b strings.Builder
+	parts, docN := 0, map[string]bool{}
+	for _, d := range docs {
+		if d.File != "" || d.Review == ReviewRejected {
+			parts++
+			docN[d.docKey()] = true
+		}
+	}
+	fmt.Fprintf(&b, "# Contents of %s\n\n%d documents", name, len(docN))
+	if parts > len(docN) {
+		fmt.Fprintf(&b, " in %d parts", parts)
+	}
+	b.WriteString(". Read one with search_knowledge `read` and its name; `\"all\"` only when all of it is needed.\n")
+	if strings.TrimSpace(summary) != "" {
+		b.WriteString("\nThe summary (topics, key terms, questions it answers): [summary.md](summary.md)\n")
+	}
+	last := ""
+	for _, d := range docs {
+		if d.File == "" && d.Review != ReviewRejected {
+			continue
+		}
+		indent := ""
+		if d.Doc != "" {
+			if d.Doc != last {
+				fmt.Fprintf(&b, "\n## %s\n\n", d.Doc)
+			}
+			indent = ""
+		} else {
+			fmt.Fprintf(&b, "\n## %s\n\n", d.Name)
+		}
+		last = d.docKey()
+		title := d.Title
+		if d.Doc != "" {
+			if _, h, ok := strings.Cut(d.Title, " › "); ok {
+				title = h
+			}
+		}
+		state := map[string]string{"": "to review", ReviewApproved: "approved", ReviewRejected: "rejected: the original is read"}[d.Review]
+		link := title
+		if d.File != "" {
+			link = fmt.Sprintf("[%s](%s)", title, strings.TrimPrefix(d.File, kbCondensedDir+"/"+id+"/"))
+		}
+		fmt.Fprintf(&b, "%s- %s — `%s` · %s → %s · %s\n", indent, link, d.Name, kbChars(d.Bytes), kbChars(d.Size), state)
+		if d.File != "" && d.Review != ReviewRejected {
+			if t, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File))); err == nil {
+				var topics []string
+				for _, l := range strings.Split(string(t), "\n") {
+					if h, ok := strings.CutPrefix(strings.TrimSpace(l), "### "); ok {
+						topics = append(topics, strings.TrimSpace(h))
+					}
+				}
+				if len(topics) > 0 {
+					if len(topics) > 25 {
+						topics = append(topics[:25], fmt.Sprintf("… %d more", len(topics)-25))
+					}
+					fmt.Fprintf(&b, "%s  - topics: %s\n", indent, strings.Join(topics, " · "))
+				}
+			}
+		}
+	}
+	_ = os.WriteFile(filepath.Join(dir, contentsFile), []byte(b.String()), 0o644)
+}
+
+func kbChars(n int) string {
+	if n >= 1000 {
+		return fmt.Sprintf("%.1fk", float64(n)/1000)
+	}
+	return fmt.Sprint(n)
+}
+
+// ReviewCondensed records the person's decision on condensed versions
+// (by name; a long document's name covers its sections): approved,
+// rejected (search reads the original instead, and condensing again
+// redoes it) or "" (not reviewed). Search's index and the contents follow.
+func (h *Hub) ReviewCondensed(id string, names []string, verdict string) (CondenseState, error) {
+	root, err := h.need()
+	if err != nil {
+		return CondenseState{}, err
+	}
+	if verdict != "" && verdict != ReviewApproved && verdict != ReviewRejected {
+		return CondenseState{}, fmt.Errorf("a review is approved, rejected or none, not %q", verdict)
+	}
+	condenseMu.Lock()
+	if condenseJobs[root+"\x00"+id] != nil {
+		condenseMu.Unlock()
+		return CondenseState{}, errors.New("it is condensing: review when it is done")
+	}
+	condenseMu.Unlock()
+	st := loadCondensed(root, id)
+	want := map[string]bool{}
+	for _, n := range names {
+		want[n] = true
+	}
+	n := 0
+	for i, d := range st.Docs {
+		if (want[d.Name] || want[d.Doc]) && (d.File != "" || verdict != ReviewApproved) {
+			st.Docs[i].Review = verdict
+			n++
+		}
+	}
+	if n == 0 {
+		return st, errors.New("none of those is condensed")
+	}
+	if err := saveCondensed(root, st); err != nil {
+		return st, err
+	}
+	if err := h.indexCondensed(root, id, st.Docs, st.Summary); err != nil {
+		return st, err
+	}
+	return st, nil
 }

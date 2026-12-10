@@ -82,13 +82,37 @@ base to search), and the questions it answers.
 Nothing is lost unnoticed: each condensed document is checked against its
 original, and every number, amount with its unit, ID, code, link, path and
 name must still be in it. What is missing goes back to the AI once; what
-is still missing is listed, and the card says how many documents are **to
-review**. Open them to compare the original and the condensed version
-side by side, and edit the condensed file where something matters.
+is still missing is listed.
+
+Once condensed, the card shows one line: how many documents and parts,
+how much shorter, a chip with how many are **to review**, what search
+reads, **Review**, and **⋯** (Condense again, the AI's work in Ask AI).
+
+**Review** opens a page with every condensed document, a long one's
+sections under it. Filter by To review, May lack something, Approved,
+Rejected or All. Pick one to see it condensed beside its original (or
+either alone), with anything that may be missing named above it, then:
+
+- **Approve** (A): it keeps what matters;
+- **Reject** (R): search reads its original instead, and **Redo
+  rejected** (or Condense again) condenses it again;
+- **Undo**: back to review.
+
+The next one to review opens after each decision; ↑ and ↓ move. Tick
+several to approve or reject them together, or **Approve all with nothing
+missing**. The summary of the knowledge base is at the top.
+
+Condensing writes, beside the condensed files, **contents.md**: each
+document and section with its file, size, the topics it covers, its
+review, and the name the AI reads it by. A long document's sections go in
+a folder of their own, one file each, numbered in order
+(`docs/manual/02-refunds.md`). When search reads the condensed versions,
+the AI's `contents` is this file, so it pulls in only what it needs.
 
 The originals stay as they are. **Search reads** on the card chooses what
 the AI searches: the originals (the default), the condensed versions, or
-both. Condensing again redoes only the documents that changed since (index
+both. Condensing again redoes only the documents that changed since, and the
+rejected ones (index
 the knowledge base first, so it sees the changes). It costs about one AI
 request per document (more for long ones, fewer for short ones, which go
 several to a request) and one for the summary; the card says how many

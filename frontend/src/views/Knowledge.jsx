@@ -23,6 +23,7 @@ import { openFilePicker } from "../components/filePick.js";
 import { categoryOf } from "../toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
 import { KBView, openKBView } from "./KBView.jsx";
+import { CondenseReview } from "./CondenseReview.jsx";
 import { CondenseRow, loadCondense } from "./KnowledgeCondense.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
@@ -174,6 +175,7 @@ export function Knowledge() {
   }, [S.ws?.root]);
   if (!S.ws) return <NeedWorkspace what="knowledge" />;
   if (S.knView?.id) return <KBView />;
+  if (S.knReview?.id) return <CondenseReview />;
   const tagged = (key) => !k.tag || itemTags(key).includes(k.tag);
   const kbs = (k.list || []).filter(
     (kb) => tagged(kbTagKey(kb.id)) && matchesQuery(k.q, [kbTexts(kb), tagTexts(kbTagKey(kb.id))]),
@@ -313,7 +315,7 @@ export function Knowledge() {
                       </ul>
                     </details>
                   )}
-                  <CondenseRow kb={kb} busy={!!k.busy} onReview={() => openKBView(kb.id, { review: true })} />
+                  <CondenseRow kb={kb} busy={!!k.busy} />
                   <div className="kn-card-acts">
                     {kb.indexed && (
                       <button

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -24,6 +25,9 @@ type KnowledgeInfo struct {
 	// Search: the indexes a search reads (the originals, their condensed
 	// versions, or both); none: Dir
 	Search []string
+	// Contents: its table of contents file, when it reads condensed
+	// versions (contents returns it)
+	Contents string
 }
 
 func (k KnowledgeInfo) searchDirs() []string {
@@ -255,6 +259,11 @@ func (k KnowledgeInfo) kbReadDir() string {
 // sections), each with its size and headings, so the AI can read only the
 // ones a conversation needs
 func kbContents(k KnowledgeInfo) (string, error) {
+	if k.Contents != "" {
+		if b, err := os.ReadFile(k.Contents); err == nil {
+			return strings.TrimSpace(string(b)), nil
+		}
+	}
 	x, err := chat.OpenIndexAt(k.kbReadDir())
 	if err != nil {
 		return "", err

@@ -427,10 +427,22 @@ func TestCondenseInSectionsAndReadOnDemand(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Fatalf("%v", names)
 	}
+	// a long document's sections: a folder of their own, numbered in order
+	files := []string{}
 	for _, d := range st.Docs {
-		_, sec, _ := strings.Cut(d.Name, "#")
-		if d.Error != "" || d.File == "" || !strings.Contains(filepath.Base(d.File), "manual-"+strings.TrimPrefix(sec, "manual-")) && d.Doc != "" {
+		if d.Error != "" || d.File == "" {
 			t.Fatalf("%+v", d)
+		}
+		files = append(files, strings.TrimPrefix(d.File, kbCondensedDir+"/"+kb.ID+"/docs/"))
+	}
+	if !slices.Equal(files, []string{"docs-manual/01-manual-refunds.md", "docs-manual/02-manual-shipping.md", "docs-manual/03-manual-warranty.md", "docs-short.md"}) {
+		t.Fatal(files)
+	}
+	// a table of contents beside them
+	contents, _ := os.ReadFile(filepath.Join(condenseDir(root, kb.ID), contentsFile))
+	for _, want := range []string{"# Contents of Docs", "2 documents in 4 parts", "## docs/manual.md", "[Manual › Warranty](docs/docs-manual/03-manual-warranty.md) — `docs/manual.md#manual-warranty`", "to review"} {
+		if !strings.Contains(string(contents), want) {
+			t.Fatalf("%q not in\n%s", want, contents)
 		}
 	}
 	// only the warranty changes: only it is condensed again
@@ -500,5 +512,42 @@ func TestCondenseInSectionsAndReadOnDemand(t *testing.T) {
 	}
 	if _, err := h.tools.Call(ctx, "search_knowledge", map[string]any{"kb": kb.ID, "read": "nothing-here"}); err == nil {
 		t.Fatal("an unknown name is an error")
+	}
+	// the AI's contents: the table of contents
+	if toc = call(map[string]any{"contents": true}); !strings.HasPrefix(toc, "# Contents of Docs") {
+		t.Fatal(toc)
+	}
+	// review: the original to compare; rejecting one has search read its
+	// original, and condensing again redo it; approving is recorded
+	cd, err := h.CondensedDocument(kb.ID, "docs/manual.md#manual-warranty")
+	if err != nil || !strings.Contains(cd.Original, "Rule W-2 applies to every order") || !strings.Contains(cd.Markdown, "- Rule W-2 applies.") {
+		t.Fatal(err, cd)
+	}
+	if _, err := h.ReviewCondensed(kb.ID, []string{"docs/manual.md#manual-warranty"}, ReviewRejected); err != nil {
+		t.Fatal(err)
+	}
+	if w = call(map[string]any{"read": []any{"docs/manual.md#Warranty"}}); !strings.Contains(w, "Rule W-2 applies to every order") {
+		t.Fatal("a rejected one reads the original:", w)
+	}
+	if plan, _ := h.PlanCondense(kb.ID); plan.ToDo != 1 {
+		t.Fatalf("condensing again redoes the rejected one: %+v", plan)
+	}
+	st, err = h.ReviewCondensed(kb.ID, []string{"docs/manual.md"}, ReviewApproved) // a document: all its sections
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range st.Docs {
+		if d.Doc == "docs/manual.md" && d.Review != ReviewApproved || d.Name == "docs/short.md" && d.Review != "" {
+			t.Fatalf("%+v", d)
+		}
+	}
+	if whole, _ := h.CondensedDocument(kb.ID, "docs/manual.md"); whole.Review != ReviewApproved {
+		t.Fatalf("%+v", whole.CondensedDoc)
+	}
+	if c, _ := os.ReadFile(filepath.Join(condenseDir(root, kb.ID), contentsFile)); !strings.Contains(string(c), "approved") {
+		t.Fatal(string(c))
+	}
+	if _, err := h.ReviewCondensed(kb.ID, []string{"x"}, "maybe"); err == nil {
+		t.Fatal("not a review")
 	}
 }
