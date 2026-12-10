@@ -40,6 +40,7 @@ import { Tools } from "./views/Tools.jsx";
 import { Inputs } from "./views/Inputs.jsx";
 import { Workflow } from "./views/Workflow.jsx";
 import { Requirements } from "./views/Requirements.jsx";
+import { Dossier } from "./views/Dossier.jsx";
 import { Files } from "./views/Files.jsx";
 import { Metrics } from "./views/Metrics.jsx";
 import { History } from "./views/History.jsx";
@@ -80,6 +81,7 @@ const VIEWS = [
   { id: "inputs", label: "Choose input", tab: "Input", icon: Icon.inputs, C: Inputs },
   { id: "workflow", label: "Run spec workflow", tab: "Run", icon: Icon.workflow, C: Workflow },
   { id: "requirements", label: "Requirements", tab: "Requirements", icon: Icon.check, C: Requirements },
+  { id: "dossier", label: "Dossier", tab: "Dossier", icon: Icon.file, C: Dossier },
   { id: "flowstart", label: "What's on your mind", tab: "Start", icon: Icon.spark, C: FlowStart },
   { id: "flows", label: "Flow designer", tab: "Library", icon: Icon.flow, C: Flows },
   { id: "flowrun", label: "Run flows", tab: "Runs", icon: Icon.run, C: FlowRun },
@@ -104,7 +106,7 @@ export const SECTIONS = {
   spec: {
     label: "Spec workflow",
     icon: Icon.workflow,
-    views: ["wizard", "inputs", "workflow", "requirements"],
+    views: ["wizard", "inputs", "workflow", "requirements", "dossier"],
     first: "workflow",
   },
   flowsec: {

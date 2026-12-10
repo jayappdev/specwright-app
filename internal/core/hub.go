@@ -875,7 +875,12 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	h.mu.RLock()
 	isDoc := h.wf != nil && h.wf.Index(stepID) >= 0 && h.wf.Steps[h.wf.Index(stepID)].Cmd == workflow.DocumentCmd
 	docProject := h.profile.SpecProject
+	var step workflow.Step
+	if i := h.wf.Index(stepID); i >= 0 {
+		step = h.wf.Steps[i]
+	}
 	h.mu.RUnlock()
+	brief := h.baselineBrief(root, docProject, step) // takes h.mu itself (baselinekb.go)
 	if isDoc {
 		docDir := root
 		if docProject != "" {
@@ -906,6 +911,9 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	}
 	if workflow.IsTrackCmd(w.Steps[i].Cmd) {
 		w.Steps[i].Guide = trackGuide(dir, project, workflow.TrackOf(w.ID), w.Steps[i].Cmd)
+		if brief != "" {
+			w.Steps[i].Guide += "\n\n" + brief
+		}
 	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
@@ -957,6 +965,9 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	st := h.wf.Steps[i]
 	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: h.wf.Budget, Retries: st.Retries, Gate: st.Gate,
 		Title: st.Title, Ask: strings.TrimSpace(st.Input)}
+	if h.wf.Autopilot && workflow.ReadOnlyCmd(st.Cmd) {
+		o.Gate = false // Autopilot: a step that only reads and writes documents does not stop (autopilot.go)
+	}
 	if specRun {
 		o.ListTools = extension.SpecTools
 	}
@@ -992,6 +1003,10 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 		h.mu.Lock()
 		delete(h.runs, run.Session.ID)
 		h.mu.Unlock()
+		if writesBaseline(st.Cmd) {
+			h.indexBaseline() // the baseline as a knowledge base (baselinekb.go)
+		}
+		h.autopilotNext(stepID)
 	}()
 	return run.Session.ID, nil
 }

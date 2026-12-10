@@ -1045,6 +1045,20 @@ func (a *App) SwitchTrack(track string) (*workflow.Workflow, error) {
 	return ok(a.hub.SwitchTrack(track))
 }
 
+// SetAutopilot: read-only steps run without stopping, and the next step
+// starts on its own once one is approved.
+func (a *App) SetAutopilot(on bool) (*workflow.Workflow, error) { return a.hub.SetAutopilot(on) }
+
+// TrackWork is a piece of work's record: its documents, impact map,
+// verdict and the baseline ("" is the work under way).
+func (a *App) TrackWork(folder string) (core.TrackWork, error) { return a.hub.TrackWorkOf(folder) }
+
+// ExportDossier writes a piece of work's dossier (md, docx, pdf or html)
+// into its folder and returns its path.
+func (a *App) ExportDossier(folder, to string) (string, error) {
+	return a.hub.ExportDossier(folder, to)
+}
+
 // NextSlice sets a sliced track's slice and its check back to pending,
 // for the next slice.
 func (a *App) NextSlice() error { return a.hub.NextSlice() }

@@ -179,6 +179,17 @@ var Tracks = []TrackDef{
 	}},
 }
 
+// ReadOnlyCmd reports a track step that only reads the code and writes
+// documents (no production code, no tests): Autopilot runs it without a
+// gate.
+func ReadOnlyCmd(cmd string) bool {
+	switch cmd {
+	case DiscoverCmd, CauseCmd, InventoryCmd, MapCmd:
+		return true
+	}
+	return false
+}
+
 // TrackByID finds a track (nil for Feature or an unknown id).
 func TrackByID(id string) *TrackDef {
 	for i := range Tracks {

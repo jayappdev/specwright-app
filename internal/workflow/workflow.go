@@ -137,6 +137,9 @@ type Workflow struct {
 	// Context narrows what the steps bring in (chosen on Choose input).
 	Context RunContext `json:"context"`
 	Steps   []Step     `json:"steps"`
+	// Autopilot: read-only steps run without a gate, and the next step
+	// starts on its own once one is approved (core/autopilot.go)
+	Autopilot bool `json:"autopilot,omitempty"`
 }
 
 // Current is the first step not yet approved (or the last step).
