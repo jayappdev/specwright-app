@@ -7960,6 +7960,98 @@ export function createMockBackend(methods) {
       }
       return { ...e, passages: kbPassages(name, d.title, text), file: db.files[name] != null ? name : "" };
     },
+    // condensing a knowledge base (core kbcondense.go): the preview
+    // shortens each document a little and flags one for review
+    async PlanCondense(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb?.indexed) throw new Error("index it first: condensing reads its documents as indexed");
+      const docs = kbDocs(kb).filter((d) => d.kind !== "table");
+      const done = new Set(((db.condense || {})[id]?.docs || []).map((d) => d.name));
+      const toDo = docs.filter((d) => !done.has(d.name)).length;
+      return { documents: docs.length, toDo, calls: toDo + 1, tables: kbDocs(kb).length - docs.length };
+    },
+    async CondenseStatus(id) {
+      return clone((db.condense || {})[id] || { kb: id, docs: [] });
+    },
+    async StopCondense(id) {
+      const st = (db.condense || {})[id];
+      if (st) st.stop = true;
+    },
+    async CondenseKnowledgeBase(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb?.indexed) throw new Error("index it first: condensing reads its documents as indexed");
+      db.condense ||= {};
+      const prev = db.condense[id] || { docs: [] };
+      const have = new Set(prev.docs.map((d) => d.name));
+      const todo = kbDocs(kb).filter((d) => d.kind !== "table" && !have.has(d.name));
+      const st = (db.condense[id] = {
+        ...prev,
+        kb: id,
+        running: true,
+        done: 0,
+        total: todo.length,
+        started: now(),
+        error: "",
+      });
+      (async () => {
+        for (const d of todo) {
+          if (st.stop) break;
+          emit({
+            type: "kb.condense",
+            summary: "condensing " + d.title,
+            kb: id,
+            done: st.done,
+            total: st.total,
+            running: true,
+          });
+          await wait(500);
+          const md = `## What to do\n- ${d.title}: the facts and rules, in short.\n\n## How to do\n1. The steps, in order.`;
+          const file = `.codegen/knowledge/condensed/${id}/docs/${slug(d.name)}.md`;
+          db.files[file] = md + "\n";
+          st.docs.push({
+            name: d.name,
+            title: d.title,
+            file,
+            bytes: d.text.length,
+            size: Math.round(d.text.length * 0.45),
+            missing: st.docs.length === 1 ? ["FIN-7", "2 days"] : [],
+            at: now(),
+          });
+          st.done++;
+        }
+        st.summary =
+          "## Topics\n- " +
+          kb.name +
+          "\n\n## Key terms\nrefund (money back), freight (pallet)\n\n## Answers questions like\n- Can I return an opened item?";
+        st.running = false;
+        st.finished = now();
+        if (st.stop) st.error = "stopped: the rest is not condensed";
+        delete st.stop;
+        persist();
+        emit({
+          type: "kb.condense",
+          summary: "done",
+          kb: id,
+          done: st.done,
+          total: st.total,
+          running: false,
+        });
+      })();
+      return clone(st);
+    },
+    async CondensedDocument(id, name) {
+      const d = ((db.condense || {})[id]?.docs || []).find((x) => x.name === name);
+      if (!d) throw new Error(name + " is not condensed yet");
+      return { ...clone(d), markdown: db.files[d.file] || "" };
+    },
+    async SetKnowledgeUse(id, use) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      if (use && !(db.condense || {})[id]?.docs?.length) throw new Error("condense it first");
+      kb.use = use || "";
+      persist();
+      return clone(kb);
+    },
     // feedback on an answer (core feedback.go): the preview proposes one
     // correction for a knowledge base and one step for a skill
     async ProposeFeedback(r) {

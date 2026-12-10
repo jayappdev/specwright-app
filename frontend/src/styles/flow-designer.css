@@ -2291,6 +2291,69 @@
   }
 }
 
+/* condensing a knowledge base (KnowledgeCondense.jsx) */
+.kc-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--fi-radius);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.kc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.kc-note {
+  margin: 0;
+  font-size: 12px;
+}
+.kc-review {
+  cursor: pointer;
+  border: 0;
+}
+.kc-use {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.kc-use select {
+  width: auto;
+}
+.kc-summary summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+}
+.kc-summary .rich {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.kc-tabs {
+  margin-bottom: 10px;
+}
+.kc-tabs button[aria-selected="true"] {
+  background: var(--select-bg);
+  color: var(--select-fg);
+  font-weight: 600;
+}
+.kc-filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.kc-missing ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
 /* feedback on an answer (components/AnswerFeedback.jsx) */
 .afb-thumbs {
   display: inline-flex;

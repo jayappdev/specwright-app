@@ -62,6 +62,35 @@ quick and to the point:
 - In the Spec workflow, give each persona only the knowledge bases its
   steps need: they are searched at every step.
 
+## Condensing a knowledge base
+
+**Condense…** on a knowledge base's card has the AI rewrite each of its
+documents to be concise and precise, losing nothing, in two parts:
+
+- **What to do**: the facts, rules, policies, definitions, limits and
+  decisions, as short points under the document's topics;
+- **How to do**: the procedures, as numbered steps, with commands, code
+  and SQL unchanged.
+
+It also writes a **summary** of the whole: its topics, its key terms with
+the other words people ask with (these help the AI pick which knowledge
+base to search), and the questions it answers.
+
+Nothing is lost unnoticed: each condensed document is checked against its
+original, and every number, amount with its unit, ID, code, link, path and
+name must still be in it. What is missing goes back to the AI once; what
+is still missing is listed, and the card says how many documents are **to
+review**. Open them to compare the original and the condensed version
+side by side, and edit the condensed file where something matters.
+
+The originals stay as they are. **Search reads** on the card chooses what
+the AI searches: the originals (the default), the condensed versions, or
+both. Condensing again redoes only the documents that changed since (index
+the knowledge base first, so it sees the changes). It costs one AI
+request per document (more for long ones) and one for the summary; the
+card says how many before it starts, and Metrics counts them under
+Knowledge bases. Tables are searched as they are.
+
 ## Tags and folding
 
 Tag knowledge bases and skills to find them again: type in **+ add tags**

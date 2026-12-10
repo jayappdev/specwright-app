@@ -669,6 +669,32 @@ func (a *App) SaveHousekeeping(s core.HousekeepingSettings) (core.HousekeepingSe
 	return ok(a.hub.SaveHousekeeping(s))
 }
 
+// PlanCondense says what condensing a knowledge base would do.
+func (a *App) PlanCondense(id string) (core.CondensePlan, error) { return a.hub.PlanCondense(id) }
+
+// CondenseKnowledgeBase starts condensing a knowledge base.
+func (a *App) CondenseKnowledgeBase(id string) (core.CondenseState, error) {
+	return ok(a.hub.CondenseKnowledgeBase(id))
+}
+
+// CondenseStatus is a knowledge base's condensing as it stands.
+func (a *App) CondenseStatus(id string) (core.CondenseState, error) {
+	return ok(a.hub.CondenseStatus(id))
+}
+
+// StopCondense stops a knowledge base's condensing.
+func (a *App) StopCondense(id string) error { return a.hub.StopCondense(id) }
+
+// CondensedDocument is one document's condensed version.
+func (a *App) CondensedDocument(id, name string) (core.CondensedDocument, error) {
+	return ok(a.hub.CondensedDocument(id, name))
+}
+
+// SetKnowledgeUse says what a knowledge base's search reads.
+func (a *App) SetKnowledgeUse(id, use string) (core.KnowledgeBase, error) {
+	return ok(a.hub.SetKnowledgeUse(id, use))
+}
+
 // ProposeFeedback turns feedback on an answer into proposals.
 func (a *App) ProposeFeedback(r core.FeedbackRequest) (core.FeedbackProposals, error) {
 	return ok(a.hub.ProposeFeedback(r))

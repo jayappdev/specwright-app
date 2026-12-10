@@ -17,36 +17,39 @@ import (
 
 // The ledger's Workflow for what is not a spec workflow.
 const (
-	ledgerChat     = "chat:" // + the Chatflow's id
-	ledgerDesigner = "flow-designer"
-	ledgerMemory   = "chat-memory"
-	ledgerTools    = "tools"    // writing or testing a tool, writing a script
-	ledgerToolAI   = "tool-ai"  // a tool's own AI, outside any run
-	ledgerFeedback = "feedback" // proposals from feedback on an answer
+	ledgerChat      = "chat:" // + the Chatflow's id
+	ledgerDesigner  = "flow-designer"
+	ledgerMemory    = "chat-memory"
+	ledgerTools     = "tools"     // writing or testing a tool, writing a script
+	ledgerToolAI    = "tool-ai"   // a tool's own AI, outside any run
+	ledgerKnowledge = "knowledge" // condensing knowledge bases
+	ledgerFeedback  = "feedback"  // proposals from feedback on an answer
 )
 
 // Metrics sources, in the order Metrics shows them.
 const (
-	srcWorkflow = "workflow"
-	srcAsk      = "ask"
-	srcFlows    = "flows"
-	srcChats    = "chats"
-	srcDesigner = "designer"
-	srcMemory   = "memory"
-	srcTools    = "tools"
+	srcWorkflow  = "workflow"
+	srcAsk       = "ask"
+	srcFlows     = "flows"
+	srcChats     = "chats"
+	srcDesigner  = "designer"
+	srcMemory    = "memory"
+	srcTools     = "tools"
+	srcKnowledge = "knowledge"
 )
 
-var sourceOrder = []string{srcWorkflow, srcAsk, srcFlows, srcChats, srcDesigner, srcMemory, srcTools}
+var sourceOrder = []string{srcWorkflow, srcAsk, srcFlows, srcChats, srcDesigner, srcMemory, srcTools, srcKnowledge}
 
 // SourceLabels name the sources for people.
 var SourceLabels = map[string]string{
-	srcWorkflow: "Spec workflow",
-	srcAsk:      "Ask AI and Flows › Start",
-	srcFlows:    "Flow runs",
-	srcChats:    "Chats",
-	srcDesigner: "Flow designer",
-	srcMemory:   "Chat memory",
-	srcTools:    "Tools and scripts",
+	srcWorkflow:  "Spec workflow",
+	srcAsk:       "Ask AI and Flows › Start",
+	srcFlows:     "Flow runs",
+	srcChats:     "Chats",
+	srcDesigner:  "Flow designer",
+	srcMemory:    "Chat memory",
+	srcTools:     "Tools and scripts",
+	srcKnowledge: "Knowledge bases",
 }
 
 // sourceOf is where a ledger entry's AI was used.
@@ -64,6 +67,8 @@ func sourceOf(e store.LedgerEntry) string {
 		return srcMemory
 	case w == ledgerTools, w == ledgerToolAI:
 		return srcTools
+	case w == ledgerKnowledge:
+		return srcKnowledge
 	}
 	return srcWorkflow
 }
