@@ -493,6 +493,12 @@ func TestCondenseInSectionsAndReadOnDemand(t *testing.T) {
 	if _, err := h.SetKnowledgeUse(kb.ID, KBUseCondensed); err != nil {
 		t.Fatal(err)
 	}
+	// Knowledge › View's search finds what the AI would: the condensed
+	// copies, each saying so
+	hits, err := h.SearchKnowledgeBase(kb.ID, "W-2 warranty")
+	if err != nil || len(hits) == 0 || hits[0].Version != "condensed" || strings.HasSuffix(hits[0].Title, "(condensed)") {
+		t.Fatalf("%v %+v", err, hits)
+	}
 	toc = call(map[string]any{"contents": true})
 	if !strings.Contains(toc, "docs/manual.md#manual-warranty") || !strings.Contains(toc, "summary.md") {
 		t.Fatal(toc)

@@ -24,7 +24,7 @@ import { categoryOf } from "../toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
 import { KBView, openKBView } from "./KBView.jsx";
 import { CondenseReview } from "./CondenseReview.jsx";
-import { CondenseRow, loadCondense } from "./KnowledgeCondense.jsx";
+import { CondenseRow, loadCondense, condensedOf } from "./KnowledgeCondense.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
 import { TagRow, TagFilter, loadItemTags, itemTags, tagTexts, kbTagKey, skillTagKey } from "../ItemTags.jsx";
@@ -622,6 +622,14 @@ export function Editor({ onSaved } = {}) {
       <div className="kn-editor-head">
         <b>{e.id ? "Edit " + e.name : "New knowledge base"}</b>
       </div>
+      {e.id && condensedOf(e.id)?.docs?.some((d) => d.file) && (
+        <p className="banner kn-edit-note">
+          You are editing its name, description and sources: the original files it indexes. The condensed
+          copies are made from them, so after changing sources or files, <b>Index</b> it, then{" "}
+          <b>Condense again</b> (only changed parts are redone). To change a condensed copy itself, use{" "}
+          <b>Review</b> on its card.
+        </p>
+      )}
       <label className="field">
         <span>Name</span>
         <input

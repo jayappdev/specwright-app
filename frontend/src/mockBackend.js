@@ -8223,7 +8223,7 @@ export function createMockBackend(methods) {
         .filter(([, n]) => n > 0)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 20)
-        .map(([p]) => p);
+        .map(([p]) => ({ ...p, version: kb.use === "condensed" ? "condensed" : "original" }));
     },
     // the knowledge bases whose files changed since they were indexed (the
     // preview: those marked changed)

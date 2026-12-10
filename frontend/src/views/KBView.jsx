@@ -11,7 +11,7 @@ import { ago } from "../time.js";
 import { FileLink } from "../FileLinks.jsx";
 import { matchesQuery } from "../knowledgeSearch.js";
 import { sectionsOf } from "./kbview.js";
-import { CondensedView, toReview } from "./KnowledgeCondense.jsx";
+import { CondensedView, toReview, setKnowledgeUse } from "./KnowledgeCondense.jsx";
 
 const kv = () =>
   (S.knView ||= { id: "", docs: null, doc: null, open: "", q: "", filter: "", hits: null, err: "" });
@@ -78,7 +78,43 @@ async function openDoc(name, heading, mode = "") {
   }
   update();
 }
-const condOf = (v, name) => (v.cond?.docs || []).find((d) => d.name === name && (d.file || d.error));
+const condOf = (v, name) =>
+  (v.cond?.docs || []).find((d) => (d.name === name || d.doc === name) && (d.file || d.error));
+
+// condInfo: a document's condensed version, a long one's sections taken
+// together: its review ("" to review, approved, rejected, or "mixed")
+function condInfo(v, name) {
+  const parts = (v.cond?.docs || []).filter(
+    (d) => (d.name === name || d.doc === name) && (d.file || d.error),
+  );
+  if (!parts.length) return null;
+  const rs = new Set(parts.map((d) => d.review || ""));
+  return { parts: parts.length, review: rs.size === 1 ? [...rs][0] : rs.has("rejected") ? "mixed" : "" };
+}
+
+// what the AI reads of a document, by the knowledge base's Search reads
+// and the document's review: "original", "condensed", "both" or "mixed"
+// (some sections condensed, the rejected ones original)
+function aiReads(kb, c) {
+  const use = kb?.use || "";
+  if (!c || !use) return "original";
+  if (c.review === "rejected") return "original";
+  if (c.review === "mixed") return "mixed";
+  return use === "both" ? "both" : "condensed";
+}
+const READS = {
+  original: "the original",
+  condensed: "the condensed copy",
+  both: "the original and the condensed copy",
+  mixed: "the condensed copy, and the original for rejected sections",
+};
+const KB_READS = { "": "the originals", condensed: "the condensed copies", both: "both" };
+const REVIEW = {
+  "": "condensed · to review",
+  approved: "condensed · approved",
+  rejected: "condensed · rejected",
+  mixed: "condensed · partly rejected",
+};
 
 async function search() {
   const v = kv(),
@@ -136,6 +172,22 @@ export function KBView({ back = "Knowledge" } = {}) {
                   : ""} · {kb.stats.passages} passages
               </p>
             )}
+            {kb && v.cond?.docs?.length > 0 && (
+              <label className="kbv-reads">
+                <span>
+                  The AI reads <b>{KB_READS[kb.use || ""]}</b>
+                </span>
+                <select
+                  aria-label="What the AI reads"
+                  value={kb.use || ""}
+                  onChange={(e) => setKnowledgeUse(kb, e.target.value)}
+                >
+                  <option value="">Originals</option>
+                  <option value="condensed">Condensed copies</option>
+                  <option value="both">Both</option>
+                </select>
+              </label>
+            )}
           </div>
         </header>
 
@@ -163,11 +215,24 @@ export function KBView({ back = "Knowledge" } = {}) {
           <div className="kbv-hits" aria-label="What the AI would find">
             <p className="muted">
               {v.hits.length
-                ? `What the AI would find: the ${v.hits.length} best passage${v.hits.length === 1 ? "" : "s"}, best first.`
+                ? `What the AI would find in ${KB_READS[kb?.use || ""]}: the ${v.hits.length} best passage${v.hits.length === 1 ? "" : "s"}, best first.`
                 : "Nothing found. The AI would find nothing for this either."}
             </p>
             {v.hits.map((h, i) => (
-              <button key={i} className="kbv-hit" onClick={() => openDoc(h.name, h.heading)}>
+              <button
+                key={i}
+                className="kbv-hit"
+                onClick={() =>
+                  h.version === "condensed"
+                    ? openDoc(h.name.split("#")[0], "", "condensed")
+                    : openDoc(h.name.split("#")[0], h.heading)
+                }
+              >
+                {v.cond?.docs?.length > 0 && (
+                  <span className={"kbv-vtag v-" + (h.version || "original")}>
+                    {h.version === "condensed" ? "Condensed" : "Original"}
+                  </span>
+                )}
                 <b>{h.title}</b>
                 {h.heading && <span className="muted"> › {h.heading}</span>}
                 <span className="kbv-hit-text">
@@ -224,40 +289,78 @@ export function KBView({ back = "Knowledge" } = {}) {
                       ? `${d.rows} rows`
                       : `${d.passages} passage${d.passages === 1 ? "" : "s"}`}
                   </small>
-                  {review.has(d.name) && (
-                    <span className="badge badge-warn" title="Its condensed version may lack something">
-                      review
-                    </span>
-                  )}
+                  {(() => {
+                    const c = condInfo(v, d.name);
+                    if (!c) return null;
+                    return (
+                      <span
+                        className={"kbv-ctag r-" + (c.review || "todo") + (review.has(d.name) ? " miss" : "")}
+                        title={
+                          "Condensed" +
+                          (c.parts > 1 ? ` in ${c.parts} sections` : "") +
+                          (review.has(d.name) ? "; its condensed copy may lack something" : "") +
+                          ". The AI reads " +
+                          READS[aiReads(kb, c)] +
+                          "."
+                        }
+                      >
+                        {c.review === "approved" ? "✓" : c.review === "rejected" ? "✕" : "●"}
+                      </span>
+                    );
+                  })()}
                 </button>
               ))}
               {!docs.length && <p className="muted">No documents match.</p>}
             </nav>
             <article className="kbv-doc-view" aria-live="polite">
-              {v.open && condOf(v, v.open) && (
-                <div className="seg kc-tabs" role="tablist" aria-label="Which version">
-                  {[
-                    ["", "Original"],
-                    ["condensed", "Condensed"],
-                  ].map(([m, l]) => (
-                    <button
-                      key={m}
-                      role="tab"
-                      aria-selected={v.mode === m}
-                      className={v.mode === m ? "on" : ""}
-                      onClick={() => v.mode !== m && openDoc(v.open, "", m)}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {v.open && v.cond?.docs?.length > 0 && <VersionBar v={v} kb={kb} />}
               {v.mode === "condensed" ? <CondensedView d={v.doc} /> : <Doc d={v.doc} at={v.at} />}
             </article>
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+// VersionBar: which version of the document this is, which the AI reads,
+// and what changing it does
+function VersionBar({ v, kb }) {
+  const c = condInfo(v, v.open);
+  const reads = aiReads(kb, c);
+  const cond = v.mode === "condensed";
+  return (
+    <div className="kbv-ver">
+      <div className="kbv-ver-top">
+        <div className="seg kc-tabs" role="tablist" aria-label="Which version">
+          {[
+            ["", "Original"],
+            ["condensed", "Condensed copy"],
+          ].map(([m, l]) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={v.mode === m}
+              className={v.mode === m ? "on" : ""}
+              disabled={m === "condensed" && !c}
+              title={m === "condensed" && !c ? "Not condensed yet" : undefined}
+              onClick={() => v.mode !== m && openDoc(v.open, "", m)}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+        {c && <span className={"kbv-ctag-text r-" + (c.review || "todo")}>{REVIEW[c.review || ""]}</span>}
+        <span className={"kbv-reads-tag " + reads}>The AI reads {READS[reads]}</span>
+      </div>
+      <p className="muted kbv-ver-note">
+        {cond
+          ? "You are seeing the condensed copy the AI wrote from the original. Editing its file changes what the AI reads; condensing again replaces it only when the original changes or it is rejected."
+          : c
+            ? "You are seeing the original, as indexed from its source. To change it, edit the source file, then Index again and Condense again (only changed parts are redone)."
+            : "You are seeing the original, as indexed from its source. It is not condensed."}
+      </p>
+    </div>
   );
 }
 

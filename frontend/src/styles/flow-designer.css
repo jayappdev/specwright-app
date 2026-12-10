@@ -2793,3 +2793,123 @@
   margin: 0;
   font-size: 13px;
 }
+
+/* Knowledge › View: which version, and what the AI reads */
+.kbv-reads {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.kbv-reads select {
+  width: auto;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.kbv-ver {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.kbv-ver-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kbv-ver-top .kc-tabs {
+  margin-bottom: 0;
+}
+.kbv-ver-note {
+  margin: 0;
+  font-size: 12px;
+}
+.kbv-reads-tag {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+}
+.kbv-reads-tag.condensed,
+.kbv-reads-tag.both,
+.kbv-reads-tag.mixed {
+  background: color-mix(in srgb, var(--activity-accent, var(--ok)) 18%, transparent);
+  color: inherit;
+}
+.kbv-ctag-text {
+  font-size: 12px;
+  color: var(--muted);
+}
+.kbv-ctag-text.r-rejected,
+.kbv-ctag-text.r-mixed {
+  color: var(--error);
+}
+.kbv-ctag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  width: 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.kbv-ctag.r-approved {
+  color: var(--ok);
+}
+.kbv-ctag.r-rejected,
+.kbv-ctag.r-mixed {
+  color: var(--error);
+}
+.kbv-ctag.miss {
+  color: var(--warn);
+}
+.kbv-vtag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+}
+.kbv-vtag.v-condensed {
+  background: color-mix(in srgb, var(--activity-accent, var(--ok)) 22%, transparent);
+  color: inherit;
+}
+.kn-edit-note {
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+
+/* + › Knowledge bases, and its chip: which version the AI reads */
+.fi-kb-ver {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+}
+.fi-kb-ver.v-condensed,
+.fi-kb-ver.v-both {
+  background: color-mix(in srgb, var(--activity-accent, var(--ok)) 22%, transparent);
+  color: inherit;
+}
+.fi-src.has-ver {
+  max-width: 340px;
+}
+.fi-src .fi-kb-ver {
+  flex: none;
+}
