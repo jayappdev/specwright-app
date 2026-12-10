@@ -69,7 +69,8 @@ async function start(kb) {
     return toast(`${kb.name}: every document is condensed and unchanged.`);
   const ok = await confirmDialog(
     `The AI rewrites ${plan.toDo} of its ${plan.documents} documents concisely, as “What to do” and “How to do”, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
-      ` That is about ${plan.calls} AI request${plan.calls === 1 ? "" : "s"} with the agent and model in Settings` +
+      ` That is about ${plan.calls} AI request${plan.calls === 1 ? "" : "s"} (short documents go several to a request), ${plan.parallel || 1} at a time, with ` +
+      (plan.model ? `the agent's fast model (${plan.model})` : "the agent and model in Settings") +
       (plan.toDo < plan.documents ? `; the ${plan.documents - plan.toDo} unchanged ones are kept` : "") +
       (plan.tables
         ? `. Its ${plan.tables} table${plan.tables === 1 ? " is" : "s are"} searched as they are`
@@ -114,8 +115,8 @@ export function CondenseRow({ kb, busy, onReview }) {
       <div className="kc-row" aria-live="polite">
         <span className="spinner" />
         <span>
-          Condensing {Math.min((st.done || 0) + 1, st.total || 1)} of {st.total || "…"}
-          {st.doing ? <span className="muted"> · {st.doing.replace(/^condens(e|ing) /i, "")}</span> : null}
+          Condensing: {st.done || 0} of {st.total || "…"} done
+          {st.doing ? <span className="muted"> · {st.doing.replace(/^condens(e|ed|ing) /i, "")}</span> : null}
         </span>
         {(st.run || st.conversation) && (
           <button

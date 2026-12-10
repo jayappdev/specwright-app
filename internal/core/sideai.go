@@ -23,7 +23,8 @@ import (
 type sideCall struct {
 	Title  string // the conversation's title
 	Ask    string // the question shown in Ask AI (the prompt itself is long)
-	Parent string // the job's previous call
+	Parent string // the job's conversation (its first run)
+	Model  string // "" = the model in Settings
 	// Started is told the run's id as soon as it starts
 	Started func(id string)
 }
@@ -31,8 +32,9 @@ type sideCall struct {
 func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, runID string, u store.Usage, err error) {
 	h.mu.RLock()
 	rn := h.side
-	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: true, Bare: true,
-		Title: c.Title, Ask: firstNonEmpty(c.Ask, c.Title)}
+	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(c.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: true, Bare: true,
+		Parallel: true, // beside the job's other calls
+		Title:    c.Title, Ask: firstNonEmpty(c.Ask, c.Title)}
 	h.mu.RUnlock()
 	if c.Parent != "" {
 		so.Parents = []string{c.Parent}

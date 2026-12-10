@@ -7968,7 +7968,14 @@ export function createMockBackend(methods) {
       const docs = kbDocs(kb).filter((d) => d.kind !== "table");
       const done = new Set(((db.condense || {})[id]?.docs || []).map((d) => d.name));
       const toDo = docs.filter((d) => !done.has(d.name)).length;
-      return { documents: docs.length, toDo, calls: toDo + 1, tables: kbDocs(kb).length - docs.length };
+      return {
+        documents: docs.length,
+        toDo,
+        calls: toDo + 1,
+        tables: kbDocs(kb).length - docs.length,
+        parallel: 3,
+        model: "gpt-5-mini",
+      };
     },
     async CondenseStatus(id) {
       return clone((db.condense || {})[id] || { kb: id, docs: [] });
