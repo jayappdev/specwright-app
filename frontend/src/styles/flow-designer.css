@@ -2889,3 +2889,27 @@
   font-size: 12px;
   margin: 0 0 8px;
 }
+
+/* + › Knowledge bases, and its chip: which version the AI reads */
+.fi-kb-ver {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+}
+.fi-kb-ver.v-condensed,
+.fi-kb-ver.v-both {
+  background: color-mix(in srgb, var(--activity-accent, var(--ok)) 22%, transparent);
+  color: inherit;
+}
+.fi-src.has-ver {
+  max-width: 340px;
+}
+.fi-src .fi-kb-ver {
+  flex: none;
+}

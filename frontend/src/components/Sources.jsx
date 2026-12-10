@@ -14,6 +14,17 @@ import { groupByCategory } from "../toolCategories.js";
 import { loadToolCats } from "../views/tools/Finder.jsx";
 import { loadKnowledge } from "../views/Knowledge.jsx";
 import { DATA_FILES } from "../views/flows/intro.js";
+import { condensedOf } from "../views/KnowledgeCondense.jsx";
+
+// kbReads: which version of a knowledge base the AI reads, once it is
+// condensed ("" before: only the originals exist)
+const KB_READS = { "": "originals", condensed: "condensed", both: "originals + condensed" };
+function kbReads(id) {
+  const kb = (S.kn?.list || []).find((k) => k.id === id);
+  if (!kb) return "";
+  if (!kb.use && !condensedOf(id)?.docs?.some((d) => d.file)) return "";
+  return KB_READS[kb.use || ""];
+}
 import { openGitHubImport } from "./GitHubImport.jsx";
 
 // prepareConnectors: the connectors' connections and credentials, checked
@@ -286,10 +297,18 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
                       key={kb.id}
                       role="menuitemcheckbox"
                       aria-checked={x.sources.some((s) => s.kind === "kb" && s.value === kb.id)}
-                      title={kb.desc}
+                      title={
+                        (kb.desc ? kb.desc + ". " : "") +
+                        (kbReads(kb.id)
+                          ? `The AI reads its ${kbReads(kb.id)} (set on its card in Knowledge).`
+                          : "")
+                      }
                       onClick={act(() => addSource(x, "kb", kb.id, kb.name))}
                     >
                       {kb.name}
+                      {kbReads(kb.id) && (
+                        <span className={"fi-kb-ver v-" + (kb.use || "orig")}>{kbReads(kb.id)}</span>
+                      )}
                     </button>
                   ))}
                 {!(S.kn?.list || []).some((kb) => kb.indexed) && <p className="muted">None indexed yet.</p>}
@@ -416,8 +435,19 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
       {x.sources.map((s, i) => {
         const I = SRC_ICON[s.kind] || Icon.file;
         return (
-          <span key={s.kind + s.value} className="fi-src" title={s.value}>
+          <span
+            key={s.kind + s.value}
+            className={"fi-src" + (s.kind === "kb" && kbReads(s.value) ? " has-ver" : "")}
+            title={s.kind === "kb" && kbReads(s.value) ? `The AI reads its ${kbReads(s.value)}` : s.value}
+          >
             <I /> <span>{srcLabel(s)}</span>
+            {s.kind === "kb" && kbReads(s.value) && (
+              <span
+                className={"fi-kb-ver v-" + ((S.kn?.list || []).find((k) => k.id === s.value)?.use || "orig")}
+              >
+                {kbReads(s.value)}
+              </span>
+            )}
             <button
               aria-label={"Remove " + srcLabel(s)}
               onClick={() => ((x.sources = x.sources.filter((_, j) => j !== i)), update())}
