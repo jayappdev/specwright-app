@@ -441,7 +441,9 @@ func (b *Bridge) WriteMCPConfigFor(dir string, extensions bool, token string, li
 	if _, err := f.Write(bs); err != nil {
 		return "", err
 	}
-	return filepath.Clean(f.Name()), nil
+	// absolute: the agent runs in the project's folder, where a path
+	// relative to this app's folder (a relative -store) means nothing
+	return filepath.Abs(f.Name())
 }
 
 // forAgent is what an agent gets for a tool result: the result itself, or,

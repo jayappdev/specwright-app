@@ -154,9 +154,9 @@ func trackGuide(dir, project, track, cmd string) string {
 	} else if cur == "" && cmd != workflow.DiscoverCmd {
 		where = "There is no work folder yet: the step that starts it has not run. Say so and stop."
 	}
-	common := "This project exists already: understand what is there before changing it, change only what this work needs, keep the project's conventions (" + base + "conventions.md when there is one), and never weaken or delete a test to make it pass. "
+	common := "This project exists already: understand what is there before changing it, change only what this work needs, keep the project's conventions (" + base + "conventions.md when there is one), and never weaken or delete a test to make it pass. " + runCmds
 	if track == workflow.TrackBugfix {
-		common = "This is a bug in an existing project: change only what the bug needs, keep the project's style, structure and test framework, and never weaken or delete a test to make it pass. "
+		common = "This is a bug in an existing project: change only what the bug needs, keep the project's style, structure and test framework, and never weaken or delete a test to make it pass. " + runCmds
 		where = strings.Replace(where, "work's folder", "bug's folder", 1)
 	}
 	if cmd == workflow.DiscoverCmd {
@@ -174,6 +174,15 @@ Change no code. Keep each file readable: sections per module, links to the code 
 	}
 	return common + where + "\n\n" + g
 }
+
+// runCmds: how the steps run commands. The agent's own shell may be
+// turned off (FlowWright's run_command replaces Claude's Bash); a real run
+// gave up on git log when Bash was refused.
+const runCmds = "Run commands (the tests, the build, git log, git blame) with FlowWright's run_command tool; when your own shell tool is refused, use run_command instead, and never skip a command this step asks for because one tool was refused. "
+
+// freshTests: a check must run the tests, not repeat cached results (a
+// real run's Verify reported Go's "(cached)").
+const freshTests = "Run them afresh, not from a cache (e.g. go test -count=1, or the build tool's no-cache option), and say so. "
 
 // guides are the track steps' instructions (besides Discover).
 func guides(base string) map[string]string {
@@ -195,7 +204,7 @@ Change no production code in this step. If you cannot reproduce it, say so plain
 3. Run the reproduction test (repro.md says how): it must pass now. Then run the tests around the change.
 4. Write fix.md: what changed and why (file by file), and the tests' results.`,
 		workflow.BugCheckCmd: `Read report.md, repro.md, cause.md and fix.md first.
-1. Run the reproduction test, then the whole test suite (and the build and lint when the project has them).
+1. Run the reproduction test, then the whole test suite (and the build and lint when the project has them). ` + freshTests + `
 2. Compare with the tests that passed before the change (repro.md): a test that passed before and fails now is a regression; name it.
 3. Write verify.md: each command and its result, any regression, then the verdict on its own line, FIXED or NOT FIXED. FIXED only when the reproduction test and the whole suite pass. End with a one-line release note for users ("Fixed: …").`,
 		workflow.ChangeSpecCmd: `Read the baseline first (` + base + `current-state.md, requirements.md, conventions.md). No code in this step.
@@ -220,7 +229,7 @@ kind is ADD, CHANGE, REMOVE or KEEP (every requirement of change.md or character
 for each task, write its test first when it has one, make the change, run the related tests, then tick it ("- [x]"). Stop at the first failure you cannot fix, and say why.
 No unrelated changes. Write implement.md: per task, what changed (files) and the tests' results.`,
 		workflow.ChangeCheckCmd: `Read change.md (or characterize.md), plan.md and implement.md first.
-1. Run the build and the whole test suite (and lint when the project has it).
+1. Run the build and the whole test suite (and lint when the project has it). ` + freshTests + `
 2. Every ADD and CHANGE requirement has a test that passes; every KEEP requirement's tests still pass; for a refactoring every pinning test passes. A test that passed before (` + base + `current-state.md, characterize.md) and fails now is a regression: name it.
 3. Write verify.md: a table requirement | tests | result, the regressions, then the verdict on its own line, VERIFIED or NOT VERIFIED, and a one-line release note.
 4. When VERIFIED, bring the baseline up to date: in ` + base + `requirements.md add the ADD requirements (as EX- ids), rewrite the CHANGE ones, drop the REMOVE ones, with their code and tests; set commit.txt to the current commit when it is committed. The next change then starts from the truth.`,
@@ -248,7 +257,7 @@ Write slices.md as a checklist in order: "- [ ] S1 <name>: scope, files, done wh
 Do it as the slice says, following conventions.md, running the related tests as you go. When its tests and the pinning tests (characterize.md) pass, tick it ("- [x]").
 Append to slices-log.md: the slice, what changed (files), the tests' results. When every slice is ticked already, say so and change nothing.`,
 		workflow.SliceCheckCmd: `Read slices.md and slices-log.md (the last slice done).
-1. Run the build and the whole test suite; every pinning test (characterize.md) must pass.
+1. Run the build and the whole test suite; every pinning test (characterize.md) must pass. ` + freshTests + `
 2. Write verify-S<n>.md for that slice: each command and its result, any regression, the verdict on its own line, VERIFIED or NOT VERIFIED.
 3. Say how many slices are left. When none are, also write verify.md: the whole work's verdict and a one-line release note.`,
 		workflow.CompareCmd: `Read mapping.md, slices.md and slices-log.md (the last slice done).

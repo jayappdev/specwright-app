@@ -395,3 +395,28 @@ func TestAutopilotRunsOn(t *testing.T) {
 		}
 	}
 }
+
+// Lessons of a real run: every step is told to run commands with
+// run_command when its own shell is refused, and the checks to run the
+// tests afresh.
+func TestTrackGuidesRunCommands(t *testing.T) {
+	dir := t.TempDir()
+	for _, tr := range workflow.Tracks {
+		for _, s := range tr.Steps {
+			if g := trackGuide(dir, "", tr.ID, s.Cmd); !strings.Contains(g, "run_command") {
+				t.Fatalf("%s %s: no run_command", tr.ID, s.ID)
+			}
+		}
+	}
+	for _, c := range []string{workflow.BugCheckCmd, workflow.ChangeCheckCmd, workflow.SliceCheckCmd} {
+		track := workflow.TrackChange
+		if c == workflow.BugCheckCmd {
+			track = workflow.TrackBugfix
+		} else if c == workflow.SliceCheckCmd {
+			track = workflow.TrackModernize
+		}
+		if g := trackGuide(dir, "", track, c); !strings.Contains(g, "not from a cache") {
+			t.Fatal(c)
+		}
+	}
+}
