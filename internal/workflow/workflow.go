@@ -354,8 +354,8 @@ func Load(root, id string) (*Workflow, error) {
 			w.ID = id
 			return w, nil
 		}
-		if IsBugfix(id) {
-			w := Bugfix()
+		if IsTrack(id) {
+			w := NewTrack(TrackOf(id))
 			w.ID = id
 			return w, nil
 		}
@@ -470,7 +470,7 @@ type Profile struct {
 	// created in; "" = the workspace itself (projects set up before folders).
 	SpecProject string `json:"specProject,omitempty"`
 	// Track is which of the project's workflows is open: "" or "feature"
-	// (the Spec workflow) or "bugfix" (bugfix.go).
+	// (the Spec workflow), or another track (tracks.go).
 	Track string `json:"track,omitempty"`
 	// SkillUse says, per selected skill (Library.ID), how steps use it: read
 	// before the step starts (the default) or only when the step needs it,

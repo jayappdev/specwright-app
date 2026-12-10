@@ -2970,36 +2970,21 @@
   color: var(--muted);
 }
 
-/* Spec workflow: Feature or Bugfix (Workflow.jsx TrackSwitch) */
+/* Spec workflow: what kind of work (Workflow.jsx TrackSwitch) */
 .wf-track {
   display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.wf-track select {
+  font: inherit;
+  font-weight: 600;
+  padding: 3px 6px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  overflow: hidden;
-}
-.wf-track-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border: 0;
   background: var(--surface);
-  color: var(--muted);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.wf-track-btn + .wf-track-btn {
-  border-left: 1px solid var(--border);
-}
-.wf-track-btn.on {
-  background: var(--accent-soft, color-mix(in srgb, var(--focus) 14%, transparent));
-  color: var(--fg, inherit);
-  font-weight: 600;
-}
-.wf-track-btn:disabled {
-  cursor: default;
-  opacity: 0.6;
+  color: inherit;
 }
 .wf-bug-note {
   display: flex;

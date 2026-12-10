@@ -208,6 +208,7 @@ const METHODS = [
   "ExportProjectZip",
   "ExportLibraryZip",
   "SwitchTrack",
+  "NextSlice",
   "PickLibraryZip",
   "ImportLibraryZip",
   "CallBuiltin",
