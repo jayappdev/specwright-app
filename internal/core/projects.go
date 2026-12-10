@@ -138,13 +138,13 @@ func (h *Hub) selectProject(project string) error {
 	if h.profile == nil || h.wf == nil {
 		return errors.New("no workspace is open")
 	}
-	if h.profile.SpecProject == project && h.wf.ID == workflow.ProjectID(project) {
+	if h.profile.SpecProject == project && h.wf.ID == workflow.TrackWorkflowID(workflow.TrackOf(h.wf.ID), project) {
 		return nil
 	}
-	if workflow.IsSpecKit(h.wf.ID) {
+	if workflow.IsSpecKit(h.wf.ID) || workflow.IsTrack(h.wf.ID) {
 		_ = workflow.Save(h.root, h.wf) // the project being left keeps its progress
 	}
-	w, err := workflow.LoadProject(h.root, project, h.wf, false)
+	w, err := workflow.LoadTrack(h.root, project, workflow.TrackOf(h.wf.ID), h.wf)
 	if err != nil {
 		return err
 	}

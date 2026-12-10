@@ -207,6 +207,8 @@ const METHODS = [
   "InitSpecKit",
   "ExportProjectZip",
   "ExportLibraryZip",
+  "SwitchTrack",
+  "NextSlice",
   "PickLibraryZip",
   "ImportLibraryZip",
   "CallBuiltin",

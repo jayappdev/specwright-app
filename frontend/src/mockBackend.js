@@ -280,6 +280,126 @@ const step = (id, title, ask, ph, tpl) => ({
   status: "pending",
   lastRun: "",
 });
+// the tracks besides Feature (workflow/tracks.go): [id, title, cmd, default input ("" = asked)]
+const DISCOVER = [
+  "discover",
+  "Discover",
+  "/flowwright.discover",
+  "Document the project as it is now (its baseline), or bring the baseline up to date.",
+];
+const MOCK_TRACKS = {
+  bugfix: [
+    "Bugfix",
+    5,
+    [
+      ["reproduce", "Reproduce", "/flowwright.reproduce", ""],
+      [
+        "cause",
+        "Root cause",
+        "/flowwright.cause",
+        "Find the root cause of the reproduced bug, with evidence, and the smallest fix.",
+      ],
+      [
+        "fix",
+        "Fix",
+        "/flowwright.fix",
+        "Fix the bug as the root cause says, with the smallest change, and run the tests.",
+      ],
+      [
+        "check",
+        "Verify",
+        "/flowwright.bugcheck",
+        "Check the bug is fixed and nothing else broke, and write the release note.",
+      ],
+    ],
+  ],
+  change: [
+    "Change existing code",
+    8,
+    [
+      DISCOVER,
+      ["specify", "Specify the change", "/flowwright.change", ""],
+      ["plan", "Plan", "/flowwright.plan-change", "Plan the change within the existing code."],
+      [
+        "implement",
+        "Implement",
+        "/flowwright.implement-change",
+        "Implement the tasks in order, tests first.",
+      ],
+      [
+        "verify",
+        "Verify",
+        "/flowwright.verify-change",
+        "Verify every requirement of the change; update the baseline.",
+      ],
+    ],
+  ],
+  refactor: [
+    "Refactor",
+    8,
+    [
+      DISCOVER,
+      ["characterize", "Pin behaviour", "/flowwright.characterize", ""],
+      ["plan", "Plan", "/flowwright.plan-change", "Plan the refactoring in small steps."],
+      ["implement", "Refactor", "/flowwright.implement-change", "Refactor step by step as planned."],
+      [
+        "verify",
+        "Verify",
+        "/flowwright.verify-change",
+        "Verify behaviour is unchanged; update the baseline.",
+      ],
+    ],
+  ],
+  modernize: [
+    "Modernize",
+    15,
+    [
+      DISCOVER,
+      ["inventory", "Inventory", "/flowwright.inventory", ""],
+      [
+        "characterize",
+        "Pin behaviour",
+        "/flowwright.characterize",
+        "Pin the behaviour of the code the inventory says will change.",
+      ],
+      ["slices", "Plan slices", "/flowwright.slices", "Cut the work into small slices."],
+      ["slice", "Next slice", "/flowwright.slice", "Do the next slice in slices.md."],
+      ["check", "Verify slice", "/flowwright.verify-slice", "Verify the slice."],
+    ],
+  ],
+  migrate: [
+    "Migrate",
+    15,
+    [
+      DISCOVER,
+      ["map", "Map data and contracts", "/flowwright.map", ""],
+      [
+        "characterize",
+        "Pin behaviour",
+        "/flowwright.characterize",
+        "Pin the behaviour of the code the mapping says will change.",
+      ],
+      [
+        "slices",
+        "Plan slices",
+        "/flowwright.slices",
+        "Cut the work into small slices, with the cutover plan.",
+      ],
+      ["slice", "Next slice", "/flowwright.slice", "Do the next slice in slices.md."],
+      ["compare", "Compare old and new", "/flowwright.compare", "Compare old and new on the same inputs."],
+    ],
+  ],
+};
+const trackWf = (id) => {
+  const [name, usd, steps] = MOCK_TRACKS[id];
+  return {
+    version: 1,
+    id,
+    name,
+    budget: { maxTokens: 1500000, maxUsd: usd, maxPremiumRequests: 20 },
+    steps: steps.map(([sid, title, cmd, input]) => ({ ...step(sid, title, "", "", ""), cmd, input })),
+  };
+};
 const specKit = () => ({
   version: 1,
   id: "speckit",
@@ -6988,9 +7108,32 @@ export function createMockBackend(methods) {
       db.wf.context = w.context || {};
       persist();
     },
+    async SwitchTrack(track) {
+      if (live) throw new Error("finish or cancel the running step before switching");
+      const now = MOCK_TRACKS[db.wf.id] ? db.wf.id : "feature";
+      if (track !== "feature" && !MOCK_TRACKS[track]) throw new Error(`no track "${track}"`);
+      if (track !== now) {
+        (db.tracks ||= {})[now] = db.wf;
+        db.wf = db.tracks[track] || (track === "feature" ? specKit() : trackWf(track));
+        persist();
+      }
+      return clone(db.wf);
+    },
+    async NextSlice() {
+      const i = db.wf.steps.findIndex((x) => x.id === "slice");
+      if (i < 0) throw new Error("this workflow is not done in slices");
+      db.wf.steps.slice(i).forEach((x) => ((x.status = "pending"), (x.feedback = "")));
+      persist();
+      emit({ type: "workflow.changed" });
+    },
     async ResetWorkflow() {
       if (live) throw new Error("a step is still running");
       db.wf.steps.forEach((s) => (s.status = "pending"));
+      if (MOCK_TRACKS[db.wf.id])
+        db.wf.steps.forEach((s) => {
+          s.feedback = "";
+          s.input = trackWf(db.wf.id).steps.find((x) => x.id === s.id)?.input || "";
+        });
       persist();
       emit({ type: "workflow.changed" });
     },

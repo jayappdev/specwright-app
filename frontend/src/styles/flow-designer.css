@@ -2969,3 +2969,25 @@
   letter-spacing: 0.03em;
   color: var(--muted);
 }
+
+/* Spec workflow: what kind of work (Workflow.jsx TrackSwitch) */
+.wf-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.wf-track select {
+  font: inherit;
+  font-weight: 600;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+.wf-bug-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}

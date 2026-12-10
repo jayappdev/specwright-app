@@ -18,6 +18,7 @@ import {
   loadStepEvents,
   downloadProjectZip,
   approverName,
+  loadHarness,
 } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
@@ -103,7 +104,7 @@ function Lifecycle({ wf }) {
       <path d="M0 0 L10 5 L0 10z" style={{ fill: `var(${v})` }} />
     </marker>
   );
-  const phases = n === 6 ? PHASES : [];
+  const phases = n === 6 && trackOf(wf).id === "feature" ? PHASES : []; // the Spec workflow's phases only
   return (
     <svg
       className="lc-svg"
@@ -273,7 +274,11 @@ function Lifecycle({ wf }) {
         markerEnd={`url(#lc-arrow-${allDone ? "ok" : "dim"})`}
       />
       <text x={(sx + ex) / 2} y={by + 16} textAnchor="middle" className="lc-note">
-        next feature or iteration: back to Specify (constitution stays)
+        {trackOf(wf).id === "feature"
+          ? "next feature or iteration: back to Specify (constitution stays)"
+          : trackOf(wf).slices
+            ? "next slice: back to Next slice; next change: back to the start (the baseline stays)"
+            : `next ${trackOf(wf).next}: back to the start (${trackOf(wf).folder === "bugs" ? "each bug keeps its own folder" : "the baseline stays"})`}
       </text>
     </svg>
   );
@@ -354,6 +359,142 @@ function goSetUpSpecKit() {
   setTimeout(() => document.querySelector(".sk-card")?.scrollIntoView({ block: "start" }), 50);
 }
 
+// What the project's work is (core/tracks.go, workflow/tracks.go): a new
+// feature (the Spec workflow), or a change to the existing project, which
+// documents what exists first (its baseline) and then changes it.
+//   next: what Start the next … starts; slices: done a slice at a time
+export const TRACKS = [
+  {
+    id: "feature",
+    name: "New feature",
+    hint: "Spec first: constitution, spec, plan, tasks, implement, verify (Spec Kit)",
+    next: "iteration",
+  },
+  {
+    id: "bugfix",
+    name: "Fix a bug",
+    hint: "A failing test first, then the root cause, the smallest fix, and a check that nothing else broke",
+    next: "bug",
+    folder: "bugs",
+    intro:
+      "Paste the report below: what happens, what should happen, how to make it happen, logs or a ticket link. A failing test comes first, then the cause, the smallest fix, and a check that nothing else broke.",
+  },
+  {
+    id: "change",
+    name: "Change existing code",
+    hint: "Document what exists, specify the change against it (add, change, remove, keep), plan, implement, verify",
+    next: "change",
+    folder: "changes",
+    intro:
+      "Discover documents the project as it is now in baseline/ (what it does as requirements, with their code and tests, and its conventions), once, then only what changed. The change is then specified against it: each requirement added, changed, removed, or kept, and Verify checks the kept ones still hold.",
+  },
+  {
+    id: "refactor",
+    name: "Refactor",
+    hint: "Pin today's behaviour with tests, then restructure in small steps; behaviour stays the same",
+    next: "change",
+    folder: "changes",
+    intro:
+      "Discover documents the project as it is now (baseline/). Pin behaviour then writes tests that hold what the code does today, before anything changes; the refactoring goes in small steps, and Verify shows the behaviour is unchanged.",
+  },
+  {
+    id: "modernize",
+    name: "Modernize",
+    hint: "Upgrade a framework or language: inventory, pin behaviour, plan slices, then a slice at a time",
+    next: "change",
+    slices: true,
+    folder: "changes",
+    intro:
+      "Discover documents the project as it is now (baseline/). The inventory lists what the upgrade touches; tests pin today's behaviour; the work is cut into slices, each shippable on its own, and done one at a time: after each slice is verified, Next slice takes the next.",
+  },
+  {
+    id: "migrate",
+    name: "Migrate",
+    hint: "Move to another database, cloud or API: map, pin behaviour, plan slices and cutover, compare old and new",
+    next: "change",
+    slices: true,
+    folder: "changes",
+    intro:
+      "Discover documents the project as it is now (baseline/). The mapping covers both sides' data and contracts; tests pin today's behaviour; slices come with a cutover and rollback plan, and each slice is checked by running old and new on the same inputs.",
+  },
+];
+export const trackOf = (wf) => {
+  const t = (wf?.id || "").split("@")[0];
+  return TRACKS.find((x) => x.id === t) || TRACKS[0];
+};
+
+async function switchTrack(track) {
+  try {
+    const wf = await backend.SwitchTrack(track);
+    S.wf = wf;
+    S.sel = currentStep(wf);
+    update();
+    loadHarness();
+    loadStepEvents(S.sel);
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+function TrackSwitch({ wf, disabled }) {
+  const t = trackOf(wf);
+  return (
+    <label className="wf-track" title={t.hint}>
+      <span className="muted">Work</span>
+      <select
+        aria-label="What kind of work"
+        value={t.id}
+        disabled={disabled}
+        onChange={(e) => switchTrack(e.target.value)}
+      >
+        {TRACKS.map((x) => (
+          <option key={x.id} value={x.id} title={x.hint}>
+            {x.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+async function nextIteration(wf) {
+  const t = trackOf(wf);
+  const msg =
+    t.next === "iteration"
+      ? "Every step goes back to pending; inputs are kept."
+      : `Every step goes back to pending, ready for the next ${t.next}. This ${t.next}'s folder (${t.folder}/…) stays as it is; the baseline is reused.`;
+  if (await confirmDialog(msg, { title: `Start the next ${t.next}?`, ok: "Start" })) {
+    await backend.ResetWorkflow().catch((e) => toast(errMsg(e), "error"));
+  }
+}
+
+// what comes after the last step: the next slice (sliced tracks), or the
+// next bug, change or iteration
+function NextActions({ wf, link }) {
+  const t = trackOf(wf);
+  const cls = link ? "link" : "btn secondary";
+  return (
+    <>
+      {t.slices && (
+        <button
+          className={link ? "link" : "btn primary"}
+          style={link ? { marginLeft: "auto" } : undefined}
+          title="When slices.md has slices left: the slice and its check go back to pending"
+          onClick={() => backend.NextSlice().catch((e) => toast(errMsg(e), "error"))}
+        >
+          Next slice
+        </button>
+      )}
+      <button
+        className={cls}
+        style={link && !t.slices ? { marginLeft: "auto" } : undefined}
+        onClick={() => nextIteration(wf)}
+      >
+        {t.next === "iteration" ? "Start next iteration" : `Start the next ${t.next}`}
+      </button>
+    </>
+  );
+}
+
 // the heading the step's input lists dropped files under
 const FILES_HEAD = "Files (saved in the project; read them):";
 
@@ -398,7 +539,7 @@ export function Workflow() {
   return (
     <div className="wf">
       <Pane k="wf" v="--pane-l" pane=".wf-steps" min={200} max={420} label="Resize the step list" />
-      <nav className="wf-steps" aria-label="Spec workflow steps">
+      <nav className="wf-steps" aria-label={wf.name + " steps"}>
         <h1>{wf.name}</h1>
         {wf.steps.map((s, k) => {
           const ks = stepState(wf, k);
@@ -501,44 +642,13 @@ export function Workflow() {
                   <b className="gate" />
                   approval gate
                 </span>
-                {allDone && (
-                  <button
-                    className="link"
-                    style={{ marginLeft: "auto" }}
-                    onClick={async () => {
-                      if (
-                        await confirmDialog("Every step goes back to pending; inputs are kept.", {
-                          title: "Start the next iteration?",
-                          ok: "Start",
-                        })
-                      ) {
-                        await backend.ResetWorkflow().catch((e) => toast(errMsg(e), "error"));
-                      }
-                    }}
-                  >
-                    Start next iteration
-                  </button>
-                )}
+                {allDone && <NextActions wf={wf} link />}
               </div>
             </div>
           )}
           {lcHidden && allDone && (
             <div className="row-actions">
-              <button
-                className="btn secondary"
-                onClick={async () => {
-                  if (
-                    await confirmDialog("Every step goes back to pending; inputs are kept.", {
-                      title: "Start the next iteration?",
-                      ok: "Start",
-                    })
-                  ) {
-                    await backend.ResetWorkflow().catch((e) => toast(errMsg(e), "error"));
-                  }
-                }}
-              >
-                Start next iteration
-              </button>
+              <NextActions wf={wf} />
             </div>
           )}
         </div>
@@ -551,6 +661,7 @@ export function Workflow() {
             </span>
           </h1>
           {statePill(state)}
+          <TrackSwitch wf={wf} disabled={state === "running" || state === "paused"} />
           {(S.ws.projects || []).length > 0 && (
             <span className="wf-project" title="Each project has its own workflow progress">
               <ProjectPicker
@@ -614,6 +725,15 @@ export function Workflow() {
             >
               Go to current step
             </button>
+          </div>
+        )}
+        {trackOf(wf).intro && i === 0 && state !== "done" && (
+          <div className="banner wf-bug-note">
+            <Icon.info />{" "}
+            <span>
+              <b>{trackOf(wf).name}.</b> {trackOf(wf).intro} Each {trackOf(wf).next} keeps its documents in{" "}
+              <code className="inline-code">{trackOf(wf).folder}/NNN-…/</code>.
+            </span>
           </div>
         )}
         {wf.id?.startsWith("speckit") && <StepPeople stepId={st.id} locked={!editable} />}

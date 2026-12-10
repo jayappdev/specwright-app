@@ -1039,6 +1039,16 @@ func (a *App) InitSpecKit(project, integration string) (core.SpecKitSetup, error
 	return ok(a.hub.InitSpecKit(project, integration))
 }
 
+// SwitchTrack opens the current project's workflow of a track: Feature
+// (the Spec workflow), Bugfix, Change, Refactor, Modernize or Migrate.
+func (a *App) SwitchTrack(track string) (*workflow.Workflow, error) {
+	return ok(a.hub.SwitchTrack(track))
+}
+
+// NextSlice sets a sliced track's slice and its check back to pending,
+// for the next slice.
+func (a *App) NextSlice() error { return a.hub.NextSlice() }
+
 // ExportLibraryZip asks where to save the chosen knowledge bases,
 // connectors and skills as a zip and writes it. An empty path means the
 // dialog was cancelled.

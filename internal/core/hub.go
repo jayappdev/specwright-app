@@ -414,6 +414,9 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 	}
 	// the selected Spec Kit project's workflow (each project has its own)
 	wf, err := workflow.LoadProject(abs, prof.SpecProject, nil, true)
+	if err == nil && workflow.TrackByID(prof.Track) != nil { // another track was open (tracks.go)
+		wf, err = workflow.LoadTrack(abs, prof.SpecProject, prof.Track, wf)
+	}
 	if err != nil {
 		return WorkspaceState{}, fmt.Errorf("workflow: %w", err)
 	}
@@ -773,6 +776,7 @@ func (h *Hub) ResetWorkflow() error {
 	for i := range h.wf.Steps {
 		h.wf.Steps[i].Status = "pending"
 	}
+	h.resetTrackLocked() // a track's next bug or change: its folder closed, inputs back to their defaults
 	h.Bus.Publish(bus.Event{Type: "workflow.changed"})
 	return workflow.Save(root, h.wf)
 }
@@ -900,6 +904,9 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	case workflow.DocumentCmd:
 		w.Steps[i].Guide = docGuide
 	}
+	if workflow.IsTrackCmd(w.Steps[i].Cmd) {
+		w.Steps[i].Guide = trackGuide(dir, project, workflow.TrackOf(w.ID), w.Steps[i].Cmd)
+	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
 	}
@@ -953,7 +960,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	if specRun {
 		o.ListTools = extension.SpecTools
 	}
-	if specRun && dir != h.root { // the agent works in the project folder and may read the workspace
+	if (specRun || workflow.IsTrackCmd(st.Cmd)) && dir != h.root { // the agent works in the project folder and may read the workspace
 		o.Dir, o.AddDirs = dir, []string{h.root}
 	}
 	runner := h.runner
