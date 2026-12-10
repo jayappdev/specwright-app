@@ -1723,6 +1723,78 @@
   font-size: 16px;
   font-weight: 600;
 }
+.kn-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.kn-fold:hover .kn-chev {
+  color: var(--fg);
+}
+.kn-fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.kn-chev {
+  display: inline-block;
+  width: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  transition: transform 0.15s ease;
+}
+.kn-chev.open {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kn-chev {
+    transition: none;
+  }
+}
+/* tags on knowledge bases and skills (ItemTags.jsx) */
+.it-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.it-tags .tt-tag button {
+  padding: 0;
+  margin-left: 2px;
+  line-height: 0;
+}
+.it-add {
+  width: 9ch;
+  min-width: 0;
+  padding: 1px 6px;
+  border: 1px dashed transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+  font-size: 12px;
+}
+.it-add::placeholder {
+  color: var(--muted);
+}
+.it-add:hover,
+.it-add:focus {
+  width: 16ch;
+  border-color: var(--border);
+  outline: none;
+}
+.it-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: -8px;
+}
 .kn-section-desc {
   margin: 0;
   font-size: 13px;

@@ -25,14 +25,57 @@ import { loadToolCats } from "./tools/Finder.jsx";
 import { KBView, openKBView } from "./KBView.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
+import { TagRow, TagFilter, loadItemTags, itemTags, tagTexts, kbTagKey, skillTagKey } from "../ItemTags.jsx";
 
-const kn = () => (S.kn ||= { list: null, edit: null, busy: "", q: "" });
+const kn = () => (S.kn ||= { list: null, edit: null, busy: "", q: "", tag: "" });
+
+// folded sections, remembered on this computer
+const FOLD_KEY = "codegen.kn.folded";
+const folded = () => {
+  try {
+    return JSON.parse(localStorage.getItem(FOLD_KEY) || "{}");
+  } catch {
+    return {};
+  }
+};
+export function useFold(id) {
+  const [shut, setShut] = useState(() => !!folded()[id]);
+  const toggle = () => {
+    const f = folded();
+    if (shut) delete f[id];
+    else f[id] = true;
+    localStorage.setItem(FOLD_KEY, JSON.stringify(f));
+    setShut(!shut);
+  };
+  return [shut, toggle];
+}
+// FoldTitle: a section's heading that folds and unfolds it
+export function FoldTitle({ shut, toggle, children }) {
+  return (
+    <h2>
+      <button
+        type="button"
+        className="kn-fold"
+        aria-expanded={!shut}
+        title={shut ? "Show this section" : "Fold this section away"}
+        onClick={toggle}
+      >
+        <span className={"kn-chev" + (shut ? "" : " open")} aria-hidden="true">
+          ▸
+        </span>
+        {children}
+      </button>
+    </h2>
+  );
+}
 
 // "Showing 2 of 5", or that nothing matched the search
-function NoMatch({ q, what }) {
+function NoMatch({ q, what, tag }) {
   return (
     <p className="muted kn-nomatch">
-      No {what} match “{q.trim()}”.
+      No {what}
+      {tag ? ` tagged #${tag}` : ""}
+      {q.trim() ? ` match “${q.trim()}”` : ""}.
     </p>
   );
 }
@@ -107,9 +150,12 @@ async function dropNew(files) {
 
 export function Knowledge() {
   const k = kn();
+  const [kbShut, kbToggle] = useFold("kbs"),
+    [skShut, skToggle] = useFold("skills");
   useEffect(() => {
     if (S.ws) {
       loadKnowledge();
+      loadItemTags(true);
       backend
         .Libraries?.()
         .then((l) => ((S.knSkills = (l || []).filter((x) => x.kind === "skill")), update()))
@@ -118,8 +164,17 @@ export function Knowledge() {
   }, [S.ws?.root]);
   if (!S.ws) return <NeedWorkspace what="knowledge" />;
   if (S.knView?.id) return <KBView />;
-  const kbs = (k.list || []).filter((kb) => matchesQuery(k.q, kbTexts(kb)));
-  const skills = (S.knSkills || []).filter((x) => matchesQuery(k.q, skillTexts(x)));
+  const tagged = (key) => !k.tag || itemTags(key).includes(k.tag);
+  const kbs = (k.list || []).filter(
+    (kb) => tagged(kbTagKey(kb.id)) && matchesQuery(k.q, [kbTexts(kb), tagTexts(kbTagKey(kb.id))]),
+  );
+  const skills = (S.knSkills || []).filter(
+    (x) => tagged(skillTagKey(x)) && matchesQuery(k.q, [skillTexts(x), tagTexts(skillTagKey(x))]),
+  );
+  // a search or a tag shows every section's matches, folded or not
+  const finding = !!(k.q.trim() || k.tag);
+  const kbOpen = !kbShut || finding || !!k.edit,
+    skOpen = !skShut || finding;
   return (
     <section className="view kn-view">
       <div className="kn">
@@ -143,6 +198,13 @@ export function Knowledge() {
             }}
           />
         </header>
+        <TagFilter
+          value={k.tag}
+          onChange={(t) => {
+            k.tag = t;
+            update();
+          }}
+        />
 
         <FileDrop
           className="kn-section"
@@ -151,9 +213,15 @@ export function Knowledge() {
           onFiles={dropNew}
         >
           <div className="kn-section-head">
-            <h2>
-              <Icon.book /> Knowledge bases {k.list && countOf(kbs.length, k.list.length)}
-            </h2>
+            <FoldTitle shut={!kbOpen} toggle={kbToggle}>
+              <Icon.book /> Knowledge bases{" "}
+              {k.list &&
+                (kbOpen ? (
+                  countOf(kbs.length, k.list.length)
+                ) : (
+                  <span className="kn-count">{k.list.length}</span>
+                ))}
+            </FoldTitle>
             {!k.edit && (
               <button
                 className="btn primary"
@@ -163,16 +231,18 @@ export function Knowledge() {
               </button>
             )}
           </div>
-          <p className="muted kn-section-desc">
-            Project folders and files, web pages, or what a connector tool exports (Confluence, SharePoint, a
-            database), indexed so the AI can search the documents and query the tables. Kept in the project
-            (.codegen/knowledge).
-          </p>
+          {kbOpen && (
+            <p className="muted kn-section-desc">
+              Project folders and files, web pages, or what a connector tool exports (Confluence, SharePoint,
+              a database), indexed so the AI can search the documents and query the tables. Kept in the
+              project (.codegen/knowledge).
+            </p>
+          )}
           {k.edit && <Editor />}
-          {k.list === null ? (
+          {!kbOpen ? null : k.list === null ? (
             <p className="muted">Loading…</p>
           ) : k.list.length && !kbs.length ? (
-            <NoMatch q={k.q} what="knowledge bases" />
+            <NoMatch q={k.q} tag={k.tag} what="knowledge bases" />
           ) : k.list.length ? (
             <div className="kn-cards">
               {kbs.map((kb) => (
@@ -188,6 +258,7 @@ export function Knowledge() {
                     )}
                   </div>
                   {kb.desc && <p className="kn-card-desc">{kb.desc}</p>}
+                  <TagRow tagKey={kbTagKey(kb.id)} label={kb.name} />
                   <div className="kn-srcs">
                     {kb.sources.map((x, i) => {
                       const [I, l] = SRC[x.kind] || [Icon.file, x.kind];
@@ -295,13 +366,18 @@ export function Knowledge() {
           )}
         </FileDrop>
 
-        <Connectors q={k.q} />
+        <Connectors q={k.q} finding={finding} />
 
         <section className="kn-section">
           <div className="kn-section-head">
-            <h2>
-              <Icon.spark /> Skills {countOf(skills.length, (S.knSkills || []).length)}
-            </h2>
+            <FoldTitle shut={!skOpen} toggle={skToggle}>
+              <Icon.spark /> Skills{" "}
+              {skOpen ? (
+                countOf(skills.length, (S.knSkills || []).length)
+              ) : (
+                <span className="kn-count">{(S.knSkills || []).length}</span>
+              )}
+            </FoldTitle>
             <span className="kn-head-actions">
               <button
                 className="btn secondary"
@@ -315,12 +391,15 @@ export function Knowledge() {
               </button>
             </span>
           </div>
-          <p className="muted kn-section-desc">
-            Instructions agents follow: how to write, which conventions to keep, what to check. The project's
-            skills and the ones your organisation publishes. Connect one to a conversation from the + menu.
-          </p>
-          {(S.knSkills || []).length && !skills.length ? (
-            <NoMatch q={k.q} what="skills" />
+          {skOpen && (
+            <p className="muted kn-section-desc">
+              Instructions agents follow: how to write, which conventions to keep, what to check. The
+              project's skills and the ones your organisation publishes. Connect one to a conversation from
+              the + menu.
+            </p>
+          )}
+          {!skOpen ? null : (S.knSkills || []).length && !skills.length ? (
+            <NoMatch q={k.q} tag={k.tag} what="skills" />
           ) : (S.knSkills || []).length ? (
             <div className="kn-cards">
               {skills.map((x) => (
@@ -330,6 +409,7 @@ export function Knowledge() {
                     <span className="badge">{x.scope === "global" ? "organisation" : "project"}</span>
                   </div>
                   {x.note && <p className="kn-card-desc">{x.note}</p>}
+                  <TagRow tagKey={skillTagKey(x)} label={x.name} />
                   <code className="inline-code" data-file={x.path}>
                     {x.path}
                   </code>
@@ -377,8 +457,9 @@ function ToolPick({ intro, onPick }) {
 
 // Connectors: a project tool with its configuration fixed; the AI decides
 // only the query or the link each call
-function Connectors({ q }) {
+function Connectors({ q, finding }) {
   const [pick, setPick] = useState(false);
+  const [shut, toggle] = useFold("connectors");
   useEffect(() => {
     if (S.ws && !S.ws.extensions) refreshExtensions();
     if (S.ws && !S.toolCats) loadToolCats();
@@ -386,21 +467,26 @@ function Connectors({ q }) {
   const list = S.connectors;
   const shown = (list || []).filter((c) => matchesQuery(q, connectorTexts(c)));
   const edit = (c) => openConnectTool(c.tool, { mode: "connector", connector: c, onDone: loadKnowledge });
+  const open = !shut || finding || pick;
   return (
     <section className="kn-section">
       <div className="kn-section-head">
-        <h2>
-          <Icon.tool /> Connectors {list && countOf(shown.length, list.length)}
-        </h2>
+        <FoldTitle shut={!open} toggle={toggle}>
+          <Icon.tool /> Connectors{" "}
+          {list &&
+            (open ? countOf(shown.length, list.length) : <span className="kn-count">{list.length}</span>)}
+        </FoldTitle>
         <button className="btn primary" onClick={() => setPick(!pick)}>
           <Icon.plus /> New connector
         </button>
       </div>
-      <p className="muted kn-section-desc">
-        A live data source: a database (Postgres, Oracle, DuckDB), a web page, an API. Its configuration and
-        credentials are set once; the AI decides only the query, the link or the search each time. Import one
-        in Chats or on Flows › Start. Kept in the project (.codegen/connectors.json).
-      </p>
+      {open && (
+        <p className="muted kn-section-desc">
+          A live data source: a database (Postgres, Oracle, DuckDB), a web page, an API. Its configuration and
+          credentials are set once; the AI decides only the query, the link or the search each time. Import
+          one in Chats or on Flows › Start. Kept in the project (.codegen/connectors.json).
+        </p>
+      )}
       {pick && (
         <ToolPick
           intro="Pick the tool that reaches the data. Next, mark which parameters are configuration and which the AI decides."
@@ -410,7 +496,7 @@ function Connectors({ q }) {
           }}
         />
       )}
-      {list === undefined ? (
+      {!open ? null : list === undefined ? (
         <p className="muted">Loading…</p>
       ) : list.length && !shown.length ? (
         <NoMatch q={q} what="connectors" />

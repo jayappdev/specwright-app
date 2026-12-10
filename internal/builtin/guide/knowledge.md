@@ -40,6 +40,18 @@ Documents are split into passages for full-text search; table-shaped data
 Give it a description ("Refund, shipping and warranty policies; the price
 list"): the AI reads it to decide when to search it.
 
+## Tags and folding
+
+Tag knowledge bases and skills to find them again: type in **+ add tags**
+on a card (Enter or a comma adds one; × removes it). The **Tags** row
+under the search shows only the items with the tag you pick; a search
+finds `#tag` too. Tags are kept in the project (`.codegen/tags.json`), so
+the team shares them.
+
+Each section (Knowledge bases, Connectors, Skills) folds away with the
+arrow by its title; this computer remembers it. A search or a tag shows
+every section's matches, folded or not.
+
 ## Using one in a conversation
 
 On **Flows › Start**, **+** › **Knowledge bases** connects one; the AI
