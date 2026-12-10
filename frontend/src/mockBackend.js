@@ -8225,6 +8225,78 @@ export function createMockBackend(methods) {
         .slice(0, 20)
         .map(([p]) => ({ ...p, version: kb.use === "condensed" ? "condensed" : "original" }));
     },
+    // a zip of knowledge bases, connectors and skills (core libraryzip.go):
+    // the preview keeps the last export, to import it again
+    async ExportLibraryZip(sel) {
+      const n = sel.kbs.length + sel.connectors.length + sel.skills.length;
+      if (!n) throw new Error("choose at least one knowledge base, connector or skill");
+      db.libZip = {
+        exported: new Date().toISOString(),
+        kbs: clone((db.kbs || []).filter((k) => sel.kbs.includes(k.id))),
+        connectors: clone((db.connectors || []).filter((c) => sel.connectors.includes(c.id))),
+        skills: sel.skills,
+      };
+      persist();
+      return {
+        path: "~/Downloads/library.zip",
+        name: "library.zip",
+        files: n * 3,
+        bytes: n * 4096,
+        notes: [],
+      };
+    },
+    async PickLibraryZip() {
+      const z = db.libZip;
+      if (!z) throw new Error("this is not a FlowWright library zip (it has no manifest.json from Export)");
+      const skills = new Set((db.libraries || []).filter((l) => l.kind === "skill").map((l) => l.name));
+      return {
+        path: "~/Downloads/library.zip",
+        exported: z.exported,
+        items: [
+          ...z.kbs.map((k) => ({
+            kind: "kb",
+            id: k.id,
+            name: k.name,
+            desc: k.desc,
+            exists: (db.kbs || []).some((x) => x.id === k.id),
+          })),
+          ...z.connectors.map((c) => ({
+            kind: "connector",
+            id: c.id,
+            name: c.name,
+            desc: c.desc,
+            exists: (db.connectors || []).some((x) => x.id === c.id),
+          })),
+          ...z.skills.map((n) => ({ kind: "skill", id: n, name: n, exists: skills.has(n) })),
+        ],
+      };
+    },
+    async ImportLibraryZip(path, replace) {
+      const z = db.libZip;
+      const res = { imported: [], skipped: [], notes: [] };
+      for (const k of z.kbs) {
+        const i = (db.kbs ||= []).findIndex((x) => x.id === k.id);
+        if (i >= 0 && !replace) res.skipped.push("knowledge base " + k.name + " (the project has it)");
+        else {
+          i >= 0 ? (db.kbs[i] = clone(k)) : db.kbs.push(clone(k));
+          res.imported.push("knowledge base " + k.name);
+        }
+      }
+      for (const c of z.connectors) {
+        const i = (db.connectors ||= []).findIndex((x) => x.id === c.id);
+        if (i >= 0 && !replace) res.skipped.push("connector " + c.name + " (the project has it)");
+        else {
+          i >= 0 ? (db.connectors[i] = clone(c)) : db.connectors.push(clone(c));
+          res.imported.push("connector " + c.name);
+          res.notes.push(
+            `Connector ${c.name}: its credentials are not in the zip; set them on its card if ${c.tool} needs any.`,
+          );
+        }
+      }
+      for (const n of z.skills) res.skipped.push("skill " + n + " (the project has it)");
+      persist();
+      return res;
+    },
     // what Ask AI sends with a question (core knowledgebrief.go)
     async KnowledgeBrief(ids, q) {
       const kbs = (db.kbs || []).filter((k) => ids.includes(k.id) && k.indexed);

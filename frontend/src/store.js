@@ -187,7 +187,7 @@ export function useApp() {
 // toast(msg, kind): kind "error" stays 8 s (and can be closed), the rest 3.2 s;
 // pointer over the toast holds it (toastHold/toastRelease).
 let toastTimer;
-const TOAST_MS = { error: 8000 };
+const TOAST_MS = { error: 8000, warn: 8000 };
 export function hideToast() {
   clearTimeout(toastTimer);
   S.toast = "";

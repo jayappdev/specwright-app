@@ -1,6 +1,7 @@
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { ConnectToolDialog } from "./components/ConnectTool.jsx";
 import { GitHubImportDialog } from "./components/GitHubImport.jsx";
+import { LibraryZipDialog } from "./components/LibraryZip.jsx";
 import { useEffect, useSyncExternalStore } from "react";
 import { confirmDialog } from "./Dialog.jsx";
 import { writeText } from "./CopyButton.jsx";
@@ -664,6 +665,7 @@ export function App() {
         <FilePicker />
         <ConnectToolDialog />
         <GitHubImportDialog />
+        <LibraryZipDialog />
         <CompareDialog />
         <TryVersionDialog />
       </ErrorBoundary>

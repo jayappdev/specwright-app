@@ -206,6 +206,7 @@ export const Icon = {
   quote: mk(<path d="M3 11.5c0-3 1-5 3.5-6.5M3 11.5h3V8.3H3zM9.5 11.5c0-3 1-5 3.5-6.5M9.5 11.5h3V8.3h-3z" />),
   pencil: mk(<path d="M10.5 2.5l3 3L6 13H3v-3zM9 4l3 3" />),
   download: mk(<path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 13.5h11" />),
+  upload: mk(<path d="M8 10V2M4.5 5.5L8 2l3.5 3.5M2.5 13.5h11" />),
   // a repository (git branch): GitHub imports
   repo: mk(
     <>
