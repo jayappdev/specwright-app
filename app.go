@@ -690,6 +690,11 @@ func (a *App) CondensedDocument(id, name string) (core.CondensedDocument, error)
 	return ok(a.hub.CondensedDocument(id, name))
 }
 
+// ReviewCondensed approves or rejects condensed versions ("" undoes it).
+func (a *App) ReviewCondensed(id string, names []string, verdict string) (core.CondenseState, error) {
+	return ok(a.hub.ReviewCondensed(id, names, verdict))
+}
+
 // SetKnowledgeUse says what a knowledge base's search reads.
 func (a *App) SetKnowledgeUse(id, use string) (core.KnowledgeBase, error) {
 	return ok(a.hub.SetKnowledgeUse(id, use))

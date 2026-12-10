@@ -4,7 +4,10 @@
 // review. A summary (topics, key terms, the questions it answers) helps the
 // AI pick what to search. The person chooses what search reads: the
 // originals, the condensed versions, or both.
-//   CondenseRow     on a knowledge base's card: start, progress, stop, use
+//   CondenseRow     on a knowledge base's card: start, progress, stop; once
+//                   condensed, one line: its review, what search reads,
+//                   Review (CondenseReview.jsx), more
+//   startCondense   asks, then condenses (new, changed and rejected ones)
 //   CondensedView   one document's condensed version, in Knowledge › View
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
@@ -60,6 +63,8 @@ export function onCondenseEvent(e) {
 export const condensedOf = (id) => cs()[id];
 export const toReview = (st) => (st?.docs || []).filter((d) => d.missing?.length || d.error);
 
+export const startCondense = (kb) => start(kb);
+
 async function start(kb) {
   let plan;
   try {
@@ -70,10 +75,15 @@ async function start(kb) {
   if (!plan.toDo && cs()[kb.id]?.summary)
     return toast(`${kb.name}: every document is condensed and unchanged.`);
   const ok = await confirmDialog(
-    `The AI rewrites ${plan.toDo} of its ${plan.documents} documents concisely, as “What to do” and “How to do”, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
+    (plan.split
+      ? `${plan.split === 1 ? "One long document is" : plan.split + " long documents are"} condensed in sections cut at ${plan.split === 1 ? "its" : "their"} headings, side by side, so ${plan.split === 1 ? "it" : "they"} can be read part by part and only changed sections are done again. `
+      : "") +
+      `The AI rewrites ${plan.toDo} of its ${plan.parts || plan.documents} ${plan.split ? "documents and sections" : "documents"} concisely, as “What to do” and “How to do”, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
       ` That is about ${plan.calls} AI request${plan.calls === 1 ? "" : "s"} (short documents go several to a request), ${plan.parallel || 1} at a time, with ` +
       (plan.model ? `the agent's fast model (${plan.model})` : "the agent and model in Settings") +
-      (plan.toDo < plan.documents ? `; the ${plan.documents - plan.toDo} unchanged ones are kept` : "") +
+      (plan.toDo < (plan.parts || plan.documents)
+        ? `; the ${(plan.parts || plan.documents) - plan.toDo} unchanged ones are kept`
+        : "") +
       (plan.tables
         ? `. Its ${plan.tables} table${plan.tables === 1 ? " is" : "s are"} searched as they are`
         : "") +
@@ -109,7 +119,7 @@ async function setUse(kb, use) {
 const pct = (a, b) => (a > 0 ? Math.round((1 - b / a) * 100) : 0);
 
 // CondenseRow: a knowledge base's condensing, on its card
-export function CondenseRow({ kb, busy, onReview }) {
+export function CondenseRow({ kb, busy }) {
   const st = cs()[kb.id];
   if (!kb.indexed) return null;
   if (st?.running)
@@ -155,56 +165,65 @@ export function CondenseRow({ kb, busy, onReview }) {
         {st?.error && <span className="muted">{st.error}</span>}
       </div>
     );
+  const nDocs = new Set(docs.map((d) => d.doc || d.name)).size;
   const before = docs.reduce((n, d) => n + (d.bytes || 0), 0),
-    after = docs.reduce((n, d) => n + (d.size || 0), 0),
-    review = toReview(st);
+    after = docs.reduce((n, d) => n + (d.size || 0), 0);
+  const todo = docs.filter((d) => !d.review).length,
+    rejected = docs.filter((d) => d.review === "rejected").length;
+  const review = () => import("./CondenseReview.jsx").then((m) => m.openCondenseReview(kb));
   return (
-    <div className="kc-box">
-      <div className="kc-row">
-        <span>
-          <b>Condensed</b> {docs.length} document{docs.length === 1 ? "" : "s"}
-          {before > 0 && <span className="muted"> · {pct(before, after)}% shorter</span>}
-          {st.finished && <span className="muted"> · {ago(st.finished)}</span>}
+    <div className="kc-strip">
+      <span className={"kc-state " + (todo || rejected ? "warn" : "ok")} aria-hidden="true">
+        <Icon.check />
+      </span>
+      <span className="kc-strip-main">
+        <b>Condensed</b>
+        <span className="muted">
+          {" "}
+          {nDocs} doc{nDocs === 1 ? "" : "s"}
+          {docs.length > nDocs ? ` · ${docs.length} parts` : ""}
+          {before > 0 ? ` · ${pct(before, after)}% shorter` : ""}
+          {st.finished ? ` · ${ago(st.finished)}` : ""}
         </span>
-        {review.length > 0 ? (
-          <button className="badge badge-warn kc-review" onClick={onReview} title="See what may be missing">
-            {review.length} to review
+      </span>
+      <button
+        className={"kc-chip " + (rejected ? "bad" : todo ? "warn" : "ok")}
+        onClick={review}
+        title="Review each condensed document and section: approve or reject"
+      >
+        {todo ? `${todo} to review` : rejected ? `${rejected} rejected` : "All approved"}
+      </button>
+      <select
+        className="kc-use-sel"
+        aria-label="Search reads"
+        title="What search and the AI read"
+        value={kb.use || ""}
+        onChange={(e) => setUse(kb, e.target.value)}
+        disabled={busy}
+      >
+        <option value="">Reads originals</option>
+        <option value="condensed">Reads condensed</option>
+        <option value="both">Reads both</option>
+      </select>
+      <button className="btn secondary btn-sm" onClick={review}>
+        Review
+      </button>
+      <details className="kc-more">
+        <summary className="btn secondary btn-sm" aria-label="More condensing actions" title="More">
+          ⋯
+        </summary>
+        <div className="kc-menu" role="menu">
+          <button role="menuitem" disabled={busy} onClick={() => start(kb)}>
+            Condense again <span className="muted">new, changed and rejected</span>
           </button>
-        ) : (
-          <span
-            className="badge badge-ok"
-            title="Every number, ID, code and link of the originals is in them"
-          >
-            nothing missing
-          </span>
-        )}
-      </div>
-      {st.error && <p className="muted kc-note">{st.error}</p>}
-      <label className="kc-use">
-        <span>Search reads</span>
-        <select value={kb.use || ""} onChange={(e) => setUse(kb, e.target.value)} disabled={busy}>
-          <option value="">the originals</option>
-          <option value="condensed">the condensed versions</option>
-          <option value="both">both</option>
-        </select>
-      </label>
-      {st.summary && (
-        <details className="kc-summary">
-          <summary>Summary: topics, key terms, questions it answers</summary>
-          <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(st.summary) }} />
-        </details>
-      )}
-      <div className="kc-row">
-        <button className="btn secondary btn-sm" disabled={busy} onClick={() => start(kb)}>
-          Condense again
-        </button>
-        <span className="muted kc-note">Only new and changed documents.</span>
-        {st.conversation && (
-          <button className="link kc-note" onClick={() => openConversation(st.run || st.conversation)}>
-            The AI's work, in Ask AI
-          </button>
-        )}
-      </div>
+          {st.conversation && (
+            <button role="menuitem" onClick={() => openConversation(st.run || st.conversation)}>
+              The AI's work, in Ask AI
+            </button>
+          )}
+        </div>
+      </details>
+      {st.error && <p className="muted kc-note kc-strip-note">{st.error}</p>}
     </div>
   );
 }

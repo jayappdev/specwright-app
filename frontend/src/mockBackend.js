@@ -6353,6 +6353,37 @@ export function createMockBackend(methods) {
         };
       });
     });
+  // condenseParts: the documents Condense does one by one, a document with
+  // three or more "##" headings in sections (core kbcondense.go splitSections)
+  const condenseParts = (docs) => {
+    const out = [];
+    for (const d of docs) {
+      const secs = String(d.text || "").split(/\n(?=## )/);
+      if (secs.filter((x) => x.startsWith("## ")).length < 3) {
+        out.push(d);
+        continue;
+      }
+      let part = 0;
+      for (const sec of secs) {
+        const head = sec.startsWith("## ") ? sec.split("\n")[0].slice(3).trim() : "start";
+        part++;
+        out.push({
+          name:
+            d.name +
+            "#" +
+            head
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, ""),
+          title: d.title + " › " + head,
+          text: sec,
+          doc: d.name,
+          part,
+        });
+      }
+    }
+    return out;
+  };
   const kbPassages = (name, title, text) => {
     const out = [],
       heads = [];
@@ -7963,15 +7994,21 @@ export function createMockBackend(methods) {
       return { ...e, passages: kbPassages(name, d.title, text), file: db.files[name] != null ? name : "" };
     },
     // condensing a knowledge base (core kbcondense.go): the preview
-    // shortens each document a little and flags one for review
+    // shortens each document a little and flags one for review; a document
+    // with three or more "##" headings is done in sections, one per heading
     async PlanCondense(id) {
       const kb = (db.kbs || []).find((k) => k.id === id);
       if (!kb?.indexed) throw new Error("index it first: condensing reads its documents as indexed");
       const docs = kbDocs(kb).filter((d) => d.kind !== "table");
-      const done = new Set(((db.condense || {})[id]?.docs || []).map((d) => d.name));
-      const toDo = docs.filter((d) => !done.has(d.name)).length;
+      const parts = condenseParts(docs);
+      const done = new Set(
+        ((db.condense || {})[id]?.docs || []).filter((d) => d.review !== "rejected").map((d) => d.name),
+      );
+      const toDo = parts.filter((d) => !done.has(d.name)).length;
       return {
         documents: docs.length,
+        parts: parts.length,
+        split: new Set(parts.filter((p) => p.doc).map((p) => p.doc)).size,
         toDo,
         calls: toDo + 1,
         tables: kbDocs(kb).length - docs.length,
@@ -7991,8 +8028,11 @@ export function createMockBackend(methods) {
       if (!kb?.indexed) throw new Error("index it first: condensing reads its documents as indexed");
       db.condense ||= {};
       const prev = db.condense[id] || { docs: [] };
+      prev.docs = prev.docs.filter((d) => d.review !== "rejected"); // done again
       const have = new Set(prev.docs.map((d) => d.name));
-      const todo = kbDocs(kb).filter((d) => d.kind !== "table" && !have.has(d.name));
+      const todo = condenseParts(kbDocs(kb).filter((d) => d.kind !== "table")).filter(
+        (d) => !have.has(d.name),
+      );
       const st = (db.condense[id] = {
         ...prev,
         kb: id,
@@ -8033,11 +8073,16 @@ export function createMockBackend(methods) {
           await wait(500);
           for (let i = 0; live && i < 100; i++) await wait(200);
           const md = `## What to do\n- ${d.title}: the facts and rules, in short.\n\n## How to do\n1. The steps, in order.`;
-          const file = `.codegen/knowledge/condensed/${id}/docs/${slug(d.name)}.md`;
+          const file = d.doc
+            ? `.codegen/knowledge/condensed/${id}/docs/${slug(d.doc)}/${String(d.part).padStart(2, "0")}-${slug(d.name.split("#")[1])}.md`
+            : `.codegen/knowledge/condensed/${id}/docs/${slug(d.name)}.md`;
           db.files[file] = md + "\n";
           st.docs.push({
             name: d.name,
             title: d.title,
+            doc: d.doc || "",
+            part: d.part || 0,
+            original: d.text,
             file,
             bytes: d.text.length,
             size: Math.round(d.text.length * 0.45),
@@ -8067,9 +8112,42 @@ export function createMockBackend(methods) {
       return clone(st);
     },
     async CondensedDocument(id, name) {
-      const d = ((db.condense || {})[id]?.docs || []).find((x) => x.name === name);
-      if (!d) throw new Error(name + " is not condensed yet");
-      return { ...clone(d), markdown: db.files[d.file] || "" };
+      const docs = (db.condense || {})[id]?.docs || [];
+      const d = docs.find((x) => x.name === name);
+      if (d) return { ...clone(d), markdown: db.files[d.file] || "" };
+      const secs = docs.filter((x) => x.doc === name);
+      if (!secs.length) throw new Error(name + " is not condensed yet");
+      const rv = secs.some((x) => x.review === "rejected")
+        ? "rejected"
+        : secs.every((x) => x.review === "approved")
+          ? "approved"
+          : "";
+      return {
+        name,
+        title: name,
+        review: rv,
+        bytes: secs.reduce((n, x) => n + x.bytes, 0),
+        size: secs.reduce((n, x) => n + x.size, 0),
+        missing: secs.flatMap((x) => x.missing || []),
+        markdown: secs
+          .map((x) => `# ${x.title.split(" › ").slice(1).join(" › ")}\n\n${db.files[x.file] || ""}`)
+          .join("\n\n"),
+        original: secs.map((x) => x.original || "").join("\n\n"),
+      };
+    },
+    async ReviewCondensed(id, names, verdict) {
+      const st = (db.condense || {})[id];
+      if (!st?.docs?.length) throw new Error("condense it first");
+      if (st.running) throw new Error("it is condensing: review when it is done");
+      let n = 0;
+      for (const d of st.docs)
+        if (names.includes(d.name) || names.includes(d.doc)) {
+          d.review = verdict || "";
+          n++;
+        }
+      if (!n) throw new Error("none of those is condensed");
+      persist();
+      return clone(st);
     },
     async SetKnowledgeUse(id, use) {
       const kb = (db.kbs || []).find((k) => k.id === id);

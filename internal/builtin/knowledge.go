@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -24,6 +25,9 @@ type KnowledgeInfo struct {
 	// Search: the indexes a search reads (the originals, their condensed
 	// versions, or both); none: Dir
 	Search []string
+	// Contents: its table of contents file, when it reads condensed
+	// versions (contents returns it)
+	Contents string
 }
 
 func (k KnowledgeInfo) searchDirs() []string {
@@ -67,6 +71,19 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 	}
 	open := func(k KnowledgeInfo) (*chat.Index, error) { return chat.OpenIndexAt(k.Dir) }
 	q, sqlq := strings.TrimSpace(a.str("query")), strings.TrimSpace(a.str("sql"))
+	reads := a.strs("read")
+	if r := strings.TrimSpace(a.str("read")); r != "" && len(reads) == 0 {
+		reads = []string{r}
+	}
+	if a.flag("contents") || len(reads) > 0 {
+		if len(kbs) != 1 {
+			return "", errors.New(`name one knowledge base ("kb") for its contents or to read from it`)
+		}
+		if len(reads) > 0 {
+			return kbRead(kbs[0], reads, a.num("from", 0, 0, 1<<30))
+		}
+		return kbContents(kbs[0])
+	}
 	switch {
 	case sqlq != "":
 		if len(kbs) != 1 {
@@ -93,7 +110,7 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		return string(out), nil
 	case q == "":
 		var o strings.Builder
-		o.WriteString("Knowledge bases (search them with query; tables with sql and kb):\n")
+		o.WriteString("Knowledge bases (search them with query; contents with kb lists a knowledge base's documents and sections, read brings the ones you need in full; tables with sql and kb):\n")
 		for _, k := range kbs {
 			fmt.Fprintf(&o, "- %s (kb %q)", k.Name, k.ID)
 			if k.Desc != "" {
@@ -226,4 +243,215 @@ func saveKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		return "", errors.New("saving to a knowledge base is not available here")
 	}
 	return b.saveKnowledge(ctx, SaveKnowledgeArgs{KB: a.str("kb"), Desc: a.str("description"), Title: a.str("title"), Content: a.str("content"), Paths: a.strs("paths")})
+}
+
+// kbReadMax: the characters read returns at once (more: call again with from)
+const kbReadMax = 60000
+
+// kbReadDir: the index contents and read use: the condensed versions when
+// the knowledge base uses them (shorter), else the originals
+func (k KnowledgeInfo) kbReadDir() string {
+	d := k.searchDirs()
+	return d[len(d)-1]
+}
+
+// kbContents lists a knowledge base's documents (a long condensed one in
+// sections), each with its size and headings, so the AI can read only the
+// ones a conversation needs
+func kbContents(k KnowledgeInfo) (string, error) {
+	if k.Contents != "" {
+		if b, err := os.ReadFile(k.Contents); err == nil {
+			return strings.TrimSpace(string(b)), nil
+		}
+	}
+	x, err := chat.OpenIndexAt(k.kbReadDir())
+	if err != nil {
+		return "", err
+	}
+	defer x.Close()
+	cat, err := x.Catalog()
+	if err != nil {
+		return "", err
+	}
+	var o strings.Builder
+	fmt.Fprintf(&o, "Contents of %s. Bring in what the conversation needs with read (one or more names, or \"name#heading\" for one part of a document); read \"all\" only when the whole knowledge base is asked for.\n", k.Name)
+	for _, e := range cat {
+		if e.Kind == "table" {
+			var cs []string
+			for _, c := range e.Columns {
+				cs = append(cs, c.Name)
+			}
+			fmt.Fprintf(&o, "- table %s (%d rows: %s): query it with sql\n", e.Table, e.Rows, strings.Join(cs, ", "))
+			continue
+		}
+		fmt.Fprintf(&o, "- %s — %s (%s)\n", e.Name, e.Title, kbSize(e.Bytes))
+		ps, _ := x.Passages(e.Name)
+		var heads []string
+		seen := map[string]bool{}
+		for _, p := range ps {
+			if p.Heading != "" && !seen[p.Heading] {
+				seen[p.Heading] = true
+				heads = append(heads, p.Heading)
+			}
+		}
+		if len(heads) > 1 {
+			if len(heads) > 40 {
+				heads = append(heads[:40], fmt.Sprintf("… %d more", len(heads)-40))
+			}
+			fmt.Fprintf(&o, "  headings: %s\n", strings.Join(heads, " · "))
+		}
+	}
+	return strings.TrimSpace(o.String()), nil
+}
+
+func kbSize(n int) string {
+	if n >= 1000 {
+		return fmt.Sprintf("%.0fk characters", float64(n)/1000)
+	}
+	return fmt.Sprintf("%d characters", n)
+}
+
+// kbRead returns documents in full: names (a document, a condensed
+// section, or "name#heading" for one heading's part), or "all"; from pages
+// through what is longer than kbReadMax
+func kbRead(k KnowledgeInfo, names []string, from int) (string, error) {
+	dirs := k.searchDirs()
+	read := k.kbReadDir()
+	order := append([]string{read}, dirs...) // the read index first, then the others
+	var idx []*chat.Index
+	defer func() {
+		for _, x := range idx {
+			x.Close()
+		}
+	}()
+	seenDir := map[string]bool{}
+	for _, d := range order {
+		if seenDir[d] {
+			continue
+		}
+		seenDir[d] = true
+		if x, err := chat.OpenIndexAt(d); err == nil {
+			idx = append(idx, x)
+		}
+	}
+	if len(idx) == 0 {
+		return "", errors.New("the knowledge base is not indexed yet")
+	}
+	var b strings.Builder
+	add := func(title string, ps []chat.Passage) {
+		fmt.Fprintf(&b, "# %s\n\n%s\n\n", title, kbText(ps))
+	}
+	var missing []string
+	for _, n := range names {
+		n = strings.TrimSpace(n)
+		if n == "" {
+			continue
+		}
+		if strings.EqualFold(n, "all") {
+			cat, _ := idx[0].Catalog()
+			sort.SliceStable(cat, func(i, j int) bool { return cat[i].Name == "summary.md" && cat[j].Name != "summary.md" })
+			for _, e := range cat {
+				if e.Kind == "table" {
+					fmt.Fprintf(&b, "# table %s\n\n(%d rows: query it with sql)\n\n", e.Table, e.Rows)
+					continue
+				}
+				ps, _ := idx[0].Passages(e.Name)
+				add(e.Title, ps)
+			}
+			continue
+		}
+		found := false
+		for _, x := range idx {
+			if ps, _ := x.Passages(kbName(x, n)); len(ps) > 0 { // a document, or a condensed section
+				add(ps[0].Title, ps)
+				found = true
+				break
+			}
+			doc, head, ok := strings.Cut(n, "#")
+			if !ok {
+				continue
+			}
+			ps, _ := x.Passages(doc)
+			var part []chat.Passage
+			for _, match := range []func(string, string) bool{chat.SlugMatch, chat.SlugEnds} { // exact first
+				for _, p := range ps {
+					if match(p.Heading, head) {
+						part = append(part, p)
+					}
+				}
+				if len(part) > 0 {
+					break
+				}
+			}
+			if len(part) > 0 {
+				add(part[0].Title+" › "+part[0].Heading, part)
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing = append(missing, n)
+		}
+	}
+	out := strings.TrimSpace(b.String())
+	if len(missing) > 0 {
+		note := fmt.Sprintf("Not in %s: %s (see its contents for the names).", k.Name, strings.Join(missing, ", "))
+		if out == "" {
+			return "", errors.New(note)
+		}
+		out += "\n\n" + note
+	}
+	if from > len(out) {
+		from = len(out)
+	}
+	out = out[from:]
+	if len(out) > kbReadMax {
+		cut := strings.LastIndex(out[:kbReadMax], "\n\n")
+		if cut < kbReadMax/2 {
+			cut = kbReadMax
+		}
+		return out[:cut] + fmt.Sprintf("\n\n[%d more characters: call read again with from: %d]", len(out)-cut, from+cut), nil
+	}
+	return out, nil
+}
+
+// kbText: passages as text, each heading once
+func kbText(ps []chat.Passage) string {
+	var b strings.Builder
+	last := ""
+	for _, p := range ps {
+		if p.Heading != "" && p.Heading != last {
+			fmt.Fprintf(&b, "## %s\n\n", p.Heading)
+			last = p.Heading
+		}
+		b.WriteString(strings.TrimSpace(p.Text) + "\n\n")
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// kbName: the index's name for n: itself, or one that differs only in
+// case, or a section named by its heading ("doc#Refund rules" for
+// "doc#refund-rules")
+func kbName(x *chat.Index, n string) string {
+	cat, err := x.Catalog()
+	if err != nil {
+		return n
+	}
+	doc, head, sec := strings.Cut(n, "#")
+	for _, e := range cat {
+		if e.Name == n {
+			return n
+		}
+	}
+	for _, match := range []func(string, string) bool{chat.SlugMatch, chat.SlugEnds} { // exact first
+		for _, e := range cat {
+			if strings.EqualFold(e.Name, n) {
+				return e.Name
+			}
+			if d, h, ok := strings.Cut(e.Name, "#"); ok && sec && strings.EqualFold(d, doc) && match(h, head) {
+				return e.Name
+			}
+		}
+	}
+	return n
 }

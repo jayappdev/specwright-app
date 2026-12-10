@@ -116,6 +116,7 @@ const METHODS = [
   "StopCondense",
   "CondensedDocument",
   "SetKnowledgeUse",
+  "ReviewCondensed",
   "ProposeFeedback",
   "ApplyFeedback",
   "ToolConnections",

@@ -559,7 +559,11 @@ func (h *Hub) knowledgeForTools() []builtin.KnowledgeInfo {
 		if t := keyTerms(root, k.ID); t != "" {
 			desc = strings.TrimSpace(desc + " Key terms: " + t)
 		}
-		out = append(out, builtin.KnowledgeInfo{ID: k.ID, Name: k.Name, Desc: desc, Dir: h.kbIndexDir(root, k.ID), Search: h.kbSearchDirs(root, k)})
+		info := builtin.KnowledgeInfo{ID: k.ID, Name: k.Name, Desc: desc, Dir: h.kbIndexDir(root, k.ID), Search: h.kbSearchDirs(root, k)}
+		if c := filepath.Join(condenseDir(root, k.ID), contentsFile); k.Use != KBUseOriginal && fileExists(c) {
+			info.Contents = c // its table of contents, written when it was condensed
+		}
+		out = append(out, info)
 	}
 	return out
 }
