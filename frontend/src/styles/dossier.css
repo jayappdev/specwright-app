@@ -388,6 +388,142 @@
   }
 }
 
+/* the slice board */
+.dz-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.dz-bar {
+  flex: 0 0 220px;
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  overflow: hidden;
+}
+.dz-bar span {
+  display: block;
+  height: 100%;
+}
+.dz-bar-ok {
+  background: var(--ok);
+}
+.dz-bar-wait {
+  background: color-mix(in srgb, var(--ok) 40%, transparent);
+}
+.dz-progress-label {
+  color: var(--muted);
+}
+.dz-progress-label b {
+  color: var(--fg);
+}
+.dz-slices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.dz-slice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  border-top: 3px solid var(--border);
+}
+.dz-slice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.dz-slice-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.dz-slice-state svg {
+  width: 13px;
+  height: 13px;
+}
+.dz-slice-name {
+  font-size: 13.5px;
+}
+.dz-slice-detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dz-slice-check {
+  align-self: flex-start;
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+.dz-slice-ok {
+  border-top-color: var(--ok);
+}
+.dz-slice-ok .dz-slice-state {
+  color: var(--ok);
+}
+.dz-slice-bad {
+  border-top-color: var(--error);
+}
+.dz-slice-bad .dz-slice-state {
+  color: var(--error);
+}
+.dz-slice-wait {
+  border-top-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+}
+.dz-slice-next {
+  border-top-color: var(--link);
+  border-style: dashed;
+  border-top-style: solid;
+}
+.dz-slice-next .dz-slice-state {
+  color: var(--link);
+}
+
+/* Describe the work: which kind it is (Workflow.jsx WorkSuggest) */
+.wf-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  margin-bottom: 12px;
+}
+.wf-suggest-row {
+  display: flex;
+  gap: 8px;
+}
+.wf-suggest-row input {
+  flex: 1;
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: inherit;
+}
+.wf-suggest-out {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
 /* Autopilot on the Spec workflow screen (Workflow.jsx) */
 .wf-autopilot {
   display: inline-flex;

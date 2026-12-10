@@ -7105,6 +7105,7 @@ export function createMockBackend(methods) {
       }
       db.wf.budget = w.budget;
       db.wf.model = (w.model || "").trim();
+      db.wf.readModel = (w.readModel || "").trim();
       db.wf.context = w.context || {};
       persist();
     },
@@ -7118,6 +7119,104 @@ export function createMockBackend(methods) {
         persist();
       }
       return clone(db.wf);
+    },
+    // core/suggesttrack.go, in short
+    async SuggestTrack(text) {
+      const low = " " + (text.toLowerCase().match(/[a-z0-9.+#-]+/g) || []).join(" ") + " ";
+      const words = {
+        bugfix: [
+          "bug",
+          "error",
+          "fail",
+          "fails",
+          "failing",
+          "crash",
+          "crashes",
+          "exception",
+          "broken",
+          "wrong",
+          "500",
+          "timeout",
+          "not working",
+          "times out",
+        ],
+        migrate: [
+          "migrate",
+          "migration",
+          "move to",
+          "port to",
+          "switch to",
+          "oracle",
+          "postgres",
+          "postgresql",
+          "mysql",
+          "aws",
+          "azure",
+          "kafka",
+          "cloud",
+          "monolith",
+        ],
+        modernize: [
+          "upgrade",
+          "modernize",
+          "deprecated",
+          "eol",
+          "java 21",
+          "java 17",
+          "spring boot",
+          ".net",
+          "angular",
+          "dependencies",
+          "cve",
+        ],
+        refactor: [
+          "refactor",
+          "clean up",
+          "restructure",
+          "extract",
+          "split",
+          "simplify",
+          "tech debt",
+          "duplicate code",
+        ],
+        feature: ["new project", "from scratch", "new app", "greenfield"],
+      };
+      let best = "change",
+        hits = [];
+      for (const [t, ws] of Object.entries(words)) {
+        const h = ws.filter((w) => low.includes(" " + w + " "));
+        if (h.length > hits.length) (best = t), (hits = h);
+      }
+      const step = best === "feature" ? "specify" : trackWf(best).steps.find((x) => !x.input).id;
+      return {
+        track: best,
+        name: best === "feature" ? "New feature" : MOCK_TRACKS[best][0],
+        why: hits.length
+          ? "it mentions " +
+            hits
+              .slice(0, 3)
+              .map((w) => `“${w}”`)
+              .join(", ")
+          : "nothing points to a bug, an upgrade, a migration or a refactoring",
+        step,
+      };
+    },
+    async SavePlaybook(folder, name) {
+      const slug = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      if ((db.libs || []).some((l) => l.name === slug))
+        throw new Error(`there is already a skill called ${slug}: give the playbook another name`);
+      (db.libs ||= []).push({
+        name: slug,
+        kind: "skill",
+        source: "project",
+        path: `.codegen/skills/project/${slug}/SKILL.md`,
+        desc: "Playbook",
+      });
+      persist();
+      return slug;
     },
     async SetAutopilot(on) {
       db.wf.autopilot = !!on;
@@ -7230,7 +7329,42 @@ export function createMockBackend(methods) {
               { path: "checkout/giftcard.go", why: "the gift card rule goes", risk: "low" },
             ],
           };
+      const slices =
+        db.wf.id === "modernize" || db.wf.id === "migrate"
+          ? [
+              {
+                n: 1,
+                name: "Build",
+                detail: "Gradle 8 and the Java 21 toolchain",
+                done: true,
+                check: "verify-S1.md",
+                verdict: "VERIFIED",
+                passed: true,
+              },
+              {
+                n: 2,
+                name: "Persistence",
+                detail: "javax.persistence to jakarta.persistence",
+                done: true,
+                check: "verify-S2.md",
+                verdict: "VERIFIED",
+                passed: true,
+              },
+              {
+                n: 3,
+                name: "Security",
+                detail: "Spring Security 6 configuration",
+                done: true,
+                check: "verify-S3.md",
+                verdict: "NOT VERIFIED",
+                passed: false,
+              },
+              { n: 4, name: "Web layer", detail: "controllers and validation", done: false },
+              { n: 5, name: "Batch jobs", detail: "Spring Batch 5", done: false },
+            ]
+          : undefined;
       return {
+        slices,
         track: db.wf.id,
         name: name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) + ` (${num})`,
         folder: f,

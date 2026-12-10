@@ -757,6 +757,7 @@ func (h *Hub) SaveWorkflow(in workflow.Workflow) error {
 	}
 	h.wf.Budget = in.Budget
 	h.wf.Model = strings.TrimSpace(in.Model) // "" = the app-wide model
+	h.wf.ReadModel = strings.TrimSpace(in.ReadModel)
 	h.wf.Context = in.Context
 
 	return workflow.Save(root, h.wf)
@@ -965,6 +966,9 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	st := h.wf.Steps[i]
 	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: h.wf.Budget, Retries: st.Retries, Gate: st.Gate,
 		Title: st.Title, Ask: strings.TrimSpace(st.Input)}
+	if m := h.wf.ReadModel; m != "" && workflow.ReadOnlyCmd(st.Cmd) {
+		o.Model = m // a reading step's own (cheaper) model
+	}
 	if h.wf.Autopilot && workflow.ReadOnlyCmd(st.Cmd) {
 		o.Gate = false // Autopilot: a step that only reads and writes documents does not stop (autopilot.go)
 	}

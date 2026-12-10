@@ -140,6 +140,10 @@ type Workflow struct {
 	// Autopilot: read-only steps run without a gate, and the next step
 	// starts on its own once one is approved (core/autopilot.go)
 	Autopilot bool `json:"autopilot,omitempty"`
+	// ReadModel: the model for the steps that only read the code and write
+	// documents (ReadOnlyCmd: Discover, Root cause, Inventory, Map), often
+	// a cheaper one; "" = Model
+	ReadModel string `json:"readModel,omitempty"`
 }
 
 // Current is the first step not yet approved (or the last step).

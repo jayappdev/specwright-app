@@ -1059,6 +1059,14 @@ func (a *App) ExportDossier(folder, to string) (string, error) {
 	return a.hub.ExportDossier(folder, to)
 }
 
+// SuggestTrack picks the kind of work a sentence describes.
+func (a *App) SuggestTrack(text string) core.TrackSuggestion { return core.SuggestTrack(text) }
+
+// SavePlaybook saves a finished piece of work as a project skill.
+func (a *App) SavePlaybook(folder, name string) (string, error) {
+	return a.hub.SavePlaybook(folder, name)
+}
+
 // NextSlice sets a sliced track's slice and its check back to pending,
 // for the next slice.
 func (a *App) NextSlice() error { return a.hub.NextSlice() }

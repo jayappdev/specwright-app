@@ -11,6 +11,7 @@ import { S, update, toast, errMsg } from "../store.js";
 import { Icon, EmptyState } from "../ui.jsx";
 import { MdView } from "../Diagrams.jsx";
 import { openPreview } from "../FileLinks.jsx";
+import { askText } from "../Dialog.jsx";
 
 const ds = () => (S.dossier ||= { folder: "", work: null, error: "", doc: "", busy: "" });
 
@@ -65,6 +66,79 @@ async function exportAs(to) {
     d.busy = "";
     update();
   }
+}
+
+// a finished piece of work as a project skill (core/playbook.go)
+async function savePlaybook(w) {
+  const slug = (s) =>
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  const name = await askText("Save as a playbook", {
+    message:
+      "The approach, slices, checks and lessons of this work become a project skill: attach it to the next piece of work like this one.",
+    label: "Skill name",
+    value: "playbook-" + slug(w.name),
+    ok: "Save",
+  });
+  if (!name) return;
+  try {
+    const saved = await backend.SavePlaybook(w.folder.split("/").pop(), name);
+    toast(`Saved the playbook as the skill ${saved} (Library › Skills)`, "ok");
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+// the slice board: Modernize and Migrate go a slice at a time
+function sliceState(s) {
+  if (s.verdict)
+    return s.passed ? ["ok", s.verdict, <Icon.check key="i" />] : ["bad", s.verdict, <Icon.x key="i" />];
+  if (s.done) return ["wait", "Done, not checked", <Icon.history key="i" />];
+  return ["todo", "To do", null];
+}
+function SliceBoard({ slices }) {
+  const passed = slices.filter((s) => s.passed).length;
+  const done = slices.filter((s) => s.done).length;
+  const next = slices.find((s) => !s.done);
+  return (
+    <section className="dz-section">
+      <h2>Slices</h2>
+      <div className="dz-progress" aria-label={`${passed} of ${slices.length} slices verified`}>
+        <div className="dz-bar">
+          <span className="dz-bar-ok" style={{ width: `${(100 * passed) / slices.length}%` }} />
+          <span className="dz-bar-wait" style={{ width: `${(100 * (done - passed)) / slices.length}%` }} />
+        </div>
+        <span className="dz-progress-label">
+          <b>{passed}</b> of {slices.length} verified · {done} done
+          {next ? ` · next: S${next.n} ${next.name}` : " · all slices done"}
+        </span>
+      </div>
+      <ol className="dz-slices">
+        {slices.map((s) => {
+          const [cls, label, icon] = sliceState(s);
+          return (
+            <li key={s.n} className={"dz-slice dz-slice-" + cls + (s === next ? " dz-slice-next" : "")}>
+              <div className="dz-slice-top">
+                <code>S{s.n}</code>
+                <span className="dz-slice-state">
+                  {icon} {s === next ? "Next" : label}
+                </span>
+              </div>
+              <b className="dz-slice-name">{s.name}</b>
+              {s.detail && <span className="dz-slice-detail">{s.detail}</span>}
+              {s.check && (
+                <button className="link dz-slice-check" onClick={() => ((ds().doc = s.check), update())}>
+                  {s.check}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }
 
 function Tiles({ w }) {
@@ -304,6 +378,13 @@ export function Dossier() {
               ))}
             </select>
           )}
+          <button
+            className="btn secondary"
+            title="Save this work's approach, slices, checks and lessons as a project skill, for the next piece of work like it"
+            onClick={() => savePlaybook(w)}
+          >
+            Save as playbook
+          </button>
           <span className="muted">Export</span>
           {[
             ["docx", "Word"],
@@ -330,6 +411,7 @@ export function Dossier() {
           </span>
         </div>
       )}
+      {w.slices?.length > 0 && <SliceBoard slices={w.slices} />}
       <ImpactMap im={w.impact} />
       {w.docs?.length > 0 ? (
         <Documents w={w} />
