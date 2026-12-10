@@ -187,3 +187,35 @@ describe("signedInBlock", async () => {
     expect(askOf("Summarize the page" + b)).toBe("Summarize the page");
   });
 });
+
+describe("knowledgeBrief", async () => {
+  const { knowledgeBrief, sourcesBlock } = await import("./intro.js");
+  it("asks the app to search the connected knowledge bases with the question", async () => {
+    const calls = [];
+    const be = { KnowledgeBrief: async (ids, q) => (calls.push([ids, q]), "\n\nBRIEF") };
+    const out = await knowledgeBrief(
+      be,
+      [
+        { kind: "file", value: "a.md" },
+        { kind: "kb", value: "docs" },
+      ],
+      "refunds?",
+    );
+    expect(out).toBe("\n\nBRIEF");
+    expect(calls).toEqual([[["docs"], "refunds?"]]);
+  });
+  it("sends nothing without knowledge bases, and never fails the question", async () => {
+    const be = {
+      KnowledgeBrief: async () => {
+        throw new Error("down");
+      },
+    };
+    expect(await knowledgeBrief(be, [{ kind: "file", value: "a.md" }], "q")).toBe("");
+    expect(await knowledgeBrief(be, [{ kind: "kb", value: "docs" }], "q")).toBe("");
+  });
+  it("puts the knowledge base before links and the web", () => {
+    expect(sourcesBlock([{ kind: "kb", value: "docs" }])).toContain(
+      "before links, web pages or other sources",
+    );
+  });
+});

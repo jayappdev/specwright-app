@@ -166,6 +166,7 @@ const METHODS = [
   "KnowledgeDocuments",
   "KnowledgeDocument",
   "SearchKnowledgeBase",
+  "KnowledgeBrief",
   "DeleteKnowledgeBase",
   "SetToolCategory",
   "FlowOps",

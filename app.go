@@ -881,6 +881,12 @@ func (a *App) SearchKnowledgeBase(id, q string) ([]core.KBHit, error) {
 	return ok(a.hub.SearchKnowledgeBase(id, q))
 }
 
+// KnowledgeBrief is sent with a question: what the connected knowledge
+// bases hold, and the passages a search for the question finds in them.
+func (a *App) KnowledgeBrief(ids []string, q string) (string, error) {
+	return ok(a.hub.KnowledgeBrief(ids, q))
+}
+
 // SavedNotes is what SaveKnowledgeNotes made: the knowledge base, indexed,
 // and the notes file's project path.
 type SavedNotes struct {

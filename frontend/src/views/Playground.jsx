@@ -55,7 +55,7 @@ import {
   uploadFiles,
 } from "../components/Sources.jsx";
 import { useFileDrop } from "../Attachments.jsx";
-import { sourcesBlock, askOf, signedInBlock, signedInDomains } from "./flows/intro.js";
+import { sourcesBlock, askOf, signedInBlock, signedInDomains, knowledgeBrief } from "./flows/intro.js";
 import { Automate } from "../components/AutomateWizard.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
@@ -294,6 +294,7 @@ async function run() {
     const id = await backend.RunPrompt(
       prompt +
         sourcesBlock(added, { guide: p.guide !== false, web: p.web !== false }) +
+        (await knowledgeBrief(backend, added, prompt)) +
         signedInBlock(await signedInDomains(backend)) +
         carried,
       {
