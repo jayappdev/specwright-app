@@ -232,6 +232,7 @@ No unrelated changes. Write implement.md: per task, what changed (files) and the
 1. Run the build and the whole test suite (and lint when the project has it). ` + freshTests + `
 2. Every ADD and CHANGE requirement has a test that passes; every KEEP requirement's tests still pass; for a refactoring every pinning test passes. A test that passed before (` + base + `current-state.md, characterize.md) and fails now is a regression: name it.
 3. Write verify.md: a table requirement | tests | result, the regressions, then the verdict on its own line, VERIFIED or NOT VERIFIED, and a one-line release note.
+   Then bring impact.json up to date: each requirement's tests are the tests that cover it now (those you ran for it), so the impact map shows the work as it ended, not as it was planned.
 4. When VERIFIED, bring the baseline up to date: in ` + base + `requirements.md add the ADD requirements (as EX- ids), rewrite the CHANGE ones, drop the REMOVE ones, with their code and tests; set commit.txt to the current commit when it is committed. The next change then starts from the truth.`,
 		workflow.CharacterizeCmd: `Read the baseline (` + base + `) first. Change no production code in this step.
 1. Write characterize.md: the code in scope (files), and the behaviour that must not change, as EARS requirements marked KEEP (their EX- ids from the baseline, or new ones).

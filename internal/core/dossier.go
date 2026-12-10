@@ -255,9 +255,9 @@ func DossierMarkdown(w TrackWork, project string) string {
 		}
 		fmt.Fprintf(&b, "%d added, %d changed, %d removed, %d kept; %d files.", count["ADD"], count["CHANGE"], count["REMOVE"], count["KEEP"], len(w.Impact.Files))
 		if w.Untested > 0 {
-			fmt.Fprintf(&b, " **%d kept requirements have no test.**", w.Untested)
+			fmt.Fprintf(&b, " **%d kept %s no test.**", w.Untested, countWord(w.Untested, "requirement has", "requirements have"))
 		}
-		b.WriteString("\n\n| Requirement | | Files | Tests |\n|---|---|---|---|\n")
+		b.WriteString("\n\n| Requirement | Kind | Files | Tests |\n|---|---|---|---|\n")
 		for _, r := range w.Impact.Requirements {
 			tests := strings.Join(r.Tests, ", ")
 			if tests == "" {
@@ -283,20 +283,40 @@ func cell(s string) string {
 	return strings.NewReplacer("|", "\\|", "\n", " ").Replace(strings.TrimSpace(s))
 }
 
-// demote puts a document under a section: its title goes (the section
-// names it) and its headings move two levels down.
+// demote puts a document under a section (##): its title goes (the
+// section names it) and its top headings become ###, the rest following,
+// so no level is skipped in Word or PDF.
 func demote(md string) string {
 	lines := strings.Split(strings.TrimSpace(md), "\n")
 	if len(lines) > 0 && strings.HasPrefix(lines[0], "# ") {
 		lines = lines[1:]
 	}
-	fence := false
+	level := func(l string) int {
+		n := len(l) - len(strings.TrimLeft(l, "#"))
+		if n == 0 || n > 6 || !strings.HasPrefix(l[n:], " ") {
+			return 0
+		}
+		return n
+	}
+	top, fence := 7, false
+	for _, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), "```") {
+			fence = !fence
+		}
+		if n := level(l); !fence && n > 0 {
+			top = min(top, n)
+		}
+	}
+	if top == 7 {
+		return strings.TrimSpace(strings.Join(lines, "\n"))
+	}
+	shift, fence := 3-top, false
 	for i, l := range lines {
 		if strings.HasPrefix(strings.TrimSpace(l), "```") {
 			fence = !fence
 		}
-		if !fence && strings.HasPrefix(l, "#") {
-			lines[i] = "##" + l
+		if n := level(l); !fence && n > 0 {
+			lines[i] = strings.Repeat("#", min(6, n+shift)) + l[n:]
 		}
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n"))
@@ -332,4 +352,11 @@ func (h *Hub) ExportDossier(folder, to string) (string, error) {
 		return "", err
 	}
 	return w.Folder + "/dossier." + to, nil
+}
+
+func countWord(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
