@@ -18,6 +18,7 @@ import { askText, confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
 import { parseGitHub, GITHUB_HINT } from "../github.js";
 import { openGitHubImport } from "../components/GitHubImport.jsx";
+import { openLibraryExport, openLibraryImport } from "../components/LibraryZip.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { openFilePicker } from "../components/filePick.js";
 import { categoryOf } from "../toolCategories.js";
@@ -68,6 +69,32 @@ export function FoldTitle({ shut, toggle, children }) {
         {children}
       </button>
     </h2>
+  );
+}
+
+// a card's details (sources, stats, buttons) show only when it is opened;
+// closed, it is its name, status and one line of what it holds
+const cardOpen = (key) => !!S.knOpen?.[key];
+function toggleCard(key) {
+  S.knOpen = { ...(S.knOpen || {}), [key]: !cardOpen(key) };
+  update();
+}
+function CardHead({ k, name, children }) {
+  const open = cardOpen(k);
+  return (
+    <button
+      type="button"
+      className="kn-card-top kn-card-toggle"
+      aria-expanded={open}
+      title={open ? "Hide the details" : "Show the details and actions"}
+      onClick={() => toggleCard(k)}
+    >
+      <span className={"kn-chev" + (open ? " open" : "")} aria-hidden="true">
+        ▸
+      </span>
+      <b>{name}</b>
+      <span className="kn-card-badges">{children}</span>
+    </button>
   );
 }
 
@@ -198,6 +225,22 @@ export function Knowledge() {
               follows. Connect them to a conversation with the + button on Flows › Start.
             </p>
           </div>
+          <span className="kn-head-actions">
+            <button
+              className="btn secondary"
+              title="Bring knowledge bases, connectors and skills in from a zip exported by FlowWright"
+              onClick={() => openLibraryImport(loadKnowledge)}
+            >
+              <Icon.download /> Import…
+            </button>
+            <button
+              className="btn secondary"
+              title="Save knowledge bases, connectors and skills as one zip"
+              onClick={() => openLibraryExport()}
+            >
+              <Icon.upload /> Export…
+            </button>
+          </span>
           <input
             type="search"
             className="hk-search kn-search"
@@ -258,9 +301,9 @@ export function Knowledge() {
           ) : k.list.length ? (
             <div className="kn-cards">
               {kbs.map((kb) => (
-                <article key={kb.id} className="kn-card">
-                  <div className="kn-card-top">
-                    <b>{kb.name}</b>
+                <article key={kb.id} className={"kn-card" + (cardOpen("kb:" + kb.id) ? " is-open" : "")}>
+                  <CardHead k={"kb:" + kb.id} name={kb.name}>
+                    {condensedOf(kb.id)?.running && <span className="badge">condensing…</span>}
                     {kb.indexed && k.changed?.includes(kb.id) ? (
                       <span
                         className="badge badge-warn"
@@ -275,101 +318,116 @@ export function Knowledge() {
                     ) : (
                       <span className="badge badge-warn">not indexed</span>
                     )}
-                  </div>
+                  </CardHead>
                   {kb.desc && <p className="kn-card-desc">{kb.desc}</p>}
-                  <TagRow tagKey={kbTagKey(kb.id)} label={kb.name} />
-                  <div className="kn-srcs">
-                    {kb.sources.map((x, i) => {
-                      const [I, l] = SRC[x.kind] || [Icon.file, x.kind];
-                      return (
-                        <span key={i} className="fi-src" title={srcTitle(l, x)}>
-                          <I /> <span>{srcText(x)}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                  {kb.indexed && (
-                    <p className="muted kn-stats">
-                      {kb.stats.documents} document{kb.stats.documents === 1 ? "" : "s"}
-                      {kb.stats.tables
-                        ? ` · ${kb.stats.tables} table${kb.stats.tables === 1 ? "" : "s"}`
-                        : ""}
-                      {` · ${kb.stats.passages} passages · ${fmtBytes(kb.stats.bytes)}`}
-                    </p>
-                  )}
-                  {kb.indexed && kb.stats.skipped?.length > 0 && (
-                    <details
-                      className={"kn-skipped" + (kb.stats.documents === 0 ? " is-empty" : "")}
-                      open={kb.stats.documents === 0}
-                    >
-                      <summary>
-                        <Icon.warn />{" "}
-                        {kb.stats.documents === 0
-                          ? "Nothing was indexed: what was left out, and why"
-                          : "Left out, and why"}
-                      </summary>
-                      <ul>
-                        {kb.stats.skipped.map((x, i) => (
-                          <li key={i}>{x}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                  <CondenseRow kb={kb} busy={!!k.busy} />
-                  <div className="kn-card-acts">
-                    {kb.indexed && (
-                      <button
-                        className="btn secondary btn-sm"
-                        disabled={!!k.busy}
-                        title="See its documents as the AI does, and try a search"
-                        onClick={() => openKBView(kb.id)}
-                      >
-                        View
-                      </button>
-                    )}
-                    <button className="btn primary btn-sm" disabled={!!k.busy} onClick={() => index(kb.id)}>
-                      {k.busy === kb.id ? (
-                        <>
-                          <span className="spinner" /> Indexing…
-                        </>
-                      ) : kb.indexed ? (
-                        "Index again"
-                      ) : (
-                        "Index now"
+                  {cardOpen("kb:" + kb.id) && (
+                    <>
+                      <TagRow tagKey={kbTagKey(kb.id)} label={kb.name} />
+                      <div className="kn-srcs">
+                        {kb.sources.map((x, i) => {
+                          const [I, l] = SRC[x.kind] || [Icon.file, x.kind];
+                          return (
+                            <span key={i} className="fi-src" title={srcTitle(l, x)}>
+                              <I /> <span>{srcText(x)}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                      {kb.indexed && (
+                        <p className="muted kn-stats">
+                          {kb.stats.documents} document{kb.stats.documents === 1 ? "" : "s"}
+                          {kb.stats.tables
+                            ? ` · ${kb.stats.tables} table${kb.stats.tables === 1 ? "" : "s"}`
+                            : ""}
+                          {` · ${kb.stats.passages} passages · ${fmtBytes(kb.stats.bytes)}`}
+                        </p>
                       )}
-                    </button>
-                    <button
-                      className="btn secondary btn-sm"
-                      disabled={!!k.busy}
-                      onClick={() => ((k.edit = JSON.parse(JSON.stringify(kb))), update())}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="btn secondary btn-sm"
-                      disabled={!!k.busy}
-                      onClick={async () => {
-                        if (
-                          !(await confirmDialog(
-                            `Delete the knowledge base “${kb.name}”? Its index goes to the trash.`,
-                            {
-                              ok: "Delete",
-                              danger: true,
-                            },
-                          ))
-                        )
-                          return;
-                        try {
-                          await backend.DeleteKnowledgeBase(kb.id);
-                          await loadKnowledge();
-                        } catch (e) {
-                          toast(errMsg(e), "error");
-                        }
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
+                      {kb.indexed && kb.stats.skipped?.length > 0 && (
+                        <details
+                          className={"kn-skipped" + (kb.stats.documents === 0 ? " is-empty" : "")}
+                          open={kb.stats.documents === 0}
+                        >
+                          <summary>
+                            <Icon.warn />{" "}
+                            {kb.stats.documents === 0
+                              ? "Nothing was indexed: what was left out, and why"
+                              : "Left out, and why"}
+                          </summary>
+                          <ul>
+                            {kb.stats.skipped.map((x, i) => (
+                              <li key={i}>{x}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                      <CondenseRow kb={kb} busy={!!k.busy} />
+                      <div className="kn-card-acts">
+                        {kb.indexed && (
+                          <button
+                            className="btn secondary btn-sm"
+                            disabled={!!k.busy}
+                            title="See its documents as the AI does, and try a search"
+                            onClick={() => openKBView(kb.id)}
+                          >
+                            View
+                          </button>
+                        )}
+                        <button
+                          className="btn primary btn-sm"
+                          disabled={!!k.busy}
+                          onClick={() => index(kb.id)}
+                        >
+                          {k.busy === kb.id ? (
+                            <>
+                              <span className="spinner" /> Indexing…
+                            </>
+                          ) : kb.indexed ? (
+                            "Index again"
+                          ) : (
+                            "Index now"
+                          )}
+                        </button>
+                        <button
+                          className="btn secondary btn-sm"
+                          disabled={!!k.busy}
+                          onClick={() => ((k.edit = JSON.parse(JSON.stringify(kb))), update())}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="btn secondary btn-sm"
+                          disabled={!!k.busy}
+                          onClick={async () => {
+                            if (
+                              !(await confirmDialog(
+                                `Delete the knowledge base “${kb.name}”? Its index goes to the trash.`,
+                                {
+                                  ok: "Delete",
+                                  danger: true,
+                                },
+                              ))
+                            )
+                              return;
+                            try {
+                              await backend.DeleteKnowledgeBase(kb.id);
+                              await loadKnowledge();
+                            } catch (e) {
+                              toast(errMsg(e), "error");
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+                        <button
+                          className="btn secondary btn-sm"
+                          title="Save it as a zip: its files, condensed copies and the tools it uses"
+                          onClick={() => openLibraryExport({ kbs: [kb.id] })}
+                        >
+                          <Icon.upload /> Export
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </article>
               ))}
             </div>
@@ -523,51 +581,61 @@ function Connectors({ q, finding }) {
       ) : list.length ? (
         <div className="kn-cards">
           {shown.map((c) => (
-            <article key={c.id} className="kn-card">
-              <div className="kn-card-top">
-                <b>{c.name}</b>
+            <article key={c.id} className={"kn-card" + (cardOpen("cn:" + c.id) ? " is-open" : "")}>
+              <CardHead k={"cn:" + c.id} name={c.name}>
                 <span className="badge" title="The project tool it runs">
                   {c.tool}
                 </span>
-              </div>
+              </CardHead>
               {c.desc && <p className="kn-card-desc">{c.desc}</p>}
-              <div className="kn-srcs">
-                {Object.keys(c.fixed || {}).map((n) => (
-                  <span key={n} className="fi-src" title={"Configuration: " + n + " = " + c.fixed[n]}>
-                    <Icon.lock /> <span>{n}</span>
-                  </span>
-                ))}
-                {(c.dynamic || []).map((n) => (
-                  <span key={n} className="fi-src cn-dyn" title={"The AI decides " + n + " each call"}>
-                    <Icon.spark /> <span>{n}</span>
-                  </span>
-                ))}
-              </div>
-              <div className="kn-card-acts">
-                <button className="btn secondary btn-sm" onClick={() => edit(c)}>
-                  Edit
-                </button>
-                <button
-                  className="btn secondary btn-sm"
-                  onClick={async () => {
-                    if (
-                      !(await confirmDialog(
-                        `Delete the connector “${c.name}”? Conversations that imported it can no longer run it.`,
-                        { ok: "Delete", danger: true },
-                      ))
-                    )
-                      return;
-                    try {
-                      await backend.DeleteConnector(c.id);
-                      await loadKnowledge();
-                    } catch (e) {
-                      toast(errMsg(e), "error");
-                    }
-                  }}
-                >
-                  Delete
-                </button>
-              </div>
+              {cardOpen("cn:" + c.id) && (
+                <>
+                  <div className="kn-srcs">
+                    {Object.keys(c.fixed || {}).map((n) => (
+                      <span key={n} className="fi-src" title={"Configuration: " + n + " = " + c.fixed[n]}>
+                        <Icon.lock /> <span>{n}</span>
+                      </span>
+                    ))}
+                    {(c.dynamic || []).map((n) => (
+                      <span key={n} className="fi-src cn-dyn" title={"The AI decides " + n + " each call"}>
+                        <Icon.spark /> <span>{n}</span>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="kn-card-acts">
+                    <button className="btn secondary btn-sm" onClick={() => edit(c)}>
+                      Edit
+                    </button>
+                    <button
+                      className="btn secondary btn-sm"
+                      onClick={async () => {
+                        if (
+                          !(await confirmDialog(
+                            `Delete the connector “${c.name}”? Conversations that imported it can no longer run it.`,
+                            { ok: "Delete", danger: true },
+                          ))
+                        )
+                          return;
+                        try {
+                          await backend.DeleteConnector(c.id);
+                          await loadKnowledge();
+                        } catch (e) {
+                          toast(errMsg(e), "error");
+                        }
+                      }}
+                    >
+                      Delete
+                    </button>
+                    <button
+                      className="btn secondary btn-sm"
+                      title="Save it as a zip with the tool it runs (never its credentials)"
+                      onClick={() => openLibraryExport({ connectors: [c.id] })}
+                    >
+                      <Icon.upload /> Export
+                    </button>
+                  </div>
+                </>
+              )}
             </article>
           ))}
         </div>

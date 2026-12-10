@@ -2913,3 +2913,59 @@
 .fi-src .fi-kb-ver {
   flex: none;
 }
+
+/* Knowledge: a card is its name, status and one line until opened */
+.kn-card-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kn-card-toggle b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kn-card-badges {
+  display: inline-flex;
+  gap: 6px;
+  flex: none;
+}
+.kn-card:not(.is-open) {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  gap: 4px;
+}
+.kn-card:not(.is-open) .kn-card-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 18px;
+}
+.kn-card-toggle:focus-visible {
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Export / Import a zip */
+.lz-group + .lz-group {
+  margin-top: 10px;
+}
+.lz-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}

@@ -1039,6 +1039,35 @@ func (a *App) InitSpecKit(project, integration string) (core.SpecKitSetup, error
 	return ok(a.hub.InitSpecKit(project, integration))
 }
 
+// ExportLibraryZip asks where to save the chosen knowledge bases,
+// connectors and skills as a zip and writes it. An empty path means the
+// dialog was cancelled.
+func (a *App) ExportLibraryZip(sel core.LibrarySelection) (core.LibraryExport, error) {
+	p, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{DefaultFilename: a.hub.LibraryZipName(sel), Title: "Export as a zip",
+		Filters: []runtime.FileFilter{{DisplayName: "Zip archive (*.zip)", Pattern: "*.zip"}}})
+	if err != nil || p == "" {
+		return core.LibraryExport{}, err
+	}
+	return ok(a.hub.ExportLibraryZip(p, sel))
+}
+
+// PickLibraryZip asks for a library zip and lists what it holds. An empty
+// path means the dialog was cancelled.
+func (a *App) PickLibraryZip() (core.LibraryPreview, error) {
+	p, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Import a zip of knowledge bases, connectors and skills",
+		Filters: []runtime.FileFilter{{DisplayName: "Zip archive (*.zip)", Pattern: "*.zip"}}})
+	if err != nil || p == "" {
+		return core.LibraryPreview{Items: []core.LibraryItem{}}, err
+	}
+	return ok(a.hub.PreviewLibraryZip(p))
+}
+
+// ImportLibraryZip brings a library zip into the project; replace replaces
+// what the project has already.
+func (a *App) ImportLibraryZip(path string, replace bool) (core.LibraryImport, error) {
+	return ok(a.hub.ImportLibraryZip(path, replace))
+}
+
 // ExportProjectZip asks where to save the project as a zip and writes it.
 // An empty path means the dialog was cancelled.
 func (a *App) ExportProjectZip(withContext bool) (core.ZipResult, error) {
