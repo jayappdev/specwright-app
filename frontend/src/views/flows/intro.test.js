@@ -130,6 +130,7 @@ describe("sourcesBlock", async () => {
     ]);
     expect(k).toContain('Knowledge base: Support docs (search_knowledge with kb "support-docs"');
     expect(k).toContain("Skill: .codegen/skills/project/tone/SKILL.md (read it with read_file");
+    expect(k).toContain("synonyms too");
     expect(k).not.toContain("kbs");
     const two = sourcesBlock([
       { kind: "kb", value: "support-docs", label: "Support docs" },

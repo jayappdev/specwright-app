@@ -324,16 +324,20 @@ export const BUILTINS = [
     "name": "search_knowledge",
     "title": "Search knowledge bases",
     "group": "read",
-    "description": "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from (with `kbs`, of several knowledge bases at once, best first); `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
+    "description": "Search the project's knowledge bases (indexed docs, folders, web pages, exports). `query`: the best passages, with where they come from; `kbs`: several at once, best first; `sql` (with `kb`): one read-only SELECT over its tables; no arguments: lists them. Use it when the project's own docs or data may answer. Nothing useful: search again with other words before saying they do not cover it.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "around": {
+          "description": "Also the passages before and after each (0-2): when one seems cut off",
+          "type": "integer"
+        },
         "kb": {
-          "description": "One knowledge base (its id or name), or several separated by commas; default: all",
+          "description": "One knowledge base (id or name), or several with commas; default: all",
           "type": "string"
         },
         "kbs": {
-          "description": "Several knowledge bases to search together in one call (e.g. all those connected to the conversation): their best passages, best first",
+          "description": "Several knowledge bases to search together",
           "items": {
             "description": "id or name",
             "type": "string"
@@ -349,7 +353,7 @@ export const BUILTINS = [
           "type": "integer"
         },
         "query": {
-          "description": "What to look for, in words",
+          "description": "Words the documents may use, synonyms too (matches any, best first), e.g. \"return refund exchange\"",
           "type": "string"
         },
         "sql": {

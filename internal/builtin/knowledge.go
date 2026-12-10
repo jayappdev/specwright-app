@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"codegen/internal/chat"
@@ -116,7 +117,7 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 	// knowledge base gives its k best; their BM25 scores are compared)
 	k := a.num("max_results", 6, 1, 15)
 	type hit struct {
-		kb string
+		kb KnowledgeInfo
 		p  chat.Passage
 	}
 	var hits []hit
@@ -128,29 +129,72 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		ps, _ := x.Search(q, k)
 		x.Close()
 		for _, p := range ps {
-			hits = append(hits, hit{kb.Name, p})
+			hits = append(hits, hit{kb, p})
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].p.Score < hits[j].p.Score })
+	// around: each passage with the ones before and after it in its
+	// document, so an answer is not cut off mid-thought (each shown once)
+	around := a.num("around", 0, 0, 2)
+	opened := map[string]*chat.Index{}
+	defer func() {
+		for _, x := range opened {
+			x.Close()
+		}
+	}()
+	shown := map[string]bool{}
+	key := func(kb string, p chat.Passage) string { return kb + "\x00" + strconv.FormatInt(p.Seq, 10) }
+	clip := func(t string) string {
+		if t = strings.TrimSpace(t); len(t) > kbPassageMax {
+			return t[:kbPassageMax] + "…"
+		}
+		return t
+	}
 	var out strings.Builder
 	n := 0
 	for _, h := range hits {
 		if n == k {
 			break
 		}
+		if shown[key(h.kb.ID, h.p)] { // already shown around an earlier one
+			continue
+		}
 		where := h.p.Title
 		if h.p.Heading != "" {
 			where += " › " + h.p.Heading
 		}
-		text := h.p.Text
-		if len(text) > kbPassageMax {
-			text = text[:kbPassageMax] + "…"
+		var before, after []chat.Passage
+		if around > 0 {
+			x := opened[h.kb.ID]
+			if x == nil {
+				if x, _ = open(h.kb); x != nil {
+					opened[h.kb.ID] = x
+				}
+			}
+			if x != nil {
+				before, after, _ = x.Around(h.p, around)
+			}
 		}
-		fmt.Fprintf(&out, "## %s — %s\n%s\n\n", h.kb, where, strings.TrimSpace(text))
+		var parts []string
+		for _, p := range before {
+			if !shown[key(h.kb.ID, p)] {
+				shown[key(h.kb.ID, p)] = true
+				parts = append(parts, clip(p.Text))
+			}
+		}
+		shown[key(h.kb.ID, h.p)] = true
+		parts = append(parts, clip(h.p.Text))
+		for _, p := range after {
+			if !shown[key(h.kb.ID, p)] {
+				shown[key(h.kb.ID, p)] = true
+				parts = append(parts, clip(p.Text))
+			}
+		}
+		fmt.Fprintf(&out, "## %s — %s\n%s\n\n", h.kb.Name, where, strings.Join(parts, "\n\n"))
 		n++
 	}
 	if n == 0 {
-		return "Nothing in the knowledge bases matches. Try other words, or list them (no arguments).", nil
+		return "Nothing in the knowledge bases matches. Search again with other words before concluding they do not say: synonyms, related terms, the names and abbreviations the documents may use (e.g. \"return refund exchange send back\"). Or list them (no arguments) to see what each holds.", nil
 	}
 	return strings.TrimSpace(out.String()), nil
 }

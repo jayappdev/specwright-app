@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -57,6 +58,9 @@ type Passage struct {
 	// Score: how well it matched (BM25: lower is better), to rank
 	// passages from several indexes together
 	Score float64 `json:"-"`
+	// Seq: its place in the index (passages of a document are in order),
+	// for the passages around it
+	Seq int64 `json:"-"`
 }
 
 // Index is an open session index.
@@ -394,7 +398,7 @@ func (x *Index) Search(q string, k int) ([]Passage, error) {
 	if len(terms) == 0 {
 		return nil, nil
 	}
-	rows, err := x.db.Query(`SELECT name, title, heading, body, bm25(sw_passages, 0, 0, 2.0, 1.0) AS score FROM sw_passages WHERE sw_passages MATCH ? ORDER BY score LIMIT ?`, strings.Join(terms, " OR "), k)
+	rows, err := x.db.Query(`SELECT name, title, heading, body, bm25(sw_passages, 0, 0, 2.0, 1.0) AS score, rowid FROM sw_passages WHERE sw_passages MATCH ? ORDER BY score LIMIT ?`, strings.Join(terms, " OR "), k)
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +406,7 @@ func (x *Index) Search(q string, k int) ([]Passage, error) {
 	var out []Passage
 	for rows.Next() {
 		var p Passage
-		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text, &p.Score); err != nil {
+		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text, &p.Score, &p.Seq); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -804,6 +808,40 @@ func firstNonEmpty(xs ...string) string {
 		}
 	}
 	return ""
+}
+
+// Around gives the n passages before p and the n after it in the same
+// document, in order: what a passage found by Search continues from and
+// goes on to.
+func (x *Index) Around(p Passage, n int) (before, after []Passage, err error) {
+	if n <= 0 {
+		return nil, nil, nil
+	}
+	read := func(q string) ([]Passage, error) {
+		rows, err := x.db.Query(q, p.Seq, n)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []Passage
+		for rows.Next() {
+			var o Passage
+			if err := rows.Scan(&o.Name, &o.Title, &o.Heading, &o.Text, &o.Seq); err != nil {
+				return nil, err
+			}
+			if o.Name != p.Name { // the next document
+				break
+			}
+			out = append(out, o)
+		}
+		return out, rows.Err()
+	}
+	if before, err = read(`SELECT name, title, heading, body, rowid FROM sw_passages WHERE rowid < ? ORDER BY rowid DESC LIMIT ?`); err != nil {
+		return nil, nil, err
+	}
+	slices.Reverse(before)
+	after, err = read(`SELECT name, title, heading, body, rowid FROM sw_passages WHERE rowid > ? ORDER BY rowid LIMIT ?`)
+	return before, after, err
 }
 
 // Passages returns a text document's passages in the order it was split:
