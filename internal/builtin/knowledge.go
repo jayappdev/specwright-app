@@ -146,3 +146,19 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 	}
 	return strings.TrimSpace(out.String()), nil
 }
+
+// SaveKnowledgeArgs is one save_knowledge call.
+type SaveKnowledgeArgs struct {
+	KB      string   // an existing knowledge base's id or name, or a new one's name
+	Desc    string   // a new knowledge base: what it holds
+	Title   string   // the notes' title
+	Content string   // Markdown notes to save
+	Paths   []string // project files or folders to add as sources
+}
+
+func saveKnowledge(ctx context.Context, b *Box, a args) (string, error) {
+	if b.saveKnowledge == nil {
+		return "", errors.New("saving to a knowledge base is not available here")
+	}
+	return b.saveKnowledge(ctx, SaveKnowledgeArgs{KB: a.str("kb"), Desc: a.str("description"), Title: a.str("title"), Content: a.str("content"), Paths: a.strs("paths")})
+}

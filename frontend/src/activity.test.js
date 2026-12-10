@@ -15,6 +15,10 @@ describe("activity", () => {
     });
     expect(stepOf("mcp__agentbridge__read_file", { path: "specs/001/spec.md" }).title).toBe("Read spec.md");
     expect(stepOf("Bash", { command: "npm test" })).toEqual({ kind: "command", title: "Ran npm test" });
+    expect(stepOf("mcp__agentbridge__save_knowledge", { kb: "Support docs", paths: ["docs"] })).toEqual({
+      kind: "edit",
+      title: "Saved to the knowledge base “Support docs”",
+    });
     expect(stepOf("mcp__agentbridge__extension_managed", { name: "bdc_systems_list_calls" })).toEqual({
       kind: "tool",
       title: "Bdc systems list calls",

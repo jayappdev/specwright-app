@@ -355,6 +355,47 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "save_knowledge",
+    "title": "Save to a knowledge base",
+    "group": "edit",
+    "description": "Save something worth keeping into one of the project's knowledge bases, so later runs, chats and flows can find it with search_knowledge: `content` is Markdown notes (what was found, decisions, how something works, the SQL that answered a question), saved as a file in the knowledge base; `paths` adds the project's own files or folders (e.g. docs/, README.md) as its sources. `kb` names an existing knowledge base (its id or name); a name that matches none makes a new one (give it a `description`). The knowledge base is indexed straight away. Save only what the person asked to keep or will want again, never secrets.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "Markdown notes to save (with a heading and enough context to be understood on their own)",
+          "type": "string"
+        },
+        "description": {
+          "description": "A new knowledge base: what it holds (the AI reads it to decide when to search it)",
+          "type": "string"
+        },
+        "kb": {
+          "description": "The knowledge base: an existing one's id or name, or a new one's name",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Project files or folders to add, relative to the project root",
+          "items": {
+            "description": "path",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": {
+          "description": "The notes' title: names their file (default: the knowledge base's name)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kb"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "file_search",
     "title": "Find files",
     "group": "search",

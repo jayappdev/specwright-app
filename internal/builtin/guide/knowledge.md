@@ -58,6 +58,23 @@ step's purpose) go into the context the AI steps after it get.
 Every AI the app runs has `search_knowledge`, so Ask AI and Chats can use
 the project's knowledge bases too.
 
+## Saving to a knowledge base
+
+Ask the AI to keep something ("save what we found about late orders to the
+knowledge base", "add docs/ to a knowledge base called Support docs") and
+it calls `save_knowledge`:
+
+- `content`: Markdown notes, saved as a file under
+  `.codegen/knowledge/notes/` in the project;
+- `paths`: the project's own files or folders, added as sources (only
+  inside the project, never the app's `.codegen` folder);
+- `kb`: an existing knowledge base's id or name; a name that matches none
+  makes a new one, with its `description`.
+
+The knowledge base is indexed straight away, and shows in
+**Library › Knowledge**. Its files are in the project, in the hidden
+`.codegen/knowledge` folder (in Finder, **Cmd + Shift + .** shows it).
+
 ## Example: support answers
 
 1. Knowledge › **New knowledge base** "Support docs": the folder `docs/`,

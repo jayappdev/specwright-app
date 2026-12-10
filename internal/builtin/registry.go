@@ -90,6 +90,15 @@ var registry = []Tool{
 			"max_results": p("integer", "Passages to return, default 6, at most 15"),
 			"max_rows":    p("integer", "Rows for sql, default 200, at most 1000"),
 		})},
+	{Name: "save_knowledge", Title: "Save to a knowledge base", Group: "edit", run: saveKnowledge,
+		Desc: "Save something worth keeping into one of the project's knowledge bases, so later runs, chats and flows can find it with search_knowledge: `content` is Markdown notes (what was found, decisions, how something works, the SQL that answered a question), saved as a file in the knowledge base; `paths` adds the project's own files or folders (e.g. docs/, README.md) as its sources. `kb` names an existing knowledge base (its id or name); a name that matches none makes a new one (give it a `description`). The knowledge base is indexed straight away. Save only what the person asked to keep or will want again, never secrets.",
+		Schema: obj(map[string]any{
+			"kb":          p("string", "The knowledge base: an existing one's id or name, or a new one's name"),
+			"content":     p("string", "Markdown notes to save (with a heading and enough context to be understood on their own)"),
+			"title":       p("string", "The notes' title: names their file (default: the knowledge base's name)"),
+			"paths":       arr(p("string", "path"), "Project files or folders to add, relative to the project root"),
+			"description": p("string", "A new knowledge base: what it holds (the AI reads it to decide when to search it)"),
+		}, "kb")},
 	// --- search -----------------------------------------------------------
 	{Name: "file_search", Title: "Find files", Group: "search", ReadOnly: true, run: fileSearch,
 		Desc: "Find files by glob pattern, e.g. `**/*.java`, `src/**/Order*.{ts,tsx}`, `pom.xml`. A pattern without `/` matches file names anywhere. Returns workspace-relative paths.",

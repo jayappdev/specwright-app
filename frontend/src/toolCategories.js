@@ -79,6 +79,7 @@ const BUILTIN = {
     "git",
     "app_guide",
     "search_knowledge",
+    "save_knowledge",
   ],
 };
 export const builtinCategory = (name) =>
