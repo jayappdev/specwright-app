@@ -100,7 +100,12 @@ so you see what the AI writes as it goes. They run beside your own
 questions, so Ask AI stays free while it condenses. Metrics counts them
 under Ask AI. These runs use no tools: each is given its document and only
 rewrites it, so it may not search, edit files or run commands (your own
-Ask AI questions keep their tools). Tables are searched as they are.
+Ask AI questions keep their tools). Each works in an empty folder of its own,
+not in the project, and one that takes more than 6 minutes is stopped: its
+document is listed to review, and condensing again retries it. A long
+document is condensed in parts (one request each, named in Ask AI), merged
+after into one "What to do" and one "How to do"; the card counts the
+requests as well as the documents. Tables are searched as they are.
 
 ## Tags and folding
 

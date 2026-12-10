@@ -42,6 +42,8 @@ export function onCondenseEvent(e) {
     doing: e.summary || "",
     run: e.run || st.run,
     conversation: e.conversation || st.conversation,
+    calls: e.calls ?? st.calls,
+    callsPlan: e.callsPlan ?? st.callsPlan,
   });
   update();
   if (!e.running)
@@ -115,7 +117,13 @@ export function CondenseRow({ kb, busy, onReview }) {
       <div className="kc-row" aria-live="polite">
         <span className="spinner" />
         <span>
-          Condensing: {st.done || 0} of {st.total || "…"} done
+          Condensing: {st.done || 0} of {st.total || "…"} document{st.total === 1 ? "" : "s"} done
+          {st.callsPlan > 0 && (
+            <span className="muted">
+              {" "}
+              · AI request {Math.min((st.calls || 0) + 1, st.callsPlan)} of {st.callsPlan}
+            </span>
+          )}
           {st.doing ? <span className="muted"> · {st.doing.replace(/^condens(e|ed|ing) /i, "")}</span> : null}
         </span>
         {(st.run || st.conversation) && (

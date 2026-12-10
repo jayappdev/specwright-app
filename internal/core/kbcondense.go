@@ -86,6 +86,10 @@ type CondenseState struct {
 	// run working now: watch it there
 	Conversation string `json:"conversation,omitempty"`
 	Run          string `json:"run,omitempty"`
+	// AI requests in this run: done, and planned (a long document is
+	// several, a put-back one more)
+	Calls     int `json:"calls"`
+	CallsPlan int `json:"callsPlan"`
 }
 
 // condenseCall is the AI call, an Ask AI run (tests replace it).
@@ -93,8 +97,12 @@ var condenseCall = func(h *Hub, ctx context.Context, prompt string, c sideCall) 
 	return h.sideAI(ctx, prompt, c)
 }
 
-// aiFunc: one AI call of a condensing job; ask is what Ask AI shows
-type aiFunc func(prompt, ask string) (string, store.Usage, error)
+// aiFunc: a condensing job's AI. call makes one request (ask is what Ask
+// AI shows); plan adds requests to the progress's plan (a put-back)
+type aiFunc struct {
+	call func(prompt, ask string) (string, store.Usage, error)
+	plan func(n int)
+}
 
 // jobAI: a job's AI calls, with the agent's fast model, in one Ask AI
 // conversation (the first call starts it: the others wait for it), each
@@ -104,7 +112,12 @@ func (h *Hub) jobAI(ctx context.Context, kb KnowledgeBase, job *condenseJob, mod
 	var once sync.Once
 	open := func() { once.Do(func() { close(gate) }) }
 	leading := false
-	return func(prompt, ask string) (string, store.Usage, error) {
+	plan := func(n int) {
+		condenseMu.Lock()
+		job.state.CallsPlan += n
+		condenseMu.Unlock()
+	}
+	return aiFunc{plan: plan, call: func(prompt, ask string) (string, store.Usage, error) {
 		condenseMu.Lock()
 		conv := job.state.Conversation
 		lead := conv == "" && !leading
@@ -133,11 +146,15 @@ func (h *Hub) jobAI(ctx context.Context, kb KnowledgeBase, job *condenseJob, mod
 			h.condenseProgress(job, ask)
 		}}
 		out, _, u, err := condenseCall(h, ctx, prompt, c)
+		condenseMu.Lock()
+		job.state.Calls++
+		job.state.CallsPlan = max(job.state.CallsPlan, job.state.Calls)
+		condenseMu.Unlock()
 		if lead {
 			open() // it failed before it started: the others go on
 		}
 		return out, u, err
-	}
+	}}
 }
 
 type condenseJob struct {
@@ -359,7 +376,7 @@ func (h *Hub) condenseProgress(job *condenseJob, msg string) {
 	st := *job.state
 	condenseMu.Unlock()
 	h.Bus.Publish(bus.Event{Type: "kb.condense", Summary: msg, Data: map[string]any{"kb": st.KB, "done": st.Done, "total": st.Total, "running": st.Running,
-		"run": st.Run, "conversation": st.Conversation}})
+		"run": st.Run, "conversation": st.Conversation, "calls": st.Calls, "callsPlan": st.CallsPlan}})
 }
 
 func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, todo []condenseSource, job *condenseJob, resummarise bool) {
@@ -375,6 +392,16 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		// its AI calls are Ask AI runs: Metrics counts them there
 		h.condenseProgress(job, "done")
 	}()
+	units := condenseUnits(todo)
+	condenseMu.Lock()
+	st.Calls, st.CallsPlan = 0, 0
+	for _, u := range units {
+		st.CallsPlan += unitCalls(u)
+	}
+	if resummarise {
+		st.CallsPlan++
+	}
+	condenseMu.Unlock()
 	ai := h.jobAI(ctx, kb, job, h.cheapModel(""))
 	dir := condenseDir(root, kb.ID)
 	_ = os.MkdirAll(filepath.Join(dir, "docs"), 0o755)
@@ -406,7 +433,7 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 	}
 	sem := make(chan struct{}, condenseParallel)
 	var wg sync.WaitGroup
-	for _, un := range condenseUnits(todo) {
+	for _, un := range units {
 		select {
 		case sem <- struct{}{}:
 		case <-ctx.Done():
@@ -573,7 +600,7 @@ func (h *Hub) condenseUnit(ctx context.Context, ai aiFunc, un condenseUnit, save
 		fmt.Fprintf(&b, "=== DOCUMENT %d: %s\n<<<\n%s\n>>>\n\n", i+1, s.title, s.text)
 		titles[i] = s.title
 	}
-	out, u, err := ai(fmt.Sprintf(condenseBatchPrompt, b.String()), fmt.Sprintf("Condense %d documents: %s", len(un), strings.Join(titles, ", ")))
+	out, u, err := ai.call(fmt.Sprintf(condenseBatchPrompt, b.String()), fmt.Sprintf("Condense %d documents: %s", len(un), strings.Join(titles, ", ")))
 	parts := map[int]string{}
 	if err == nil {
 		parts = splitBatch(out)
@@ -627,11 +654,17 @@ func showMissing(missing []string) []string {
 func (h *Hub) condenseDoc(ctx context.Context, ai aiFunc, s condenseSource) (string, []string, store.Usage, error) {
 	var total store.Usage
 	var parts []string
-	for _, chunk := range splitChunks(s.text, condenseChunk) {
+	chunks := splitChunks(s.text, condenseChunk)
+	for i, chunk := range chunks {
 		if ctx.Err() != nil {
 			return "", nil, total, ctx.Err()
 		}
-		md, u, err := ai(fmt.Sprintf(condensePrompt, s.title, chunk), "Condense "+s.title)
+		ask, title := "Condense "+s.title, s.title
+		if len(chunks) > 1 { // a long document: in parts, merged after
+			ask = fmt.Sprintf("Condense %s, part %d of %d", s.title, i+1, len(chunks))
+			title = fmt.Sprintf("%s (part %d of %d)", s.title, i+1, len(chunks))
+		}
+		md, u, err := ai.call(fmt.Sprintf(condensePrompt, title, chunk), ask)
 		total.Add(u)
 		if err != nil {
 			return "", nil, total, err
@@ -642,7 +675,7 @@ func (h *Hub) condenseDoc(ctx context.Context, ai aiFunc, s condenseSource) (str
 		}
 		parts = append(parts, md)
 	}
-	md := strings.Join(parts, "\n\n")
+	md := mergeParts(parts)
 	if strings.TrimSpace(md) == "" {
 		return "", nil, total, errors.New("the AI gave nothing back")
 	}
@@ -662,7 +695,10 @@ func (h *Hub) putBack(ctx context.Context, ai aiFunc, title, orig, md string, mi
 			heads = append(heads, strings.TrimSpace(l))
 		}
 	}
-	add, u, err := ai(fmt.Sprintf(condensePutBack, title, "- "+strings.Join(missing, "\n- "), strings.Join(heads, "\n"), orig),
+	if ai.plan != nil {
+		ai.plan(1) // one more request than planned
+	}
+	add, u, err := ai.call(fmt.Sprintf(condensePutBack, title, "- "+strings.Join(missing, "\n- "), strings.Join(heads, "\n"), orig),
 		fmt.Sprintf("Condense %s: put back %d dropped items", title, len(missing)))
 	total.Add(u)
 	if err != nil || strings.TrimSpace(add) == "" {
@@ -673,6 +709,105 @@ func (h *Hub) putBack(ctx context.Context, ai aiFunc, title, orig, md string, mi
 		return merged
 	}
 	return md
+}
+
+// mergeParts joins a long document's condensed parts into one: one "##"
+// section of each name (What to do first, then How to do, then others as
+// they come), and under it one "###" topic of each name, their lines in
+// the parts' order.
+func mergeParts(parts []string) string {
+	if len(parts) == 1 {
+		return parts[0]
+	}
+	type sub struct {
+		head  string
+		lines []string
+	}
+	type top struct {
+		head string
+		subs []*sub // the first: lines before any ### (head "")
+	}
+	var tops []*top
+	find := func(h string) *top {
+		for _, t := range tops {
+			if t.head == h {
+				return t
+			}
+		}
+		t := &top{head: h, subs: []*sub{{}}}
+		tops = append(tops, t)
+		return t
+	}
+	for _, p := range parts {
+		for _, t := range tops { // a part's last blank line is not the next one's first
+			for _, x := range t.subs {
+				for len(x.lines) > 0 && strings.TrimSpace(x.lines[len(x.lines)-1]) == "" {
+					x.lines = x.lines[:len(x.lines)-1]
+				}
+			}
+		}
+		cur := find("")
+		cs := cur.subs[0]
+		for _, l := range strings.Split(p, "\n") {
+			tl := strings.TrimSpace(l)
+			switch {
+			case strings.HasPrefix(tl, "## "):
+				cur = find(tl)
+				cs = cur.subs[0]
+				continue
+			case strings.HasPrefix(tl, "### "):
+				cs = nil
+				for _, x := range cur.subs {
+					if x.head == tl {
+						cs = x
+					}
+				}
+				if cs == nil {
+					cs = &sub{head: tl}
+					cur.subs = append(cur.subs, cs)
+				}
+				continue
+			}
+			if tl == "" && (len(cs.lines) == 0 || strings.TrimSpace(cs.lines[len(cs.lines)-1]) == "") {
+				continue
+			}
+			cs.lines = append(cs.lines, l)
+		}
+	}
+	rank := func(h string) int {
+		switch strings.ToLower(h) {
+		case "":
+			return 0
+		case "## what to do":
+			return 1
+		case "## how to do":
+			return 2
+		}
+		return 3
+	}
+	sort.SliceStable(tops, func(i, j int) bool { return rank(tops[i].head) < rank(tops[j].head) })
+	var b strings.Builder
+	for _, t := range tops {
+		var body strings.Builder
+		for _, x := range t.subs {
+			text := strings.TrimSpace(strings.Join(x.lines, "\n"))
+			if text == "" {
+				continue
+			}
+			if x.head != "" {
+				body.WriteString(x.head + "\n")
+			}
+			body.WriteString(text + "\n\n")
+		}
+		if body.Len() == 0 {
+			continue
+		}
+		if t.head != "" {
+			b.WriteString(t.head + "\n")
+		}
+		b.WriteString(body.String())
+	}
+	return strings.TrimSpace(b.String())
 }
 
 // mergeAdditions puts each "### heading" block of add at the end of that
@@ -896,7 +1031,7 @@ func (h *Hub) condenseSummary(root string, ai aiFunc, kb KnowledgeBase, docs []C
 	if kb.Desc != "" {
 		desc = " (" + kb.Desc + ")"
 	}
-	md, u, err := ai(fmt.Sprintf(condenseSummaryPrompt, kb.Name, desc, b.String()), "Summarise "+kb.Name+": topics, key terms, questions it answers")
+	md, u, err := ai.call(fmt.Sprintf(condenseSummaryPrompt, kb.Name, desc, b.String()), "Summarise "+kb.Name+": topics, key terms, questions it answers")
 	return cleanCondensed(md), u, err
 }
 

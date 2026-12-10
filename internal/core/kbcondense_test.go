@@ -100,6 +100,9 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	if n := calls.Load(); n != 3 { // both documents in one call, one put-back, the summary
 		t.Fatal("AI calls:", n)
 	}
+	if st.Calls != 3 || st.CallsPlan != 3 { // planned 2, the put-back added one
+		t.Fatalf("progress: %d of %d requests", st.Calls, st.CallsPlan)
+	}
 	if st.Conversation != "run-1" || st.Run != "run-3" || !slices.Equal(parents, []string{"", "run-1", "run-1"}) {
 		t.Fatalf("one Ask AI conversation: %s %s %v", st.Conversation, st.Run, parents)
 	}
@@ -253,5 +256,47 @@ func TestCondenseRunsThreeAtATime(t *testing.T) {
 	}
 	if most != condenseParallel || n != 7 || parents[""] != 1 || parents["run-1"] != 6 {
 		t.Fatalf("at most %d at once, %d calls, parents %v", most, n, parents)
+	}
+}
+
+func TestCondenseMergesALongDocumentsParts(t *testing.T) {
+	parts := []string{
+		"## What to do\n### Refunds\n- 30 days.\n\n### Shipping\n- 5 days.\n\n## How to do\n1. Open the order.",
+		"## What to do\n### Refunds\n- Over 500 EUR: FIN-7.\n\n### Warranty\n- 2 years.",
+		"## How to do\n1. Check the warranty.\n\n## Notes\n- Kept as is.",
+	}
+	want := "## What to do\n### Refunds\n- 30 days.\n- Over 500 EUR: FIN-7.\n\n### Shipping\n- 5 days.\n\n### Warranty\n- 2 years.\n\n" +
+		"## How to do\n1. Open the order.\n1. Check the warranty.\n\n## Notes\n- Kept as is."
+	if got := mergeParts(parts); got != want {
+		t.Fatalf("%q", got)
+	}
+	if mergeParts([]string{"x"}) != "x" {
+		t.Fatal("one part stays as it is")
+	}
+	// the parts are named in Ask AI, and the result is one document
+	h, _ := flowHub(t)
+	var asks []string
+	var mu sync.Mutex
+	old := condenseCall
+	t.Cleanup(func() { condenseCall = old })
+	condenseCall = func(_ *Hub, _ context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
+		mu.Lock()
+		asks = append(asks, c.Ask)
+		n := len(asks)
+		mu.Unlock()
+		c.Started(fmt.Sprint("run-", n))
+		return fmt.Sprintf("## What to do\n### Orders\n- Fact %d.", n), "", store.Usage{}, nil
+	}
+	job := &condenseJob{state: &CondenseState{}}
+	md, _, _, err := h.condenseDoc(context.Background(), h.jobAI(context.Background(), KnowledgeBase{Name: "Big"}, job, ""),
+		condenseSource{name: "big.md", title: "big.md", text: strings.Repeat("Orders ship from the warehouse.\n\n", 1400)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(asks, []string{"Condense big.md, part 1 of 3", "Condense big.md, part 2 of 3", "Condense big.md, part 3 of 3"}) {
+		t.Fatal(asks)
+	}
+	if md != "## What to do\n### Orders\n- Fact 1.\n- Fact 2.\n- Fact 3." || job.state.Calls != 3 {
+		t.Fatalf("%q %d", md, job.state.Calls)
 	}
 }

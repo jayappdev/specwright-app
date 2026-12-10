@@ -2,7 +2,10 @@ package core
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -48,12 +51,20 @@ type capture struct {
 	agent.Driver
 	mu   sync.Mutex
 	reqs []agent.Request
+	slow bool
 }
 
 func (c *capture) Run(ctx context.Context, req agent.Request, emit func(agent.Event)) (agent.Result, error) {
+	ents, _ := os.ReadDir(req.Dir)
+	req.Env = []string{fmt.Sprint(len(ents))} // the folder's entries when it ran
 	c.mu.Lock()
 	c.reqs = append(c.reqs, req)
+	slow := c.slow
 	c.mu.Unlock()
+	if slow {
+		<-ctx.Done() // never answers
+		return agent.Result{}, ctx.Err()
+	}
 	emit(agent.Event{Type: "model.text", Data: map[string]any{"text": "done"}})
 	return agent.Result{Text: "done"}, nil
 }
@@ -89,7 +100,40 @@ func TestSideAIIsBare(t *testing.T) {
 	if bare.MCPConfig != "" || len(bare.AllowTools) != 0 || !bare.ReadOnly || bare.Interactive {
 		t.Fatalf("condensing: %+v", bare)
 	}
+	// it works in an empty folder of its own, gone after, and is told to
+	// use no tools
+	if bare.Dir == "" || bare.Dir == h.Root() || bare.Env[0] != "0" || !strings.HasPrefix(bare.Prompt, bareNote) {
+		t.Fatalf("condensing: dir %q (%s entries), prompt %.80q", bare.Dir, bare.Env[0], bare.Prompt)
+	}
+	if _, err := os.Stat(bare.Dir); !os.IsNotExist(err) {
+		t.Fatal("its folder is left:", err)
+	}
+	if ask.Dir != h.Root() || strings.HasPrefix(ask.Prompt, bareNote) {
+		t.Fatalf("Ask AI works in the project: %q", ask.Dir)
+	}
 	if ask.MCPConfig == "" || len(ask.AllowTools) == 0 || ask.ReadOnly {
 		t.Fatalf("Ask AI keeps its tools: %+v", ask)
+	}
+}
+
+// a call that takes too long is stopped, and says so
+func TestSideAITimesOut(t *testing.T) {
+	h, _ := newHub(t)
+	h.mu.RLock()
+	d, _ := h.Agents.Get(h.agentName)
+	h.mu.RUnlock()
+	h.Agents.Add(&capture{Driver: d, slow: true})
+	old := sideTimeout
+	sideTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { sideTimeout = old })
+	_, id, _, err := h.sideAI(context.Background(), "x", sideCall{Title: "t"})
+	if err == nil || !strings.Contains(err.Error(), "took longer") {
+		t.Fatal(err)
+	}
+	if h.liveHere(id) {
+		t.Fatal("the run is still live")
+	}
+	if r, _ := h.Store.GetRun(id); r.Ended.IsZero() {
+		t.Fatalf("the run did not end: %+v", r.State)
 	}
 }
