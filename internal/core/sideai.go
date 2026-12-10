@@ -4,6 +4,9 @@ package core
 // knowledge base) as an Ask AI run, so the person can watch it there as it
 // goes: what the AI writes, how long it takes, what it costs. It runs on
 // its own runner, beside the person's Ask AI runs and Spec workflow steps.
+// It is bare (workflow.StartOptions.Bare): the prompt holds all it needs,
+// so no tools are listed and it may not edit files or run commands. The
+// person's own Ask AI runs keep their tools.
 // parent chains a job's calls into one Ask AI conversation (no context is
 // added from it: each prompt says all the AI needs).
 
@@ -28,7 +31,7 @@ type sideCall struct {
 func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, runID string, u store.Usage, err error) {
 	h.mu.RLock()
 	rn := h.side
-	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: true,
+	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: true, Bare: true,
 		Title: c.Title, Ask: firstNonEmpty(c.Ask, c.Title)}
 	h.mu.RUnlock()
 	if c.Parent != "" {

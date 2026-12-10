@@ -3,7 +3,11 @@ package core
 import (
 	"context"
 	"slices"
+	"sync"
 	"testing"
+	"time"
+
+	"codegen/internal/agent"
 )
 
 // background AI work is an Ask AI run, beside the person's own
@@ -36,5 +40,56 @@ func TestSideAIBesideAskAI(t *testing.T) {
 	cancel()
 	if _, _, _, err := h.sideAI(ctx, "x", sideCall{Title: "t"}); err == nil {
 		t.Fatal("a stopped job's call must fail")
+	}
+}
+
+// capture records what an agent is asked, then answers
+type capture struct {
+	agent.Driver
+	mu   sync.Mutex
+	reqs []agent.Request
+}
+
+func (c *capture) Run(ctx context.Context, req agent.Request, emit func(agent.Event)) (agent.Result, error) {
+	c.mu.Lock()
+	c.reqs = append(c.reqs, req)
+	c.mu.Unlock()
+	emit(agent.Event{Type: "model.text", Data: map[string]any{"text": "done"}})
+	return agent.Result{Text: "done"}, nil
+}
+
+// Condense's runs get no tools and may not edit or run anything; the
+// person's own Ask AI runs keep theirs
+func TestSideAIIsBare(t *testing.T) {
+	h, _ := newHub(t)
+	h.mu.RLock()
+	d, err := h.Agents.Get(h.agentName)
+	h.mu.RUnlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &capture{Driver: d}
+	h.Agents.Add(c)
+	if _, _, _, err := h.sideAI(context.Background(), "Condense this.", sideCall{Title: "t"}); err != nil {
+		t.Fatal(err)
+	}
+	id, err := h.RunPrompt("What does this project do?", PromptOptions{Tools: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200 && h.liveHere(id); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.reqs) != 2 {
+		t.Fatal(len(c.reqs))
+	}
+	bare, ask := c.reqs[0], c.reqs[1]
+	if bare.MCPConfig != "" || len(bare.AllowTools) != 0 || !bare.ReadOnly || bare.Interactive {
+		t.Fatalf("condensing: %+v", bare)
+	}
+	if ask.MCPConfig == "" || len(ask.AllowTools) == 0 || ask.ReadOnly {
+		t.Fatalf("Ask AI keeps its tools: %+v", ask)
 	}
 }

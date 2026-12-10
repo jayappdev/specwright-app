@@ -121,6 +121,11 @@ type StartOptions struct {
 	Retries   int
 	Gate      bool
 	NoTools   bool // do not offer the extension_managed MCP tool
+	// Bare: a run that only reads its prompt and answers (the app's own
+	// background work, e.g. condensing a document): no FlowWright tools
+	// listed (their descriptions cost tokens every call), and read-only, as
+	// an agent given no tools may otherwise use all of its own
+	Bare bool
 	// Title and Ask describe the run in history ("Specify", or the user's
 	// playground prompt); Parents are earlier runs it continues from.
 	Title   string
@@ -384,6 +389,9 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 	}
 	req := agent.Request{Purpose: "step", Step: run.Session.Step, Prompt: prompt, Dir: dir, AddDirs: o.AddDirs, ReadDirs: o.ReadDirs, Model: o.Model,
 		AllowTools: []string{"mcp__agentbridge"}, Interactive: o.Interactive} // every agentbridge tool: built-ins + extension_managed
+	if o.Bare {
+		req.AllowTools, req.ReadOnly, req.Interactive = nil, true, false
+	}
 	if rn.Env != nil {
 		req.Env = rn.Env()
 	}
@@ -393,7 +401,7 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 			req.AutoAllow = rn.AutoAllow(append([]string{dir}, o.AddDirs...))
 		}
 	}
-	if rn.MCPConfig != nil {
+	if rn.MCPConfig != nil && !o.Bare {
 		if p, done, err := rn.MCPConfig(!o.NoTools, o.Scope, o.ListTools); err == nil {
 			req.MCPConfig = p
 			defer done()

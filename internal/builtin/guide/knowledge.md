@@ -94,7 +94,9 @@ Each AI request is a run in **Ask AI**, all in one conversation named
 "Condense the knowledge base …": **Watch in Ask AI** on the card opens it,
 so you see what the AI writes as it goes. They run beside your own
 questions, so Ask AI stays free while it condenses. Metrics counts them
-under Ask AI. Tables are searched as they are.
+under Ask AI. These runs use no tools: each is given its document and only
+rewrites it, so it may not search, edit files or run commands (your own
+Ask AI questions keep their tools). Tables are searched as they are.
 
 ## Tags and folding
 
