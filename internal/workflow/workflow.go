@@ -500,6 +500,44 @@ var Languages = map[string][]string{
 // LanguageOrder is the display order of Languages.
 var LanguageOrder = []string{"Java", "Kotlin", "TypeScript", "Python", "C#", "Go"}
 
+// DetectStack is a project's language and build tool, from the build
+// files at its root ("" when none is known): an existing project's
+// profile should not say Java and Maven for Go code.
+func DetectStack(root string) (lang, build string) {
+	has := func(names ...string) bool {
+		for _, n := range names {
+			if m, _ := filepath.Glob(filepath.Join(root, n)); len(m) > 0 {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("go.mod"):
+		return "Go", "go"
+	case has("pom.xml"):
+		return "Java", "Maven"
+	case has("build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle"):
+		if has("src/main/kotlin") {
+			return "Kotlin", "Gradle"
+		}
+		return "Java", "Gradle"
+	case has("*.csproj", "*.sln", "*.fsproj"):
+		return "C#", "dotnet"
+	case has("pyproject.toml", "requirements.txt", "setup.py", "Pipfile"):
+		if has("uv.lock") {
+			return "Python", "uv"
+		}
+		return "Python", "pip"
+	case has("package.json"):
+		if has("pnpm-lock.yaml") {
+			return "TypeScript", "pnpm"
+		}
+		return "TypeScript", "npm"
+	}
+	return "", ""
+}
+
 // DefaultProfile is the profile of a fresh workspace.
 func DefaultProfile() *Profile {
 	return &Profile{Lang: "Java", Build: "Maven", GlobalMode: "incremental", ProjectMode: "incremental", FoldersMode: "incremental",
@@ -517,8 +555,12 @@ func DefaultProfile() *Profile {
 // LoadProfile reads profile.json or returns the default.
 func LoadProfile(root string) (*Profile, error) {
 	b, err := os.ReadFile(filepath.Join(root, ".codegen", "profile.json"))
-	if errors.Is(err, os.ErrNotExist) {
-		return DefaultProfile(), nil
+	if errors.Is(err, os.ErrNotExist) { // a new workspace: its language from its build files
+		p := DefaultProfile()
+		if lang, build := DetectStack(root); lang != "" {
+			p.Lang, p.Build = lang, build
+		}
+		return p, nil
 	}
 	if err != nil {
 		return nil, err

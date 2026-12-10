@@ -3,6 +3,7 @@
 //
 //	headless -workspace ./orders -agent claude -input specify="An order service…" -approve auto
 //	headless -workspace . -workflow ./ci-workflow.json -steps plan,tasks -json
+//	headless -workspace ./shop -track bugfix -input reproduce="Orders fail…" -approve auto
 //	headless -runs                    list recorded runs
 //	headless -replay <run-id> -speed 4
 //	headless agentbridge              run the agentbridge MCP server on stdio
@@ -17,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -70,12 +72,18 @@ func run() int {
 		reset     = flag.Bool("reset", false, "set every step back to pending before running")
 		skInit    = flag.String("init", "", "set the project up with the bundled Spec Kit template first: claude | copilot (like specify init <project> --integration …)")
 		skProject = flag.String("project", "", "the Spec Kit project folder in the workspace to work on (with -init: to create)")
+		track     = flag.String("track", "", "the kind of work: feature (the Spec workflow) | bugfix | change | refactor | modernize | migrate")
 		inputs    multi
 	)
 	flag.Var(&inputs, "input", "step input as id=text (repeatable)")
 	flag.Parse()
 
 	exe, _ := os.Executable()
+	if *storeDir != "" { // the agent runs in the project's folder: every path it is given must be absolute
+		if abs, err := filepath.Abs(*storeDir); err == nil {
+			*storeDir = abs
+		}
+	}
 	h, err := core.New(core.Options{StoreDir: *storeDir, Agent: *agentN, AIShimExe: exe})
 	if err != nil {
 		return fail(err)
@@ -144,6 +152,11 @@ func run() int {
 			}
 		}
 		return runPrompt(ctx, h, *prompt, *model, !*noExt, parents, printer)
+	}
+	if *track != "" {
+		if _, err := h.SwitchTrack(*track); err != nil {
+			return fail(err)
+		}
 	}
 	if *wfFile != "" {
 		w, err := workflow.LoadFile(*wfFile)
