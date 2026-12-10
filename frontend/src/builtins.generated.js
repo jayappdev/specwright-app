@@ -324,13 +324,21 @@ export const BUILTINS = [
     "name": "search_knowledge",
     "title": "Search knowledge bases",
     "group": "read",
-    "description": "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from; `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
+    "description": "Search the project's knowledge bases: named, indexed sets of documents and data (project folders, docs, web pages, exports from Confluence, SharePoint or a database). `query` returns the best passages, with where they come from (with `kbs`, of several knowledge bases at once, best first); `sql` (with `kb`) runs one read-only SELECT over a knowledge base's tables; no arguments lists them with what they hold. Use it when the person's question may be answered by the project's own documentation or data.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "kb": {
-          "description": "One knowledge base (its id or name); default: all",
+          "description": "One knowledge base (its id or name), or several separated by commas; default: all",
           "type": "string"
+        },
+        "kbs": {
+          "description": "Several knowledge bases to search together in one call (e.g. all those connected to the conversation): their best passages, best first",
+          "items": {
+            "description": "id or name",
+            "type": "string"
+          },
+          "type": "array"
         },
         "max_results": {
           "description": "Passages to return, default 6, at most 15",

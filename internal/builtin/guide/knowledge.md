@@ -40,6 +40,23 @@ Documents are split into passages for full-text search; table-shaped data
 Give it a description ("Refund, shipping and warranty policies; the price
 list"): the AI reads it to decide when to search it.
 
+## Many knowledge bases, efficiently
+
+Connecting knowledge bases costs almost nothing: each is indexed once,
+ahead of time, and the AI gets only the passages a search finds (at most 6
+a search in a conversation; about 14,000 characters a step for a persona's
+knowledge bases in the Spec workflow, the best matches first). To keep it
+quick and to the point:
+
+- Index again only when the files change. A card shows **files changed**
+  when its project files were edited, added or removed since it was
+  indexed. **Index again** reads only those files: the rest are kept as
+  they are (pages, GitHub and tools are read again each time).
+- Write a clear "What it holds": the AI reads it to pick what to search.
+- Prefer a few focused knowledge bases to one huge one or many tiny ones.
+- In the Spec workflow, give each persona only the knowledge bases its
+  steps need: they are searched at every step.
+
 ## Tags and folding
 
 Tag knowledge bases and skills to find them again: type in **+ add tags**
@@ -59,7 +76,8 @@ then searches it first for questions it may answer, with
 `search_knowledge`:
 
 - `query`: the best passages, with the document and section they come
-  from;
+  from; with several knowledge bases connected, one search covers them
+  all (`kbs`), best matches first;
 - `sql` with `kb`: one read-only SELECT over its tables;
 - no arguments: the knowledge bases, what they hold, their tables.
 

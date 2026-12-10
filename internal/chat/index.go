@@ -54,6 +54,9 @@ type Passage struct {
 	Title   string `json:"title"`
 	Heading string `json:"heading,omitempty"`
 	Text    string `json:"text"`
+	// Score: how well it matched (BM25: lower is better), to rank
+	// passages from several indexes together
+	Score float64 `json:"-"`
 }
 
 // Index is an open session index.
@@ -157,6 +160,29 @@ func (x *Index) remove(name string) error {
 	_, err := x.db.Exec(`DELETE FROM sw_catalog WHERE name = ?`, name)
 	return err
 }
+
+// Unchanged gives an item's entry when the index has it with the same
+// stamp (time and size): it need not be read again.
+func (x *Index) Unchanged(d Data) (Entry, bool) {
+	var e Entry
+	var cj string
+	err := x.db.QueryRow(`SELECT name, title, kind, tbl, columns, rows, passages, bytes, stamp FROM sw_catalog WHERE name = ?`, d.Name).
+		Scan(&e.Name, &e.Title, &e.Kind, &e.Table, &cj, &e.Rows, &e.Passages, &e.Bytes, &e.stamp)
+	if err != nil || e.stamp != stampOf(d) {
+		return Entry{}, false
+	}
+	_ = json.Unmarshal([]byte(cj), &e.Columns)
+	return e, true
+}
+
+// CopyTo writes a consistent copy of the index to path (a new file).
+func (x *Index) CopyTo(path string) error {
+	_, err := x.db.Exec(`VACUUM INTO ?`, path)
+	return err
+}
+
+// Remove drops one item from the index.
+func (x *Index) Remove(name string) error { return x.remove(name) }
 
 // Add indexes one data item (replacing what the index had for it).
 func (x *Index) Add(d Data, content string) (Entry, error) {
@@ -368,7 +394,7 @@ func (x *Index) Search(q string, k int) ([]Passage, error) {
 	if len(terms) == 0 {
 		return nil, nil
 	}
-	rows, err := x.db.Query(`SELECT name, title, heading, body FROM sw_passages WHERE sw_passages MATCH ? ORDER BY bm25(sw_passages, 0, 0, 2.0, 1.0) LIMIT ?`, strings.Join(terms, " OR "), k)
+	rows, err := x.db.Query(`SELECT name, title, heading, body, bm25(sw_passages, 0, 0, 2.0, 1.0) AS score FROM sw_passages WHERE sw_passages MATCH ? ORDER BY score LIMIT ?`, strings.Join(terms, " OR "), k)
 	if err != nil {
 		return nil, err
 	}
@@ -376,7 +402,7 @@ func (x *Index) Search(q string, k int) ([]Passage, error) {
 	var out []Passage
 	for rows.Next() {
 		var p Passage
-		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text); err != nil {
+		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text, &p.Score); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

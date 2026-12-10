@@ -87,6 +87,10 @@ export async function loadKnowledge() {
   k.list = (await backend.KnowledgeBases?.().catch(() => [])) || [];
   S.connectors = (await backend.Connectors?.().catch(() => [])) || [];
   update();
+  // which have files changed since they were indexed (a walk of their
+  // folders: after the list is shown)
+  k.changed = (await backend.KnowledgeChanged?.().catch(() => [])) || [];
+  update();
 }
 
 const SRC = {
@@ -126,7 +130,11 @@ async function index(id) {
   update();
   try {
     const kb = await backend.IndexKnowledgeBase(id);
-    toast(`Indexed ${kb.name}: ${kb.stats.documents} documents.`);
+    const kept = kb.stats.kept || 0;
+    toast(
+      `Indexed ${kb.name}: ${kb.stats.documents} documents` +
+        (kept ? ` (${kb.stats.documents - kept} read, ${kept} unchanged and kept).` : "."),
+    );
   } catch (e) {
     toast(errMsg(e), "error");
   } finally {
@@ -249,7 +257,14 @@ export function Knowledge() {
                 <article key={kb.id} className="kn-card">
                   <div className="kn-card-top">
                     <b>{kb.name}</b>
-                    {kb.indexed ? (
+                    {kb.indexed && k.changed?.includes(kb.id) ? (
+                      <span
+                        className="badge badge-warn"
+                        title={`Files changed since it was indexed ${new Date(kb.indexed).toLocaleString()}: the AI does not see the changes yet. Index again reads only the changed files.`}
+                      >
+                        files changed
+                      </span>
+                    ) : kb.indexed ? (
                       <span className="badge badge-ok" title={new Date(kb.indexed).toLocaleString()}>
                         indexed {ago(kb.indexed)}
                       </span>

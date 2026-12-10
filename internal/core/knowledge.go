@@ -33,6 +33,9 @@ type KnowledgeBase struct {
 	Sources []KBSource `json:"sources"`
 	Indexed time.Time  `json:"indexed,omitzero"`
 	Stats   KBStats    `json:"stats"`
+	// IndexVersion: how its index was made; another version is rebuilt
+	// in full (instead of re-reading only the files that changed)
+	IndexVersion int `json:"indexVersion,omitempty"`
 }
 
 // KBSource is one source: a project folder or file, a web page, or a
@@ -50,6 +53,7 @@ type KBStats struct {
 	Tables    int      `json:"tables"`
 	Bytes     int      `json:"bytes"`
 	Skipped   []string `json:"skipped,omitempty"` // and why
+	Kept      int      `json:"kept,omitempty"`    // documents unchanged since the last indexing, not read again
 }
 
 const (
@@ -57,6 +61,9 @@ const (
 	kbMaxFile  = 2 << 20
 	kbMaxBytes = 80 << 20
 	kbMaxDocs  = 5000
+	// kbIndexVersion: raise it when what an index holds for a file changes
+	// (how files are read or split), so every index is rebuilt once
+	kbIndexVersion = 2
 )
 
 var kbSkipDirs = map[string]bool{".git": true, "node_modules": true, ".codegen": true, "target": true, "build": true, "dist": true, ".idea": true, ".venv": true, "vendor": true}
@@ -259,6 +266,11 @@ func kbSourcePath(root, value string) (string, bool, error) {
 	return filepath.Join(root, rel), false, nil
 }
 
+func fileExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.Mode().IsRegular()
+}
+
 func dirExists(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
@@ -284,49 +296,121 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 			return kb, err
 		}
 	}
+	// Built in a copy, swapped in at the end (searches keep the old one
+	// meanwhile). An index of this version starts from the old one: a file
+	// it has with the same time and size is kept, not read again.
+	started := time.Now()
 	dir := h.kbIndexDir(root, id)
 	tmp := dir + ".new"
 	_ = os.RemoveAll(tmp)
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
 		return kb, err
 	}
+	incremental := kb.IndexVersion == kbIndexVersion && !kb.Indexed.IsZero() && fileExists(filepath.Join(dir, chat.IndexFile))
+	if incremental {
+		if old, err := chat.OpenIndexAt(dir); err == nil {
+			err = old.CopyTo(filepath.Join(tmp, chat.IndexFile))
+			old.Close()
+			if err != nil {
+				_ = os.RemoveAll(tmp)
+				_ = os.MkdirAll(tmp, 0o755)
+				incremental = false
+			}
+		} else {
+			incremental = false
+		}
+	}
 	x, err := chat.OpenIndexAt(tmp)
 	if err != nil {
 		return kb, err
 	}
 	st := KBStats{}
-	add := func(name, title, content string) {
-		if st.Documents >= kbMaxDocs || st.Bytes+len(content) > kbMaxBytes {
-			st.Skipped = appendOnce(st.Skipped, "the rest: the knowledge base is full (5,000 documents or 80 MB)")
-			return
-		}
-		e, err := x.Add(chat.Data{Name: name, Title: title}, content)
-		if err != nil {
-			st.Skipped = append(st.Skipped, name+": "+err.Error())
-			return
-		}
+	seen := map[string]bool{}
+	count := func(e chat.Entry) {
 		st.Documents++
-		st.Bytes += len(content)
+		st.Bytes += e.Bytes
 		if e.Kind == "table" {
 			st.Tables++
 		}
 		st.Passages += e.Passages
 	}
+	full := func() bool {
+		if st.Documents >= kbMaxDocs || st.Bytes >= kbMaxBytes {
+			st.Skipped = appendOnce(st.Skipped, "the rest: the knowledge base is full (5,000 documents or 80 MB)")
+			return true
+		}
+		return false
+	}
+	sink := kbSink{
+		// a file of the project (or a copy): kept when unchanged
+		unchanged: func(name string, fi os.FileInfo) bool {
+			if !incremental || full() {
+				return false
+			}
+			e, ok := x.Unchanged(chat.Data{Name: name, At: fi.ModTime(), Bytes: int(fi.Size())})
+			if ok {
+				seen[name] = true
+				count(e)
+				st.Kept++
+			}
+			return ok
+		},
+		add: func(name, title, content string, fi os.FileInfo) {
+			if full() || st.Bytes+len(content) > kbMaxBytes {
+				st.Skipped = appendOnce(st.Skipped, "the rest: the knowledge base is full (5,000 documents or 80 MB)")
+				return
+			}
+			d := chat.Data{Name: name, Title: title}
+			if fi != nil {
+				d.At, d.Bytes = fi.ModTime(), int(fi.Size())
+			}
+			e, err := x.Add(d, content)
+			if err != nil {
+				st.Skipped = append(st.Skipped, name+": "+err.Error())
+				return
+			}
+			seen[name] = true
+			count(e)
+		},
+	}
 	for _, s := range kb.Sources {
-		h.kbRead(root, s, add, &st)
+		h.kbRead(root, s, sink, &st)
+	}
+	// what the old index had and the sources no longer give
+	if incremental {
+		if cat, err := x.Catalog(); err == nil {
+			for _, e := range cat {
+				if !seen[e.Name] {
+					_ = x.Remove(e.Name)
+				}
+			}
+		}
 	}
 	x.Close()
 	_ = os.RemoveAll(dir)
 	if err := os.Rename(tmp, dir); err != nil {
 		return kb, err
 	}
-	kb.Indexed, kb.Stats = time.Now(), st
-	list[i] = kb
-	return kb, h.saveKBs(root, list)
+	kb.Indexed, kb.Stats, kb.IndexVersion = started, st, kbIndexVersion
+	list = h.loadKBs(root) // (saved again meanwhile: a description edited)
+	if i = slicesIndex(list, id); i < 0 {
+		return kb, fmt.Errorf("knowledge base %q was deleted while it was indexed", id)
+	}
+	list[i].Indexed, list[i].Stats, list[i].IndexVersion = kb.Indexed, kb.Stats, kb.IndexVersion
+	return list[i], h.saveKBs(root, list)
+}
+
+// kbSink takes what indexing reads: unchanged says a file (by its name in
+// the index, its time and size) is already indexed as it is; add indexes
+// a document (fi: the file it was read from, or nil: a page or a tool's
+// output, read again every time).
+type kbSink struct {
+	unchanged func(name string, fi os.FileInfo) bool
+	add       func(name, title, content string, fi os.FileInfo)
 }
 
 // kbRead adds one source's documents.
-func (h *Hub) kbRead(root string, s KBSource, add func(name, title, content string), st *KBStats) {
+func (h *Hub) kbRead(root string, s KBSource, add kbSink, st *KBStats) {
 	switch s.Kind {
 	case "folder", "file":
 		abs, outside, err := kbSourcePath(root, s.Value)
@@ -408,7 +492,7 @@ func (h *Hub) kbRead(root string, s KBSource, add func(name, title, content stri
 			st.Skipped = append(st.Skipped, s.Value+": "+err.Error())
 			return
 		}
-		add(s.Value, s.Value, out)
+		add.add(s.Value, s.Value, out, nil)
 	case "tool":
 		var tool *KBToolRef
 		if exts, err := h.Extensions(); err == nil {
@@ -435,7 +519,7 @@ func (h *Hub) kbRead(root string, s KBSource, add func(name, title, content stri
 			st.Skipped = append(st.Skipped, s.Value+": "+err.Error())
 			return
 		}
-		add("tool-"+s.Value+"."+contentExt(r.Output), s.Value, r.Output)
+		add.add("tool-"+s.Value+"."+contentExt(r.Output), s.Value, r.Output, nil)
 	}
 }
 
@@ -474,16 +558,20 @@ func (h *Hub) knowledgeForTools() []builtin.KnowledgeInfo {
 
 // kbReadTree adds the files of a folder (or one file) at abs: name and
 // title say what each document is called.
-func kbReadTree(abs string, isDir bool, label string, name, title func(string) string, add func(name, title, content string), st *KBStats) {
+func kbReadTree(abs string, isDir bool, label string, name, title func(string) string, add kbSink, st *KBStats) {
 	var skip kbSkip
 	before := st.Documents
 	one := func(p string) {
+		fi, err := os.Stat(p)
+		if err == nil && add.unchanged != nil && add.unchanged(name(p), fi) {
+			return
+		}
 		t, why := readKBFile(p)
 		if why != "" {
 			skip.add(why, name(p))
 			return
 		}
-		add(name(p), title(p), t)
+		add.add(name(p), title(p), t, fi)
 	}
 	if !isDir {
 		one(abs)
@@ -516,4 +604,62 @@ func kbReadTree(abs string, isDir bool, label string, name, title func(string) s
 	if st.Documents == before && len(skip.count) == 0 {
 		st.Skipped = append(st.Skipped, label+": no files in it")
 	}
+}
+
+// KnowledgeChanged lists the indexed knowledge bases whose project files
+// (or copies) changed since they were indexed: a file or folder was
+// added, edited, renamed or removed. Pages, GitHub and tools are read
+// again at each indexing, so they never count.
+func (h *Hub) KnowledgeChanged() ([]string, error) {
+	root, err := h.need()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, kb := range h.loadKBs(root) {
+		if kb.Indexed.IsZero() {
+			continue
+		}
+		for _, s := range kb.Sources {
+			if s.Kind != "folder" && s.Kind != "file" {
+				continue
+			}
+			abs, _, err := kbSourcePath(root, s.Value)
+			if err == nil && kbChangedSince(abs, kb.Indexed) {
+				out = append(out, kb.ID)
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// kbChangedSince: a file or folder at or under abs (as indexing reads it)
+// changed after t, or abs is gone
+func kbChangedSince(abs string, t time.Time) bool {
+	fi, err := os.Stat(abs)
+	if err != nil || fi.ModTime().After(t) {
+		return true
+	}
+	if !fi.IsDir() {
+		return false
+	}
+	changed, n := false, 0
+	_ = filepath.WalkDir(abs, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || changed {
+			return filepath.SkipDir
+		}
+		if n++; n > 20000 { // a very large folder: not worth the time
+			return filepath.SkipAll
+		}
+		if d.IsDir() && p != abs && (kbSkipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
+			return filepath.SkipDir
+		}
+		if i, err := d.Info(); err == nil && i.ModTime().After(t) {
+			changed = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return changed
 }
