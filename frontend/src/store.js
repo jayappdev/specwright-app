@@ -569,6 +569,9 @@ export function onHubEvent(e) {
           })
           .catch(() => {});
       break;
+    case "kb.condense": // condensing a knowledge base: progress, or done
+      import("./views/KnowledgeCondense.jsx").then((m) => m.onCondenseEvent(e));
+      break;
     case "design.progress": // the flow wizard's AI calls: what it is doing now
       if (e.wizard) {
         S.wizProgress = { id: e.wizard, phase: e.phase || "", msg: e.summary || "", at: Date.now() };

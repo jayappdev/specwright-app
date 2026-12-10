@@ -23,6 +23,7 @@ import { openFilePicker } from "../components/filePick.js";
 import { categoryOf } from "../toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
 import { KBView, openKBView } from "./KBView.jsx";
+import { CondenseRow, loadCondense } from "./KnowledgeCondense.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
 import { TagRow, TagFilter, loadItemTags, itemTags, tagTexts, kbTagKey, skillTagKey } from "../ItemTags.jsx";
@@ -87,6 +88,7 @@ export async function loadKnowledge() {
   k.list = (await backend.KnowledgeBases?.().catch(() => [])) || [];
   S.connectors = (await backend.Connectors?.().catch(() => [])) || [];
   update();
+  loadCondense(k.list.filter((kb) => kb.indexed).map((kb) => kb.id));
   // which have files changed since they were indexed (a walk of their
   // folders: after the list is shown)
   k.changed = (await backend.KnowledgeChanged?.().catch(() => [])) || [];
@@ -311,6 +313,7 @@ export function Knowledge() {
                       </ul>
                     </details>
                   )}
+                  <CondenseRow kb={kb} busy={!!k.busy} onReview={() => openKBView(kb.id, { review: true })} />
                   <div className="kn-card-acts">
                     {kb.indexed && (
                       <button

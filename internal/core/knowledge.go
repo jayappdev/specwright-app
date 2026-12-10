@@ -36,6 +36,9 @@ type KnowledgeBase struct {
 	// IndexVersion: how its index was made; another version is rebuilt
 	// in full (instead of re-reading only the files that changed)
 	IndexVersion int `json:"indexVersion,omitempty"`
+	// Use: what search reads, once condensed (kbcondense.go): "" the
+	// originals, "condensed" the condensed versions, "both"
+	Use string `json:"use,omitempty"`
 }
 
 // KBSource is one source: a project folder or file, a web page, or a
@@ -175,7 +178,7 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 		list = append(list, kb)
 	} else {
 		i := slicesIndex(list, kb.ID)
-		kb.Indexed, kb.Stats = list[i].Indexed, list[i].Stats
+		kb.Indexed, kb.Stats, kb.IndexVersion, kb.Use = list[i].Indexed, list[i].Stats, list[i].IndexVersion, list[i].Use
 		list[i] = kb
 	}
 	if err := h.saveKBs(root, list); err != nil {
@@ -205,7 +208,8 @@ func (h *Hub) DeleteKnowledgeBase(id string) error {
 	if i < 0 {
 		return fmt.Errorf("no knowledge base %q", id)
 	}
-	for _, d := range []string{h.kbIndexDir(root, id), kbCopyDir(root, id)} {
+	_ = h.StopCondense(id)
+	for _, d := range []string{h.kbIndexDir(root, id), kbCopyDir(root, id), condenseDir(root, id)} {
 		if dirExists(d) {
 			if err := h.toTrash(d); err != nil {
 				return err
@@ -551,7 +555,11 @@ func (h *Hub) knowledgeForTools() []builtin.KnowledgeInfo {
 		if k.Indexed.IsZero() {
 			continue
 		}
-		out = append(out, builtin.KnowledgeInfo{ID: k.ID, Name: k.Name, Desc: k.Desc, Dir: h.kbIndexDir(root, k.ID)})
+		desc := k.Desc
+		if t := keyTerms(root, k.ID); t != "" {
+			desc = strings.TrimSpace(desc + " Key terms: " + t)
+		}
+		out = append(out, builtin.KnowledgeInfo{ID: k.ID, Name: k.Name, Desc: desc, Dir: h.kbIndexDir(root, k.ID), Search: h.kbSearchDirs(root, k)})
 	}
 	return out
 }

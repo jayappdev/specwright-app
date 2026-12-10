@@ -11,13 +11,40 @@ import { ago } from "../time.js";
 import { FileLink } from "../FileLinks.jsx";
 import { matchesQuery } from "../knowledgeSearch.js";
 import { sectionsOf } from "./kbview.js";
+import { CondensedView, toReview } from "./KnowledgeCondense.jsx";
 
 const kv = () =>
   (S.knView ||= { id: "", docs: null, doc: null, open: "", q: "", filter: "", hits: null, err: "" });
 
-export function openKBView(id) {
-  S.knView = { id, docs: null, doc: null, open: "", q: "", filter: "", hits: null, err: "" };
+// review: show only the documents whose condensed version may lack
+// something, condensed
+export function openKBView(id, { review = false } = {}) {
+  S.knView = {
+    id,
+    docs: null,
+    doc: null,
+    open: "",
+    q: "",
+    filter: "",
+    hits: null,
+    err: "",
+    review,
+    mode: "",
+  };
   update();
+  backend
+    .CondenseStatus?.(id)
+    .then((st) => {
+      const v = kv();
+      if (v.id !== id) return;
+      v.cond = st;
+      update();
+      if (review) {
+        const first = toReview(st)[0];
+        if (first) openDoc(first.name, "", "condensed");
+      }
+    })
+    .catch(() => {});
   backend
     .KnowledgeDocuments(id)
     .then((docs) => {
@@ -25,27 +52,33 @@ export function openKBView(id) {
       if (v.id !== id) return;
       v.docs = docs || [];
       update();
-      if (v.docs[0]) openDoc(v.docs[0].name);
+      if (v.docs[0] && !v.review) openDoc(v.docs[0].name);
     })
     .catch((e) => ((kv().err = errMsg(e)), (kv().docs = []), update()));
 }
 
 export const closeKBView = () => ((S.knView = null), update());
 
-async function openDoc(name, heading) {
+// mode: "" the document as indexed, "condensed" its condensed version
+async function openDoc(name, heading, mode = "") {
   const v = kv();
   v.open = name;
   v.doc = null;
   v.at = heading || "";
+  v.mode = mode;
   update();
   try {
-    const d = await backend.KnowledgeDocument(v.id, name);
-    if (kv().open === name) kv().doc = d;
+    const d =
+      mode === "condensed"
+        ? await backend.CondensedDocument(v.id, name)
+        : await backend.KnowledgeDocument(v.id, name);
+    if (kv().open === name && kv().mode === mode) kv().doc = d;
   } catch (e) {
     if (kv().open === name) kv().doc = { name, error: errMsg(e) };
   }
   update();
 }
+const condOf = (v, name) => (v.cond?.docs || []).find((d) => d.name === name && (d.file || d.error));
 
 async function search() {
   const v = kv(),
@@ -79,7 +112,10 @@ export function KBView({ back = "Knowledge" } = {}) {
   useEffect(() => {
     if (v.at) document.getElementById("kbv-at")?.scrollIntoView({ block: "start" });
   }, [v.doc]);
-  const docs = (v.docs || []).filter((d) => matchesQuery(v.filter, [d.name, d.title]));
+  const review = new Set(toReview(v.cond).map((d) => d.name));
+  const docs = (v.docs || []).filter(
+    (d) => matchesQuery(v.filter, [d.name, d.title]) && (!v.review || review.has(d.name)),
+  );
   return (
     <section className="view kn-view">
       <div className="kn kbv">
@@ -153,6 +189,16 @@ export function KBView({ back = "Knowledge" } = {}) {
         ) : (
           <div className="kbv-body">
             <nav className="kbv-docs" aria-label="Documents">
+              {review.size > 0 && (
+                <label className="kc-filter">
+                  <input
+                    type="checkbox"
+                    checked={!!v.review}
+                    onChange={(e) => ((v.review = e.target.checked), update())}
+                  />{" "}
+                  Only the {review.size} to review
+                </label>
+              )}
               {v.docs.length > 8 && (
                 <input
                   type="search"
@@ -169,7 +215,7 @@ export function KBView({ back = "Knowledge" } = {}) {
                   className={"kbv-doc" + (v.open === d.name ? " on" : "")}
                   aria-current={v.open === d.name ? "true" : undefined}
                   title={d.name}
-                  onClick={() => openDoc(d.name)}
+                  onClick={() => openDoc(d.name, "", v.review && condOf(v, d.name) ? "condensed" : "")}
                 >
                   {d.kind === "table" ? <Icon.metrics /> : <Icon.file />}
                   <span className="kbv-doc-name">{shortName(d)}</span>
@@ -178,12 +224,35 @@ export function KBView({ back = "Knowledge" } = {}) {
                       ? `${d.rows} rows`
                       : `${d.passages} passage${d.passages === 1 ? "" : "s"}`}
                   </small>
+                  {review.has(d.name) && (
+                    <span className="badge badge-warn" title="Its condensed version may lack something">
+                      review
+                    </span>
+                  )}
                 </button>
               ))}
               {!docs.length && <p className="muted">No documents match.</p>}
             </nav>
             <article className="kbv-doc-view" aria-live="polite">
-              <Doc d={v.doc} at={v.at} />
+              {v.open && condOf(v, v.open) && (
+                <div className="seg kc-tabs" role="tablist" aria-label="Which version">
+                  {[
+                    ["", "Original"],
+                    ["condensed", "Condensed"],
+                  ].map(([m, l]) => (
+                    <button
+                      key={m}
+                      role="tab"
+                      aria-selected={v.mode === m}
+                      className={v.mode === m ? "on" : ""}
+                      onClick={() => v.mode !== m && openDoc(v.open, "", m)}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {v.mode === "condensed" ? <CondensedView d={v.doc} /> : <Doc d={v.doc} at={v.at} />}
             </article>
           </div>
         )}

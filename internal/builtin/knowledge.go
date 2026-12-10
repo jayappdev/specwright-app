@@ -21,6 +21,16 @@ import (
 // id, name, what it holds, and the folder of its index.
 type KnowledgeInfo struct {
 	ID, Name, Desc, Dir string
+	// Search: the indexes a search reads (the originals, their condensed
+	// versions, or both); none: Dir
+	Search []string
+}
+
+func (k KnowledgeInfo) searchDirs() []string {
+	if len(k.Search) > 0 {
+		return k.Search
+	}
+	return []string{k.Dir}
 }
 
 const kbPassageMax = 1500
@@ -117,19 +127,22 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 	// knowledge base gives its k best; their BM25 scores are compared)
 	k := a.num("max_results", 6, 1, 15)
 	type hit struct {
-		kb KnowledgeInfo
-		p  chat.Passage
+		kb  KnowledgeInfo
+		dir string // the index it is in: the originals or the condensed versions
+		p   chat.Passage
 	}
 	var hits []hit
 	for _, kb := range kbs {
-		x, err := open(kb)
-		if err != nil {
-			continue
-		}
-		ps, _ := x.Search(q, k)
-		x.Close()
-		for _, p := range ps {
-			hits = append(hits, hit{kb, p})
+		for _, dir := range kb.searchDirs() {
+			x, err := chat.OpenIndexAt(dir)
+			if err != nil {
+				continue
+			}
+			ps, _ := x.Search(q, k)
+			x.Close()
+			for _, p := range ps {
+				hits = append(hits, hit{kb, dir, p})
+			}
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].p.Score < hits[j].p.Score })
@@ -143,7 +156,7 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		}
 	}()
 	shown := map[string]bool{}
-	key := func(kb string, p chat.Passage) string { return kb + "\x00" + strconv.FormatInt(p.Seq, 10) }
+	key := func(dir string, p chat.Passage) string { return dir + "\x00" + strconv.FormatInt(p.Seq, 10) }
 	clip := func(t string) string {
 		if t = strings.TrimSpace(t); len(t) > kbPassageMax {
 			return t[:kbPassageMax] + "…"
@@ -156,7 +169,7 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		if n == k {
 			break
 		}
-		if shown[key(h.kb.ID, h.p)] { // already shown around an earlier one
+		if shown[key(h.dir, h.p)] { // already shown around an earlier one
 			continue
 		}
 		where := h.p.Title
@@ -165,10 +178,10 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		}
 		var before, after []chat.Passage
 		if around > 0 {
-			x := opened[h.kb.ID]
+			x := opened[h.dir]
 			if x == nil {
-				if x, _ = open(h.kb); x != nil {
-					opened[h.kb.ID] = x
+				if x, _ = chat.OpenIndexAt(h.dir); x != nil {
+					opened[h.dir] = x
 				}
 			}
 			if x != nil {
@@ -177,16 +190,16 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		}
 		var parts []string
 		for _, p := range before {
-			if !shown[key(h.kb.ID, p)] {
-				shown[key(h.kb.ID, p)] = true
+			if !shown[key(h.dir, p)] {
+				shown[key(h.dir, p)] = true
 				parts = append(parts, clip(p.Text))
 			}
 		}
-		shown[key(h.kb.ID, h.p)] = true
+		shown[key(h.dir, h.p)] = true
 		parts = append(parts, clip(h.p.Text))
 		for _, p := range after {
-			if !shown[key(h.kb.ID, p)] {
-				shown[key(h.kb.ID, p)] = true
+			if !shown[key(h.dir, p)] {
+				shown[key(h.dir, p)] = true
 				parts = append(parts, clip(p.Text))
 			}
 		}

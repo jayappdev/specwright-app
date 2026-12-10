@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"codegen/internal/chat"
@@ -147,14 +148,22 @@ func (h *Hub) ctxKnowledge(root string, s flow.CtxSource, q string) (string, []s
 	if q == "" {
 		return label, nil, "nothing to look for: give it words to search for, or the step a purpose"
 	}
-	x, err := chat.OpenIndexAt(h.kbIndexDir(root, kb.ID))
-	if err != nil {
-		return label, nil, "could not open its index: " + err.Error()
+	var ps []chat.Passage
+	for _, dir := range h.kbSearchDirs(root, *kb) { // the originals, condensed, or both
+		x, err := chat.OpenIndexAt(dir)
+		if err != nil {
+			return label, nil, "could not open its index: " + err.Error()
+		}
+		found, err := x.Search(q, ctxKBPassages)
+		x.Close()
+		if err != nil {
+			return label, nil, "could not search it: " + err.Error()
+		}
+		ps = append(ps, found...)
 	}
-	defer x.Close()
-	ps, err := x.Search(q, ctxKBPassages)
-	if err != nil {
-		return label, nil, "could not search it: " + err.Error()
+	sort.SliceStable(ps, func(i, j int) bool { return ps[i].Score < ps[j].Score })
+	if len(ps) > ctxKBPassages {
+		ps = ps[:ctxKBPassages]
 	}
 	var parts []string
 	for _, p := range ps {
