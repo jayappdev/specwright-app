@@ -122,6 +122,11 @@ func rowName(e store.LedgerEntry, src string) string {
 		return "Flow designer"
 	case srcMemory:
 		return "Chat memory"
+	case srcKnowledge:
+		if e.Step != "" {
+			return "Condense " + e.Step
+		}
+		return "Condense"
 	}
 	return e.Workflow
 }

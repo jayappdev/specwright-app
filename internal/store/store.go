@@ -43,7 +43,9 @@ type Run struct {
 	Title   string   `json:"title,omitempty"`
 	Ask     string   `json:"ask,omitempty"`
 	Parents []string `json:"parents,omitempty"`
-	Results string   `json:"results,omitempty"`
+	// Job: the background job (Condense) the run is one request of
+	Job     string `json:"job,omitempty"`
+	Results string `json:"results,omitempty"`
 	// Owner is the process running it while it is live: a run whose
 	// owner is still alive (another FlowWright window) is not interrupted
 	// when this app starts (MarkInterrupted).

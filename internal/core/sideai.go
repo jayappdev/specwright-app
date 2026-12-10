@@ -44,6 +44,9 @@ type sideCall struct {
 	Model  string // "" = the model in Settings
 	// Started is told the run's id as soon as it starts
 	Started func(id string)
+	// Ledger and LedgerStep: what Metrics counts it as (else Ask AI); Job:
+	// the job it is part of, one entry in History
+	Ledger, LedgerStep, Job string
 }
 
 func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, runID string, u store.Usage, err error) {
@@ -63,7 +66,7 @@ func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, ru
 	rn := h.side
 	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(c.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: bareNote + prompt, NoTools: true, Bare: true, Dir: dir,
 		Parallel: true, // beside the job's other calls
-		Title:    c.Title, Ask: firstNonEmpty(c.Ask, c.Title)}
+		Title:    c.Title, Ask: firstNonEmpty(c.Ask, c.Title), Ledger: c.Ledger, LedgerStep: c.LedgerStep, Job: c.Job}
 	h.mu.RUnlock()
 	if c.Parent != "" {
 		so.Parents = []string{c.Parent}

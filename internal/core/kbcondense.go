@@ -135,16 +135,17 @@ func (h *Hub) jobAI(ctx context.Context, kb KnowledgeBase, job *condenseJob, mod
 			conv = job.state.Conversation
 			condenseMu.Unlock()
 		}
-		c := sideCall{Title: "Condense the knowledge base " + kb.Name, Ask: ask, Parent: conv, Model: model, Started: func(id string) {
-			condenseMu.Lock()
-			if job.state.Conversation == "" {
-				job.state.Conversation = id
-			}
-			job.state.Run = id
-			condenseMu.Unlock()
-			open()
-			h.condenseProgress(job, ask)
-		}}
+		c := sideCall{Title: "Condense the knowledge base " + kb.Name, Ask: ask, Parent: conv, Model: model,
+			Ledger: ledgerKnowledge, LedgerStep: kb.Name, Job: "Condense " + kb.Name, Started: func(id string) {
+				condenseMu.Lock()
+				if job.state.Conversation == "" {
+					job.state.Conversation = id
+				}
+				job.state.Run = id
+				condenseMu.Unlock()
+				open()
+				h.condenseProgress(job, ask)
+			}}
 		out, _, u, err := condenseCall(h, ctx, prompt, c)
 		if errors.Is(err, errSideStopped) && job.cancel != nil {
 			job.cancel() // stopped in Ask AI: the whole job stops, as Stop on the card does

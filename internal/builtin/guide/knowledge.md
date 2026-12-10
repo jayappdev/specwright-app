@@ -100,7 +100,10 @@ left out.
 Each AI request is a run in **Ask AI**, all in one conversation named
 "Condense the knowledge base …": **Watch in Ask AI** on the card opens it,
 so you see what the AI writes as it goes. Stop on the card, or on any of its
-requests in Ask AI, stops the whole job; what is done is kept. They run beside your own
+requests in Ask AI, stops the whole job; what is done is kept. In
+Activity › History a Condense is one entry ("Condense Support docs · 14 AI
+requests") that opens to list its requests, and Metrics counts it under
+Knowledge bases, not Ask AI. They run beside your own
 questions, so Ask AI stays free while it condenses. Metrics counts them
 under Ask AI. These runs use no tools: each is given its document and only
 rewrites it, so it may not search, edit files or run commands (your own

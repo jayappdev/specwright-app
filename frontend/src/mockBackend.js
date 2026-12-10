@@ -1946,6 +1946,7 @@ export function createMockBackend(methods) {
         (st.id === "playground" ? (st.ask || st.input || "").split("\n")[0].slice(0, 100) : st.title),
       ask: st.ask || st.input || "",
       parents: st.parents || [],
+      ...(st.job ? { job: st.job } : {}),
     });
     return run;
   }
@@ -6977,6 +6978,7 @@ export function createMockBackend(methods) {
         ask: asked,
         runTitle: o.title || asked.split("\n")[0].slice(0, 100),
         parents: o.parents || [],
+        job: o.job || "",
       };
       const startRun0 = startRun;
       // the conversation this run is in: the one it continues, or its own
@@ -8008,7 +8010,8 @@ export function createMockBackend(methods) {
             const rid = await api.RunPrompt("Condense " + d.title, {
               title: "Condense the knowledge base " + kb.name,
               ask: "Condense " + d.title,
-              parents: st.run ? [st.run] : [],
+              parents: st.conversation ? [st.conversation] : [],
+              job: "Condense " + kb.name,
             });
             st.run = rid;
             st.conversation ||= rid;
