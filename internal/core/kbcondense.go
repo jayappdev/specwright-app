@@ -1,0 +1,757 @@
+package core
+
+// Condense a knowledge base: the AI rewrites each of its documents to be
+// concise and precise without losing anything, organised as "What to do"
+// (facts, rules, definitions, limits, decisions) and "How to do" (steps,
+// commands, code), and writes a summary of the whole (its topics, its key
+// terms with their synonyms, the questions it answers).
+//
+//   - Each condensed document is checked against its original: every
+//     number, ID, code, link, path and name in the original must still be
+//     in it. What is missing goes back to the AI once; what is still
+//     missing is shown for a person to review.
+//   - Kept in the project: .codegen/knowledge/condensed/<id>/ (the
+//     Markdown files, condensed.json, summary.md and their own index).
+//   - Condensing again redoes only the documents that changed.
+//   - The knowledge base's Use says what search reads: the originals
+//     (default), the condensed versions, or both.
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"codegen/internal/bus"
+	"codegen/internal/chat"
+	"codegen/internal/flow"
+	"codegen/internal/store"
+)
+
+const (
+	kbCondensedDir  = kbDir + "/condensed"
+	condenseChunk   = 20000 // characters of a document sent in one AI call
+	condenseSummary = 20000 // characters of the condensed documents the summary is written from
+	condenseShowMax = 40    // missing items kept per document
+)
+
+// Use: what a knowledge base's search reads
+const (
+	KBUseOriginal  = ""          // the original documents (the default)
+	KBUseCondensed = "condensed" // the condensed versions
+	KBUseBoth      = "both"
+)
+
+// CondensedDoc is one document's condensed version.
+type CondensedDoc struct {
+	Name    string    `json:"name"`  // the document's name in the knowledge base
+	Title   string    `json:"title"` // its title
+	File    string    `json:"file"`  // the condensed Markdown, in the project
+	Stamp   string    `json:"stamp"` // the original's content hash when it was condensed
+	Bytes   int       `json:"bytes"` // the original's size
+	Size    int       `json:"size"`  // the condensed version's size
+	Missing []string  `json:"missing,omitempty"`
+	Error   string    `json:"error,omitempty"`
+	At      time.Time `json:"at"`
+}
+
+// CondenseState is a knowledge base's condensing: running or done.
+type CondenseState struct {
+	KB       string         `json:"kb"`
+	Running  bool           `json:"running"`
+	Done     int            `json:"done"`  // documents condensed in this run
+	Total    int            `json:"total"` // documents to condense in this run
+	Doing    string         `json:"doing,omitempty"`
+	Started  time.Time      `json:"started,omitzero"`
+	Finished time.Time      `json:"finished,omitzero"`
+	Docs     []CondensedDoc `json:"docs"`
+	Summary  string         `json:"summary,omitempty"` // summary.md
+	Tables   []string       `json:"tables,omitempty"`  // tables: searched as they are, not condensed
+	Error    string         `json:"error,omitempty"`
+	Usage    store.Usage    `json:"usage"`
+}
+
+// condenseCall is the AI call (tests replace it).
+var condenseCall = func(h *Hub, root, prompt string) (string, store.Usage, error) {
+	return h.designAgent(root, prompt, "")
+}
+
+type condenseJob struct {
+	cancel context.CancelFunc
+	state  *CondenseState
+}
+
+var (
+	condenseMu   sync.Mutex
+	condenseJobs = map[string]*condenseJob{} // root + "\x00" + id → running job
+)
+
+func condenseDir(root, id string) string {
+	return filepath.Join(root, filepath.FromSlash(kbCondensedDir), id)
+}
+
+func loadCondensed(root, id string) CondenseState {
+	st := CondenseState{KB: id}
+	if b, err := os.ReadFile(filepath.Join(condenseDir(root, id), "condensed.json")); err == nil {
+		_ = json.Unmarshal(b, &st)
+	}
+	st.KB, st.Running = id, false
+	return st
+}
+
+func saveCondensed(root string, st CondenseState) error {
+	d := condenseDir(root, st.KB)
+	if err := os.MkdirAll(d, 0o755); err != nil {
+		return err
+	}
+	st.Running, st.Doing = false, ""
+	b, _ := json.MarshalIndent(st, "", "  ")
+	return os.WriteFile(filepath.Join(d, "condensed.json"), append(b, '\n'), 0o644)
+}
+
+// CondenseStatus is a knowledge base's condensing as it stands.
+func (h *Hub) CondenseStatus(id string) (CondenseState, error) {
+	root, err := h.need()
+	if err != nil {
+		return CondenseState{}, err
+	}
+	condenseMu.Lock()
+	defer condenseMu.Unlock()
+	if j := condenseJobs[root+"\x00"+id]; j != nil {
+		return *j.state, nil
+	}
+	return loadCondensed(root, id), nil
+}
+
+// StopCondense stops a knowledge base's condensing; what is done is kept.
+func (h *Hub) StopCondense(id string) error {
+	root, err := h.need()
+	if err != nil {
+		return err
+	}
+	condenseMu.Lock()
+	defer condenseMu.Unlock()
+	if j := condenseJobs[root+"\x00"+id]; j != nil {
+		j.cancel()
+	}
+	return nil
+}
+
+// condenseSource is one document of the knowledge base, as indexed.
+type condenseSource struct {
+	name, title, text, stamp string
+}
+
+// CondensePlan says what condensing a knowledge base would do: how many
+// documents (one AI call each, more for long ones) and how many are
+// already condensed and unchanged.
+type CondensePlan struct {
+	Documents int `json:"documents"` // text documents
+	ToDo      int `json:"toDo"`      // new or changed since they were condensed
+	Calls     int `json:"calls"`     // AI calls, about (and one for the summary)
+	Tables    int `json:"tables"`    // left as they are
+}
+
+func (h *Hub) condenseSources(id string) ([]condenseSource, []string, error) {
+	x, _, err := h.openKB(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer x.Close()
+	cat, err := x.Catalog()
+	if err != nil {
+		return nil, nil, err
+	}
+	var out []condenseSource
+	var tables []string
+	for _, e := range cat {
+		if e.Kind == "table" {
+			tables = append(tables, e.Name)
+			continue
+		}
+		ps, err := x.Passages(e.Name)
+		if err != nil || len(ps) == 0 {
+			continue
+		}
+		var b strings.Builder
+		last := ""
+		for _, p := range ps {
+			if p.Heading != "" && p.Heading != last {
+				fmt.Fprintf(&b, "\n### %s\n", p.Heading)
+				last = p.Heading
+			}
+			b.WriteString(strings.TrimSpace(p.Text) + "\n\n")
+		}
+		text := strings.TrimSpace(b.String())
+		sum := sha256.Sum256([]byte(text))
+		out = append(out, condenseSource{name: e.Name, title: e.Title, text: text, stamp: hex.EncodeToString(sum[:8])})
+	}
+	return out, tables, nil
+}
+
+// PlanCondense counts what condensing would do, before it starts.
+func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
+	root, err := h.need()
+	if err != nil {
+		return CondensePlan{}, err
+	}
+	srcs, tables, err := h.condenseSources(id)
+	if err != nil {
+		return CondensePlan{}, err
+	}
+	old := map[string]CondensedDoc{}
+	for _, d := range loadCondensed(root, id).Docs {
+		old[d.Name] = d
+	}
+	p := CondensePlan{Documents: len(srcs), Tables: len(tables)}
+	for _, s := range srcs {
+		if d, ok := old[s.name]; ok && d.Stamp == s.stamp && d.Error == "" && fileExists(filepath.Join(root, filepath.FromSlash(d.File))) {
+			continue
+		}
+		p.ToDo++
+		p.Calls += (len(s.text) + condenseChunk - 1) / condenseChunk
+	}
+	if p.ToDo > 0 || len(srcs) > 0 {
+		p.Calls++ // the summary
+	}
+	return p, nil
+}
+
+// CondenseKnowledgeBase starts condensing a knowledge base in the
+// background (progress: "kb.condense" events) and returns its state.
+func (h *Hub) CondenseKnowledgeBase(id string) (CondenseState, error) {
+	root, err := h.need()
+	if err != nil {
+		return CondenseState{}, err
+	}
+	list := h.loadKBs(root)
+	i := slicesIndex(list, id)
+	if i < 0 {
+		return CondenseState{}, fmt.Errorf("no knowledge base %q", id)
+	}
+	if list[i].Indexed.IsZero() {
+		return CondenseState{}, errors.New("index it first: condensing reads its documents as indexed")
+	}
+	srcs, tables, err := h.condenseSources(id)
+	if err != nil {
+		return CondenseState{}, err
+	}
+	key := root + "\x00" + id
+	condenseMu.Lock()
+	if j := condenseJobs[key]; j != nil {
+		st := *j.state
+		condenseMu.Unlock()
+		return st, nil
+	}
+	st := loadCondensed(root, id)
+	st.Running, st.Done, st.Total, st.Error, st.Started, st.Finished, st.Tables = true, 0, 0, "", time.Now(), time.Time{}, tables
+	st.Usage = store.Usage{}
+	old := map[string]CondensedDoc{}
+	for _, d := range st.Docs {
+		old[d.Name] = d
+	}
+	var todo []condenseSource
+	var keep []CondensedDoc
+	for _, s := range srcs {
+		if d, ok := old[s.name]; ok && d.Stamp == s.stamp && d.Error == "" && fileExists(filepath.Join(root, filepath.FromSlash(d.File))) {
+			keep = append(keep, d)
+			continue
+		}
+		todo = append(todo, s)
+	}
+	st.Docs, st.Total = keep, len(todo)
+	ctx, cancel := context.WithCancel(h.ctx)
+	job := &condenseJob{cancel: cancel, state: &st}
+	condenseJobs[key] = job
+	snapshot := st
+	condenseMu.Unlock()
+	// what the knowledge base no longer has: its condensed files go
+	gone := map[string]bool{}
+	for name, d := range old {
+		gone[name] = true
+		for _, s := range srcs {
+			if s.name == name {
+				delete(gone, name)
+			}
+		}
+		if gone[name] {
+			_ = os.Remove(filepath.Join(root, filepath.FromSlash(d.File)))
+		}
+	}
+	go h.runCondense(ctx, root, list[i], todo, job, len(gone) > 0 || len(todo) > 0 || st.Summary == "")
+	return snapshot, nil
+}
+
+func (h *Hub) condenseProgress(job *condenseJob, msg string) {
+	condenseMu.Lock()
+	st := *job.state
+	condenseMu.Unlock()
+	h.Bus.Publish(bus.Event{Type: "kb.condense", Summary: msg, Data: map[string]any{"kb": st.KB, "done": st.Done, "total": st.Total, "running": st.Running}})
+}
+
+func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, todo []condenseSource, job *condenseJob, resummarise bool) {
+	st := job.state
+	defer func() {
+		condenseMu.Lock()
+		st.Running, st.Doing, st.Finished = false, "", time.Now()
+		sort.Slice(st.Docs, func(i, j int) bool { return st.Docs[i].Name < st.Docs[j].Name })
+		final := *st
+		delete(condenseJobs, root+"\x00"+kb.ID)
+		condenseMu.Unlock()
+		_ = saveCondensed(root, final)
+		h.ledgerAI(root, ledgerKnowledge, "condense", "", final.Error != "", final.Usage)
+		h.condenseProgress(job, "done")
+	}()
+	dir := condenseDir(root, kb.ID)
+	_ = os.MkdirAll(filepath.Join(dir, "docs"), 0o755)
+	used := map[string]bool{}
+	for _, d := range st.Docs {
+		used[filepath.Base(d.File)] = true
+	}
+	for _, s := range todo {
+		if ctx.Err() != nil {
+			condenseMu.Lock()
+			st.Error = "stopped: the rest is not condensed"
+			condenseMu.Unlock()
+			return
+		}
+		condenseMu.Lock()
+		st.Doing = s.title
+		condenseMu.Unlock()
+		h.condenseProgress(job, "condensing "+s.title)
+		md, missing, u, err := h.condenseDoc(ctx, root, s)
+		d := CondensedDoc{Name: s.name, Title: s.title, Stamp: s.stamp, Bytes: len(s.text), Missing: missing, At: time.Now()}
+		if err != nil {
+			d.Error = shortErr(err)
+		} else {
+			file := condenseFileName(s.name, used)
+			rel := kbCondensedDir + "/" + kb.ID + "/docs/" + file
+			if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(md+"\n"), 0o644); err != nil {
+				d.Error = shortErr(err)
+			} else {
+				d.File, d.Size = rel, len(md)
+			}
+		}
+		condenseMu.Lock()
+		st.Docs = append(st.Docs, d)
+		st.Done++
+		st.Usage.Add(u)
+		snap := *st
+		condenseMu.Unlock()
+		_ = saveCondensed(root, snap) // so a stop or a crash keeps what is done
+	}
+	if resummarise && ctx.Err() == nil {
+		h.condenseProgress(job, "writing the summary")
+		condenseMu.Lock()
+		st.Doing = "the summary"
+		docs := append([]CondensedDoc(nil), st.Docs...)
+		condenseMu.Unlock()
+		sum, u, err := h.condenseSummary(root, kb, docs)
+		condenseMu.Lock()
+		st.Usage.Add(u)
+		if err != nil {
+			st.Error = "the summary: " + shortErr(err)
+		} else {
+			st.Summary = sum
+		}
+		condenseMu.Unlock()
+		if err == nil {
+			_ = os.WriteFile(filepath.Join(dir, "summary.md"), []byte(sum+"\n"), 0o644)
+		}
+	}
+	condenseMu.Lock()
+	docs := append([]CondensedDoc(nil), st.Docs...)
+	sum := st.Summary
+	condenseMu.Unlock()
+	if err := h.indexCondensed(root, kb.ID, docs, sum); err != nil {
+		condenseMu.Lock()
+		st.Error = "its index: " + shortErr(err)
+		condenseMu.Unlock()
+	}
+}
+
+// condenseFileName: the document's condensed file, named after it
+func condenseFileName(name string, used map[string]bool) string {
+	base := flow.Slug(strings.TrimSuffix(name, filepath.Ext(name)))
+	if base == "" {
+		base = "document"
+	}
+	if len(base) > 80 {
+		base = strings.TrimRight(base[:80], "-")
+	}
+	f := base + ".md"
+	for n := 2; used[f]; n++ {
+		f = fmt.Sprintf("%s-%d.md", base, n)
+	}
+	used[f] = true
+	return f
+}
+
+const condensePrompt = `Rewrite one document of a knowledge base so that it is concise and precise, and loses nothing.
+
+Rules:
+- Keep every fact: each number, amount, percentage, date, limit, name, ID, code, command, SQL, path and URL, every condition and every exception, written exactly as in the document.
+- Remove only repetition, filler and boilerplate (greetings, navigation, repeated notices).
+- Add nothing that is not in the document, and do not generalise or interpret.
+- Write Markdown in two parts, leaving out a part the document has nothing for:
+  ## What to do
+  The facts, rules, policies, definitions, limits and decisions, as short bullet points grouped under ### headings named after the document's topics.
+  ## How to do
+  The procedures, as numbered steps; commands, code and SQL in code blocks, unchanged.
+- Keep tables whole (as Markdown tables).
+- Reply with the Markdown only: no preamble, no notes about what you did.
+
+DOCUMENT: %s
+<<<
+%s
+>>>`
+
+const condenseRetry = `Your condensed version dropped these items of the original, word for word. Put each back where it belongs, keeping everything else, and reply with the whole corrected Markdown only:
+%s
+
+YOUR VERSION:
+<<<
+%s
+>>>`
+
+// condenseDoc condenses one document (in parts when long), checks it
+// against the original, and asks once more for what it dropped.
+func (h *Hub) condenseDoc(ctx context.Context, root string, s condenseSource) (string, []string, store.Usage, error) {
+	var total store.Usage
+	var parts []string
+	for _, chunk := range splitChunks(s.text, condenseChunk) {
+		if ctx.Err() != nil {
+			return "", nil, total, ctx.Err()
+		}
+		md, u, err := condenseCall(h, root, fmt.Sprintf(condensePrompt, s.title, chunk))
+		total.Add(u)
+		if err != nil {
+			return "", nil, total, err
+		}
+		md = cleanCondensed(md)
+		if missing := condenseMissing(chunk, md); len(missing) > 0 && ctx.Err() == nil {
+			again, u, err := condenseCall(h, root, fmt.Sprintf(condenseRetry, "- "+strings.Join(missing, "\n- "), md))
+			total.Add(u)
+			if err == nil && strings.TrimSpace(again) != "" {
+				if again = cleanCondensed(again); len(condenseMissing(chunk, again)) < len(missing) {
+					md = again
+				}
+			}
+		}
+		parts = append(parts, md)
+	}
+	md := strings.Join(parts, "\n\n")
+	if strings.TrimSpace(md) == "" {
+		return "", nil, total, errors.New("the AI gave nothing back")
+	}
+	missing := condenseMissing(s.text, md)
+	if len(missing) > condenseShowMax {
+		missing = append(missing[:condenseShowMax], fmt.Sprintf("… and %d more", len(missing)-condenseShowMax))
+	}
+	return md, missing, total, nil
+}
+
+// cleanCondensed drops a code fence the whole reply was wrapped in
+func cleanCondensed(md string) string {
+	md = strings.TrimSpace(md)
+	if strings.HasPrefix(md, "```") && strings.HasSuffix(md, "```") {
+		if i := strings.Index(md, "\n"); i > 0 {
+			md = strings.TrimSpace(strings.TrimSuffix(md[i+1:], "```"))
+		}
+	}
+	return md
+}
+
+// splitChunks cuts text into parts of about n characters, at paragraphs.
+func splitChunks(text string, n int) []string {
+	if len(text) <= n {
+		return []string{text}
+	}
+	var out []string
+	var b strings.Builder
+	for _, para := range strings.SplitAfter(text, "\n\n") {
+		if b.Len() > 0 && b.Len()+len(para) > n {
+			out = append(out, b.String())
+			b.Reset()
+		}
+		for len(para) > n { // one paragraph longer than a part
+			out = append(out, para[:n])
+			para = para[n:]
+		}
+		b.WriteString(para)
+	}
+	if strings.TrimSpace(b.String()) != "" {
+		out = append(out, b.String())
+	}
+	return out
+}
+
+// the items a condensed version must keep, word for word
+var (
+	reURL     = regexp.MustCompile(`https?://[^\s)<>\]"'` + "`" + `]+`)
+	reEmail   = regexp.MustCompile(`[\w.+-]+@[\w-]+(\.[\w-]+)+`)
+	reCode    = regexp.MustCompile("`([^`\n]{1,80})`")
+	reID      = regexp.MustCompile(`\b[A-Z][A-Z0-9]*[-_]?\d+[A-Z0-9]*\b`)                          // FR-012, T021, ABC123, ISO27001
+	reNumber  = regexp.MustCompile(`\d+(?:[.,:/-]\d+)*\s?%?`)                                      // 30, 1,000, 4.5, 2026-12-10, 14:30, 15%
+	reIdent   = regexp.MustCompile(`\b(?:[a-z]+[A-Z][A-Za-z0-9]*|[A-Z][a-z]+[A-Z][A-Za-z0-9]*)\b`) // camelCase, PascalCase
+	reSnake   = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b`)                       // snake_case, CONSTANT_NAME
+	rePath    = regexp.MustCompile(`(?:\.{0,2}/)?(?:[\w.-]+/)+[\w.-]+\.\w{1,5}\b`)                 // src/main/Order.java
+	reNumNorm = regexp.MustCompile(`(\d),(\d{3})`)
+	// a one-digit amount with its unit: "2 days", "5 kg", "3 EUR"
+	reSmallQty = regexp.MustCompile(`(?i)\b(\d)\s?(` + qtyUnits + `)\b`)
+)
+
+const qtyUnits = `days?|weeks?|months?|years?|hours?|hrs?|minutes?|mins?|seconds?|secs?|business|working|kg|g|km|m|cm|mm|l|ml|eur|usd|gbp|chf|inr|times|items?|users?|people|persons?|attempts?|retries|tries|pieces?|parts?|levels?|approvals?|approvers?|copies|steps|versions?|replicas?|nodes?|gb|mb|tb|kb`
+
+// condenseMissing: the items of the original (numbers, IDs, code, links,
+// paths, identifiers) that the condensed text does not have
+func condenseMissing(orig, cond string) []string {
+	norm := func(s string) string {
+		s = reNumNorm.ReplaceAllString(s, "$1$2") // 1,000 = 1000
+		return strings.Join(strings.Fields(s), " ")
+	}
+	have := norm(cond)
+	haveLower := strings.ToLower(have)
+	seen := map[string]bool{}
+	var out []string
+	check := func(item string, caseless bool) {
+		item = strings.TrimRight(strings.TrimSpace(item), ".,;:")
+		if item == "" || seen[item] {
+			return
+		}
+		seen[item] = true
+		n := norm(item)
+		if caseless {
+			if strings.Contains(haveLower, strings.ToLower(n)) {
+				return
+			}
+		} else if strings.Contains(have, n) {
+			return
+		}
+		out = append(out, item)
+	}
+	for _, m := range reURL.FindAllString(orig, -1) {
+		check(m, false)
+	}
+	for _, m := range reEmail.FindAllString(orig, -1) {
+		check(m, true)
+	}
+	for _, m := range reCode.FindAllStringSubmatch(orig, -1) {
+		check(m[1], false)
+	}
+	for _, m := range rePath.FindAllString(orig, -1) {
+		check(m, false)
+	}
+	for _, m := range reID.FindAllString(orig, -1) {
+		check(m, false)
+	}
+	for _, m := range reIdent.FindAllString(orig, -1) {
+		check(m, false)
+	}
+	for _, m := range reSnake.FindAllString(orig, -1) {
+		check(m, false)
+	}
+	for _, m := range reSmallQty.FindAllStringSubmatch(orig, -1) {
+		item := m[1] + " " + strings.ToLower(m[2])
+		if seen[item] {
+			continue
+		}
+		seen[item] = true
+		unit := strings.TrimSuffix(strings.ToLower(m[2]), "s")
+		if !regexp.MustCompile(`(?i)\b` + m[1] + `\s?` + regexp.QuoteMeta(unit) + `s?\b`).MatchString(cond) {
+			out = append(out, m[1]+" "+m[2])
+		}
+	}
+	for _, m := range reNumber.FindAllString(orig, -1) {
+		m = strings.TrimSpace(m)
+		if len(strings.Trim(m, "%")) < 2 && !strings.HasSuffix(m, "%") {
+			continue // one digit: list numbers, "step 3": too common to check
+		}
+		check(m, false)
+	}
+	return out
+}
+
+const condenseSummaryPrompt = `Below are the condensed documents of the knowledge base "%s"%s. Write its summary in Markdown, exactly these three parts:
+
+## Topics
+Bullet points: what it covers, one line each.
+
+## Key terms
+One line: the terms its documents use, each with the other words people may ask with in brackets, comma separated, e.g. "refund (money back, reimbursement), RMA (return number)".
+
+## Answers questions like
+Five to eight example questions it answers.
+
+Reply with the Markdown only.
+
+%s`
+
+func (h *Hub) condenseSummary(root string, kb KnowledgeBase, docs []CondensedDoc) (string, store.Usage, error) {
+	var b strings.Builder
+	for _, d := range docs {
+		if d.File == "" {
+			continue
+		}
+		t, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File)))
+		if err != nil {
+			continue
+		}
+		room := condenseSummary - b.Len()
+		if room < 300 {
+			break
+		}
+		text := string(t)
+		if per := max(600, condenseSummary/max(1, len(docs))); len(text) > per {
+			text = text[:per] + "…"
+		}
+		if len(text) > room {
+			text = text[:room]
+		}
+		fmt.Fprintf(&b, "=== %s\n%s\n\n", d.Title, strings.TrimSpace(text))
+	}
+	if b.Len() == 0 {
+		return "", store.Usage{}, errors.New("no condensed documents to sum up")
+	}
+	desc := ""
+	if kb.Desc != "" {
+		desc = " (" + kb.Desc + ")"
+	}
+	md, u, err := condenseCall(h, root, fmt.Sprintf(condenseSummaryPrompt, kb.Name, desc, b.String()))
+	return cleanCondensed(md), u, err
+}
+
+// indexCondensed builds the condensed versions' own index (and the summary
+// as one more document), swapped in at the end.
+func (h *Hub) indexCondensed(root, id string, docs []CondensedDoc, summary string) error {
+	dir := filepath.Join(condenseDir(root, id), "index")
+	tmp := dir + ".new"
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		return err
+	}
+	x, err := chat.OpenIndexAt(tmp)
+	if err != nil {
+		return err
+	}
+	for _, d := range docs {
+		if d.File == "" {
+			continue
+		}
+		t, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File)))
+		if err != nil {
+			continue
+		}
+		if _, err := x.Add(chat.Data{Name: d.Name, Title: d.Title + " (condensed)"}, string(t)); err != nil {
+			x.Close()
+			return err
+		}
+	}
+	if strings.TrimSpace(summary) != "" {
+		if _, err := x.Add(chat.Data{Name: "summary.md", Title: "Summary of the knowledge base"}, summary); err != nil {
+			x.Close()
+			return err
+		}
+	}
+	x.Close()
+	_ = os.RemoveAll(dir)
+	return os.Rename(tmp, dir)
+}
+
+// CondensedDocument is one document's condensed version, for review.
+type CondensedDocument struct {
+	CondensedDoc
+	Markdown string `json:"markdown"`
+}
+
+// CondensedDocument reads a document's condensed version.
+func (h *Hub) CondensedDocument(id, name string) (CondensedDocument, error) {
+	root, err := h.need()
+	if err != nil {
+		return CondensedDocument{}, err
+	}
+	for _, d := range loadCondensed(root, id).Docs {
+		if d.Name == name {
+			out := CondensedDocument{CondensedDoc: d}
+			if d.File != "" {
+				b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File)))
+				if err != nil {
+					return out, err
+				}
+				out.Markdown = string(b)
+			}
+			return out, nil
+		}
+	}
+	return CondensedDocument{}, fmt.Errorf("%s is not condensed yet", name)
+}
+
+// SetKnowledgeUse says what a knowledge base's search reads: the
+// originals (""), the condensed versions ("condensed") or both ("both").
+func (h *Hub) SetKnowledgeUse(id, use string) (KnowledgeBase, error) {
+	root, err := h.need()
+	if err != nil {
+		return KnowledgeBase{}, err
+	}
+	if use != KBUseOriginal && use != KBUseCondensed && use != KBUseBoth {
+		return KnowledgeBase{}, fmt.Errorf("search reads the originals, the condensed versions or both, not %q", use)
+	}
+	list := h.loadKBs(root)
+	i := slicesIndex(list, id)
+	if i < 0 {
+		return KnowledgeBase{}, fmt.Errorf("no knowledge base %q", id)
+	}
+	if use != KBUseOriginal && !fileExists(filepath.Join(condenseDir(root, id), "index", chat.IndexFile)) {
+		return list[i], errors.New("condense it first")
+	}
+	list[i].Use = use
+	return list[i], h.saveKBs(root, list)
+}
+
+// kbSearchDirs: the indexes a knowledge base's search reads, by its Use
+// (the originals when it has no condensed index)
+func (h *Hub) kbSearchDirs(root string, kb KnowledgeBase) []string {
+	orig := h.kbIndexDir(root, kb.ID)
+	cond := filepath.Join(condenseDir(root, kb.ID), "index")
+	if kb.Use == KBUseOriginal || !fileExists(filepath.Join(cond, chat.IndexFile)) {
+		return []string{orig}
+	}
+	if kb.Use == KBUseCondensed {
+		return []string{cond}
+	}
+	return []string{orig, cond}
+}
+
+// keyTerms: the summary's key terms line, for the knowledge base's
+// description where the AI picks what to search
+func keyTerms(root, id string) string {
+	b, err := os.ReadFile(filepath.Join(condenseDir(root, id), "summary.md"))
+	if err != nil {
+		return ""
+	}
+	_, rest, ok := strings.Cut(string(b), "## Key terms")
+	if !ok {
+		return ""
+	}
+	for _, l := range strings.Split(rest, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			if strings.HasPrefix(l, "## ") {
+				return ""
+			}
+			if len(l) > 400 {
+				l = l[:400] + "…"
+			}
+			return l
+		}
+	}
+	return ""
+}

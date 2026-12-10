@@ -182,24 +182,31 @@ func (h *Hub) searchKBs(ids, queries []string, standard bool) (string, []consult
 			used = append(used, c)
 			continue
 		}
-		x, _, err := h.openKB(id)
-		if err != nil {
-			fmt.Fprintf(&b, "(%s: %v)\n", c.Name, err)
+		kb := kbs[slicesIndex(kbs, id)]
+		if kb.Indexed.IsZero() {
+			fmt.Fprintf(&b, "(%s: it is not indexed yet: index it first)\n", c.Name)
 			used = append(used, c)
 			continue
 		}
 		used = append(used, c)
-		for _, q := range queries {
-			ps, _ := x.Search(q, perQuery)
-			for _, p := range ps {
-				k := id + "\x00" + p.Name + "\x00" + p.Heading
-				if !seen[k] {
-					seen[k] = true
-					hits = append(hits, hit{len(used) - 1, p})
+		for _, dir := range h.kbSearchDirs(root, kb) { // the originals, condensed, or both
+			x, err := chat.OpenIndexAt(dir)
+			if err != nil {
+				fmt.Fprintf(&b, "(%s: %v)\n", c.Name, err)
+				continue
+			}
+			for _, q := range queries {
+				ps, _ := x.Search(q, perQuery)
+				for _, p := range ps {
+					k := dir + "\x00" + p.Name + "\x00" + p.Heading
+					if !seen[k] {
+						seen[k] = true
+						hits = append(hits, hit{len(used) - 1, p})
+					}
 				}
 			}
+			x.Close()
 		}
-		x.Close()
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].p.Score < hits[j].p.Score })
 	for _, h := range hits {
