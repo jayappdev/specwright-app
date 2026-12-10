@@ -2,10 +2,12 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -45,19 +47,32 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	var calls atomic.Int32
 	old := condenseCall
 	t.Cleanup(func() { condenseCall = old })
-	condenseCall = func(_ *Hub, _, prompt string) (string, store.Usage, error) {
-		calls.Add(1)
+	script := func(prompt string) (string, store.Usage, error) {
 		u := store.Usage{InputTokens: 100, OutputTokens: 20}
 		switch {
 		case strings.HasPrefix(prompt, "Below are the condensed documents"):
 			return "## Topics\n- Refunds and shipping\n\n## Key terms\nrefund (money back), freight (pallet)\n\n## Answers questions like\n- Can I return an opened item?", u, nil
-		case strings.Contains(prompt, "dropped these items"):
-			return "## What to do\n- Opened items: return within 30 days.\n- Refunds over 500 EUR: finance approves (FIN-7).\n\n## How to do\n1. Open the order.\n2. Run `refund --order <id>`.", u, nil
-		case strings.Contains(prompt, "DOCUMENT: refunds.md") || strings.Contains(prompt, "Refunds over 500"):
-			return "```markdown\n## What to do\n- Opened items: return within 30 days.\n- Refunds over 500 EUR: finance approves.\n\n## How to do\n1. Open the order.\n2. Run `refund --order <id>`.\n```", u, nil
+		case strings.Contains(prompt, "left out these items"): // only the lines to add
+			if !strings.Contains(prompt, "FIN-7") {
+				return "## What to do\n- Islands: 5 days.", u, nil // it cannot fix this one
+			}
+			return "## What to do\n- Refunds over 500 EUR: rule FIN-7.", u, nil
+		case strings.Contains(prompt, "=== DOCUMENT 2"): // both short documents in one call
+			return "=== DOCUMENT 1\n```markdown\n## What to do\n- Opened items: return within 30 days.\n- Refunds over 500 EUR: finance approves.\n\n## How to do\n1. Open the order.\n2. Run `refund --order <id>`.\n```\n=== DOCUMENT 2\n## What to do\n- Islands: 5 days.\n- Over 30 kg: freight.", u, nil
 		default:
 			return "## What to do\n- Islands: 5 days.\n- Over 30 kg: freight.", u, nil
 		}
+	}
+	var pmu sync.Mutex
+	var parents []string // each call continues the one before: one Ask AI conversation
+	condenseCall = func(_ *Hub, _ context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
+		id := fmt.Sprintf("run-%d", calls.Add(1))
+		pmu.Lock()
+		parents = append(parents, c.Parent)
+		pmu.Unlock()
+		c.Started(id)
+		out, u, err := script(prompt)
+		return out, id, u, err
 	}
 	wait := func() CondenseState {
 		t.Helper()
@@ -72,7 +87,7 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 		return CondenseState{}
 	}
 	plan, err := h.PlanCondense(kb.ID)
-	if err != nil || plan.Documents != 2 || plan.ToDo != 2 || plan.Calls != 3 {
+	if err != nil || plan.Documents != 2 || plan.ToDo != 2 || plan.Calls != 2 || plan.Parallel != 3 { // the two short documents together, the summary
 		t.Fatalf("%v %+v", err, plan)
 	}
 	if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
@@ -82,8 +97,11 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	if st.Error != "" || len(st.Docs) != 2 || st.Done != 2 || !strings.Contains(st.Summary, "## Key terms") || st.Usage.InputTokens == 0 {
 		t.Fatalf("%+v", st)
 	}
-	if n := calls.Load(); n != 4 { // two documents, one retry, the summary
+	if n := calls.Load(); n != 3 { // both documents in one call, one put-back, the summary
 		t.Fatal("AI calls:", n)
+	}
+	if st.Conversation != "run-1" || st.Run != "run-3" || !slices.Equal(parents, []string{"", "run-1", "run-1"}) {
+		t.Fatalf("one Ask AI conversation: %s %s %v", st.Conversation, st.Run, parents)
 	}
 	for _, d := range st.Docs {
 		if len(d.Missing) != 0 || d.Error != "" || d.Size == 0 {
@@ -91,7 +109,7 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 		}
 	}
 	doc, err := h.CondensedDocument(kb.ID, "policy/refunds.md")
-	if err != nil || !strings.Contains(doc.Markdown, "FIN-7") || strings.Contains(doc.Markdown, "```markdown") {
+	if err != nil || !strings.Contains(doc.Markdown, "finance approves.\n- Refunds over 500 EUR: rule FIN-7.\n\n## How to do") || strings.Contains(doc.Markdown, "```markdown") {
 		t.Fatal(err, doc.Markdown)
 	}
 	// search reads the condensed versions once asked to; the key terms
@@ -148,5 +166,92 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	}
 	if _, err := os.Stat(condenseDir(root, kb.ID)); !os.IsNotExist(err) {
 		t.Fatal("condensed versions left:", err)
+	}
+}
+
+func TestCondenseUnitsAndMerge(t *testing.T) {
+	src := func(n string, size int) condenseSource {
+		return condenseSource{name: n, title: n, text: strings.Repeat("x", size)}
+	}
+	units := condenseUnits([]condenseSource{src("a", 100), src("big", 5000), src("b", 2900), src("c", 10), src("huge", 45000)})
+	got := []string{}
+	calls := 0
+	for _, u := range units {
+		var names []string
+		for _, s := range u {
+			names = append(names, s.name)
+		}
+		got = append(got, strings.Join(names, "+"))
+		calls += unitCalls(u)
+	}
+	if !slices.Equal(got, []string{"big", "huge", "a+b+c"}) || calls != 1+3+1 {
+		t.Fatal(got, calls)
+	}
+	var many []condenseSource
+	for i := 0; i < 10; i++ {
+		many = append(many, src(fmt.Sprint(i), 10))
+	}
+	if u := condenseUnits(many); len(u) != 2 || len(u[0]) != condenseBatchMax {
+		t.Fatal(len(u))
+	}
+	parts := splitBatch("preamble\n=== DOCUMENT 1\n## A\n- one\n=== DOCUMENT 2: Title\n## B\n")
+	if parts[1] != "## A\n- one" || parts[2] != "## B" || len(parts) != 2 {
+		t.Fatalf("%v", parts)
+	}
+	md := "## What to do\n### Refunds\n- 30 days.\n\n### Shipping\n- 5 days.\n\n## How to do\n1. Open it."
+	out := mergeAdditions(md, "### Refunds\n- Over 500 EUR: FIN-7.\n### Warranty\n- 2 years.\n## How to do\n2. Check the warranty.")
+	want := "## What to do\n### Refunds\n- 30 days.\n- Over 500 EUR: FIN-7.\n\n### Shipping\n- 5 days.\n\n## How to do\n1. Open it.\n2. Check the warranty.\n\n### Warranty\n- 2 years."
+	if out != want {
+		t.Fatalf("%q", out)
+	}
+}
+
+func TestCondenseRunsThreeAtATime(t *testing.T) {
+	h, _ := flowHub(t)
+	root := h.Root()
+	os.MkdirAll(filepath.Join(root, "big"), 0o755)
+	for i := 0; i < 6; i++ {
+		os.WriteFile(filepath.Join(root, "big", fmt.Sprintf("d%d.md", i)), []byte(fmt.Sprintf("# Doc %d\n\n%s\n", i, strings.Repeat("Orders ship from the warehouse. ", 150))), 0o644)
+	}
+	kb, _ := h.SaveKnowledgeBase(KnowledgeBase{Name: "Big", Sources: []KBSource{{Kind: "folder", Value: "big"}}})
+	h.IndexKnowledgeBase(kb.ID)
+	old := condenseCall
+	t.Cleanup(func() { condenseCall = old })
+	var mu sync.Mutex
+	now, most, n := 0, 0, 0
+	parents := map[string]int{}
+	condenseCall = func(_ *Hub, _ context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
+		mu.Lock()
+		n++
+		id := fmt.Sprintf("run-%d", n)
+		now++
+		most = max(most, now)
+		parents[c.Parent]++
+		mu.Unlock()
+		c.Started(id)
+		time.Sleep(60 * time.Millisecond)
+		mu.Lock()
+		now--
+		mu.Unlock()
+		if strings.HasPrefix(prompt, "Below are the condensed documents") {
+			return "## Topics\n- Orders", id, store.Usage{}, nil
+		}
+		return "## What to do\n- Orders ship from the warehouse.", id, store.Usage{}, nil
+	}
+	if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 300; i++ {
+		if st, _ := h.CondenseStatus(kb.ID); !st.Running {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	st, _ := h.CondenseStatus(kb.ID)
+	if st.Done != 6 || len(st.Docs) != 6 || st.Error != "" {
+		t.Fatalf("%+v", st)
+	}
+	if most != condenseParallel || n != 7 || parents[""] != 1 || parents["run-1"] != 6 {
+		t.Fatalf("at most %d at once, %d calls, parents %v", most, n, parents)
 	}
 }

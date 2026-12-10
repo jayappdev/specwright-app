@@ -13,6 +13,9 @@ import { confirmDialog } from "../Dialog.jsx";
 import { mdRender } from "../markdown.js";
 import { FileLink } from "../FileLinks.jsx";
 import { ago } from "../time.js";
+// Ask AI, at a run's conversation (loaded on use: Playground imports
+// Knowledge through its sources menu)
+const openConversation = (id) => import("./Playground.jsx").then((m) => m.openConversation(id));
 
 const cs = () => (S.condense ||= {}); // knowledge base id → its condensing
 
@@ -32,7 +35,14 @@ export async function loadCondense(ids) {
 export function onCondenseEvent(e) {
   if (!e.kb) return;
   const st = (cs()[e.kb] ||= { kb: e.kb, docs: [] });
-  Object.assign(st, { done: e.done, total: e.total, running: !!e.running, doing: e.summary || "" });
+  Object.assign(st, {
+    done: e.done,
+    total: e.total,
+    running: !!e.running,
+    doing: e.summary || "",
+    run: e.run || st.run,
+    conversation: e.conversation || st.conversation,
+  });
   update();
   if (!e.running)
     backend
@@ -59,7 +69,8 @@ async function start(kb) {
     return toast(`${kb.name}: every document is condensed and unchanged.`);
   const ok = await confirmDialog(
     `The AI rewrites ${plan.toDo} of its ${plan.documents} documents concisely, as “What to do” and “How to do”, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
-      ` That is about ${plan.calls} AI request${plan.calls === 1 ? "" : "s"} with the agent and model in Settings` +
+      ` That is about ${plan.calls} AI request${plan.calls === 1 ? "" : "s"} (short documents go several to a request), ${plan.parallel || 1} at a time, with ` +
+      (plan.model ? `the agent's fast model (${plan.model})` : "the agent and model in Settings") +
       (plan.toDo < plan.documents ? `; the ${plan.documents - plan.toDo} unchanged ones are kept` : "") +
       (plan.tables
         ? `. Its ${plan.tables} table${plan.tables === 1 ? " is" : "s are"} searched as they are`
@@ -104,9 +115,18 @@ export function CondenseRow({ kb, busy, onReview }) {
       <div className="kc-row" aria-live="polite">
         <span className="spinner" />
         <span>
-          Condensing {Math.min((st.done || 0) + 1, st.total || 1)} of {st.total || "…"}
-          {st.doing ? <span className="muted"> · {st.doing.replace(/^condensing /, "")}</span> : null}
+          Condensing: {st.done || 0} of {st.total || "…"} done
+          {st.doing ? <span className="muted"> · {st.doing.replace(/^condens(e|ed|ing) /i, "")}</span> : null}
         </span>
+        {(st.run || st.conversation) && (
+          <button
+            className="btn secondary btn-sm"
+            title="Each document is one AI run in Ask AI: watch what the AI writes as it goes"
+            onClick={() => openConversation(st.run || st.conversation)}
+          >
+            Watch in Ask AI
+          </button>
+        )}
         <button className="btn secondary btn-sm" onClick={() => backend.StopCondense(kb.id).catch(() => {})}>
           Stop
         </button>
@@ -171,6 +191,11 @@ export function CondenseRow({ kb, busy, onReview }) {
           Condense again
         </button>
         <span className="muted kc-note">Only new and changed documents.</span>
+        {st.conversation && (
+          <button className="link kc-note" onClick={() => openConversation(st.run || st.conversation)}>
+            The AI's work, in Ask AI
+          </button>
+        )}
       </div>
     </div>
   );

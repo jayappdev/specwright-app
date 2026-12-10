@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -38,10 +39,13 @@ import (
 )
 
 const (
-	kbCondensedDir  = kbDir + "/condensed"
-	condenseChunk   = 20000 // characters of a document sent in one AI call
-	condenseSummary = 20000 // characters of the condensed documents the summary is written from
-	condenseShowMax = 40    // missing items kept per document
+	kbCondensedDir   = kbDir + "/condensed"
+	condenseChunk    = 20000 // characters of a document sent in one AI call
+	condenseSummary  = 20000 // characters of the condensed documents the summary is written from
+	condenseShowMax  = 40    // missing items kept per document
+	condenseSmall    = 3000  // characters: a document this short goes with others in one AI call
+	condenseBatchMax = 8     // documents in one AI call
+	condenseParallel = 3     // AI calls at once
 )
 
 // Use: what a knowledge base's search reads
@@ -78,11 +82,62 @@ type CondenseState struct {
 	Tables   []string       `json:"tables,omitempty"`  // tables: searched as they are, not condensed
 	Error    string         `json:"error,omitempty"`
 	Usage    store.Usage    `json:"usage"`
+	// the Ask AI conversation its AI calls are in (its first run), and the
+	// run working now: watch it there
+	Conversation string `json:"conversation,omitempty"`
+	Run          string `json:"run,omitempty"`
 }
 
-// condenseCall is the AI call (tests replace it).
-var condenseCall = func(h *Hub, root, prompt string) (string, store.Usage, error) {
-	return h.designAgent(root, prompt, "")
+// condenseCall is the AI call, an Ask AI run (tests replace it).
+var condenseCall = func(h *Hub, ctx context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
+	return h.sideAI(ctx, prompt, c)
+}
+
+// aiFunc: one AI call of a condensing job; ask is what Ask AI shows
+type aiFunc func(prompt, ask string) (string, store.Usage, error)
+
+// jobAI: a job's AI calls, with the agent's fast model, in one Ask AI
+// conversation (the first call starts it: the others wait for it), each
+// run shown on the card while it works
+func (h *Hub) jobAI(ctx context.Context, kb KnowledgeBase, job *condenseJob, model string) aiFunc {
+	gate := make(chan struct{}) // closed once the conversation has its first run
+	var once sync.Once
+	open := func() { once.Do(func() { close(gate) }) }
+	leading := false
+	return func(prompt, ask string) (string, store.Usage, error) {
+		condenseMu.Lock()
+		conv := job.state.Conversation
+		lead := conv == "" && !leading
+		if lead {
+			leading = true
+		}
+		condenseMu.Unlock()
+		if conv == "" && !lead {
+			select {
+			case <-gate:
+			case <-ctx.Done():
+				return "", store.Usage{}, ctx.Err()
+			}
+			condenseMu.Lock()
+			conv = job.state.Conversation
+			condenseMu.Unlock()
+		}
+		c := sideCall{Title: "Condense the knowledge base " + kb.Name, Ask: ask, Parent: conv, Model: model, Started: func(id string) {
+			condenseMu.Lock()
+			if job.state.Conversation == "" {
+				job.state.Conversation = id
+			}
+			job.state.Run = id
+			condenseMu.Unlock()
+			open()
+			h.condenseProgress(job, ask)
+		}}
+		out, _, u, err := condenseCall(h, ctx, prompt, c)
+		if lead {
+			open() // it failed before it started: the others go on
+		}
+		return out, u, err
+	}
 }
 
 type condenseJob struct {
@@ -159,6 +214,10 @@ type CondensePlan struct {
 	ToDo      int `json:"toDo"`      // new or changed since they were condensed
 	Calls     int `json:"calls"`     // AI calls, about (and one for the summary)
 	Tables    int `json:"tables"`    // left as they are
+	// AI calls go Parallel at a time, with Model: the agent's fast model
+	// ("" = the model in Settings)
+	Parallel int    `json:"parallel"`
+	Model    string `json:"model,omitempty"`
 }
 
 func (h *Hub) condenseSources(id string) ([]condenseSource, []string, error) {
@@ -212,13 +271,17 @@ func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
 	for _, d := range loadCondensed(root, id).Docs {
 		old[d.Name] = d
 	}
-	p := CondensePlan{Documents: len(srcs), Tables: len(tables)}
+	p := CondensePlan{Documents: len(srcs), Tables: len(tables), Parallel: condenseParallel, Model: h.cheapModel("")}
+	var todo []condenseSource
 	for _, s := range srcs {
 		if d, ok := old[s.name]; ok && d.Stamp == s.stamp && d.Error == "" && fileExists(filepath.Join(root, filepath.FromSlash(d.File))) {
 			continue
 		}
-		p.ToDo++
-		p.Calls += (len(s.text) + condenseChunk - 1) / condenseChunk
+		todo = append(todo, s)
+	}
+	p.ToDo = len(todo)
+	for _, u := range condenseUnits(todo) {
+		p.Calls += unitCalls(u)
 	}
 	if p.ToDo > 0 || len(srcs) > 0 {
 		p.Calls++ // the summary
@@ -295,7 +358,8 @@ func (h *Hub) condenseProgress(job *condenseJob, msg string) {
 	condenseMu.Lock()
 	st := *job.state
 	condenseMu.Unlock()
-	h.Bus.Publish(bus.Event{Type: "kb.condense", Summary: msg, Data: map[string]any{"kb": st.KB, "done": st.Done, "total": st.Total, "running": st.Running}})
+	h.Bus.Publish(bus.Event{Type: "kb.condense", Summary: msg, Data: map[string]any{"kb": st.KB, "done": st.Done, "total": st.Total, "running": st.Running,
+		"run": st.Run, "conversation": st.Conversation}})
 }
 
 func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, todo []condenseSource, job *condenseJob, resummarise bool) {
@@ -308,46 +372,60 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		delete(condenseJobs, root+"\x00"+kb.ID)
 		condenseMu.Unlock()
 		_ = saveCondensed(root, final)
-		h.ledgerAI(root, ledgerKnowledge, "condense", "", final.Error != "", final.Usage)
+		// its AI calls are Ask AI runs: Metrics counts them there
 		h.condenseProgress(job, "done")
 	}()
+	ai := h.jobAI(ctx, kb, job, h.cheapModel(""))
 	dir := condenseDir(root, kb.ID)
 	_ = os.MkdirAll(filepath.Join(dir, "docs"), 0o755)
 	used := map[string]bool{}
 	for _, d := range st.Docs {
 		used[filepath.Base(d.File)] = true
 	}
-	for _, s := range todo {
-		if ctx.Err() != nil {
-			condenseMu.Lock()
-			st.Error = "stopped: the rest is not condensed"
-			condenseMu.Unlock()
-			return
-		}
-		condenseMu.Lock()
-		st.Doing = s.title
-		condenseMu.Unlock()
-		h.condenseProgress(job, "condensing "+s.title)
-		md, missing, u, err := h.condenseDoc(ctx, root, s)
+	// save keeps one document's condensed version (or its error)
+	save := func(s condenseSource, md string, missing []string, u store.Usage, err error) {
 		d := CondensedDoc{Name: s.name, Title: s.title, Stamp: s.stamp, Bytes: len(s.text), Missing: missing, At: time.Now()}
+		condenseMu.Lock()
 		if err != nil {
 			d.Error = shortErr(err)
 		} else {
-			file := condenseFileName(s.name, used)
-			rel := kbCondensedDir + "/" + kb.ID + "/docs/" + file
+			rel := kbCondensedDir + "/" + kb.ID + "/docs/" + condenseFileName(s.name, used)
 			if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(md+"\n"), 0o644); err != nil {
 				d.Error = shortErr(err)
 			} else {
 				d.File, d.Size = rel, len(md)
 			}
 		}
-		condenseMu.Lock()
 		st.Docs = append(st.Docs, d)
 		st.Done++
 		st.Usage.Add(u)
 		snap := *st
 		condenseMu.Unlock()
 		_ = saveCondensed(root, snap) // so a stop or a crash keeps what is done
+		h.condenseProgress(job, "condensed "+s.title)
+	}
+	sem := make(chan struct{}, condenseParallel)
+	var wg sync.WaitGroup
+	for _, un := range condenseUnits(todo) {
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		wg.Add(1)
+		go func(un condenseUnit) {
+			defer func() { <-sem; wg.Done() }()
+			h.condenseUnit(ctx, ai, un, save)
+		}(un)
+	}
+	wg.Wait()
+	if ctx.Err() != nil {
+		condenseMu.Lock()
+		st.Error = "stopped: the rest is not condensed"
+		condenseMu.Unlock()
+		return
 	}
 	if resummarise && ctx.Err() == nil {
 		h.condenseProgress(job, "writing the summary")
@@ -355,7 +433,7 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		st.Doing = "the summary"
 		docs := append([]CondensedDoc(nil), st.Docs...)
 		condenseMu.Unlock()
-		sum, u, err := h.condenseSummary(root, kb, docs)
+		sum, u, err := h.condenseSummary(root, ai, kb, docs)
 		condenseMu.Lock()
 		st.Usage.Add(u)
 		if err != nil {
@@ -396,9 +474,7 @@ func condenseFileName(name string, used map[string]bool) string {
 	return f
 }
 
-const condensePrompt = `Rewrite one document of a knowledge base so that it is concise and precise, and loses nothing.
-
-Rules:
+const condenseRules = `Rules:
 - Keep every fact: each number, amount, percentage, date, limit, name, ID, code, command, SQL, path and URL, every condition and every exception, written exactly as in the document.
 - Remove only repetition, filler and boilerplate (greetings, navigation, repeated notices).
 - Add nothing that is not in the document, and do not generalise or interpret.
@@ -407,7 +483,11 @@ Rules:
   The facts, rules, policies, definitions, limits and decisions, as short bullet points grouped under ### headings named after the document's topics.
   ## How to do
   The procedures, as numbered steps; commands, code and SQL in code blocks, unchanged.
-- Keep tables whole (as Markdown tables).
+- Keep tables whole (as Markdown tables).`
+
+const condensePrompt = `Rewrite one document of a knowledge base so that it is concise and precise, and loses nothing.
+
+` + condenseRules + `
 - Reply with the Markdown only: no preamble, no notes about what you did.
 
 DOCUMENT: %s
@@ -415,37 +495,150 @@ DOCUMENT: %s
 %s
 >>>`
 
-const condenseRetry = `Your condensed version dropped these items of the original, word for word. Put each back where it belongs, keeping everything else, and reply with the whole corrected Markdown only:
+const condenseBatchPrompt = `Rewrite each document of a knowledge base below so that it is concise and precise, and loses nothing. Each one on its own: do not merge them.
+
+` + condenseRules + `
+- Reply with each document's Markdown after a line "=== DOCUMENT <its number>", in order, and nothing else: no preamble, no notes.
+
+%s`
+
+const condensePutBack = `A condensed version of the document "%s" left out these items of the original, word for word:
 %s
 
-YOUR VERSION:
+Write only what to add so that each item is back, with what the original says about it, each under the heading of the condensed version where it belongs:
+### <a heading of the condensed version, written exactly as there>
+- <a line to add>
+Use "## What to do" or "## How to do" when no other heading fits. Reply with the additions only.
+
+THE CONDENSED VERSION'S HEADINGS:
+%s
+
+THE ORIGINAL:
 <<<
 %s
 >>>`
 
+// condenseUnit is what one AI call condenses: one document (in parts when
+// long), or several short ones together
+type condenseUnit []condenseSource
+
+// condenseUnits groups the short documents, up to condenseChunk
+// characters and condenseBatchMax documents a call.
+func condenseUnits(todo []condenseSource) []condenseUnit {
+	var out []condenseUnit
+	var batch condenseUnit
+	size := 0
+	flush := func() {
+		if len(batch) > 0 {
+			out = append(out, batch)
+			batch, size = nil, 0
+		}
+	}
+	for _, s := range todo {
+		if len(s.text) >= condenseSmall {
+			out = append(out, condenseUnit{s})
+			continue
+		}
+		if size+len(s.text) > condenseChunk || len(batch) == condenseBatchMax {
+			flush()
+		}
+		batch = append(batch, s)
+		size += len(s.text)
+	}
+	flush()
+	return out
+}
+
+// unitCalls: a unit's AI calls, before any put-back
+func unitCalls(u condenseUnit) int {
+	if len(u) != 1 {
+		return 1
+	}
+	return (len(u[0].text) + condenseChunk - 1) / condenseChunk
+}
+
+var reBatchDoc = regexp.MustCompile(`(?m)^=== DOCUMENT (\d+)[^\n]*$`)
+
+// condenseUnit condenses a unit and saves each of its documents. A batch's
+// document the reply lacks is condensed on its own.
+func (h *Hub) condenseUnit(ctx context.Context, ai aiFunc, un condenseUnit, save func(condenseSource, string, []string, store.Usage, error)) {
+	if len(un) == 1 {
+		md, missing, u, err := h.condenseDoc(ctx, ai, un[0])
+		save(un[0], md, missing, u, err)
+		return
+	}
+	var b strings.Builder
+	titles := make([]string, len(un))
+	for i, s := range un {
+		fmt.Fprintf(&b, "=== DOCUMENT %d: %s\n<<<\n%s\n>>>\n\n", i+1, s.title, s.text)
+		titles[i] = s.title
+	}
+	out, u, err := ai(fmt.Sprintf(condenseBatchPrompt, b.String()), fmt.Sprintf("Condense %d documents: %s", len(un), strings.Join(titles, ", ")))
+	parts := map[int]string{}
+	if err == nil {
+		parts = splitBatch(out)
+	}
+	for i, s := range un {
+		if ctx.Err() != nil {
+			return
+		}
+		md := cleanCondensed(parts[i+1])
+		if md == "" { // not in the reply: on its own
+			md2, missing, u2, err := h.condenseDoc(ctx, ai, s)
+			u2.Add(u)
+			u = store.Usage{}
+			save(s, md2, missing, u2, err)
+			continue
+		}
+		if missing := condenseMissing(s.text, md); len(missing) > 0 {
+			var pu store.Usage
+			md = h.putBack(ctx, ai, s.title, s.text, md, missing, &pu)
+			u.Add(pu)
+		}
+		save(s, md, showMissing(condenseMissing(s.text, md)), u, nil)
+		u = store.Usage{} // the call's usage, counted once
+	}
+}
+
+// splitBatch: a batch reply's documents, by their number
+func splitBatch(out string) map[int]string {
+	parts := map[int]string{}
+	idx := reBatchDoc.FindAllStringSubmatchIndex(out, -1)
+	for k, m := range idx {
+		n, _ := strconv.Atoi(out[m[2]:m[3]])
+		end := len(out)
+		if k+1 < len(idx) {
+			end = idx[k+1][0]
+		}
+		parts[n] = strings.TrimSpace(out[m[1]:end])
+	}
+	return parts
+}
+
+func showMissing(missing []string) []string {
+	if len(missing) > condenseShowMax {
+		missing = append(missing[:condenseShowMax], fmt.Sprintf("… and %d more", len(missing)-condenseShowMax))
+	}
+	return missing
+}
+
 // condenseDoc condenses one document (in parts when long), checks it
-// against the original, and asks once more for what it dropped.
-func (h *Hub) condenseDoc(ctx context.Context, root string, s condenseSource) (string, []string, store.Usage, error) {
+// against the original, and asks once for what it dropped.
+func (h *Hub) condenseDoc(ctx context.Context, ai aiFunc, s condenseSource) (string, []string, store.Usage, error) {
 	var total store.Usage
 	var parts []string
 	for _, chunk := range splitChunks(s.text, condenseChunk) {
 		if ctx.Err() != nil {
 			return "", nil, total, ctx.Err()
 		}
-		md, u, err := condenseCall(h, root, fmt.Sprintf(condensePrompt, s.title, chunk))
+		md, u, err := ai(fmt.Sprintf(condensePrompt, s.title, chunk), "Condense "+s.title)
 		total.Add(u)
 		if err != nil {
 			return "", nil, total, err
 		}
 		md = cleanCondensed(md)
-		if missing := condenseMissing(chunk, md); len(missing) > 0 && ctx.Err() == nil {
-			again, u, err := condenseCall(h, root, fmt.Sprintf(condenseRetry, "- "+strings.Join(missing, "\n- "), md))
-			total.Add(u)
-			if err == nil && strings.TrimSpace(again) != "" {
-				if again = cleanCondensed(again); len(condenseMissing(chunk, again)) < len(missing) {
-					md = again
-				}
-			}
+		if missing := condenseMissing(chunk, md); len(missing) > 0 {
+			md = h.putBack(ctx, ai, s.title, chunk, md, missing, &total)
 		}
 		parts = append(parts, md)
 	}
@@ -453,11 +646,88 @@ func (h *Hub) condenseDoc(ctx context.Context, root string, s condenseSource) (s
 	if strings.TrimSpace(md) == "" {
 		return "", nil, total, errors.New("the AI gave nothing back")
 	}
-	missing := condenseMissing(s.text, md)
-	if len(missing) > condenseShowMax {
-		missing = append(missing[:condenseShowMax], fmt.Sprintf("… and %d more", len(missing)-condenseShowMax))
+	return md, showMissing(condenseMissing(s.text, md)), total, nil
+}
+
+// putBack asks the AI for only the lines that put the missing items back
+// (short to write, so quick), merges them under their headings, and keeps
+// the result when it lacks less.
+func (h *Hub) putBack(ctx context.Context, ai aiFunc, title, orig, md string, missing []string, total *store.Usage) string {
+	if ctx.Err() != nil {
+		return md
 	}
-	return md, missing, total, nil
+	var heads []string
+	for _, l := range strings.Split(md, "\n") {
+		if strings.HasPrefix(l, "#") {
+			heads = append(heads, strings.TrimSpace(l))
+		}
+	}
+	add, u, err := ai(fmt.Sprintf(condensePutBack, title, "- "+strings.Join(missing, "\n- "), strings.Join(heads, "\n"), orig),
+		fmt.Sprintf("Condense %s: put back %d dropped items", title, len(missing)))
+	total.Add(u)
+	if err != nil || strings.TrimSpace(add) == "" {
+		return md
+	}
+	merged := mergeAdditions(md, cleanCondensed(add))
+	if len(condenseMissing(orig, merged)) < len(missing) {
+		return merged
+	}
+	return md
+}
+
+// mergeAdditions puts each "### heading" block of add at the end of that
+// heading's section in md, or at the end when md has no such heading.
+func mergeAdditions(md, add string) string {
+	type block struct {
+		head  string
+		lines []string
+	}
+	var blocks []block
+	for _, l := range strings.Split(add, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "#") {
+			blocks = append(blocks, block{head: strings.TrimSpace(l)})
+			continue
+		}
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		if len(blocks) == 0 {
+			blocks = append(blocks, block{})
+		}
+		blocks[len(blocks)-1].lines = append(blocks[len(blocks)-1].lines, l)
+	}
+	lines := strings.Split(md, "\n")
+	for _, b := range blocks {
+		if len(b.lines) == 0 {
+			continue
+		}
+		at := -1
+		for i, l := range lines {
+			if b.head != "" && strings.TrimSpace(l) == b.head {
+				at = i
+				break
+			}
+		}
+		if at < 0 { // a heading it does not have: a section at the end
+			if b.head != "" {
+				lines = append(lines, "", b.head)
+			}
+			lines = append(lines, b.lines...)
+			continue
+		}
+		end := len(lines) // the section's end: the next heading
+		for i := at + 1; i < len(lines); i++ {
+			if strings.HasPrefix(strings.TrimSpace(lines[i]), "#") {
+				end = i
+				break
+			}
+		}
+		for end > at+1 && strings.TrimSpace(lines[end-1]) == "" {
+			end--
+		}
+		lines = append(lines[:end], append(append([]string(nil), b.lines...), lines[end:]...)...)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // cleanCondensed drops a code fence the whole reply was wrapped in
@@ -596,7 +866,7 @@ Reply with the Markdown only.
 
 %s`
 
-func (h *Hub) condenseSummary(root string, kb KnowledgeBase, docs []CondensedDoc) (string, store.Usage, error) {
+func (h *Hub) condenseSummary(root string, ai aiFunc, kb KnowledgeBase, docs []CondensedDoc) (string, store.Usage, error) {
 	var b strings.Builder
 	for _, d := range docs {
 		if d.File == "" {
@@ -626,7 +896,7 @@ func (h *Hub) condenseSummary(root string, kb KnowledgeBase, docs []CondensedDoc
 	if kb.Desc != "" {
 		desc = " (" + kb.Desc + ")"
 	}
-	md, u, err := condenseCall(h, root, fmt.Sprintf(condenseSummaryPrompt, kb.Name, desc, b.String()))
+	md, u, err := ai(fmt.Sprintf(condenseSummaryPrompt, kb.Name, desc, b.String()), "Summarise "+kb.Name+": topics, key terms, questions it answers")
 	return cleanCondensed(md), u, err
 }
 

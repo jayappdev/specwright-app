@@ -7968,7 +7968,14 @@ export function createMockBackend(methods) {
       const docs = kbDocs(kb).filter((d) => d.kind !== "table");
       const done = new Set(((db.condense || {})[id]?.docs || []).map((d) => d.name));
       const toDo = docs.filter((d) => !done.has(d.name)).length;
-      return { documents: docs.length, toDo, calls: toDo + 1, tables: kbDocs(kb).length - docs.length };
+      return {
+        documents: docs.length,
+        toDo,
+        calls: toDo + 1,
+        tables: kbDocs(kb).length - docs.length,
+        parallel: 3,
+        model: "gpt-5-mini",
+      };
     },
     async CondenseStatus(id) {
       return clone((db.condense || {})[id] || { kb: id, docs: [] });
@@ -7996,15 +8003,30 @@ export function createMockBackend(methods) {
       (async () => {
         for (const d of todo) {
           if (st.stop) break;
+          // each document: an Ask AI run (core sideai.go), one conversation
+          try {
+            const rid = await api.RunPrompt("Condense " + d.title, {
+              title: "Condense the knowledge base " + kb.name,
+              ask: "Condense " + d.title,
+              parents: st.run ? [st.run] : [],
+            });
+            st.run = rid;
+            st.conversation ||= rid;
+          } catch {
+            /* the preview runs one at a time */
+          }
           emit({
             type: "kb.condense",
-            summary: "condensing " + d.title,
+            summary: "Condense " + d.title,
             kb: id,
             done: st.done,
             total: st.total,
             running: true,
+            run: st.run,
+            conversation: st.conversation,
           });
           await wait(500);
+          for (let i = 0; live && i < 100; i++) await wait(200);
           const md = `## What to do\n- ${d.title}: the facts and rules, in short.\n\n## How to do\n1. The steps, in order.`;
           const file = `.codegen/knowledge/condensed/${id}/docs/${slug(d.name)}.md`;
           db.files[file] = md + "\n";
