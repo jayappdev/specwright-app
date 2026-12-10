@@ -317,6 +317,19 @@ pre {
   justify-content: space-between;
   align-items: center;
 }
+/* a background job's requests (Condense), under its one entry */
+.run-item-sub {
+  padding-left: 26px;
+  font-size: 0.95em;
+}
+.run-job.open {
+  background: var(--hover);
+}
+.run-job-caret {
+  display: inline-block;
+  width: 1em;
+  color: var(--muted);
+}
 .tree-new {
   display: flex;
   gap: 4px;

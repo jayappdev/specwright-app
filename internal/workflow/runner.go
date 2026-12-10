@@ -126,6 +126,11 @@ type StartOptions struct {
 	// listed (their descriptions cost tokens every call), and read-only, as
 	// an agent given no tools may otherwise use all of its own
 	Bare bool
+	// Ledger and LedgerStep, when set, are what the AI ledger (Metrics)
+	// records the run as, in place of its workflow and step; Job names the
+	// background job the run is one request of, so History shows the job
+	// as one entry
+	Ledger, LedgerStep, Job string
 	// Title and Ask describe the run in history ("Specify", or the user's
 	// playground prompt); Parents are earlier runs it continues from.
 	Title   string
@@ -203,7 +208,7 @@ func (rn *Runner) Start(ctx context.Context, wfID, stepID string, o StartOptions
 			kind = "playground"
 		}
 		r := store.Run{ID: id, Workspace: rn.Workspace, Workflow: wfID, Step: stepID, Agent: o.Agent, Model: run.model, State: string(sess.State()), Reason: sess.Reason(), Started: run.started, Usage: u, Events: run.seq,
-			Kind: kind, Title: o.Title, Ask: o.Ask, Parents: o.Parents}
+			Kind: kind, Title: o.Title, Ask: o.Ask, Parents: o.Parents, Job: o.Job}
 		if sess.State().Terminal() {
 			r.Ended = time.Now()
 		}
@@ -291,7 +296,11 @@ func (rn *Runner) execute(ctx context.Context, run *Run, drv agent.Driver, wfID,
 		u.DurationMS = time.Since(run.started).Milliseconds()
 		rn.publish(run, "run.end", fmt.Sprintf("Run %s", state), map[string]any{"state": string(state), "reason": reason})
 		_ = rn.Store.SaveRun(meta())
-		_ = rn.Store.Ledger(store.LedgerEntry{At: time.Now(), RunID: sess.ID, Workspace: rn.Workspace, Workflow: wfID, Step: stepID, Agent: drv.Name(), Model: run.model, State: string(state), Usage: u})
+		lw, ls := wfID, stepID
+		if o.Ledger != "" {
+			lw, ls = o.Ledger, o.LedgerStep
+		}
+		_ = rn.Store.Ledger(store.LedgerEntry{At: time.Now(), RunID: sess.ID, Workspace: rn.Workspace, Workflow: lw, Step: ls, Agent: drv.Name(), Model: run.model, State: string(state), Usage: u})
 	}
 
 	for round := 0; ; round++ {

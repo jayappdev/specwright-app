@@ -186,3 +186,33 @@ func TestStopInAskAIStopsCondense(t *testing.T) {
 		t.Fatalf("%d requests after Stop", n)
 	}
 }
+
+// a Condense request counts in Metrics under Knowledge bases, named by its
+// knowledge base, and History knows the job it is part of
+func TestSideAIRecordedAsItsJob(t *testing.T) {
+	h, _ := newHub(t)
+	_, id, _, err := h.sideAI(context.Background(), "x", sideCall{Title: "Condense the knowledge base Docs",
+		Ledger: ledgerKnowledge, LedgerStep: "Docs", Job: "Condense Docs"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := h.Store.GetRun(id); r.Job != "Condense Docs" {
+		t.Fatalf("job %q", r.Job)
+	}
+	rows, err := h.MetricsRows(MetricsRange{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range rows {
+		if r.RunID == id {
+			found = true
+			if r.Source != srcKnowledge || r.Name != "Condense Docs" {
+				t.Fatalf("%+v", r)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("not in Metrics")
+	}
+}

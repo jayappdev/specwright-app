@@ -21,6 +21,7 @@ import { CopyButton } from "../CopyButton.jsx";
 import { TimeSaved } from "../components/TimeSaved.jsx";
 import { registerPlace } from "../navigation.js";
 import { RunListBar, RunGroup, PickBox, RunActions, visibleRuns, hk } from "../RunHousekeeping.jsx";
+import { foldJobs } from "./runJobs.js";
 
 let timer;
 function stop() {
@@ -203,6 +204,83 @@ export async function loadRuns(again) {
   }
 }
 
+// RunItem: one run in the list
+function RunItem({ r, inJob }) {
+  const h = S.history;
+  return (
+    <button
+      className={"run-item" + (inJob ? " run-item-sub" : "") + (r.id === h.sel ? " active" : "")}
+      onClick={() => select(r.id)}
+    >
+      <PickBox area="history" id={r.id} />
+      <span className="run-item-top">
+        <span className="hist-title">
+          {!inJob && <span className={"pg-turn-kind k-" + runKind(r)}>{RUN_KIND[runKind(r)]}</span>}{" "}
+          <b>{inJob ? r.ask || r.title : r.title || (runKind(r) === "flow" ? r.workflow : r.step)}</b>
+          {r.trigger && (
+            <span
+              className="badge badge-sched"
+              style={{ marginLeft: 6 }}
+              title={"Started by " + (r.triggerName || "a trigger")}
+            >
+              {r.trigger}
+            </span>
+          )}
+        </span>
+        <Pill s={r.state} />
+      </span>
+      <small title={new Date(r.started).toLocaleString()}>
+        {ago(r.started)} · {r.agent}
+        {r.model ? " · " + r.model : ""}
+      </small>
+      <small>{usageLine(r)}</small>
+    </button>
+  );
+}
+
+// JobItem: a background job's AI requests (a Condense) as one entry, which
+// opens to list them
+function JobItem({ job }) {
+  const h = S.history;
+  h.openJobs = h.openJobs || {};
+  const open = !!h.openJobs[job.id],
+    n = job.runs.length;
+  const has = job.runs.some((r) => r.id === h.sel);
+  return (
+    <div className={"run-job" + (open ? " open" : "")}>
+      <button
+        className={"run-item" + (has && !open ? " active" : "")}
+        aria-expanded={open}
+        onClick={() => {
+          h.openJobs[job.id] = !open;
+          if (!open && !has) select(job.runs[0].id);
+          else update();
+        }}
+        title={open ? "Hide its requests" : "Show its AI requests"}
+      >
+        <span className="run-item-top">
+          <span className="hist-title">
+            <span className="run-job-caret" aria-hidden="true">
+              {open ? "▾" : "▸"}
+            </span>{" "}
+            <b>{job.title}</b>{" "}
+            <span className="muted">
+              · {n} AI request{n === 1 ? "" : "s"}
+            </span>
+          </span>
+          <Pill s={job.state} />
+        </span>
+        <small title={new Date(job.started).toLocaleString()}>
+          {ago(job.started)} · {job.agent}
+          {job.model ? " · " + job.model : ""}
+        </small>
+        <small>{usageLine(job)}</small>
+      </button>
+      {open && job.runs.map((r) => <RunItem key={r.id} r={r} inJob />)}
+    </div>
+  );
+}
+
 export function History() {
   const h = S.history;
   useEffect(() => {
@@ -274,7 +352,7 @@ export function History() {
         )}
         <ContentHits q={hk("history").q || ""} />
         {(() => {
-          const runs = h.runs.filter(
+          const runs = foldJobs(h.runs).filter(
             (r) => (!h.fState || r.state === h.fState) && (!h.fKind || runKind(r) === h.fKind),
           );
           const { groups, pg } = pageGroups(
@@ -290,36 +368,7 @@ export function History() {
             <>
               {groups.map(([g, list, all]) => (
                 <RunGroup key={g || "-"} area="history" name={g} count={all}>
-                  {list.map((r) => (
-                    <button
-                      key={r.id}
-                      className={"run-item" + (r.id === h.sel ? " active" : "")}
-                      onClick={() => select(r.id)}
-                    >
-                      <PickBox area="history" id={r.id} />
-                      <span className="run-item-top">
-                        <span className="hist-title">
-                          <span className={"pg-turn-kind k-" + runKind(r)}>{RUN_KIND[runKind(r)]}</span>{" "}
-                          <b>{r.title || (runKind(r) === "flow" ? r.workflow : r.step)}</b>
-                          {r.trigger && (
-                            <span
-                              className="badge badge-sched"
-                              style={{ marginLeft: 6 }}
-                              title={"Started by " + (r.triggerName || "a trigger")}
-                            >
-                              {r.trigger}
-                            </span>
-                          )}
-                        </span>
-                        <Pill s={r.state} />
-                      </span>
-                      <small title={new Date(r.started).toLocaleString()}>
-                        {ago(r.started)} · {r.agent}
-                        {r.model ? " · " + r.model : ""}
-                      </small>
-                      <small>{usageLine(r)}</small>
-                    </button>
-                  ))}
+                  {list.map((r) => (r.runs ? <JobItem key={r.id} job={r} /> : <RunItem key={r.id} r={r} />))}
                 </RunGroup>
               ))}
               <Pager pg={pg} compact noun="runs" />
