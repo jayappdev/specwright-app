@@ -669,6 +669,16 @@ func (a *App) SaveHousekeeping(s core.HousekeepingSettings) (core.HousekeepingSe
 	return ok(a.hub.SaveHousekeeping(s))
 }
 
+// ProposeFeedback turns feedback on an answer into proposals.
+func (a *App) ProposeFeedback(r core.FeedbackRequest) (core.FeedbackProposals, error) {
+	return ok(a.hub.ProposeFeedback(r))
+}
+
+// ApplyFeedback adds an accepted proposal to a knowledge base or a skill.
+func (a *App) ApplyFeedback(p core.FeedbackProposal) (core.FeedbackApplied, error) {
+	return a.hub.ApplyFeedback(p)
+}
+
 // KnowledgeChanged lists the knowledge bases whose files changed since
 // they were indexed.
 func (a *App) KnowledgeChanged() ([]string, error) { return ok(a.hub.KnowledgeChanged()) }

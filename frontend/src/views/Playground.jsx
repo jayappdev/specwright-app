@@ -12,6 +12,7 @@ import { PermMode } from "../components/PermMode.jsx";
 import { PROMPT_STATUS_LABEL, RUN_KIND_LONG } from "../labels.js";
 import { TimeSaved } from "../components/TimeSaved.jsx";
 import { CopyButton } from "../CopyButton.jsx";
+import { FeedbackButtons, FeedbackPanel } from "../components/AnswerFeedback.jsx";
 import { RunListBar, RunGroup, PickBox, visibleRuns, hk } from "../RunHousekeeping.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ContentView } from "../ContentView.jsx";
@@ -778,6 +779,7 @@ function Turn({ t, last, anyRunning }) {
           {ended && (
             <div className="pg-turn-acts">
               {answer && <CopyButton text={answer} format="md" />}
+              {answer && <FeedbackButtons runId={t.id} />}
               {answer && <TimeSaved runId={t.id} />}
               <details className="pg-more">
                 <summary className="muted">Details: results folder and full activity</summary>
@@ -789,6 +791,15 @@ function Turn({ t, last, anyRunning }) {
                 />
               </details>
             </div>
+          )}
+          {ended && answer && (
+            <FeedbackPanel
+              runId={t.id}
+              question={promptOf(t)}
+              answer={answer}
+              sources={t.ctx?.length ? t.ctx : pg().sources}
+              from="Ask AI"
+            />
           )}
           {last && ended && answer && asksUser(answer) && (
             <Choices choices={QUICK_REPLIES} disabled={anyRunning} onPick={(x) => reply(t.id, x)} />

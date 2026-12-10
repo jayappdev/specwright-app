@@ -110,6 +110,8 @@ const METHODS = [
   "ToolCategories",
   "KnowledgeBases",
   "KnowledgeChanged",
+  "ProposeFeedback",
+  "ApplyFeedback",
   "ToolConnections",
   "Connectors",
   "SpecRequirements",

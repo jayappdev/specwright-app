@@ -28,6 +28,7 @@ import { Activity, AssistantMark, Choices } from "../../components/Activity.jsx"
 import { FlowWizard, wz } from "./FlowWizard.jsx";
 import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizard.jsx";
 import { SaveKnowledge } from "./SaveKnowledge.jsx";
+import { FeedbackButtons, FeedbackPanel } from "../../components/AnswerFeedback.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
 import { remember, usePromptHistory } from "../../promptHistory.js";
 import {
@@ -445,7 +446,17 @@ function Turn({ t, last, busy }) {
           {state && answer && (
             <div className="fi-turn-acts">
               <CopyButton text={answer} format="md" />
+              <FeedbackButtons runId={t.id} />
             </div>
+          )}
+          {state && answer && (
+            <FeedbackPanel
+              runId={t.id}
+              question={t.q}
+              answer={answer}
+              sources={fi().sources}
+              from="Flows › Start"
+            />
           )}
           {last && state && answer && asksUser(answer) && (
             <Choices choices={QUICK_REPLIES} disabled={busy} onPick={(r) => ask(r)} />

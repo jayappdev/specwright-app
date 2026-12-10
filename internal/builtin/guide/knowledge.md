@@ -112,6 +112,27 @@ The knowledge base is indexed straight away, and shows in
 **Library › Knowledge**. Its files are in the project, in the hidden
 `.codegen/knowledge` folder (in Finder, **Cmd + Shift + .** shows it).
 
+## Feedback on answers
+
+Under each answer in Ask AI and Flows › Start, a thumbs up or down opens a
+box for what was right or wrong. **Propose changes** (one AI request)
+turns it into proposals of two kinds:
+
+- **What to do** (knowledge): a fact, a correction, a definition or a
+  decision, for a knowledge base. Added, it goes into that knowledge
+  base's "Corrections and decisions" notes
+  (`.codegen/knowledge/notes/corrections-<id>.md`), and the knowledge base
+  is indexed again, so the next search finds it.
+- **How to do** (skill): a rule, a step or a check, for a skill. Added, it
+  goes under "Learned from feedback" in a project skill, saved as a new
+  version (Library › Skills keeps the one before). An organisation's skill
+  is read-only: its proposals go to a project skill of its own.
+
+The AI proposes for the knowledge bases and skills the conversation had
+first. Edit a proposal's title and text before adding it, or skip it;
+nothing changes until you add one. Every feedback is kept in
+`.codegen/feedback/feedback.jsonl`.
+
 ## Example: support answers
 
 1. Knowledge › **New knowledge base** "Support docs": the folder `docs/`,
