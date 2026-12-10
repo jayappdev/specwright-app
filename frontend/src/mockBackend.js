@@ -8225,6 +8225,28 @@ export function createMockBackend(methods) {
         .slice(0, 20)
         .map(([p]) => ({ ...p, version: kb.use === "condensed" ? "condensed" : "original" }));
     },
+    // what Ask AI sends with a question (core knowledgebrief.go)
+    async KnowledgeBrief(ids, q) {
+      const kbs = (db.kbs || []).filter((k) => ids.includes(k.id) && k.indexed);
+      if (!kbs.length) return "";
+      const hits = [];
+      for (const k of kbs)
+        for (const p of await this.SearchKnowledgeBase(k.id, q)) hits.push({ ...p, kb: k.name });
+      return (
+        "\n\n---\nKNOWLEDGE BASES connected to this conversation:\n" +
+        kbs.map((k) => `- ${k.name} (kb "${k.id}")${k.desc ? ": " + k.desc : ""}`).join("\n") +
+        (hits.length
+          ? "\nThe app searched them with this question; the best passages are below, best first.\n" +
+            hits
+              .slice(0, 6)
+              .map(
+                (h, i) =>
+                  `\n[K${i + 1}] ${h.kb} · ${h.title} › ${h.heading} (${h.name}, ${h.version})\n${h.text}`,
+              )
+              .join("\n")
+          : "\nThe app searched them with this question and found nothing.")
+      );
+    },
     // the knowledge bases whose files changed since they were indexed (the
     // preview: those marked changed)
     async KnowledgeChanged() {

@@ -40,6 +40,7 @@ import {
   CLARIFY_RULE,
   signedInBlock,
   signedInDomains,
+  knowledgeBrief,
 } from "./intro.js";
 
 const EXAMPLES = [
@@ -94,6 +95,7 @@ async function ask(q, task = false) {
     const id = await backend.RunPrompt(
       q +
         sourcesBlock(x.sources, { guide: x.guide, web: x.web }) +
+        (await knowledgeBrief(backend, x.sources, q)) +
         signedInBlock(await signedInDomains(backend)) +
         CLARIFY_RULE,
       {

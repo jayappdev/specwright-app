@@ -139,7 +139,7 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
           ? `, with these arguments unless the question needs others: ${JSON.stringify(x.args)}; its credentials are set, never ask for them`
           : "") +
         ")",
-      kb: `- Knowledge base: ${x.label || x.value} (search_knowledge with kb "${x.value}": search it first for questions it may answer, with the words its documents may use, synonyms too; nothing useful: search again with other words)`,
+      kb: `- Knowledge base: ${x.label || x.value} (search_knowledge with kb "${x.value}": search it before links, web pages or other sources for anything it may answer, with the words its documents may use, synonyms too; nothing useful: search again with other words)`,
       connector:
         `- Connector: ${x.label || x.value}${x.desc ? " — " + x.desc : ""} (live data: use_connector with connector "${x.value}"` +
         (x.dynamic?.length
@@ -172,6 +172,20 @@ function kbsTogether(sources) {
   return ids.length > 1
     ? `\nTo search the connected knowledge bases, search them together in one call: search_knowledge with kbs ${JSON.stringify(ids)} (one kb only when the question is clearly about it).`
     : "";
+}
+
+// knowledgeBrief: the connected knowledge bases searched with the question
+// by the app (no AI cost), sent with it (core knowledgebrief.go): what each
+// holds and its best passages, so the AI reads them before it picks another
+// route. "" without knowledge bases, or when the search fails.
+export async function knowledgeBrief(backend, sources = [], q = "") {
+  const ids = sources.filter((s) => s.kind === "kb").map((s) => s.value);
+  if (!ids.length || !q.trim()) return "";
+  try {
+    return (await backend.KnowledgeBrief(ids, q)) || "";
+  } catch {
+    return "";
+  }
 }
 
 // sourceDirs: the folders the AI reads the sources from (a connected
