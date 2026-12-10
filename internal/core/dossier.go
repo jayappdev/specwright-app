@@ -62,7 +62,8 @@ type TrackWork struct {
 	Passed   bool      `json:"passed"`
 	Docs     []WorkDoc `json:"docs"`
 	Impact   *Impact   `json:"impact,omitempty"`
-	Untested int       `json:"untested"` // KEEP requirements without a test
+	Untested int       `json:"untested"`         // KEEP requirements without a test
+	Slices   []Slice   `json:"slices,omitempty"` // a sliced track's slices (slices.md)
 	Baseline Baseline  `json:"baseline"`
 }
 
@@ -161,6 +162,7 @@ func (h *Hub) TrackWorkOf(folder string) (TrackWork, error) {
 			w.Docs = append(w.Docs, WorkDoc{Name: n, Title: title, Path: w.Folder + "/" + n, Markdown: string(b)})
 		}
 	}
+	w.Slices = readSlices(abs)
 	if b, err := os.ReadFile(filepath.Join(abs, "verify.md")); err == nil {
 		if m := verdictRE.FindAllStringSubmatch(string(b), -1); len(m) > 0 {
 			w.Verdict = m[len(m)-1][1]

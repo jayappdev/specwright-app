@@ -495,6 +495,72 @@ function AutopilotSwitch({ wf }) {
   );
 }
 
+// Describe the work in a sentence: the app suggests which kind it is
+// (core/suggesttrack.go, by its words, no AI) and puts the sentence into
+// the step that asks for it
+function WorkSuggest({ wf }) {
+  const g = (S.suggest ||= { text: "", out: null });
+  const ask = async () => {
+    if (!g.text.trim()) return;
+    g.out = await backend.SuggestTrack(g.text).catch((e) => (toast(errMsg(e), "error"), null));
+    update();
+  };
+  const use = async () => {
+    const { track, step } = g.out;
+    if (trackOf(wf).id !== track) await switchTrack(track);
+    const k = S.wf?.steps?.findIndex((x) => x.id === step) ?? -1;
+    if (k >= 0) {
+      S.wf.steps[k].input = g.text.trim();
+      S.sel = k; // the step that asks for it (an index)
+      saveWorkflow();
+    }
+    g.text = "";
+    g.out = null;
+    update();
+  };
+  const same = g.out && g.out.track === trackOf(wf).id;
+  return (
+    <div className="wf-suggest">
+      <label className="muted" htmlFor="wf-suggest-in">
+        <b>What is the work?</b> Describe it in a sentence: the app suggests the kind of work and fills it in.
+      </label>
+      <div className="wf-suggest-row">
+        <input
+          id="wf-suggest-in"
+          value={g.text}
+          placeholder="e.g. Orders fail with HTTP 500 on a 100% discount · Upgrade to Java 21 · Move reports to PostgreSQL"
+          onChange={(e) => ((g.text = e.target.value), (g.out = null), update())}
+          onKeyDown={(e) => e.key === "Enter" && ask()}
+        />
+        <button className="btn secondary" disabled={!g.text.trim()} onClick={ask}>
+          Suggest
+        </button>
+      </div>
+      {g.out && (
+        <div className="wf-suggest-out">
+          <Icon.spark />
+          <span>
+            This looks like <b>{g.out.name}</b>: {g.out.why}.
+          </span>
+          <button className="btn primary" onClick={use}>
+            {same ? "Use it here" : `Switch to ${g.out.name}`}
+          </button>
+          {!same && (
+            <button
+              className="link"
+              onClick={() => ((g.out = { ...g.out, track: trackOf(wf).id, step: firstAsk(wf) }), use())}
+            >
+              Keep {trackOf(wf).name}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+// the first step that asks for input
+const firstAsk = (wf) => (wf.steps.find((x) => !x.input?.trim()) || wf.steps[0]).id;
+
 // the impact map, in short, on the steps after the plan (the whole of it
 // is on the Dossier tab)
 const IMPACT_STEPS = ["implement", "verify", "plan"];
@@ -760,6 +826,25 @@ export function Workflow() {
               }}
             />
           </span>
+          {trackOf(wf).id !== "feature" && (
+            <span
+              className="wf-model"
+              title="Discover, Root cause, Inventory and Map only read the code and write documents: a cheaper model is often enough"
+            >
+              <span className="muted">Reading steps</span>
+              <ModelPicker
+                compact
+                label="Model for reading steps"
+                value={S.wf.readModel || ""}
+                disabled={state === "running"}
+                onChange={(v) => {
+                  S.wf.readModel = v;
+                  update();
+                  saveWorkflow();
+                }}
+              />
+            </span>
+          )}
         </header>
         {wf.steps.some((x) => x.id === "implement" && x.status === "done") && (
           <div className="banner ok zip-banner">
@@ -795,6 +880,7 @@ export function Workflow() {
             </button>
           </div>
         )}
+        {i === 0 && wf.steps.every((x) => x.status === "pending") && <WorkSuggest wf={wf} />}
         {trackOf(wf).id !== "feature" && <ImpactNote wf={wf} st={st} />}
         {trackOf(wf).intro && i === 0 && state !== "done" && (
           <div className="banner wf-bug-note">
