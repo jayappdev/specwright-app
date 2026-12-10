@@ -139,7 +139,7 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
           ? `, with these arguments unless the question needs others: ${JSON.stringify(x.args)}; its credentials are set, never ask for them`
           : "") +
         ")",
-      kb: `- Knowledge base: ${x.label || x.value} (search_knowledge with kb "${x.value}": search it first for questions it may answer)`,
+      kb: `- Knowledge base: ${x.label || x.value} (search_knowledge with kb "${x.value}": search it first for questions it may answer, with the words its documents may use, synonyms too; nothing useful: search again with other words)`,
       connector:
         `- Connector: ${x.label || x.value}${x.desc ? " — " + x.desc : ""} (live data: use_connector with connector "${x.value}"` +
         (x.dynamic?.length

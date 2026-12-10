@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -112,5 +113,57 @@ func TestSearchKnowledgeTogether(t *testing.T) {
 	}
 	if _, err := call(map[string]any{"sql": "SELECT 1", "kbs": []any{"kb-a", "kb-b"}}); err == nil {
 		t.Fatal("sql needs one knowledge base")
+	}
+}
+
+func TestSearchKnowledgeAround(t *testing.T) {
+	h, _ := flowHub(t)
+	root := h.Root()
+	ctx := context.Background()
+	os.MkdirAll(filepath.Join(root, "policy"), 0o755)
+	var doc strings.Builder
+	doc.WriteString("# Returns policy\n\n")
+	for i, sec := range []string{"Eligibility", "Timeframe", "Refund method", "Exceptions"} {
+		fmt.Fprintf(&doc, "## %s\n\n", sec)
+		for j := 0; j < 12; j++ {
+			fmt.Fprintf(&doc, "Section %d sentence %d keeps going with ordinary words about the policy. ", i, j)
+		}
+		if sec == "Refund method" {
+			doc.WriteString("Money goes back to the original card within 5 days.")
+		}
+		doc.WriteString("\n\n")
+	}
+	os.WriteFile(filepath.Join(root, "policy", "returns.md"), []byte(doc.String()), 0o644)
+	os.WriteFile(filepath.Join(root, "policy", "other.md"), []byte("# Other\n\nUnrelated words here.\n"), 0o644)
+	kb, err := h.SaveKnowledgeBase(KnowledgeBase{Name: "Policy", Sources: []KBSource{{Kind: "folder", Value: "policy"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(around int) string {
+		out, err := h.tools.Call(ctx, "search_knowledge", map[string]any{"query": "original card", "kb": "policy", "max_results": 1, "around": around})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for round := 0; round < 2; round++ { // built, then incrementally (from a copy of the index)
+		if kb, err = h.IndexKnowledgeBase(kb.ID); err != nil {
+			t.Fatal(err)
+		}
+		alone, with := call(0), call(1)
+		if !strings.Contains(alone, "original card") || strings.Contains(alone, "Section 1 sentence") {
+			t.Fatal(round, "alone:", alone)
+		}
+		// the passage before (Timeframe) and after (Exceptions), in order
+		i1, i2, i3 := strings.Index(with, "Section 1 sentence"), strings.Index(with, "original card"), strings.Index(with, "Section 3 sentence")
+		if i1 < 0 || i3 < 0 || !(i1 < i2 && i2 < i3) {
+			t.Fatal(round, "around:", with)
+		}
+		if strings.Contains(with, "Unrelated words") {
+			t.Fatal(round, "another document:", with)
+		}
+	}
+	if kb.Stats.Kept != 2 {
+		t.Fatalf("the second indexing kept both files: %+v", kb.Stats)
 	}
 }

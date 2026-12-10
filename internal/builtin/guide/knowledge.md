@@ -53,6 +53,11 @@ quick and to the point:
   indexed. **Index again** reads only those files: the rest are kept as
   they are (pages, GitHub and tools are read again each time).
 - Write a clear "What it holds": the AI reads it to pick what to search.
+- The search matches words, not meaning: a passage matches any of the
+  words searched for, best first. The AI searches with the words the
+  documents may use, synonyms too ("return refund exchange"), and again
+  with other words when nothing useful comes back. Documents that use the
+  team's usual terms, with clear headings, are found best.
 - Prefer a few focused knowledge bases to one huge one or many tiny ones.
 - In the Spec workflow, give each persona only the knowledge bases its
   steps need: they are searched at every step.
@@ -78,6 +83,8 @@ then searches it first for questions it may answer, with
 - `query`: the best passages, with the document and section they come
   from; with several knowledge bases connected, one search covers them
   all (`kbs`), best matches first;
+- `around`: also the passages just before and after each one found, so
+  an answer that spans paragraphs is not cut off;
 - `sql` with `kb`: one read-only SELECT over its tables;
 - no arguments: the knowledge bases, what they hold, their tables.
 
