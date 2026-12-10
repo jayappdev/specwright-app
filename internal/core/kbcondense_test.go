@@ -52,11 +52,17 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 		switch {
 		case strings.HasPrefix(prompt, "Below are the condensed documents"):
 			return "## Topics\n- Refunds and shipping\n\n## Key terms\nrefund (money back), freight (pallet)\n\n## Answers questions like\n- Can I return an opened item?", u, nil
-		case strings.Contains(prompt, "left out these items"): // only the lines to add
+		case strings.Contains(prompt, "WHAT THE ORIGINAL SAYS ABOUT THEM"): // only the lines to add
+			if strings.Contains(prompt, "=== DOCUMENT 2") {
+				t.Error("only the refunds left something out")
+			}
 			if !strings.Contains(prompt, "FIN-7") {
 				return "## What to do\n- Islands: 5 days.", u, nil // it cannot fix this one
 			}
-			return "## What to do\n- Refunds over 500 EUR: rule FIN-7.", u, nil
+			if strings.Contains(prompt, "Open the order") {
+				t.Error("a put-back is shown only the paragraphs with the items")
+			}
+			return "=== DOCUMENT 1\n## What to do\n- Refunds over 500 EUR: rule FIN-7.", u, nil
 		case strings.Contains(prompt, "=== DOCUMENT 2"): // both short documents in one call
 			return "=== DOCUMENT 1\n```markdown\n## What to do\n- Opened items: return within 30 days.\n- Refunds over 500 EUR: finance approves.\n\n## How to do\n1. Open the order.\n2. Run `refund --order <id>`.\n```\n=== DOCUMENT 2\n## What to do\n- Islands: 5 days.\n- Over 30 kg: freight.", u, nil
 		default:
@@ -298,5 +304,47 @@ func TestCondenseMergesALongDocumentsParts(t *testing.T) {
 	}
 	if md != "## What to do\n### Orders\n- Fact 1.\n- Fact 2.\n- Fact 3." || job.state.Calls != 3 {
 		t.Fatalf("%q %d", md, job.state.Calls)
+	}
+}
+
+// a long document's parts are checked once, merged: one put-back request
+func TestCondenseOnePutBackPerDocument(t *testing.T) {
+	h, _ := flowHub(t)
+	var asks []string
+	var mu sync.Mutex
+	old := condenseCall
+	t.Cleanup(func() { condenseCall = old })
+	condenseCall = func(_ *Hub, _ context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
+		mu.Lock()
+		asks = append(asks, c.Ask)
+		n := len(asks)
+		mu.Unlock()
+		c.Started(fmt.Sprint("run-", n))
+		if strings.Contains(prompt, "WHAT THE ORIGINAL SAYS ABOUT THEM") {
+			return "=== DOCUMENT 1\n## What to do\n- Codes: ORD-1, ORD-2, ORD-3.", "", store.Usage{}, nil
+		}
+		return "## What to do\n- Orders ship.", "", store.Usage{}, nil // drops each part's code
+	}
+	var text strings.Builder
+	for p := 1; p <= 3; p++ {
+		fmt.Fprintf(&text, "Code ORD-%d applies.\n\n%s", p, strings.Repeat("Orders ship from the warehouse.\n\n", 600))
+	}
+	job := &condenseJob{state: &CondenseState{}}
+	md, missing, _, err := h.condenseDoc(context.Background(), h.jobAI(context.Background(), KnowledgeBase{Name: "Big"}, job, ""),
+		condenseSource{name: "big.md", title: "big.md", text: text.String()})
+	if err != nil || len(missing) != 0 || !strings.Contains(md, "ORD-3") {
+		t.Fatal(err, missing, md)
+	}
+	puts := 0
+	for _, a := range asks {
+		if strings.Contains(a, "put back") {
+			puts++
+		}
+	}
+	if len(asks) != 4 || puts != 1 || job.state.Calls != 4 || job.state.CallsPlan != 4 { // three parts, one put-back
+		t.Fatalf("%d %v plan %d", puts, asks, job.state.CallsPlan)
+	}
+	if got := aroundItems("a\n\nhas ORD-2 here\n\nb", []string{"ORD-2"}, 100); got != "has ORD-2 here" {
+		t.Fatal(got)
 	}
 }

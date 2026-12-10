@@ -146,6 +146,9 @@ func (h *Hub) jobAI(ctx context.Context, kb KnowledgeBase, job *condenseJob, mod
 			h.condenseProgress(job, ask)
 		}}
 		out, _, u, err := condenseCall(h, ctx, prompt, c)
+		if errors.Is(err, errSideStopped) && job.cancel != nil {
+			job.cancel() // stopped in Ask AI: the whole job stops, as Stop on the card does
+		}
 		condenseMu.Lock()
 		job.state.Calls++
 		job.state.CallsPlan = max(job.state.CallsPlan, job.state.Calls)
@@ -529,21 +532,15 @@ const condenseBatchPrompt = `Rewrite each document of a knowledge base below so 
 
 %s`
 
-const condensePutBack = `A condensed version of the document "%s" left out these items of the original, word for word:
-%s
-
-Write only what to add so that each item is back, with what the original says about it, each under the heading of the condensed version where it belongs:
+const condensePutBack = `For each document below, its condensed version left out the items listed, word for word. Write only what to add so that each item is back, with what the original says about it, each line under the heading of the condensed version where it belongs:
 ### <a heading of the condensed version, written exactly as there>
 - <a line to add>
-Use "## What to do" or "## How to do" when no other heading fits. Reply with the additions only.
+Use "## What to do" or "## How to do" when no other heading fits.
+Reply, for each document, after a line "=== DOCUMENT <its number>", with its additions only, and nothing else.
 
-THE CONDENSED VERSION'S HEADINGS:
-%s
+%s`
 
-THE ORIGINAL:
-<<<
-%s
->>>`
+const condensePutBackMax = 12000 // characters of an original a put-back is shown: the paragraphs with the items
 
 // condenseUnit is what one AI call condenses: one document (in parts when
 // long), or several short ones together
@@ -605,6 +602,7 @@ func (h *Hub) condenseUnit(ctx context.Context, ai aiFunc, un condenseUnit, save
 	if err == nil {
 		parts = splitBatch(out)
 	}
+	var done []putBackItem
 	for i, s := range un {
 		if ctx.Err() != nil {
 			return
@@ -617,13 +615,15 @@ func (h *Hub) condenseUnit(ctx context.Context, ai aiFunc, un condenseUnit, save
 			save(s, md2, missing, u2, err)
 			continue
 		}
-		if missing := condenseMissing(s.text, md); len(missing) > 0 {
-			var pu store.Usage
-			md = h.putBack(ctx, ai, s.title, s.text, md, missing, &pu)
-			u.Add(pu)
-		}
-		save(s, md, showMissing(condenseMissing(s.text, md)), u, nil)
-		u = store.Usage{} // the call's usage, counted once
+		done = append(done, putBackItem{src: s, md: md, missing: condenseMissing(s.text, md)})
+	}
+	// what they left out: one put-back request for them all
+	var pu store.Usage
+	h.putBack(ctx, ai, done, &pu)
+	u.Add(pu)
+	for _, d := range done {
+		save(d.src, d.md, showMissing(condenseMissing(d.src.text, d.md)), u, nil)
+		u = store.Usage{} // the calls' usage, counted once
 	}
 }
 
@@ -669,46 +669,103 @@ func (h *Hub) condenseDoc(ctx context.Context, ai aiFunc, s condenseSource) (str
 		if err != nil {
 			return "", nil, total, err
 		}
-		md = cleanCondensed(md)
-		if missing := condenseMissing(chunk, md); len(missing) > 0 {
-			md = h.putBack(ctx, ai, s.title, chunk, md, missing, &total)
-		}
-		parts = append(parts, md)
+		parts = append(parts, cleanCondensed(md))
 	}
 	md := mergeParts(parts)
 	if strings.TrimSpace(md) == "" {
 		return "", nil, total, errors.New("the AI gave nothing back")
 	}
+	// what it left out: one put-back for the whole document, its parts merged
+	if missing := condenseMissing(s.text, md); len(missing) > 0 {
+		items := []putBackItem{{src: s, md: md, missing: missing}}
+		h.putBack(ctx, ai, items, &total)
+		md = items[0].md
+	}
 	return md, showMissing(condenseMissing(s.text, md)), total, nil
 }
 
-// putBack asks the AI for only the lines that put the missing items back
-// (short to write, so quick), merges them under their headings, and keeps
-// the result when it lacks less.
-func (h *Hub) putBack(ctx context.Context, ai aiFunc, title, orig, md string, missing []string, total *store.Usage) string {
-	if ctx.Err() != nil {
-		return md
-	}
-	var heads []string
-	for _, l := range strings.Split(md, "\n") {
-		if strings.HasPrefix(l, "#") {
-			heads = append(heads, strings.TrimSpace(l))
+// putBackItem is a condensed document and what it left out
+type putBackItem struct {
+	src     condenseSource
+	md      string
+	missing []string
+}
+
+// putBack asks once, for all the documents that left something out, for
+// only the lines that put it back (short to write, so quick), shown only
+// the paragraphs of each original that have the items; it merges them
+// under their headings and keeps each result that lacks less.
+func (h *Hub) putBack(ctx context.Context, ai aiFunc, items []putBackItem, total *store.Usage) {
+	var b strings.Builder
+	var want []int // the items asked about, by their number in the request
+	var titles []string
+	n := 0
+	for i, it := range items {
+		if len(it.missing) == 0 {
+			continue
 		}
+		var heads []string
+		for _, l := range strings.Split(it.md, "\n") {
+			if strings.HasPrefix(l, "#") {
+				heads = append(heads, strings.TrimSpace(l))
+			}
+		}
+		n++
+		want = append(want, i)
+		titles = append(titles, it.src.title)
+		fmt.Fprintf(&b, "=== DOCUMENT %d: %s\nLEFT OUT:\n- %s\nITS HEADINGS:\n%s\nWHAT THE ORIGINAL SAYS ABOUT THEM:\n<<<\n%s\n>>>\n\n",
+			n, it.src.title, strings.Join(it.missing, "\n- "), strings.Join(heads, "\n"), aroundItems(it.src.text, it.missing, condensePutBackMax))
+	}
+	if n == 0 || ctx.Err() != nil {
+		return
 	}
 	if ai.plan != nil {
 		ai.plan(1) // one more request than planned
 	}
-	add, u, err := ai.call(fmt.Sprintf(condensePutBack, title, "- "+strings.Join(missing, "\n- "), strings.Join(heads, "\n"), orig),
-		fmt.Sprintf("Condense %s: put back %d dropped items", title, len(missing)))
+	ask := fmt.Sprintf("Condense %s: put back %d items it left out", titles[0], len(items[want[0]].missing))
+	if n > 1 {
+		ask = fmt.Sprintf("Condense: put back what %d documents left out (%s)", n, strings.Join(titles, ", "))
+	}
+	out, u, err := ai.call(fmt.Sprintf(condensePutBack, b.String()), ask)
 	total.Add(u)
-	if err != nil || strings.TrimSpace(add) == "" {
-		return md
+	if err != nil || strings.TrimSpace(out) == "" {
+		return
 	}
-	merged := mergeAdditions(md, cleanCondensed(add))
-	if len(condenseMissing(orig, merged)) < len(missing) {
-		return merged
+	adds := splitBatch(out)
+	if len(adds) == 0 && n == 1 { // one document, no marker line
+		adds = map[int]string{1: out}
 	}
-	return md
+	for k, i := range want {
+		add := cleanCondensed(adds[k+1])
+		if add == "" {
+			continue
+		}
+		merged := mergeAdditions(items[i].md, add)
+		if len(condenseMissing(items[i].src.text, merged)) < len(items[i].missing) {
+			items[i].md = merged
+		}
+	}
+}
+
+// aroundItems: the paragraphs of text that have any of the items, up to
+// max characters (the start of the text when none has)
+func aroundItems(text string, items []string, max int) string {
+	var b strings.Builder
+	for _, para := range strings.Split(text, "\n\n") {
+		for _, it := range items {
+			if strings.Contains(para, it) || strings.Contains(strings.ToLower(para), strings.ToLower(it)) {
+				if b.Len()+len(para) > max {
+					return strings.TrimSpace(b.String())
+				}
+				b.WriteString(strings.TrimSpace(para) + "\n\n")
+				break
+			}
+		}
+	}
+	if b.Len() == 0 {
+		return fbClip(text, max)
+	}
+	return strings.TrimSpace(b.String())
 }
 
 // mergeParts joins a long document's condensed parts into one: one "##"

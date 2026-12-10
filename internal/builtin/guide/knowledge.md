@@ -92,11 +92,15 @@ several to a request) and one for the summary; the card says how many
 before it starts. To be quick, it uses the agent's fast model (yours in
 Settings when the agent has none) and condenses three requests at a time.
 When a condensed version drops something, the AI writes only the lines
-to put back, which the app adds under their headings.
+to put back, which the app adds under their headings: one such request
+per document (a long one is checked once its parts are merged), or one
+for a group of short ones, shown only the paragraphs that have what was
+left out.
 
 Each AI request is a run in **Ask AI**, all in one conversation named
 "Condense the knowledge base …": **Watch in Ask AI** on the card opens it,
-so you see what the AI writes as it goes. They run beside your own
+so you see what the AI writes as it goes. Stop on the card, or on any of its
+requests in Ask AI, stops the whole job; what is done is kept. They run beside your own
 questions, so Ask AI stays free while it condenses. Metrics counts them
 under Ask AI. These runs use no tools: each is given its document and only
 rewrites it, so it may not search, edit files or run commands (your own

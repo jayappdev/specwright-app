@@ -137,3 +137,52 @@ func TestSideAITimesOut(t *testing.T) {
 		t.Fatalf("the run did not end: %+v", r.State)
 	}
 }
+
+// Stop in Ask AI on one of Condense's requests stops the whole job, as
+// Stop on the card does
+func TestStopInAskAIStopsCondense(t *testing.T) {
+	h, _ := flowHub(t)
+	root := h.Root()
+	os.MkdirAll(root+"/big", 0o755)
+	for i := 0; i < 5; i++ {
+		os.WriteFile(fmt.Sprintf("%s/big/d%d.md", root, i), []byte(strings.Repeat("Orders ship from the warehouse. ", 200)), 0o644)
+	}
+	kb, _ := h.SaveKnowledgeBase(KnowledgeBase{Name: "Big", Sources: []KBSource{{Kind: "folder", Value: "big"}}})
+	h.IndexKnowledgeBase(kb.ID)
+	h.mu.RLock()
+	d, _ := h.Agents.Get(h.agentName)
+	h.mu.RUnlock()
+	c := &capture{Driver: d, slow: true} // every request waits until stopped
+	h.Agents.Add(c)
+	if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+		t.Fatal(err)
+	}
+	var run string
+	for i := 0; i < 300 && run == ""; i++ {
+		st, _ := h.CondenseStatus(kb.ID)
+		run = st.Run
+		time.Sleep(10 * time.Millisecond)
+	}
+	if run == "" {
+		t.Fatal("no run started")
+	}
+	if err := h.CancelRun(run); err != nil { // Ask AI's Stop
+		t.Fatal(err)
+	}
+	var st CondenseState
+	for i := 0; i < 300; i++ {
+		if st, _ = h.CondenseStatus(kb.ID); !st.Running {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if st.Running || !strings.Contains(st.Error, "stopped") {
+		t.Fatalf("%+v", st)
+	}
+	c.mu.Lock()
+	n := len(c.reqs)
+	c.mu.Unlock()
+	if n > condenseParallel { // the ones running then, no more after
+		t.Fatalf("%d requests after Stop", n)
+	}
+}

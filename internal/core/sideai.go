@@ -32,6 +32,10 @@ var sideTimeout = 6 * time.Minute
 // to write, and tried again and again when it could not.
 const bareNote = "Everything you need is in this message. Do not use any tools: do not read, search or write files, and do not run commands. Reply with the text asked for below, and nothing else.\n\n"
 
+// errSideStopped: the run was stopped by the person, in Ask AI; the job it
+// is part of stops too
+var errSideStopped = errors.New("stopped in Ask AI")
+
 // sideCall describes one background AI call in Ask AI.
 type sideCall struct {
 	Title  string // the conversation's title
@@ -103,7 +107,9 @@ func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, ru
 	}
 	answer = strings.TrimSpace(d.Answer)
 	switch d.State {
-	case "failed", "cancelled", "stopped", "error":
+	case "cancelled", "stopped":
+		return "", id, u, errSideStopped
+	case "failed", "error":
 		if answer == "" || d.State != "failed" {
 			return "", id, u, errors.New("the AI run " + d.State + " (see it in Ask AI)")
 		}
