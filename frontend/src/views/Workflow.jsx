@@ -18,6 +18,7 @@ import {
   loadStepEvents,
   downloadProjectZip,
   approverName,
+  loadHarness,
 } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
@@ -273,7 +274,9 @@ function Lifecycle({ wf }) {
         markerEnd={`url(#lc-arrow-${allDone ? "ok" : "dim"})`}
       />
       <text x={(sx + ex) / 2} y={by + 16} textAnchor="middle" className="lc-note">
-        next feature or iteration: back to Specify (constitution stays)
+        {/^bugfix/.test(wf.id || "")
+          ? "next bug: back to Reproduce (each bug keeps its own folder)"
+          : "next feature or iteration: back to Specify (constitution stays)"}
       </text>
     </svg>
   );
@@ -354,6 +357,61 @@ function goSetUpSpecKit() {
   setTimeout(() => document.querySelector(".sk-card")?.scrollIntoView({ block: "start" }), 50);
 }
 
+// the project's two workflows: building a feature (the Spec workflow), or
+// fixing a bug (core/bugfix.go: reproduce, root cause, fix, verify)
+const isBugfix = (wf) => /^bugfix(@|$)/.test(wf?.id || "");
+async function switchTrack(track) {
+  try {
+    const wf = await backend.SwitchTrack(track);
+    S.wf = wf;
+    S.sel = currentStep(wf);
+    update();
+    loadHarness();
+    loadStepEvents(S.sel);
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+function TrackSwitch({ wf, disabled }) {
+  const bug = isBugfix(wf);
+  return (
+    <span className="wf-track" role="group" aria-label="What you are doing">
+      <button
+        className={"wf-track-btn" + (bug ? "" : " on")}
+        aria-pressed={!bug}
+        disabled={disabled}
+        title="Build or change a feature: spec, plan, tasks, implement, verify"
+        onClick={() => bug && switchTrack("feature")}
+      >
+        <Icon.spark /> Feature
+      </button>
+      <button
+        className={"wf-track-btn" + (bug ? " on" : "")}
+        aria-pressed={bug}
+        disabled={disabled}
+        title="Fix a bug in this project: reproduce it with a failing test, find the cause, fix it, verify nothing else broke"
+        onClick={() => !bug && switchTrack("bugfix")}
+      >
+        <Icon.warn /> Bugfix
+      </button>
+    </span>
+  );
+}
+
+async function nextIteration(wf) {
+  const bug = isBugfix(wf);
+  if (
+    await confirmDialog(
+      bug
+        ? "Every step goes back to pending, ready for the next bug's report. This bug's folder (bugs/…) stays as it is."
+        : "Every step goes back to pending; inputs are kept.",
+      { title: bug ? "Start the next bug?" : "Start the next iteration?", ok: "Start" },
+    )
+  ) {
+    await backend.ResetWorkflow().catch((e) => toast(errMsg(e), "error"));
+  }
+}
+
 // the heading the step's input lists dropped files under
 const FILES_HEAD = "Files (saved in the project; read them):";
 
@@ -398,7 +456,7 @@ export function Workflow() {
   return (
     <div className="wf">
       <Pane k="wf" v="--pane-l" pane=".wf-steps" min={200} max={420} label="Resize the step list" />
-      <nav className="wf-steps" aria-label="Spec workflow steps">
+      <nav className="wf-steps" aria-label={wf.name + " steps"}>
         <h1>{wf.name}</h1>
         {wf.steps.map((s, k) => {
           const ks = stepState(wf, k);
@@ -502,21 +560,8 @@ export function Workflow() {
                   approval gate
                 </span>
                 {allDone && (
-                  <button
-                    className="link"
-                    style={{ marginLeft: "auto" }}
-                    onClick={async () => {
-                      if (
-                        await confirmDialog("Every step goes back to pending; inputs are kept.", {
-                          title: "Start the next iteration?",
-                          ok: "Start",
-                        })
-                      ) {
-                        await backend.ResetWorkflow().catch((e) => toast(errMsg(e), "error"));
-                      }
-                    }}
-                  >
-                    Start next iteration
+                  <button className="link" style={{ marginLeft: "auto" }} onClick={() => nextIteration(wf)}>
+                    {isBugfix(wf) ? "Start the next bug" : "Start next iteration"}
                   </button>
                 )}
               </div>
@@ -524,20 +569,8 @@ export function Workflow() {
           )}
           {lcHidden && allDone && (
             <div className="row-actions">
-              <button
-                className="btn secondary"
-                onClick={async () => {
-                  if (
-                    await confirmDialog("Every step goes back to pending; inputs are kept.", {
-                      title: "Start the next iteration?",
-                      ok: "Start",
-                    })
-                  ) {
-                    await backend.ResetWorkflow().catch((e) => toast(errMsg(e), "error"));
-                  }
-                }}
-              >
-                Start next iteration
+              <button className="btn secondary" onClick={() => nextIteration(wf)}>
+                {isBugfix(wf) ? "Start the next bug" : "Start next iteration"}
               </button>
             </div>
           )}
@@ -551,6 +584,7 @@ export function Workflow() {
             </span>
           </h1>
           {statePill(state)}
+          <TrackSwitch wf={wf} disabled={state === "running" || state === "paused"} />
           {(S.ws.projects || []).length > 0 && (
             <span className="wf-project" title="Each project has its own workflow progress">
               <ProjectPicker
@@ -614,6 +648,17 @@ export function Workflow() {
             >
               Go to current step
             </button>
+          </div>
+        )}
+        {isBugfix(wf) && i === 0 && state !== "done" && (
+          <div className="banner wf-bug-note">
+            <Icon.info />{" "}
+            <span>
+              <b>Fixing a bug in this project.</b> Paste the report below: what happens, what should happen,
+              how to make it happen, logs or a ticket link. The steps work in a folder of their own,{" "}
+              <code className="inline-code">bugs/NNN-…/</code>: a failing test first, then the cause, the
+              smallest fix, and a check that nothing else broke.
+            </span>
           </div>
         )}
         {wf.id?.startsWith("speckit") && <StepPeople stepId={st.id} locked={!editable} />}

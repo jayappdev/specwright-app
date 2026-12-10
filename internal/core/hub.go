@@ -414,6 +414,9 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 	}
 	// the selected Spec Kit project's workflow (each project has its own)
 	wf, err := workflow.LoadProject(abs, prof.SpecProject, nil, true)
+	if err == nil && prof.Track == workflow.TrackBugfix { // the Bugfix track was open
+		wf, err = workflow.LoadBugfix(abs, prof.SpecProject, wf)
+	}
 	if err != nil {
 		return WorkspaceState{}, fmt.Errorf("workflow: %w", err)
 	}
@@ -770,8 +773,15 @@ func (h *Hub) ResetWorkflow() error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	fresh := workflow.Bugfix()
 	for i := range h.wf.Steps {
 		h.wf.Steps[i].Status = "pending"
+		if workflow.IsBugfix(h.wf.ID) { // the next bug: its own report, and no feedback on the last one
+			h.wf.Steps[i].Feedback = ""
+			if j := fresh.Index(h.wf.Steps[i].ID); j >= 0 {
+				h.wf.Steps[i].Input = fresh.Steps[j].Input
+			}
+		}
 	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed"})
 	return workflow.Save(root, h.wf)
@@ -899,6 +909,8 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 		w.Steps[i].Guide = verifyGuide(dir, project)
 	case workflow.DocumentCmd:
 		w.Steps[i].Guide = docGuide
+	case workflow.ReproduceCmd, workflow.CauseCmd, workflow.FixCmd, workflow.BugCheckCmd:
+		w.Steps[i].Guide = bugfixGuide(dir, project, w.Steps[i].Cmd)
 	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
@@ -953,7 +965,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	if specRun {
 		o.ListTools = extension.SpecTools
 	}
-	if specRun && dir != h.root { // the agent works in the project folder and may read the workspace
+	if (specRun || workflow.IsBugfixCmd(st.Cmd)) && dir != h.root { // the agent works in the project folder and may read the workspace
 		o.Dir, o.AddDirs = dir, []string{h.root}
 	}
 	runner := h.runner

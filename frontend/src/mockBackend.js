@@ -280,6 +280,51 @@ const step = (id, title, ask, ph, tpl) => ({
   status: "pending",
   lastRun: "",
 });
+// the Bugfix track (core/bugfix.go, workflow/bugfix.go)
+const bugfixWf = () => ({
+  version: 1,
+  id: "bugfix",
+  name: "Bugfix",
+  budget: { maxTokens: 1000000, maxUsd: 5, maxPremiumRequests: 15 },
+  steps: [
+    [
+      "reproduce",
+      "Reproduce",
+      "/flowwright.reproduce",
+      "The bug: what happens, what should happen, how to make it happen",
+      "e.g. Placing an order with a 100% discount code fails with HTTP 500 instead of a free order.",
+      "Reproduce it with a failing automated test before anything is changed. Change no production code.",
+      "",
+    ],
+    [
+      "cause",
+      "Root cause",
+      "/flowwright.cause",
+      "Where to look, or what you suspect",
+      "e.g. Probably the price calculation in OrderPricing.",
+      "Read-only: trace the failing test to the cause, with evidence. Name the smallest fix.",
+      "Find the root cause of the reproduced bug, with evidence, and the smallest fix.",
+    ],
+    [
+      "fix",
+      "Fix",
+      "/flowwright.fix",
+      "Constraints for the fix",
+      "e.g. Keep the public API; no new dependencies.",
+      "The smallest change that makes the reproduction test pass. No unrelated refactoring.",
+      "Fix the bug as the root cause says, with the smallest change, and run the tests.",
+    ],
+    [
+      "check",
+      "Verify",
+      "/flowwright.bugcheck",
+      "What else to check",
+      "e.g. Run the integration tests too.",
+      "Run the reproduction test and the whole test suite; report it fixed only when both pass.",
+      "Check the bug is fixed and nothing else broke, and write the release note.",
+    ],
+  ].map(([id, title, cmd, ask, ph, tpl, input]) => ({ ...step(id, title, ask, ph, tpl), cmd, input })),
+});
 const specKit = () => ({
   version: 1,
   id: "speckit",
@@ -6988,9 +7033,24 @@ export function createMockBackend(methods) {
       db.wf.context = w.context || {};
       persist();
     },
+    async SwitchTrack(track) {
+      if (live) throw new Error("finish or cancel the running step before switching");
+      const bug = db.wf.id.startsWith("bugfix");
+      if ((track === "bugfix") !== bug) {
+        (db.tracks ||= {})[bug ? "bugfix" : "feature"] = db.wf;
+        db.wf = db.tracks[track] || (track === "bugfix" ? bugfixWf() : specKit());
+        persist();
+      }
+      return clone(db.wf);
+    },
     async ResetWorkflow() {
       if (live) throw new Error("a step is still running");
       db.wf.steps.forEach((s) => (s.status = "pending"));
+      if (db.wf.id.startsWith("bugfix"))
+        db.wf.steps.forEach((s) => {
+          s.feedback = "";
+          s.input = bugfixWf().steps.find((x) => x.id === s.id)?.input || "";
+        });
       persist();
       emit({ type: "workflow.changed" });
     },

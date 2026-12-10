@@ -1039,6 +1039,12 @@ func (a *App) InitSpecKit(project, integration string) (core.SpecKitSetup, error
 	return ok(a.hub.InitSpecKit(project, integration))
 }
 
+// SwitchTrack opens the current project's Feature (Spec) or Bugfix
+// workflow.
+func (a *App) SwitchTrack(track string) (*workflow.Workflow, error) {
+	return ok(a.hub.SwitchTrack(track))
+}
+
 // ExportLibraryZip asks where to save the chosen knowledge bases,
 // connectors and skills as a zip and writes it. An empty path means the
 // dialog was cancelled.
