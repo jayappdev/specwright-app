@@ -66,6 +66,24 @@ type CondensedDoc struct {
 	Missing []string  `json:"missing,omitempty"`
 	Error   string    `json:"error,omitempty"`
 	At      time.Time `json:"at"`
+	// a section of a long document: Doc is the document's name, Part its
+	// place in it (from 1)
+	Doc  string `json:"doc,omitempty"`
+	Part int    `json:"part,omitempty"`
+}
+
+// docKey: the document a condensed version belongs to, for ordering
+func (d CondensedDoc) docKey() string { return firstNonEmpty(d.Doc, d.Name) }
+
+// sortCondensed: documents by name, a document's sections in its order
+func sortCondensed(ds []CondensedDoc) {
+	sort.SliceStable(ds, func(i, j int) bool {
+		a, b := ds[i].docKey(), ds[j].docKey()
+		if a != b {
+			return a < b
+		}
+		return ds[i].Part < ds[j].Part
+	})
 }
 
 // CondenseState is a knowledge base's condensing: running or done.
@@ -225,6 +243,66 @@ func (h *Hub) StopCondense(id string) error {
 // condenseSource is one document of the knowledge base, as indexed.
 type condenseSource struct {
 	name, title, text, stamp string
+	doc                      string // a section's document ("": a whole document)
+	part                     int
+}
+
+// a document longer than condenseSplit is condensed in sections of about
+// condenseSection characters, cut at its headings: they run side by side,
+// and when it changes only the sections that changed are condensed again
+const (
+	condenseSplit   = 16000
+	condenseSection = 10000
+)
+
+// splitSections groups a document's passages into sections at its
+// headings: a heading starts a new section when the section so far and
+// the heading's passages together would pass condenseSection
+func splitSections(ps []chat.Passage) [][]chat.Passage {
+	var out [][]chat.Passage
+	var cur []chat.Passage
+	size, last := 0, "\x00"
+	for i, p := range ps {
+		if p.Heading != last && len(cur) > 0 {
+			group := 0 // this heading's passages
+			for _, q := range ps[i:] {
+				if q.Heading != p.Heading {
+					break
+				}
+				group += len(q.Text)
+			}
+			if size+group > condenseSection {
+				out = append(out, cur)
+				cur, size = nil, 0
+			}
+		}
+		last = p.Heading
+		cur = append(cur, p)
+		size += len(p.Text)
+	}
+	if len(cur) > 0 {
+		out = append(out, cur)
+	}
+	return out
+}
+
+// passageText: passages as Markdown, each heading once
+func passageText(ps []chat.Passage) string {
+	var b strings.Builder
+	last := ""
+	for _, p := range ps {
+		if p.Heading != "" && p.Heading != last {
+			fmt.Fprintf(&b, "\n### %s\n", p.Heading)
+			last = p.Heading
+		}
+		b.WriteString(strings.TrimSpace(p.Text) + "\n\n")
+	}
+	return strings.TrimSpace(b.String())
+}
+
+func stampOf(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:8])
 }
 
 // CondensePlan says what condensing a knowledge base would do: how many
@@ -232,9 +310,14 @@ type condenseSource struct {
 // already condensed and unchanged.
 type CondensePlan struct {
 	Documents int `json:"documents"` // text documents
-	ToDo      int `json:"toDo"`      // new or changed since they were condensed
-	Calls     int `json:"calls"`     // AI calls, about (and one for the summary)
-	Tables    int `json:"tables"`    // left as they are
+	// Parts: what is condensed one by one, the documents with the long
+	// ones' sections (Split of them, cut at their headings); ToDo of them
+	// are new or changed since they were condensed
+	Parts  int `json:"parts"`
+	Split  int `json:"split"`
+	ToDo   int `json:"toDo"`
+	Calls  int `json:"calls"`  // AI calls, about (and one for the summary)
+	Tables int `json:"tables"` // left as they are
 	// AI calls go Parallel at a time, with Model: the agent's fast model
 	// ("" = the model in Settings)
 	Parallel int    `json:"parallel"`
@@ -262,18 +345,35 @@ func (h *Hub) condenseSources(id string) ([]condenseSource, []string, error) {
 		if err != nil || len(ps) == 0 {
 			continue
 		}
-		var b strings.Builder
-		last := ""
-		for _, p := range ps {
-			if p.Heading != "" && p.Heading != last {
-				fmt.Fprintf(&b, "\n### %s\n", p.Heading)
-				last = p.Heading
-			}
-			b.WriteString(strings.TrimSpace(p.Text) + "\n\n")
+		text := passageText(ps)
+		if len(text) <= condenseSplit {
+			out = append(out, condenseSource{name: e.Name, title: e.Title, text: text, stamp: stampOf(text)})
+			continue
 		}
-		text := strings.TrimSpace(b.String())
-		sum := sha256.Sum256([]byte(text))
-		out = append(out, condenseSource{name: e.Name, title: e.Title, text: text, stamp: hex.EncodeToString(sum[:8])})
+		// long: in sections, each named by its first heading
+		seen := map[string]bool{}
+		for n, sec := range splitSections(ps) {
+			head := ""
+			for _, p := range sec {
+				if head = p.Heading; head != "" {
+					break
+				}
+			}
+			slug := flow.Slug(head)
+			if slug == "" {
+				slug = "start"
+			}
+			if len(slug) > 60 {
+				slug = strings.TrimRight(slug[:60], "-")
+			}
+			for k, base := 2, slug; seen[slug]; k++ {
+				slug = fmt.Sprintf("%s-%d", base, k)
+			}
+			seen[slug] = true
+			t := passageText(sec)
+			title := e.Title + " › " + firstNonEmpty(head, "start")
+			out = append(out, condenseSource{name: e.Name + "#" + slug, title: title, text: t, stamp: stampOf(t), doc: e.Name, part: n + 1})
+		}
 	}
 	return out, tables, nil
 }
@@ -292,7 +392,15 @@ func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
 	for _, d := range loadCondensed(root, id).Docs {
 		old[d.Name] = d
 	}
-	p := CondensePlan{Documents: len(srcs), Tables: len(tables), Parallel: condenseParallel, Model: h.cheapModel("")}
+	p := CondensePlan{Parts: len(srcs), Tables: len(tables), Parallel: condenseParallel, Model: h.cheapModel("")}
+	docs, split := map[string]bool{}, map[string]bool{}
+	for _, s := range srcs {
+		docs[firstNonEmpty(s.doc, s.name)] = true
+		if s.doc != "" {
+			split[s.doc] = true
+		}
+	}
+	p.Documents, p.Split = len(docs), len(split)
 	var todo []condenseSource
 	for _, s := range srcs {
 		if d, ok := old[s.name]; ok && d.Stamp == s.stamp && d.Error == "" && fileExists(filepath.Join(root, filepath.FromSlash(d.File))) {
@@ -388,11 +496,13 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 	defer func() {
 		condenseMu.Lock()
 		st.Running, st.Doing, st.Finished = false, "", time.Now()
-		sort.Slice(st.Docs, func(i, j int) bool { return st.Docs[i].Name < st.Docs[j].Name })
+		sortCondensed(st.Docs)
 		final := *st
+		condenseMu.Unlock()
+		_ = saveCondensed(root, final) // saved before the job goes, so its status is never read from an older save
+		condenseMu.Lock()
 		delete(condenseJobs, root+"\x00"+kb.ID)
 		condenseMu.Unlock()
-		_ = saveCondensed(root, final)
 		// its AI calls are Ask AI runs: Metrics counts them there
 		h.condenseProgress(job, "done")
 	}()
@@ -415,12 +525,17 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 	}
 	// save keeps one document's condensed version (or its error)
 	save := func(s condenseSource, md string, missing []string, u store.Usage, err error) {
-		d := CondensedDoc{Name: s.name, Title: s.title, Stamp: s.stamp, Bytes: len(s.text), Missing: missing, At: time.Now()}
+		d := CondensedDoc{Name: s.name, Title: s.title, Stamp: s.stamp, Bytes: len(s.text), Missing: missing, At: time.Now(), Doc: s.doc, Part: s.part}
 		condenseMu.Lock()
 		if err != nil {
 			d.Error = shortErr(err)
 		} else {
-			rel := kbCondensedDir + "/" + kb.ID + "/docs/" + condenseFileName(s.name, used)
+			fname := s.name
+			if s.doc != "" { // a section: the document's name, then the section's
+				_, sec, _ := strings.Cut(s.name, "#")
+				fname = strings.TrimSuffix(s.doc, filepath.Ext(s.doc)) + " " + sec + ".md"
+			}
+			rel := kbCondensedDir + "/" + kb.ID + "/docs/" + condenseFileName(fname, used)
 			if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(md+"\n"), 0o644); err != nil {
 				d.Error = shortErr(err)
 			} else {
@@ -1154,6 +1269,35 @@ func (h *Hub) CondensedDocument(id, name string) (CondensedDocument, error) {
 			}
 			return out, nil
 		}
+	}
+	// a long document: its sections, each under its heading, in order
+	var out CondensedDocument
+	var md []string
+	for _, d := range loadCondensed(root, id).Docs { // in order (sortCondensed)
+		if d.Doc != name {
+			continue
+		}
+		if out.Name == "" {
+			out.CondensedDoc = CondensedDoc{Name: name, Title: name, Stamp: d.Stamp, At: d.At}
+		}
+		out.Bytes += d.Bytes
+		out.Size += d.Size
+		out.Missing = append(out.Missing, d.Missing...)
+		if d.At.After(out.At) {
+			out.At = d.At
+		}
+		_, head, _ := strings.Cut(d.Title, " › ")
+		if d.Error != "" {
+			out.Error = firstNonEmpty(out.Error, head+": "+d.Error)
+			continue
+		}
+		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File))); err == nil {
+			md = append(md, "# "+head+"\n\n"+strings.TrimSpace(string(b)))
+		}
+	}
+	if out.Name != "" {
+		out.Markdown = strings.Join(md, "\n\n") + "\n"
+		return out, nil
 	}
 	return CondensedDocument{}, fmt.Errorf("%s is not condensed yet", name)
 }

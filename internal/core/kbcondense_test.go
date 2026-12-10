@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -346,5 +347,158 @@ func TestCondenseOnePutBackPerDocument(t *testing.T) {
 	}
 	if got := aroundItems("a\n\nhas ORD-2 here\n\nb", []string{"ORD-2"}, 100); got != "has ORD-2 here" {
 		t.Fatal(got)
+	}
+}
+
+// a long document is condensed in sections cut at its headings; editing
+// one section condenses only it again; the AI lists the contents and
+// reads only the sections it needs, or all of it when asked
+func TestCondenseInSectionsAndReadOnDemand(t *testing.T) {
+	h, _ := flowHub(t)
+	root := h.Root()
+	os.MkdirAll(filepath.Join(root, "docs"), 0o755)
+	section := func(head, code string) string {
+		return "## " + head + "\n\n" + strings.Repeat("Rule "+code+" applies to every order we ship.\n\n", 160)
+	}
+	manual := func(warranty string) string {
+		return "# Manual\n\n" + section("Refunds", "R-1") + section("Shipping", "S-1") + section("Warranty", warranty)
+	}
+	os.WriteFile(filepath.Join(root, "docs", "manual.md"), []byte(manual("W-1")), 0o644)
+	os.WriteFile(filepath.Join(root, "docs", "short.md"), []byte("# Short\n\nOffice opens at 9.\n"), 0o644)
+	kb, _ := h.SaveKnowledgeBase(KnowledgeBase{Name: "Docs", Sources: []KBSource{{Kind: "folder", Value: "docs"}}})
+	if _, err := h.IndexKnowledgeBase(kb.ID); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var asks []string
+	old := condenseCall
+	t.Cleanup(func() { condenseCall = old })
+	codes := regexp.MustCompile(`[A-Z]-\d`)
+	condenseCall = func(_ *Hub, _ context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
+		mu.Lock()
+		asks = append(asks, c.Ask)
+		n := len(asks)
+		mu.Unlock()
+		c.Started(fmt.Sprint("run-", n))
+		if strings.HasPrefix(prompt, "Below are the condensed documents") {
+			return "## Topics\n- Orders\n\n## Key terms\nrule", "", store.Usage{}, nil
+		}
+		if strings.Contains(prompt, "WHAT THE ORIGINAL SAYS ABOUT THEM") {
+			return "", "", store.Usage{}, nil
+		}
+		var b strings.Builder
+		b.WriteString("## What to do\n")
+		seen := map[string]bool{}
+		for _, m := range codes.FindAllString(prompt, -1) {
+			if !seen[m] {
+				seen[m] = true
+				fmt.Fprintf(&b, "- Rule %s applies.\n", m)
+			}
+		}
+		if strings.Contains(prompt, "Office opens") {
+			b.WriteString("- Office opens at 9.\n")
+		}
+		return b.String(), "", store.Usage{}, nil
+	}
+	run := func() CondenseState {
+		t.Helper()
+		if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 300; i++ {
+			if st, _ := h.CondenseStatus(kb.ID); !st.Running {
+				return st
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatal("still condensing")
+		return CondenseState{}
+	}
+	plan, err := h.PlanCondense(kb.ID)
+	if err != nil || plan.Documents != 2 || plan.Parts != 4 || plan.Split != 1 || plan.ToDo != 4 {
+		t.Fatalf("%v %+v", err, plan)
+	}
+	st := run()
+	var names []string
+	for _, d := range st.Docs {
+		names = append(names, fmt.Sprintf("%s|%s|%d", d.Name, d.Doc, d.Part))
+	}
+	want := []string{"docs/manual.md#manual-refunds|docs/manual.md|1", "docs/manual.md#manual-shipping|docs/manual.md|2", "docs/manual.md#manual-warranty|docs/manual.md|3", "docs/short.md||0"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("%v", names)
+	}
+	for _, d := range st.Docs {
+		_, sec, _ := strings.Cut(d.Name, "#")
+		if d.Error != "" || d.File == "" || !strings.Contains(filepath.Base(d.File), "manual-"+strings.TrimPrefix(sec, "manual-")) && d.Doc != "" {
+			t.Fatalf("%+v", d)
+		}
+	}
+	// only the warranty changes: only it is condensed again
+	os.WriteFile(filepath.Join(root, "docs", "manual.md"), []byte(manual("W-2")), 0o644)
+	if _, err := h.IndexKnowledgeBase(kb.ID); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	asks = nil
+	mu.Unlock()
+	st = run()
+	var redone []string
+	for _, a := range asks {
+		if !strings.Contains(a, "summary") && !strings.Contains(a, "Summar") {
+			redone = append(redone, a)
+		}
+	}
+	if len(redone) != 1 || !strings.Contains(redone[0], "Warranty") || st.Error != "" {
+		t.Fatalf("%v %+v", asks, st.Error)
+	}
+	// Knowledge › View shows the document whole, its sections in order
+	doc, err := h.CondensedDocument(kb.ID, "docs/manual.md")
+	r, sh, w0 := strings.Index(doc.Markdown, "R-1"), strings.Index(doc.Markdown, "S-1"), strings.Index(doc.Markdown, "W-2")
+	if err != nil || r < 0 || !(r < sh && sh < w0) || !strings.Contains(doc.Markdown, "# Manual › Warranty") || doc.Size == 0 {
+		t.Fatal(err, doc.Markdown)
+	}
+	// on demand: the contents, then only what is needed
+	ctx := context.Background()
+	call := func(a map[string]any) string {
+		t.Helper()
+		a["kb"] = kb.ID
+		out, err := h.tools.Call(ctx, "search_knowledge", a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	// the originals (the default): their headings, and one heading's part
+	toc := call(map[string]any{"contents": true})
+	if !strings.Contains(toc, "Manual › Warranty") || !strings.Contains(toc, "docs/short.md") || strings.Contains(toc, "Rule R-1") {
+		t.Fatal(toc)
+	}
+	w := call(map[string]any{"read": []any{"docs/manual.md#Warranty"}})
+	if !strings.Contains(w, "Rule W-2 applies to every order") || strings.Contains(w, "R-1") || strings.Contains(w, "S-1") {
+		t.Fatal(w[:200])
+	}
+	// the condensed versions, once the knowledge base uses them
+	if _, err := h.SetKnowledgeUse(kb.ID, KBUseCondensed); err != nil {
+		t.Fatal(err)
+	}
+	toc = call(map[string]any{"contents": true})
+	if !strings.Contains(toc, "docs/manual.md#manual-warranty") || !strings.Contains(toc, "summary.md") {
+		t.Fatal(toc)
+	}
+	w = call(map[string]any{"read": []any{"docs/manual.md#Warranty"}})
+	if !strings.Contains(w, "- Rule W-2 applies.") || strings.Contains(w, "R-1") {
+		t.Fatal(w)
+	}
+	all := call(map[string]any{"read": "all"})
+	for _, s := range []string{"R-1", "S-1", "W-2", "Office opens", "Key terms"} {
+		if !strings.Contains(all, s) {
+			t.Fatal(s, "not in", all)
+		}
+	}
+	if strings.Index(all, "Key terms") > strings.Index(all, "R-1") {
+		t.Fatal("the summary comes first")
+	}
+	if _, err := h.tools.Call(ctx, "search_knowledge", map[string]any{"kb": kb.ID, "read": "nothing-here"}); err == nil {
+		t.Fatal("an unknown name is an error")
 	}
 }

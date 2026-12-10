@@ -65,7 +65,10 @@ quick and to the point:
 ## Condensing a knowledge base
 
 **Condense…** on a knowledge base's card has the AI rewrite each of its
-documents to be concise and precise, losing nothing, in two parts:
+documents to be concise and precise, losing nothing, in two parts (a
+document over about 16,000 characters is done in sections cut at its
+headings: they run side by side, an edit redoes only its section, and
+Knowledge › View shows the sections joined back as one document):
 
 - **What to do**: the facts, rules, policies, definitions, limits and
   decisions, as short points under the document's topics;
@@ -138,7 +141,17 @@ then searches it first for questions it may answer, with
 - `around`: also the passages just before and after each one found, so
   an answer that spans paragraphs is not cut off;
 - `sql` with `kb`: one read-only SELECT over its tables;
+- `contents` with `kb`: its documents and sections, with their headings
+  and sizes;
+- `read` with `kb`: only the documents or sections the conversation needs,
+  in full (`"manual.md#Refunds"` for one heading's part); `"all"` reads the
+  whole knowledge base, which the AI does only when you ask for all of it.
+  Long reads come in pages of 60,000 characters;
 - no arguments: the knowledge bases, what they hold, their tables.
+
+Nothing is loaded up front: the AI searches, or looks at the contents and
+reads what it needs, as the conversation goes. Reading follows **Search
+reads**: the originals, or the condensed versions once you choose them.
 
 In a flow, a **Context** step can list a knowledge base as a source: when
 the flow runs, its passages that best match the source's words (or the

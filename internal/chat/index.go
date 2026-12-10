@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
 
@@ -861,4 +862,36 @@ func (x *Index) Passages(name string) ([]Passage, error) {
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+// SlugMatch: a heading and a name written for it ("Refund rules" and
+// "refund-rules") are the same, case and punctuation aside; SlugEnds: the
+// heading ends with it ("Manual › Refund rules")
+func SlugEnds(heading, name string) bool {
+	h, n := slugNorm(heading), slugNorm(name)
+	return n != "" && strings.HasSuffix(h, n)
+}
+
+func slugNorm(t string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(t) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func SlugMatch(heading, name string) bool {
+	norm := func(t string) string {
+		var b strings.Builder
+		for _, r := range strings.ToLower(t) {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				b.WriteRune(r)
+			}
+		}
+		return b.String()
+	}
+	h := norm(heading)
+	return h != "" && h == norm(name)
 }

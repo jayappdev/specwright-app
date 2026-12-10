@@ -70,10 +70,15 @@ async function start(kb) {
   if (!plan.toDo && cs()[kb.id]?.summary)
     return toast(`${kb.name}: every document is condensed and unchanged.`);
   const ok = await confirmDialog(
-    `The AI rewrites ${plan.toDo} of its ${plan.documents} documents concisely, as “What to do” and “How to do”, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
+    (plan.split
+      ? `${plan.split === 1 ? "One long document is" : plan.split + " long documents are"} condensed in sections cut at ${plan.split === 1 ? "its" : "their"} headings, side by side, so ${plan.split === 1 ? "it" : "they"} can be read part by part and only changed sections are done again. `
+      : "") +
+      `The AI rewrites ${plan.toDo} of its ${plan.parts || plan.documents} ${plan.split ? "documents and sections" : "documents"} concisely, as “What to do” and “How to do”, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
       ` That is about ${plan.calls} AI request${plan.calls === 1 ? "" : "s"} (short documents go several to a request), ${plan.parallel || 1} at a time, with ` +
       (plan.model ? `the agent's fast model (${plan.model})` : "the agent and model in Settings") +
-      (plan.toDo < plan.documents ? `; the ${plan.documents - plan.toDo} unchanged ones are kept` : "") +
+      (plan.toDo < (plan.parts || plan.documents)
+        ? `; the ${(plan.parts || plan.documents) - plan.toDo} unchanged ones are kept`
+        : "") +
       (plan.tables
         ? `. Its ${plan.tables} table${plan.tables === 1 ? " is" : "s are"} searched as they are`
         : "") +
@@ -155,6 +160,7 @@ export function CondenseRow({ kb, busy, onReview }) {
         {st?.error && <span className="muted">{st.error}</span>}
       </div>
     );
+  const nDocs = new Set(docs.map((d) => d.doc || d.name)).size;
   const before = docs.reduce((n, d) => n + (d.bytes || 0), 0),
     after = docs.reduce((n, d) => n + (d.size || 0), 0),
     review = toReview(st);
@@ -162,7 +168,8 @@ export function CondenseRow({ kb, busy, onReview }) {
     <div className="kc-box">
       <div className="kc-row">
         <span>
-          <b>Condensed</b> {docs.length} document{docs.length === 1 ? "" : "s"}
+          <b>Condensed</b> {nDocs} document{nDocs === 1 ? "" : "s"}
+          {nDocs < docs.length && <span className="muted"> ({docs.length} parts)</span>}
           {before > 0 && <span className="muted"> · {pct(before, after)}% shorter</span>}
           {st.finished && <span className="muted"> · {ago(st.finished)}</span>}
         </span>
