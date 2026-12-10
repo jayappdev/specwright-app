@@ -8024,6 +8024,8 @@ export function createMockBackend(methods) {
             running: true,
             run: st.run,
             conversation: st.conversation,
+            calls: st.done,
+            callsPlan: st.total + 1,
           });
           await wait(500);
           for (let i = 0; live && i < 100; i++) await wait(200);

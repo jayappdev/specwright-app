@@ -13,11 +13,28 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"codegen/internal/store"
 	"codegen/internal/workflow"
 )
+
+// sideTimeout: a call that takes longer is stopped (a variable for tests)
+var sideTimeout = 6 * time.Minute
+
+// bareNote opens every side prompt: an agent is used to doing tasks in a
+// project, so it is told this one is only text in, text out. Without it,
+// Copilot went looking through the project for the file it thought it was
+// to write, and tried again and again when it could not.
+const bareNote = "Everything you need is in this message. Do not use any tools: do not read, search or write files, and do not run commands. Reply with the text asked for below, and nothing else.\n\n"
+
+// errSideStopped: the run was stopped by the person, in Ask AI; the job it
+// is part of stops too
+var errSideStopped = errors.New("stopped in Ask AI")
 
 // sideCall describes one background AI call in Ask AI.
 type sideCall struct {
@@ -30,9 +47,21 @@ type sideCall struct {
 }
 
 func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, runID string, u store.Usage, err error) {
+	// an empty folder of its own to work in: nothing of the project to
+	// look through or change
+	dir, err := os.MkdirTemp(filepath.Join(h.Store.Dir(), "tmp"), "side-")
+	if err != nil {
+		if err = os.MkdirAll(filepath.Join(h.Store.Dir(), "tmp"), 0o755); err == nil {
+			dir, err = os.MkdirTemp(filepath.Join(h.Store.Dir(), "tmp"), "side-")
+		}
+		if err != nil {
+			return "", "", u, err
+		}
+	}
+	defer os.RemoveAll(dir)
 	h.mu.RLock()
 	rn := h.side
-	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(c.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: true, Bare: true,
+	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(c.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: bareNote + prompt, NoTools: true, Bare: true, Dir: dir,
 		Parallel: true, // beside the job's other calls
 		Title:    c.Title, Ask: firstNonEmpty(c.Ask, c.Title)}
 	h.mu.RUnlock()
@@ -58,12 +87,18 @@ func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, ru
 		delete(h.runs, id)
 		h.mu.Unlock()
 	}()
+	timer := time.NewTimer(sideTimeout)
+	defer timer.Stop()
 	select {
 	case <-run.Done():
 	case <-ctx.Done():
 		run.Cancel()
 		<-run.Done()
 		return "", id, run.Usage(), ctx.Err()
+	case <-timer.C:
+		run.Cancel()
+		<-run.Done()
+		return "", id, run.Usage(), fmt.Errorf("the AI took longer than %s and was stopped (see it in Ask AI)", sideTimeout)
 	}
 	u = run.Usage()
 	d, err := h.Digest(id)
@@ -72,7 +107,9 @@ func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, ru
 	}
 	answer = strings.TrimSpace(d.Answer)
 	switch d.State {
-	case "failed", "cancelled", "stopped", "error":
+	case "cancelled", "stopped":
+		return "", id, u, errSideStopped
+	case "failed", "error":
 		if answer == "" || d.State != "failed" {
 			return "", id, u, errors.New("the AI run " + d.State + " (see it in Ask AI)")
 		}
