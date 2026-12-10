@@ -7972,7 +7972,31 @@ export function createMockBackend(methods) {
     },
     async DeleteKnowledgeBase(id) {
       db.kbs = (db.kbs || []).filter((k) => k.id !== id);
+      if (db.tags) delete db.tags["kb:" + id];
       persist();
+    },
+    // knowledge base and skill tags, kept in the project (core tags.go)
+    async Tags() {
+      return clone((db.tags ||= { "skill:global/acme-java-style": ["java", "standards"] }));
+    },
+    async SetTags(key, tags) {
+      if (!/^(kb|skill):./.test(key || ""))
+        throw new Error("tag a knowledge base (kb:<id>) or a skill (skill:<scope>/<name>)");
+      const clean = [
+        ...new Set(
+          (tags || [])
+            .map((t) =>
+              String(t).trim().replace(/^#+/, "").toLowerCase().split(/\s+/).filter(Boolean).join("-"),
+            )
+            .filter((t) => t && t.length <= 40),
+        ),
+      ];
+      if (clean.length > 20) throw new Error("at most 20 tags each");
+      db.tags ||= {};
+      if (clean.length) db.tags[key] = clean;
+      else delete db.tags[key];
+      persist();
+      return clone(db.tags);
     },
     async ToolCategories() {
       const chosen = db.toolCats || {};

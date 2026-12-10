@@ -205,7 +205,11 @@ func (h *Hub) DeleteKnowledgeBase(id string) error {
 			}
 		}
 	}
-	return h.saveKBs(root, append(list[:i], list[i+1:]...))
+	if err := h.saveKBs(root, append(list[:i], list[i+1:]...)); err != nil {
+		return err
+	}
+	dropTags(root, "kb:"+id)
+	return nil
 }
 
 // kbRel: a workspace-relative path inside the project (symlinks resolved)

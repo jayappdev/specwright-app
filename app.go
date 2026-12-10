@@ -669,6 +669,14 @@ func (a *App) SaveHousekeeping(s core.HousekeepingSettings) (core.HousekeepingSe
 	return ok(a.hub.SaveHousekeeping(s))
 }
 
+// Tags returns the project's knowledge base and skill tags.
+func (a *App) Tags() (map[string][]string, error) { return ok(a.hub.Tags()) }
+
+// SetTags replaces a knowledge base's or a skill's tags.
+func (a *App) SetTags(key string, tags []string) (map[string][]string, error) {
+	return ok(a.hub.SetTags(key, tags))
+}
+
 // ToolTags returns every tool's tags.
 func (a *App) ToolTags() map[string][]string { return val(a.hub.ToolTags()) }
 

@@ -105,6 +105,8 @@ const METHODS = [
   "SaveHousekeeping",
   "ToolTags",
   "SetToolTags",
+  "Tags",
+  "SetTags",
   "ToolCategories",
   "KnowledgeBases",
   "ToolConnections",

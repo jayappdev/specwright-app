@@ -14,6 +14,7 @@ import { openGitHubImport } from "../components/GitHubImport.jsx";
 import { openLibraryEditor, deleteLibrary } from "./LibraryEditor.jsx";
 import { NeedWorkspace, SkillFiles } from "./Wizard.jsx";
 import { FileDrop } from "../Attachments.jsx";
+import { TagRow, TagFilter, loadItemTags, itemTags, skillTagKey } from "../ItemTags.jsx";
 
 // dropped files: a skill's text, or a reason it is not one
 const SCRIPT_RE = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|ps1|bat|cmd|go|pl)$/i;
@@ -104,10 +105,16 @@ function workflowUse(l) {
 
 export function Skills() {
   useEffect(() => {
-    if (S.ws) refresh();
+    if (S.ws) {
+      refresh();
+      loadItemTags(true);
+    }
   }, [S.ws?.root]);
   if (!S.ws) return <NeedWorkspace what="skills" />;
-  const libs = (S.ws.libraries || []).filter((l) => l.kind === "skill");
+  const tag = S.skillTag || "";
+  const libs = (S.ws.libraries || []).filter(
+    (l) => l.kind === "skill" && (!tag || itemTags(skillTagKey(l)).includes(tag)),
+  );
   const project = libs.filter((l) => l.scope === "project"),
     org = libs.filter((l) => l.scope === "global");
   return (
@@ -124,6 +131,14 @@ export function Skills() {
             </p>
           </div>
         </header>
+        <TagFilter
+          prefix="skill:"
+          value={tag}
+          onChange={(t) => {
+            S.skillTag = t;
+            update();
+          }}
+        />
 
         <FileDrop className="kn-section" label="Drop a SKILL.md to make a skill of it" onFiles={newSkillFrom}>
           <div className="kn-section-head">
@@ -149,6 +164,8 @@ export function Skills() {
                 <SkillCard key={l.id} l={l} />
               ))}
             </div>
+          ) : tag ? (
+            <p className="muted">No project skills tagged #{tag}.</p>
           ) : (
             <p className="muted">
               No project skills yet. Press <b>New skill</b>, or <b>Import from GitHub</b>: each becomes a
@@ -190,6 +207,7 @@ export function Skills() {
                     )}
                   </div>
                   {l.note && <p className="kn-card-desc">{l.note}</p>}
+                  <TagRow tagKey={skillTagKey(l)} label={l.name} />
                   {workflowUse(l) && <p className="kn-stats muted">Spec workflow: {workflowUse(l)}</p>}
                   {l.files?.length > 0 && <SkillFiles l={l} scope="global" canEdit={false} />}
                   <code className="inline-code" data-file={l.path}>
@@ -198,6 +216,8 @@ export function Skills() {
                 </article>
               ))}
             </div>
+          ) : tag ? (
+            <p className="muted">No organisation skills tagged #{tag}.</p>
           ) : (
             <p className="muted">Your admin has not published any organisation skills yet.</p>
           )}
@@ -235,6 +255,7 @@ function SkillCard({ l }) {
         {state}
       </div>
       {l.note && <p className="kn-card-desc">{l.note}</p>}
+      <TagRow tagKey={skillTagKey(l)} label={l.name} />
       {use && <p className="kn-stats muted">Spec workflow: {use}</p>}
       <SkillFiles l={l} scope="project" canEdit />
       <div className="kn-card-acts">
