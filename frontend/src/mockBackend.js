@@ -7119,6 +7119,145 @@ export function createMockBackend(methods) {
       }
       return clone(db.wf);
     },
+    async SetAutopilot(on) {
+      db.wf.autopilot = !!on;
+      persist();
+      emit({ type: "workflow.changed" });
+      return clone(db.wf);
+    },
+    // a sample record (core/dossier.go): the work under way, or a bug
+    async TrackWork(folder) {
+      if (!MOCK_TRACKS[db.wf.id])
+        throw new Error("the Spec workflow has no work folders: pick a kind of work for an existing project");
+      const bug = db.wf.id === "bugfix";
+      const kind = bug ? "bugs" : "changes";
+      const all = bug
+        ? ["002-free-order-total", "001-login-timeout"]
+        : ["004-store-credit", "003-csv-export", "002-audit-log", "001-rename-tiers"];
+      const name = (folder || all[0]).replace(/^\d+-/, "");
+      const num = (folder || all[0]).slice(0, 3);
+      const f = `${kind}/${folder || all[0]}`;
+      const doc = (n, title, markdown) => ({ name: n, title, path: `${f}/${n}`, markdown });
+      const done = db.wf.steps.filter((x) => x.status === "done").map((x) => x.id);
+      const docs = bug
+        ? [
+            doc(
+              "report.md",
+              "Bug report",
+              "# Report\n\nA 100% discount code gives a total of -0.01.\n\n**Expected:** When a 100% discount applies, the system shall charge 0.00.",
+            ),
+            doc(
+              "repro.md",
+              "Reproduction",
+              "# Reproduction\n\n`OrderTotalTest::discountOf100PercentGivesAFreeOrder` fails: expected `0.00`, got `-0.01`.",
+            ),
+            doc(
+              "cause.md",
+              "Root cause",
+              "# Root cause\n\n`pricing/total.go:88` rounds each line before subtracting the discount.",
+            ),
+          ]
+        : [
+            doc(
+              "change.md",
+              "The change",
+              "# Pay with store credit\n\n## Requirements\n\n- **ADD CH-001** When a customer has store credit, the system shall offer it at checkout.\n- **CHANGE EX-014** When an order is paid, the system shall record each payment method and amount.\n- **KEEP EX-012** The system shall never charge more than the order total.",
+            ),
+            doc(
+              "plan.md",
+              "Plan",
+              "# Plan\n\n| File | Why |\n|---|---|\n| `checkout/pay.go` | split the payment |\n| `wallet/credit.go` | reserve and release credit |\n\nRollback: feature flag `store_credit`.",
+            ),
+            doc(
+              "tasks.md",
+              "Tasks",
+              "# Tasks\n\n- [x] T1 Pin EX-012 with a test\n- [ ] T2 Reserve credit (CH-001)\n- [ ] T3 Record split payments (EX-014)",
+            ),
+          ];
+      const verdict = done.includes("verify") || done.includes("check") ? (bug ? "FIXED" : "VERIFIED") : "";
+      if (verdict) docs.push(doc("verify.md", "Verdict", `# Verify\n\nAll 412 tests pass.\n\n${verdict}`));
+      const impact = bug
+        ? null
+        : {
+            requirements: [
+              {
+                id: "CH-001",
+                kind: "ADD",
+                text: "When a customer has store credit, the system shall offer it at checkout.",
+                files: ["checkout/pay.go", "wallet/credit.go"],
+                tests: [],
+              },
+              {
+                id: "EX-014",
+                kind: "CHANGE",
+                text: "When an order is paid, the system shall record each payment method and amount.",
+                files: ["checkout/pay.go", "orders/payment.go"],
+                tests: ["orders/payment_test.go::TestRecordPayment"],
+              },
+              {
+                id: "EX-031",
+                kind: "REMOVE",
+                text: "The system shall reject gift cards at checkout.",
+                files: ["checkout/giftcard.go"],
+                tests: ["checkout/giftcard_test.go::TestRejectGiftCard"],
+              },
+              {
+                id: "EX-012",
+                kind: "KEEP",
+                text: "The system shall never charge more than the order total.",
+                files: ["checkout/pay.go"],
+                tests: ["checkout/pay_test.go::TestNeverOvercharge"],
+              },
+              {
+                id: "EX-019",
+                kind: "KEEP",
+                text: "When a payment fails, the system shall release every reservation.",
+                files: ["wallet/credit.go"],
+                tests: [],
+              },
+              {
+                id: "EX-022",
+                kind: "KEEP",
+                text: "When an order is refunded, the system shall refund each payment method its share.",
+                files: ["orders/refund.go"],
+                tests: [],
+              },
+            ],
+            files: [
+              { path: "checkout/pay.go", why: "split one payment into credit and card", risk: "high" },
+              { path: "wallet/credit.go", why: "reserve and release credit", risk: "medium" },
+              { path: "orders/payment.go", why: "store several payments per order", risk: "medium" },
+              { path: "checkout/giftcard.go", why: "the gift card rule goes", risk: "low" },
+            ],
+          };
+      return {
+        track: db.wf.id,
+        name: name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) + ` (${num})`,
+        folder: f,
+        all,
+        closed: !!folder && folder !== all[0],
+        verdict,
+        passed: !!verdict,
+        docs,
+        impact,
+        untested: impact ? impact.requirements.filter((r) => r.kind === "KEEP" && !r.tests.length).length : 0,
+        baseline: {
+          path: "baseline",
+          exists: !bug,
+          commit: "9c35825a1b",
+          current: true,
+          requirements: 64,
+          kb: bug ? "" : "baseline",
+        },
+      };
+    },
+    async ExportDossier(folder, to) {
+      const w = await this.TrackWork(folder);
+      const path = `${w.folder}/dossier.${to || "md"}`;
+      (db.files ||= {})[path] = "# " + w.name + "\n\n(the dossier)";
+      persist();
+      return path;
+    },
     async NextSlice() {
       const i = db.wf.steps.findIndex((x) => x.id === "slice");
       if (i < 0) throw new Error("this workflow is not done in slices");

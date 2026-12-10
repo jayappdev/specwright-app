@@ -1,0 +1,341 @@
+// Spec workflow › Dossier: a piece of work's record for an existing
+// project (core/dossier.go): the baseline it started from, the impact map
+// the plan wrote (requirements added, changed, removed or kept, with their
+// files and tests; kept ones without a test flagged), the verdict, and
+// every document in reading order. Export makes it one document to share
+// (Word, PDF, a web page or Markdown) for a review, an audit or a change
+// board.
+import { useEffect } from "react";
+import { backend } from "../backend.js";
+import { S, update, toast, errMsg } from "../store.js";
+import { Icon, EmptyState } from "../ui.jsx";
+import { MdView } from "../Diagrams.jsx";
+import { openPreview } from "../FileLinks.jsx";
+
+const ds = () => (S.dossier ||= { folder: "", work: null, error: "", doc: "", busy: "" });
+
+export async function loadDossier(folder) {
+  const d = ds();
+  if (folder !== undefined) d.folder = folder;
+  try {
+    d.work = await backend.TrackWork(d.folder || "");
+    d.error = "";
+    if (!d.work?.docs?.some((x) => x.name === d.doc)) d.doc = d.work?.docs?.at(-1)?.name || "";
+  } catch (e) {
+    d.work = null;
+    d.error = errMsg(e);
+  }
+  update();
+}
+
+const KINDS = [
+  ["ADD", "Added", "dz-add"],
+  ["CHANGE", "Changed", "dz-change"],
+  ["REMOVE", "Removed", "dz-remove"],
+  ["KEEP", "Kept", "dz-keep"],
+];
+
+// the verdict, as a label with an icon: never color alone
+function Verdict({ w }) {
+  if (!w.verdict)
+    return (
+      <span className="dz-verdict dz-pending">
+        <Icon.history /> {w.closed ? "Closed, not checked" : "In progress"}
+      </span>
+    );
+  return (
+    <span className={"dz-verdict " + (w.passed ? "dz-pass" : "dz-fail")}>
+      {w.passed ? <Icon.check /> : <Icon.x />} {w.verdict}
+    </span>
+  );
+}
+
+async function exportAs(to) {
+  const d = ds();
+  d.busy = to;
+  update();
+  try {
+    const path = await backend.ExportDossier(d.work.folder.split("/").pop(), to);
+    toast(`Saved ${path}`, "ok");
+    if (to === "md" || to === "html") openPreview(path);
+    else backend.RevealPath(path).catch(() => {});
+  } catch (e) {
+    toast(errMsg(e), "error");
+  } finally {
+    d.busy = "";
+    update();
+  }
+}
+
+function Tiles({ w }) {
+  const im = w.impact;
+  const count = (k) => im?.requirements?.filter((r) => r.kind === k).length || 0;
+  const b = w.baseline || {};
+  return (
+    <div className="dz-tiles">
+      <div className="dz-tile">
+        <span className="dz-tile-k">Baseline</span>
+        {b.exists ? (
+          <>
+            <b className="dz-tile-v">{b.requirements}</b>
+            <span className="dz-tile-s">
+              requirements · commit <code>{b.commit || "?"}</code>{" "}
+              {b.current ? "· up to date" : "· older than the code"}
+            </span>
+          </>
+        ) : (
+          <span className="dz-tile-s">Not written yet: Discover writes it</span>
+        )}
+      </div>
+      <div className="dz-tile">
+        <span className="dz-tile-k">Requirements touched</span>
+        {im ? (
+          <>
+            <b className="dz-tile-v">{im.requirements?.length || 0}</b>
+            <span className="dz-tile-s">
+              {KINDS.map(([k, label]) => `${count(k)} ${label.toLowerCase()}`).join(" · ")}
+            </span>
+          </>
+        ) : (
+          <span className="dz-tile-s">The plan writes the impact map</span>
+        )}
+      </div>
+      <div className="dz-tile">
+        <span className="dz-tile-k">Files</span>
+        <b className="dz-tile-v">{im?.files?.length ?? "–"}</b>
+        <span className="dz-tile-s">{im?.files?.filter((f) => f.risk === "high").length || 0} high risk</span>
+      </div>
+      <div className={"dz-tile" + (w.untested ? " dz-tile-alert" : "")}>
+        <span className="dz-tile-k">Kept without a test</span>
+        <b className="dz-tile-v">{im ? w.untested : "–"}</b>
+        <span className="dz-tile-s">
+          {w.untested ? (
+            <>
+              <Icon.warn /> write these tests first
+            </>
+          ) : im ? (
+            "every kept requirement is tested"
+          ) : (
+            ""
+          )}
+        </span>
+      </div>
+      <div className="dz-tile">
+        <span className="dz-tile-k">Verdict</span>
+        <span className="dz-tile-v dz-tile-verdict">
+          <Verdict w={w} />
+        </span>
+        <span className="dz-tile-s">{w.docs?.length || 0} documents</span>
+      </div>
+    </div>
+  );
+}
+
+function ImpactMap({ im }) {
+  if (!im) return null;
+  const reqs = im.requirements || [];
+  const fileRisk = Object.fromEntries((im.files || []).map((f) => [f.path, f]));
+  return (
+    <section className="dz-section">
+      <h2>Impact map</h2>
+      <div className="dz-legend" aria-hidden="true">
+        {KINDS.map(([k, label, cls]) => (
+          <span key={k} className={"dz-kind " + cls}>
+            {label}
+          </span>
+        ))}
+      </div>
+      <div className="dz-impact" role="table" aria-label="Requirements the work touches">
+        <div className="dz-row dz-head" role="row">
+          <span role="columnheader">Requirement</span>
+          <span role="columnheader">Files</span>
+          <span role="columnheader">Tests</span>
+        </div>
+        {KINDS.flatMap(([k, label, cls]) =>
+          reqs
+            .filter((r) => r.kind === k)
+            .map((r) => (
+              <div
+                className={"dz-row" + (k === "KEEP" && !r.tests?.length ? " dz-row-alert" : "")}
+                role="row"
+                key={k + r.id}
+              >
+                <span role="cell" className="dz-req">
+                  <span className={"dz-kind " + cls}>{label}</span>
+                  <code className="dz-id">{r.id}</code>
+                  <span className={k === "REMOVE" ? "dz-removed" : ""}>{r.text}</span>
+                </span>
+                <span role="cell" className="dz-list">
+                  {(r.files || []).map((f) => (
+                    <button
+                      key={f}
+                      className={"dz-file dz-risk-" + (fileRisk[f]?.risk || "none")}
+                      title={fileRisk[f]?.why || f}
+                      onClick={() => openPreview(f)}
+                    >
+                      {f.split("/").pop()}
+                    </button>
+                  ))}
+                </span>
+                <span role="cell" className="dz-list">
+                  {r.tests?.length ? (
+                    r.tests.map((t) => (
+                      <code key={t} className="dz-test" title={t}>
+                        {t.split(/::|\//).pop()}
+                      </code>
+                    ))
+                  ) : k === "REMOVE" ? (
+                    <span className="muted">–</span>
+                  ) : k === "ADD" ? (
+                    <span className="muted">new test to write</span>
+                  ) : (
+                    <span className="dz-notest">
+                      <Icon.warn /> no test
+                    </span>
+                  )}
+                </span>
+              </div>
+            )),
+        )}
+      </div>
+      {im.files?.length > 0 && (
+        <div className="dz-files">
+          <h3 className="dz-sub">Files the plan changes</h3>
+          {im.files.map((f) => (
+            <div key={f.path} className="dz-file-row">
+              <span className={"dz-risk dz-risk-" + (f.risk || "none")}>{f.risk || "–"}</span>
+              <button className="link mono" onClick={() => openPreview(f.path)}>
+                {f.path}
+              </button>
+              <span className="muted">{f.why}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Documents({ w }) {
+  const d = ds();
+  const doc = w.docs.find((x) => x.name === d.doc) || w.docs[0];
+  return (
+    <section className="dz-section">
+      <h2>Documents</h2>
+      <div className="dz-docs">
+        <ol className="dz-doclist">
+          {w.docs.map((x) => (
+            <li key={x.name}>
+              <button
+                className={"dz-docbtn" + (x === doc ? " on" : "")}
+                aria-current={x === doc}
+                onClick={() => {
+                  d.doc = x.name;
+                  update();
+                }}
+              >
+                <span>{x.title}</span>
+                <code>{x.name}</code>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <article className="dz-doc">
+          <div className="dz-doc-head">
+            <b>{doc.title}</b>
+            <button className="link" onClick={() => openPreview(doc.path)}>
+              Open {doc.name}
+            </button>
+          </div>
+          <MdView text={doc.markdown.replace(/^\s*# [^\n]*\n/, "")} />
+        </article>
+      </div>
+    </section>
+  );
+}
+
+export function Dossier() {
+  const d = ds();
+  const isTrack = !!S.wf?.id && !S.wf.id.startsWith("speckit");
+  useEffect(() => {
+    loadDossier();
+  }, [S.wf?.id, S.wf?.steps?.map((s) => s.status).join()]);
+  if (!isTrack)
+    return (
+      <EmptyState
+        icon={<Icon.file />}
+        title="A dossier is kept for work on an existing project"
+        actions={[["Go to Run", () => ((S.view = "workflow"), update()), true]]}
+      >
+        Pick <b>Fix a bug</b>, <b>Change existing code</b>, <b>Refactor</b>, <b>Modernize</b> or{" "}
+        <b>Migrate</b> under Work on the Run tab. Each bug or change then gets its record here: the baseline,
+        the impact map, the verdict and its documents, ready to export for a review.
+      </EmptyState>
+    );
+  const w = d.work;
+  if (d.error) return <div className="banner error">{d.error}</div>;
+  if (!w) return null;
+  if (!w.folder)
+    return (
+      <EmptyState icon={<Icon.file />} title="Nothing recorded yet">
+        The first step that asks for input starts this work's folder; its documents, impact map and verdict
+        show here as the steps write them.
+      </EmptyState>
+    );
+  return (
+    <div className="dz">
+      <header className="dz-top">
+        <div className="dz-title">
+          <span className="dz-track">{S.wf?.name}</span>
+          <h1>{w.name}</h1>
+          <code className="muted">{w.folder}</code>
+        </div>
+        <div className="dz-acts">
+          {w.all?.length > 1 && (
+            <select
+              aria-label="Which piece of work"
+              value={w.folder.split("/").pop()}
+              onChange={(e) => loadDossier(e.target.value)}
+            >
+              {w.all.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </select>
+          )}
+          <span className="muted">Export</span>
+          {[
+            ["docx", "Word"],
+            ["pdf", "PDF"],
+            ["html", "Web page"],
+            ["md", "Markdown"],
+          ].map(([to, label]) => (
+            <button key={to} className="btn secondary" disabled={!!d.busy} onClick={() => exportAs(to)}>
+              {d.busy === to ? "Saving…" : label}
+            </button>
+          ))}
+        </div>
+      </header>
+      <Tiles w={w} />
+      {w.untested > 0 && (
+        <div className="banner warn dz-banner">
+          <Icon.warn />{" "}
+          <span>
+            <b>
+              {w.untested} kept requirement{w.untested === 1 ? " has" : "s have"} no test.
+            </b>{" "}
+            They are what the change could break without anyone noticing: tasks.md should write their tests
+            before the change.
+          </span>
+        </div>
+      )}
+      <ImpactMap im={w.impact} />
+      {w.docs?.length > 0 ? (
+        <Documents w={w} />
+      ) : (
+        <p className="muted">No documents yet: the steps write them in {w.folder}/.</p>
+      )}
+    </div>
+  );
+}

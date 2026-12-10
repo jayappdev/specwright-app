@@ -211,7 +211,11 @@ Write change.md:
 		workflow.ChangePlanCmd: `Read the baseline (` + base + `) and the folder's change.md (or characterize.md for a refactoring: then behaviour must stay exactly the same). No code in this step.
 The stack is fixed: follow conventions.md, reuse what the project has, and add no framework or dependency unless the change cannot be done without it (say why).
 1. plan.md: the files and modules that change, each with why; the impact: the requirements touched and the tests that cover them, and the KEEP requirements with no test (tests to add first); the risks; how to roll it out, and back.
-2. tasks.md: the work as a checklist in order, tests first, each task small (under half a day): "- [ ] T1 <what>: <files> (requirement ids)".`,
+2. tasks.md: the work as a checklist in order, tests first, each task small (under half a day): "- [ ] T1 <what>: <files> (requirement ids)".
+3. impact.json, the impact map the app shows (plain JSON, nothing around it):
+{"requirements": [{"id": "CH-001", "kind": "ADD", "text": "When …, the system shall …", "files": ["src/…"], "tests": ["the test's file::name"]}],
+ "files": [{"path": "src/…", "why": "…", "risk": "low"}]}
+kind is ADD, CHANGE, REMOVE or KEEP (every requirement of change.md or characterize.md); tests are the existing tests that cover it ([] when none: a KEEP requirement without a test gets one first, in tasks.md); risk is low, medium or high.`,
 		workflow.ChangeDoCmd: `Read plan.md and tasks.md first. Work through tasks.md in order (only the scope given, when one is):
 for each task, write its test first when it has one, make the change, run the related tests, then tick it ("- [x]"). Stop at the first failure you cannot fix, and say why.
 No unrelated changes. Write implement.md: per task, what changed (files) and the tests' results.`,

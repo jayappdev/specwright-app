@@ -1,0 +1,404 @@
+/* Spec workflow › Dossier (views/Dossier.jsx): a piece of work's record */
+.dz {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1180px;
+  padding-top: 12px;
+}
+.dz-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dz-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dz-title h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.dz-track {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.dz-acts {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dz-acts select {
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+.dz-acts .btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+/* the summary: five tiles */
+.dz-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.dz-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  min-height: 86px;
+}
+.dz-tile-k {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dz-tile-v {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.dz-tile-s {
+  font-size: 12px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.dz-tile-s svg {
+  width: 13px;
+  height: 13px;
+}
+.dz-tile-alert {
+  border-color: color-mix(in srgb, var(--error) 55%, var(--border));
+  box-shadow: inset 3px 0 0 var(--error);
+}
+.dz-tile-alert .dz-tile-v,
+.dz-tile-alert .dz-tile-s {
+  color: var(--error);
+}
+.dz-tile-verdict {
+  font-size: 15px;
+  padding: 4px 0 2px;
+}
+
+/* the verdict: icon and label */
+.dz-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.dz-verdict svg {
+  width: 14px;
+  height: 14px;
+}
+.dz-pass {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+.dz-fail {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+.dz-pending {
+  color: var(--muted);
+}
+.dz-banner {
+  margin: 0;
+}
+
+.dz-section h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+/* the impact map */
+.dz-legend {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.dz-kind {
+  display: inline-block;
+  min-width: 62px;
+  text-align: center;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.dz-add {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+}
+.dz-change {
+  color: var(--info);
+  background: color-mix(in srgb, var(--info) 9%, transparent);
+}
+.dz-remove {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+}
+.dz-keep {
+  color: var(--muted);
+}
+.dz-impact {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.dz-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  align-items: start;
+  font-size: 13px;
+}
+.dz-row:first-child {
+  border-top: 0;
+}
+.dz-head {
+  font-size: 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 7%, transparent);
+}
+.dz-impact .dz-head {
+  display: grid;
+}
+.dz-row-alert {
+  background: color-mix(in srgb, var(--error) 6%, transparent);
+  box-shadow: inset 3px 0 0 var(--error);
+}
+.dz-req {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.dz-req .dz-kind {
+  flex: none;
+}
+.dz-id {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dz-removed {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.dz-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dz-file,
+.dz-test {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--code-bg);
+  border: 1px solid transparent;
+  color: inherit;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dz-file {
+  cursor: pointer;
+}
+.dz-file:hover {
+  border-color: var(--link);
+}
+.dz-file.dz-risk-high {
+  border-color: color-mix(in srgb, var(--error) 60%, transparent);
+}
+.dz-notest {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--error);
+}
+.dz-notest svg {
+  width: 13px;
+  height: 13px;
+}
+.dz-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 6px 0 2px;
+}
+.dz-files {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.dz-file-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1.2fr) minmax(0, 2fr);
+  gap: 10px;
+  align-items: baseline;
+}
+.dz-file-row .link {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dz-risk {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.dz-risk.dz-risk-medium {
+  color: var(--warn);
+}
+.dz-risk.dz-risk-high {
+  color: var(--error);
+}
+
+/* the documents: their list and the one open */
+.dz-docs {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.dz-doclist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 0;
+  counter-reset: doc;
+}
+.dz-docbtn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 10px 6px 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  counter-increment: doc;
+}
+.dz-docbtn::before {
+  content: counter(doc);
+  position: absolute;
+  left: 8px;
+  top: 7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.dz-docbtn span {
+  font-size: 13px;
+  font-weight: 500;
+}
+.dz-docbtn code {
+  font-size: 11px;
+  color: var(--muted);
+}
+.dz-docbtn:hover {
+  background: var(--hover);
+}
+.dz-docbtn.on {
+  background: var(--select-bg);
+}
+.dz-docbtn.on::before {
+  background: var(--link);
+  color: var(--btn-fg);
+}
+.dz-doc {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  background: var(--surface);
+  min-width: 0;
+}
+.dz-doc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.dz-doc-head .link {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .dz-row,
+  .dz-docs {
+    grid-template-columns: 1fr;
+  }
+  .dz-doclist {
+    position: static;
+  }
+}
+
+/* Autopilot on the Spec workflow screen (Workflow.jsx) */
+.wf-autopilot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.wf-impact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

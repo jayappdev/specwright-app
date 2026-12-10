@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"codegen/internal/workflow"
 )
@@ -217,5 +218,180 @@ func TestSlicedTracks(t *testing.T) {
 	g := trackGuide(t.TempDir(), "", workflow.TrackMigrate, workflow.SlicesCmd)
 	if !strings.Contains(g, "cutover.md") {
 		t.Fatal(g)
+	}
+}
+
+// A piece of work's record: its documents in order, the impact map and
+// the kept requirements without a test, the verdict, and the dossier.
+func TestTrackWorkAndDossier(t *testing.T) {
+	h, ws := newHub(t)
+	if _, err := h.TrackWorkOf(""); err == nil {
+		t.Fatal("the Spec workflow has no work folders")
+	}
+	if _, err := h.SwitchTrack(workflow.TrackChange); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := h.TrackWorkOf(""); err != nil || w.Folder != "" || w.Baseline.Exists {
+		t.Fatal(err, w)
+	}
+	_ = os.MkdirAll(filepath.Join(ws, "baseline"), 0o755)
+	_ = os.WriteFile(filepath.Join(ws, "baseline", "requirements.md"), []byte("- EX-001 a\n- EX-002 b\n- EX-001 again\n"), 0o644)
+	dir := filepath.Join(ws, "changes", "001-store-credit")
+	_ = os.MkdirAll(dir, 0o755)
+	write := func(n, s string) { _ = os.WriteFile(filepath.Join(dir, n), []byte(s), 0o644) }
+	write("plan.md", "# Plan\n\n## Files\n\ncheckout/pay.go\n")
+	write("change.md", "# Store credit\n\nADD CH-001\n")
+	write("impact.json", `{"requirements":[{"id":"CH-001","kind":"add","text":"When credit, offer it.","files":["checkout/pay.go"],"tests":[]},
+	 {"id":"EX-001","kind":"KEEP","text":"Never overcharge.","files":["checkout/pay.go"],"tests":["pay_test.go::TestNever"]},
+	 {"id":"EX-002","kind":"KEEP","text":"Release on failure.","files":["wallet.go"],"tests":[]}],
+	 "files":[{"path":"checkout/pay.go","why":"split","risk":"high"}]}`)
+	w, err := h.TrackWorkOf("")
+	if err != nil || w.Folder != "changes/001-store-credit" || w.Name != "Store credit (001)" || w.Closed {
+		t.Fatal(err, w)
+	}
+	if len(w.Docs) != 2 || w.Docs[0].Name != "change.md" || w.Docs[1].Title != "Plan" {
+		t.Fatal("documents in reading order", w.Docs)
+	}
+	if w.Impact == nil || w.Impact.Requirements[0].Kind != "ADD" || w.Untested != 1 {
+		t.Fatal("impact map: only kept requirements without a test count", w.Impact, w.Untested)
+	}
+	if !w.Baseline.Exists || w.Baseline.Requirements != 2 || w.Verdict != "" {
+		t.Fatal(w.Baseline, w.Verdict)
+	}
+	write("verify.md", "# Verify\n\n| a | b |\n\n**NOT VERIFIED**\n")
+	if w, _ = h.TrackWorkOf(""); w.Verdict != "NOT VERIFIED" || w.Passed {
+		t.Fatal(w.Verdict)
+	}
+	write("verify.md", "# Verify\n\nVERIFIED\n\nFixed: …\n")
+	if w, _ = h.TrackWorkOf("001-store-credit"); w.Verdict != "VERIFIED" || !w.Passed {
+		t.Fatal(w.Verdict)
+	}
+	md := DossierMarkdown(w, "")
+	for _, want := range []string{"# Change existing code: Store credit (001)", "**VERIFIED**", "## Impact", "1 kept requirements have no test", "| CH-001: When credit, offer it. | ADD |", "## The change", "### Files"} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("dossier lacks %q:\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "# Store credit\n") {
+		t.Fatal("a document's own title gives way to its section")
+	}
+	for _, to := range []string{"md", "docx", "pdf", "html"} {
+		p, err := h.ExportDossier("", to)
+		if err != nil || p != "changes/001-store-credit/dossier."+to {
+			t.Fatal(to, p, err)
+		}
+		if fi, err := os.Stat(filepath.Join(ws, p)); err != nil || fi.Size() < 100 {
+			t.Fatal(to, err)
+		}
+	}
+	if _, err := h.TrackWorkOf("../etc"); err == nil {
+		t.Fatal("only the kind's own folders")
+	}
+}
+
+// Autopilot: kept with the workflow; only read-only steps lose their
+// gate.
+func TestAutopilot(t *testing.T) {
+	h, ws := newHub(t)
+	if _, err := h.SwitchTrack(workflow.TrackChange); err != nil {
+		t.Fatal(err)
+	}
+	if wf, err := h.SetAutopilot(true); err != nil || !wf.Autopilot {
+		t.Fatal(err)
+	}
+	if w, _ := workflow.Load(ws, "change"); !w.Autopilot {
+		t.Fatal("saved with the workflow")
+	}
+	for _, c := range []string{workflow.DiscoverCmd, workflow.CauseCmd, workflow.InventoryCmd, workflow.MapCmd} {
+		if !workflow.ReadOnlyCmd(c) {
+			t.Fatal(c)
+		}
+	}
+	for _, c := range []string{workflow.ReproduceCmd, workflow.FixCmd, workflow.ChangeDoCmd, workflow.ChangeCheckCmd, workflow.CharacterizeCmd, workflow.SliceCmd} {
+		if workflow.ReadOnlyCmd(c) {
+			t.Fatal("changes code or is the last check:", c)
+		}
+	}
+	// nothing to start after a step that is not done
+	h.autopilotNext("discover")
+	if h.activeRun() != nil {
+		t.Fatal("no run")
+	}
+}
+
+// The baseline becomes a knowledge base once it exists, and the steps
+// after Discover get what it says about their input.
+func TestBaselineKnowledgeBase(t *testing.T) {
+	h, ws := newHub(t)
+	h.indexBaseline()
+	if h.baselineKB(ws, "") != "" {
+		t.Fatal("no baseline, no knowledge base")
+	}
+	_ = os.MkdirAll(filepath.Join(ws, "baseline"), 0o755)
+	_ = os.WriteFile(filepath.Join(ws, "baseline", "requirements.md"), []byte("# Checkout\n\n- EX-012 The system shall never charge more than the order total (checkout/pay.go).\n"), 0o644)
+	h.indexBaseline()
+	id := h.baselineKB(ws, "")
+	if id == "" {
+		t.Fatal("made")
+	}
+	h.indexBaseline() // once only
+	n := 0
+	for _, k := range h.loadKBs(ws) {
+		if k.ID == id {
+			n++
+			if k.Indexed.IsZero() || k.Name != "Baseline" {
+				t.Fatal(k)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatal(n)
+	}
+	st := workflow.Step{Cmd: workflow.ChangeSpecCmd, Input: "never charge more than the order total"}
+	if b := h.baselineBrief(ws, "", st); !strings.Contains(b, "EX-012") {
+		t.Fatal(b)
+	}
+	if b := h.baselineBrief(ws, "", workflow.Step{Cmd: workflow.DiscoverCmd, Input: "x"}); b != "" {
+		t.Fatal("Discover writes the baseline: nothing to brief")
+	}
+}
+
+// Autopilot end to end: Discover runs without stopping, then Specify
+// starts on its own and waits at its gate.
+func TestAutopilotRunsOn(t *testing.T) {
+	h, _ := newHub(t)
+	if _, err := h.SwitchTrack(workflow.TrackChange); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SetAutopilot(true); err != nil {
+		t.Fatal(err)
+	}
+	setInput(t, h, "specify", "Pay with store credit")
+	ch, unsub := h.Bus.Subscribe(4096, nil)
+	defer unsub()
+	id, err := h.RunStep("discover")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, ch, id, "run.end")
+	to := time.After(10 * time.Second)
+	for {
+		select {
+		case e := <-ch:
+			if e.Step == "specify" && e.Type == "gate.wait" {
+				wf, _ := h.Workflow()
+				if wf.Steps[0].Status != "done" {
+					t.Fatal("discover approved without a gate:", wf.Steps[0].Status)
+				}
+				_ = h.CancelRun(e.RunID)
+				waitFor(t, ch, e.RunID, "run.end")
+				return
+			}
+			if e.Step == "discover" && e.Type == "gate.wait" {
+				t.Fatal("Autopilot: Discover does not stop")
+			}
+		case <-to:
+			t.Fatal("Specify did not start on its own")
+		}
 	}
 }

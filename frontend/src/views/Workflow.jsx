@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { backend } from "../backend.js";
 import { Pane } from "../Pane.jsx";
 import { ModelPicker } from "../ModelPicker.jsx";
@@ -23,6 +24,7 @@ import {
 import { Icon } from "../ui.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { StepQueue } from "./StepQueue.jsx";
+import { loadDossier } from "./Dossier.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
@@ -467,6 +469,71 @@ async function nextIteration(wf) {
   }
 }
 
+// Autopilot (core/autopilot.go): the steps that only read the code and
+// write documents run without stopping, and each approved step starts the
+// next; it still stops for approval at every step that changes code
+function AutopilotSwitch({ wf }) {
+  return (
+    <label
+      className="wf-autopilot"
+      title="Discover, Root cause, Inventory and Map run without stopping, and the next step starts once one is approved. Every step that changes code or tests, and the last check, still waits for your approval."
+    >
+      <input
+        type="checkbox"
+        checked={!!wf.autopilot}
+        onChange={async (e) => {
+          try {
+            S.wf = await backend.SetAutopilot(e.target.checked);
+            update();
+          } catch (err) {
+            toast(errMsg(err), "error");
+          }
+        }}
+      />
+      Autopilot
+    </label>
+  );
+}
+
+// the impact map, in short, on the steps after the plan (the whole of it
+// is on the Dossier tab)
+const IMPACT_STEPS = ["implement", "verify", "plan"];
+function ImpactNote({ wf, st }) {
+  const statuses = wf.steps.map((x) => x.status).join();
+  useEffect(() => {
+    loadDossier("");
+  }, [wf.id, statuses]);
+  const w = S.dossier?.work;
+  const im = w?.impact;
+  if (!im || !IMPACT_STEPS.includes(st.id)) return null;
+  const n = (k) => im.requirements?.filter((r) => r.kind === k).length || 0;
+  return (
+    <div className={"banner wf-impact" + (w.untested ? " warn" : "")}>
+      {w.untested ? <Icon.warn /> : <Icon.info />}
+      <span>
+        <b>Impact:</b> {n("ADD")} added, {n("CHANGE")} changed, {n("REMOVE")} removed, {n("KEEP")} kept;{" "}
+        {im.files?.length || 0} files.
+        {w.untested > 0 && (
+          <>
+            {" "}
+            <b>
+              {w.untested} kept requirement{w.untested === 1 ? " has" : "s have"} no test
+            </b>
+            : write {w.untested === 1 ? "it" : "them"} first.
+          </>
+        )}
+      </span>
+      <button
+        className="link"
+        style={{ marginLeft: "auto" }}
+        onClick={() => ((S.view = "dossier"), update())}
+      >
+        Open the impact map
+      </button>
+    </div>
+  );
+}
+
 // what comes after the last step: the next slice (sliced tracks), or the
 // next bug, change or iteration
 function NextActions({ wf, link }) {
@@ -662,6 +729,7 @@ export function Workflow() {
           </h1>
           {statePill(state)}
           <TrackSwitch wf={wf} disabled={state === "running" || state === "paused"} />
+          {trackOf(wf).id !== "feature" && <AutopilotSwitch wf={wf} />}
           {(S.ws.projects || []).length > 0 && (
             <span className="wf-project" title="Each project has its own workflow progress">
               <ProjectPicker
@@ -727,6 +795,7 @@ export function Workflow() {
             </button>
           </div>
         )}
+        {trackOf(wf).id !== "feature" && <ImpactNote wf={wf} st={st} />}
         {trackOf(wf).intro && i === 0 && state !== "done" && (
           <div className="banner wf-bug-note">
             <Icon.info />{" "}
