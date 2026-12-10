@@ -2,10 +2,12 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -45,8 +47,7 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	var calls atomic.Int32
 	old := condenseCall
 	t.Cleanup(func() { condenseCall = old })
-	condenseCall = func(_ *Hub, _, prompt string) (string, store.Usage, error) {
-		calls.Add(1)
+	script := func(prompt string) (string, store.Usage, error) {
 		u := store.Usage{InputTokens: 100, OutputTokens: 20}
 		switch {
 		case strings.HasPrefix(prompt, "Below are the condensed documents"):
@@ -58,6 +59,17 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 		default:
 			return "## What to do\n- Islands: 5 days.\n- Over 30 kg: freight.", u, nil
 		}
+	}
+	var pmu sync.Mutex
+	var parents []string // each call continues the one before: one Ask AI conversation
+	condenseCall = func(_ *Hub, _ context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
+		id := fmt.Sprintf("run-%d", calls.Add(1))
+		pmu.Lock()
+		parents = append(parents, c.Parent)
+		pmu.Unlock()
+		c.Started(id)
+		out, u, err := script(prompt)
+		return out, id, u, err
 	}
 	wait := func() CondenseState {
 		t.Helper()
@@ -84,6 +96,9 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	}
 	if n := calls.Load(); n != 4 { // two documents, one retry, the summary
 		t.Fatal("AI calls:", n)
+	}
+	if st.Conversation != "run-1" || st.Run != "run-4" || !slices.Equal(parents, []string{"", "run-1", "run-2", "run-3"}) {
+		t.Fatalf("one Ask AI conversation: %s %s %v", st.Conversation, st.Run, parents)
 	}
 	for _, d := range st.Docs {
 		if len(d.Missing) != 0 || d.Error != "" || d.Size == 0 {

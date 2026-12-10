@@ -149,6 +149,20 @@ export function openToolChat(prompt, name) {
   setTimeout(() => document.querySelector(".pg-composer textarea")?.focus(), 50);
 }
 
+// openConversation: Ask AI, at the conversation a run is in (the app's own
+// background AI work, e.g. condensing a knowledge base, runs there)
+export async function openConversation(id) {
+  S.view = "playground";
+  update();
+  await loadPast(true);
+  const p = pg();
+  if (!p.runs.some((r) => r.id === id)) {
+    p.loaded = false;
+    await loadPast(true);
+  }
+  select(id);
+}
+
 // Start a new prompt in the playground that continues from earlier runs.
 // o (from Flows › Start): its sources and switches, and carry: the runs
 // whose tools and commands (their inputs and outputs) the first question

@@ -46,13 +46,17 @@ type Hub struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	mu         sync.RWMutex
-	root       string
-	profile    *workflow.Profile
-	wf         *workflow.Workflow
-	exts       *extension.Store
-	pkgs       *extension.PackageStore
-	runner     *workflow.Runner
+	mu      sync.RWMutex
+	root    string
+	profile *workflow.Profile
+	wf      *workflow.Workflow
+	exts    *extension.Store
+	pkgs    *extension.PackageStore
+	runner  *workflow.Runner
+	// side runs the app's own background AI work (condensing a knowledge
+	// base) as Ask AI runs, beside the person's own: the runner takes one
+	// run at a time (sideai.go)
+	side       *workflow.Runner
 	watcher    *watch.Watcher
 	stopWatch  context.CancelFunc
 	agentName  string
@@ -435,6 +439,9 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 			return func(tool string, input map[string]any) bool { return extension.AutoAllowCopilot(tool, input, dirs) }
 		},
 		AskUser: h.askAgentQuestion}
+	rn := h.runner // the side runner: the same settings, its own runs (sideai.go)
+	h.side = &workflow.Runner{Bus: rn.Bus, Store: rn.Store, Agents: rn.Agents, Workspace: rn.Workspace, Env: rn.Env, MCPConfig: rn.MCPConfig,
+		OnStatus: rn.OnStatus, ToolsReached: rn.ToolsReached, AskPermission: rn.AskPermission, AutoAllow: rn.AutoAllow, AskUser: rn.AskUser}
 	h.tools.SetRoot(abs)
 	h.watcher = watch.New(abs, time.Second)
 	w0 := h.watcher
@@ -443,6 +450,7 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 			h.onFiles(ch)
 		}
 	}
+	h.side.Flush = h.runner.Flush
 	wctx, stop := context.WithCancel(h.ctx)
 	h.stopWatch = stop
 	w := h.watcher

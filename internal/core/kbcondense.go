@@ -78,11 +78,39 @@ type CondenseState struct {
 	Tables   []string       `json:"tables,omitempty"`  // tables: searched as they are, not condensed
 	Error    string         `json:"error,omitempty"`
 	Usage    store.Usage    `json:"usage"`
+	// the Ask AI conversation its AI calls are in (its first run), and the
+	// run working now: watch it there
+	Conversation string `json:"conversation,omitempty"`
+	Run          string `json:"run,omitempty"`
 }
 
-// condenseCall is the AI call (tests replace it).
-var condenseCall = func(h *Hub, root, prompt string) (string, store.Usage, error) {
-	return h.designAgent(root, prompt, "")
+// condenseCall is the AI call, an Ask AI run (tests replace it).
+var condenseCall = func(h *Hub, ctx context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
+	return h.sideAI(ctx, prompt, c)
+}
+
+// aiFunc: one AI call of a condensing job; ask is what Ask AI shows
+type aiFunc func(prompt, ask string) (string, store.Usage, error)
+
+// jobAI: a job's AI calls, one Ask AI conversation, each run shown on the
+// card while it works
+func (h *Hub) jobAI(ctx context.Context, kb KnowledgeBase, job *condenseJob) aiFunc {
+	return func(prompt, ask string) (string, store.Usage, error) {
+		condenseMu.Lock()
+		parent := job.state.Run
+		condenseMu.Unlock()
+		c := sideCall{Title: "Condense the knowledge base " + kb.Name, Ask: ask, Parent: parent, Started: func(id string) {
+			condenseMu.Lock()
+			if job.state.Conversation == "" {
+				job.state.Conversation = id
+			}
+			job.state.Run = id
+			condenseMu.Unlock()
+			h.condenseProgress(job, ask)
+		}}
+		out, _, u, err := condenseCall(h, ctx, prompt, c)
+		return out, u, err
+	}
 }
 
 type condenseJob struct {
@@ -295,7 +323,8 @@ func (h *Hub) condenseProgress(job *condenseJob, msg string) {
 	condenseMu.Lock()
 	st := *job.state
 	condenseMu.Unlock()
-	h.Bus.Publish(bus.Event{Type: "kb.condense", Summary: msg, Data: map[string]any{"kb": st.KB, "done": st.Done, "total": st.Total, "running": st.Running}})
+	h.Bus.Publish(bus.Event{Type: "kb.condense", Summary: msg, Data: map[string]any{"kb": st.KB, "done": st.Done, "total": st.Total, "running": st.Running,
+		"run": st.Run, "conversation": st.Conversation}})
 }
 
 func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, todo []condenseSource, job *condenseJob, resummarise bool) {
@@ -308,9 +337,10 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		delete(condenseJobs, root+"\x00"+kb.ID)
 		condenseMu.Unlock()
 		_ = saveCondensed(root, final)
-		h.ledgerAI(root, ledgerKnowledge, "condense", "", final.Error != "", final.Usage)
+		// its AI calls are Ask AI runs: Metrics counts them there
 		h.condenseProgress(job, "done")
 	}()
+	ai := h.jobAI(ctx, kb, job)
 	dir := condenseDir(root, kb.ID)
 	_ = os.MkdirAll(filepath.Join(dir, "docs"), 0o755)
 	used := map[string]bool{}
@@ -328,7 +358,7 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		st.Doing = s.title
 		condenseMu.Unlock()
 		h.condenseProgress(job, "condensing "+s.title)
-		md, missing, u, err := h.condenseDoc(ctx, root, s)
+		md, missing, u, err := h.condenseDoc(ctx, ai, s)
 		d := CondensedDoc{Name: s.name, Title: s.title, Stamp: s.stamp, Bytes: len(s.text), Missing: missing, At: time.Now()}
 		if err != nil {
 			d.Error = shortErr(err)
@@ -355,7 +385,7 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		st.Doing = "the summary"
 		docs := append([]CondensedDoc(nil), st.Docs...)
 		condenseMu.Unlock()
-		sum, u, err := h.condenseSummary(root, kb, docs)
+		sum, u, err := h.condenseSummary(root, ai, kb, docs)
 		condenseMu.Lock()
 		st.Usage.Add(u)
 		if err != nil {
@@ -425,21 +455,21 @@ YOUR VERSION:
 
 // condenseDoc condenses one document (in parts when long), checks it
 // against the original, and asks once more for what it dropped.
-func (h *Hub) condenseDoc(ctx context.Context, root string, s condenseSource) (string, []string, store.Usage, error) {
+func (h *Hub) condenseDoc(ctx context.Context, ai aiFunc, s condenseSource) (string, []string, store.Usage, error) {
 	var total store.Usage
 	var parts []string
 	for _, chunk := range splitChunks(s.text, condenseChunk) {
 		if ctx.Err() != nil {
 			return "", nil, total, ctx.Err()
 		}
-		md, u, err := condenseCall(h, root, fmt.Sprintf(condensePrompt, s.title, chunk))
+		md, u, err := ai(fmt.Sprintf(condensePrompt, s.title, chunk), "Condense "+s.title)
 		total.Add(u)
 		if err != nil {
 			return "", nil, total, err
 		}
 		md = cleanCondensed(md)
 		if missing := condenseMissing(chunk, md); len(missing) > 0 && ctx.Err() == nil {
-			again, u, err := condenseCall(h, root, fmt.Sprintf(condenseRetry, "- "+strings.Join(missing, "\n- "), md))
+			again, u, err := ai(fmt.Sprintf(condenseRetry, "- "+strings.Join(missing, "\n- "), md), fmt.Sprintf("Condense %s: put back %d dropped items", s.title, len(missing)))
 			total.Add(u)
 			if err == nil && strings.TrimSpace(again) != "" {
 				if again = cleanCondensed(again); len(condenseMissing(chunk, again)) < len(missing) {
@@ -596,7 +626,7 @@ Reply with the Markdown only.
 
 %s`
 
-func (h *Hub) condenseSummary(root string, kb KnowledgeBase, docs []CondensedDoc) (string, store.Usage, error) {
+func (h *Hub) condenseSummary(root string, ai aiFunc, kb KnowledgeBase, docs []CondensedDoc) (string, store.Usage, error) {
 	var b strings.Builder
 	for _, d := range docs {
 		if d.File == "" {
@@ -626,7 +656,7 @@ func (h *Hub) condenseSummary(root string, kb KnowledgeBase, docs []CondensedDoc
 	if kb.Desc != "" {
 		desc = " (" + kb.Desc + ")"
 	}
-	md, u, err := condenseCall(h, root, fmt.Sprintf(condenseSummaryPrompt, kb.Name, desc, b.String()))
+	md, u, err := ai(fmt.Sprintf(condenseSummaryPrompt, kb.Name, desc, b.String()), "Summarise "+kb.Name+": topics, key terms, questions it answers")
 	return cleanCondensed(md), u, err
 }
 

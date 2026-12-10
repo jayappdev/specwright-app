@@ -88,8 +88,13 @@ the AI searches: the originals (the default), the condensed versions, or
 both. Condensing again redoes only the documents that changed since (index
 the knowledge base first, so it sees the changes). It costs one AI
 request per document (more for long ones) and one for the summary; the
-card says how many before it starts, and Metrics counts them under
-Knowledge bases. Tables are searched as they are.
+card says how many before it starts.
+
+Each AI request is a run in **Ask AI**, all in one conversation named
+"Condense the knowledge base …": **Watch in Ask AI** on the card opens it,
+so you see what the AI writes as it goes. They run beside your own
+questions, so Ask AI stays free while it condenses. Metrics counts them
+under Ask AI. Tables are searched as they are.
 
 ## Tags and folding
 
