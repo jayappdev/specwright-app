@@ -23,6 +23,7 @@ const (
 	ledgerTools     = "tools"     // writing or testing a tool, writing a script
 	ledgerToolAI    = "tool-ai"   // a tool's own AI, outside any run
 	ledgerKnowledge = "knowledge" // condensing knowledge bases
+	ledgerFeedback  = "feedback"  // proposals from feedback on an answer
 )
 
 // Metrics sources, in the order Metrics shows them.
@@ -58,7 +59,7 @@ func sourceOf(e store.LedgerEntry) string {
 		return srcFlows
 	case strings.HasPrefix(w, ledgerChat):
 		return srcChats
-	case w == PlaygroundStep:
+	case w == PlaygroundStep, w == ledgerFeedback:
 		return srcAsk
 	case w == ledgerDesigner:
 		return srcDesigner

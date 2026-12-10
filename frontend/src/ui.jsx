@@ -223,6 +223,12 @@ export const Icon = {
   ),
   trash: mk(<path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5" />),
   send: mk(<path d="M2 8l12-5.5L9.5 14 7.5 9zM7.5 9L14 2.5" />),
+  thumbUp: mk(
+    <path d="M2.5 7h2.5v6.5H2.5zM5 7l2.5-4.5c1 0 1.7.8 1.5 1.8L8.5 6.5h4a1 1 0 011 1.2l-1 5a1 1 0 01-1 .8H5" />,
+  ),
+  thumbDown: mk(
+    <path d="M2.5 9h2.5V2.5H2.5zM5 9l2.5 4.5c1 0 1.7-.8 1.5-1.8L8.5 9.5h4a1 1 0 001-1.2l-1-5a1 1 0 00-1-.8H5" />,
+  ),
   copy: mk(
     <>
       <rect x="5" y="5" width="8.5" height="8.5" rx="1.5" />

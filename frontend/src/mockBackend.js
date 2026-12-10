@@ -8052,6 +8052,61 @@ export function createMockBackend(methods) {
       persist();
       return clone(kb);
     },
+    // feedback on an answer (core feedback.go): the preview proposes one
+    // correction for a knowledge base and one step for a skill
+    async ProposeFeedback(r) {
+      if (!String(r.comment || "").trim() && r.rating !== "down")
+        throw new Error("say what was right or wrong, so the AI knows what to propose");
+      await wait(600);
+      const kb = (db.kbs || []).find((k) => (r.kbs || []).includes(k.id)) || (db.kbs || [])[0];
+      const q = String(r.question || "")
+        .split("\n")[0]
+        .slice(0, 200);
+      const text = String(r.comment || "It was wrong.").trim();
+      return {
+        proposals: [
+          {
+            kind: "knowledge",
+            target: kb?.id || "",
+            targetName: kb?.name || "Corrections",
+            new: !kb,
+            title: "Correction",
+            text: "- " + text,
+            why: "The answer did not have this.",
+            question: q,
+          },
+          {
+            kind: "skill",
+            target: "answer-checks",
+            targetName: "answer-checks",
+            new: true,
+            title: "Check before answering",
+            text: "1. Search the knowledge base for the latest rule first.\n2. " + text,
+            why: "A step to follow next time.",
+            question: q,
+          },
+        ],
+        usage: { inputTokens: 1200, outputTokens: 180 },
+      };
+    },
+    async ApplyFeedback(p) {
+      await wait(300);
+      if (p.kind === "skill") {
+        const file = `.codegen/skills/project/${p.target}/SKILL.md`;
+        db.files[file] =
+          (db.files[file] ||
+            `---\nname: ${p.target}\ndescription: Rules and steps learned from feedback\n---\n\n## Learned from feedback\n`) +
+          `\n### ${p.title}\n\n${p.text}\n`;
+        persist();
+        return { kind: "skill", target: p.target, name: p.target, file, version: "v1" };
+      }
+      const kb = (db.kbs || []).find((k) => k.id === p.target);
+      const id = kb?.id || slug(p.targetName || "corrections");
+      const file = `.codegen/knowledge/notes/corrections-${id}.md`;
+      db.files[file] = (db.files[file] || "# Corrections and decisions\n") + `\n## ${p.title}\n\n${p.text}\n`;
+      persist();
+      return { kind: "knowledge", target: id, name: kb?.name || p.targetName, file };
+    },
     async SearchKnowledgeBase(id, q) {
       const kb = (db.kbs || []).find((k) => k.id === id);
       if (!kb) throw new Error("no knowledge base " + id);
