@@ -13,6 +13,7 @@ import { YourPreferences } from "../components/YourPreferences.jsx";
 import { ApprovalsSettings } from "../components/ApprovalsSettings.jsx";
 import { ErrorBoundary } from "../ErrorBoundary.jsx";
 import { BrowserSettings } from "../components/BrowserSettings.jsx";
+import { FolderSettings } from "../components/FolderStorage.jsx";
 
 // Settings: one place for the app's settings, in tabs. The same settings stay
 // where they were used before too (Run settings on the workflow, Packages &
@@ -20,6 +21,7 @@ import { BrowserSettings } from "../components/BrowserSettings.jsx";
 const TABS = [
   ["appearance", "Appearance"],
   ["you", "Your preferences"],
+  ["folder", "This folder"],
   ["agent", "Agent and model"],
   ["runs", "Runs"],
   ["network", "Network and packages"],
@@ -373,6 +375,7 @@ export function Appearance() {
           </>
         )}
         {tab === "you" && <YourPreferences />}
+        {tab === "folder" && <FolderSettings />}
         {tab === "secrets" && <SecretsSettings />}
         {tab === "approvals" && <ApprovalsSettings />}
         {tab === "browser" && (

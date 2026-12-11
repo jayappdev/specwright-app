@@ -271,3 +271,24 @@ func BenchmarkTextSearch(b *testing.B) {
 		}
 	}
 }
+
+// FlowWright's files kept on this computer (.codegen is a link to its own
+// folder): the tools read and write them; another link out is still refused.
+func TestCodegenLinkIsInside(t *testing.T) {
+	b, root := box(t)
+	data, other := t.TempDir(), t.TempDir()
+	_ = os.WriteFile(filepath.Join(data, "rules.md"), []byte("keep it small\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(other, "secret.txt"), []byte("no\n"), 0o644)
+	if err := os.Symlink(data, filepath.Join(root, ".codegen")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	_ = os.Symlink(other, filepath.Join(root, "elsewhere"))
+	if out := call(t, b, "read_file", map[string]any{"path": ".codegen/rules.md"}); !strings.Contains(out, "keep it small") {
+		t.Fatalf("read through the link: %s", out)
+	}
+	call(t, b, "create_file", map[string]any{"path": ".codegen/notes/new.md", "content": "hi\n"})
+	if got, _ := os.ReadFile(filepath.Join(data, "notes", "new.md")); string(got) != "hi\n" {
+		t.Fatalf("written into FlowWright's folder: %q", got)
+	}
+	callErr(t, b, "read_file", map[string]any{"path": "elsewhere/secret.txt"})
+}

@@ -126,7 +126,11 @@ func (a *App) OpenWorkspace(path string) (core.WorkspaceState, error) {
 	return ok(a.hub.OpenWorkspace(path))
 }
 func (a *App) Workspace() (core.WorkspaceState, error) { return ok(a.hub.Workspace()) }
-func (a *App) SaveProfile(p workflow.Profile) error    { return a.hub.SaveProfile(p) }
+
+// SetStorage moves the folder's FlowWright files: "local" (on this
+// computer) or "project" (.codegen in the folder); internal/storage.
+func (a *App) SetStorage(mode string) (core.WorkspaceState, error) { return ok(a.hub.SetStorage(mode)) }
+func (a *App) SaveProfile(p workflow.Profile) error                { return a.hub.SaveProfile(p) }
 func (a *App) BuildRules(section, mode string) (string, error) {
 	return ok(a.hub.BuildRules(section, mode))
 }

@@ -188,3 +188,50 @@
   width: 20px;
   height: 20px;
 }
+
+/* ---- where FlowWright keeps a folder's files (FolderStorage.jsx) ------------------ */
+.dlg.fs-ask {
+  width: min(520px, calc(100vw - 32px));
+}
+.fs-places {
+  display: grid;
+  gap: 8px;
+}
+.fs-place {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.fs-place:hover {
+  border-color: var(--accent);
+}
+.fs-place.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.fs-place input {
+  margin-top: 3px;
+}
+.fs-place > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fs-path {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.fs-where code {
+  overflow-wrap: anywhere;
+}
+.fs-note,
+.fs-where {
+  margin: 10px 0 0;
+}

@@ -262,6 +262,7 @@ export async function openWorkspace(path, viaPicker) {
     S.wf = ws.workflow;
     S.wsError = "";
     S.lastWorkspace = ws.root;
+    S.askStorage = ws.fresh ? ws.root : ""; // no FlowWright files yet: ask where to keep them (FolderStorage.jsx)
     S.sel = currentStep(S.wf);
     S.files = { list: [], sel: "", content: "", open: {}, compile: null };
     S.history = { runs: [], sel: "", pos: 0, playing: false };

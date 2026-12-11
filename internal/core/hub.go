@@ -26,6 +26,7 @@ import (
 	"codegen/internal/memory"
 	"codegen/internal/safeenv"
 	"codegen/internal/speckit"
+	"codegen/internal/storage"
 	"codegen/internal/store"
 	"codegen/internal/watch"
 	"codegen/internal/workflow"
@@ -387,6 +388,13 @@ type WorkspaceState struct {
 	SpecKit    bool                  `json:"specKit"` // .specify/ exists
 	SpecKitSet speckit.Info          `json:"speckit"`
 	Projects   []SpecProject         `json:"projects"` // the workspace's Spec Kit projects
+	// where FlowWright keeps this folder's files (internal/storage): "project"
+	// (.codegen in the folder), "local" (on this computer) or "none" yet
+	Storage string `json:"storage"`
+	DataDir string `json:"dataDir,omitempty"` // the folder "local" keeps them in
+	// Fresh: the folder had no FlowWright files when it was opened (only on
+	// OpenWorkspace's answer), so the app asks where to keep them
+	Fresh bool `json:"fresh,omitempty"`
 }
 
 // OpenWorkspace makes root the workspace: loads its profile, workflow and
@@ -407,6 +415,10 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 	}
 	if a := h.activeRun(); a != nil {
 		return WorkspaceState{}, errors.New("finish or cancel the running step before switching workspace")
+	}
+	fresh := storage.Mode(abs) == storage.None
+	if err := storage.Repair(abs); err != nil { // its files' folder on this computer was cleared
+		return WorkspaceState{}, fmt.Errorf("FlowWright's folder for %s: %w", filepath.Base(abs), err)
 	}
 	prof, err := workflow.LoadProfile(abs)
 	if err != nil {
@@ -475,7 +487,44 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 		}()
 	}
 	h.Bus.Publish(bus.Event{Type: "workspace.opened", Summary: abs, Data: map[string]any{"root": abs}})
-	return h.Workspace()
+	st, err := h.Workspace()
+	st.Fresh = fresh
+	return st, err
+}
+
+// SetStorage moves the open folder's FlowWright files: "local" keeps them
+// on this computer (the folder keeps only a link that git ignores), and
+// "project" puts them back in the folder as .codegen. Every file moves;
+// the workspace is opened again on its files' new place.
+func (h *Hub) SetStorage(mode string) (WorkspaceState, error) {
+	root, err := h.need()
+	if err != nil {
+		return WorkspaceState{}, err
+	}
+	if a := h.activeRun(); a != nil {
+		return WorkspaceState{}, errors.New("finish or cancel the running step before moving FlowWright's files")
+	}
+	h.mu.Lock()
+	if h.stopWatch != nil { // nothing watches or schedules while the files move
+		h.stopWatch()
+		h.stopWatch = nil
+	}
+	h.mu.Unlock()
+	waitTimeout(&h.sched, 5*time.Second) // as at shutdown: never hang on a stuck trigger
+	switch mode {
+	case storage.Local:
+		_, err = storage.MakeLocal(root)
+	case storage.Project:
+		err = storage.MakeProject(root)
+	default:
+		err = fmt.Errorf("keep the files %q? Choose local or project", mode)
+	}
+	st, oerr := h.OpenWorkspace(root)
+	if err != nil {
+		return st, err
+	}
+	st.Fresh = false
+	return st, oerr
 }
 
 // Workspace returns the current workspace state.
@@ -491,7 +540,8 @@ func (h *Hub) Workspace() (WorkspaceState, error) {
 		return WorkspaceState{}, err
 	}
 	return WorkspaceState{Root: root, Name: filepath.Base(root), Profile: prof, Libraries: h.libsFor(root, prof), Workflow: wf,
-		Extensions: exts, FileCount: len(watch.ListFiles(root, 20000)), SpecKit: h.SpecKitInfo().Initialized, SpecKitSet: h.SpecKitInfo(), Projects: h.projectsOrNil()}, nil
+		Extensions: exts, FileCount: len(watch.ListFiles(root, 20000)), SpecKit: h.SpecKitInfo().Initialized, SpecKitSet: h.SpecKitInfo(), Projects: h.projectsOrNil(),
+		Storage: storage.Mode(root), DataDir: storage.Target(root)}, nil
 }
 
 func (h *Hub) need() (string, error) {
