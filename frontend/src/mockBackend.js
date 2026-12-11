@@ -3093,6 +3093,15 @@ export function createMockBackend(methods) {
         db.files[a.path] = a.content || "";
         return `Created ${a.path}`;
       }
+      if (name === "text_search" || name === "find_usages") {
+        const q = String(a.query || a.symbol || "").toLowerCase(),
+          out = [];
+        for (const [f, t] of Object.entries(db.files))
+          t.split("\n").forEach(
+            (l, i) => q && l.toLowerCase().includes(q) && out.push(`${f}:${i + 1}: ${l.trim()}`),
+          );
+        return out.slice(0, 200).join("\n") || `No matches for "${q}".`;
+      }
       if (name === "run_command") return `$ ${a.command}\nok\n(exit code 0)`;
       return `${name}: ok (sample output in the browser preview)`;
     };
@@ -8871,7 +8880,7 @@ export function createMockBackend(methods) {
           .join("\n\n"),
         src = n.source ? render(n.source, d) : input,
         rnd = (m) => render(m, d);
-      if (["tool", "ai", "improve"].includes(n.type))
+      if (["start", "tool", "ai", "improve"].includes(n.type))
         return {
           error: "tools and AI steps run when the flow runs; enter sample output for this step instead",
         };
@@ -8891,6 +8900,21 @@ export function createMockBackend(methods) {
         if (n.type === "output")
           return { output: convert(n.template ? render(n.template, d) : input, n.format) };
         if (n.type === "merge" && n.mode === "template") return { output: render(n.template, d) };
+        if (n.type === "merge" && (n.mode === "json-object" || n.mode === "json-array")) {
+          const ps = f.edges.filter((e) => e.to === id).map((e) => e.from),
+            val = (p) => {
+              try {
+                return JSON.parse(d.steps?.[p] ?? "");
+              } catch {
+                return d.steps?.[p] ?? "";
+              }
+            };
+          const v =
+            n.mode === "json-array"
+              ? ps.map(val)
+              : Object.fromEntries(ps.map((p) => [f.nodes.find((x) => x.id === p)?.title || p, val(p)]));
+          return { output: JSON.stringify(v, null, 2) };
+        }
         // Context, Merge, Loop and Gather: the data as it comes in (the app works them out)
         return { output: src };
       } catch (e) {
