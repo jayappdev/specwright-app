@@ -22,6 +22,7 @@ import (
 	"codegen/internal/extension"
 	"codegen/internal/flow"
 	"codegen/internal/harness"
+	"codegen/internal/library"
 	"codegen/internal/memory"
 	"codegen/internal/speckit"
 	"codegen/internal/store"
@@ -278,9 +279,13 @@ func (a *App) ReportTimeSaved(runID string, minutes int) (core.RunHours, error) 
 // HoursSavedRules is how Metrics works out hours saved (its help page).
 func (a *App) HoursSavedRules() core.HoursRules { return a.hub.HoursSavedRules() }
 
-func (a *App) Runs(limit int) ([]store.Run, error)         { return ok(a.hub.Runs(limit)) }
-func (a *App) AllRuns(limit int) ([]store.Run, error)      { return ok(a.hub.AllRuns(limit)) }
-func (a *App) RunEvents(runID string) ([]bus.Event, error) { return ok(a.hub.RunEvents(runID)) }
+func (a *App) Runs(limit int) ([]store.Run, error)    { return ok(a.hub.Runs(limit)) }
+func (a *App) AllRuns(limit int) ([]store.Run, error) { return ok(a.hub.AllRuns(limit)) }
+
+// BringInFolder brings another folder's flows, knowledge bases, tools,
+// connectors and skills into the shared library.
+func (a *App) BringInFolder(dir string) (library.Report, error) { return a.hub.BringInFolder(dir) }
+func (a *App) RunEvents(runID string) ([]bus.Event, error)      { return ok(a.hub.RunEvents(runID)) }
 
 // RunEventsBrief is RunEvents with long values cut to about max characters
 // (answers whole): for Ask AI, which shows a run rather than its record.

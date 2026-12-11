@@ -3,7 +3,9 @@
 // The project has only a .codegen link to them, which git ignores; Spec
 // Kit's files, the specs, the code and the agent's instructions and skills
 // stay in the project. Settings › This folder shows where they are.
-import { S } from "../store.js";
+import { useState } from "react";
+import { backend } from "../backend.js";
+import { S, toast, errMsg } from "../store.js";
 
 // what stays where, said the same way everywhere
 export const ABOUT =
@@ -43,6 +45,60 @@ export function FolderSettings() {
           </p>
         )
       )}
+      <BringIn />
+    </div>
+  );
+}
+
+// BringIn: another folder's flows, knowledge bases, tools, connectors and
+// skills into the shared library, for a project FlowWright did not find by
+// itself (it brings in the folders of its runs and those this one is in)
+function BringIn() {
+  const [dir, setDir] = useState(""),
+    [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = (await backend.BringInFolder(dir.trim())) || {};
+      const n = r.added || 0,
+        same = r.same || 0;
+      toast(
+        n || r.renamed?.length
+          ? `Brought in ${n} item${n === 1 ? "" : "s"}` +
+              (r.renamed?.length ? `; renamed: ${r.renamed.join("; ")}` : "") +
+              ". They are in the Library with any folder open."
+          : same
+            ? "Everything in that folder was already in the library."
+            : "That folder had nothing to bring in.",
+        r.renamed?.length ? "warn" : "info",
+      );
+      setDir("");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="fs-bringin">
+      <h4>Bring in another folder&apos;s flows, knowledge bases, tools and skills</h4>
+      <p className="muted">
+        FlowWright brings them in from the folders it has worked in by itself. For a project it has not seen,
+        give its folder (the one that holds, or held, its .codegen): its files move to ~/.flowwright, nothing
+        is lost, and what it has joins the shared library.
+      </p>
+      <div className="row">
+        <input
+          style={{ flex: 1, minWidth: 0 }}
+          aria-label="Folder to bring in"
+          placeholder="e.g. ~/Documents/project/m3"
+          value={dir}
+          onChange={(e) => setDir(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && dir.trim() && !busy && go()}
+        />
+        <button className="btn secondary" disabled={!dir.trim() || busy} onClick={go}>
+          {busy ? "Bringing in…" : "Bring in"}
+        </button>
+      </div>
     </div>
   );
 }

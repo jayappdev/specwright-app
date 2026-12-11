@@ -57,6 +57,7 @@ const METHODS = [
   "Live",
   "Runs",
   "AllRuns",
+  "BringInFolder",
   "RunEvents",
   "RunEventsBrief",
   "SearchHistory",

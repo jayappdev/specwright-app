@@ -274,6 +274,9 @@ export async function openWorkspace(path, viaPicker) {
     if (ws.library)
       toast(
         `${ws.library.added} flows, knowledge bases, tools, connectors and skills from your projects are now in FlowWright's shared library (~/.flowwright/library), used by every folder` +
+          (ws.library.from?.length
+            ? `. FlowWright's files were moved out of ${ws.library.from.join(", ")} to ~/.flowwright/projects, every file kept`
+            : "") +
           (ws.library.renamed?.length
             ? `. Renamed, as the library had others of the same name: ${ws.library.renamed.join("; ")}`
             : "") +
