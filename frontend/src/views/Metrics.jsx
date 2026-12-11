@@ -31,6 +31,7 @@ import {
   successRate,
   sum,
   unitFor,
+  unpackRows,
 } from "./metricsSlice.js";
 import { DEFAULT_VALUE, valueOf, money, ratioText, hoursRange } from "./metricsValue.js";
 import { reportHTML, topFlows } from "./leadershipReport.js";
@@ -147,6 +148,13 @@ function rangeLabel(r) {
         : "All time";
 }
 
+// the rows of a range, packed on the way (a large history is ~10 MB as
+// objects, enough to stall the desktop window)
+const rowsIn = async (q) =>
+  backend.MetricsRowsPacked
+    ? unpackRows(await backend.MetricsRowsPacked(q))
+    : (backend.MetricsRows && (await backend.MetricsRows(q))) || [];
+
 async function loadMetrics() {
   const r = mr(),
     q = rangeOf(r);
@@ -160,8 +168,8 @@ async function loadMetrics() {
     const prev = previous(q);
     const [m, rows, before] = await Promise.all([
       backend.MetricsIn(q),
-      backend.MetricsRows ? backend.MetricsRows(q) : [],
-      prev && backend.MetricsRows ? backend.MetricsRows(prev).catch(() => null) : null,
+      rowsIn(q),
+      prev ? rowsIn(prev).catch(() => null) : null,
     ]);
     S.metrics = normalizeMetrics(m);
     S.mRows = rows || [];
@@ -661,7 +669,7 @@ export function Metrics() {
   const rows = applyFilters(all, x.filters);
   const prevRows = S.mPrev ? applyFilters(S.mPrev, x.filters) : null;
   const max = Math.max(...m.perStep.map((p) => p.hours), 1);
-  const csv = () => {
+  const csv = async () => {
     const cols = [
       "at",
       "source",
@@ -685,7 +693,12 @@ export function Metrics() {
       "hoursHow",
       "ms",
     ];
-    const lines = [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c] ?? "")).join(","))];
+    // the full rows, with how each one's hours were worked out (hoursHow),
+    // which the packed rows leave out
+    const full = backend.MetricsRows
+      ? applyFilters((await backend.MetricsRows(S.mRange || {}).catch(() => null)) || rows, x.filters)
+      : rows;
+    const lines = [cols.join(","), ...full.map((r) => cols.map((c) => csvCell(r[c] ?? "")).join(","))];
     saveText("flowwright-ai-usage.csv", lines.join("\n") + "\n", "text/csv");
   };
   const S2 = (p) => <Stat cls="stat card" {...p} />;

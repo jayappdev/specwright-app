@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unpackRows, packRows, PACKED_COLS } from "./metricsSlice.js";
 import {
   applyFilters,
   buckets,
@@ -117,5 +118,70 @@ describe("metrics slicing", () => {
     expect(fmtValue("cost", 0.125)).toBe("$0.125");
     expect(fmtValue("tokens", 12500)).toBe("13K");
     expect(fmtValue("hours", 3)).toBe("3.0 h");
+  });
+});
+
+describe("packed rows", () => {
+  const rows = [
+    {
+      at: "2026-12-01T10:00:00Z",
+      runId: "a",
+      source: "knowledge",
+      name: "Condense KB",
+      step: "KB",
+      project: "shop",
+      workspace: "/w/shop",
+      agent: "claude",
+      model: "sonnet",
+      state: "done",
+      in: 18000,
+      out: 3000,
+      cached: 0,
+      cost: 0.07,
+      premium: 0,
+      calls: 1,
+      tools: 0,
+      files: 0,
+      hours: 0,
+      reviewHours: 0,
+      hoursFrom: "",
+      ms: 40000,
+    },
+    {
+      at: "2026-12-01T10:04:00Z",
+      runId: "b",
+      source: "flows",
+      name: "Report",
+      step: "answer",
+      project: "shop",
+      workspace: "/w/shop",
+      agent: "claude",
+      model: "sonnet",
+      state: "failed",
+      in: 1,
+      out: 2,
+      cached: 3,
+      cost: 0,
+      premium: 1,
+      calls: 2,
+      tools: 4,
+      files: 1,
+      hours: 1.5,
+      reviewHours: 0.25,
+      hoursFrom: "owner",
+      ms: 9000,
+    },
+  ];
+  it("round-trips what the screen uses, sending each repeated text once", () => {
+    const p = packRows(rows, PACKED_COLS);
+    expect(p.dict.filter((x) => x === "shop")).toHaveLength(1);
+    expect(p.rows.map((r) => r[0])).toEqual([0, 240]); // seconds after the row before
+    const csvOnly = new Set(["runId", "workspace"]);
+    const want = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !csvOnly.has(k))));
+    expect(unpackRows(p)).toEqual(want);
+  });
+  it("takes rows as they are, and nothing as none", () => {
+    expect(unpackRows(rows)).toBe(rows);
+    expect(unpackRows(null)).toEqual([]);
   });
 });

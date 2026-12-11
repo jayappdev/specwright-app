@@ -43,3 +43,12 @@ export function savedVersionOf(text = "") {
   const m = /Saved the flow "(.*?)" \(id ([\w.-]+),.*?version (\d+) of ([\w.-]+)/s.exec(String(text));
   return m ? { name: m[1], id: m[2], rev: m[3], parent: m[4] } : null;
 }
+
+// a long conversation (a Condense job sends one turn per section) shows its
+// latest turns; "Show earlier" adds TURNS_MORE more (Playground.jsx)
+export const TURNS_SHOWN = 6,
+  TURNS_MORE = 20;
+export function visibleTurns(turns, shown = TURNS_SHOWN) {
+  const n = Math.max(1, shown || TURNS_SHOWN);
+  return turns.length > n ? turns.slice(turns.length - n) : turns;
+}

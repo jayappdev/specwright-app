@@ -279,6 +279,12 @@ func (a *App) HoursSavedRules() core.HoursRules { return a.hub.HoursSavedRules()
 
 func (a *App) Runs(limit int) ([]store.Run, error)         { return ok(a.hub.Runs(limit)) }
 func (a *App) RunEvents(runID string) ([]bus.Event, error) { return ok(a.hub.RunEvents(runID)) }
+
+// RunEventsBrief is RunEvents with long values cut to about max characters
+// (answers whole): for Ask AI, which shows a run rather than its record.
+func (a *App) RunEventsBrief(runID string, max int) ([]bus.Event, error) {
+	return ok(a.hub.RunEventsBrief(runID, max))
+}
 func (a *App) SearchHistory(q string, limit int) ([]store.Hit, error) {
 	return ok(a.hub.SearchHistory(q, limit))
 }
@@ -888,6 +894,11 @@ func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, erro
 // Activity › Metrics filters and groups.
 func (a *App) MetricsRows(r core.MetricsRange) ([]core.MetricsRow, error) {
 	return ok(a.hub.MetricsRows(r))
+}
+
+// MetricsRowsPacked is MetricsRows in a compact form, for the Metrics screen.
+func (a *App) MetricsRowsPacked(r core.MetricsRange) (core.PackedRows, error) {
+	return ok(a.hub.MetricsRowsPacked(r))
 }
 
 // KnowledgeDocuments lists what a knowledge base's index holds.
