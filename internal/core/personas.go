@@ -47,8 +47,11 @@ type consulted struct {
 // the persona and what was consulted, for the record.
 func (h *Hub) personaPrompt(step string) (string, *harness.Persona, []consulted) {
 	root := h.Root()
-	if root == "" || !h.harnessOn() {
+	if root == "" {
 		return "", nil, nil
+	}
+	if !h.harnessOn() {
+		return h.trackPersonaPrompt(root, step) // trackpersonas.go
 	}
 	var b strings.Builder
 	p, ok, err := harness.PersonaOf(root, step)
@@ -234,7 +237,7 @@ func writePassage(b *strings.Builder, kb string, p chat.Passage) {
 // recordConsulted records what a run's prompt drew on: its persona with
 // its version, and each knowledge base with when it was last indexed.
 func (h *Hub) recordConsulted(step, run string, p *harness.Persona, used []consulted) {
-	if p == nil && len(used) == 0 {
+	if (p == nil && len(used) == 0) || !h.harnessOn() { // a track step: no feature record
 		return
 	}
 	_, _, rec := h.recordFor(step)

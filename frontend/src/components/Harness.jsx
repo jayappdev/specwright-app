@@ -3,7 +3,7 @@
 // and approval, the record, and the superseded/obsolete proposals the AI
 // makes for a person to confirm. docs/design/2026-12-08-spec-personas-
 // approvals.md §0, 2, 6, 7.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
@@ -840,5 +840,41 @@ export function GateEvidence({ stepId, runId, onRequestChanges }) {
         </p>
       )}
     </div>
+  );
+}
+
+// TrackLead: an existing-project step's lead persona (core
+// trackpersonas.go): it shapes how the step works, after the step's own
+// instructions. Feature's steps show their People card instead.
+export function TrackLead({ wf, stepId }) {
+  const key = wf.id + "|" + wf.steps.map((s) => s.cmd).join();
+  useEffect(() => {
+    if (!backend.TrackLeads || S.trackLeads?.key === key) return;
+    backend
+      .TrackLeads()
+      .then((m) => {
+        S.trackLeads = { key, leads: m || {} };
+        update();
+      })
+      .catch(() => {});
+  }, [key]);
+  const p = S.trackLeads?.key === key ? S.trackLeads.leads[stepId] : null;
+  if (!p) return null;
+  const open = () => {
+    (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "" }).sel = p.id;
+    S.view = "personas";
+    update();
+  };
+  return (
+    <p className="hn-kb wf-track-lead">
+      <Icon.user />
+      <span>
+        Lead persona: <b>{p.name}</b> <span className="muted">v{p.version}</span>
+        <span className="muted"> · works within this step's own instructions</span>
+      </span>
+      <button className="link" onClick={open}>
+        Open in Personas
+      </button>
+    </p>
   );
 }
