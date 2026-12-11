@@ -12,6 +12,7 @@ import (
 	"codegen/internal/bus"
 	"codegen/internal/extension"
 	"codegen/internal/flow"
+	"codegen/internal/flowrun"
 	"codegen/internal/store"
 	"codegen/internal/workflow"
 )
@@ -34,23 +35,10 @@ import (
 //     store and the usage ledger, so History, the Playground and Metrics
 //     see flow runs.
 
-type flowCtxKey struct{}
-type flowCtxVal struct{ run, step string }
-
-func withFlowStep(ctx context.Context, run, step string) context.Context {
-	return context.WithValue(ctx, flowCtxKey{}, flowCtxVal{run, step})
-}
+var withFlowStep = flowrun.WithStep
 
 // flowRunFrom returns the flow run and step a context belongs to.
-func flowRunFrom(ctx context.Context) (string, string) {
-	if ctx == nil {
-		return "", ""
-	}
-	if v, ok := ctx.Value(flowCtxKey{}).(flowCtxVal); ok {
-		return v.run, v.step
-	}
-	return "", ""
-}
+func flowRunFrom(ctx context.Context) (string, string) { return flowrun.StepFrom(ctx) }
 
 // --- API -------------------------------------------------------------------------
 

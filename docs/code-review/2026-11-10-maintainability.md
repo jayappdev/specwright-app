@@ -69,7 +69,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 ### P4. The flow executor is one 1,456-line file
 - **Evidence:** `internal/core/flowrun.go` holds the run API, scheduling, items/repeat, step execution, reviews and iteration, tool calls, agent calls, shell commands, input/output files and keychain-free credential plumbing. Functions: `execStep` 153 lines, `execFlow` 97, `reviewStep` 96, `flowTool` 93, `flowAgent` 85.
 - **Fix:**
-  - [ ] Extract `internal/flowrun` (partly, 2026-12-11: `internal/flowrun` holds the walk, run state and a `Host` interface; step execution still lives in `core/flowrun_*.go`), depending on small interfaces (`ToolRunner`, `AgentRunner`, `SecretResolver`, `ResultsSink`, `Publisher`) instead of `*core.Hub`.
+  - [x] Extract `internal/flowrun`, depending on small interfaces (`ToolRunner`, `AgentRunner`, `SecretResolver`, `ResultsSink`, `Publisher`) instead of `*core.Hub` (2026-12-11: `flowrun.Runner` runs passes, items and every step type (`exec.go`) through those interfaces plus a `Reviewer` (`services.go`); core's `flowServices` implements them, and the tool, agent, Improve, Context, AI-decision and review internals stay in `core`; fake-runner tests in `exec_test.go`).
   - [x] Split by concern (done in `core`: `flowrun.go` is 390 lines, plus 13 `flowrun_*.go` files): `run.go` (API, lifecycle, items/repeat), `step.go` (per-type execution), `review.go`, `tools.go`, `agent.go`, `files.go`.
   - [x] Unit-test steps with fake runners (no full app): `internal/flowrun/walk_test.go`.
 
@@ -159,7 +159,7 @@ cases were done on 2026-12-11.
    - [ ] P2: browser preview against the real Go backend; cut the mock down to fixtures
    - [x] P6: batch re-renders, save prefs only on change, evict old events
 3. **Then**
-   - [ ] P4: extract `internal/flowrun` behind interfaces
+   - [x] P4: extract `internal/flowrun` behind interfaces
    - [ ] P3: split `Hub` into services, one area at a time
 4. **Ongoing**
    - [ ] Split large React views and the CSS by feature
