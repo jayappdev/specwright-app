@@ -20,7 +20,7 @@ import { RunPanel } from "../components/RunPanel.jsx";
 import { StepPeople, TrackLead } from "../components/Harness.jsx";
 import { moving, stepState, trackMove } from "./workflow/steps.jsx";
 import { trackOf } from "./workflow/tracks.jsx";
-import { CodeMapNote, ImpactNote } from "./workflow/notes.jsx";
+import { CodeMapNote, ImpactNote, SliceCount } from "./workflow/notes.jsx";
 import { StepList } from "./workflow/StepList.jsx";
 import { LifecycleCard } from "./workflow/LifecycleCard.jsx";
 import { StepHeader } from "./workflow/StepHeader.jsx";
@@ -145,6 +145,7 @@ export function Workflow() {
         {trackOf(wf).id !== "feature" && (
           <OpenQuestionsCard st={st} waiting={!!gate} autopilot={wf.autopilot} />
         )}
+        {trackOf(wf).slices && i >= wf.steps.findIndex((x) => x.id === "slices") && <SliceCount />}
         {gate && <GateCard blocking={blocking} gate={gate} i={i} st={st} wf={wf} evs={evs} />}
         {state === "locked" && (
           <div className="banner wf-locked">

@@ -292,6 +292,7 @@ export async function openWorkspace(path, viaPicker) {
     refreshSecrets();
     loadSpecAttention();
     loadHarness();
+    loadSlices();
     // the revisions proposed in chats about a work (components/WorkChat.jsx)
     if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("specwright:revisions"));
   } catch (e) {
@@ -322,6 +323,26 @@ export async function refreshWorkflow() {
   update();
   loadSpecAttention();
   loadHarness();
+  loadSlices();
+}
+
+// loadSlices: how far the slices of the change under way have got (core
+// slices.go SliceProgress), for Modernize and Migrate
+let slicesSeq = 0;
+export async function loadSlices() {
+  if (!S.ws || !S.wf || S.wf.id?.startsWith("speckit")) {
+    S.slices = null;
+    return;
+  }
+  const n = ++slicesSeq;
+  try {
+    const p = await backend.SliceProgress();
+    if (n !== slicesSeq) return;
+    S.slices = p?.slices?.length ? p : null;
+  } catch {
+    S.slices = null;
+  }
+  update();
 }
 
 // loadHarness: the Spec workflow's harness (core harness.go): each step's
@@ -478,6 +499,8 @@ export function onHubEvent(e) {
     if ((e.type === "run.start" || e.type === "run.end") && S.pg && !S.pg.runs.some((x) => x.id === e.run_id))
       S.pgStale = true;
   }
+  // slices.md written or ticked: the slice count follows
+  if ((e.type === "fs.write" || e.type === "fs.edit") && /(^|\/)slices\.md$/.test(e.path || "")) loadSlices();
   switch (e.type) {
     case "workflow.changed":
       clearTimeout(wfTimer);
@@ -785,6 +808,7 @@ export async function switchProject(name) {
     loadStepEvents(S.sel);
     loadSpecAttention();
     loadHarness();
+    loadSlices();
   } catch (e) {
     toast(errMsg(e), "error");
   }

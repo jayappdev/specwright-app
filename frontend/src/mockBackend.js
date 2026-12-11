@@ -8351,6 +8351,10 @@ export function createMockBackend(methods) {
         throw new Error("the step is not running: instructions can be given only while the agent works");
       if (!String(text || "").trim()) throw new Error("write the instruction first");
     },
+    // the slices of the change under way (core slices.go): none here
+    async SliceProgress() {
+      return { slices: [], done: 0, passed: 0, left: 0 };
+    },
     async CancelRun(runId) {
       if (!live || live.id !== runId) throw new Error(`run ${runId} is not live`);
       live.cancelled = true;
