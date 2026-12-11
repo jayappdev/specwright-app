@@ -206,9 +206,11 @@ func WithKeptFolders(req Request) Request {
 		if d == "" {
 			continue
 		}
-		if t := storage.Target(d); t != "" && !seen[t] {
-			seen[t] = true
-			dirs = append(dirs, t)
+		for _, t := range storage.KeptDirs(d) { // its own folder, and the shared library's
+			if !seen[t] {
+				seen[t] = true
+				dirs = append(dirs, t)
+			}
 		}
 	}
 	req.AddDirs = dirs

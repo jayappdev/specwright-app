@@ -183,13 +183,20 @@ function ContentHits({ q }) {
   );
 }
 
+// the last part of a folder's path
+const folderName = (p) =>
+  (p || "")
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .pop() || p;
+
 // how often the list refreshes by itself (seconds)
 const HISTORY_POLL = 30;
 
 export async function loadRuns(again) {
   const h = S.history;
   try {
-    h.runs = (await backend.Runs(500)) || [];
+    h.runs = (await backend.AllRuns(500)) || []; // every folder's: the history is FlowWright's
     h.loaded = true;
   } catch (e) {
     h.loaded = true;
@@ -232,6 +239,11 @@ function RunItem({ r, inJob }) {
       <small title={new Date(r.started).toLocaleString()}>
         {ago(r.started)} · {r.agent}
         {r.model ? " · " + r.model : ""}
+        {r.workspace && r.workspace !== S.ws?.root && (
+          <span className="muted" title={r.workspace}>
+            {" · in " + folderName(r.workspace)}
+          </span>
+        )}
       </small>
       <small>{usageLine(r)}</small>
     </button>
@@ -327,8 +339,8 @@ export function History() {
               ],
             ]}
           >
-            Runs of workflow steps, flows and Ask AI questions{S.ws ? " in this project" : ""} show up here,
-            to replay and compare.
+            Runs of workflow steps, flows and Ask AI questions, in every folder, show up here, to replay and
+            compare.
           </EmptyState>
         )}
         {h.runs.length > 0 && <RunListBar area="history" runs={h.runs} />}
@@ -348,21 +360,46 @@ export function History() {
               options={countBy(h.runs, runKind, RUN_KIND)}
               onChange={(v) => ((h.fKind = v), update())}
             />
+            {new Set(h.runs.map((r) => r.workspace || "")).size > 1 && (
+              <FilterChips
+                label="Folder"
+                value={h.fFolder}
+                total={h.runs.length}
+                options={countBy(h.runs, (r) => r.workspace, null).map(([v, , n]) => [
+                  v,
+                  v === S.ws?.root ? folderName(v) + " (open)" : folderName(v),
+                  n,
+                ])}
+                onChange={(v) => ((h.fFolder = v), update())}
+              />
+            )}
           </>
         )}
         <ContentHits q={hk("history").q || ""} />
         {(() => {
           const runs = foldJobs(h.runs).filter(
-            (r) => (!h.fState || r.state === h.fState) && (!h.fKind || runKind(r) === h.fKind),
+            (r) =>
+              (!h.fState || r.state === h.fState) &&
+              (!h.fKind || runKind(r) === h.fKind) &&
+              (!h.fFolder || r.workspace === h.fFolder),
           );
           const { groups, pg } = pageGroups(
             "history",
             visibleRuns(
               "history",
               runs,
-              (r) => (r.title || "") + " " + (r.ask || "") + " " + (r.workflow || "") + " " + (r.step || ""),
+              (r) =>
+                (r.title || "") +
+                " " +
+                (r.ask || "") +
+                " " +
+                (r.workflow || "") +
+                " " +
+                (r.step || "") +
+                " " +
+                folderName(r.workspace || ""),
             ).map((g) => [...g, g[1].length]),
-            [h.fState, h.fKind, hk("history").q, hk("history").view].join("|"),
+            [h.fState, h.fKind, h.fFolder, hk("history").q, hk("history").view].join("|"),
           );
           return (
             <>

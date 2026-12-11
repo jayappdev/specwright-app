@@ -209,8 +209,8 @@ func (t BundledTool) Extension() Extension {
 // MarkUnapproved marks a saved tool as needing approval (an imported tool:
 // saved, but not yet read and approved by anyone here).
 func (s *Store) MarkUnapproved(name string) (Extension, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return Extension{}, err

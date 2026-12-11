@@ -9491,6 +9491,10 @@ export function createMockBackend(methods) {
     async Runs(limit) {
       return clone(db.runs.filter((r) => r.workspace === db.root).slice(0, limit || 50));
     },
+    // every folder's runs (Activity › History)
+    async AllRuns(limit) {
+      return clone(db.runs.slice(0, limit || 50));
+    },
     // the history database (store/backup.go) and the trigger queue (core/trigger_queue.go)
     async HistoryDBInfo() {
       return {

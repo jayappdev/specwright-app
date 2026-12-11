@@ -134,6 +134,9 @@ func walk(root string, fn func(path, rel string, d fs.DirEntry) error) {
 			} else if rel == storage.Name && !d.IsDir() {
 				return nil // the link: walked below
 			}
+			if prefix == storage.Name && d.Type()&fs.ModeSymlink != 0 && filepath.Dir(path) == base {
+				return nil // a link to the shared library: walked below
+			}
 			err = fn(path, rel, d)
 			if err == fs.SkipAll {
 				stopped = true
@@ -144,6 +147,18 @@ func walk(root string, fn func(path, rel string, d fs.DirEntry) error) {
 	visit(root, "")
 	if t := storage.Target(root); t != "" && !stopped {
 		visit(t, storage.Name)
+		// and the shared library's folders it links to (internal/library)
+		ents, _ := os.ReadDir(t)
+		for _, e := range ents {
+			if stopped || e.Type()&fs.ModeSymlink == 0 {
+				continue
+			}
+			if l, err := filepath.EvalSymlinks(filepath.Join(t, e.Name())); err == nil {
+				if fi, err := os.Stat(l); err == nil && fi.IsDir() {
+					visit(l, storage.Name+"/"+e.Name())
+				}
+			}
+		}
 	}
 }
 

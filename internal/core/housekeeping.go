@@ -372,9 +372,9 @@ func (h *Hub) GroupRuns(ids []string, group string) error {
 	return nil
 }
 
-// RunGroups lists the groups the workspace's runs use, by name.
+// RunGroups lists the groups the runs of every folder use, by name (History lists them all).
 func (h *Hub) RunGroups() []string {
-	runs, _ := h.Runs(0)
+	runs, _ := h.AllRuns(0)
 	var out []string
 	for _, r := range runs {
 		if r.Group != "" && !slices.Contains(out, r.Group) {

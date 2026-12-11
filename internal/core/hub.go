@@ -23,6 +23,7 @@ import (
 	"codegen/internal/browser"
 	"codegen/internal/bus"
 	"codegen/internal/extension"
+	"codegen/internal/library"
 	"codegen/internal/memory"
 	"codegen/internal/safeenv"
 	"codegen/internal/speckit"
@@ -125,11 +126,13 @@ type Options struct {
 	StartFolder string
 	NewWindow   bool
 	// DataOutOfProjects: FlowWright's working files for a project (workflow
-	// progress, run results, tools, knowledge, caches, the archive) are
-	// always kept on this computer (~/.flowwright/projects), never in the
-	// project: a folder that has them inside is moved out when opened, and
-	// SetStorage does not move them back. The project keeps only Spec Kit's
-	// files, the specs, the code and the agent's instructions and skills.
+	// progress, run results, caches, the archive) are always kept on this
+	// computer (~/.flowwright/projects), never in the project: a folder that
+	// has them inside is moved out when opened, and SetStorage does not move
+	// them back. Its flows, knowledge bases and tools are one library every
+	// folder shares (~/.flowwright/library, internal/library). The project
+	// keeps only Spec Kit's files, the specs, the code and the agent's
+	// instructions and skills.
 	DataOutOfProjects bool
 }
 
@@ -421,6 +424,9 @@ type WorkspaceState struct {
 	// MovedOut: where the folder's FlowWright files went when it was opened,
 	// from a .codegen folder in the project (DataOutOfProjects)
 	MovedOut string `json:"movedOut,omitempty"`
+	// Library: what the folder's flows, knowledge bases and tools brought
+	// into the shared library when it was opened (once)
+	Library *library.Report `json:"library,omitempty"`
 }
 
 // OpenWorkspace makes root the workspace: loads its profile, workflow and
@@ -492,6 +498,19 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	if err := storage.Repair(abs); err != nil { // its files' folder on this computer was cleared
 		return WorkspaceState{}, fmt.Errorf("FlowWright's folder for %s: %w", filepath.Base(abs), err)
 	}
+	// its flows, knowledge bases and tools are the shared library's
+	var lib *library.Report
+	if h.dataOutOfProjects {
+		if t := storage.Target(abs); t != "" && !library.Linked(t) {
+			rep, err := library.Join(t, library.Dir(), abs)
+			if err != nil {
+				return WorkspaceState{}, fmt.Errorf("sharing %s's flows, knowledge bases and tools with every folder (%s): %w", filepath.Base(abs), library.Dir(), err)
+			}
+			if rep.Added+len(rep.Renamed) > 0 {
+				lib = &rep
+			}
+		}
+	}
 	prof, err := workflow.LoadProfile(abs)
 	if err != nil {
 		return WorkspaceState{}, fmt.Errorf("profile: %w", err)
@@ -560,7 +579,7 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	}
 	h.Bus.Publish(bus.Event{Type: "workspace.opened", Summary: abs, Data: map[string]any{"root": abs}})
 	st, err := h.Workspace()
-	st.Fresh, st.MovedOut = fresh, movedOut
+	st.Fresh, st.MovedOut, st.Library = fresh, movedOut, lib
 	return st, err
 }
 
@@ -1343,6 +1362,15 @@ func (h *Hub) Runs(limit int) ([]store.Run, error) {
 	h.mu.RLock()
 	root := h.root
 	h.mu.RUnlock()
+	return h.runsOf(root, limit)
+}
+
+// AllRuns lists the runs of every folder, newest first (Activity ›
+// History): the history is FlowWright's, kept in its own folder, so
+// opening another folder does not hide the runs made in the others.
+func (h *Hub) AllRuns(limit int) ([]store.Run, error) { return h.runsOf("", limit) }
+
+func (h *Hub) runsOf(root string, limit int) ([]store.Run, error) {
 	runs, err := h.Store.Runs(root, limit)
 	// a run that shows running but that nothing runs any more (the app
 	// crashed during it) is ended, so it can be continued

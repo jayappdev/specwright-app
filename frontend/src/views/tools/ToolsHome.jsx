@@ -28,8 +28,8 @@ export function ToolsHome({ exts }) {
       <header className="tb-home-head">
         <h1>Tools</h1>
         <p className="muted">
-          Scripts, API calls and commands that the AI and your flows can run. {exts.length} in this project,
-          plus the built-in ones.
+          Scripts, API calls and commands that the AI and your flows can run. {exts.length}, shared by every
+          folder, plus the built-in ones.
         </p>
       </header>
 

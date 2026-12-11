@@ -549,7 +549,7 @@ func Exists(path string) bool { _, err := os.Stat(path); return err == nil }
 
 // appOwned reports files the app itself writes, which are never agent work.
 func appOwned(p string) bool {
-	return strings.HasPrefix(p, ".codegen/workflows/") || p == ".codegen/profile.json" || p == ".codegen/extensions.json"
+	return strings.HasPrefix(p, ".codegen/workflows/") || p == ".codegen/profile.json" || p == ".codegen/extensions.json" || p == ".codegen/tools/extensions.json"
 }
 
 // ToolCommandNote tells the agent how to reach FlowWright's tools when its

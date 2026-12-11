@@ -181,7 +181,7 @@ func trackGuide(dir, project, track, cmd string) string {
 
 Before you finish, check that every link in index.md, code-units/ and glossary.md resolves: each path:line exists, each link reaches its heading, each unit page is in index.md. The app checks them too and shows the code map.
 
-In requirements.md, each requirement also names the code units that do it (their ids), so requirements and units link both ways. Read the code to write the unit pages, not only names and signatures; mark a guess [UNSURE].
+In requirements.md, each requirement also names the code units that do it (their ids), so requirements and units link both ways. Read the code to write the unit pages, not only names and signatures; mark a guess [UNSURE]. If you generate pages or tables with a script, check its output: no field may say undefined, null or [object Object]; write what is missing from the code, or [UNSURE].
 
 Change no code. Keep each file readable: sections per module, links to the code (path:line).`
 	}

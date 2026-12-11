@@ -271,6 +271,15 @@ export async function openWorkspace(path, viaPicker) {
           "Only Spec Kit's files, the specs, the code and the agent's instructions and skills stay in the project.",
         "warn",
       );
+    if (ws.library)
+      toast(
+        `${ws.name}'s flows, knowledge bases and tools are now in FlowWright's shared library, used by every folder` +
+          (ws.library.renamed?.length
+            ? `. Renamed, as the library had others of the same name: ${ws.library.renamed.join("; ")}`
+            : "") +
+          ".",
+        ws.library.renamed?.length ? "warn" : "info",
+      );
     S.sel = currentStep(S.wf);
     S.files = { list: [], sel: "", content: "", open: {}, compile: null };
     S.history = { runs: [], sel: "", pos: 0, playing: false };
@@ -597,7 +606,7 @@ export function onHubEvent(e) {
           .catch(() => {});
       if (S.view === "history" && S.history)
         backend
-          .Runs(500)
+          .AllRuns(500)
           .then((r) => {
             S.history.runs = r || [];
             update();

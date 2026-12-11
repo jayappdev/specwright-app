@@ -113,6 +113,32 @@ func Target(root string) string {
 	return filepath.Clean(t)
 }
 
+// KeptDirs is where root's FlowWright files really are, when kept on this
+// computer: the folder .codegen leads to, and the folders its own links
+// lead to (flows/, knowledge/ and tools/: the shared library,
+// internal/library). Each counts as root's. Nil when .codegen is no link.
+func KeptDirs(root string) []string {
+	t := Target(root)
+	if t == "" {
+		return nil
+	}
+	out := []string{t}
+	ents, _ := os.ReadDir(t)
+	for _, e := range ents {
+		p := filepath.Join(t, e.Name())
+		if !isLink(p) {
+			continue
+		}
+		if l, err := os.Readlink(p); err == nil {
+			if !filepath.IsAbs(l) {
+				l = filepath.Join(t, l)
+			}
+			out = append(out, filepath.Clean(l))
+		}
+	}
+	return out
+}
+
 // Repair recreates the folder a .codegen link leads to when it is gone
 // (FlowWright's folder was cleared), so the project opens with fresh files
 // instead of failing.

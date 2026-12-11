@@ -395,11 +395,11 @@ func (p *copilotParser) line(l string) {
 		ok := m[1] != "✗" && m[1] != "✘"
 		if m[1] == "●" {
 			p.lastTool = name
-			p.emit(Event{Type: "tool.call", Summary: short(desc, 140), Data: map[string]any{"tool": name, "args": map[string]any{"target": target}}})
+			p.emit(Event{Type: "tool.call", Summary: short(desc, 140), Data: map[string]any{"tool": name, "args": cpTarget(target)}})
 			return
 		}
 		if p.lastTool == "" {
-			p.emit(Event{Type: "tool.call", Summary: short(desc, 140), Data: map[string]any{"tool": name, "args": map[string]any{"target": target}}})
+			p.emit(Event{Type: "tool.call", Summary: short(desc, 140), Data: map[string]any{"tool": name, "args": cpTarget(target)}})
 		}
 		p.emit(Event{Type: "tool.result", Summary: fmt.Sprintf("%s %s", name, map[bool]string{true: "ok", false: "failed"}[ok]), Data: map[string]any{"tool": name, "ok": ok}})
 		p.lastTool = ""
@@ -507,4 +507,13 @@ func permissionPlugin(mcpConfig string, addDirs ...string) (string, func()) {
 		}
 	}
 	return dir, done
+}
+
+// cpTarget: the text output's call arguments, none when it named no target
+// (so the loop detector does not take such calls for one another).
+func cpTarget(target string) map[string]any {
+	if target == "" {
+		return map[string]any{}
+	}
+	return map[string]any{"target": target}
 }

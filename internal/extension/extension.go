@@ -190,15 +190,27 @@ type file struct {
 
 // Store is the extensions.json of one workspace.
 type Store struct {
-	mu   sync.Mutex
 	root string
 }
+
+// storeMu: every workspace's store, since workspaces that use FlowWright's
+// shared library (internal/library) share one extensions.json.
+var storeMu sync.Mutex
 
 // NewStore opens the store for workspace root.
 func NewStore(root string) *Store { return &Store{root: root} }
 
-// Path is <root>/.codegen/extensions.json.
-func (s *Store) Path() string { return filepath.Join(s.root, ".codegen", "extensions.json") }
+// Path is <root>/.codegen/extensions.json, or, when the workspace's tools
+// are FlowWright's shared library (.codegen/tools is a link into
+// ~/.flowwright/library, internal/library), the library's
+// .codegen/tools/extensions.json, which every folder uses.
+func (s *Store) Path() string {
+	tools := filepath.Join(s.root, storageName, "tools")
+	if fi, err := os.Lstat(tools); err == nil && (fi.Mode()&os.ModeSymlink != 0 || fi.Mode()&os.ModeIrregular != 0) {
+		return filepath.Join(tools, "extensions.json")
+	}
+	return filepath.Join(s.root, storageName, "extensions.json")
+}
 
 func (s *Store) read() ([]Extension, error) {
 	b, err := os.ReadFile(s.Path())
@@ -234,8 +246,8 @@ func (s *Store) write(exts []Extension) error {
 // List returns saved script extensions merged with the workspace's ext:*
 // npm scripts.
 func (s *Store) List() ([]Extension, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return nil, err
@@ -322,8 +334,8 @@ func (s *Store) Save(e Extension) (Extension, error) {
 	if e.Scope == "global" && e.Kind == "script" {
 		e.Status = "in review"
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return e, err
@@ -366,8 +378,8 @@ func (s *Store) Approve(name string) (Extension, error) {
 		e.Approved, e.ApprovedAt = true, time.Now()
 		e.Hash = e.Fingerprint()
 		e.Status = "untested"
-		s.mu.Lock()
-		defer s.mu.Unlock()
+		storeMu.Lock()
+		defer storeMu.Unlock()
 		exts, err := s.read()
 		if err != nil {
 			return e, err
@@ -388,8 +400,8 @@ func (s *Store) Approve(name string) (Extension, error) {
 
 // SetTest records a test result and updates status.
 func (s *Store) SetTest(name string, tr TestResult) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return err
@@ -408,8 +420,8 @@ func (s *Store) SetTest(name string, tr TestResult) error {
 
 // Delete removes an extension (its script file stays for the user to delete).
 func (s *Store) Delete(name string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return err
