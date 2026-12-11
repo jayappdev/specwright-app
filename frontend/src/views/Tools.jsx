@@ -189,78 +189,89 @@ export function Tools() {
       )}
       <div className="fview">
         {S.bt?.sel && builtinsVisible() && !S.cx?.sel ? <ToolTagsBar name={"builtin:" + S.bt.sel} /> : null}
-        {S.cx?.sel ? (
-          <CopilotExtView />
-        ) : S.bt?.sel && builtinsVisible() ? (
-          <BuiltinView />
-        ) : home ? (
-          <ToolsHome exts={exts} />
-        ) : (
-          <div className="tb-body">
-            {building && (
-              <div className="tb-focusbar">
-                <button className="tb-back" onClick={leaveBuilding} title="Back to all tools">
-                  <Icon.back /> All tools
-                </button>
-                <span className="tb-crumb" aria-hidden="true">
-                  /
-                </span>
-                <span className="muted">{tb.admin ? "New managed tool" : "New tool"}</span>
-              </div>
-            )}
-            <header className="view-head">
-              <h1>
-                {tb.admin
-                  ? tb.editing
-                    ? "Managed tool · " + tb.editing
-                    : "New managed tool"
-                  : tb.ro
-                    ? "Managed tool · " + tb.editing
-                    : tb.editing
-                      ? (d?.kind === "copilot" ? "Copilot tool · " : "Edit tool · ") + tb.editing
-                      : "New tool"}
-              </h1>
-              {(tb.admin || tb.ro) && (
-                <span className={"badge " + (tb.admin ? "badge-warn" : "")}>
-                  <Icon.lock /> {tb.admin ? "admin mode" : "read-only"}
-                </span>
-              )}
-              {tb.editing && !tb.admin && !tb.ro && (d?.kind || "script") === "script" && (
-                <button
-                  className="btn secondary"
-                  style={{ marginLeft: "auto" }}
-                  title="Save this tool to a file another project can import"
-                  onClick={() => exportTools([tb.editing])}
-                >
-                  Export
-                </button>
-              )}
-            </header>
-            {tb.editing && <ToolTagsBar name={tb.editing} />}
-            {tb.ro && <ManagedBanner d={d} />}
-            {tb.admin && !tb.editing && (
-              <div className="banner admin-banner">
-                <Icon.lock /> Admin mode: this tool will be signed and published to every project in the app.
-              </div>
-            )}
-            <ol className="tb-steps" aria-label="Steps">
-              {STAGES.map(([id, l], k) => (
-                <li key={id} className={(k === si ? "on " : "") + (k < si ? "done" : "")}>
-                  <button
-                    type="button"
-                    disabled={!reach(k)}
-                    aria-current={k === si ? "step" : undefined}
-                    onClick={() => set("stage", id)}
-                  >
-                    <span className="tb-step-dot">{k < si ? <Icon.check /> : k + 1}</span>
-                    {l}
+        {/* what opens slides in over what was there */}
+        <div
+          key={
+            S.cx?.sel ||
+            (other && S.bt?.sel) ||
+            (home ? "home" : building ? "building" : "edit:" + (tb.editing || ""))
+          }
+          className="fview-in"
+        >
+          {S.cx?.sel ? (
+            <CopilotExtView />
+          ) : S.bt?.sel && builtinsVisible() ? (
+            <BuiltinView />
+          ) : home ? (
+            <ToolsHome exts={exts} />
+          ) : (
+            <div className="tb-body">
+              {building && (
+                <div className="tb-focusbar">
+                  <button className="tb-back" onClick={leaveBuilding} title="Back to all tools">
+                    <Icon.back /> All tools
                   </button>
-                </li>
-              ))}
-            </ol>
-            <div className="tb-stage"> {body}</div>
-          </div>
-        )}
+                  <span className="tb-crumb" aria-hidden="true">
+                    /
+                  </span>
+                  <span className="muted">{tb.admin ? "New managed tool" : "New tool"}</span>
+                </div>
+              )}
+              <header className="view-head">
+                <h1>
+                  {tb.admin
+                    ? tb.editing
+                      ? "Managed tool · " + tb.editing
+                      : "New managed tool"
+                    : tb.ro
+                      ? "Managed tool · " + tb.editing
+                      : tb.editing
+                        ? (d?.kind === "copilot" ? "Copilot tool · " : "Edit tool · ") + tb.editing
+                        : "New tool"}
+                </h1>
+                {(tb.admin || tb.ro) && (
+                  <span className={"badge " + (tb.admin ? "badge-warn" : "")}>
+                    <Icon.lock /> {tb.admin ? "admin mode" : "read-only"}
+                  </span>
+                )}
+                {tb.editing && !tb.admin && !tb.ro && (d?.kind || "script") === "script" && (
+                  <button
+                    className="btn secondary"
+                    style={{ marginLeft: "auto" }}
+                    title="Save this tool to a file another project can import"
+                    onClick={() => exportTools([tb.editing])}
+                  >
+                    Export
+                  </button>
+                )}
+              </header>
+              {tb.editing && <ToolTagsBar name={tb.editing} />}
+              {tb.ro && <ManagedBanner d={d} />}
+              {tb.admin && !tb.editing && (
+                <div className="banner admin-banner">
+                  <Icon.lock /> Admin mode: this tool will be signed and published to every project in the
+                  app.
+                </div>
+              )}
+              <ol className="tb-steps" aria-label="Steps">
+                {STAGES.map(([id, l], k) => (
+                  <li key={id} className={(k === si ? "on " : "") + (k < si ? "done" : "")}>
+                    <button
+                      type="button"
+                      disabled={!reach(k)}
+                      aria-current={k === si ? "step" : undefined}
+                      onClick={() => set("stage", id)}
+                    >
+                      <span className="tb-step-dot">{k < si ? <Icon.check /> : k + 1}</span>
+                      {l}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <div className="tb-stage"> {body}</div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

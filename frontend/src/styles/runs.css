@@ -7714,3 +7714,28 @@ button.ctx-chip {
     animation: none;
   }
 }
+
+/* Tools home: with a few tools made, "Build a new tool" is one line */
+.tb-new-card.slim {
+  padding: 10px 14px;
+  align-items: center;
+}
+.tb-new-card.slim .tb-new-body {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.tb-new-card.slim h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.tb-new-card.slim .row-actions {
+  margin: 0;
+}
+.tb-new-card.slim .tb-new-icon {
+  width: 30px;
+  height: 30px;
+}

@@ -21,6 +21,8 @@ export function ToolsHome({ exts }) {
     if (prompt) S.tb.prompt = prompt;
     update();
   };
+  // with a few tools made, building one is a line, not the page's hero
+  const slim = exts.length >= 3;
   return (
     <div className="tb-home">
       <header className="tb-home-head">
@@ -31,16 +33,18 @@ export function ToolsHome({ exts }) {
         </p>
       </header>
 
-      <section className="tb-new-card">
+      <section className={"tb-new-card" + (slim ? " slim" : "")}>
         <span className="tb-new-icon" aria-hidden="true">
           <Icon.tool />
         </span>
         <div className="tb-new-body">
           <h2>Build a new tool</h2>
-          <p className="muted">
-            Describe what it should do: the AI writes it, then you review it, test it and save it. Nothing
-            runs until you approve it.
-          </p>
+          {!slim && (
+            <p className="muted">
+              Describe what it should do: the AI writes it, then you review it, test it and save it. Nothing
+              runs until you approve it.
+            </p>
+          )}
           <div className="row-actions">
             <button className="btn primary" onClick={() => start("")}>
               <Icon.spark /> Describe it to the AI
@@ -49,14 +53,16 @@ export function ToolsHome({ exts }) {
               <Icon.pencil /> Write it by hand
             </button>
           </div>
-          <div className="tb-examples">
-            <span className="muted">Try</span>
-            {EXAMPLES.slice(0, 3).map((e) => (
-              <button key={e} className="fi-chip" onClick={() => start(e)}>
-                {e}
-              </button>
-            ))}
-          </div>
+          {!slim && (
+            <div className="tb-examples">
+              <span className="muted">Try</span>
+              {EXAMPLES.slice(0, 3).map((e) => (
+                <button key={e} className="fi-chip" onClick={() => start(e)}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
