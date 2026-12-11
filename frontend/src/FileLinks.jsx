@@ -7,16 +7,19 @@
 //    static descriptions like <code>.codegen/tools/x.js</code> link too, and
 //    handles clicks on any [data-file] element app-wide.
 //  - openPreview(path, line) shows the preview panel (FilePreview.jsx).
+import { useEffect, useState } from "react";
+import { backend } from "./backend.js";
 import { S, update } from "./store.js";
 import { findFileRefs, wholeFileRef } from "./filerefs.js";
 
 export { findFileRefs, wholeFileRef, parseFileRef } from "./filerefs.js";
 
 // Text with file references turned into preview links.
-export function Linkify({ text }) {
+// keep: which paths to link (all when not given)
+export function Linkify({ text, keep }) {
   if (text == null) return null;
   const s = String(text),
-    refs = findFileRefs(s);
+    refs = findFileRefs(s).filter((r) => !keep || keep(r.path));
   if (!refs.length) return s;
   const parts = [];
   let last = 0;
@@ -31,6 +34,27 @@ export function Linkify({ text }) {
   });
   parts.push(s.slice(last));
   return <>{parts}</>;
+}
+
+// LinkifyExisting: Linkify for text that names files before they exist
+// (a step's prompt names what the step will write): only files that can be
+// opened are links, the others stay plain text (core ExistingFiles).
+export function LinkifyExisting({ text }) {
+  const s = text == null ? "" : String(text);
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    const paths = [...new Set(findFileRefs(s).map((r) => r.path))];
+    if (!paths.length || !backend.ExistingFiles) return setFound(new Set());
+    let gone = false;
+    backend
+      .ExistingFiles(paths)
+      .then((ok) => !gone && setFound(new Set(ok || [])))
+      .catch(() => !gone && setFound(new Set()));
+    return () => (gone = true);
+  }, [s]);
+  if (text == null) return null;
+  if (!found) return s; // links once it is known which files exist
+  return <Linkify text={s} keep={(p) => found.has(p)} />;
 }
 
 export function FileLink({ path, line, children }) {

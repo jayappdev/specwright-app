@@ -196,3 +196,51 @@ func (h *Hub) resolvePreview(p string) (string, []string, error) {
 	}
 	return "", nil, fmt.Errorf("%s was not found in the project", p)
 }
+
+// ExistingFiles keeps the paths that PreviewFile can open (as it resolves
+// them: absolute, under the workspace or the app's folder, or a workspace
+// file ending with the name), for text that names files before they
+// exist: a step's prompt names the files the step will write. The
+// workspace is listed once for all the bare names.
+func (h *Hub) ExistingFiles(paths []string) []string {
+	out := []string{}
+	root := h.Root()
+	exists := func(x string) bool { _, err := os.Stat(x); return err == nil }
+	var listed []string
+	for _, p := range paths {
+		q := strings.TrimSpace(strings.Trim(p, "`'\""))
+		q = strings.TrimPrefix(q, "file://")
+		if q == "" {
+			continue
+		}
+		if q == "~" || strings.HasPrefix(q, "~/") {
+			if home, err := os.UserHomeDir(); err == nil {
+				q = filepath.Join(home, q[1:])
+			}
+		}
+		if filepath.IsAbs(q) {
+			if exists(q) {
+				out = append(out, p)
+			}
+			continue
+		}
+		rel := filepath.FromSlash(strings.TrimPrefix(q, "./"))
+		found := (root != "" && exists(filepath.Join(root, rel))) || exists(filepath.Join(h.Store.Dir(), rel))
+		if !found && root != "" {
+			if listed == nil {
+				listed = watch.ListFiles(root, 50000)
+			}
+			want := "/" + filepath.ToSlash(rel)
+			for _, f := range listed {
+				if strings.HasSuffix("/"+f, want) {
+					found = true
+					break
+				}
+			}
+		}
+		if found {
+			out = append(out, p)
+		}
+	}
+	return out
+}
