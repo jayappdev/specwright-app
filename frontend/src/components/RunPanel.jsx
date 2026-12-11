@@ -1,5 +1,6 @@
 // RunPanel: a run's activity, files changed and debug events, with the
 // timeline rows (ActivityRow). Used by the workflow, History, Playground and Run flows.
+import { RunNow } from "./RunNow.jsx";
 import { LoopWhy } from "../views/workflow/GateCard.jsx";
 import { Linkify } from "../FileLinks.jsx";
 import { AiProgress } from "../AiProgress.jsx";
@@ -323,7 +324,8 @@ export function RunPanel({ st, evs, running }) {
     update();
   };
   let body;
-  if (tab === "activity")
+  if (tab === "now") body = <RunNow evs={evs} running={running} />;
+  else if (tab === "activity")
     body = (
       <div className="transcript" style={{ minHeight: 200 }}>
         <div className="transcript-inner">
@@ -547,6 +549,7 @@ export function RunPanel({ st, evs, running }) {
       </div>
       <div className="tabs" role="tablist">
         {[
+          ["now", "Now"],
           ["activity", "Activity"],
           ["files", `Files changed · ${u.files.length}`],
           ["debug", `Debug · ${evs.length} events`],
