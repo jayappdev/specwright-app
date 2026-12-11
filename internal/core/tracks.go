@@ -334,7 +334,7 @@ func (h *Hub) SwitchTrack(track string) (*workflow.Workflow, error) {
 	}
 	h.mu.Lock()
 	if workflow.TrackOf(h.wf.ID) != track {
-		_ = workflow.Save(root, h.wf) // the one being left keeps its progress
+		h.saveWorkflowNoted(root, h.wf) // the one being left keeps its progress
 		w, err := workflow.LoadTrack(root, h.profile.SpecProject, track, h.wf)
 		if err != nil {
 			h.mu.Unlock()

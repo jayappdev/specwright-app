@@ -517,7 +517,7 @@ func (h *Hub) setStepStatus(stepID, status, runID string) {
 		if runID != "" {
 			h.wf.Steps[i].LastRun = runID
 		}
-		_ = workflow.Save(h.root, h.wf)
+		h.saveWorkflowNoted(h.root, h.wf)
 	}
 	h.mu.Unlock()
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})

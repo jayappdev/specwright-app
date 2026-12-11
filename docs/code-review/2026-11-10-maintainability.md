@@ -46,14 +46,14 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - **Fix:**
   - [x] `git init`, first commit, pushed to github.com/jayappdev/specwright-app (`5e710b8`).
   - [x] Extend `.gitignore`: binaries, `.DS_Store`, `frontend/node_modules`, `frontend/.dev`, `frontend/dist` (built; a `.gitkeep` keeps `go:embed` compiling), `build/bin`, `design/`, `.claude/`.
-  - [ ] Delete the stray `headless` binary (ignored, so it is not committed).
+  - [x] Delete the stray `headless` binary (moved to the Trash, 2026-12-11).
 
 ### P2. The browser mock duplicates backend logic
 - **Evidence:** `frontend/src/mockBackend.js` reimplements flow validation, transforms, format conversion, the flow executor, the results writer, conversation context, secrets resolution and library scanning (`validateFlow`, `transform`, `convert`, `render`, `jpath`, `startFlowRun`, `writeResults`, `contextFor`, `resolveSecrets`, …).
 - **Why it matters:** every feature is written twice and the copies already differ (the mock's validation misses checks the Go code has). The preview can pass while the desktop app is broken; the Create-a-flow `prompt()` bug was exactly this.
 - **Fix:**
-  - [ ] Run the browser preview against the real Go backend: use `wails dev`'s browser mode, or a small dev-only HTTP/JSON-RPC bridge over the `App` methods plus an event stream for `hub:event`.
-  - [ ] Shrink the mock to fixtures (sample workspace, runs, flows) for offline UI work, or delete it.
+  - [x] Run the browser preview against the real Go backend (done: `go run . devserver`, `make devserver`; the preview connects with `#devbackend=…&token=…`). Was:: use `wails dev`'s browser mode, or a small dev-only HTTP/JSON-RPC bridge over the `App` methods plus an event stream for `hub:event`.
+  - [ ] Shrink the mock to fixtures (still open, 2026-12-11: `mockBackend.js` has grown to 13,468 lines) (sample workspace, runs, flows) for offline UI work, or delete it.
 
 ### P3. `Hub` does everything
 - **Evidence:** `internal/core.Hub` has 155 methods and 39 fields guarded by one lock used at 70+ places, across 15 files: workspace, profile, workflow runs, playground, extensions, secrets, keychain, admin, managed tools, libraries, flows, flow runs, results, metrics, attachments, preview, built-ins, packages.
@@ -69,46 +69,46 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 ### P4. The flow executor is one 1,456-line file
 - **Evidence:** `internal/core/flowrun.go` holds the run API, scheduling, items/repeat, step execution, reviews and iteration, tool calls, agent calls, shell commands, input/output files and keychain-free credential plumbing. Functions: `execStep` 153 lines, `execFlow` 97, `reviewStep` 96, `flowTool` 93, `flowAgent` 85.
 - **Fix:**
-  - [ ] Extract `internal/flowrun`, depending on small interfaces (`ToolRunner`, `AgentRunner`, `SecretResolver`, `ResultsSink`, `Publisher`) instead of `*core.Hub`.
-  - [ ] Split by concern: `run.go` (API, lifecycle, items/repeat), `step.go` (per-type execution), `review.go`, `tools.go`, `agent.go`, `files.go`.
-  - [ ] Unit-test steps with fake runners (no full app).
+  - [ ] Extract `internal/flowrun` (partly, 2026-12-11: `internal/flowrun` holds the walk, run state and a `Host` interface; step execution still lives in `core/flowrun_*.go`), depending on small interfaces (`ToolRunner`, `AgentRunner`, `SecretResolver`, `ResultsSink`, `Publisher`) instead of `*core.Hub`.
+  - [x] Split by concern (done in `core`: `flowrun.go` is 390 lines, plus 13 `flowrun_*.go` files): `run.go` (API, lifecycle, items/repeat), `step.go` (per-type execution), `review.go`, `tools.go`, `agent.go`, `files.go`.
+  - [x] Unit-test steps with fake runners (no full app): `internal/flowrun/walk_test.go`.
 
 ### P5. Frontend files with very long lines
 - **Evidence:** 450+ lines over 200 characters (up to 907); `Flows.jsx` 49 KB in 623 lines, `FlowRun.jsx` 31 KB, `Tools.jsx` 33 KB, `Workflow.jsx` 29 KB. Much of this came from scripted edits.
 - **Why it matters:** hard to read, review or diff; a one-word change rewrites a 600-character line.
 - **Fix:**
-  - [ ] Add Prettier (print width ~110) and run it once over `frontend/src`.
-  - [ ] Split large views into folders (see Frontend details).
+  - [x] Add Prettier (print width ~110) and run it once over `frontend/src`.
+  - [x] Split large views into folders (see Frontend details; `Workflow.jsx` is still 49 KB).
 
 ### P6. Frontend re-renders everything and saves on every change
 - **Evidence:** `update()` (214 call sites) bumps a global version, re-renders the whole tree, and calls `savePrefs()`, which writes `localStorage`, on every call, including each streamed agent event and each keystroke.
 - **Why it matters:** the UI will get sluggish on long runs and big flows.
 - **Fix:**
-  - [ ] Coalesce `update()` into one render per animation frame.
-  - [ ] Save preferences only when the persisted fields change (or debounce them).
-  - [ ] Drop `S.events` for runs that aren't on screen (memory grows for the whole session).
+  - [x] Coalesce `update()` into one render per microtask (typing still renders at once).
+  - [x] Save preferences only when the persisted fields change (or debounce them).
+  - [x] Drop `S.events` for runs that aren't on screen (`pruneEvents`).
 
 ### P7. Imported flows can run commands without a warning
 - **Evidence:** the transform op `command` (and review "Run a command" saved into the flow) runs any shell command; flows can be imported from a `.flow.json`. Project tools need approval before agents can run them; flow commands don't.
 - **Why it matters:** someone else's flow file can carry `rm -rf …` or worse and it runs when you click Run.
 - **Fix:**
-  - [ ] Treat command steps like tools: approve them (hash of the command) per project; imported flows start with their commands unapproved.
-  - [ ] Show all commands on import and before the first run.
+  - [x] Treat command steps like tools: approve them (hash of the command) per project; imported flows start with their commands unapproved.
+  - [x] Show all commands on import and before the first run.
 
 ---
 
 ## Backend details
 
-- [ ] **Ignored errors that hide data loss.** `_ = Store.SaveRun(...)`, `Store.Ledger(...)`, `Store.Append(...)` in flow runs (`flowrun.go`), results writes, `workflow.Save` in `hub.go`. If the disk is full, history and metrics silently drop runs. Log them, or publish a `*.error` event as the results writer does.
-- [ ] **Regexes compiled on every call.** 21 in `flow/transform.go` (the Markdown converter compiles several per line), plus `builtin/search.go:292`. Move to package-level variables.
-- [ ] **Unbounded growth.**
+- [x] **Ignored errors that hide data loss.** Store writes report through `Store.SetOnWriteError` (`storeerrors.go`: logged, and a `store.error` event the UI shows); the four `workflow.Save` calls with no caller to tell now use `saveWorkflowNoted`, which does the same (2026-12-11). `_ = Store.SaveRun(...)`, `Store.Ledger(...)`, `Store.Append(...)` in flow runs (`flowrun.go`), results writes, `workflow.Save` in `hub.go`. If the disk is full, history and metrics silently drop runs. Log them, or publish a `*.error` event as the results writer does.
+- [x] **Regexes compiled on every call.** (hoisted; the three left compile the user's own expression) 21 in `flow/transform.go` (the Markdown converter compiles several per line), plus `builtin/search.go:292`. Move to package-level variables.
+- [x] **Unbounded growth.** (2026-12-11: Settings › Housekeeping can delete results folders after N days, off by default; runs are in SQLite with an index.)
   - Run results folders (`.codegen/runs/`) and store run files are never cleaned up: add a retention setting (e.g. keep 90 days or N runs).
   - `Store.Runs()` reads every run file on each call: add an index once runs number in the thousands.
-- [ ] **Hand-written mirrors between Go and JS.**
+- [ ] **Hand-written mirrors between Go and JS.** (the method list is checked: `app_methods_test.go` fails when `backend.js` misses an `App` method; content-type detection is still in both)
   - Content-type detection (`contentExt` / `contentFormat`) and file-reference detection exist in both.
   - The 89 app methods are listed again by hand in `frontend/src/backend.js`; currently in sync, but a forgotten entry fails silently. Generate the list (or use the bindings Wails generates).
 - [ ] **Long functions to break up:** `TestExtensionWith` (230), `flow.Validate` (174, split per node type), `Mock.Run` (156), `WriteRunResults` (150, one writer per file kind), `Metrics` (120), `cmd/headless` `run` (119), `handleMCP` (114).
-- [ ] **Keychain write passes the secret on the command line** (`security add-generic-password … -w <value>`, macOS), briefly visible in the process list. Use a Keychain API via cgo-free tooling or an interactive/stdin form if one becomes available; at least document it.
+- [x] **Keychain write passes the secret on the command line** (now sent on stdin to `security -i`) (`security add-generic-password … -w <value>`, macOS), briefly visible in the process list. Use a Keychain API via cgo-free tooling or an interactive/stdin form if one becomes available; at least document it.
 - [ ] **Naming.**
   - **Old name:** module `codegen`, store folder `codegen`, `.codegen/` and the `codegen.prefs.v1` storage key, while the product is SpecWright.
   - **Two workflows:** `workflow` (the Spec workflow) vs `flow` (designed flows).
@@ -119,41 +119,50 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 
 - [ ] **Declare all state in one place.** Slices created on the fly: `S.fl`, `S.frun`, `S.pg`, `S.fa`, `S.rulesUi`, and also `S.preview`, `S.dialog`, `S.libEdit`, `S.pgPicker`, `S.recentRuns`, `S.bt`, `S.tb`. Declare them in `store.js` with their shape; move feature actions into feature modules (e.g. `flows/store.js`, `flowrun/store.js`).
 - [ ] **Split large views into folders:**
-  - [ ] `views/Flows.jsx` → `flows/Canvas.jsx`, `Palette.jsx`, `Inspector.jsx`, `InputsEditor.jsx`, `ArgsEditor.jsx`, `Preview.jsx`, `graph.js`
-  - [ ] `views/FlowRun.jsx` → `flowrun/Setup.jsx`, `Review.jsx`, `Steps.jsx`, `Outputs.jsx`, `Sidebar.jsx`
-  - [ ] `views/Tools.jsx` (stages: describe, review, test, save)
+  - [x] `views/Flows.jsx` → `flows/Canvas.jsx`, `Palette.jsx`, `Inspector.jsx`, `InputsEditor.jsx`, `ArgsEditor.jsx`, `Preview.jsx`, `graph.js`
+  - [x] `views/FlowRun.jsx` → `flowrun/Setup.jsx`, `Review.jsx`, `Steps.jsx`, `Outputs.jsx`, `Sidebar.jsx`
+  - [x] `views/Tools.jsx` (stages: describe, review, test, save)
   - [ ] `views/Workflow.jsx` (lifecycle diagram, step editor, `RunPanel`, `ActivityRow`)
 - [ ] **Styles.** `styles.css` is one 85 KB file with skin overrides throughout; 178 inline `style={{…}}` uses. Split CSS by feature (or CSS modules) and turn repeated inline styles into classes.
-- [ ] **Duplicated label maps.** `STATUS_LABEL` (`ui.jsx`, `FlowRun.jsx`), `KIND` (`History.jsx`, `Playground.jsx`), `PG_LABEL`, the mock's `kindLabel`. Define once in a `labels.js`.
-- [ ] **No checks.** Add ESLint (react-hooks rules would catch several patterns used here) and Prettier; consider JSDoc types or a gradual move to TypeScript for `store.js`, `backend.js` and the flow model.
-- [ ] **No tests.** Add Vitest + Testing Library: the flow designer (connect, auto-wire, rename), the content viewer (format detection, Preview/Raw), `filerefs.js` (the detector already has an ad-hoc test), `richtext.js` (Markdown ⇄ HTML).
+- [x] **Duplicated label maps.** (`labels.js`) `STATUS_LABEL` (`ui.jsx`, `FlowRun.jsx`), `KIND` (`History.jsx`, `Playground.jsx`), `PG_LABEL`, the mock's `kindLabel`. Define once in a `labels.js`.
+- [x] **No checks.** ESLint and Prettier run in `make check` and CI. Add ESLint (react-hooks rules would catch several patterns used here) and Prettier; consider JSDoc types or a gradual move to TypeScript for `store.js`, `backend.js` and the flow model.
+- [x] **No tests.** Vitest runs in `make check` (29 test files). Add Vitest + Testing Library: the flow designer (connect, auto-wire, rename), the content viewer (format detection, Preview/Raw), `filerefs.js` (the detector already has an ad-hoc test), `richtext.js` (Markdown ⇄ HTML).
 
 ## Testing and tooling
 
-- [ ] `internal/workflow` (Spec workflow runner) has no tests of its own; it's only covered through `core`.
-- [ ] `internal/agent` is at 26%: add recorded output fixtures for the Claude stream-json and Copilot JSON/text parsers (versions change their formats).
+- [x] `internal/workflow` (Spec workflow runner) has no tests of its own; it's only covered through `core`.
+- [ ] `internal/agent` is at 26% (37% on 2026-12-11): add recorded output fixtures for the Claude stream-json and Copilot JSON/text parsers (versions change their formats).
 - [ ] The app layer (`app.go`) and the command-line runner (`cmd/headless`) are untested.
-- [ ] Add a `Makefile` or `Taskfile`: `test`, `test-race`, `lint` (golangci-lint, ESLint), `fmt`, `build`, `dev`.
-- [ ] Add CI running those on every push.
+- [x] Add a `Makefile` or `Taskfile`: `test`, `test-race`, `lint` (golangci-lint, ESLint), `fmt`, `build`, `dev`.
+- [x] Add CI running those on every push.
 - [ ] Check in the real-CLI smoke tests (the temporary `cmd/flowtest`, `cmd/attachtest` programs written during development) behind a build tag (e.g. `//go:build e2e`), so the Claude/Copilot checks are repeatable.
 
 ---
+
+## Status on 2026-12-11
+Everything in "This week" and P6 has landed, and half of P2 and most of P4.
+The open items, in the suggested order: P2 (cut the mock down to
+fixtures), P3 (split `Hub`: now 137 files in `core`), the rest of P4,
+then the ongoing list: content-type detection in both Go and JS, long
+functions, naming, the CSS and `Workflow.jsx` splits, `internal/agent`
+coverage, and e2e smoke tests behind a build tag. Ignored errors,
+results retention and the method-list check were done on 2026-12-11.
 
 ## Suggested order
 
 1. **This week**
    - [x] P1: `git init`, `.gitignore` (stray binary still to delete locally)
-   - [ ] P5: Prettier + ESLint, one formatting pass
-   - [ ] Makefile + CI
-   - [ ] P7: approval for flow commands from imported flows
+   - [x] P5: Prettier + ESLint, one formatting pass
+   - [x] Makefile + CI
+   - [x] P7: approval for flow commands from imported flows
 2. **Next**
    - [ ] P2: browser preview against the real Go backend; cut the mock down to fixtures
-   - [ ] P6: batch re-renders, save prefs only on change, evict old events
+   - [x] P6: batch re-renders, save prefs only on change, evict old events
 3. **Then**
    - [ ] P4: extract `internal/flowrun` behind interfaces
    - [ ] P3: split `Hub` into services, one area at a time
 4. **Ongoing**
    - [ ] Split large React views and the CSS by feature
    - [ ] Unify naming
-   - [ ] Retention for run results
-   - [ ] Fix ignored errors and hoist regexes
+   - [x] Retention for run results
+   - [x] Fix ignored errors and hoist regexes

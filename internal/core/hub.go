@@ -103,6 +103,7 @@ type Hub struct {
 	testCalls chan testCall
 	trig      *triggerStore  // triggers.go: the open project's trigger state
 	sched     sync.WaitGroup // the triggers' scheduler goroutines (Close waits for them)
+	afterRun  sync.WaitGroup // what a step does once its run is over (its record; Close waits)
 
 }
 
@@ -211,7 +212,8 @@ func (h *Hub) Close() {
 		case <-time.After(3 * time.Second):
 		}
 	}
-	wait := time.After(3 * time.Second) // flow runs too: they write their record and files last
+	waitTimeout(&h.afterRun, 3*time.Second) // and what they write once over (a track's record)
+	wait := time.After(3 * time.Second)     // flow runs too: they write their record and files last
 	for _, fr := range flows {
 		if fr.Done == nil {
 			continue
@@ -894,7 +896,7 @@ func (h *Hub) onStepStatus(stepID, status, runID string) {
 	if i := h.wf.Index(stepID); i >= 0 {
 		h.wf.Steps[i].Status = status
 		h.wf.Steps[i].LastRun = runID
-		_ = workflow.Save(root, h.wf)
+		h.saveWorkflowNoted(root, h.wf)
 	}
 	h.mu.Unlock()
 	if status != "running" {
@@ -1112,7 +1114,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	h.mu.Lock()
 	h.runs[run.Session.ID] = run
 	h.mu.Unlock()
+	h.afterRun.Add(1)
 	go func() {
+		defer h.afterRun.Done()
 		<-run.Done()
 		if track {
 			// a track step's work folder may be made by this run: its
