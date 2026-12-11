@@ -42,6 +42,7 @@ const METHODS = [
   "Live",
   "Runs",
   "RunEvents",
+  "RunEventsBrief",
   "SearchHistory",
   "FlowLessons",
   "AddFlowLesson",

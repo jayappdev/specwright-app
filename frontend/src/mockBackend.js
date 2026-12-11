@@ -9109,6 +9109,9 @@ export function createMockBackend(methods) {
     async RunEvents(id) {
       return clone(db.events[id] || []);
     },
+    async RunEventsBrief(id) {
+      return clone(db.events[id] || []);
+    },
     async Extensions() {
       return extensions();
     },

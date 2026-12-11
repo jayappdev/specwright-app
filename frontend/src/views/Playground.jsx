@@ -45,7 +45,7 @@ import { ResultsLink } from "../RunResults.jsx";
 import { AiProgress } from "../AiProgress.jsx";
 import { applyToolRevision, reloadTool } from "./tools/model.jsx";
 import { proposedTool } from "./tools/toolHistory.js";
-import { conversations, contextWindow, savedVersionOf } from "./askai.js";
+import { conversations, contextWindow, savedVersionOf, visibleTurns, TURNS_MORE } from "./askai.js";
 import {
   Sources,
   SWITCHES,
@@ -605,15 +605,24 @@ function convOf(runs, id) {
   return [];
 }
 
-// load a run's events once (the live ones are kept as they arrive)
+// load a run's events once (the live ones are kept as they arrive). Ask AI
+// shows runs, not their full record: long prompts and tool outputs come cut
+// short (RunEventsBrief; History has them whole), since a Condense job's
+// turns each carry a whole knowledge-base section and sending them all
+// stalled the desktop window for minutes.
+const BRIEF_CHARS = 4000;
+let redraw = 0;
 async function loadEvents(id) {
   if (S.loaded[id]) return;
   S.loaded[id] = true;
-  const evs = (await backend.RunEvents(id).catch(() => [])) || [];
+  const get = backend.RunEventsBrief ? backend.RunEventsBrief(id, BRIEF_CHARS) : backend.RunEvents(id);
+  const evs = (await get.catch(() => [])) || [];
   const live = S.events[id] || [],
     seen = new Set(evs.map((e) => e.seq));
   S.events[id] = evs.concat(live.filter((e) => !seen.has(e.seq))).sort((a, b) => a.seq - b.seq);
-  update();
+  // turns loading together draw once, not once each
+  clearTimeout(redraw);
+  redraw = setTimeout(update, 30);
 }
 
 const answerOf = (evs) =>
@@ -1236,9 +1245,13 @@ export function Playground() {
   const turns = r && r.kind !== "flow" ? convOf(p.runs, r.id) : [];
   const last = turns[turns.length - 1];
   const lastEvs = last ? S.events[last.id] || [] : [];
+  const conv = turns[0]?.id || "";
+  p.turnsShown ||= {};
+  const shownTurns = visibleTurns(turns, p.turnsShown[conv]);
+  const earlier = turns.length - shownTurns.length;
   useEffect(() => {
-    turns.forEach((t) => loadEvents(t.id));
-  }, [turns.map((t) => t.id).join(",")]);
+    shownTurns.forEach((t) => loadEvents(t.id));
+  }, [shownTurns.map((t) => t.id).join(",")]);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [last?.id, lastEvs.length]);
@@ -1270,7 +1283,7 @@ export function Playground() {
     update();
     setTimeout(() => box.current?.focus(), 0);
   };
-  const total = sumUsage(turns.map((t) => usageOf(S.events[t.id] || [])));
+  const total = sumUsage(shownTurns.map((t) => usageOf(S.events[t.id] || [])));
   // while an answer is being written the list folds to a rail, to give the
   // conversation the room; it comes back when the answer is done (or when
   // its button is clicked)
@@ -1512,7 +1525,20 @@ export function Playground() {
               </div>
             )}
             {turns[0] && <Thread r={turns[0]} />}
-            {turns.map((t) => (
+            {earlier > 0 && (
+              <button
+                type="button"
+                className="btn secondary pg-earlier"
+                onClick={() => {
+                  p.turnsShown[conv] = shownTurns.length + TURNS_MORE;
+                  update();
+                }}
+              >
+                Show {Math.min(earlier, TURNS_MORE)} earlier {earlier === 1 ? "turn" : "turns"}
+                <span className="muted"> · {earlier} not shown</span>
+              </button>
+            )}
+            {shownTurns.map((t) => (
               <Turn key={t.id} t={t} last={t === last} anyRunning={anyRunning} />
             ))}
             {turns.length > 0 && <AskAutomate turns={turns} last={last} busy={anyRunning} />}
