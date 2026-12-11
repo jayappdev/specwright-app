@@ -5,7 +5,6 @@ package core
 import (
 	"codegen/internal/builtin"
 	"context"
-	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"os"
@@ -75,12 +74,10 @@ type Hub struct {
 	// Clipboard copies text for a flow output's "copy" action (set by the
 	// desktop app; nil in headless runs).
 	Clipboard func(string) error
-	// admin mode: the decrypted signing key for this session (nil = locked)
-	// and the app-wide catalog of managed tools (global, not per workspace)
-	adminPriv ed25519.PrivateKey
-	adminName string
-	secretKey []byte // the passphrase-protected secrets key, unlocked (secretkey.go)
-	managed   *extension.ManagedStore
+	// admin mode: the signing key, trusted admins and the app-wide catalog
+	// of managed tools (global, not per workspace; admin.go)
+	admin     *adminService
+	secretKey []byte                  // the passphrase-protected secrets key, unlocked (secretkey.go)
 	libs      *extension.LibraryStore // corporate (global) libraries
 	tools     *builtin.Box            // built-in agent tools (read_file, edit_file, …)
 	aiShimDir string                  // claude/copilot launchers put first on tools' PATH ("" = off)
@@ -147,7 +144,7 @@ func New(o Options) (*Hub, error) {
 	if h.agentName == "" {
 		h.agentName = "claude"
 	}
-	h.managed = extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json"))
+	h.admin = newAdminService(st.Dir(), extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json")))
 	h.libs = extension.NewLibraryStore(filepath.Join(st.Dir(), "managed-libraries.json"))
 	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()

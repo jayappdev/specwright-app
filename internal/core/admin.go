@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"codegen/internal/extension"
@@ -111,8 +112,58 @@ type AdminStatus struct {
 	MachineCatalog string         `json:"machineCatalog"` // optional, IT-deployed, read-only
 }
 
-func (h *Hub) adminKeyPath() string   { return filepath.Join(h.Store.Dir(), "admin-key.json") }
-func (h *Hub) localTrustPath() string { return filepath.Join(h.Store.Dir(), "trusted-admins.json") }
+// adminService (P3 of the maintainability review) is admin mode: the
+// admin's signing key (on disk, encrypted; unlocked for this session), the
+// admins trusted on this computer (machine policy and local trust), and the
+// app-wide catalog of managed tools they sign. It needs only the app's
+// store folder and the managed-tools catalog, and keeps the unlocked key
+// under its own lock. The Hub's admin methods are a façade over it.
+type adminService struct {
+	dir     string                  // the app's store folder (the key file, local trust, materialized tools)
+	managed *extension.ManagedStore // the app catalog the admin publishes to
+	mu      sync.RWMutex
+	priv    ed25519.PrivateKey // the decrypted signing key (nil = locked)
+	name    string
+}
+
+func newAdminService(dir string, managed *extension.ManagedStore) *adminService {
+	return &adminService{dir: dir, managed: managed}
+}
+
+// unlocked says whether admin mode is unlocked for this session.
+func (ad *adminService) unlocked() bool {
+	ad.mu.RLock()
+	defer ad.mu.RUnlock()
+	return ad.priv != nil
+}
+
+// --- the Hub's façade ----------------------------------------------------------
+
+func (h *Hub) AdminStatus() AdminStatus { return h.admin.AdminStatus() }
+func (h *Hub) CreateAdminKey(name, passphrase string) (AdminStatus, error) {
+	return h.admin.CreateAdminKey(name, passphrase)
+}
+func (h *Hub) UnlockAdmin(passphrase string) (AdminStatus, error) {
+	return h.admin.UnlockAdmin(passphrase)
+}
+func (h *Hub) LockAdmin()                          { h.admin.LockAdmin() }
+func (h *Hub) AdminPolicySnippet() (string, error) { return h.admin.AdminPolicySnippet() }
+func (h *Hub) TrustAdminKey(name, publicKey string) error {
+	return h.admin.TrustAdminKey(name, publicKey)
+}
+func (h *Hub) UntrustAdminKey(id string) error { return h.admin.UntrustAdminKey(id) }
+func (h *Hub) SaveManagedTool(e extension.Extension) (extension.Extension, error) {
+	return h.admin.SaveManagedTool(e)
+}
+func (h *Hub) DeleteManagedTool(name string) error           { return h.admin.DeleteManagedTool(name) }
+func (h *Hub) managedTools() []extension.Extension           { return h.admin.managedTools() }
+func (h *Hub) managedRunnable() []extension.Extension        { return h.admin.managedRunnable() }
+func (h *Hub) isManagedName(name string) bool                { return h.admin.isManagedName(name) }
+func (h *Hub) trustedKeys() map[string]ed25519.PublicKey     { return h.admin.trustedKeys() }
+func (h *Hub) adminKey() (ed25519.PrivateKey, string, error) { return h.admin.adminKey() }
+
+func (ad *adminService) adminKeyPath() string   { return filepath.Join(ad.dir, "admin-key.json") }
+func (ad *adminService) localTrustPath() string { return filepath.Join(ad.dir, "trusted-admins.json") }
 
 func parsePub(b64 string) (ed25519.PublicKey, error) {
 	b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
@@ -124,7 +175,7 @@ func parsePub(b64 string) (ed25519.PublicKey, error) {
 
 // trustedAdmins returns the trusted keys, whether local trust is allowed,
 // and a policy problem if the file exists but cannot be used.
-func (h *Hub) trustedAdmins() (list []TrustedAdmin, allowLocal, policyFound bool, policyErr string) {
+func (ad *adminService) trustedAdmins() (list []TrustedAdmin, allowLocal, policyFound bool, policyErr string) {
 	allowLocal = true
 	if b, err := os.ReadFile(PolicyPath); err == nil {
 		policyFound = true
@@ -144,7 +195,7 @@ func (h *Hub) trustedAdmins() (list []TrustedAdmin, allowLocal, policyFound bool
 	}
 	if allowLocal {
 		var lt localTrust
-		if b, err := os.ReadFile(h.localTrustPath()); err == nil && json.Unmarshal(b, &lt) == nil {
+		if b, err := os.ReadFile(ad.localTrustPath()); err == nil && json.Unmarshal(b, &lt) == nil {
 			for _, a := range lt.Admins {
 				if pub, err := parsePub(a.PublicKey); err == nil {
 					a.ID, a.Source = extension.KeyID(pub), "local"
@@ -156,8 +207,8 @@ func (h *Hub) trustedAdmins() (list []TrustedAdmin, allowLocal, policyFound bool
 	return
 }
 
-func (h *Hub) trustedKeys() map[string]ed25519.PublicKey {
-	list, _, _, _ := h.trustedAdmins()
+func (ad *adminService) trustedKeys() map[string]ed25519.PublicKey {
+	list, _, _, _ := ad.trustedAdmins()
 	m := map[string]ed25519.PublicKey{}
 	for _, a := range list {
 		if pub, err := parsePub(a.PublicKey); err == nil {
@@ -167,8 +218,8 @@ func (h *Hub) trustedKeys() map[string]ed25519.PublicKey {
 	return m
 }
 
-func (h *Hub) readAdminKey() (*adminKeyFile, error) {
-	b, err := os.ReadFile(h.adminKeyPath())
+func (ad *adminService) readAdminKey() (*adminKeyFile, error) {
+	b, err := os.ReadFile(ad.adminKeyPath())
 	if err != nil {
 		return nil, err
 	}
@@ -177,22 +228,22 @@ func (h *Hub) readAdminKey() (*adminKeyFile, error) {
 }
 
 // AdminStatus reports the admin key, trust and lock state.
-func (h *Hub) AdminStatus() AdminStatus {
+func (ad *adminService) AdminStatus() AdminStatus {
 	st := AdminStatus{PolicyPath: PolicyPath}
-	st.Trusted, st.AllowLocal, st.PolicyFound, st.PolicyError = h.trustedAdmins()
+	st.Trusted, st.AllowLocal, st.PolicyFound, st.PolicyError = ad.trustedAdmins()
 	if st.Trusted == nil {
 		st.Trusted = []TrustedAdmin{}
 	}
-	if k, err := h.readAdminKey(); err == nil {
+	if k, err := ad.readAdminKey(); err == nil {
 		st.HasKey, st.KeyID, st.Name, st.PublicKey = true, k.ID, k.Name, k.PublicKey
 		for _, t := range st.Trusted {
 			st.KeyTrusted = st.KeyTrusted || t.ID == k.ID
 		}
 	}
-	h.mu.RLock()
-	st.Unlocked = h.adminPriv != nil
-	h.mu.RUnlock()
-	st.ManagedFile = h.managed.Path()
+	ad.mu.RLock()
+	st.Unlocked = ad.priv != nil
+	ad.mu.RUnlock()
+	st.ManagedFile = ad.managed.Path()
 	st.MachineCatalog = MachineCatalogPath()
 	return st
 }
@@ -203,7 +254,7 @@ func deriveKey(pass string, salt []byte, iter int) ([]byte, error) {
 
 // CreateAdminKey makes this user an admin: a new signing key, encrypted
 // with passphrase, trusted locally, and unlocked for the session.
-func (h *Hub) CreateAdminKey(name, passphrase string) (AdminStatus, error) {
+func (ad *adminService) CreateAdminKey(name, passphrase string) (AdminStatus, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return AdminStatus{}, errors.New("enter the admin's name (shown on every tool they publish)")
@@ -211,7 +262,7 @@ func (h *Hub) CreateAdminKey(name, passphrase string) (AdminStatus, error) {
 	if len(passphrase) < 10 {
 		return AdminStatus{}, errors.New("use a passphrase of at least 10 characters")
 	}
-	if _, err := os.Stat(h.adminKeyPath()); err == nil {
+	if _, err := os.Stat(ad.adminKeyPath()); err == nil {
 		return AdminStatus{}, errors.New("an admin key already exists on this computer; unlock it instead")
 	}
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
@@ -232,21 +283,21 @@ func (h *Hub) CreateAdminKey(name, passphrase string) (AdminStatus, error) {
 		Salt: base64.StdEncoding.EncodeToString(salt), Nonce: base64.StdEncoding.EncodeToString(nonce),
 		Ciphertext: base64.StdEncoding.EncodeToString(ct), Iterations: adminIterations, Created: time.Now().UTC().Format(time.RFC3339)}
 	b, _ := json.MarshalIndent(kf, "", "  ")
-	if err := os.WriteFile(h.adminKeyPath(), b, 0o600); err != nil {
+	if err := os.WriteFile(ad.adminKeyPath(), b, 0o600); err != nil {
 		return AdminStatus{}, err
 	}
-	if err := h.TrustAdminKey(name, kf.PublicKey); err != nil && !strings.Contains(err.Error(), "policy") {
+	if err := ad.TrustAdminKey(name, kf.PublicKey); err != nil && !strings.Contains(err.Error(), "policy") {
 		return AdminStatus{}, err
 	}
-	h.mu.Lock()
-	h.adminPriv, h.adminName = priv, name
-	h.mu.Unlock()
-	return h.AdminStatus(), nil
+	ad.mu.Lock()
+	ad.priv, ad.name = priv, name
+	ad.mu.Unlock()
+	return ad.AdminStatus(), nil
 }
 
 // UnlockAdmin decrypts the admin key for this session.
-func (h *Hub) UnlockAdmin(passphrase string) (AdminStatus, error) {
-	k, err := h.readAdminKey()
+func (ad *adminService) UnlockAdmin(passphrase string) (AdminStatus, error) {
+	k, err := ad.readAdminKey()
 	if err != nil {
 		return AdminStatus{}, errors.New("there is no admin key on this computer; create one first")
 	}
@@ -268,22 +319,22 @@ func (h *Hub) UnlockAdmin(passphrase string) (AdminStatus, error) {
 	if extension.KeyID(priv.Public().(ed25519.PublicKey)) != k.ID {
 		return AdminStatus{}, errors.New("the admin key file is damaged")
 	}
-	h.mu.Lock()
-	h.adminPriv, h.adminName = priv, k.Name
-	h.mu.Unlock()
-	return h.AdminStatus(), nil
+	ad.mu.Lock()
+	ad.priv, ad.name = priv, k.Name
+	ad.mu.Unlock()
+	return ad.AdminStatus(), nil
 }
 
 // LockAdmin forgets the decrypted key.
-func (h *Hub) LockAdmin() {
-	h.mu.Lock()
-	h.adminPriv, h.adminName = nil, ""
-	h.mu.Unlock()
+func (ad *adminService) LockAdmin() {
+	ad.mu.Lock()
+	ad.priv, ad.name = nil, ""
+	ad.mu.Unlock()
 }
 
 // AdminPolicySnippet is the policy.json IT deploys to trust this admin.
-func (h *Hub) AdminPolicySnippet() (string, error) {
-	k, err := h.readAdminKey()
+func (ad *adminService) AdminPolicySnippet() (string, error) {
+	k, err := ad.readAdminKey()
 	if err != nil {
 		return "", errors.New("create an admin key first")
 	}
@@ -293,17 +344,17 @@ func (h *Hub) AdminPolicySnippet() (string, error) {
 }
 
 // TrustAdminKey adds a public key to this user's local trust list.
-func (h *Hub) TrustAdminKey(name, publicKey string) error {
+func (ad *adminService) TrustAdminKey(name, publicKey string) error {
 	pub, err := parsePub(publicKey)
 	if err != nil {
 		return err
 	}
-	_, allowLocal, _, _ := h.trustedAdmins()
+	_, allowLocal, _, _ := ad.trustedAdmins()
 	if !allowLocal {
 		return errors.New("the machine policy does not allow locally trusted admins; ask IT to add the key to " + PolicyPath)
 	}
 	var lt localTrust
-	if b, err := os.ReadFile(h.localTrustPath()); err == nil {
+	if b, err := os.ReadFile(ad.localTrustPath()); err == nil {
 		_ = json.Unmarshal(b, &lt)
 	}
 	id := extension.KeyID(pub)
@@ -314,13 +365,13 @@ func (h *Hub) TrustAdminKey(name, publicKey string) error {
 	}
 	lt.Admins = append(lt.Admins, TrustedAdmin{ID: id, Name: strings.TrimSpace(name), PublicKey: base64.StdEncoding.EncodeToString(pub), Source: "local"})
 	b, _ := json.MarshalIndent(lt, "", "  ")
-	return os.WriteFile(h.localTrustPath(), b, 0o600)
+	return os.WriteFile(ad.localTrustPath(), b, 0o600)
 }
 
 // UntrustAdminKey removes a key from the local trust list (policy keys stay).
-func (h *Hub) UntrustAdminKey(id string) error {
+func (ad *adminService) UntrustAdminKey(id string) error {
 	var lt localTrust
-	b, err := os.ReadFile(h.localTrustPath())
+	b, err := os.ReadFile(ad.localTrustPath())
 	if err != nil {
 		return nil
 	}
@@ -333,16 +384,16 @@ func (h *Hub) UntrustAdminKey(id string) error {
 	}
 	lt.Admins = out
 	nb, _ := json.MarshalIndent(lt, "", "  ")
-	return os.WriteFile(h.localTrustPath(), nb, 0o600)
+	return os.WriteFile(ad.localTrustPath(), nb, 0o600)
 }
 
 // --- managed tools ---------------------------------------------------------
 
 // managedTools returns every managed tool with its check result, as the
 // UI shows them (read-only, scope "managed").
-func (h *Hub) managedTools() []extension.Extension {
-	list := h.managedEntries()
-	trusted := h.trustedKeys()
+func (ad *adminService) managedTools() []extension.Extension {
+	list := ad.managedEntries()
+	trusted := ad.trustedKeys()
 	out := make([]extension.Extension, 0, len(list))
 	for _, m := range list {
 		e := m.Tool
@@ -358,10 +409,10 @@ func (h *Hub) managedTools() []extension.Extension {
 
 // managedRunnable returns the verified managed tools pointed at private,
 // signed copies of their scripts (what the bridge actually runs).
-func (h *Hub) managedRunnable() []extension.Extension {
-	list := h.managedEntries()
-	trusted := h.trustedKeys()
-	base := filepath.Join(h.Store.Dir(), "managed")
+func (ad *adminService) managedRunnable() []extension.Extension {
+	list := ad.managedEntries()
+	trusted := ad.trustedKeys()
+	base := filepath.Join(ad.dir, "managed")
 	var out []extension.Extension
 	for _, m := range list {
 		if m.Verify(trusted) != extension.ManagedVerified {
@@ -381,10 +432,10 @@ func (h *Hub) managedRunnable() []extension.Extension {
 
 // managedEntries merges the machine catalog (wins on a name clash) and the
 // app catalog. Both are global: the same tools in every workspace.
-func (h *Hub) managedEntries() []extension.ManagedTool {
+func (ad *adminService) managedEntries() []extension.ManagedTool {
 	var out []extension.ManagedTool
 	seen := map[string]bool{}
-	for _, ms := range []*extension.ManagedStore{extension.NewManagedStore(MachineCatalogPath()), h.managed} {
+	for _, ms := range []*extension.ManagedStore{extension.NewManagedStore(MachineCatalogPath()), ad.managed} {
 		list, err := ms.List()
 		if err != nil {
 			continue
@@ -399,8 +450,8 @@ func (h *Hub) managedEntries() []extension.ManagedTool {
 	return out
 }
 
-func (h *Hub) isManagedName(name string) bool {
-	for _, e := range h.managedTools() {
+func (ad *adminService) isManagedName(name string) bool {
+	for _, e := range ad.managedTools() {
 		if e.Name == name {
 			return true
 		}
@@ -408,22 +459,22 @@ func (h *Hub) isManagedName(name string) bool {
 	return false
 }
 
-func (h *Hub) adminKey() (ed25519.PrivateKey, string, error) {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	if h.adminPriv == nil {
+func (ad *adminService) adminKey() (ed25519.PrivateKey, string, error) {
+	ad.mu.RLock()
+	defer ad.mu.RUnlock()
+	if ad.priv == nil {
 		return nil, "", errors.New("unlock admin mode first (Admin screen)")
 	}
-	return h.adminPriv, h.adminName, nil
+	return ad.priv, ad.name, nil
 }
 
 // SaveManagedTool signs and publishes a tool for everyone (admin only).
-func (h *Hub) SaveManagedTool(e extension.Extension) (extension.Extension, error) {
-	priv, name, err := h.adminKey()
+func (ad *adminService) SaveManagedTool(e extension.Extension) (extension.Extension, error) {
+	priv, name, err := ad.adminKey()
 	if err != nil {
 		return e, err
 	}
-	if _, ok := h.trustedKeys()[extension.KeyID(priv.Public().(ed25519.PublicKey))]; !ok {
+	if _, ok := ad.trustedKeys()[extension.KeyID(priv.Public().(ed25519.PublicKey))]; !ok {
 		return e, errors.New("your admin key is not trusted on this computer, so nobody here could run the tool; trust it on the Admin screen or deploy the policy file")
 	}
 	if list, _ := extension.NewManagedStore(MachineCatalogPath()).List(); len(list) > 0 {
@@ -433,11 +484,11 @@ func (h *Hub) SaveManagedTool(e extension.Extension) (extension.Extension, error
 			}
 		}
 	}
-	m, err := h.managed.Put(e, priv, name)
+	m, err := ad.managed.Put(e, priv, name)
 	if err != nil {
 		return e, err
 	}
-	for _, t := range h.managedTools() {
+	for _, t := range ad.managedTools() {
 		if t.Name == m.Tool.Name {
 			return t, nil
 		}
@@ -446,11 +497,11 @@ func (h *Hub) SaveManagedTool(e extension.Extension) (extension.Extension, error
 }
 
 // DeleteManagedTool retires a managed tool (admin only).
-func (h *Hub) DeleteManagedTool(name string) error {
-	if _, _, err := h.adminKey(); err != nil {
+func (ad *adminService) DeleteManagedTool(name string) error {
+	if _, _, err := ad.adminKey(); err != nil {
 		return err
 	}
-	return h.managed.Remove(name)
+	return ad.managed.Remove(name)
 }
 
 func managedRefusal(name string) error {

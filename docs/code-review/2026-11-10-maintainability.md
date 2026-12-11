@@ -60,7 +60,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - **Why it matters:** unrelated features share state and a lock. It's hard to test one part alone, lock-ordering mistakes are easy, and every feature touches the same type.
 - **Fix:** split into services behind small interfaces, one area at a time, keeping tests green after each:
   - [x] `SecretsService` (session values, environment, keychain, asking, redaction registration) (2026-12-11: `secretsService` in `secrets.go`, own lock; depends on the redactor, the bus, a `projectSecretSource` and a run-of-context func; the Hub's secret methods delegate)
-  - [ ] `AdminService` (key, unlock, trust, managed tool catalog)
+  - [x] `AdminService` (key, unlock, trust, managed tool catalog) (2026-12-11: `adminService` in `admin.go`, own lock; depends on the store folder and the managed-tools catalog; the Hub's admin methods delegate)
   - [ ] `Libraries` (corporate catalog + sync, project skills/scripts)
   - [ ] `Flows` (designer CRUD, import/export, validation, preview)
   - [ ] `Results` (run results folders, digests, threads, continuation)
