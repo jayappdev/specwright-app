@@ -464,7 +464,7 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 		rn.publish(run, typ, ev.Summary, ev.Data)
 
 		if v := checkLoop(det, ev); v != nil {
-			rn.publish(run, "loop.detected", "Loop detected: "+v.Reason, map[string]any{"action": v.Action, "count": v.Count})
+			rn.publish(run, "loop.detected", "Loop detected: "+v.Reason, map[string]any{"action": v.Action, "count": v.Count, "reason": v.Reason, "recent": det.Recent()})
 			cancel(stopCause{"loop", fmt.Sprintf("%s (%s)", v.Reason, v.Action)})
 			return
 		}
@@ -486,7 +486,13 @@ func checkLoop(d *loop.Detector, ev agent.Event) *loop.Verdict {
 	switch ev.Type {
 	case "tool.call":
 		name, _ := ev.Data["tool"].(string)
-		return d.ToolCall(name, ev.Data["args"])
+		id, _ := ev.Data["id"].(string)
+		return d.Call(id, name, ev.Data["args"])
+	case "tool.result":
+		id, _ := ev.Data["id"].(string)
+		ok, _ := ev.Data["ok"].(bool)
+		out, _ := ev.Data["output"].(string)
+		d.Result(id, ok, out)
 	case "model.text":
 		t, _ := ev.Data["text"].(string)
 		return d.Reply(t)

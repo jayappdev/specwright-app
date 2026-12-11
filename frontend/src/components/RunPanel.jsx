@@ -1,5 +1,6 @@
 // RunPanel: a run's activity, files changed and debug events, with the
 // timeline rows (ActivityRow). Used by the workflow, History, Playground and Run flows.
+import { LoopWhy } from "../views/workflow/GateCard.jsx";
 import { Linkify } from "../FileLinks.jsx";
 import { AiProgress } from "../AiProgress.jsx";
 import { EventIcon } from "../EventIcon.jsx";
@@ -151,8 +152,13 @@ function ActivityRow({ e, evs }) {
           {e.summary || "Rejected. The workflow stops here."}
         </Act>
       );
-    case "tools.unreachable":
     case "loop.detected":
+      return (
+        <Act e={e} kind="act-bad">
+          <LoopWhy e={e} />
+        </Act>
+      );
+    case "tools.unreachable":
     case "budget.exceeded":
     case "error":
       return (
