@@ -145,7 +145,7 @@ export function Workflow() {
         {trackOf(wf).id !== "feature" && (
           <OpenQuestionsCard st={st} waiting={!!gate} autopilot={wf.autopilot} />
         )}
-        {gate && <GateCard blocking={blocking} gate={gate} i={i} st={st} wf={wf} />}
+        {gate && <GateCard blocking={blocking} gate={gate} i={i} st={st} wf={wf} evs={evs} />}
         {state === "locked" && (
           <div className="banner wf-locked">
             <Icon.lock />
