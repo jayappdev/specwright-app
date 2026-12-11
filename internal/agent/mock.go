@@ -82,7 +82,11 @@ func (m *Mock) Run(ctx context.Context, req Request, emit func(Event)) (Result, 
 	}
 	finish := func() (Result, error) {
 		res.CostUSD = float64(ctxTok) * 3 / 1e6
-		emit(Event{Type: "run.usage", Summary: fmt.Sprintf("Mock: $%.4f", res.CostUSD), Data: map[string]any{"cost_usd": res.CostUSD}})
+		d := map[string]any{"cost_usd": res.CostUSD}
+		if strings.Contains(req.Prompt, "[mock:lateusage]") { // totals only at the end, as Copilot reports them
+			d["input_tokens"], d["cached_tokens"], d["output_tokens"] = 7_000_000, 6_500_000, 240_000
+		}
+		emit(Event{Type: "run.usage", Summary: fmt.Sprintf("Mock: $%.4f", res.CostUSD), Data: d})
 		return res, nil
 	}
 

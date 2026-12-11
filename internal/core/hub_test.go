@@ -470,3 +470,44 @@ func seedSpecKit(t *testing.T, h *Hub) {
 		}
 	}
 }
+
+// Copilot reports a step's tokens only once it has finished (7.0M in, 6.5M
+// of it cached context sent again, 0.24M out). Cached context is not
+// counted; over the budget even so, the finished step's work is kept and
+// waits for approval with a warning, instead of failing.
+func TestBudgetOverAfterTheStepFinished(t *testing.T) {
+	for _, c := range []struct {
+		max  int
+		over bool
+	}{{3_000_000, false}, {500_000, true}} {
+		h, _ := newHub(t)
+		specKitReady(t, h)
+		ch, unsub := h.Bus.Subscribe(4096, nil)
+		setInput(t, h, "constitution", "x [mock:lateusage]")
+		wf, _ := h.Workflow()
+		wf.Budget.MaxTokens = c.max
+		_ = h.SaveWorkflow(*wf)
+		id, err := h.RunStep("constitution")
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := waitFor(t, ch, id, "gate.wait")
+		if g.Str("gate") != "approval" {
+			t.Fatalf("budget %d: gate %v", c.max, g.Data)
+		}
+		evs, _ := h.RunEvents(id)
+		var warn string
+		for _, e := range evs {
+			if e.Type == "budget.exceeded" {
+				warn = e.Summary
+			}
+		}
+		if c.over != (warn != "") {
+			t.Fatalf("budget %d: warning %q", c.max, warn)
+		}
+		if c.over && !strings.Contains(warn, "its work is kept") {
+			t.Fatalf("warning: %s", warn)
+		}
+		unsub()
+	}
+}

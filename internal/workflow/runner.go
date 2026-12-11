@@ -74,6 +74,9 @@ type Run struct {
 	// Key: the caller's name for it (StartOptions.Key)
 	parallel bool
 	Key      string
+	// lateOver: a budget the agent's totals went over when they came in
+	// after it had finished (Copilot reports usage only at the end)
+	lateOver string
 }
 
 // Usage returns a copy of the run's usage so far.
@@ -327,6 +330,14 @@ func (rn *Runner) execute(ctx context.Context, run *Run, drv agent.Driver, wfID,
 			finish(session.Failed, err.Error())
 			return
 		default:
+			run.mu.Lock()
+			late := run.lateOver
+			run.lateOver = ""
+			run.mu.Unlock()
+			if late != "" {
+				rn.publish(run, "budget.exceeded", late+". The agent had already finished when its usage came in, so its work is kept: review it before approving, and raise the budget in Run settings if steps like this need more.",
+					map[string]any{"finished": true})
+			}
 			u := run.Usage()
 			rn.publish(run, "run.usage", fmt.Sprintf("Usage: %d in · %d out · %d tools · %d files", u.InputTokens, u.OutputTokens, u.ToolCalls, u.FilesCreated+u.FilesModified),
 				map[string]any{"input_tokens": u.InputTokens, "output_tokens": u.OutputTokens, "cached_tokens": u.CachedTokens, "premium_requests": u.PremiumRequests, "cost_usd": u.CostUSD, "tool_calls": u.ToolCalls, "files_changed": u.FilesCreated + u.FilesModified})
@@ -469,6 +480,12 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 			return
 		}
 		if msg := overBudget(o.Budget, snapshot); msg != "" {
+			if ev.Type == "run.usage" { // the totals, once the agent has finished: keep its work
+				run.mu.Lock()
+				run.lateOver = msg
+				run.mu.Unlock()
+				return
+			}
 			cancel(stopCause{"budget", msg})
 		}
 	}
@@ -496,8 +513,8 @@ func checkLoop(d *loop.Detector, ev agent.Event) *loop.Verdict {
 
 func overBudget(b Budget, u store.Usage) string {
 	switch {
-	case b.MaxTokens > 0 && u.InputTokens+u.OutputTokens > b.MaxTokens:
-		return fmt.Sprintf("Token budget exceeded: %d of %d", u.InputTokens+u.OutputTokens, b.MaxTokens)
+	case b.MaxTokens > 0 && newTokens(u) > b.MaxTokens:
+		return fmt.Sprintf("Token budget exceeded: %d new tokens of %d (%d more were cached context sent again, not counted)", newTokens(u), b.MaxTokens, cachedOf(u))
 	case b.MaxUSD > 0 && u.CostUSD > b.MaxUSD:
 		return fmt.Sprintf("Cost budget exceeded: $%.2f of $%.2f", u.CostUSD, b.MaxUSD)
 	case b.MaxPremiumRequests > 0 && u.PremiumRequests > b.MaxPremiumRequests:
@@ -559,3 +576,16 @@ const ToolCommandNote = "\n\n(FlowWright's tools — save_flow, schedule_flow, r
 	"2) as specwright_<name> and specwright_tool, from FlowWright's Copilot extension; " +
 	"3) with your shell: \"$CODEGEN_TOOL\" tool list shows them, \"$CODEGEN_TOOL\" tool <name> --schema a tool's arguments, and \"$CODEGEN_TOOL\" tool <name> '<arguments as one JSON object>' runs it (exactly that form, nothing chained to it). " +
 	"Search your tools for them if they are deferred. Never say a FlowWright tool is unavailable before trying 2 and 3.)"
+
+// newTokens: the tokens a run used, without the cached context each model
+// call sends again (counted in its input, billed at a fraction): a long
+// step re-reads its whole conversation on every call, which counted would
+// put any long step over its budget.
+func newTokens(u store.Usage) int { return u.InputTokens - cachedOf(u) + u.OutputTokens }
+
+func cachedOf(u store.Usage) int {
+	if u.CachedTokens > u.InputTokens {
+		return u.InputTokens
+	}
+	return u.CachedTokens
+}
