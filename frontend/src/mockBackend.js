@@ -8090,6 +8090,18 @@ export function createMockBackend(methods) {
         );
       writeAgentContext();
       if (!st.input.trim()) throw new Error(`cannot run ${st.title}: inputs are missing`);
+      // core buildcheck.go: code-changing track steps wait for a passing check
+      const gated = [
+        "/flowwright.reproduce",
+        "/flowwright.characterize",
+        "/flowwright.fix",
+        "/flowwright.implement-change",
+        "/flowwright.slice",
+      ];
+      if (gated.includes(st.cmd) && !db.build?.last?.ok && !db.build?.skip)
+        throw new Error(
+          `cannot run ${st.title} yet: the project's build check ${db.build?.last ? "failed" : "has not run yet"}: run it on the step (Build check), or go ahead without a working build`,
+        );
       return startRun(st);
     },
     // the lead persona of each existing-project step (core trackpersonas.go)
@@ -8115,6 +8127,117 @@ export function createMockBackend(methods) {
       if (!mockCodeMap(db).problems.length) throw new Error("the code map has no problems to fix");
       db.codeMapFixed = true;
       return this.RunStep("discover");
+    },
+    // the project's build check (core buildcheck.go): the demo is a Node
+    // and Python project with Python missing; its tests fail once
+    async BuildCheck() {
+      await wait(40);
+      const b = (db.build ||= { runs: 0 });
+      const py = !!b.pythonInstalled;
+      return clone({
+        project: "",
+        os: "darwin",
+        stacks: [
+          { id: "node", name: "Node.js", file: "package.json" },
+          { id: "python", name: "Python", file: "requirements.txt" },
+        ],
+        tools: [
+          {
+            id: "node",
+            name: "Node.js",
+            for: "Node.js",
+            need: "18",
+            needWhy: "package.json engines",
+            found: true,
+            version: "20.11.1",
+            ok: true,
+            link: "https://nodejs.org/en/download",
+          },
+          { id: "npm", name: "npm", for: "Node.js", found: true, version: "10.2.4", ok: true },
+          py
+            ? {
+                id: "python",
+                name: "Python",
+                for: "Python",
+                need: "3.11",
+                needWhy: ".python-version",
+                found: true,
+                version: "3.12.1",
+                ok: true,
+              }
+            : {
+                id: "python",
+                name: "Python",
+                for: "Python",
+                need: "3.11",
+                needWhy: ".python-version",
+                found: false,
+                ok: false,
+                problem: "not installed (no `python3` on the PATH)",
+                install: [{ label: "Homebrew", command: "brew install python" }],
+                link: "https://www.python.org/downloads/",
+              },
+        ],
+        commands: b.commands || [
+          {
+            id: "deps",
+            label: "Install dependencies",
+            command: "npm ci && python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt",
+          },
+          { id: "build", label: "Build", command: "npm run build && .venv/bin/python -m compileall -q ." },
+          { id: "test", label: "Test", command: "npm test && .venv/bin/python -m pytest" },
+        ],
+        edited: !!b.commands,
+        ready: py,
+        running: b.running || "",
+        last: b.last || null,
+        skip: b.skip || null,
+      });
+    },
+    async SaveBuildCommands(cmds) {
+      db.build ||= { runs: 0 };
+      db.build.commands = (cmds || []).filter((c) => c.command?.trim()).length ? cmds : null;
+      return this.BuildCheck();
+    },
+    async RunBuildCheck() {
+      const b = (db.build ||= { runs: 0 });
+      if (b.running) throw new Error("the build check is running already");
+      const c = await this.BuildCheck();
+      b.pythonInstalled = true; // the demo: as if it was installed meanwhile
+      b.runs++;
+      const results = [];
+      const at = now();
+      (async () => {
+        for (const x of c.commands) {
+          b.running = x.label;
+          emit({ type: "buildcheck.changed", summary: x.label });
+          await wait(700);
+          const fail = x.id === "test" && b.runs === 1;
+          results.push({
+            id: x.id,
+            command: x.command,
+            exit: fail ? 1 : 0,
+            seconds: 0.7 + Math.random() * 3,
+            ok: !fail,
+            output: fail
+              ? "FAILED tests/test_discounts.py::test_staff_code - AssertionError: 0.75 != 0.8\n1 failed, 23 passed in 0.41s"
+              : "ok",
+          });
+          if (fail) break;
+        }
+        b.running = "";
+        b.last = { at, by: "you", results, ok: results.every((r) => r.ok) };
+        if (b.last.ok) b.skip = null;
+        persist();
+        emit({ type: "buildcheck.changed", summary: "done" });
+      })();
+      return { ...c, running: c.commands[0]?.label || "" };
+    },
+    async SkipBuildCheck(why) {
+      if (!why?.trim()) throw new Error("say why the steps may go ahead without a working build");
+      (db.build ||= { runs: 0 }).skip = { at: now(), by: "you", why };
+      persist();
+      return this.BuildCheck();
     },
     // chats about a piece of Spec workflow work (core workrecord.go) and
     // the revisions they propose (core revisions.go): one waits in the demo
