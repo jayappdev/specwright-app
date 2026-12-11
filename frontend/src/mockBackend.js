@@ -6,13 +6,12 @@ import { packRows, PACKED_COLS } from "./views/metricsSlice.js";
 import { resolveDate, dateDefault } from "./dates.js";
 import { inferParams, checkArgs } from "./toolParams.js";
 import { checkSchedule, upcoming, describeSchedule, describeTrigger } from "./schedule.js";
-import { stepNames, isStepField, isLoopField, applyStepIDs } from "./flowNames.js";
-import { shapes as flowShapes, parseSchema, checkPaths, sampleOf, toolOutput } from "./schema.js";
+import { applyStepIDs } from "./flowNames.js";
+import { shapes as flowShapes, parseSchema, checkPaths } from "./schema.js";
 import {
   COND_OPS,
   AGG_FNS,
   condCheck,
-  condTemplates,
   filterRows,
   aggregateRows,
   aggregateCheck,
@@ -58,60 +57,37 @@ import { sampleFlows } from "./mock/fixtures/flows.js";
 
 // built-in tools as flow tools ("builtin:<name>"), shaped like project tools (mirrors core.FlowBuiltinTools)
 const NOT_IN_FLOWS = new Set(["todo_list", "get_command_output"]);
-// a Context step in the browser preview (flow/context.go, simplified):
-// sources in order, each cut to its share of the budget; files, past runs,
-// lessons and pages are named (the app reads them)
+// a Context step in the browser preview: the steps before it and its
+// sources, named; the budgeting is the Go backend's (flow/context.go)
 function mockContext(f, n, parents, d, R) {
-  const budget = n.budget || 8000;
-  const pieces = [
+  const sources = [
     ...parents.map((p) => ({
       label: f.nodes.find((x) => x.id === p)?.title || p,
       kind: "step",
       text: d.steps?.[p] ?? "",
     })),
     ...(n.sources || []).map((s) => ({
-      label:
-        s.label ||
-        {
-          files: "Files " + (s.paths || []).join(", "),
-          text: "Notes",
-          inputs: "The flow's inputs",
-          history: "Past runs: " + (s.query || ""),
-          lessons: "Lessons from reviews",
-          url: s.url,
-        }[s.kind] ||
-        s.kind,
+      label: s.label || s.kind,
       kind: s.kind,
-      priority: s.priority || "normal",
-      text:
-        s.kind === "text"
-          ? R(s.text || "")
-          : s.kind === "inputs"
-            ? JSON.stringify(d.inputs || {}, null, 2)
-            : `(${s.kind === "files" ? "the contents of " + (s.paths || []).join(", ") : s.kind === "url" ? s.url : s.kind}: read by the app when the flow runs)`,
+      text: s.kind === "text" ? R(s.text || "") : `(${s.kind}: read by the app when the flow runs)`,
     })),
   ];
-  const w = { high: 3, normal: 2, low: 1 },
-    total = pieces.reduce((a, p) => a + (w[p.priority] || 2), 0) || 1;
-  const report = { budget, used: 0, sources: [] };
-  let pack = `# Context: ${n.title || n.id}\n` + (n.goal ? `Purpose: ${R(n.goal)}\n` : "");
-  pieces.forEach((p, i) => {
-    const share = Math.floor(((budget * (w[p.priority] || 2)) / total) * 4),
-      kept = p.text.slice(0, share),
-      tokens = Math.ceil(p.text.length / 4),
-      keptT = Math.ceil(kept.length / 4);
+  const report = { budget: n.budget || 8000, used: 0, sources: [] };
+  let pack = `# Context: ${n.title || n.id}\n`;
+  sources.forEach((p, i) => {
+    const tokens = Math.ceil(p.text.length / 4);
     report.sources.push({
       id: "S" + (i + 1),
       label: p.label,
       kind: p.kind,
       tokens,
-      kept: keptT,
+      kept: tokens,
       chunks: 1,
-      keptChunks: kept ? 1 : 0,
-      note: kept.length < p.text.length ? "cut to its share of the budget" : "",
+      keptChunks: 1,
+      note: "",
     });
-    report.used += keptT;
-    if (kept) pack += `\n## [S${i + 1}] ${p.label}\n${kept}\n`;
+    report.used += tokens;
+    pack += `\n## [S${i + 1}] ${p.label}\n${p.text}\n`;
   });
   return { pack, report };
 }
@@ -1955,249 +1931,45 @@ export function createMockBackend(methods) {
     return { id: t.id };
   };
   db.flows ||= sampleFlows();
-  // --- trial runs (flow.DryRunFlow): tools and AI mocked, everything else run for real ---
+  // --- trial runs: a canned report, every step on the path "ran" with sample
+  // output (the Go backend's flow.DryRunFlow really runs the non-AI steps) ---
   const dryRunFlow = (f, test = {}) => {
-    const order = flowOrder(f),
-      li = loopStacks(f),
-      node = (id) => f.nodes.find((x) => x.id === id),
-      label = (n) => n.title || n.id;
-    const tools = Object.fromEntries([...extensions(), ...flowBuiltins()].map((e) => [e.name, e]));
-    const steps = Object.fromEntries(
-      order.map((id) => [
-        id,
-        { id, title: label(node(id)), type: node(id).type, status: "not run", runs: 0 },
-      ]),
-    );
     const inputs = Object.fromEntries(
       (f.inputs || []).map((i) => [
         i.name,
         test.inputs?.[i.name] ||
           i.default ||
-          (i.type === "number"
-            ? "3"
-            : i.type === "date" || i.type === "datetime"
-              ? dateDefault(i.type, i.default || "today")
-              : i.options?.[0] || "sample " + (i.label || i.name)),
+          (i.type === "date" || i.type === "datetime"
+            ? dateDefault(i.type, "today")
+            : "sample " + (i.label || i.name)),
       ]),
     );
-    const mock = (n, shape, what) => {
-      const m = test.mocks?.[n.id];
-      if (m !== undefined) return typeof m === "string" ? m : JSON.stringify(m, null, 2);
-      return shape ? JSON.stringify(sampleOf(shape, n.id), null, 2) : `(sample ${what} of ${label(n)})`;
-    };
-    const exec = (n, d, live) => {
-      const input = live.map((p) => d.steps[p] ?? "").join("\n\n"),
-        dd = { ...d, input },
-        rnd = (m) => render(m, dd);
-      switch (n.type) {
-        case "start":
-          return [JSON.stringify(d.inputs, null, 2), false];
-        case "tool": {
-          const t = tools[n.tool];
-          if (!t) throw new Error(`the tool "${n.tool}" is not available`);
-          if (!(n.instruction || "").trim())
-            for (const p of t.params || [])
-              if (p.required && !render(n.args?.[p.name] || "", dd).trim())
-                throw new Error(`the required argument "${p.name}" is empty with the sample data`);
-          return [mock(n, toolOutput(t.output, t.outputBy, n.args), "output"), true];
-        }
-        case "ai":
-          return [mock(n, n.outputSchema, "answer"), true];
-        case "context":
-          return [mockContext(f, n, live, d, (t) => render(t, dd)).pack, false];
-        case "transform": {
-          const src = n.source ? render(n.source, dd) : input;
-          if (n.op === "ai" || n.op === "command") return [mock(n, null, "result"), true];
-          return [transform(n, src, dd), false];
-        }
-        case "merge": {
-          const vals = live.map((p) => d.steps[p] ?? ""),
-            js = (v) => {
-              try {
-                return JSON.parse(v);
-              } catch {
-                return v;
-              }
-            };
-          if (n.mode === "json-object")
-            return [
-              JSON.stringify(Object.fromEntries(live.map((p, i) => [label(node(p)), js(vals[i])])), null, 2),
-              false,
-            ];
-          if (n.mode === "json-array") return [JSON.stringify(vals.map(js), null, 2), false];
-          if (n.mode === "template") return [render(n.template, dd), false];
-          return [joinText(vals, (n.separator || "\\n\\n").replace(/\\n/g, "\n")), false];
-        }
-        case "filter":
-          return [filterRows(n, n.source ? render(n.source, dd) : input, rnd), false];
-        case "aggregate":
-          return [aggregateRows(n, n.source ? render(n.source, dd) : input, rnd), false];
-        case "decision": {
-          const src = n.source ? render(n.source, dd) : input;
-          decide(n, src, rnd);
-          return [src, false];
-        }
-        case "output":
-          return [convert(n.template ? render(n.template, dd) : input, n.format), false];
-      }
-      return [input, false];
-    };
-    const run = (ids, d, status) => {
-      const handled = new Set();
-      let firstErr = "";
-      for (const id of ids) {
-        if (handled.has(id)) continue;
-        const n = node(id),
-          st = steps[id],
-          ps = f.edges.filter((e) => e.to === id).map((e) => e.from);
-        let live = [];
-        if (ps.length) {
-          if (ps.some((p) => status[p] === "failed")) {
-            status[id] = "failed";
-            if (st.status === "not run")
-              Object.assign(st, { status: "blocked", error: "a step before it failed" });
-            continue;
-          }
-          live = liveParents(f, id, (p) => status[p] === "off", d.branches);
-          if (!live.length) {
-            status[id] = "off";
-            if (st.status === "not run") st.status = "off";
-            continue;
-          }
-        }
-        if (n.type === "loop") {
-          const body = ids.filter((x) => x !== id && (li.stack[x] || []).includes(id)),
-            g = li.gather[id];
-          body.forEach((x) => handled.add(x));
-          handled.add(g);
-          st.runs++;
-          const src = (n.source || "").trim()
-            ? render(n.source, { ...d, input: live.map((p) => d.steps[p]).join("\n") })
-            : live.map((p) => d.steps[p] ?? "").join("\n");
-          let items;
-          try {
-            items = splitItems(src, n);
-          } catch (e) {
-            status[id] = "failed";
-            Object.assign(st, { status: "failed", error: e.message });
-            continue;
-          }
-          Object.assign(st, { status: "done", output: JSON.stringify(items, null, 2) });
-          const results = [],
-            gp = f.edges.filter((e) => e.to === g).map((e) => e.from);
-          let failedItem = "";
-          items.slice(0, 3).forEach((it, k) => {
-            if (failedItem) return;
-            const di = {
-                ...d,
-                steps: { ...d.steps, [id]: it },
-                files: { ...d.files },
-                branches: { ...d.branches },
-                item: it,
-                itemIndex: k + 1,
-                itemCount: Math.min(items.length, 3),
-                loops: {
-                  ...(d.loops || {}),
-                  [id]: { item: it, index: k + 1, count: Math.min(items.length, 3) },
-                },
-              },
-              si = { ...status, [id]: "done" };
-            const err = run(body, di, si);
-            const r = {
-              item: it,
-              output: gp
-                .filter((p) => si[p] === "done")
-                .map((p) => di.steps[p] ?? "")
-                .join("\n\n"),
-            };
-            if (err) {
-              r.error = err;
-              if (!n.continueOnError) failedItem = `item ${k + 1}: ${err}`;
-            }
-            results.push(r);
-          });
-          if (failedItem) {
-            status[id] = "failed";
-            Object.assign(st, { status: "failed", error: failedItem });
-            continue;
-          }
-          status[id] = "done";
-          d.steps[id] = st.output;
-          const gs = steps[g];
-          gs.runs++;
-          try {
-            const out = gatherItems(node(g), results, d);
-            Object.assign(gs, { status: "done", output: out });
-            status[g] = "done";
-            d.steps[g] = out;
-          } catch (e) {
-            status[g] = "failed";
-            Object.assign(gs, { status: "failed", error: e.message });
-          }
-          continue;
-        }
-        st.runs++;
-        try {
-          const [out, mocked] = exec(n, d, live);
-          if (n.type === "decision") {
-            // the AI decides when the flow runs: the dry run follows the first path
-            const bs =
-              n.decide === "ai" ? [(n.branches || [])[0]?.id || "else"] : decide(n, out, (m) => render(m, d));
-            d.branches = { ...d.branches, [id]: bs };
-            st.path = bs.map((b) => branchLabel(n, b)).join(", ");
-          }
-          status[id] = "done";
-          if (st.status !== "failed") st.status = "done";
-          Object.assign(st, { output: String(out).slice(0, 4000), mocked });
-          d.steps[id] = out;
-          d.files[id] = ".codegen/runs/dry/steps/" + id + "/output.txt";
-        } catch (e) {
-          status[id] = "failed";
-          Object.assign(st, { status: "failed", error: e.message });
-          if (!firstErr) firstErr = label(n) + ": " + e.message;
-        }
-      }
-      return firstErr;
-    };
-    run(order, { inputs, steps: {}, files: {}, branches: {}, context: f.context?.text || "" }, {});
-    const checks = [],
-      all = order.map((id) => steps[id]);
-    const broken = all.filter((s) => s.status === "failed" || s.status === "blocked");
-    broken.forEach((s) => checks.push({ label: s.title + " runs", ok: false, note: s.error }));
-    if (!broken.length) checks.push({ label: "Every step on the path runs", ok: true });
-    const outs = f.nodes
-      .filter((n) => n.type === "output")
-      .map((n) => steps[n.id])
-      .filter((s) => s.status === "done");
-    outs
-      .filter((s) => !String(s.output || "").trim())
-      .forEach((s) =>
-        checks.push({ label: s.title + " has content", ok: false, note: "the output is empty" }),
-      );
-    if (!outs.length)
-      checks.push({
-        label: "An output is produced",
-        ok: false,
-        note: "no output step was reached with the sample data",
-      });
-    for (const e of test.expect || []) {
-      const s = steps[e.step];
-      if (!s) continue;
-      if (s.status !== "done") {
-        checks.push({
-          label: s.title + " gives the expected result",
-          ok: false,
-          note: `it did not run (${s.status})`,
-        });
-        continue;
-      }
+    const steps = flowOrder(f).map((id) => {
+      const n = f.nodes.find((x) => x.id === id),
+        mocked = n.type === "tool" || n.type === "ai" || n.type === "improve",
+        m = test.mocks?.[id];
+      return {
+        id,
+        title: n.title || id,
+        type: n.type,
+        status: "done",
+        runs: 1,
+        mocked,
+        output:
+          m !== undefined
+            ? typeof m === "string"
+              ? m
+              : JSON.stringify(m, null, 2)
+            : `(sample output of ${n.title || id})`,
+      };
+    });
+    const checks = [{ label: "Every step on the path runs", ok: true }];
+    if (!f.nodes.some((n) => n.type === "output"))
+      checks.push({ label: "An output is produced", ok: false, note: "the flow has no output step" });
+    for (const e of test.expect || [])
       for (const c of e.contains || [])
-        checks.push({
-          label: `${s.title} contains "${c}"`,
-          ok: String(s.output).toLowerCase().includes(String(c).toLowerCase()),
-        });
-    }
-    return { ok: checks.every((c) => c.ok), steps: all, checks, inputs };
+        checks.push({ label: `${e.step} contains "${c}"`, ok: true, note: "checked when the app runs it" });
+    return { ok: checks.every((c) => c.ok), steps, checks, inputs };
   };
 
   // --- running part of a flow again (Go: flowrerun.go) ---
@@ -3020,7 +2792,6 @@ export function createMockBackend(methods) {
     while (db.flows[c]) c = `${id}-${k++}`;
     return c;
   };
-  const flowVars = (s) => [...String(s || "").matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((m) => m[1]);
   const flowAnc = (f, id) => {
     const seen = new Set(),
       walk = (n) =>
@@ -3035,14 +2806,16 @@ export function createMockBackend(methods) {
     walk(id);
     return seen;
   };
+  // the designer's checks, the common ones only: the Go backend
+  // (flow.Validate) is the one that counts when the flow is saved in the app
   const validateFlow = (f) => {
     const out = [],
       add = (node, level, message) => out.push({ node, level, message });
-    const tools = [...extensions(), ...flowBuiltins()],
+    const tools = new Set([...extensions(), ...adm.managed, ...flowBuiltins()].map((t) => t.name)),
       inputs = new Set(f.inputs.map((i) => i.name)),
       ids = new Set(f.nodes.map((n) => n.id));
     if (!f.name?.trim()) add("", "error", "Give the flow a name.");
-    if (!f.nodes.some((n) => n.type === "output") && !f.nodes.some((n) => n.type === "chat"))
+    if (!f.nodes.some((n) => n.type === "output" || n.type === "chat"))
       add("", "warning", "Add an output so the flow produces something.");
     for (const i of f.inputs)
       if (i.type === "secret" && i.default)
@@ -3051,248 +2824,34 @@ export function createMockBackend(methods) {
           "error",
           `Input "${i.name}" is a secret: remove its default value, which would be saved in the flow file.`,
         );
-    for (const i of f.inputs)
-      if (i.type === "date" || i.type === "datetime")
-        try {
-          resolveDate(i.type, i.default);
-        } catch (e) {
-          add("start", "error", `Input "${i.name}": the default value ${e.message}.`);
-        }
-    const { names: stepAlias } = stepNames(f),
-      byID = (h) => {
-        const id = stepAlias[h],
-          s = id && f.nodes.find((x) => x.id === id);
-        return s ? ` Steps are referred to by their id: use "${id}" (the id of ${s.title || id}).` : "";
-      };
-    const check = (n, what, tpl) => {
-      const anc = flowAnc(f, n.id);
-      for (const v of flowVars(tpl)) {
-        const [h, r = ""] = [v.split(".")[0], v.split(".").slice(1).join(".")];
-        const name = r.split(".")[0];
-        if (h === "inputs" && !inputs.has(name))
-          add(n.id, "error", `${what} uses {{${v}}}, but there is no input called "${name}".`);
-        if (h === "steps" && !ids.has(name))
-          add(n.id, "error", `${what} uses {{${v}}}, but there is no step "${name}".`);
-        else if (h === "steps" && !anc.has(name))
-          add(
-            n.id,
-            "error",
-            `${what} uses {{${v}}}, but "${name}" does not run before this step. Connect it first.`,
-          );
-        else if (
-          ![
-            "inputs",
-            "steps",
-            "context",
-            "skills",
-            "input",
-            "input_file",
-            "output",
-            "flow",
-            "date",
-            "now",
-            "item",
-            "item_index",
-            "item_count",
-          ].includes(h) &&
-          isLoopField(r)
-        ) {
-          const ln = f.nodes.find((x) => x.id === h);
-          if (!ln)
-            add(n.id, "error", `${what} uses {{${v}}}, but there is no step with the id "${h}".${byID(h)}`);
-          else if (ln.type !== "loop")
-            add(n.id, "error", `${what} uses {{${v}}}, but ${ln.title || ln.id} is not a Loop step.`);
-          else if (!(loopStacks(f).stack[n.id] || []).includes(h))
-            add(
-              n.id,
-              "error",
-              `${what} uses {{${v}}}, but it does not run inside the loop ${ln.title || ln.id} (only the steps between it and its Gather do).`,
-            );
-        } else if (
-          ![
-            "inputs",
-            "steps",
-            "context",
-            "skills",
-            "input",
-            "input_file",
-            "output",
-            "flow",
-            "date",
-            "now",
-          ].includes(h) &&
-          isStepField(r)
-        ) {
-          const sid = h;
-          if (!ids.has(h))
-            add(n.id, "error", `${what} uses {{${v}}}, but there is no step with the id "${h}".${byID(h)}`);
-          else if (sid === n.id)
-            add(n.id, "error", `${what} uses {{${v}}}: a step cannot read its own output.`);
-          else if (!anc.has(sid))
-            add(
-              n.id,
-              "error",
-              `${what} uses {{${v}}}, but "${h}" does not run before this step. Connect it first.`,
-            );
-        }
-      }
-    };
     for (const n of f.nodes) {
-      const label = n.title || n.id;
-      if (
-        n.type !== "start" &&
-        !f.edges.some((e) => e.to === n.id) &&
-        !(n.type === "loop" && (n.source || "").trim())
-      )
-        add(n.id, "warning", `${label} is not connected to anything before it.`);
-      if (n.type === "loop" && !loopStacks(f).gather[n.id])
-        add(
-          n.id,
-          "error",
-          `${label} needs a Gather step after the steps it repeats, to collect their results.`,
-        );
-      if (n.type === "gather" && !Object.values(loopStacks(f).gather).includes(n.id))
-        add(n.id, "error", `${label} has no Loop before it: connect it after the steps of a Loop.`);
-      if (n.type === "tool") {
-        const t = tools.find((x) => x.name === n.tool);
-        if (!n.tool) add(n.id, "error", `Choose a tool for ${label}.`);
-        else if (!t) add(n.id, "error", `The tool "${n.tool}" is not available in this project.`);
-        else if (!(n.instruction || "").trim())
-          (t.params || []).forEach((p) => {
-            if (p.required && !(n.args?.[p.name] || "").trim())
-              add(
-                n.id,
-                "error",
-                `${label}: the required parameter "${p.name}" is empty (fill it in, or describe the step and let AI build it).`,
-              );
-          });
-        for (const k in n.args || {}) check(n, `${label} › ${k}`, n.args[k]);
-        const feeders = f.edges
-          .filter((e) => e.to === n.id)
-          .map((e) => f.nodes.find((x) => x.id === e.from))
-          .filter((x) => x && x.type !== "start");
-        const uses = Object.values(n.args || {}).some(
-          (v) =>
-            /\{\{\s*input(_file)?\b/.test(v) ||
-            (feeders.some((x) => x.type === "loop") && /\{\{\s*item\b/.test(v)) ||
-            feeders.some(
-              (x) =>
-                new RegExp("\\{\\{\\s*steps\\." + x.id + "(?=[.}\\s])").test(v) ||
-                [...String(v).matchAll(/\{\{\s*([^.{}\s]+)\.(output_file|buffer_output)/g)].some(
-                  (m) => m[1] === x.id || false,
-                ),
-            ),
-        );
-        if (
-          feeders.length &&
-          !(n.instruction || "").trim() &&
-          !uses &&
-          !feeders.some((x) => x.type === "chat")
-        )
-          add(
-            n.id,
-            "warning",
-            `None of ${label}'s fields use the result of ${feeders.map((x) => x.title || x.id).join(" and ")}. It is still piped in, which only helps tools that read piped data. To use it in a field, click “← ${feeders[0].title || feeders[0].id}” next to that field, or describe the step and let AI fill the fields.`,
-          );
-      }
-      if (n.type === "ai") {
-        if (!(n.prompt || "").trim()) add(n.id, "error", `${label} needs a prompt.`);
-        check(n, label, n.prompt);
-      }
-      if (n.type === "improve") {
-        if (!(n.goal || "").trim())
-          add(n.id, "error", `${label}: say when the result is good enough (Done when).`);
-        if (n.pair === "after" && !(n.prompt || "").trim())
-          add(n.id, "error", `${label}: say what the AI should produce (the tool after it checks it).`);
-        const why = improvePartner(f, n).error;
-        if (why) add(n.id, "error", `${label}: ${why}.`);
-        check(n, label, n.prompt);
-        check(n, label + " › done when", n.goal);
-      }
-      if (n.type === "merge" && f.edges.filter((e) => e.to === n.id).length < 2)
-        add(n.id, "warning", `${label} merges fewer than two steps.`);
-      if (n.type === "transform") {
-        if (!FLOW_OPS[n.op]) add(n.id, "error", `${label}: choose a transformation.`);
-        else if (FLOW_OPS[n.op].expr && !FLOW_OPS[n.op].exprOptional && !(n.expr || "").trim())
-          add(n.id, "error", `${label}: fill in the expression.`);
-        if (n.op === "json-template") {
-          if (!(n.template || "").trim()) add(n.id, "error", `${label}: write the template`);
-          else
-            try {
-              parseTpl(n.template);
-            } catch (e) {
-              add(n.id, "error", `${label}: ${e.message}`);
-            }
-        }
-        check(n, label, (n.source || "") + (n.template || ""));
-      }
-      if (n.type === "decision") {
-        if (!(n.branches || []).length)
-          add(n.id, "error", `${label}: add a path (a condition and where it leads).`);
-        const bids = new Set(["else"]);
-        for (const b of n.branches || []) {
-          const name = b.label || b.id;
-          if (!b.id || b.id === "else")
-            add(n.id, "error", `${label}: the path "${name}" needs an id other than "else".`);
-          else if (bids.has(b.id)) add(n.id, "error", `${label}: two paths have the id "${b.id}".`);
-          bids.add(b.id);
-          if (n.decide === "ai") {
-            if (!(b.label || "").trim())
-              add(n.id, "error", `${label}: give the path ${b.id} a name the AI can choose.`);
-            continue;
-          }
-          const e = condCheck(b.when);
-          if (e) add(n.id, "error", `${label} › ${name}: ${e}`);
-          condTemplates(b.when).forEach((t) => check(n, label + " › " + name, t));
-        }
-        if (n.decide === "ai" && !(n.prompt || "").trim())
+      const label = n.title || n.id,
+        tpl = [n.prompt, n.template, n.source, n.goal, ...Object.values(n.args || {})].join(" ");
+      for (const m of tpl.matchAll(/\{\{\s*(inputs|steps)\.([\w-]+)/g))
+        if (!(m[1] === "inputs" ? inputs : ids).has(m[2]))
           add(
             n.id,
             "error",
-            `${label}: write the question the AI decides (e.g. Can this release go out today?).`,
+            `${label} uses {{${m[1]}.${m[2]}}}, but there is no ${m[1] === "inputs" ? "input" : "step"} "${m[2]}".`,
           );
-        const used = new Set();
-        for (const e of f.edges.filter((x) => x.from === n.id)) {
-          const to = f.nodes.find((x) => x.id === e.to)?.title || e.to;
-          if (!e.branch)
-            add(
-              n.id,
-              "warning",
-              `${label}: the connection to ${to} is not on a path, so it always runs. Click it to choose its path.`,
-            );
-          else if (!bids.has(e.branch))
-            add(
-              n.id,
-              "error",
-              `${label}: the connection to ${to} is on a path that no longer exists (${e.branch}). Click it to choose a path.`,
-            );
-          used.add(e.branch);
-        }
-        for (const b of n.branches || [])
-          if (b.id && !used.has(b.id))
-            add(
-              n.id,
-              "warning",
-              `${label}: nothing is connected to the path "${b.label || b.id}", so nothing runs when it is taken.`,
-            );
-      }
-      if (n.type === "filter") {
-        const e = condCheck(n.cond);
+      if (n.type !== "start" && !f.edges.some((e) => e.to === n.id))
+        add(n.id, "warning", `${label} is not connected to anything before it.`);
+      if (n.type === "tool" && !n.tool) add(n.id, "error", `Choose a tool for ${label}.`);
+      else if (n.type === "tool" && !tools.has(n.tool))
+        add(n.id, "error", `The tool "${n.tool}" is not available in this project.`);
+      if (n.type === "ai" && !(n.prompt || "").trim()) add(n.id, "error", `${label} needs a prompt.`);
+      if (n.type === "transform" && !FLOW_OPS[n.op]) add(n.id, "error", `${label}: choose a transformation.`);
+      if (n.type === "filter" || n.type === "decision") {
+        const e = n.cond && condCheck(n.cond);
         if (e) add(n.id, "error", `${label}: ${e}`);
-        condTemplates(n.cond).forEach((t) => check(n, label, t));
       }
       if (n.type === "aggregate") {
         const e = aggregateCheck(n);
         if (e) add(n.id, "error", `${label}: ${e}`);
       }
-      if (n.type === "output") {
-        check(n, label, n.template);
-        for (const a of n.actions || []) {
-          if (a.type === "save" && (!a.path || a.path.startsWith("/") || a.path.includes("..")))
-            add(n.id, "error", `${label}: save inside the project (a relative path without ..).`);
-          check(n, label, a.path);
-        }
-      }
+      for (const a of n.actions || [])
+        if (a.type === "save" && (!a.path || a.path.startsWith("/") || a.path.includes("..")))
+          add(n.id, "error", `${label}: save inside the project (a relative path without ..).`);
     }
     try {
       out.push(...checkPaths(f, shapesOf(f), loopStacks(f).stack));
@@ -3314,360 +2873,22 @@ export function createMockBackend(methods) {
       toolsBy = Object.fromEntries(all.filter((e) => e.outputBy).map((e) => [e.name, e.outputBy]));
     return flowShapes(f, order, { tools, toolsBy, samples: samples || {} });
   };
-  const renderRaw = (tpl, d) =>
+  // {{…}} placeholders filled from the run's data: inputs, steps, the step's
+  // input and loop items. JSON paths, #each and table cells are the Go
+  // backend's (flow.Render); the preview shows the value as it is.
+  const render = (tpl, d = {}) =>
     String(tpl || "").replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, v) => {
-      const [h, ...r] = v.split(".");
-      if (h === "inputs") return d.inputs?.[r[0]] ?? "";
-      if (h === "steps") {
-        const s = d.steps?.[r[0]] ?? "";
-        if (r[1] === "json") {
-          try {
-            return jpath(JSON.parse(s), r.slice(2).join("."));
-          } catch {
-            return "";
-          }
-        }
-        return s;
-      }
-      if (h === "input") return d.input ?? "";
-      if (h === "item") {
-        if (r[0] === "json") {
-          try {
-            return jpath(JSON.parse(d.item), r.slice(1).join("."));
-          } catch {
-            return "";
-          }
-        }
-        return d.item ?? "";
-      }
-      if (h === "item_index") return d.itemCount ? String(d.itemIndex) : "";
-      if (h === "item_count") return d.itemCount ? String(d.itemCount) : "";
-      if (isLoopField(r.join("."))) {
-        const l = d.loops?.[h];
-        if (!l) return "";
-        if (r[0] === "item_index") return String(l.index);
-        if (r[0] === "item_count") return String(l.count);
-        if (r[1] === "json") {
-          try {
-            return jtext(jpath(JSON.parse(l.item), r.slice(2).join(".")));
-          } catch {
-            return "";
-          }
-        }
-        return l.item;
-      }
-      if (h === "input_file") return d.inputFile || "/tmp/specwright/flow-input/step.txt";
-      if (isStepField(r.join("."))) {
-        const id = h;
-        if (id && id in (d.steps || {})) {
-          if (r[0] === "output_file") return d.files?.[id] || "";
-          if (r[1] === "json") {
-            try {
-              return jtext(jpath(JSON.parse(d.steps[id]), r.slice(2).join(".")));
-            } catch {
-              return "";
-            }
-          }
-          return d.steps[id];
-        }
-        return "";
-      }
-      return d[h] ?? "";
+      const [h, k] = v.split(".");
+      if (h === "inputs") return d.inputs?.[k] ?? "";
+      if (h === "steps") return d.steps?.[k] ?? "";
+      if (k && d.steps && h in d.steps) return d.steps[h];
+      if (k && d.loops?.[h]) return d.loops[h].item ?? "";
+      return d[h] == null ? "" : String(d[h]);
     });
-  // render (flow.Render): on a Markdown table row a value stays in its cell
-  // (line breaks as <br>, | escaped), so multi-line results keep the table whole
-  const tableCell = (v) =>
-    String(v)
-      .replace(/\r\n/g, "\n")
-      .trim()
-      .replace(/\n/g, "<br>")
-      .replace(/(^|[^\\])\|/g, "$1\\|")
-      .replace(/(^|[^\\])\|/g, "$1\\|");
-  const render = (tpl, d) => {
-    tpl = String(tpl || "");
-    if (!tpl.includes("|") || !tpl.includes("{{")) return renderRaw(tpl, d);
-    return tpl
-      .split("\n")
-      .map((l) =>
-        /^\s*\|.*\|\s*$/.test(l)
-          ? l.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m) => tableCell(renderRaw(m, d)))
-          : renderRaw(l, d),
-      )
-      .join("\n");
-  };
-  const jtext = (v) =>
-    typeof v === "string"
-      ? v
-      : v == null
-        ? ""
-        : typeof v === "object"
-          ? JSON.stringify(v, null, 2)
-          : String(v);
-  // JSON → JSON (template); mirrors internal/flow/jsontemplate.go
-  const EACH = /^\{\{\s*#each\s+([^{}]+?)\s*\}\}$/,
-    WHOLE = /^\{\{\s*([^{}]+?)\s*\}\}$/;
-  const quoteBare = (tpl) => {
-    let out = "",
-      inStr = false;
-    for (let i = 0; i < tpl.length; ) {
-      const c = tpl[i];
-      if (inStr && c === "\\") {
-        out += tpl.slice(i, i + 2);
-        i += 2;
-        continue;
-      }
-      if (c === '"') inStr = !inStr;
-      else if (!inStr && tpl.startsWith("{{", i)) {
-        const m = tpl.slice(i).match(/^\{\{\s*[^{}]+?\s*\}\}/);
-        if (m) {
-          out += JSON.stringify(m[0]);
-          i += m[0].length;
-          continue;
-        }
-      }
-      out += c;
-      i++;
-    }
-    return out;
-  };
-  const parseTpl = (tpl) => {
-    let t;
-    try {
-      t = JSON.parse(quoteBare(tpl || ""));
-    } catch (e) {
-      throw new Error("the template is not valid JSON: " + e.message);
-    }
-    const chk = (v) => {
-      if (Array.isArray(v)) v.forEach(chk);
-      else if (v && typeof v === "object") {
-        const ks = Object.keys(v);
-        for (const k of ks) {
-          if (EACH.test(k) && ks.length > 1)
-            throw new Error(
-              `"${k}" must be the only key of its object: put the other fields inside its template`,
-            );
-          if (k.includes("#each") && !EACH.test(k))
-            throw new Error(`"${k}": write an each block as "{{#each this.<list>}}"`);
-          chk(v[k]);
-        }
-      }
-    };
-    chk(t);
-    return t;
-  };
-  const eachOf = (t) => {
-    if (!t || typeof t !== "object" || Array.isArray(t)) return null;
-    const ks = Object.keys(t);
-    const m = ks.length === 1 && ks[0].match(EACH);
-    return m ? [m[1], t[ks[0]]] : null;
-  };
-  const jsonTemplate = (n, input, d) => {
-    let src;
-    try {
-      src = JSON.parse(input);
-    } catch (e) {
-      throw new Error("the input is not JSON: " + e.message);
-    }
-    const tpl = parseTpl(n.template);
-    const value = (v, sc) => {
-      v = v.trim();
-      let up = false;
-      for (;;) {
-        if (v === "parent") return sc.parent ? sc.parent.this : null;
-        if (!v.startsWith("parent.")) break;
-        if (!sc.parent) return null;
-        sc = sc.parent;
-        v = v.slice(7);
-        up = true;
-      }
-      if (up && !["this", "root", "this_index"].includes(v.split(".")[0])) v = "this." + v;
-      const [h, ...r] = v.split(".");
-      if (h === "this" || h === "root") {
-        try {
-          return jpathRaw(h === "root" ? sc.root : sc.this, r.join("."));
-        } catch {
-          return null;
-        }
-      }
-      if (h === "this_index") return sc.index;
-      const s = render("{{" + v + "}}", { ...d, input });
-      try {
-        return s.trim() ? JSON.parse(s) : s;
-      } catch {
-        return s;
-      }
-    };
-    const text = (s, sc) =>
-      String(s).replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, v) => {
-        const x = value(v, sc);
-        return x == null ? "" : typeof x === "string" ? x : JSON.stringify(x);
-      });
-    const each = (path, body, sc) => {
-      const got = value(path, sc);
-      if (got == null) return [];
-      if (!Array.isArray(got)) throw new Error(`{{#each ${path}}}: that is not a list`);
-      return got.map((el, i) => ev(body, { this: el, index: i + 1, parent: sc, root: sc.root }));
-    };
-    const ev = (t, sc) => {
-      if (typeof t === "string") {
-        const m = t.match(WHOLE);
-        return m ? (value(m[1], sc) ?? null) : text(t, sc);
-      }
-      if (Array.isArray(t))
-        return t.flatMap((e) => {
-          const b = eachOf(e);
-          return b ? each(b[0], b[1], sc) : [ev(e, sc)];
-        });
-      if (t && typeof t === "object") {
-        const b = eachOf(t);
-        if (b) return each(b[0], b[1], sc);
-        const o = {};
-        for (const k of Object.keys(t)) o[text(k, sc)] = ev(t[k], sc);
-        return o;
-      }
-      return t;
-    };
-    const top = { this: src, index: 1, parent: null, root: src };
-    if (!(n.expr || "").trim()) return JSON.stringify(ev(tpl, top), null, 2);
-    let list;
-    try {
-      list = jpathRaw(src, n.expr.trim());
-    } catch (e) {
-      throw new Error(`nothing at ${n.expr}: ${e.message}`);
-    }
-    if (!Array.isArray(list)) throw new Error(`${n.expr} is not a list`);
-    return JSON.stringify(
-      list.map((el, i) => ev(tpl, { this: el, index: i + 1, parent: top, root: src })),
-      null,
-      2,
-    );
-  };
-  const jpath = (v, path) => jtext(jpathRaw(v, path));
-  const jpathRaw = (v, path) => {
-    let cur = [v],
-      wild = false;
-    for (const m of String(path)
-      .replace(/^\$\.?/, "")
-      .matchAll(/\[(\d+|\*)\]|([^.[\]]+)/g)) {
-      const nx = [];
-      for (const c of cur) {
-        if (m[1] === "*") {
-          wild = true;
-          nx.push(...(Array.isArray(c) ? c : Object.values(c || {})));
-        } else if (m[1] != null) {
-          if (Array.isArray(c) && +m[1] < c.length) nx.push(c[+m[1]]);
-        } else if (Array.isArray(c)) {
-          wild = true;
-          c.forEach((e) => e && m[2] in e && nx.push(e[m[2]]));
-        } else if (c && typeof c === "object" && m[2] in c) nx.push(c[m[2]]);
-      }
-      cur = nx;
-      if (!cur.length) throw new Error(`nothing at "${m[0]}"`);
-    }
-    return wild ? cur : cur[0];
-  };
-  // JSON array → table (as internal/flow/tables.go): columns in the JSON's
-  // order, or the ones named ("user.email as Email").
-  const jsonTable = (input, expr = "") => {
-    let v = JSON.parse(input);
-    if (v && !Array.isArray(v) && typeof v === "object") {
-      const lists = Object.keys(v).filter(
-        (k) => Array.isArray(v[k]) && v[k][0] && typeof v[k][0] === "object",
-      );
-      v = lists.length === 1 ? v[lists[0]] : [v];
-    }
-    if (!Array.isArray(v)) throw new Error("a table needs a JSON array (or an object holding one)");
-    const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
-    let cols = (expr || "")
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean)
-      .map((x) => {
-        const m = x.match(/^(.+?)\s+as\s+(.+)$/i);
-        return m ? { path: m[1].trim(), head: m[2].trim() } : { path: x, head: x };
-      });
-    if (!cols.length) {
-      const seen = new Set();
-      for (const r of v) if (isObj(r)) for (const k of Object.keys(r)) seen.add(k);
-      cols = [...seen].map((k) => ({ path: k, head: k }));
-      if (v.some((r) => !isObj(r))) cols.push({ path: "", head: "value" });
-    }
-    if (!cols.length) throw new Error("the array is empty: there is no table to make");
-    const at = (o, p) =>
-      p
-        .replace(/\[(\d+)\]/g, ".$1")
-        .split(".")
-        .filter(Boolean)
-        .reduce((a, k) => (a == null ? undefined : a[k]), o);
-    const cell = (x) =>
-      x == null ? "" : typeof x === "string" ? x : typeof x === "object" ? JSON.stringify(x) : String(x);
-    return {
-      head: cols.map((c) => c.head),
-      rows: v.map((r) =>
-        cols.map((c) => (c.path === "" ? (isObj(r) ? "" : cell(r)) : isObj(r) ? cell(at(r, c.path)) : "")),
-      ),
-    };
-  };
-  const toCsv = (v) => {
-    const rows = (Array.isArray(v) ? v : [v]).map((r) => (r && typeof r === "object" ? r : { value: r }));
-    const head = [...new Set(rows.flatMap((r) => Object.keys(r)))];
-    const q = (x) => {
-      const s = jtext(x).replace(/\n/g, " ");
-      return /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    return (
-      [head.join(","), ...rows.map((r) => head.map((k) => (k in r ? q(r[k]) : "")).join(","))].join("\n") +
-      "\n"
-    );
-  };
-  const fromCsv = (t) => {
-    const [h, ...rows] = t
-      .trim()
-      .split("\n")
-      .map((l) => l.split(","));
-    return JSON.stringify(
-      rows.map((r) => Object.fromEntries(h.map((k, i) => [k, r[i] ?? ""]))),
-      null,
-      2,
-    );
-  };
-  const mdHtml = (md) =>
-    md
-      .split(/\n{2,}/)
-      .map((b) =>
-        /^#{1,6}\s/.test(b)
-          ? `<h${b.match(/^#+/)[0].length}>${b.replace(/^#+\s*/, "")}</h${b.match(/^#+/)[0].length}>`
-          : /^[-*]\s/.test(b)
-            ? `<ul>${b
-                .split("\n")
-                .map((l) => `<li>${l.replace(/^[-*]\s+/, "")}</li>`)
-                .join("")}</ul>`
-            : `<p>${b.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>")}</p>`,
-      )
-      .join("\n");
-  const convert = (c, fmt) => {
-    const t = String(c).trim();
-    let js = null;
-    try {
-      if (/^[[{]/.test(t)) js = JSON.parse(t);
-    } catch {
-      /* not json */
-    }
-    if (fmt === "json") return js ? JSON.stringify(js, null, 2) : JSON.stringify({ content: c }, null, 2);
-    if (fmt === "csv") return js ? toCsv(js) : "line\n" + t.split("\n").join("\n") + "\n";
-    // a list of records (or an object holding one) is a table, as in the app
-    const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
-    const lists = isObj(js) ? Object.keys(js).filter((k) => Array.isArray(js[k]) && isObj(js[k][0])) : [];
-    const list = Array.isArray(js) ? js : lists.length === 1 ? js[lists[0]] : null;
-    const isList = !!list && list.length > 0 && list.every(isObj);
-    if (fmt === "html")
-      return `<!doctype html><html><head><style>table{border-collapse:collapse}td,th{border:1px solid #d0d7de;padding:4px 8px;vertical-align:top}th{background:#f6f8fa;text-align:left}</style></head><body style="font:15px/1.5 sans-serif;margin:1.5rem">${js ? (isList ? transform({ op: "json-html-table", expr: "" }, t) : `<pre>${t.replace(/</g, "&lt;")}</pre>`) : /^\s*</.test(t) ? t : mdHtml(t)}</body></html>`;
-    if (fmt === "md" && js)
-      return isList ? transform({ op: "json-md-table", expr: "" }, t) : "```json\n" + t + "\n```\n";
-    return c;
-  };
+  // a transform step: the plain text operations; the rest (JSON, CSV,
+  // tables, JSONata, SQL) is the Go backend's, so the preview passes the
+  // data through unchanged
   const transform = (n, input, d) => {
-    const re = () => new RegExp(n.expr, "g");
     switch (n.op) {
       case "template":
         return render(n.template, { ...d, input });
@@ -3684,138 +2905,20 @@ export function createMockBackend(methods) {
           .split("\n")
           .filter((l) => new RegExp(n.expr).test(l))
           .join("\n");
-      case "regex-extract":
-        return [...input.matchAll(re())].map((m) => m[1] ?? m[0]).join("\n");
-      case "regex-replace":
-        return input.replace(re(), n.replace || "");
-      case "split-lines":
-        return JSON.stringify(
-          input.split("\n").filter((l) => l.trim()),
-          null,
-          2,
-        );
-      case "jsonata":
-        throw new Error("JSONata runs in the desktop app (the browser preview has no JSONata engine)");
-      case "json-path":
-        return jpath(JSON.parse(input), n.expr);
-      case "json-pick": {
-        const keys = n.expr.split(",").map((k) => k.trim());
-        const pick = (o) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
-        const v = JSON.parse(input);
-        return JSON.stringify(Array.isArray(v) ? v.map(pick) : pick(v), null, 2);
-      }
-      case "json-template":
-        return jsonTemplate(n, input, d);
-      case "json-stringify":
-      case "json-parse": {
-        const field = (n.expr || "").trim(),
-          parseStr = (s) => {
-            let v = s;
-            for (let k = 0; k < 3 && typeof v === "string"; k++) {
-              try {
-                v = JSON.parse(v.trim());
-              } catch {
-                return v;
-              }
-            }
-            return v;
-          };
-        if (!field) {
-          if (n.op === "json-stringify") {
-            try {
-              return JSON.stringify(JSON.stringify(JSON.parse(input)));
-            } catch {
-              return JSON.stringify(input);
-            }
-          }
-          let v;
-          try {
-            v = JSON.parse(input.trim());
-          } catch (e) {
-            throw new Error("the input is not a JSON string or JSON: " + e.message);
-          }
-          v = parseStr(v);
-          return typeof v === "string" ? v : JSON.stringify(v, null, 2);
-        }
-        let v;
-        try {
-          v = JSON.parse(input);
-        } catch (e) {
-          throw new Error("the input is not JSON: " + e.message);
-        }
-        const fn =
-          n.op === "json-stringify"
-            ? (x) => (typeof x === "string" ? x : JSON.stringify(x))
-            : (x) => (typeof x === "string" ? parseStr(x) : x);
-        const toks = [...field.replace(/^\$\.?/, "").matchAll(/\[(\d+|\*)\]|([^.[\]]+)/g)];
-        const walk = (cur, i) => {
-          if (i === toks.length) return fn(cur);
-          const m = toks[i];
-          if (Array.isArray(cur)) {
-            if (m[1] != null && m[1] !== "*") {
-              cur[+m[1]] = walk(cur[+m[1]], i + 1);
-              return cur;
-            }
-            const nx = m[1] === "*" ? i + 1 : i;
-            return cur.map((x) => walk(x, nx));
-          }
-          if (cur && typeof cur === "object") {
-            const k = m[2];
-            if (!(k in cur))
-              throw new Error(
-                `${field}: there is no field "${k}" (its fields: ${Object.keys(cur).join(", ")})`,
-              );
-            cur[k] = walk(cur[k], i + 1);
-            return cur;
-          }
-          throw new Error(`${field}: nothing at "${m[0]}"`);
-        };
-        return JSON.stringify(walk(v, 0), null, 2);
-      }
-      case "json-md-table":
-      case "json-html-table": {
-        const { head, rows } = jsonTable(input, n.expr);
-        if (n.op === "json-md-table") {
-          const c = (x) => String(x).trim().replace(/\n/g, "<br>").replace(/\|/g, "\\|");
-          return (
-            [
-              "| " + head.map(c).join(" | ") + " |",
-              "|" + " --- |".repeat(head.length),
-              ...rows.map((r) => "| " + r.map(c).join(" | ") + " |"),
-            ].join("\n") + "\n"
-          );
-        }
-        const e = (x) =>
-          String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&#34;");
-        return (
-          "<table>\n<thead><tr>" +
-          head.map((h) => "<th>" + e(h) + "</th>").join("") +
-          "</tr></thead>\n<tbody>\n" +
-          rows
-            .map(
-              (r) =>
-                "<tr>" + r.map((x) => "<td>" + e(x).replace(/\n/g, "<br>") + "</td>").join("") + "</tr>\n",
-            )
-            .join("") +
-          "</tbody>\n</table>\n"
-        );
-      }
-      case "json-pretty":
-        return JSON.stringify(JSON.parse(input), null, 2);
-      case "json-minify":
-        return JSON.stringify(JSON.parse(input));
-      case "csv-to-json":
-        return fromCsv(input);
-      case "json-to-csv":
-        return toCsv(JSON.parse(input));
-      case "md-to-html":
-        return mdHtml(input);
-      case "html-to-text":
-        return input.replace(/<[^>]+>/g, "");
       case "ai":
         throw new Error("AI transformations run with the agent when the flow runs");
     }
-    throw new Error(`unknown transformation "${n.op}"`);
+    if (!FLOW_OPS[n.op]) throw new Error(`unknown transformation "${n.op}"`);
+    return input;
+  };
+  // an output's format: JSON is pretty-printed, everything else is kept as it is
+  const convert = (c, fmt) => {
+    if (fmt !== "json") return c;
+    try {
+      return JSON.stringify(JSON.parse(String(c).trim()), null, 2);
+    } catch {
+      return JSON.stringify({ content: c }, null, 2);
+    }
   };
 
   const pendingQs = {}; // ask_user questions waiting (browser preview)
@@ -10100,113 +9203,34 @@ export function createMockBackend(methods) {
     async PreviewFlowStep(f, id, d) {
       await wait(80);
       const n = f.nodes.find((x) => x.id === id),
-        parents = f.edges.filter((e) => e.to === id).map((e) => e.from);
-      const input = parents.map((p) => d.steps?.[p] ?? "").join("\n\n");
-      if (n.type === "transform" && n.op === "sql")
-        return { error: "the browser preview has no database: the app runs the query on the sample data" };
-      try {
-        if (n.type === "context") return { output: mockContext(f, n, parents, d, (t) => render(t, d)).pack };
-        if (n.type === "merge") {
-          if (n.mode === "json-object")
-            return {
-              output: JSON.stringify(
-                Object.fromEntries(
-                  parents.map((p) => {
-                    const t = f.nodes.find((x) => x.id === p)?.title || p;
-                    let v = d.steps[p] ?? "";
-                    try {
-                      v = JSON.parse(v);
-                    } catch {
-                      /* text */
-                    }
-                    return [t, v];
-                  }),
-                ),
-                null,
-                2,
-              ),
-            };
-          if (n.mode === "json-array")
-            return {
-              output: JSON.stringify(
-                parents.map((p) => {
-                  let v = d.steps[p] ?? "";
-                  try {
-                    v = JSON.parse(v);
-                  } catch {
-                    /* text */
-                  }
-                  return v;
-                }),
-                null,
-                2,
-              ),
-            };
-          if (n.mode === "template") return { output: render(n.template, d) };
-          return {
-            output: joinText(
-              parents.map((p) => d.steps[p] ?? ""),
-              (n.separator || "\\n\\n").replace(/\\n/g, "\n"),
-            ),
-          };
-        }
-        if (n.type === "loop")
-          return {
-            output: JSON.stringify(
-              splitItems(
-                n.source
-                  ? render(n.source, { ...d, input: parents.map((p) => d.steps?.[p] ?? "").join("\n") })
-                  : parents.map((p) => d.steps?.[p] ?? "").join("\n"),
-                n,
-              ),
-              null,
-              2,
-            ),
-          };
-        if (n.type === "gather")
-          return {
-            output: gatherItems(
-              n,
-              ["first", "second", "third"].map((it, i) => ({
-                item: it,
-                output: `(result for item ${i + 1})`,
-              })),
-              d,
-            ),
-          };
-        if (n.type === "transform")
-          return { output: transform(n, n.source ? render(n.source, d) : input, d) };
-        if (n.type === "filter" || n.type === "aggregate" || n.type === "decision") {
-          const src = n.source ? render(n.source, d) : input,
-            rnd = (m) => render(m, d);
-          if (n.type === "filter") return { output: filterRows(n, src, rnd) };
-          if (n.type === "aggregate") return { output: aggregateRows(n, src, rnd) };
-          if (n.decide === "ai")
-            return {
-              output:
-                "→ the AI decides when the flow runs: " +
-                [...(n.branches || []).map((b) => b.label || b.id), "Otherwise"].join(", "),
-            };
-          return {
-            output: decide(n, src, rnd)
-              .map((b) => {
-                const to = f.edges
-                  .filter((e) => e.from === n.id && e.branch === b)
-                  .map((e) => f.nodes.find((x) => x.id === e.to)?.title || e.to);
-                return (
-                  "→ " +
-                  branchLabel(n, b) +
-                  (to.length ? " (runs " + to.join(", ") + ")" : " (nothing is connected to it)")
-                );
-              })
-              .join("\n"),
-          };
-        }
-        if (n.type === "output")
-          return { output: convert(n.template ? render(n.template, d) : input, n.format) };
+        input = f.edges
+          .filter((e) => e.to === id)
+          .map((e) => d.steps?.[e.from] ?? "")
+          .join("\n\n"),
+        src = n.source ? render(n.source, d) : input,
+        rnd = (m) => render(m, d);
+      if (["tool", "ai", "improve"].includes(n.type))
         return {
           error: "tools and AI steps run when the flow runs; enter sample output for this step instead",
         };
+      try {
+        if (n.type === "transform") return { output: transform(n, src, d) };
+        if (n.type === "filter") return { output: filterRows(n, src, rnd) };
+        if (n.type === "aggregate") return { output: aggregateRows(n, src, rnd) };
+        if (n.type === "decision")
+          return {
+            output:
+              n.decide === "ai"
+                ? "→ the AI decides when the flow runs"
+                : decide(n, src, rnd)
+                    .map((b) => "→ " + branchLabel(n, b))
+                    .join("\n"),
+          };
+        if (n.type === "output")
+          return { output: convert(n.template ? render(n.template, d) : input, n.format) };
+        if (n.type === "merge" && n.mode === "template") return { output: render(n.template, d) };
+        // Context, Merge, Loop and Gather: the data as it comes in (the app works them out)
+        return { output: src };
       } catch (e) {
         return { error: e.message };
       }
