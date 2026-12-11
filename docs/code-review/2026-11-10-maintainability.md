@@ -78,7 +78,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - **Why it matters:** hard to read, review or diff; a one-word change rewrites a 600-character line.
 - **Fix:**
   - [x] Add Prettier (print width ~110) and run it once over `frontend/src`.
-  - [x] Split large views into folders (see Frontend details; `Workflow.jsx` is still 49 KB).
+  - [x] Split large views into folders (see Frontend details).
 
 ### P6. Frontend re-renders everything and saves on every change
 - **Evidence:** `update()` (214 call sites) bumps a global version, re-renders the whole tree, and calls `savePrefs()`, which writes `localStorage`, on every call, including each streamed agent event and each keystroke.
@@ -118,11 +118,11 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 ## Frontend details
 
 - [ ] **Declare all state in one place.** Slices created on the fly: `S.fl`, `S.frun`, `S.pg`, `S.fa`, `S.rulesUi`, and also `S.preview`, `S.dialog`, `S.libEdit`, `S.pgPicker`, `S.recentRuns`, `S.bt`, `S.tb`. Declare them in `store.js` with their shape; move feature actions into feature modules (e.g. `flows/store.js`, `flowrun/store.js`).
-- [ ] **Split large views into folders:**
+- [x] **Split large views into folders:**
   - [x] `views/Flows.jsx` → `flows/Canvas.jsx`, `Palette.jsx`, `Inspector.jsx`, `InputsEditor.jsx`, `ArgsEditor.jsx`, `Preview.jsx`, `graph.js`
   - [x] `views/FlowRun.jsx` → `flowrun/Setup.jsx`, `Review.jsx`, `Steps.jsx`, `Outputs.jsx`, `Sidebar.jsx`
   - [x] `views/Tools.jsx` (stages: describe, review, test, save)
-  - [ ] `views/Workflow.jsx` (lifecycle diagram, step editor, `RunPanel`, `ActivityRow`)
+  - [x] `views/Workflow.jsx` → `workflow/Lifecycle.jsx`, `LifecycleCard.jsx`, `StepList.jsx`, `StepHeader.jsx`, `GateCard.jsx`, `StepEditor.jsx`, `ReadyCard.jsx`, `notes.jsx`, `tracks.jsx`, `steps.jsx`, `actions.js` (2026-12-11; the view itself is 183 lines)
 - [ ] **Styles.** `styles.css` is one 85 KB file with skin overrides throughout; 178 inline `style={{…}}` uses. Split CSS by feature (or CSS modules) and turn repeated inline styles into classes.
 - [x] **Duplicated label maps.** (`labels.js`) `STATUS_LABEL` (`ui.jsx`, `FlowRun.jsx`), `KIND` (`History.jsx`, `Playground.jsx`), `PG_LABEL`, the mock's `kindLabel`. Define once in a `labels.js`.
 - [x] **No checks.** ESLint and Prettier run in `make check` and CI. Add ESLint (react-hooks rules would catch several patterns used here) and Prettier; consider JSDoc types or a gradual move to TypeScript for `store.js`, `backend.js` and the flow model.
@@ -143,7 +143,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 Everything in "This week" and P6 has landed, and half of P2 and most of P4.
 The open items, in the suggested order: P2 (cut the mock down to
 fixtures), P3 (split `Hub`: now 137 files in `core`), the rest of P4,
-then the ongoing list: long functions, naming, the CSS and `Workflow.jsx` splits, `internal/agent`
+then the ongoing list: long functions, naming, the CSS split, `internal/agent`
 coverage, and e2e smoke tests behind a build tag. Ignored errors,
 results retention, the method-list check and shared content-detection
 cases were done on 2026-12-11.

@@ -6,7 +6,7 @@
 import { S, update, toast, errMsg, saveWorkflow } from "../store.js";
 import { backend } from "../backend.js";
 import { Icon } from "../ui.jsx";
-import { TRACKS, trackOf, switchTrack, firstAsk } from "./Workflow.jsx";
+import { TRACKS, trackOf, switchTrack, firstAsk } from "./workflow/tracks.jsx";
 
 const ICON = {
   feature: Icon.plus,
