@@ -222,6 +222,7 @@ const METHODS = [
   "SpecKitInfo",
   "SpecProjects",
   "SwitchSpecProject",
+  "SpecFolders",
   "DownloadSpecKit",
   "InitSpecKit",
   "ExportProjectZip",

@@ -102,6 +102,50 @@ func (h *Hub) SpecProjects() ([]SpecProject, error) {
 	return out, nil
 }
 
+// SpecFolder is a folder of the workspace with no Spec Kit project yet,
+// where Spec Kit can be set up around what is already there: the code of a
+// bugfix or a modernization stays where it is.
+type SpecFolder struct {
+	Name    string `json:"name"` // "." = the workspace's own folder
+	Label   string `json:"label"`
+	Entries int    `json:"entries"` // files and folders directly in it; 0 = empty
+}
+
+// SpecFolders lists the workspace's own folder and its top-level folders
+// that have no Spec Kit project yet (InitSpecKit takes their names).
+func (h *Hub) SpecFolders() ([]SpecFolder, error) {
+	root, err := h.need()
+	if err != nil {
+		return nil, err
+	}
+	count := func(dir string) int {
+		n := 0
+		ents, _ := os.ReadDir(dir)
+		for _, e := range ents {
+			if x := e.Name(); x != ".codegen" && x != ".git" && x != ".DS_Store" {
+				n++
+			}
+		}
+		return n
+	}
+	out := []SpecFolder{}
+	if !speckit.Status(root).Initialized {
+		out = append(out, SpecFolder{Name: ".", Label: filepath.Base(root) + " (this workspace's own folder)", Entries: count(root)})
+	}
+	ents, _ := os.ReadDir(root)
+	for _, e := range ents {
+		n := e.Name()
+		if !e.IsDir() || strings.HasPrefix(n, ".") || zipSkipDirs[n] || !ProjectNameRE.MatchString(n) {
+			continue
+		}
+		if speckit.Status(filepath.Join(root, n)).Initialized {
+			continue
+		}
+		out = append(out, SpecFolder{Name: n, Label: n + "/", Entries: count(filepath.Join(root, n))})
+	}
+	return out, nil
+}
+
 // SwitchSpecProject selects another Spec Kit project of the workspace
 // ("" = the workspace itself): its workflow, progress and history become
 // the current ones.

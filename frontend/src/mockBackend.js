@@ -6983,6 +6983,23 @@ export function createMockBackend(methods) {
       selectProject(name);
       return wsState();
     },
+    async SpecFolders() {
+      const tops = new Set(
+        Object.keys(db.files)
+          .filter((f) => f.includes("/") && !f.startsWith("."))
+          .map((f) => f.split("/")[0]),
+      );
+      const has = (d) => Object.keys(db.files).some((f) => f.startsWith((d ? d + "/" : "") + ".specify/"));
+      const out = has("") ? [] : [{ name: ".", label: "this workspace's own folder", entries: tops.size }];
+      for (const d of [...tops].sort())
+        if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(d) && !has(d))
+          out.push({
+            name: d,
+            label: d + "/",
+            entries: Object.keys(db.files).filter((f) => f.startsWith(d + "/")).length,
+          });
+      return out;
+    },
     async DownloadSpecKit(force) {
       if (force || !db.speckitAvailable) skDownload();
       return skInfo();
@@ -6991,7 +7008,8 @@ export function createMockBackend(methods) {
       if (!db.speckitAvailable) await skDownload();
       await wait(400);
       integration ||= "claude";
-      project = (project || "").trim().replace(/^\/+|\/+$/g, "") || db.profile.specProject || "";
+      project = (project || "").trim().replace(/^\/+|\/+$/g, "");
+      project = project === "." ? "" : project || db.profile.specProject || "";
       if (project && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(project))
         throw new Error(
           `"${project}" is not a good project folder name: use letters, digits, - . _ (e.g. orders-service)`,

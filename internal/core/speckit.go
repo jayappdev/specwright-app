@@ -203,9 +203,11 @@ func rebased(project string, libs []workflow.Library, p *workflow.Profile) ([]wo
 // ProjectNameRE is a valid Spec Kit project folder name.
 var ProjectNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
-// InitSpecKit creates the Spec Kit project folder project in the workspace
-// (like `specify init <project>`; "" = the folder chosen before, or the
-// workspace itself for projects set up that way), installs the bundled
+// InitSpecKit sets Spec Kit up in the project folder project of the
+// workspace (like `specify init <project>`): a new folder, or one that
+// already holds code, which stays where it is. "." is the workspace's own
+// folder (code that is already there, as for a bugfix or a modernization),
+// "" the folder chosen before. It installs the bundled
 // template for integration (claude | copilot; "" = the agent FlowWright
 // runs) and writes the project context for the agent.
 func (h *Hub) InitSpecKit(project, integration string) (SpecKitSetup, error) {
@@ -214,7 +216,12 @@ func (h *Hub) InitSpecKit(project, integration string) (SpecKitSetup, error) {
 		return SpecKitSetup{}, err
 	}
 	project = strings.Trim(strings.TrimSpace(filepath.ToSlash(project)), "/")
-	if project == "" {
+	if project == "." { // the workspace's own folder
+		project = ""
+		if err := h.selectProject(""); err != nil {
+			return SpecKitSetup{}, err
+		}
+	} else if project == "" {
 		project = h.specRel()
 	}
 	if project != "" {

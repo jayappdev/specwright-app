@@ -1116,6 +1116,10 @@ func (a *App) SpecKitInfo() speckit.Info { return val(a.hub.SpecKitInfo()) }
 // SpecProjects lists the workspace's Spec Kit projects.
 func (a *App) SpecProjects() ([]core.SpecProject, error) { return ok(a.hub.SpecProjects()) }
 
+// SpecFolders lists the workspace's folders where Spec Kit can be set up
+// around code that is already there.
+func (a *App) SpecFolders() ([]core.SpecFolder, error) { return a.hub.SpecFolders() }
+
 // SwitchSpecProject selects another Spec Kit project of the workspace.
 func (a *App) SwitchSpecProject(project string) (core.WorkspaceState, error) {
 	return ok(a.hub.SwitchSpecProject(project))
