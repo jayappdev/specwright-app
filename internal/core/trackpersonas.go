@@ -104,6 +104,9 @@ type StepLead struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Version int    `json:"version"`
+	// Knowledge: the persona's knowledge bases (and standards), which the
+	// step searches with its input
+	Knowledge []KBUse `json:"knowledge"`
 }
 
 // TrackLeads lists the open track workflow's steps' leads (empty for
@@ -124,7 +127,7 @@ func (h *Hub) TrackLeads() (map[string]StepLead, error) {
 	h.mu.RUnlock()
 	for _, id := range ids {
 		if p, ok := h.trackLead(root, id); ok {
-			out[id] = StepLead{ID: p.ID, Name: p.Name, Version: p.Version}
+			out[id] = StepLead{ID: p.ID, Name: p.Name, Version: p.Version, Knowledge: h.kbUses(root, p)}
 		}
 	}
 	return out, nil

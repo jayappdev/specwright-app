@@ -59,12 +59,33 @@ func TestTrackStepPrompts(t *testing.T) {
 			}
 		}
 	}
+	// the lead's knowledge bases show on the step: added to the persona
+	if _, err := h.SwitchTrack(workflow.TrackBugfix); err != nil {
+		t.Fatal(err)
+	}
+	kb, err := h.SaveKnowledgeBase(KnowledgeBase{Name: "Payments handbook", Sources: []KBSource{{Kind: "folder", Value: "docs"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SetPersonaKnowledge(harness.Developer, harness.KnowledgeKey, []string{kb.ID}); err != nil {
+		t.Fatal(err)
+	}
+	leads, _ := h.TrackLeads()
+	if k := leads["fix"].Knowledge; len(k) != 1 || k[0].Name != "Payments handbook" || k[0].Key != harness.KnowledgeKey {
+		t.Fatalf("%+v", k)
+	}
+	if k := leads["cause"].Knowledge; len(k) != 0 {
+		t.Fatal("the Reviewer's are its own", k)
+	}
 	// a track run writes nothing to a feature's record
 	_, p, used := h.personaPrompt("slice")
 	h.recordConsulted("slice", "run-1", p, used)
 	_, _, rec := h.recordFor("slice")
-	if es, _ := harness.Read(rec); len(es) != 0 {
-		t.Fatal("recorded", es)
+	es, _ := harness.Read(rec)
+	for _, e := range es {
+		if e.Run == "run-1" {
+			t.Fatal("recorded", e)
+		}
 	}
 	// Feature keeps its own: Plan by the Architect, from the harness
 	if _, err := h.SwitchTrack(workflow.TrackFeature); err != nil {

@@ -924,13 +924,6 @@ const TRACK_LEADS = {
   "implement-change": "developer",
   slice: "developer",
 };
-const PERSONA_NAMES = {
-  "product-owner": "Product Owner",
-  "qa-engineer": "QA Engineer",
-  reviewer: "Reviewer",
-  developer: "Developer",
-};
-
 // the questions a demo track step leaves open (core openquestions.go)
 const DEMO_QUESTIONS = {
   "/flowwright.change": {
@@ -7870,7 +7863,8 @@ export function createMockBackend(methods) {
       const out = {};
       for (const s of db.wf.steps) {
         const id = TRACK_LEADS[s.cmd.replace("/flowwright.", "")];
-        if (id) out[s.id] = { id, name: PERSONA_NAMES[id], version: 1 };
+        const p = id && hnPersonas().find((x) => x.id === id);
+        if (p) out[s.id] = { id, name: p.name, version: p.version, knowledge: hnKBUses(p) };
       }
       return out;
     },

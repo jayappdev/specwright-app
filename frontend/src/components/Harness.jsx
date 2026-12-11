@@ -606,7 +606,7 @@ export function Record() {
 
 // StepKnowledge: the knowledge bases the step's persona brings (its
 // standards first), and a way to add one: Library › Personas.
-function StepKnowledge({ step }) {
+function StepKnowledge({ step, enforced = true }) {
   const ks = step.knowledge || [];
   const open = () => {
     (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "" }).sel =
@@ -623,7 +623,7 @@ function StepKnowledge({ step }) {
             {i ? " · " : ""}
             <b>{k.name}</b>{" "}
             <span className="muted">
-              {k.key === "standards" ? "standards, enforced" : "knowledge"}
+              {k.key === "standards" ? (enforced ? "standards, enforced" : "standards") : "knowledge"}
               {k.missing
                 ? ": no such knowledge base"
                 : k.indexed
@@ -845,36 +845,37 @@ export function GateEvidence({ stepId, runId, onRequestChanges }) {
 
 // TrackLead: an existing-project step's lead persona (core
 // trackpersonas.go): it shapes how the step works, after the step's own
-// instructions. Feature's steps show their People card instead.
+// instructions, and its knowledge bases are searched with the step's
+// input. They are the persona's: added in Library › Personas, as for
+// Feature. Feature's steps show their People card instead.
 export function TrackLead({ wf, stepId }) {
   const key = wf.id + "|" + wf.steps.map((s) => s.cmd).join();
+  // on every visit: the persona's knowledge bases may have changed
   useEffect(() => {
-    if (!backend.TrackLeads || S.trackLeads?.key === key) return;
+    if (!backend.TrackLeads) return;
+    let gone = false;
     backend
       .TrackLeads()
       .then((m) => {
+        if (gone) return;
         S.trackLeads = { key, leads: m || {} };
         update();
       })
       .catch(() => {});
+    return () => (gone = true);
   }, [key]);
   const p = S.trackLeads?.key === key ? S.trackLeads.leads[stepId] : null;
   if (!p) return null;
-  const open = () => {
-    (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "" }).sel = p.id;
-    S.view = "personas";
-    update();
-  };
   return (
-    <p className="hn-kb wf-track-lead">
-      <Icon.user />
-      <span>
-        Lead persona: <b>{p.name}</b> <span className="muted">v{p.version}</span>
-        <span className="muted"> · works within this step's own instructions</span>
-      </span>
-      <button className="link" onClick={open}>
-        Open in Personas
-      </button>
-    </p>
+    <div className="hn-card wf-track-lead">
+      <div className="hn-head">
+        <Icon.user />
+        <b>Lead persona</b>
+        <span className="muted">
+          {p.name} v{p.version} · works within this step's own instructions
+        </span>
+      </div>
+      <StepKnowledge step={{ persona: p, knowledge: p.knowledge }} enforced={false} />
+    </div>
   );
 }
