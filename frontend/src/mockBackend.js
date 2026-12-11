@@ -177,6 +177,11 @@ function overTime(ledger, r) {
 }
 
 const FILES = {
+  // the sample Change report's code (TrackWork, CodeChanges)
+  "checkout/pay.go": `package checkout\n\nimport "errors"\n\n// Pay charges the order: store credit first, then its payment method.\nfunc Pay(o Order, w Wallet) (Receipt, error) {\n\tif o.Total <= 0 {\n\t\treturn Receipt{}, errors.New("nothing to pay")\n\t}\n\tcredit := min(w.Credit(o.Customer), o.Total)\n\tif credit > 0 {\n\t\tif err := w.Use(o.Customer, credit); err != nil {\n\t\t\treturn Receipt{}, err\n\t\t}\n\t}\n\treturn charge(o.Method, o.Total-credit)\n}\n`,
+  "wallet/credit.go": `package wallet\n\n// Credit is a customer's store credit, in cents.\nfunc (w *Wallet) Credit(customer string) int64 {\n\treturn w.credit[customer]\n}\n`,
+  "orders/payment.go": `package orders\n\n// Payment is one way an order was paid.\ntype Payment struct {\n\tMethod string\n\tCents  int64\n}\n`,
+  "orders/refund.go": `package orders\n\n// Refund returns each payment to its method.\nfunc Refund(o Order) error {\n\tfor _, p := range o.Payments {\n\t\tif err := p.Return(); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn nil\n}\n`,
   "pom.xml": `<project>\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>com.acme</groupId>\n  <artifactId>orders-service</artifactId>\n  <version>0.1.0</version>\n  <properties>\n    <java.version>21</java.version>\n  </properties>\n</project>`,
   "package.json": `{\n  "name": "orders-service-tools",\n  "private": true,\n  "scripts": {\n    "ext:openapi-lint": "spectral lint api/openapi.yaml"\n  }\n}`,
   "api/openapi.yaml": `openapi: 3.0.3\ninfo:\n  title: Orders\n  version: 0.1.0\npaths:\n  /orders:\n    post:\n      summary: Place an order`,
@@ -910,6 +915,9 @@ export function createMockBackend(methods) {
   }
   if (!db || !db.wf) db = seed();
   if (db.wf.name === "Spec Kit") db.wf.name = "Spec workflow";
+  // the sample Change report's code, for demo data saved before it existed
+  for (const p of ["checkout/pay.go", "wallet/credit.go", "orders/payment.go", "orders/refund.go"])
+    if (db.files && !(p in db.files)) db.files[p] = FILES[p];
   // Analyze (between Tasks and Implement) for workflows saved before it existed
   if (db.wf.id === "speckit" && !db.wf.steps.some((x) => x.id === "analyze")) {
     const k = db.wf.steps.findIndex((x) => x.id === "implement");
@@ -7340,6 +7348,8 @@ export function createMockBackend(methods) {
                 check: "verify-S1.md",
                 verdict: "VERIFIED",
                 passed: true,
+                capability: "C1 Runs on Java 21",
+                commit: "a41c9e0",
               },
               {
                 n: 2,
@@ -7349,6 +7359,8 @@ export function createMockBackend(methods) {
                 check: "verify-S2.md",
                 verdict: "VERIFIED",
                 passed: true,
+                capability: "C2 Jakarta persistence",
+                commit: "7d02b5f",
               },
               {
                 n: 3,
@@ -7358,9 +7370,22 @@ export function createMockBackend(methods) {
                 check: "verify-S3.md",
                 verdict: "NOT VERIFIED",
                 passed: false,
+                capability: "C3 Spring Boot 3 web",
               },
-              { n: 4, name: "Web layer", detail: "controllers and validation", done: false },
-              { n: 5, name: "Batch jobs", detail: "Spring Batch 5", done: false },
+              {
+                n: 4,
+                name: "Web layer",
+                detail: "controllers and validation",
+                done: false,
+                capability: "C3 Spring Boot 3 web",
+              },
+              {
+                n: 5,
+                name: "Batch jobs",
+                detail: "Spring Batch 5",
+                done: false,
+                capability: "C3 Spring Boot 3 web",
+              },
             ]
           : undefined;
       return {
@@ -7391,6 +7416,108 @@ export function createMockBackend(methods) {
       (db.files ||= {})[path] = "# " + w.name + "\n\n(the change report)";
       persist();
       return path;
+    },
+    // Code changes (core/codechanges.go): a sample of what a piece of work
+    // changed, and one file before and after
+    async CodeChanges(folder, commit) {
+      if (commit)
+        return {
+          git: true,
+          from: commit + "^",
+          since: "commit",
+          commit,
+          files: [
+            { path: "checkout/pay.go", status: "modified", added: 9, removed: 4 },
+            { path: "checkout/pay_test.go", status: "modified", added: 22, removed: 0 },
+          ],
+        };
+      return {
+        git: true,
+        from: "9c35825a1b7e",
+        since: "start",
+        files: [
+          { path: "checkout/pay.go", status: "modified", added: 18, removed: 6 },
+          { path: "wallet/credit.go", status: "added", added: 41, removed: 0 },
+          { path: "checkout/pay_test.go", status: "modified", added: 22, removed: 0 },
+          { path: "checkout/giftcard.go", status: "deleted", added: 0, removed: 27 },
+          { path: "orders/payment.go", from: "orders/pay.go", status: "renamed", added: 3, removed: 2 },
+          { path: "README.md", status: "modified", added: 1, removed: 1, before: true },
+        ],
+      };
+    },
+    async FileCompare(folder, path) {
+      const before = [
+        "package checkout",
+        "",
+        'import "errors"',
+        "",
+        "// Pay charges the order to its payment method.",
+        "func Pay(o Order) (Receipt, error) {",
+        "\tif o.Total <= 0 {",
+        '\t\treturn Receipt{}, errors.New("nothing to pay")',
+        "\t}",
+        '\tif o.GiftCard != "" {',
+        "\t\treturn Receipt{}, ErrGiftCard",
+        "\t}",
+        "\treturn charge(o.Method, o.Total)",
+        "}",
+        "",
+        ...Array.from({ length: 14 }, (_, i) => `// helper ${i + 1}: unchanged`),
+        "func charge(m Method, cents int64) (Receipt, error) {",
+        "\treturn m.Charge(cents)",
+        "}",
+      ];
+      const after = [
+        ...before.slice(0, 4),
+        "// Pay charges the order: store credit first, then its payment method.",
+        "func Pay(o Order, w Wallet) (Receipt, error) {",
+        ...before.slice(6, 9),
+        "\tcredit := min(w.Credit(o.Customer), o.Total)",
+        "\tif credit > 0 {",
+        "\t\tif err := w.Use(o.Customer, credit); err != nil {",
+        "\t\t\treturn Receipt{}, err",
+        "\t\t}",
+        "\t}",
+        "\treturn charge(o.Method, o.Total-credit)",
+        "}",
+        ...before.slice(14),
+      ];
+      // the same rows the Go side makes: git's diff, a removal then additions paired
+      const ops = [];
+      let i = 0;
+      let j = 0;
+      while (i < before.length || j < after.length) {
+        if (i < before.length && j < after.length && before[i] === after[j]) {
+          ops.push({ op: "same", left: before[i++], right: after[j++] });
+          continue;
+        }
+        const k = after.indexOf(before[i], j);
+        const m = before.indexOf(after[j], i);
+        if (i < before.length && (k < 0 || (m >= 0 && m - i <= k - j)))
+          ops.push({ op: "del", left: before[i++] });
+        else ops.push({ op: "add", right: after[j++] });
+      }
+      const rows = [];
+      let l = 0;
+      let r = 0;
+      for (let n = 0; n < ops.length; ) {
+        if (ops[n].op === "same") {
+          rows.push({ ...ops[n], l: ++l, r: ++r });
+          n++;
+          continue;
+        }
+        const dels = [];
+        const adds = [];
+        while (n < ops.length && ops[n].op === "del") dels.push(ops[n++].left);
+        while (n < ops.length && ops[n].op === "add") adds.push(ops[n++].right);
+        for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
+          if (k < dels.length && k < adds.length)
+            rows.push({ op: "chg", left: dels[k], right: adds[k], l: ++l, r: ++r });
+          else if (k < dels.length) rows.push({ op: "del", left: dels[k], l: ++l });
+          else rows.push({ op: "add", right: adds[k], r: ++r });
+        }
+      }
+      return { path, rows };
     },
     async NextSlice() {
       const i = db.wf.steps.findIndex((x) => x.id === "slice");

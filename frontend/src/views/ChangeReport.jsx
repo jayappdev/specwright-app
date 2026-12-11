@@ -12,6 +12,7 @@ import { Icon, EmptyState } from "../ui.jsx";
 import { MdView } from "../Diagrams.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { askText } from "../Dialog.jsx";
+import { CodeChanges, openWorkFile } from "./CodeChanges.jsx";
 
 const ds = () => (S.changeReport ||= { folder: "", work: null, error: "", doc: "", busy: "" });
 
@@ -115,29 +116,72 @@ function SliceBoard({ slices }) {
           {next ? ` · next: S${next.n} ${next.name}` : " · all slices done"}
         </span>
       </div>
-      <ol className="dz-slices">
-        {slices.map((s) => {
-          const [cls, label, icon] = sliceState(s);
-          return (
-            <li key={s.n} className={"dz-slice dz-slice-" + cls + (s === next ? " dz-slice-next" : "")}>
-              <div className="dz-slice-top">
-                <code>S{s.n}</code>
-                <span className="dz-slice-state">
-                  {icon} {s === next ? "Next" : label}
-                </span>
-              </div>
-              <b className="dz-slice-name">{s.name}</b>
-              {s.detail && <span className="dz-slice-detail">{s.detail}</span>}
-              {s.check && (
-                <button className="link dz-slice-check" onClick={() => ((ds().doc = s.check), update())}>
-                  {s.check}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      {groupByCapability(slices).map(([cap, group]) => (
+        <div key={cap || "-"} className="dz-capability">
+          {cap && <CapabilityHead cap={cap} group={group} />}
+          <ol className="dz-slices">
+            {group.map((s) => (
+              <SliceCard key={s.n} s={s} next={s === next} />
+            ))}
+          </ol>
+        </div>
+      ))}
     </section>
+  );
+}
+
+// slices.md groups the slices by capability ("## C1 Money type"); each is
+// committed once its last slice passes. Without headings: one group.
+function groupByCapability(slices) {
+  const groups = [];
+  for (const s of slices) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === (s.capability || "")) last[1].push(s);
+    else groups.push([s.capability || "", [s]]);
+  }
+  return groups;
+}
+
+function CapabilityHead({ cap, group }) {
+  const passed = group.filter((s) => s.passed).length;
+  const commit = group.map((s) => s.commit).find(Boolean);
+  const [id, ...name] = cap.split(" ");
+  return (
+    <div className="dz-capability-head">
+      <code>{id}</code>
+      <b>{name.join(" ") || id}</b>
+      <span className="muted">
+        {passed} of {group.length} verified
+      </span>
+      {commit ? (
+        <span className="dz-commit" title="The capability's commit (local; pushing is yours)">
+          <Icon.check /> committed <code>{commit.slice(0, 7)}</code>
+        </span>
+      ) : (
+        <span className="muted dz-commit-wait">committed when its last slice passes</span>
+      )}
+    </div>
+  );
+}
+
+function SliceCard({ s, next }) {
+  const [cls, label, icon] = sliceState(s);
+  return (
+    <li className={"dz-slice dz-slice-" + cls + (next ? " dz-slice-next" : "")}>
+      <div className="dz-slice-top">
+        <code>S{s.n}</code>
+        <span className="dz-slice-state">
+          {icon} {next ? "Next" : label}
+        </span>
+      </div>
+      <b className="dz-slice-name">{s.name}</b>
+      {s.detail && <span className="dz-slice-detail">{s.detail}</span>}
+      {s.check && (
+        <button className="link dz-slice-check" onClick={() => ((ds().doc = s.check), update())}>
+          {s.check}
+        </button>
+      )}
+    </li>
   );
 }
 
@@ -245,7 +289,7 @@ function ImpactMap({ im }) {
                       key={f}
                       className={"dz-file dz-risk-" + (fileRisk[f]?.risk || "none")}
                       title={fileRisk[f]?.why || f}
-                      onClick={() => openPreview(f)}
+                      onClick={() => openWorkFile(f)}
                     >
                       {f.split("/").pop()}
                     </button>
@@ -278,7 +322,7 @@ function ImpactMap({ im }) {
           {im.files.map((f) => (
             <div key={f.path} className="dz-file-row">
               <span className={"dz-risk dz-risk-" + (f.risk || "none")}>{f.risk || "–"}</span>
-              <button className="link mono" onClick={() => openPreview(f.path)}>
+              <button className="link mono" onClick={() => openWorkFile(f.path)}>
                 {f.path}
               </button>
               <span className="muted">{f.why}</span>
@@ -414,6 +458,7 @@ export function ChangeReport() {
       )}
       {w.slices?.length > 0 && <SliceBoard slices={w.slices} />}
       <ImpactMap im={w.impact} />
+      {w.folder && <CodeChanges w={w} />}
       {w.docs?.length > 0 ? (
         <Documents w={w} />
       ) : (

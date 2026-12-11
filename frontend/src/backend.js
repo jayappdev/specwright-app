@@ -212,6 +212,8 @@ const METHODS = [
   "SetAutopilot",
   "TrackWork",
   "ExportChangeReport",
+  "CodeChanges",
+  "FileCompare",
   "SuggestTrack",
   "SavePlaybook",
   "PickLibraryZip",

@@ -11,7 +11,9 @@ import (
 
 // The slice board (Modernize, Migrate): the slices slices.md lists, in
 // order, each with whether it is done (ticked) and what its check found
-// (verify-S<n>.md or compare-S<n>.md).
+// (verify-S<n>.md or compare-S<n>.md). Slices are grouped by capability
+// ("## C1 Money type" above them): the check commits a capability once
+// its last slice passes, and records the commit ("Commit: <hash>").
 
 // Slice is one slice of the work.
 type Slice struct {
@@ -22,11 +24,22 @@ type Slice struct {
 	Check   string `json:"check,omitempty"`   // its check's file
 	Verdict string `json:"verdict,omitempty"` // VERIFIED, MATCH…
 	Passed  bool   `json:"passed"`
+	// Capability is the heading the slice is under ("C1 Money type"), or
+	// "" when slices.md has none
+	Capability string `json:"capability,omitempty"`
+	Commit     string `json:"commit,omitempty"` // the capability's commit, from its check
 }
 
 // "- [x] S3 Orders module: scope …" (the name ends at the first ':' or
 // ' - ')
-var sliceLineRE = regexp.MustCompile(`(?m)^\s*[-*]\s*\[( |x|X)\]\s*\**S(\d+)\**[.:)]?\s*(.*)$`)
+var sliceLineRE = regexp.MustCompile(`^\s*[-*]\s*\[( |x|X)\]\s*\**S(\d+)\**[.:)]?\s*(.*)$`)
+
+// "## C2 Discount rules" (or "### C2: …"): the capability of the slices
+// under it
+var capabilityRE = regexp.MustCompile(`^#{2,4}\s+\**(C\d+)\**[.:)]?\s*(.*)$`)
+
+// "Commit: 4f2a9c1" (or **Commit:** `4f2a9c1…`) in a slice's check
+var commitRE = regexp.MustCompile(`(?mi)^\W*commit\W*:?\W*([0-9a-f]{7,40})\b`)
 
 func readSlices(dir string) []Slice {
 	b, err := os.ReadFile(filepath.Join(dir, "slices.md"))
@@ -35,13 +48,23 @@ func readSlices(dir string) []Slice {
 	}
 	var out []Slice
 	seen := map[int]bool{}
-	for _, m := range sliceLineRE.FindAllStringSubmatch(string(b), -1) {
+	capability := ""
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if c := capabilityRE.FindStringSubmatch(line); c != nil {
+			capability = strings.TrimSpace(c[1] + " " + strings.TrimSpace(strings.Trim(c[2], "*")))
+			continue
+		}
+		m := sliceLineRE.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
 		n, _ := strconv.Atoi(m[2])
 		if seen[n] {
 			continue
 		}
 		seen[n] = true
-		s := Slice{N: n, Done: m[1] != " "}
+		s := Slice{N: n, Done: m[1] != " ", Capability: capability}
 		rest := strings.TrimSpace(strings.Trim(m[3], "*"))
 		s.Name, s.Detail = rest, ""
 		for _, sep := range []string{": ", " - ", " — "} {
@@ -59,6 +82,9 @@ func readSlices(dir string) []Slice {
 			if v := verdictRE.FindAllStringSubmatch(string(c), -1); len(v) > 0 {
 				s.Verdict = v[len(v)-1][1]
 				s.Passed = !strings.HasPrefix(s.Verdict, "NOT") && s.Verdict != "MISMATCH"
+			}
+			if c := commitRE.FindStringSubmatch(string(c)); c != nil {
+				s.Commit = c[1]
 			}
 			break
 		}

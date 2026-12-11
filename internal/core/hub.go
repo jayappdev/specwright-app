@@ -978,6 +978,14 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 	if (specRun || workflow.IsTrackCmd(st.Cmd)) && dir != h.root { // the agent works in the project folder and may read the workspace
 		o.Dir, o.AddDirs = dir, []string{h.root}
 	}
+	// a step that starts a new piece of work: note where the code was, to
+	// compare with later (codechanges.go)
+	var start *WorkStart
+	kind := ""
+	if t := workflow.TrackByID(workflow.TrackOf(h.wf.ID)); t != nil && workflow.IsTrackCmd(st.Cmd) && currentWork(dir, t.Folder) == "" {
+		kind = t.Folder
+		start = gitStart(dir, kind)
+	}
 	runner := h.runner
 	h.mu.RUnlock()
 	_, _ = h.writeAgentContext() // the agent's instruction file follows Choose input
@@ -1010,6 +1018,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 		if writesBaseline(st.Cmd) {
 			h.indexBaseline() // the baseline as a knowledge base (baselinekb.go)
 		}
+		recordStart(dir, kind, start)
 		h.autopilotNext(stepID)
 	}()
 	return run.Session.ID, nil
