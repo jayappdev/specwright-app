@@ -106,6 +106,20 @@ func TestReadCodeMapNone(t *testing.T) {
 	}
 }
 
+// What a real Discover run wrote: ranges of requirements, and words that
+// name no test.
+func TestCellLists(t *testing.T) {
+	if got := strings.Join(reqIDsIn("EX-001–EX-003, EX-009; EX-010-012 and EX-020 to EX-021"), " "); got != "EX-001 EX-002 EX-003 EX-010 EX-011 EX-012 EX-020 EX-021 EX-009" {
+		t.Fatal(got)
+	}
+	if got := listCell("tests/test_money.py; indirect"); len(got) != 1 || got[0] != "tests/test_money.py" {
+		t.Fatalf("%q", got)
+	}
+	if got := listCell("no test"); len(got) != 0 {
+		t.Fatalf("%q", got)
+	}
+}
+
 func TestSplitRow(t *testing.T) {
 	got := splitRow("| [a|b](x.md#a) | `c|d` | e \\| f |")
 	if len(got) != 3 || got[0] != "[a|b](x.md#a)" || got[1] != "`c|d`" || got[2] != "e | f" {

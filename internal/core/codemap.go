@@ -420,28 +420,49 @@ func codeLoc(s string) (string, int) {
 	return "", 0
 }
 
+// notATest: what a tests cell says when it names no test.
+var notATest = regexp.MustCompile(`(?i)^(no tests?|none|n/?a|-|—|indirect(ly)?|untested)$`)
+
+// listCell: a cell's items (comma, semicolon or <br> between them),
+// without the words that name no test ("indirect", "none").
 func listCell(s string) []string {
-	s = cellText(s)
-	if s == "" || strings.EqualFold(s, "no test") || s == "-" || s == "—" {
-		return nil
-	}
 	var out []string
-	for _, x := range regexp.MustCompile(`[,;]|<br\s*/?>`).Split(s, -1) {
-		if x = strings.TrimSpace(x); x != "" {
+	for _, x := range regexp.MustCompile(`[,;]|<br\s*/?>`).Split(cellText(s), -1) {
+		if x = strings.TrimSpace(x); x != "" && !notATest.MatchString(x) {
 			out = append(out, x)
 		}
 	}
 	return out
 }
 
+// exRangeRE: a range of requirements, as agents write them: EX-001–EX-005,
+// EX-001-005, EX-001 to EX-005.
+var exRangeRE = regexp.MustCompile(`\bEX-(\d+)\s*(?:–|—|-|\.\.|to)\s*(?:EX-)?(\d+)\b`)
+
+// reqIDsIn: the EX ids a cell names, ranges spelt out (up to 200 ids).
 func reqIDsIn(s string) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, id := range exReqRE.FindAllString(s, -1) {
+	add := func(id string) {
 		if !seen[id] {
 			seen[id] = true
 			out = append(out, id)
 		}
+	}
+	rest := exRangeRE.ReplaceAllStringFunc(s, func(r string) string {
+		m := exRangeRE.FindStringSubmatch(r)
+		lo, _ := strconv.Atoi(m[1])
+		hi, _ := strconv.Atoi(m[2])
+		if hi < lo || hi-lo > 200 {
+			return r
+		}
+		for n := lo; n <= hi; n++ {
+			add(fmt.Sprintf("EX-%0*d", len(m[1]), n))
+		}
+		return " "
+	})
+	for _, id := range exReqRE.FindAllString(rest, -1) {
+		add(id)
 	}
 	return out
 }
