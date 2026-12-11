@@ -1,3 +1,4 @@
+import { cachedOn } from "./metricsSlice.js";
 // Return on investment: hours saved as money, beside the AI's cost
 // (Metrics). The settings are core.ValueSettings.
 import { sum } from "./metricsSlice.js";
@@ -47,7 +48,7 @@ export const ratioText = (r) => (r == null ? "–" : (r >= 10 ? Math.round(r) : 
 // the time people spend reviewing, with hours from estimated flows counted
 // at half (their minutes are a guess from the steps, not a person's).
 export const ESTIMATE_LOW = 0.5;
-export function hoursRange(rows) {
+function hoursRangeNow(rows) {
   let high = 0,
     low = 0,
     review = 0,
@@ -85,7 +86,7 @@ export const HOUR_SOURCES = [
 ];
 
 // hoursBySource: hours per source, with each one's share of the total
-export function hoursBySource(rows) {
+function hoursBySourceNow(rows) {
   const by = Object.fromEntries(HOUR_SOURCES.map((s) => [s.key, 0]));
   let total = 0;
   for (const r of rows) {
@@ -96,3 +97,7 @@ export function hoursBySource(rows) {
   }
   return HOUR_SOURCES.map((s) => ({ ...s, hours: by[s.key], share: total ? by[s.key] / total : 0 }));
 }
+
+export const hoursRange = cachedOn(hoursRangeNow, "hoursRange");
+
+export const hoursBySource = cachedOn(hoursBySourceNow, "hoursBySource");

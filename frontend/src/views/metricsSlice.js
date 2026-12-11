@@ -2,6 +2,22 @@
 // bucket them by time, split them by a dimension, total and compare them.
 // Pure functions, so the screen and its tests agree.
 
+// cachedOn: fn's answers kept per rows list and arguments. A list of rows
+// never changes once loaded (a new load is a new list, and applyFilters
+// gives the same list back for the same filters), and the screen redraws
+// on every app event: with 20,000 rows each redraw took ~85 ms.
+const answers = new WeakMap();
+export function cachedOn(fn, name) {
+  return (rows, ...args) => {
+    if (!Array.isArray(rows)) return fn(rows, ...args);
+    let m = answers.get(rows);
+    if (!m) answers.set(rows, (m = new Map()));
+    const k = name + "\0" + JSON.stringify(args);
+    if (!m.has(k)) m.set(k, fn(rows, ...args));
+    return m.get(k);
+  };
+}
+
 // The dimensions a row can be split or filtered by.
 export const DIMENSIONS = [
   ["source", "Where"],
@@ -61,14 +77,14 @@ export function fmtValue(measure, v) {
 
 // applyFilters: the rows whose values are among the chosen ones, for every
 // dimension with a choice (none chosen: all)
-export function applyFilters(rows, filters = {}) {
+function applyFiltersNow(rows, filters = {}) {
   const active = Object.entries(filters).filter(([, vs]) => vs?.length);
   if (!active.length) return rows;
   return rows.filter((r) => active.every(([d, vs]) => vs.includes(valueOf(r, d))));
 }
 
 // choices: every value of a dimension in the rows, most used first
-export function choices(rows, dim) {
+function choicesNow(rows, dim) {
   const n = new Map();
   for (const r of rows) {
     const v = valueOf(r, dim);
@@ -79,7 +95,7 @@ export function choices(rows, dim) {
 }
 
 // sum: a measure over rows
-export const sum = (rows, measure) => rows.reduce((a, r) => a + MEASURES[measure].get(r), 0);
+const sumNow = (rows, measure) => rows.reduce((a, r) => a + MEASURES[measure].get(r), 0);
 
 // unitFor: hours up to 2 days, days up to 62 days, weeks after
 export function unitFor(from, to) {
@@ -136,7 +152,7 @@ export function span(rows, range, now = Date.now()) {
 
 // series: the measure per period, split by dim into the top n values (the
 // rest as "Other"). keys keep the order of the totals, largest first.
-export function series(rows, dim, measure, periods, unit, n = 6) {
+function seriesNow(rows, dim, measure, periods, unit, n = 6) {
   const get = MEASURES[measure].get;
   const tot = new Map();
   for (const r of rows) {
@@ -160,7 +176,7 @@ export function series(rows, dim, measure, periods, unit, n = 6) {
 }
 
 // pivot: one line per value of dim, every measure, sorted by measure
-export function pivot(rows, dim, measure) {
+function pivotNow(rows, dim, measure) {
   const g = new Map();
   for (const r of rows) {
     const k = valueOf(r, dim);
@@ -179,7 +195,7 @@ export function pivot(rows, dim, measure) {
 }
 
 // heat: the measure by local weekday (Monday first) and hour
-export function heat(rows, measure) {
+function heatNow(rows, measure) {
   const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
   for (const r of rows) {
     const d = new Date(r.at);
@@ -204,7 +220,7 @@ export function previous(range, now = Date.now()) {
 }
 
 // successRate: done over finished uses (null when none)
-export function successRate(rows) {
+function successRateNow(rows) {
   const fin = rows.filter((r) => r.state);
   return fin.length ? fin.filter((r) => r.state === "done").length / fin.length : null;
 }
@@ -212,7 +228,7 @@ export function successRate(rows) {
 // colorSlots: a stable colour slot per value, by the value's total over all
 // rows (unfiltered), so a filter never repaints what is left. Sources keep
 // their fixed order.
-export function colorSlots(allRows, dim, measure, slots = 8) {
+function colorSlotsNow(allRows, dim, measure, slots = 8) {
   if (dim === "source") return Object.fromEntries(SOURCES.map(([, l], i) => [l, i % slots]));
   const tot = new Map();
   for (const r of allRows) {
@@ -222,3 +238,87 @@ export function colorSlots(allRows, dim, measure, slots = 8) {
   const keys = [...tot.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
   return Object.fromEntries(keys.slice(0, slots - 1).map((k, i) => [k, i]));
 }
+
+// unpackRows: the rows from MetricsRowsPacked (core metricsrows.go
+// PackedRows) as MetricsRows' objects, less what only the CSV export uses
+// (it reads MetricsRows). A text column holds indexes into dict; "at" is
+// seconds after the row before (the first after base). 20,000 rows cross
+// into the window as ~1 MB rather than ~10 MB.
+export function unpackRows(p) {
+  if (Array.isArray(p)) return p; // MetricsRows' rows already
+  if (!p?.rows) return [];
+  const cols = p.cols || [],
+    text = new Set(p.text || []),
+    dict = p.dict || [];
+  const kind = cols.map((c) => (c === "at" ? 2 : text.has(c) ? 1 : 0));
+  let at = p.base || 0;
+  return p.rows.map((r) => {
+    const o = {};
+    for (let i = 0; i < cols.length; i++) {
+      const v = r[i];
+      if (kind[i] === 2) {
+        at += v;
+        o.at = new Date(at * 1000).toISOString().replace(".000Z", "Z");
+      } else o[cols[i]] = kind[i] === 1 ? (dict[v] ?? "") : v;
+    }
+    return o;
+  });
+}
+
+// packRows does what core's packRows does (the browser preview's backend)
+export const PACKED_COLS = [
+  "at",
+  "source",
+  "name",
+  "step",
+  "project",
+  "agent",
+  "model",
+  "state",
+  "in",
+  "out",
+  "cached",
+  "cost",
+  "premium",
+  "calls",
+  "tools",
+  "files",
+  "hours",
+  "reviewHours",
+  "hoursFrom",
+  "ms",
+];
+const PACKED_TEXT = ["source", "name", "step", "project", "agent", "model", "state", "hoursFrom"];
+export function packRows(rows, cols = PACKED_COLS) {
+  const dict = [],
+    idx = new Map();
+  const d = (s) => {
+    s = s ?? "";
+    if (!idx.has(s)) idx.set(s, dict.push(s) - 1);
+    return idx.get(s);
+  };
+  let prev = null,
+    base = 0;
+  const out = rows.map((r) =>
+    cols.map((c) => {
+      if (c === "at") {
+        const t = Math.floor(Date.parse(r.at) / 1000) || 0;
+        if (prev === null) base = prev = t;
+        const gap = t - prev;
+        prev = t;
+        return gap;
+      }
+      return PACKED_TEXT.includes(c) ? d(r[c]) : (r[c] ?? 0);
+    }),
+  );
+  return { cols, text: PACKED_TEXT, dict, base, rows: out };
+}
+
+export const applyFilters = cachedOn(applyFiltersNow, "applyFilters");
+export const choices = cachedOn(choicesNow, "choices");
+export const series = cachedOn(seriesNow, "series");
+export const pivot = cachedOn(pivotNow, "pivot");
+export const heat = cachedOn(heatNow, "heat");
+export const successRate = cachedOn(successRateNow, "successRate");
+export const colorSlots = cachedOn(colorSlotsNow, "colorSlots");
+export const sum = cachedOn(sumNow, "sum");

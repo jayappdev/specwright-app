@@ -896,6 +896,11 @@ func (a *App) MetricsRows(r core.MetricsRange) ([]core.MetricsRow, error) {
 	return ok(a.hub.MetricsRows(r))
 }
 
+// MetricsRowsPacked is MetricsRows in a compact form, for the Metrics screen.
+func (a *App) MetricsRowsPacked(r core.MetricsRange) (core.PackedRows, error) {
+	return ok(a.hub.MetricsRowsPacked(r))
+}
+
 // KnowledgeDocuments lists what a knowledge base's index holds.
 func (a *App) KnowledgeDocuments(id string) ([]chat.Entry, error) {
 	return ok(a.hub.KnowledgeDocuments(id))

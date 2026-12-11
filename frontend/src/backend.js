@@ -28,6 +28,7 @@ const METHODS = [
   "Metrics",
   "MetricsIn",
   "MetricsRows",
+  "MetricsRowsPacked",
   "FlowSecretStatus",
   "CheckKeychain",
   "SaveToKeychain",

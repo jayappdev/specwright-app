@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"codegen/internal/store"
 )
@@ -190,4 +191,59 @@ func stepTitle(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// PackedRows is MetricsRows in a compact form for the Metrics screen: a row
+// is a list of values in Cols order; a text column holds the index of its
+// value in Dict (a project, model or state repeats on most rows); "at" is
+// seconds after the row before (the first: after Base, Unix seconds).
+// Left out: what only the CSV export uses (it reads MetricsRows): the run
+// id, the workspace path and HoursHow, a sentence per row. 20,000 rows:
+// 9.6 MB as MetricsRows, which sent whole stalls the desktop window.
+type PackedRows struct {
+	Cols []string `json:"cols"`
+	Text []string `json:"text"` // the columns whose values are Dict indexes
+	Dict []string `json:"dict"`
+	Base int64    `json:"base"`
+	Rows [][]any  `json:"rows"`
+}
+
+var packedCols = []string{"at", "source", "name", "step", "project", "agent", "model", "state",
+	"in", "out", "cached", "cost", "premium", "calls", "tools", "files", "hours", "reviewHours", "hoursFrom", "ms"}
+
+// MetricsRowsPacked is MetricsRows, packed (PackedRows).
+func (h *Hub) MetricsRowsPacked(r MetricsRange) (PackedRows, error) {
+	rows, err := h.MetricsRows(r)
+	if err != nil {
+		return PackedRows{}, err
+	}
+	return packRows(rows), nil
+}
+
+func packRows(rows []MetricsRow) PackedRows {
+	p := PackedRows{Cols: packedCols, Text: []string{"source", "name", "step", "project", "agent", "model", "state", "hoursFrom"},
+		Dict: []string{}, Rows: make([][]any, 0, len(rows))}
+	idx := map[string]int{}
+	d := func(s string) int {
+		if i, ok := idx[s]; ok {
+			return i
+		}
+		idx[s] = len(p.Dict)
+		p.Dict = append(p.Dict, s)
+		return idx[s]
+	}
+	var prev int64
+	for i, x := range rows {
+		at := int64(0)
+		if t, err := time.Parse(time.RFC3339, x.At); err == nil {
+			at = t.Unix()
+		}
+		if i == 0 {
+			p.Base, prev = at, at
+		}
+		p.Rows = append(p.Rows, []any{at - prev, d(x.Source), d(x.Name), d(x.Step), d(x.Project), d(x.Agent), d(x.Model), d(x.State),
+			x.In, x.Out, x.Cached, x.Cost, x.Premium, x.Calls, x.Tools, x.Files, x.Hours, x.ReviewHours, d(x.HoursFrom), x.MS})
+		prev = at
+	}
+	return p
 }
