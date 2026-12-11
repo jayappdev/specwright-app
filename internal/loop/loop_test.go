@@ -32,3 +32,14 @@ func TestDistinctCallsPass(t *testing.T) {
 		}
 	}
 }
+
+func TestCallsWithoutArgumentsAreNotALoop(t *testing.T) {
+	d := New(Config{})
+	for i := 0; i < 10; i++ {
+		for _, args := range []any{nil, map[string]any{}} {
+			if v := d.ToolCall("apply_patch", args); v != nil {
+				t.Fatalf("edits without reported arguments taken for a loop at %d: %+v", i, v)
+			}
+		}
+	}
+}

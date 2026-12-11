@@ -47,8 +47,14 @@ type Verdict struct {
 }
 
 // ToolCall records a tool call. It returns a verdict when a loop is found.
+// A call that came without its arguments (an agent that does not report
+// them) is not counted: two such calls cannot be told apart, and taking
+// them for the same one paused real work (three edits in a row).
 func (d *Detector) ToolCall(name string, args any) *Verdict {
 	b, _ := json.Marshal(args)
+	if s := string(b); s == "null" || s == "{}" || s == `""` {
+		return nil
+	}
 	return d.observe("tool:"+name+":"+string(b), fmt.Sprintf("%s %s", name, trim(string(b), 80)))
 }
 
