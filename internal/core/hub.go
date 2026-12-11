@@ -36,10 +36,11 @@ const Version = "0.1.0"
 
 // Hub owns the bus, store, agents, extension bridge and the open workspace.
 type Hub struct {
-	Bus    *bus.Bus
-	Store  *store.Store
-	Agents *agent.Registry
-	Bridge *extension.Bridge
+	newFoldersLocal bool // Options.NewFoldersLocal
+	Bus             *bus.Bus
+	Store           *store.Store
+	Agents          *agent.Registry
+	Bridge          *extension.Bridge
 	// Browser: pages of sites the person signed in to (browse_page)
 	Browser *browser.Browser
 
@@ -122,6 +123,10 @@ type Options struct {
 	// which does not reopen the last folder (windows.go)
 	StartFolder string
 	NewWindow   bool
+	// NewFoldersLocal: a folder opened for the first time keeps
+	// FlowWright's files on this computer (~/.flowwright/projects), not in
+	// the project; the person can move them into it later (SetStorage).
+	NewFoldersLocal bool
 }
 
 // New creates a hub. Call Close when done.
@@ -140,7 +145,7 @@ func New(o Options) (*Hub, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &Hub{Bus: bus.New(), Store: st, Agents: agent.NewRegistry(), ctx: ctx, cancel: cancel,
-		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner}
+		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner, newFoldersLocal: o.NewFoldersLocal}
 	h.sec = newSecretsService(st.Redactor(), h.Bus, h, h.secretRunOf)
 	if h.agentName == "" {
 		h.agentName = "claude"
@@ -462,7 +467,15 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	if a := h.activeRun(); a != nil {
 		return WorkspaceState{}, errors.New("finish or cancel the running step before switching workspace")
 	}
+	if err := notFlowWrightsOwn(abs, h.Store.Dir()); err != nil {
+		return WorkspaceState{}, err
+	}
 	fresh := storage.Mode(abs) == storage.None
+	if fresh && h.newFoldersLocal {
+		if _, err := storage.MakeLocal(abs); err != nil {
+			return WorkspaceState{}, fmt.Errorf("keeping FlowWright's files for %s on this computer: %w", filepath.Base(abs), err)
+		}
+	}
 	if err := storage.Repair(abs); err != nil { // its files' folder on this computer was cleared
 		return WorkspaceState{}, fmt.Errorf("FlowWright's folder for %s: %w", filepath.Base(abs), err)
 	}

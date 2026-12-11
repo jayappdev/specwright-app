@@ -84,3 +84,28 @@ func (h *Hub) CancelHomeMove() (HomeStatus, error) {
 	}
 	return h.FlowWrightHome(), apphome.CancelMove()
 }
+
+// notFlowWrightsOwn refuses a project folder inside FlowWright's own
+// folders (its home, its data folder, where earlier versions kept them):
+// the Spec workflow, its tools and the code always work in a folder of the
+// person's, never in FlowWright's.
+func notFlowWrightsOwn(dir, dataDir string) error {
+	real := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return filepath.Clean(p)
+	}
+	d := real(dir)
+	for _, own := range []string{apphome.Home(), apphome.DataDir(), apphome.ProjectsDir(), apphome.LegacyData(), apphome.LegacyProjects(), dataDir} {
+		if own == "" {
+			continue
+		}
+		if r, err := filepath.Rel(real(own), d); err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("%s is inside FlowWright's own folder (%s), which keeps its history and settings. "+
+				"Open your project's folder instead, or make one elsewhere (for example ~/projects/my-app); "+
+				"Spec Kit, the specs and the code go there", dir, own)
+		}
+	}
+	return nil
+}

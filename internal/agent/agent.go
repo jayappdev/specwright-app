@@ -5,10 +5,12 @@
 package agent
 
 import (
+	"codegen/internal/storage"
 	"context"
 	"errors"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -187,4 +189,28 @@ func toolTarget(args map[string]any) string {
 		}
 	}
 	return ""
+}
+
+// WithKeptFolders adds, to the folders the agent may use, where its
+// folders' FlowWright files are kept when they are kept on this computer:
+// .codegen is then a link into ~/.flowwright/projects (internal/storage),
+// and an agent that checks the real path of a file would otherwise refuse
+// the skills, rules, tools and run files there.
+func WithKeptFolders(req Request) Request {
+	dirs := append([]string{}, req.AddDirs...)
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		seen[filepath.Clean(d)] = true
+	}
+	for _, d := range append([]string{req.Dir}, req.AddDirs...) {
+		if d == "" {
+			continue
+		}
+		if t := storage.Target(d); t != "" && !seen[t] {
+			seen[t] = true
+			dirs = append(dirs, t)
+		}
+	}
+	req.AddDirs = dirs
+	return req
 }
