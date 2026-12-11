@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,7 +96,7 @@ func TestRenamedLibraryItemsStayChosen(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(root, ".codegen", "workflows"), 0o755)
 	_ = os.WriteFile(filepath.Join(root, ".codegen", "profile.json"), []byte(`{"lang":"Java","build":"Maven","project":["project:skill:money"],"skillUse":{"project:skill:money":{"mode":"demand"}}}`), 0o644)
 	_ = os.WriteFile(filepath.Join(root, ".codegen", "workflows", "speckit.json"), []byte(`{"id":"speckit","context":{"tools":["report","builtin:report"],"knowledge":["docs"],"connectors":["orders"]}}`), 0o644)
-	keepChoices(root, library.Report{Names: map[string]map[string]string{
+	keepChoices(filepath.Join(root, ".codegen"), library.Report{Names: map[string]map[string]string{
 		"tool": {"report": "report-b"}, "knowledge": {"docs": "docs-b"}, "connector": {"orders": "orders-b"}, "skill:project": {"money": "money-b"}}})
 	b, _ := os.ReadFile(filepath.Join(root, ".codegen", "workflows", "speckit.json"))
 	for _, want := range []string{`"report-b"`, `"builtin:report"`, `"docs-b"`, `"orders-b"`} {
@@ -106,5 +107,71 @@ func TestRenamedLibraryItemsStayChosen(t *testing.T) {
 	b, _ = os.ReadFile(filepath.Join(root, ".codegen", "profile.json"))
 	if !strings.Contains(string(b), `"project:skill:money-b"`) || strings.Contains(string(b), `"project:skill:money"`) || !strings.Contains(string(b), `"demand"`) {
 		t.Fatalf("%s", b)
+	}
+}
+
+// A project moved out of its folder earlier (its .codegen in
+// ~/.flowwright/projects) and never opened since: opening another folder
+// brings its flows, knowledge bases, tools and skills into the library.
+func TestOpeningAFolderBringsInProjectsMovedOutEarlier(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLOWWRIGHT_HOME", home)
+	old := filepath.Join(home, "projects", "orders-1a2b3c4d5e")
+	w := func(rel, body string) {
+		p := filepath.Join(old, filepath.FromSlash(rel))
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w(".flowwright-folder", "/Users/someone/src/orders\n")
+	w("flows/nightly.json", `{"version":1,"id":"nightly","name":"Nightly report","nodes":[],"edges":[]}`)
+	w("knowledge/knowledge.json", `[{"id":"orders-docs","name":"Orders docs","sources":[{"kind":"folder","value":"docs"}]}]`)
+	w("skills/project/money/SKILL.md", "Money is BigDecimal.\n")
+	w("tools/project/hello.sh", "echo hello\n")
+	e := extension.Extension{Name: "hello", Kind: "script", Scope: "project", Lang: "Bash", Command: "bash .codegen/tools/project/hello.sh", ScriptPath: ".codegen/tools/project/hello.sh", Approved: true}
+	e.Hash = e.Fingerprint()
+	b, _ := json.Marshal(map[string]any{"version": 1, "extensions": []extension.Extension{e}})
+	w("extensions.json", string(b))
+
+	h, err := New(Options{StoreDir: filepath.Join(home, "data"), Agent: "mock", DataOutOfProjects: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	repo := filepath.Join(t.TempDir(), "legacy-repo")
+	_ = os.MkdirAll(repo, 0o755)
+	st, err := h.OpenWorkspace(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Library == nil || st.Library.Added < 4 {
+		t.Fatalf("the note: %+v", st.Library)
+	}
+	if fl, _ := h.Flows(); len(fl) != 1 || fl[0].ID != "nightly" {
+		t.Fatalf("flows: %+v", fl)
+	}
+	kbs, _ := h.KnowledgeBases()
+	if len(kbs) != 1 || kbs[0].Sources[0].Value != filepath.Join("/Users/someone/src/orders", "docs") {
+		t.Fatalf("knowledge bases: %+v", kbs)
+	}
+	exts, _ := h.Extensions()
+	found := false
+	for _, x := range exts {
+		found = found || x.Name == "hello" && x.Runnable() == nil
+	}
+	if !found {
+		t.Fatalf("tools: %+v", exts)
+	}
+	libs, _ := h.Libraries()
+	found = false
+	for _, l := range libs {
+		found = found || l.ID == "project:skill:money"
+	}
+	if !found {
+		t.Fatalf("skills: %+v", libs)
+	}
+	if !library.Linked(old) {
+		t.Fatal("the old project does not use the library")
 	}
 }
