@@ -12,7 +12,7 @@ import { Icon, EmptyState } from "../ui.jsx";
 import { MdView } from "../Diagrams.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { askText } from "../Dialog.jsx";
-import { CodeChanges } from "./CodeChanges.jsx";
+import { CodeChanges, openWorkFile } from "./CodeChanges.jsx";
 
 const ds = () => (S.changeReport ||= { folder: "", work: null, error: "", doc: "", busy: "" });
 
@@ -289,7 +289,7 @@ function ImpactMap({ im }) {
                       key={f}
                       className={"dz-file dz-risk-" + (fileRisk[f]?.risk || "none")}
                       title={fileRisk[f]?.why || f}
-                      onClick={() => openPreview(f)}
+                      onClick={() => openWorkFile(f)}
                     >
                       {f.split("/").pop()}
                     </button>
@@ -322,7 +322,7 @@ function ImpactMap({ im }) {
           {im.files.map((f) => (
             <div key={f.path} className="dz-file-row">
               <span className={"dz-risk dz-risk-" + (f.risk || "none")}>{f.risk || "–"}</span>
-              <button className="link mono" onClick={() => openPreview(f.path)}>
+              <button className="link mono" onClick={() => openWorkFile(f.path)}>
                 {f.path}
               </button>
               <span className="muted">{f.why}</span>

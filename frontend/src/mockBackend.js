@@ -177,6 +177,11 @@ function overTime(ledger, r) {
 }
 
 const FILES = {
+  // the sample Change report's code (TrackWork, CodeChanges)
+  "checkout/pay.go": `package checkout\n\nimport "errors"\n\n// Pay charges the order: store credit first, then its payment method.\nfunc Pay(o Order, w Wallet) (Receipt, error) {\n\tif o.Total <= 0 {\n\t\treturn Receipt{}, errors.New("nothing to pay")\n\t}\n\tcredit := min(w.Credit(o.Customer), o.Total)\n\tif credit > 0 {\n\t\tif err := w.Use(o.Customer, credit); err != nil {\n\t\t\treturn Receipt{}, err\n\t\t}\n\t}\n\treturn charge(o.Method, o.Total-credit)\n}\n`,
+  "wallet/credit.go": `package wallet\n\n// Credit is a customer's store credit, in cents.\nfunc (w *Wallet) Credit(customer string) int64 {\n\treturn w.credit[customer]\n}\n`,
+  "orders/payment.go": `package orders\n\n// Payment is one way an order was paid.\ntype Payment struct {\n\tMethod string\n\tCents  int64\n}\n`,
+  "orders/refund.go": `package orders\n\n// Refund returns each payment to its method.\nfunc Refund(o Order) error {\n\tfor _, p := range o.Payments {\n\t\tif err := p.Return(); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn nil\n}\n`,
   "pom.xml": `<project>\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>com.acme</groupId>\n  <artifactId>orders-service</artifactId>\n  <version>0.1.0</version>\n  <properties>\n    <java.version>21</java.version>\n  </properties>\n</project>`,
   "package.json": `{\n  "name": "orders-service-tools",\n  "private": true,\n  "scripts": {\n    "ext:openapi-lint": "spectral lint api/openapi.yaml"\n  }\n}`,
   "api/openapi.yaml": `openapi: 3.0.3\ninfo:\n  title: Orders\n  version: 0.1.0\npaths:\n  /orders:\n    post:\n      summary: Place an order`,
@@ -910,6 +915,9 @@ export function createMockBackend(methods) {
   }
   if (!db || !db.wf) db = seed();
   if (db.wf.name === "Spec Kit") db.wf.name = "Spec workflow";
+  // the sample Change report's code, for demo data saved before it existed
+  for (const p of ["checkout/pay.go", "wallet/credit.go", "orders/payment.go", "orders/refund.go"])
+    if (db.files && !(p in db.files)) db.files[p] = FILES[p];
   // Analyze (between Tasks and Implement) for workflows saved before it existed
   if (db.wf.id === "speckit" && !db.wf.steps.some((x) => x.id === "analyze")) {
     const k = db.wf.steps.findIndex((x) => x.id === "implement");

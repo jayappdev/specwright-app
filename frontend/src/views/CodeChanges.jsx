@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
+import { openPreview } from "../FileLinks.jsx";
 
 const cs = () =>
   (S.codeChanges ||= { key: "", data: null, error: "", commit: "", file: "", diff: null, busy: false });
@@ -14,6 +15,7 @@ async function load(folder) {
   const c = cs();
   const key = folder + "|" + c.commit;
   c.key = key;
+  c.folder = folder;
   c.busy = true;
   update();
   try {
@@ -49,6 +51,23 @@ const STATUS = {
   deleted: ["Deleted", "cc-deleted"],
   renamed: ["Renamed", "cc-renamed"],
 };
+
+// openWorkFile: a file the Change report names. One the work changed
+// opens here, before and after (a deleted one has nothing else to show);
+// any other opens in the file preview.
+export function openWorkFile(path) {
+  const c = cs();
+  const files = c.data?.files || [];
+  const hit =
+    files.find((f) => f.path === path) ||
+    files.find((f) => ("/" + f.path).endsWith("/" + path) || ("/" + path).endsWith("/" + f.path));
+  if (!hit) return openPreview(path);
+  if (c.file !== hit.path) openFile(c.folder, hit.path);
+  setTimeout(
+    () => document.getElementById("cc-" + hit.path)?.scrollIntoView({ block: "start", behavior: "smooth" }),
+    60,
+  );
+}
 
 // the capabilities committed so far (slices.md), newest last
 function capabilityCommits(slices) {
@@ -109,7 +128,7 @@ export function CodeChanges({ w }) {
               {files.map((f) => {
                 const [label, cls] = STATUS[f.status] || STATUS.modified;
                 return (
-                  <li key={f.path}>
+                  <li key={f.path} id={"cc-" + f.path}>
                     <button
                       className={"cc-file" + (c.file === f.path ? " cc-file-open" : "")}
                       aria-expanded={c.file === f.path}
