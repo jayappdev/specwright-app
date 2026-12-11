@@ -1134,6 +1134,31 @@ export function Chats() {
   const flows = c.flows || [];
   const s = c.sel && c.sessions.find((x) => x.flow === c.sel.flow && x.id === c.sel.id);
   const startF = c.starting && flows.find((f) => f.id === c.starting);
+  // nothing to chat with yet: one message in the middle, not a list
+  // column beside an empty pane
+  if (c.flows && !flows.length && !c.sessions.length)
+    return (
+      <section className="view chats-none">
+        <EmptyState
+          icon={<Icon.chat />}
+          title="No Chatflows yet"
+          actions={[
+            [
+              "Open Flows",
+              () => {
+                S.view = "flows";
+                update();
+              },
+              true,
+            ],
+            ["How Chat works", () => import("./FlowGuide.jsx").then((m) => m.openFlowGuide("chat"))],
+          ]}
+        >
+          Add a Chat step to a flow: the steps before it set up a session, the paths after it are what the
+          chat can run. Its sessions are listed here.
+        </EmptyState>
+      </section>
+    );
   return (
     <div
       className={

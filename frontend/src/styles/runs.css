@@ -7685,3 +7685,15 @@ button.ctx-chip {
     animation: none;
   }
 }
+
+/* Chats with no Chatflow yet: the message in the middle of the screen */
+.chats-none {
+  display: grid;
+  place-items: center;
+  animation: fview-in 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chats-none {
+    animation: none;
+  }
+}
