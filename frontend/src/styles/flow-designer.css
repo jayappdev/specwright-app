@@ -3055,3 +3055,34 @@
     transition: none;
   }
 }
+
+/* Flows › Start: once sent, the heading shrinks up to a bar and the
+   request or answer rises into the room it leaves */
+.fi {
+  transition: padding-top 0.35s ease;
+}
+.fi-hero h1 {
+  transition: font-size 0.35s ease;
+}
+.fi.is-going > :not(.fi-hero) {
+  animation: fi-rise 0.4s ease-out 0.08s both;
+}
+@keyframes fi-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fi,
+  .fi-hero h1 {
+    transition: none;
+  }
+  .fi.is-going > :not(.fi-hero) {
+    animation: none;
+  }
+}
