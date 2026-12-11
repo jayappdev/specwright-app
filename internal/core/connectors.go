@@ -20,6 +20,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"codegen/internal/builtin"
@@ -41,7 +42,20 @@ type Connector struct {
 	Updated time.Time `json:"updated,omitzero"`
 }
 
-const connectorsFile = ".codegen/connectors.json"
+// connectorsPath is .codegen/connectors.json, or, when the folder's tools
+// are FlowWright's shared library (internal/library), the library's
+// .codegen/tools/connectors.json, which every folder uses.
+func connectorsPath(root string) string {
+	tools := filepath.Join(root, ".codegen", "tools")
+	if fi, err := os.Lstat(tools); err == nil && (fi.Mode()&os.ModeSymlink != 0 || fi.Mode()&os.ModeIrregular != 0) {
+		return filepath.Join(tools, "connectors.json")
+	}
+	return filepath.Join(root, ".codegen", "connectors.json")
+}
+
+// connMu: every folder's saves of the connectors, which folders using the
+// shared library share
+var connMu sync.Mutex
 
 // dynamicParam: a parameter that usually changes per call (a suggestion)
 var dynamicParam = regexp.MustCompile(`(?i)(query|sql|statement|url|link|path|endpoint|search|filter|jql|expression|^q$|question|keyword)`)
@@ -59,7 +73,7 @@ func SuggestDynamic(names []string) []string {
 
 func (h *Hub) loadConnectors(root string) []Connector {
 	var out []Connector
-	if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(connectorsFile))); err == nil {
+	if b, err := os.ReadFile(connectorsPath(root)); err == nil {
 		_ = json.Unmarshal(b, &out)
 	}
 	if out == nil {
@@ -69,13 +83,16 @@ func (h *Hub) loadConnectors(root string) []Connector {
 }
 
 func (h *Hub) saveConnectors(root string, list []Connector) error {
-	p := filepath.Join(root, filepath.FromSlash(connectorsFile))
+	p := connectorsPath(root)
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
 	sort.SliceStable(list, func(i, j int) bool { return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name) })
 	b, _ := json.MarshalIndent(list, "", "  ")
-	return os.WriteFile(p, b, 0o644)
+	if err := os.WriteFile(p+".tmp", b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(p+".tmp", p)
 }
 
 // Connectors lists the project's connectors.
@@ -131,6 +148,8 @@ func (h *Hub) SaveConnector(c Connector) (Connector, error) {
 		}
 	}
 	c.Fixed, c.Dynamic, c.Updated = fixed, dyn, time.Now()
+	connMu.Lock()
+	defer connMu.Unlock()
 	list := h.loadConnectors(root)
 	if c.ID == "" {
 		base := firstNonEmpty(flow.Slug(c.Name), "connector")
@@ -162,6 +181,8 @@ func (h *Hub) DeleteConnector(id string) error {
 	if err != nil {
 		return err
 	}
+	connMu.Lock()
+	defer connMu.Unlock()
 	list := h.loadConnectors(root)
 	i := connectorIndex(list, id)
 	if i < 0 {
