@@ -160,7 +160,7 @@ cases were done on 2026-12-11.
    - [x] P6: batch re-renders, save prefs only on change, evict old events
 3. **Then**
    - [x] P4: extract `internal/flowrun` behind interfaces
-   - [ ] P3: split `Hub` into services, one area at a time
+   - [ ] P3: split `Hub` into services, one area at a time (partly, 2026-12-11: `SecretsService` and `AdminService` done; `Libraries`, `Flows` and `Results` remain, and they share `h.mu` with the workspace and profile)
 4. **Ongoing**
    - [ ] Split large React views and the CSS by feature
    - [ ] Unify naming
