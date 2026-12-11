@@ -1435,3 +1435,12 @@ small {
 .run-now-note {
   color: var(--muted);
 }
+.slice-count {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.slice-count.all-done {
+  border-color: var(--ok);
+}

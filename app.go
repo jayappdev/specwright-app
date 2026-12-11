@@ -249,6 +249,9 @@ func (a *App) Decide(runID, kind, feedback, by string) error {
 }
 func (a *App) CancelRun(runID string) error { return a.hub.CancelRun(runID) }
 
+// SliceProgress: how many slices of the work under way are done and left.
+func (a *App) SliceProgress() (core.SliceProgress, error) { return ok(a.hub.SliceProgress()) }
+
 // SteerRun sends an instruction to a running step's agent.
 func (a *App) SteerRun(runID, text string) error { return a.hub.SteerRun(runID, text) }
 func (a *App) Live() *core.LiveRun               { return val(a.hub.Live()) }
