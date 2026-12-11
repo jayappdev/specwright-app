@@ -7604,3 +7604,84 @@ button.ctx-chip {
 .time-saved .chip:hover:not(:disabled) {
   border-color: var(--accent, var(--fg));
 }
+
+/* ---- Run flows: the run slides up in place of the form; the step dots
+   pop as steps finish; the permissions card folds to one line ---- */
+.fview-in {
+  display: contents;
+}
+.fview-in > * {
+  animation: fview-in 0.32s ease-out both;
+}
+@keyframes fview-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.frs-dots li.s-done span {
+  animation: frs-pop 0.4s ease-out both;
+}
+@keyframes frs-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.fr-step.s-running {
+  animation: fr-step-live 1.6s ease-in-out infinite alternate;
+  border-radius: var(--radius);
+}
+@keyframes fr-step-live {
+  from {
+    background: transparent;
+  }
+  to {
+    background: color-mix(in srgb, var(--focus) 9%, transparent);
+  }
+}
+.fr-ai-toggle {
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+.fr-ai-actions.folded .fr-ai-toggle {
+  margin-bottom: 0;
+}
+.fr-ai-sum {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fr-ai-caret {
+  margin-left: auto;
+  color: var(--muted);
+}
+.fr-ai-body {
+  animation: fview-in 0.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fview-in > *,
+  .frs-dots li.s-done span,
+  .fr-step.s-running,
+  .fr-ai-body {
+    animation: none;
+  }
+}
