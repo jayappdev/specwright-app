@@ -32,6 +32,8 @@ const METHODS = [
   "OpenQuestionsOf",
   "ExistingFiles",
   "TrackLeads",
+  "CodeMap",
+  "FixCodeMap",
   "AnswerOpenQuestions",
   "FlowSecretStatus",
   "CheckKeychain",

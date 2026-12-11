@@ -1,0 +1,114 @@
+package core
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// A baseline as Discover writes it, with the mistakes agents make: a
+// wrong line, a missing file, a heading that is not there, a unit page
+// not in the index, a requirement that does not exist.
+func writeBaselineFixture(t *testing.T, root string) {
+	t.Helper()
+	w := func(p, s string) {
+		abs := filepath.Join(root, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(abs, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w("src/orders/pricing.go", strings.Repeat("// line\n", 40))
+	w("src/orders/store.go", strings.Repeat("// line\n", 10))
+	w("baseline/requirements.md", "# Requirements\n\n- EX-001 When an order is placed, the system shall price it.\n- EX-002 …\n")
+	w("baseline/code-units/orders.md", "# orders\n\n### orders.OrderPricing\n\nWhere: src/orders/pricing.go:12\n\n### orders.Store\n\nWhere: src/orders/store.go:3\n\n### orders.Forgotten\n\nNot in the index.\n")
+	w("baseline/index.md", `# Index of the code
+
+## Modules
+
+| Module | Path | What it is for | Page |
+|---|---|---|---|
+| orders | src/orders/ | Placing and pricing orders | [orders](code-units/orders.md) |
+
+## Code units
+
+| Unit | Kind | Where | What it does | Requirements | Tests |
+|------|------|-------|--------------|--------------|-------|
+| [orders.OrderPricing](code-units/orders.md#ordersorderpricing) | struct | `+"`src/orders/pricing.go:12`"+` | Prices an order \| with discounts | EX-001 | pricing_test.go::TestPrice, pricing_test.go::TestDiscount |
+| [orders.Store](code-units/orders.md#ordersstore) | struct | src/orders/store.go:99 | Saves orders | EX-009 | no test |
+| [orders.Ghost](code-units/orders.md#ordersghost) | func | src/orders/ghost.go:1 | Gone | | |
+
+## Coverage
+
+All of orders; billing not yet (too large for one run).
+`)
+	w("baseline/glossary.md", "# Glossary\n\n| Term | Meaning | Other names | Code units | Requirements |\n|---|---|---|---|---|\n| Order | What a customer buys | purchase | [orders.OrderPricing](code-units/orders.md#ordersorderpricing) | EX-001 |\n| Ledger | Money in and out | | billing.Ledger | |\n")
+}
+
+func TestReadCodeMap(t *testing.T) {
+	root := t.TempDir()
+	writeBaselineFixture(t, root)
+	m := readCodeMap(root, "")
+	if !m.Exists || len(m.Modules) != 1 || len(m.Units) != 3 || len(m.Glossary) != 2 {
+		t.Fatalf("%+v", m)
+	}
+	u := m.Units[0]
+	if u.ID != "orders.OrderPricing" || u.File != "src/orders/pricing.go" || u.Line != 12 || u.Doc != "baseline/code-units/orders.md" || u.DocLine != 3 ||
+		u.Summary != "Prices an order | with discounts" || len(u.Tests) != 2 || u.Requirements[0] != "EX-001" || u.Module != "Code units" {
+		t.Fatalf("%+v", u)
+	}
+	if m.Modules[0].Name != "orders" || m.Modules[0].Doc != "baseline/code-units/orders.md" || m.Modules[0].Units != 3 {
+		t.Fatalf("%+v", m.Modules[0])
+	}
+	if !strings.Contains(m.Coverage, "billing not yet") {
+		t.Fatal(m.Coverage)
+	}
+	if g := m.Glossary[0]; g.Term != "Order" || g.Aliases != "purchase" || g.Units[0] != "orders.OrderPricing" {
+		t.Fatalf("%+v", g)
+	}
+	want := []string{
+		"orders.Store src/orders/store.go:99: the file has 10 lines",
+		"orders.Store EX-009: EX-009 is not in requirements.md",
+		"orders.Ghost src/orders/ghost.go: the file does not exist",
+		"orders.Ghost code-units/orders.md#ordersghost: no heading #ordersghost",
+		"orders.Forgotten: this unit is not in index.md",
+		"Ledger billing.Ledger: no code unit billing.Ledger in index.md",
+	}
+	var got []string
+	for _, p := range m.Problems {
+		got = append(got, strings.TrimSpace(p.Unit+" "+p.Link)+": "+p.Why)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("problems:\n%s", strings.Join(got, "\n"))
+	}
+	for i := range want {
+		if !strings.HasPrefix(got[i], want[i]) {
+			t.Fatalf("problem %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+	if m.Problems[4].Doc != "baseline/code-units/orders.md" || m.Problems[4].Line != 11 {
+		t.Fatalf("%+v", m.Problems[4])
+	}
+	fb := codeMapFeedback(m)
+	if !strings.Contains(fb, "6 links") || !strings.Contains(fb, "index.md:14: orders.Store src/orders/store.go:99: the file has 10 lines") || !strings.Contains(fb, "change no code") {
+		t.Fatal(fb)
+	}
+}
+
+// No index yet: an empty map, not an error.
+func TestReadCodeMapNone(t *testing.T) {
+	m := readCodeMap(t.TempDir(), "svc")
+	if m.Exists || m.Path != "svc/baseline" || m.Units == nil || m.Problems == nil {
+		t.Fatalf("%+v", m)
+	}
+}
+
+func TestSplitRow(t *testing.T) {
+	got := splitRow("| [a|b](x.md#a) | `c|d` | e \\| f |")
+	if len(got) != 3 || got[0] != "[a|b](x.md#a)" || got[1] != "`c|d`" || got[2] != "e | f" {
+		t.Fatalf("%q", got)
+	}
+}
