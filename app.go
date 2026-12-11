@@ -890,6 +890,10 @@ func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, erro
 	return ok(a.hub.SaveKnowledgeBase(kb))
 }
 
+// TrackLeads names the lead persona of each step of an existing-project
+// track.
+func (a *App) TrackLeads() (map[string]core.StepLead, error) { return ok(a.hub.TrackLeads()) }
+
 // OpenQuestionsOf lists the open questions a track step's document has.
 func (a *App) OpenQuestionsOf(stepID string) (core.OpenQuestions, error) {
 	return ok(a.hub.OpenQuestionsOf(stepID))

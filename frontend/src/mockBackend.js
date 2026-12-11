@@ -905,6 +905,25 @@ function zipStore(entries) {
 // the mock's secrets key (Settings › Secrets)
 const S_KEY = { store: "file", locked: false, pass: "" };
 
+// core trackpersonas.go: each existing-project step's lead, by command
+const TRACK_LEADS = {
+  discover: "developer",
+  "plan-change": "developer",
+  inventory: "developer",
+  map: "developer",
+  slices: "developer",
+  change: "product-owner",
+  reproduce: "qa-engineer",
+  characterize: "qa-engineer",
+  bugcheck: "qa-engineer",
+  "verify-change": "qa-engineer",
+  "verify-slice": "qa-engineer",
+  compare: "qa-engineer",
+  cause: "reviewer",
+  fix: "developer",
+  "implement-change": "developer",
+  slice: "developer",
+};
 // the questions a demo track step leaves open (core openquestions.go)
 const DEMO_QUESTIONS = {
   "/flowwright.change": {
@@ -7837,6 +7856,17 @@ export function createMockBackend(methods) {
       writeAgentContext();
       if (!st.input.trim()) throw new Error(`cannot run ${st.title}: inputs are missing`);
       return startRun(st);
+    },
+    // the lead persona of each existing-project step (core trackpersonas.go)
+    async TrackLeads() {
+      if (db.wf.id?.startsWith("speckit")) return {};
+      const out = {};
+      for (const s of db.wf.steps) {
+        const id = TRACK_LEADS[s.cmd.replace("/flowwright.", "")];
+        const p = id && hnPersonas().find((x) => x.id === id);
+        if (p) out[s.id] = { id, name: p.name, version: p.version, knowledge: hnKBUses(p) };
+      }
+      return out;
     },
     // open questions of a track step (core openquestions.go): the demo's
     // questions once the step has run, until they are answered

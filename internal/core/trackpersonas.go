@@ -1,0 +1,134 @@
+package core
+
+// Personas for the existing-project tracks (Bugfix, Change, Refactor,
+// Modernize, Migrate). Feature's steps get theirs from the harness's
+// rules, by step id (personas.go); these tracks reuse ids such as plan and
+// implement for different work, so their leads go by the step's command.
+// The persona's instructions are written for Feature: the step's own come
+// first, and what the persona says of Feature's documents and ids carries
+// over to this work's documents. No standards-compliance table (Feature's
+// Plan only), and the run is not written to a feature's record.
+
+import (
+	"fmt"
+	"strings"
+
+	"codegen/internal/harness"
+	"codegen/internal/workflow"
+)
+
+// trackLeads: the lead persona of each track step, by its command.
+var trackLeads = map[string]string{
+	workflow.DiscoverCmd:     harness.Developer,
+	workflow.ChangePlanCmd:   harness.Developer,
+	workflow.InventoryCmd:    harness.Developer,
+	workflow.MapCmd:          harness.Developer,
+	workflow.SlicesCmd:       harness.Developer,
+	workflow.ChangeSpecCmd:   harness.ProductOwner,
+	workflow.ReproduceCmd:    harness.QAEngineer,
+	workflow.CharacterizeCmd: harness.QAEngineer,
+	workflow.BugCheckCmd:     harness.QAEngineer,
+	workflow.ChangeCheckCmd:  harness.QAEngineer,
+	workflow.SliceCheckCmd:   harness.QAEngineer,
+	workflow.CompareCmd:      harness.QAEngineer,
+	workflow.CauseCmd:        harness.Reviewer,
+	workflow.FixCmd:          harness.Developer,
+	workflow.ChangeDoCmd:     harness.Developer,
+	workflow.SliceCmd:        harness.Developer,
+}
+
+// trackPersonaNote: how a Feature persona applies to a track step.
+const trackPersonaNote = "This step's own instructions (above) come first: what to read, what to write, what not to change and whether to commit. The persona is written for new features; where it names the Spec workflow's documents, ids or steps (spec.md, plan.md, tasks.md, FR/SC/DES/T ids, Tasks, the feature branch), apply the same care to this work's documents and the baseline, and skip what has no counterpart here."
+
+// trackLead is the lead persona of the open workflow's step stepID, when
+// it is a track step.
+func (h *Hub) trackLead(root, stepID string) (harness.Persona, bool) {
+	h.mu.RLock()
+	cmd := ""
+	if h.wf != nil && !workflow.IsSpecKit(h.wf.ID) {
+		if i := h.wf.Index(stepID); i >= 0 {
+			cmd = h.wf.Steps[i].Cmd
+		}
+	}
+	h.mu.RUnlock()
+	id := trackLeads[cmd]
+	if id == "" {
+		return harness.Persona{}, false
+	}
+	ps, _ := harness.LoadPersonas(root)
+	for _, p := range ps {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return harness.Persona{}, false
+}
+
+// trackPersonaPrompt: personaPrompt for a track step: its lead's
+// instructions, and what the lead's knowledge bases (and its enterprise
+// standards, when it has any) say about the step's input.
+func (h *Hub) trackPersonaPrompt(root, stepID string) (string, *harness.Persona, []consulted) {
+	p, ok := h.trackLead(root, stepID)
+	if !ok {
+		return "", nil, nil
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "## Persona: %s\nYou do this step as the %s. %s\n\n%s\n", p.Name, p.Name, trackPersonaNote, p.Body)
+	var queries []string
+	h.mu.RLock()
+	if i := h.wf.Index(stepID); i >= 0 {
+		if in := strings.TrimSpace(h.wf.Steps[i].Input); in != "" {
+			queries = append(queries, in)
+		}
+	}
+	h.mu.RUnlock()
+	var used []consulted
+	if len(queries) > 0 && len(p.Standards) > 0 {
+		if text, us := h.searchKBs(p.Standards, queries, true); text != "" {
+			used = append(used, us...)
+			b.WriteString("\n## Enterprise standards (follow these)\nPassages from the organization's standards that apply to this work. Search for more with `search_knowledge` where the work touches other topics.\n\n" + text)
+		}
+	}
+	if len(queries) > 0 && len(p.Knowledge) > 0 {
+		if text, us := h.searchKBs(p.Knowledge, queries, false); text != "" {
+			used = append(used, us...)
+			b.WriteString("\n## Context from the persona's knowledge bases\n" + text)
+		}
+	}
+	return b.String(), &p, used
+}
+
+// StepLead names the lead persona of each step of the open workflow
+// (step id → persona name), for the step's header.
+type StepLead struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Version int    `json:"version"`
+	// Knowledge: the persona's knowledge bases (and standards), which the
+	// step searches with its input
+	Knowledge []KBUse `json:"knowledge"`
+}
+
+// TrackLeads lists the open track workflow's steps' leads (empty for
+// Feature, whose steps show their people from the harness).
+func (h *Hub) TrackLeads() (map[string]StepLead, error) {
+	root, err := h.need()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]StepLead{}
+	h.mu.RLock()
+	var ids []string
+	if h.wf != nil && !workflow.IsSpecKit(h.wf.ID) {
+		for _, s := range h.wf.Steps {
+			ids = append(ids, s.ID)
+		}
+	}
+	h.mu.RUnlock()
+	for _, id := range ids {
+		if p, ok := h.trackLead(root, id); ok {
+			out[id] = StepLead{ID: p.ID, Name: p.Name, Version: p.Version, Knowledge: h.kbUses(root, p)}
+		}
+	}
+	return out, nil
+}

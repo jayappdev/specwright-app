@@ -31,7 +31,7 @@ import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { RunSettings } from "../components/RunSettings.jsx";
-import { StepPeople, ApproveAs, GateEvidence } from "../components/Harness.jsx";
+import { StepPeople, ApproveAs, GateEvidence, TrackLead } from "../components/Harness.jsx";
 
 export const STATE_LABEL = {
   locked: "Locked",
@@ -930,6 +930,7 @@ export function Workflow() {
           </div>
         )}
         {wf.id?.startsWith("speckit") && <StepPeople stepId={st.id} locked={!editable} />}
+        {!wf.id?.startsWith("speckit") && <TrackLead wf={wf} stepId={st.id} />}
         <StepQueue step={st} />
         {trackOf(wf).id !== "feature" && (
           <OpenQuestionsCard st={st} waiting={!!gate} autopilot={wf.autopilot} />
