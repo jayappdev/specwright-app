@@ -38,6 +38,8 @@ import {
   openFlow,
   newFlow,
   pasteFromClipboard,
+  palRail,
+  inspAway,
 } from "./flows/model.jsx";
 // what other screens open through this view (some by a dynamic import)
 export { createFlow, openFlowInDesigner } from "./flows/model.jsx";
@@ -162,6 +164,7 @@ export function Flows() {
               onClick={() => {
                 f.sel = null;
                 f.selEdge = null;
+                f.showSettings = true;
                 update();
               }}
             >
@@ -263,11 +266,11 @@ export function Flows() {
           <div
             className={
               "fl-work" +
-              (S.layout["flows:pal:c"] ? " pal-c" : "") +
-              (S.layout["flows:insp:c"] ? " insp-c" : "")
+              (palRail() ? " pal-rail" : "") +
+              (S.layout["flows:insp:c"] ? " insp-c" : inspAway() ? " insp-away" : "")
             }
           >
-            {!S.layout["flows:pal:c"] && (
+            {!palRail() && (
               <Pane
                 k="flows-pal"
                 v="--pane-pal"
@@ -277,7 +280,7 @@ export function Flows() {
                 label="Resize the steps and tools panel"
               />
             )}
-            {!S.layout["flows:insp:c"] && (
+            {!S.layout["flows:insp:c"] && !inspAway() && (
               <Pane
                 k="flows-insp"
                 v="--pane-insp"

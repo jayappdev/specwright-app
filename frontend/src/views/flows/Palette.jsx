@@ -4,7 +4,16 @@ import { S, update } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { ToolIcon } from "../../ToolTile.jsx";
 import { openFlowGuide } from "../FlowGuide.jsx";
-import { STEP_TYPES, StepIcon, addNode, builtinTools, fl, projectTools, togglePane } from "./model.jsx";
+import {
+  STEP_TYPES,
+  StepIcon,
+  addNode,
+  builtinTools,
+  fl,
+  projectTools,
+  togglePane,
+  palRail,
+} from "./model.jsx";
 import { groupByCategory } from "../../toolCategories.js";
 import { loadToolCats } from "../tools/Finder.jsx";
 import { useEffect } from "react";
@@ -71,7 +80,11 @@ export function Palette() {
       onDragStart={(e) => {
         e.dataTransfer.setData("application/x-flow-step", JSON.stringify(spec));
         e.dataTransfer.effectAllowed = "copy";
+        // the rail folds back while dragging, out of the canvas's way
+        const work = e.currentTarget.closest(".fl-work");
+        setTimeout(() => work?.classList.add("pal-dragging"));
       }}
+      onDragEnd={(e) => e.currentTarget.closest(".fl-work")?.classList.remove("pal-dragging")}
       onClick={() => addNode(spec)}
       onKeyDown={(e) => e.key === "Enter" && addNode(spec)}
     >
@@ -82,21 +95,9 @@ export function Palette() {
       </span>
     </div>
   );
-  if (S.layout["flows:pal:c"])
-    return (
-      <aside className="fl-palette is-collapsed" aria-label="Steps and tools">
-        <button
-          className="icon-btn"
-          aria-label="Show steps and tools"
-          title="Show steps and tools"
-          onClick={() => togglePane("flows:pal:c")}
-        >
-          <Icon.panelL />
-        </button>
-      </aside>
-    );
+  const rail = palRail();
   return (
-    <aside className="fl-palette" aria-label="Steps and tools">
+    <aside className={"fl-palette" + (rail ? " rail" : "")} aria-label="Steps and tools">
       <div className="tree-folder fl-pal-head">
         Steps{" "}
         <button className="link" title="How each step works, with examples" onClick={() => openFlowGuide("")}>
@@ -104,9 +105,14 @@ export function Palette() {
         </button>
         <button
           className="icon-btn fl-collapse"
-          aria-label="Hide steps and tools"
-          title="Hide steps and tools"
-          onClick={() => togglePane("flows:pal:c")}
+          aria-pressed={!rail}
+          aria-label={rail ? "Keep steps and tools open" : "Fold steps and tools to icons"}
+          title={
+            rail
+              ? "Keep steps and tools open (now they fold to icons and open when you point at them)"
+              : "Fold steps and tools to icons; they open when you point at them"
+          }
+          onClick={() => togglePane("flows:pal:full")}
         >
           <Icon.panelL />
         </button>

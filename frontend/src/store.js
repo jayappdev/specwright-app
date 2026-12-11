@@ -43,6 +43,8 @@ const LAYOUT_FLAGS = [
   "flows:insp:c",
   "flows:list:c",
   "flows:pal:c",
+  "flows:pal:full",
+  "flows:insp:keep",
   "wf:lc:c",
   "wf:lc:full",
   "wf:steps:full",

@@ -74,6 +74,7 @@ export const Icon = {
       <path d="M5.8 8l1.6 1.6 2.9-3.2" />
     </>,
   ),
+  pin: mk(<path d="M6 2.5h4M7 2.5v4L4.5 9h7L9 6.5v-4M8 9v4.5" />),
   lock: mk(
     <>
       <rect x="3.5" y="7" width="9" height="6.5" rx="1.2" />

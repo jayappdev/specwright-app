@@ -2975,3 +2975,83 @@
   gap: 8px;
   align-items: flex-start;
 }
+
+/* ---- designer: the palette folds to icons, the inspector slides away
+   (Flows.jsx palRail / inspAway) ---- */
+.fl-work {
+  transition: grid-template-columns 0.28s ease;
+}
+.fl-work.pal-rail {
+  grid-template-columns: 52px 1fr var(--pane-insp, 340px);
+}
+.fl-work.insp-away {
+  grid-template-columns: var(--pane-pal, 210px) 1fr 0px;
+}
+.fl-work.pal-rail.insp-away {
+  grid-template-columns: 52px 1fr 0px;
+}
+.fl-work.pal-rail.insp-c {
+  grid-template-columns: 52px 1fr 36px;
+}
+.fl-palette.rail {
+  position: relative;
+  z-index: 6;
+  width: 52px;
+  overflow-x: hidden;
+  padding: 10px 6px;
+  transition:
+    width 0.2s ease,
+    box-shadow 0.2s ease;
+}
+/* folded (not pointed at or focused, or while a step is dragged): icons only */
+:is(.fl-palette.rail:not(:hover):not(:focus-within), .fl-work.pal-dragging .fl-palette.rail)
+  :is(
+    .fl-pal-head > :not(.fl-collapse),
+    .fl-search,
+    .fl-pal-item > span:last-child,
+    .fl-pal-cat > .tree-folder,
+    p
+  ) {
+  display: none;
+}
+:is(.fl-palette.rail:not(:hover):not(:focus-within), .fl-work.pal-dragging .fl-palette.rail) .fl-pal-head {
+  font-size: 0;
+  justify-content: center;
+}
+:is(.fl-palette.rail:not(:hover):not(:focus-within), .fl-work.pal-dragging .fl-palette.rail) .fl-pal-item {
+  justify-content: center;
+  padding: 5px 0;
+}
+/* pointed at or focused: opens over the canvas, unless a step is being dragged */
+.fl-work:not(.pal-dragging) .fl-palette.rail:hover,
+.fl-work:not(.pal-dragging) .fl-palette.rail:focus-within {
+  width: 250px;
+  box-shadow: 8px 0 24px rgba(0, 0, 0, 0.35);
+  padding: 10px 8px;
+}
+.fl-inspector {
+  transition: opacity 0.22s ease;
+}
+.fl-inspector.away {
+  opacity: 0;
+  padding: 0;
+  overflow: hidden;
+  visibility: hidden;
+  border: 0;
+}
+.fl-insp-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: -6px -8px -4px 0;
+}
+.fl-collapse.on {
+  color: var(--link);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-work,
+  .fl-palette.rail,
+  .fl-inspector {
+    transition: none;
+  }
+}
