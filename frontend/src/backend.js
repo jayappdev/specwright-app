@@ -54,6 +54,7 @@ const METHODS = [
   "RunPrompt",
   "Decide",
   "CancelRun",
+  "SteerRun",
   "Live",
   "Runs",
   "AllRuns",

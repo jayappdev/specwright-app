@@ -470,3 +470,46 @@ func seedSpecKit(t *testing.T, h *Hub) {
 		}
 	}
 }
+
+// An instruction sent while a step runs: the agent's turn stops and the
+// same conversation goes on with the instruction, the run still running.
+func TestSteerRunningStep(t *testing.T) {
+	h, _ := newHub(t)
+	specKitReady(t, h)
+	ch, unsub := h.Bus.Subscribe(4096, nil)
+	defer unsub()
+	setInput(t, h, "constitution", "[mock:slow]")
+	id, err := h.RunStep("constitution")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := waitFor(t, ch, id, "prompt.compose")
+	waitFor(t, ch, id, "tool.call")
+	if err := h.SteerRun(id, "   "); err == nil {
+		t.Fatal("an empty instruction was taken")
+	}
+	if err := h.SteerRun(id, "Only cover the payments module"); err != nil {
+		t.Fatal(err)
+	}
+	s := waitFor(t, ch, id, "run.steer")
+	if r, _ := s.Data["resumed"].(bool); !r {
+		t.Fatalf("not continued in the same conversation: %v", s.Data)
+	}
+	p := waitFor(t, ch, id, "prompt.compose")
+	if r, _ := p.Data["resume"].(bool); !r || !strings.Contains(p.Str("prompt"), "Only cover the payments module") || strings.Contains(p.Str("prompt"), "[mock:slow]") {
+		t.Fatalf("the next turn: %v (first %v)", p.Data, first.Data["resume"])
+	}
+	if g := waitFor(t, ch, id, "gate.wait"); g.Str("gate") != "approval" {
+		t.Fatalf("gate %v", g.Data)
+	}
+	if err := h.SteerRun(id, "more"); err == nil {
+		t.Fatal("an instruction was taken at the gate")
+	}
+	waitReviews(t, h, "constitution")
+	if err := h.Decide(id, "approve", ""); err != nil {
+		t.Fatal(err)
+	}
+	if e := waitFor(t, ch, id, "run.end"); e.Str("state") != "done" {
+		t.Fatal(e.Data)
+	}
+}

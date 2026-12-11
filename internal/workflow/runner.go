@@ -74,6 +74,13 @@ type Run struct {
 	// Key: the caller's name for it (StartOptions.Key)
 	parallel bool
 	Key      string
+	// steering: the agent's current turn (stopped to take instructions),
+	// the conversation it runs in, whether that can be continued, and the
+	// instructions not yet given to it
+	stopTurn  context.CancelCauseFunc
+	convo     string
+	resumable bool
+	steer     []string
 }
 
 // Usage returns a copy of the run's usage so far.
@@ -88,6 +95,65 @@ func (r *Run) Done() <-chan struct{} { return r.done }
 
 // Cancel stops the run.
 func (r *Run) Cancel() { r.cancel() }
+
+// ErrNotSteerable: the run is not at a point where it takes instructions.
+var ErrNotSteerable = errors.New("the step is not running: instructions can be given only while the agent works (use Request changes at its gate)")
+
+// Steer gives the agent an instruction while it works: its current turn
+// stops and the same conversation goes on with the instruction, so it keeps
+// what it has done and read. Instructions sent close together go as one.
+func (r *Run) Steer(text string) error {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return errors.New("write the instruction first")
+	}
+	if r.Session.State() != session.Running {
+		return ErrNotSteerable
+	}
+	r.mu.Lock()
+	r.steer = append(r.steer, text)
+	stop := r.stopTurn
+	r.mu.Unlock()
+	if stop != nil {
+		stop(stopCause{"steer", text})
+	}
+	return nil
+}
+
+// takeSteer returns and clears the instructions waiting
+func (r *Run) takeSteer() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s := r.steer
+	r.steer = nil
+	return s
+}
+
+// steerPrompt: the instructions, for the conversation that goes on (or, when
+// the agent cannot continue it, with the step's prompt again)
+func steerPrompt(msgs []string, resumed bool, original string) string {
+	var b strings.Builder
+	b.WriteString("The person running this step sent ")
+	if len(msgs) == 1 {
+		b.WriteString("an instruction")
+	} else {
+		b.WriteString("instructions")
+	}
+	b.WriteString(" while you were working. Follow ")
+	if len(msgs) == 1 {
+		b.WriteString("it")
+	} else {
+		b.WriteString("them, in order")
+	}
+	b.WriteString(", then carry on with the step from where you were: your work so far is in the files.\n\n")
+	for _, m := range msgs {
+		b.WriteString("> " + strings.ReplaceAll(m, "\n", "\n> ") + "\n\n")
+	}
+	if !resumed {
+		b.WriteString("The step you were working on:\n\n" + original)
+	}
+	return strings.TrimSpace(b.String())
+}
 
 // Active returns the live run, if any.
 // With parallel runs going, it is the latest one started that has not
@@ -303,13 +369,28 @@ func (rn *Runner) execute(ctx context.Context, run *Run, drv agent.Driver, wfID,
 		_ = rn.Store.Ledger(store.LedgerEntry{At: time.Now(), RunID: sess.ID, Workspace: rn.Workspace, Workflow: lw, Step: ls, Agent: drv.Name(), Model: run.model, State: string(state), Usage: u})
 	}
 
+	resume := false
 	for round := 0; ; round++ {
-		rn.publish(run, "prompt.compose", fmt.Sprintf("Prompt composed (%d chars)", len(prompt)), map[string]any{"prompt": prompt, "round": round})
-		err := rn.attempts(ctx, run, drv, o, prompt)
+		rn.publish(run, "prompt.compose", fmt.Sprintf("Prompt composed (%d chars)", len(prompt)), map[string]any{"prompt": prompt, "round": round, "resume": resume})
+		err := rn.attempts(ctx, run, drv, o, prompt, resume)
 		if rn.Flush != nil {
 			rn.Flush()
 		}
 		var cause stopCause
+		if errors.As(err, &cause) && cause.kind == "steer" && ctx.Err() == nil {
+			msgs := run.takeSteer()
+			run.mu.Lock()
+			resume = run.resumable
+			run.mu.Unlock()
+			if len(msgs) == 0 {
+				msgs = []string{cause.msg}
+			}
+			rn.publish(run, "run.steer", "You steered the agent: "+short(strings.Join(msgs, " · "), 200),
+				map[string]any{"instructions": msgs, "resumed": resume})
+			prompt = steerPrompt(msgs, resume, o.Prompt)
+			continue
+		}
+		resume = false
 		switch {
 		case errors.As(err, &cause) && cause.kind == "loop":
 			if err := sess.Pause("loop", cause.msg); err == nil {
@@ -367,7 +448,7 @@ func (rn *Runner) execute(ctx context.Context, run *Run, drv agent.Driver, wfID,
 
 // attempts runs the agent with retries. Loop and budget stops are returned
 // as stopCause and are not retried.
-func (rn *Runner) attempts(ctx context.Context, run *Run, drv agent.Driver, o StartOptions, prompt string) error {
+func (rn *Runner) attempts(ctx context.Context, run *Run, drv agent.Driver, o StartOptions, prompt string, resume bool) error {
 	var last error
 	for attempt := 0; attempt <= o.Retries; attempt++ {
 		if attempt > 0 {
@@ -379,7 +460,7 @@ func (rn *Runner) attempts(ctx context.Context, run *Run, drv agent.Driver, o St
 			case <-time.After(wait):
 			}
 		}
-		last = rn.once(ctx, run, drv, o, prompt)
+		last = rn.once(ctx, run, drv, o, prompt, resume && attempt == 0)
 		var cause stopCause
 		if last == nil || errors.As(last, &cause) || ctx.Err() != nil || errors.Is(last, agent.ErrNotInstalled) {
 			return last
@@ -388,15 +469,29 @@ func (rn *Runner) attempts(ctx context.Context, run *Run, drv agent.Driver, o St
 	return last
 }
 
-func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o StartOptions, prompt string) error {
+func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o StartOptions, prompt string, resume bool) error {
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
+	// the conversation: a new one, or the one an instruction continues
+	run.mu.Lock()
+	if !resume || run.convo == "" {
+		run.convo, resume = NewUUID(), false
+	}
+	convo := run.convo
+	run.stopTurn = cancel
+	pending := len(run.steer) > 0
+	run.mu.Unlock()
+	defer func() { run.mu.Lock(); run.stopTurn = nil; run.mu.Unlock() }()
+	if pending { // sent while the turn was starting
+		cancel(stopCause{"steer", ""})
+	}
 	det := loop.New(rn.LoopConfig)
 	dir := rn.Workspace
 	if o.Dir != "" {
 		dir = o.Dir
 	}
 	req := agent.Request{Purpose: "step", Step: run.Session.Step, Prompt: prompt, Dir: dir, AddDirs: o.AddDirs, ReadDirs: o.ReadDirs, Model: o.Model,
+		SessionID: convo, Resume: resume,
 		AllowTools: []string{"mcp__agentbridge"}, Interactive: o.Interactive} // every agentbridge tool: built-ins + extension_managed
 	if o.Bare {
 		req.AllowTools, req.ReadOnly, req.Interactive = nil, true, false
@@ -472,7 +567,10 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 			cancel(stopCause{"budget", msg})
 		}
 	}
-	_, err := drv.Run(ctx, req, emit)
+	res, err := drv.Run(ctx, req, emit)
+	run.mu.Lock()
+	run.resumable = res.SessionID != "" && res.SessionID == convo // the agent can continue this conversation
+	run.mu.Unlock()
 	if c := context.Cause(ctx); c != nil {
 		var sc stopCause
 		if errors.As(c, &sc) {
@@ -559,3 +657,10 @@ const ToolCommandNote = "\n\n(FlowWright's tools — save_flow, schedule_flow, r
 	"2) as specwright_<name> and specwright_tool, from FlowWright's Copilot extension; " +
 	"3) with your shell: \"$CODEGEN_TOOL\" tool list shows them, \"$CODEGEN_TOOL\" tool <name> --schema a tool's arguments, and \"$CODEGEN_TOOL\" tool <name> '<arguments as one JSON object>' runs it (exactly that form, nothing chained to it). " +
 	"Search your tools for them if they are deferred. Never say a FlowWright tool is unavailable before trying 2 and 3.)"
+
+func short(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
+}
