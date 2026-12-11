@@ -1,5 +1,5 @@
-// Spec workflow › Dossier: a piece of work's record for an existing
-// project (core/dossier.go): the baseline it started from, the impact map
+// Spec workflow › Change report: a piece of work's record for an existing
+// project (core/changereport.go): the baseline it started from, the impact map
 // the plan wrote (requirements added, changed, removed or kept, with their
 // files and tests; kept ones without a test flagged), the verdict, and
 // every document in reading order. Export makes it one document to share
@@ -13,9 +13,9 @@ import { MdView } from "../Diagrams.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { askText } from "../Dialog.jsx";
 
-const ds = () => (S.dossier ||= { folder: "", work: null, error: "", doc: "", busy: "" });
+const ds = () => (S.changeReport ||= { folder: "", work: null, error: "", doc: "", busy: "" });
 
-export async function loadDossier(folder) {
+export async function loadChangeReport(folder) {
   const d = ds();
   if (folder !== undefined) d.folder = folder;
   try {
@@ -56,7 +56,7 @@ async function exportAs(to) {
   d.busy = to;
   update();
   try {
-    const path = await backend.ExportDossier(d.work.folder.split("/").pop(), to);
+    const path = await backend.ExportChangeReport(d.work.folder.split("/").pop(), to);
     toast(`Saved ${path}`, "ok");
     if (to === "md" || to === "html") openPreview(path);
     else backend.RevealPath(path).catch(() => {});
@@ -328,17 +328,17 @@ function Documents({ w }) {
   );
 }
 
-export function Dossier() {
+export function ChangeReport() {
   const d = ds();
   const isTrack = !!S.wf?.id && !S.wf.id.startsWith("speckit");
   useEffect(() => {
-    loadDossier();
+    loadChangeReport();
   }, [S.wf?.id, S.wf?.steps?.map((s) => s.status).join()]);
   if (!isTrack)
     return (
       <EmptyState
         icon={<Icon.file />}
-        title="A dossier is kept for work on an existing project"
+        title="A change report is kept for work on an existing project"
         actions={[["Go to Run", () => ((S.view = "workflow"), update()), true]]}
       >
         Pick <b>Fix a bug</b>, <b>Change existing code</b>, <b>Refactor</b>, <b>Modernize</b> or{" "}
@@ -369,7 +369,7 @@ export function Dossier() {
             <select
               aria-label="Which piece of work"
               value={w.folder.split("/").pop()}
-              onChange={(e) => loadDossier(e.target.value)}
+              onChange={(e) => loadChangeReport(e.target.value)}
             >
               {w.all.map((f) => (
                 <option key={f} value={f}>

@@ -24,7 +24,7 @@ import {
 import { Icon } from "../ui.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { StepQueue } from "./StepQueue.jsx";
-import { loadDossier } from "./Dossier.jsx";
+import { loadChangeReport } from "./ChangeReport.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
@@ -562,14 +562,14 @@ function WorkSuggest({ wf }) {
 const firstAsk = (wf) => (wf.steps.find((x) => !x.input?.trim()) || wf.steps[0]).id;
 
 // the impact map, in short, on the steps after the plan (the whole of it
-// is on the Dossier tab)
+// is on the Change report tab)
 const IMPACT_STEPS = ["implement", "verify", "plan"];
 function ImpactNote({ wf, st }) {
   const statuses = wf.steps.map((x) => x.status).join();
   useEffect(() => {
-    loadDossier("");
+    loadChangeReport("");
   }, [wf.id, statuses]);
-  const w = S.dossier?.work;
+  const w = S.changeReport?.work;
   const im = w?.impact;
   if (!im || !IMPACT_STEPS.includes(st.id)) return null;
   const n = (k) => im.requirements?.filter((r) => r.kind === k).length || 0;
@@ -589,11 +589,7 @@ function ImpactNote({ wf, st }) {
           </>
         )}
       </span>
-      <button
-        className="link"
-        style={{ marginLeft: "auto" }}
-        onClick={() => ((S.view = "dossier"), update())}
-      >
+      <button className="link" style={{ marginLeft: "auto" }} onClick={() => ((S.view = "report"), update())}>
         Open the impact map
       </button>
     </div>

@@ -1053,10 +1053,10 @@ func (a *App) SetAutopilot(on bool) (*workflow.Workflow, error) { return a.hub.S
 // verdict and the baseline ("" is the work under way).
 func (a *App) TrackWork(folder string) (core.TrackWork, error) { return a.hub.TrackWorkOf(folder) }
 
-// ExportDossier writes a piece of work's dossier (md, docx, pdf or html)
+// ExportChangeReport writes a piece of work's change report (md, docx, pdf or html)
 // into its folder and returns its path.
-func (a *App) ExportDossier(folder, to string) (string, error) {
-	return a.hub.ExportDossier(folder, to)
+func (a *App) ExportChangeReport(folder, to string) (string, error) {
+	return a.hub.ExportChangeReport(folder, to)
 }
 
 // SuggestTrack picks the kind of work a sentence describes.

@@ -338,8 +338,8 @@ img { max-width: 100%; }
 }
 
 // RenderDoc turns Markdown into a document to share, as export_doc does:
-// to is html, docx or pdf. For the app's own exports (the change dossier,
-// core/dossier.go).
+// to is html, docx or pdf. For the app's own exports (the change report,
+// core/changereport.go).
 func RenderDoc(markdown, title, to string) ([]byte, error) {
 	src := []byte(markdown)
 	doc := md.Parser().Parse(text.NewReader(src))
