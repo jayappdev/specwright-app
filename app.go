@@ -699,6 +699,13 @@ func (a *App) SaveHousekeeping(s core.HousekeepingSettings) (core.HousekeepingSe
 	return ok(a.hub.SaveHousekeeping(s))
 }
 
+// WorkAreaSpace: what the open project's .codegen and FlowWright's data
+// folder take on disk.
+func (a *App) WorkAreaSpace() core.WorkAreaSpace { return a.hub.WorkAreaSpace() }
+
+// CleanUpNow applies the housekeeping settings now.
+func (a *App) CleanUpNow() core.HousekeepingSettings { return a.hub.CleanUpNow() }
+
 // PlanCondense says what condensing a knowledge base would do.
 func (a *App) PlanCondense(id string) (core.CondensePlan, error) { return a.hub.PlanCondense(id) }
 

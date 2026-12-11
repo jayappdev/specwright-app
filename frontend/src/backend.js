@@ -122,6 +122,8 @@ const METHODS = [
   "RunGroups",
   "Housekeeping",
   "SaveHousekeeping",
+  "WorkAreaSpace",
+  "CleanUpNow",
   "ToolTags",
   "SetToolTags",
   "Tags",
