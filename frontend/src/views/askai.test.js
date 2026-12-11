@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { conversations } from "./askai.js";
+import { conversations, visibleTurns, TURNS_SHOWN } from "./askai.js";
 
 describe("conversations", () => {
   it("groups follow-ups under the first question, oldest first", () => {
@@ -48,5 +48,19 @@ describe("savedVersionOf", () => {
     expect(
       savedVersionOf('Saved the flow "New" (id new, file .codegen/flows/new.json).\nIt checks out.'),
     ).toBe(null);
+  });
+});
+
+describe("visibleTurns", () => {
+  const turns = Array.from({ length: 120 }, (_, i) => ({ id: "t" + i }));
+  it("shows the latest turns of a long conversation", () => {
+    const v = visibleTurns(turns);
+    expect(v.length).toBe(TURNS_SHOWN);
+    expect(v[v.length - 1].id).toBe("t119");
+  });
+  it("shows more when asked, and all of a short one", () => {
+    expect(visibleTurns(turns, 26).length).toBe(26);
+    expect(visibleTurns(turns.slice(0, 3))).toHaveLength(3);
+    expect(visibleTurns(turns, 500)).toHaveLength(120);
   });
 });

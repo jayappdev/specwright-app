@@ -171,6 +171,20 @@ export function RunListBar({ area, runs }) {
           change
         </button>
       </small>
+      {h.view === "active" && archived > 0 && archived === runs.length && (
+        <p className="hk-all-archived" role="status">
+          All {archived} are archived, so none show here.{" "}
+          <button
+            className="link"
+            onClick={() => {
+              set("view", "archived");
+              h.picked = [];
+            }}
+          >
+            Show archived
+          </button>
+        </p>
+      )}
     </div>
   );
 }

@@ -7739,3 +7739,19 @@ button.ctx-chip {
   width: 30px;
   height: 30px;
 }
+
+/* a long conversation shows its latest turns (Playground.jsx visibleTurns) */
+.pg-earlier {
+  align-self: center;
+  margin: 4px auto 12px;
+  display: flex;
+}
+
+/* Active shows nothing because everything is archived (RunListBar) */
+.hk-all-archived {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+}

@@ -2,6 +2,7 @@
 // It mirrors the Go API method-for-method and emits events with the same
 // flattened shape as bus.Event, driven by a scripted agent.
 
+import { packRows, PACKED_COLS } from "./views/metricsSlice.js";
 import { resolveDate, dateDefault } from "./dates.js";
 import { inferParams, checkArgs } from "./toolParams.js";
 import { checkSchedule, upcoming, describeSchedule, describeTrigger } from "./schedule.js";
@@ -6925,6 +6926,9 @@ export function createMockBackend(methods) {
     // the window day by day (week by week past 62 days), as the Go side does
     // Activity › Metrics' rows: the ledger, plus (browser preview only) a
     // month of made-up use so the explorer has something to show
+    async MetricsRowsPacked(r = {}) {
+      return packRows(await this.MetricsRows(r), PACKED_COLS);
+    },
     async MetricsRows(r = {}) {
       const from = r.from ? Date.parse(r.from) : -Infinity,
         to = r.to ? Date.parse(r.to) : Infinity;
@@ -9158,6 +9162,9 @@ export function createMockBackend(methods) {
     },
     // (archived runs stay in Runs, with archived: true; the lists filter them)
     async RunEvents(id) {
+      return clone(db.events[id] || []);
+    },
+    async RunEventsBrief(id) {
       return clone(db.events[id] || []);
     },
     async Extensions() {
