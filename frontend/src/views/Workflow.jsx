@@ -26,6 +26,7 @@ import { Icon } from "../ui.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { StepQueue } from "./StepQueue.jsx";
 import { OpenQuestionsCard, openCount } from "./OpenQuestions.jsx";
+import { BuildCheckCard, NEEDS_BUILD } from "./BuildCheck.jsx";
 import { loadChangeReport } from "./ChangeReport.jsx";
 import { loadCodeMap } from "./CodeMap.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
@@ -959,6 +960,9 @@ export function Workflow() {
         )}
         {trackOf(wf).id !== "feature" && <ImpactNote wf={wf} st={st} />}
         {st.id === "discover" && <CodeMapNote wf={wf} />}
+        {trackOf(wf).id !== "feature" &&
+          (st.id === "discover" || NEEDS_BUILD.has(st.cmd)) &&
+          state !== "done" && <BuildCheckCard st={st} />}
         {trackOf(wf).intro && i === 0 && state !== "done" && (
           <div className="banner wf-bug-note">
             <Icon.info />{" "}

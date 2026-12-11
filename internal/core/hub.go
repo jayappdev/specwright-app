@@ -978,7 +978,10 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 		step = h.wf.Steps[i]
 	}
 	h.mu.RUnlock()
-	brief := h.baselineBrief(root, docProject, step) // takes h.mu itself (baselinekb.go)
+	brief := h.baselineBrief(root, docProject, step)            // takes h.mu itself (baselinekb.go)
+	if bb := buildBrief(root, docProject, step.Cmd); bb != "" { // buildcheck.go
+		brief = strings.TrimSpace(brief + "\n\n" + bb)
+	}
 	if isDoc {
 		docDir := root
 		if docProject != "" {
@@ -1056,6 +1059,17 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	if why := h.wf.CanRun(i); why != "" {
 		h.mu.RUnlock()
 		return "", fmt.Errorf("cannot run %s: %s", h.wf.Steps[i].Title, why)
+	}
+	gateCmd, gateTitle := h.wf.Steps[i].Cmd, h.wf.Steps[i].Title
+	h.mu.RUnlock()
+	if why := h.buildGate(gateCmd); why != "" { // buildcheck.go
+		return "", fmt.Errorf("cannot run %s yet: %s", gateTitle, why)
+	}
+	h.mu.RLock()
+	i = h.wf.Index(stepID)
+	if i < 0 {
+		h.mu.RUnlock()
+		return "", fmt.Errorf("no step %q", stepID)
 	}
 	specRun := strings.HasPrefix(h.wf.Steps[i].Cmd, "/speckit") || h.wf.Steps[i].Cmd == workflow.VerifyCmd || h.wf.Steps[i].Cmd == workflow.DocumentCmd
 	h.mu.RUnlock()

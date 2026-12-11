@@ -185,6 +185,28 @@ Steps read them through the `spec_index` tool:
 The Requirements tab shows each document's size and what the last step
 runs read against the whole. Each run's history records it too.
 
+### Build check (existing projects)
+Before a step that changes or tests code (Reproduce, Characterize, Fix,
+Implement, a slice), the project must build. The **Build check** card on
+those steps (and on Discover) shows:
+- the build systems found in the project's files (Go, Node.js, Python,
+  Maven, Gradle, .NET, Rust, Ruby, PHP, Make; Python sources without a
+  manifest too);
+- the tools they need and the lowest version the project asks for
+  (go.mod, .nvmrc, engines, .python-version, pom.xml, global.json…),
+  which are installed, and for each missing one the command to install
+  it on this computer (Homebrew, winget or apt) and its download page.
+  FlowWright does not install software itself;
+- the commands that install the dependencies, build and test (Python in
+  a `.venv`). **Change** replaces them with your own.
+
+**Run the build check** runs them in the project folder, one after
+another; the first that fails stops it and shows its last lines. **Ask AI
+for help** opens Ask AI with the failure, to explain it and what to
+install. The steps wait until a check passes, or until you choose **Go
+ahead without a working build** and say why. The agent is told the
+result (and your reason), and a later passing check clears the skip.
+
 ### Chat about the work afterwards
 When a piece of work is done (or at any time), **Chat about this work**
 on the Change report and on Requirements, and **Chat about the code** on

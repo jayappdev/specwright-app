@@ -898,6 +898,22 @@ func (a *App) ExistingFiles(paths []string) []string { return a.hub.ExistingFile
 // track.
 func (a *App) TrackLeads() (map[string]core.StepLead, error) { return ok(a.hub.TrackLeads()) }
 
+// BuildCheck reads the project's build files and checks the tools they need.
+func (a *App) BuildCheck() (core.BuildCheck, error) { return ok(a.hub.BuildCheck()) }
+
+// SaveBuildCommands keeps the person's own build commands.
+func (a *App) SaveBuildCommands(cmds []core.CheckCommand) (core.BuildCheck, error) {
+	return ok(a.hub.SaveBuildCommands(cmds))
+}
+
+// RunBuildCheck installs the dependencies, builds and tests, in the background.
+func (a *App) RunBuildCheck() (core.BuildCheck, error) { return ok(a.hub.RunBuildCheck()) }
+
+// SkipBuildCheck lets the code-changing steps go ahead without a working build.
+func (a *App) SkipBuildCheck(why string) (core.BuildCheck, error) {
+	return ok(a.hub.SkipBuildCheck(why))
+}
+
 // Works lists the project's pieces of Spec workflow work, for a chat
 // about one.
 func (a *App) Works() ([]core.WorkRef, error) { return ok(a.hub.Works()) }

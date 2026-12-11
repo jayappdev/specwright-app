@@ -595,3 +595,7 @@ func todoList(_ context.Context, b *Box, a args) (string, error) {
 	}
 	return fmt.Sprintf("Todo list (%d of %d done):\n%s", done, len(items), out.String()), nil
 }
+
+// ShellCommand is a command line run by the user's shell (cmd on Windows),
+// for the app's own commands (core buildcheck.go).
+func ShellCommand(ctx context.Context, command string) *exec.Cmd { return shellCmd(ctx, command) }
