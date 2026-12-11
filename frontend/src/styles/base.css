@@ -1416,3 +1416,22 @@ small {
   border-left: 3px solid var(--accent);
   white-space: pre-wrap;
 }
+.run-now {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-height: 90px;
+}
+.run-now p {
+  margin: 0 0 6px;
+}
+.run-now-head {
+  font-size: 1.08em;
+  font-weight: 600;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.run-now-note {
+  color: var(--muted);
+}

@@ -15,7 +15,7 @@ const base = (p) =>
 const short = (s, n = 26) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
 // The phrase for a tool call, from the tool's name and arguments.
-function toolPhrase(e) {
+export function toolPhrase(e) {
   const t = String(e.tool || "").replace(/^mcp__agentbridge__|^agentbridge-/, "");
   const a = e.args || {};
   const file = base(

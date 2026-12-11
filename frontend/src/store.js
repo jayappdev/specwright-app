@@ -85,7 +85,7 @@ export const S = {
   sel: 0, // selected step index
   events: {}, // runId -> events[]
   loaded: {}, // runId -> true when history was fetched
-  run: { tab: p.tab || "activity", dbgFilter: "all", dbgOpen: [], dbgAll: false },
+  run: { tab: p.tab || "now", dbgFilter: "all", dbgOpen: [], dbgAll: false },
   files: { list: [], sel: "", content: "", open: {}, compile: null },
   tb: null, // tool builder state
   secrets: {}, // name -> bool: has a value without asking; values never kept here
