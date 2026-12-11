@@ -41,6 +41,7 @@ import {
   signedInBlock,
   signedInDomains,
   knowledgeBrief,
+  workOf,
 } from "./intro.js";
 
 const EXAMPLES = [
@@ -107,6 +108,7 @@ async function ask(q, task = false) {
         web: x.web,
         memory: x.memory,
         noPreferences: !x.prefs,
+        work: workOf(x.sources), // core/workrecord.go
         parents,
         ask: q,
         title: q.split("\n")[0].slice(0, 100),

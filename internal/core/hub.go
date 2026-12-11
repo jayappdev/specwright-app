@@ -1105,12 +1105,20 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	h.recordConsulted(stepID, run.Session.ID, persona, used)
+	track := !h.harnessOn()
+	if !track {
+		h.recordConsulted(stepID, run.Session.ID, persona, used)
+	}
 	h.mu.Lock()
 	h.runs[run.Session.ID] = run
 	h.mu.Unlock()
 	go func() {
 		<-run.Done()
+		if track {
+			// a track step's work folder may be made by this run: its
+			// record is written once the run is over
+			h.recordConsulted(stepID, run.Session.ID, persona, used)
+		}
 		h.mu.Lock()
 		delete(h.runs, run.Session.ID)
 		h.mu.Unlock()
@@ -1160,6 +1168,9 @@ type PromptOptions struct {
 	// reads (default) or all. Web: its Web access switch (nil = on).
 	Permissions string `json:"permissions,omitempty"`
 	Web         *bool  `json:"web,omitempty"`
+	// Work: the conversation is about a piece of Spec workflow work (its
+	// folder): the work tools are listed to the agent in full
+	Work string `json:"work,omitempty"`
 }
 
 // RunPrompt sends a free-form prompt to the chosen agent in the workspace
@@ -1194,6 +1205,9 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 	h.mu.RLock()
 	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(o.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: !o.Tools,
 		Title: firstNonEmpty(o.Title, firstLine(ask)), Ask: ask, Parents: o.Parents, Interactive: o.Interactive, ReadDirs: h.readDirs(o.ReadDirs)}
+	if o.Work != "" {
+		so.ListTools = extension.WorkTools // workrecord.go
+	}
 	runner := h.runner
 	h.mu.RUnlock()
 	run, err := runner.Start(h.ctx, PlaygroundStep, PlaygroundStep, so)

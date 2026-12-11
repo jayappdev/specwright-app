@@ -32,6 +32,10 @@ const ListToolsEnv = "CODEGEN_BRIDGE_TOOLS"
 // throughout.
 var SpecTools = []string{"spec_index", "spec_report"}
 
+// WorkTools are listed in full for a chat about a piece of Spec workflow
+// work (a "work" source in Ask AI).
+var WorkTools = []string{"work_record", "code_map", "propose_revision"}
+
 // AllToolsListed says whether every tool is listed in full
 // (CODEGEN_BRIDGE_ALL_TOOLS=1): for an agent that cannot use the index.
 func AllToolsListed() bool { return os.Getenv("CODEGEN_BRIDGE_ALL_TOOLS") == "1" }
@@ -108,7 +112,7 @@ func (c *bridgeClient) toolsList() []any {
 // arguments. names are the project's tools, then FlowWright's others.
 func indexManagedDesc(tools []ToolInfo, err error, later []string) (string, []string) {
 	var b strings.Builder
-	b.WriteString("Run a tool by name, with its arguments as an object: one of the project's tools (the user approved them) or one of FlowWright's tools that is not listed on its own (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications, save_flow, run_flow, schedule_flow…). Call find_tools with names first to get a tool's arguments, or with a query to find the tool for a job.")
+	b.WriteString("Run a tool by name with its arguments (an object): one of the project's tools (the user approved them) or one of FlowWright's tools that is not listed on its own (charts, tables, reports, git, tests, HTTP, web pages, data, notifications, flows…). Call find_tools with names for its arguments, or a query to find one for a job.")
 	var names []string
 	if err != nil {
 		b.WriteString(" (The project's tools are unavailable: " + err.Error() + ")")

@@ -13,6 +13,7 @@ import { MdView } from "../Diagrams.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { askText } from "../Dialog.jsx";
 import { CodeChanges, openWorkFile } from "./CodeChanges.jsx";
+import { ChatAboutWork, PendingRevisions } from "../components/WorkChat.jsx";
 
 const ds = () => (S.changeReport ||= { folder: "", work: null, error: "", doc: "", busy: "" });
 
@@ -377,7 +378,7 @@ export function ChangeReport() {
   const isTrack = !!S.wf?.id && !S.wf.id.startsWith("speckit");
   useEffect(() => {
     loadChangeReport();
-  }, [S.wf?.id, S.wf?.steps?.map((s) => s.status).join()]);
+  }, [S.wf?.id, S.wf?.steps?.map((s) => s.status).join(), S.revisedAt]);
   if (!isTrack)
     return (
       <EmptyState
@@ -422,6 +423,7 @@ export function ChangeReport() {
               ))}
             </select>
           )}
+          <ChatAboutWork w={{ ref: w.folder, title: w.name, kind: "change" }} />
           <button
             className="btn secondary"
             title="Save this work's approach, slices, checks and lessons as a project skill, for the next piece of work like it"
@@ -443,6 +445,7 @@ export function ChangeReport() {
         </div>
       </header>
       <Tiles w={w} />
+      <PendingRevisions work={w.folder} />
       {w.untested > 0 && (
         <div className="banner warn dz-banner">
           <Icon.warn />{" "}

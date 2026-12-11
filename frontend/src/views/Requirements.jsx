@@ -13,6 +13,7 @@ import { ago } from "../time.js";
 import { openPreview } from "../FileLinks.jsx";
 import { Proposals, MarkObsolete, ItemStatus, Record } from "../components/Harness.jsx";
 import { loadHarness } from "../store.js";
+import { ChatAboutWork, PendingRevisions } from "../components/WorkChat.jsx";
 
 const rq = () =>
   (S.req ||= { feature: "", report: null, error: "", filter: "", mode: "requirements", gapFilter: "" });
@@ -306,7 +307,7 @@ export function Requirements() {
   const r = rq();
   useEffect(() => {
     if (S.ws) loadRequirements();
-  }, [S.ws?.root]);
+  }, [S.ws?.root, S.revisedAt]);
   if (!S.ws) return <NeedWorkspace what="requirements" />;
   const rep = r.report;
   if (!rep) {
@@ -373,6 +374,7 @@ export function Requirements() {
           </p>
         </div>
         <div className="req-acts">
+          <ChatAboutWork w={{ ref: rep.feature.dir, title: rep.feature.name, kind: "feature" }} />
           {rep.features.length > 1 && (
             <select
               aria-label="Feature"
@@ -437,6 +439,7 @@ export function Requirements() {
           </button>
         </div>
       </header>
+      <PendingRevisions work={rep.feature.dir} />
 
       {rep.compat && (
         <div className="banner warn">

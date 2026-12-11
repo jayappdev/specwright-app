@@ -10,6 +10,7 @@ package core
 
 import (
 	"bufio"
+	"codegen/internal/harness"
 	"errors"
 	"fmt"
 	"os"
@@ -598,6 +599,12 @@ func (h *Hub) FixCodeMap() (string, error) {
 		return "", errors.New("this workflow has no Discover step: open Change, Refactor, Modernize or Migrate")
 	}
 	fb := codeMapFeedback(m)
+	if status != "paused" || last == "" {
+		// a new run: say why in the record (a decision on a paused run is
+		// recorded with its feedback)
+		h.recordTrackEntries(stepID, harness.Entry{Step: stepID, Person: h.me(), Action: harness.ChangesRequested, Doc: "index.md",
+			Description: fmt.Sprintf("Fix the code map: %d broken link%s", len(m.Problems), plural(len(m.Problems)))})
+	}
 	if status == "paused" && last != "" {
 		return last, h.Decide(last, "changes", fb)
 	}

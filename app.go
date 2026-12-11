@@ -898,6 +898,21 @@ func (a *App) ExistingFiles(paths []string) []string { return a.hub.ExistingFile
 // track.
 func (a *App) TrackLeads() (map[string]core.StepLead, error) { return ok(a.hub.TrackLeads()) }
 
+// Works lists the project's pieces of Spec workflow work, for a chat
+// about one.
+func (a *App) Works() ([]core.WorkRef, error) { return ok(a.hub.Works()) }
+
+// Revisions lists the proposed revisions of work documents ("" = all).
+func (a *App) Revisions(work string) ([]core.Revision, error) { return ok(a.hub.Revisions(work)) }
+
+// ApplyRevision writes a proposed revision and records it.
+func (a *App) ApplyRevision(id string) (core.Revision, error) { return ok(a.hub.ApplyRevision(id, "")) }
+
+// DeclineRevision declines a proposed revision.
+func (a *App) DeclineRevision(id string) (core.Revision, error) {
+	return ok(a.hub.DeclineRevision(id, ""))
+}
+
 // CodeMap reads and checks the baseline's index of the code (index.md,
 // code-units/, glossary.md).
 func (a *App) CodeMap() (core.CodeMap, error) { return ok(a.hub.CodeMapOf()) }

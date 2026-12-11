@@ -1172,3 +1172,45 @@
     flex-wrap: wrap;
   }
 }
+
+/* Revisions proposed in a chat about a work (components/WorkChat.jsx) */
+.rev-list .rev-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: var(--surface);
+}
+.rev-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rev-doc {
+  font-family: var(--code-font, monospace);
+}
+.rev-state {
+  margin-left: auto;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.rev-reason {
+  margin: 6px 0;
+}
+.rev-later {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.rev-diff {
+  max-height: 320px;
+  overflow: auto;
+}
+.rev-acts {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}

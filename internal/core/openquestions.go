@@ -9,6 +9,7 @@ package core
 // Autopilot does not go past a step that has any.
 
 import (
+	"codegen/internal/harness"
 	"errors"
 	"fmt"
 	"os"
@@ -152,6 +153,14 @@ func (h *Hub) AnswerOpenQuestions(stepID string, answers []QuestionAnswer) (stri
 	if i < 0 {
 		return "", fmt.Errorf("no step %q", stepID)
 	}
+	var es []harness.Entry
+	for _, a := range answers {
+		if strings.TrimSpace(a.Answer) != "" {
+			es = append(es, harness.Entry{Step: stepID, Person: h.me(), Action: harness.Answered, Doc: rel,
+				Description: strings.TrimSpace(a.Question) + " → " + strings.TrimSpace(a.Answer)})
+		}
+	}
+	h.recordTrackEntries(stepID, es...) // the work's record (workrecord.go)
 	if status == "paused" && last != "" {
 		return last, h.Decide(last, "changes", fb)
 	}
