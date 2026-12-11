@@ -924,6 +924,19 @@ const TRACK_LEADS = {
   "implement-change": "developer",
   slice: "developer",
 };
+// the track steps a persona leads, once per command (core trackStepsLedBy)
+function mockTrackLeads(id) {
+  const out = [];
+  for (const [name, , steps] of Object.values(MOCK_TRACKS))
+    for (const [, title, cmd] of steps) {
+      if (TRACK_LEADS[cmd.replace("/flowwright.", "")] !== id) continue;
+      let e = out.find((x) => x.cmd === cmd);
+      if (!e) out.push((e = { cmd, title, tracks: [] }));
+      else if (!e.title.split(" / ").includes(title)) e.title += " / " + title;
+      e.tracks.push(name);
+    }
+  return out;
+}
 // the questions a demo track step leaves open (core openquestions.go)
 const DEMO_QUESTIONS = {
   "/flowwright.change": {
@@ -2548,6 +2561,7 @@ export function createMockBackend(methods) {
           builtin: id in HN_BUILTIN,
           leads: HN_RULES.filter((r) => r.lead === id).map((r) => r.step),
           supports: HN_RULES.filter((r) => r.support?.includes(id)).map((r) => r.step),
+          trackLeads: mockTrackLeads(id),
         };
       })
       .map((p) => ({ ...p, warnings: hnPersonaWarnings(p) }));

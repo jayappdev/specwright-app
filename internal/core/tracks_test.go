@@ -123,6 +123,16 @@ func TestChangeTrackBaselineAndFolders(t *testing.T) {
 	if !strings.Contains(g, "no baseline yet") || !strings.Contains(g, "requirements.md") || !strings.Contains(g, "Change no code") {
 		t.Fatal(g)
 	}
+	// each code unit's page, and the global index linking them
+	for _, w := range []string{"code-units/<module>.md", "Purpose:", "Special:", "Uses / used by", "index.md: the global index", "Coverage", "names the code units"} {
+		if !strings.Contains(g, w) {
+			t.Fatalf("Discover's guide lacks %q", w)
+		}
+	}
+	// the steps after it find code through the index
+	if g := trackGuide(ws, "", workflow.TrackChange, workflow.ChangeSpecCmd); !strings.Contains(g, "baseline/index.md") {
+		t.Fatal("Specify does not use the index:", g)
+	}
 	// a baseline at the current commit: Discover only confirms it
 	git := func(args ...string) {
 		c := exec.Command("git", append([]string{"-C", ws}, args...)...)
