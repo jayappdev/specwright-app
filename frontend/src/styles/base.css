@@ -1402,3 +1402,17 @@ small {
 .fl-card:focus-within .fl-card-main:focus-visible {
   box-shadow: inset 0 0 0 2px var(--focus);
 }
+.steer-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.steer-box textarea {
+  width: 100%;
+}
+.steer-msg {
+  margin: 4px 0 0;
+  padding: 4px 10px;
+  border-left: 3px solid var(--accent);
+  white-space: pre-wrap;
+}

@@ -8345,6 +8345,12 @@ export function createMockBackend(methods) {
       live.waiter = null;
       w({ kind, feedback });
     },
+    // an instruction for the running step's agent (core Run.Steer)
+    async SteerRun(runId, text) {
+      if (!live || live.id !== runId || live.waiter)
+        throw new Error("the step is not running: instructions can be given only while the agent works");
+      if (!String(text || "").trim()) throw new Error("write the instruction first");
+    },
     async CancelRun(runId) {
       if (!live || live.id !== runId) throw new Error(`run ${runId} is not live`);
       live.cancelled = true;

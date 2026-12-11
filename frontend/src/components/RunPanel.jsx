@@ -166,6 +166,18 @@ function ActivityRow({ e, evs }) {
           <Linkify text={e.summary} />
         </Act>
       );
+    case "run.steer":
+      return (
+        <Act e={e} kind="act-gate">
+          <b>You steered the agent</b>
+          {e.resumed === false ? " (it started over with the step and your instruction)" : ""}:
+          {(e.instructions || []).map((m, k) => (
+            <blockquote key={k} className="steer-msg">
+              {m}
+            </blockquote>
+          ))}
+        </Act>
+      );
     case "run.retry":
       return (
         <Act e={e} kind="act-gate">

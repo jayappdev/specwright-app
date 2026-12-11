@@ -262,6 +262,8 @@ export function eventGlyph(e) {
       return "flag";
     case "run.retry":
       return "repeat";
+    case "run.steer":
+      return "say";
     case "prompt.compose":
       return "doc";
     case "secret.request":
