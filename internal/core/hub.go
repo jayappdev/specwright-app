@@ -67,7 +67,7 @@ type Hub struct {
 	win        windowState         // this window among the others (windows.go)
 	folderLock string              // the claim on the open folder (windows.go)
 	chats      chatState           // live chat sessions (chatflow.go)
-	sec        secretsState        // session secrets, pending prompts, resolved values (secrets.go)
+	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
 	flowRuns   map[string]*flowRun // live flow runs
 	resultsWG  sync.WaitGroup      // results folders being written
@@ -143,7 +143,7 @@ func New(o Options) (*Hub, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &Hub{Bus: bus.New(), Store: st, Agents: agent.NewRegistry(), ctx: ctx, cancel: cancel,
 		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner}
-	h.sec.values = map[string]string{}
+	h.sec = newSecretsService(st.Redactor(), h.Bus, h, h.secretRunOf)
 	if h.agentName == "" {
 		h.agentName = "claude"
 	}

@@ -59,7 +59,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - **Evidence:** `internal/core.Hub` has 155 methods and 39 fields guarded by one lock used at 70+ places, across 15 files: workspace, profile, workflow runs, playground, extensions, secrets, keychain, admin, managed tools, libraries, flows, flow runs, results, metrics, attachments, preview, built-ins, packages.
 - **Why it matters:** unrelated features share state and a lock. It's hard to test one part alone, lock-ordering mistakes are easy, and every feature touches the same type.
 - **Fix:** split into services behind small interfaces, one area at a time, keeping tests green after each:
-  - [ ] `SecretsService` (session values, environment, keychain, asking, redaction registration)
+  - [x] `SecretsService` (session values, environment, keychain, asking, redaction registration) (2026-12-11: `secretsService` in `secrets.go`, own lock; depends on the redactor, the bus, a `projectSecretSource` and a run-of-context func; the Hub's secret methods delegate)
   - [ ] `AdminService` (key, unlock, trust, managed tool catalog)
   - [ ] `Libraries` (corporate catalog + sync, project skills/scripts)
   - [ ] `Flows` (designer CRUD, import/export, validation, preview)
