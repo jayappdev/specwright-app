@@ -41,6 +41,7 @@ import { Inputs } from "./views/Inputs.jsx";
 import { Workflow } from "./views/Workflow.jsx";
 import { Requirements } from "./views/Requirements.jsx";
 import { ChangeReport } from "./views/ChangeReport.jsx";
+import { CodeMap } from "./views/CodeMap.jsx";
 import { WorkKindChip, WorkKindWizard } from "./views/WorkKind.jsx";
 import { Files } from "./views/Files.jsx";
 import { Metrics } from "./views/Metrics.jsx";
@@ -85,6 +86,7 @@ const VIEWS = [
   { id: "workflow", label: "Run spec workflow", tab: "Run", icon: Icon.workflow, C: Workflow },
   { id: "requirements", label: "Requirements", tab: "Requirements", icon: Icon.check, C: Requirements },
   { id: "report", label: "Change report", tab: "Change report", icon: Icon.file, C: ChangeReport },
+  { id: "codemap", label: "Code map", tab: "Code map", icon: Icon.folder, C: CodeMap },
   { id: "flowstart", label: "What's on your mind", tab: "Start", icon: Icon.spark, C: FlowStart },
   { id: "flows", label: "Flow designer", tab: "Library", icon: Icon.flow, C: Flows },
   { id: "flowrun", label: "Run flows", tab: "Runs", icon: Icon.run, C: FlowRun },
@@ -109,7 +111,7 @@ export const SECTIONS = {
   spec: {
     label: "Spec workflow",
     icon: Icon.workflow,
-    views: ["wizard", "inputs", "workflow", "requirements", "report"],
+    views: ["wizard", "inputs", "workflow", "requirements", "report", "codemap"],
     first: "workflow",
   },
   flowsec: {

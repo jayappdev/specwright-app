@@ -1,5 +1,6 @@
-// Library › Personas: who does each Spec workflow step's work (internal/
-// harness persona.go). A persona is a Markdown file with a few settings;
+// Library › Personas: who does each step's work (internal/harness
+// persona.go): the Spec workflow's by the harness's rules, the
+// existing-project tracks' by command (core trackpersonas.go). A persona is a Markdown file with a few settings;
 // the built-ins ship with the app, and a project's own file of the same id
 // replaces one. Which steps a persona leads is the harness's, shown here,
 // not set in the file. Every change needs a higher version, so the record
@@ -32,6 +33,9 @@ async function load() {
 }
 
 const stepName = (id) => S.wf?.steps?.find((s) => s.id === id)?.title || id;
+// a track's short name: "Change existing code" is Change
+const trackName = (t) => t.split(" ")[0];
+const trackSteps = (p) => p.trackLeads || [];
 
 export function Personas() {
   useEffect(() => {
@@ -80,8 +84,8 @@ export function Personas() {
         <nav className="pe-list" aria-label="Personas">
           <h1>Personas</h1>
           <p className="muted">
-            Who does each Spec workflow step's work. Approvals, the record and OBSOLETE items are the
-            workflow's own rules: a persona cannot change them.
+            Who does each step's work, in the Spec workflow and the existing-project tracks. Approvals, the
+            record and OBSOLETE items are the workflow's own rules: a persona cannot change them.
           </p>
           {p.list.map((x) => (
             <button
@@ -113,6 +117,9 @@ export function Personas() {
                   : x.supports.length
                     ? ` · reviews ${x.supports.map(stepName).join(", ")}`
                     : ""}
+                {trackSteps(x).length
+                  ? ` · ${trackSteps(x).length} track step${trackSteps(x).length === 1 ? "" : "s"}`
+                  : ""}
               </span>
               {x.warnings?.length > 0 && (
                 <span className="pe-warn-n" title={x.warnings.join("\n")}>
@@ -140,6 +147,11 @@ export function Personas() {
                   <p className="muted">
                     {cur.leads.length ? `Leads ${cur.leads.map(stepName).join(", ")}` : "Leads no step"}
                     {cur.supports.length ? ` · reviews ${cur.supports.map(stepName).join(", ")}` : ""}
+                    {trackSteps(cur).length
+                      ? ` · in the tracks leads ${trackSteps(cur)
+                          .map((s) => s.title)
+                          .join(", ")}`
+                      : ""}
                     {cur.standards?.length ? ` · enforces ${cur.standards.join(", ")}` : ""}
                   </p>
                 </div>
@@ -325,6 +337,7 @@ function PersonaOverview({ cur, text, dirty }) {
             <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(role) }} />
           </div>
         )}
+        {trackSteps(cur).length > 0 && <span className="pe-kicker">Spec workflow (Feature)</span>}
         <div className="pe-steps">
           {cur.leads.map((s) => (
             <span key={"l" + s} className="pe-step lead" title={`Leads ${stepName(s)}: does the step's work`}>
@@ -336,8 +349,29 @@ function PersonaOverview({ cur, text, dirty }) {
               <Icon.search /> Reviews {stepName(s)}
             </span>
           ))}
-          {!cur.leads.length && !cur.supports.length && <span className="muted">Not in any step yet</span>}
+          {!cur.leads.length && !cur.supports.length && (
+            <span className="muted">
+              {trackSteps(cur).length ? "No Feature step" : "Not in any step yet"}
+            </span>
+          )}
         </div>
+        {trackSteps(cur).length > 0 && (
+          <>
+            <span className="pe-kicker">Existing-project tracks</span>
+            <div className="pe-steps">
+              {trackSteps(cur).map((s) => (
+                <span
+                  key={s.cmd}
+                  className="pe-step lead"
+                  title={`Leads ${s.title} (${s.cmd}) in ${s.tracks.join(", ")}: does the step's work`}
+                >
+                  <Icon.run /> Leads {s.title}
+                  <small className="muted">{s.tracks.map(trackName).join(", ")}</small>
+                </span>
+              ))}
+            </div>
+          </>
+        )}
         <dl className="pe-stats">
           <div>
             <dt>Version</dt>

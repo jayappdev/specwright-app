@@ -98,3 +98,36 @@ func TestTrackStepPrompts(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+// Library › Personas lists the track steps each persona leads, once per
+// command: Discover once, in the four tracks that have it.
+func TestTrackStepsLedBy(t *testing.T) {
+	dev := trackStepsLedBy(harness.Developer)
+	var disc *harness.TrackStepLead
+	for i := range dev {
+		if dev[i].Cmd == workflow.DiscoverCmd {
+			if disc != nil {
+				t.Fatal("Discover listed twice")
+			}
+			disc = &dev[i]
+		}
+	}
+	if disc == nil || disc.Title != "Discover" || len(disc.Tracks) != 4 {
+		t.Fatalf("Discover = %+v", disc)
+	}
+	n := 0
+	for _, id := range []string{harness.Developer, harness.ProductOwner, harness.QAEngineer, harness.Reviewer} {
+		for _, s := range trackStepsLedBy(id) {
+			n++
+			if trackLeads[s.Cmd] != id {
+				t.Fatalf("%s listed for %s", s.Cmd, id)
+			}
+		}
+	}
+	if n != len(trackLeads) {
+		t.Fatalf("%d steps listed, %d have leads", n, len(trackLeads))
+	}
+	if len(trackStepsLedBy(harness.Architect)) != 0 {
+		t.Fatal("the Architect leads no track step")
+	}
+}

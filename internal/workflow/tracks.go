@@ -71,7 +71,7 @@ func trackStep(id, title, cmd, ask, ph, tpl, input string) Step {
 func discoverStep() Step {
 	return trackStep("discover", "Discover", DiscoverCmd, "Where to look closer (optional)",
 		"e.g. The pricing module and its batch jobs matter most.",
-		"Document the project as it is now: what it does, as requirements with their code and tests, and its conventions. Change no code.",
+		"Document the project as it is now: what it does, as requirements with their code and tests, each code unit (its purpose and what is special), a global index of the code, and its conventions. Change no code.",
 		"Document the project as it is now (its baseline), or bring the baseline up to date.")
 }
 

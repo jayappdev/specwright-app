@@ -898,6 +898,13 @@ func (a *App) ExistingFiles(paths []string) []string { return a.hub.ExistingFile
 // track.
 func (a *App) TrackLeads() (map[string]core.StepLead, error) { return ok(a.hub.TrackLeads()) }
 
+// CodeMap reads and checks the baseline's index of the code (index.md,
+// code-units/, glossary.md).
+func (a *App) CodeMap() (core.CodeMap, error) { return ok(a.hub.CodeMapOf()) }
+
+// FixCodeMap sends the code map's broken links back to Discover.
+func (a *App) FixCodeMap() (string, error) { return ok(a.hub.FixCodeMap()) }
+
 // OpenQuestionsOf lists the open questions a track step's document has.
 func (a *App) OpenQuestionsOf(stepID string) (core.OpenQuestions, error) {
 	return ok(a.hub.OpenQuestionsOf(stepID))

@@ -22,7 +22,10 @@ import (
 //
 //	baseline/            the project as it is now, shared by every change
 //	                     (Discover): current-state.md, requirements.md
-//	                     (EARS, ids EX-…), conventions.md, commit.txt
+//	                     (EARS, ids EX-…), conventions.md, code-units/
+//	                     (a page per module: each unit's purpose and what
+//	                     is special), index.md (every unit), glossary.md,
+//	                     commit.txt (codemap.go reads and checks them)
 //	bugs/NNN-<slug>/     one bug (Bugfix): report, repro, cause, fix, verify
 //	changes/NNN-<slug>/  one change (Change, Refactor, Modernize, Migrate):
 //	                     change or characterize, plan, tasks, inventory or
@@ -112,7 +115,7 @@ func baselineStatus(dir, at string) string {
 	case strings.HasPrefix(head, was) || strings.HasPrefix(was, head):
 		return "The baseline is up to date with the code (commit " + short(head) + "): read it, say so in one line, and change nothing unless something is plainly wrong."
 	}
-	return fmt.Sprintf("The baseline was written at commit %s; the code is now at %s. Update only what the commits since changed (git log --stat %s..HEAD), and set commit.txt to the new commit.", short(was), short(head), short(was))
+	return fmt.Sprintf("The baseline was written at commit %s; the code is now at %s. Update only what the commits since changed (git log --stat %s..HEAD): the code units of the changed files (code-units/ and index.md: rewrite changed units, add new ones, drop deleted ones), the requirements they do, new terms in glossary.md, and set commit.txt to the new commit.", short(was), short(head), short(was))
 }
 
 func short(c string) string {
@@ -154,9 +157,9 @@ func trackGuide(dir, project, track, cmd string) string {
 	} else if cur == "" && cmd != workflow.DiscoverCmd {
 		where = "There is no work folder yet: the step that starts it has not run. Say so and stop."
 	}
-	common := "This project exists already: understand what is there before changing it, change only what this work needs, keep the project's conventions (" + base + "conventions.md when there is one), and never weaken or delete a test to make it pass. " + runCmds
+	common := "This project exists already: understand what is there before changing it, change only what this work needs, keep the project's conventions (" + base + "conventions.md when there is one), and never weaken or delete a test to make it pass. " + findUnits(base) + runCmds
 	if track == workflow.TrackBugfix {
-		common = "This is a bug in an existing project: change only what the bug needs, keep the project's style, structure and test framework, and never weaken or delete a test to make it pass. " + runCmds
+		common = "This is a bug in an existing project: change only what the bug needs, keep the project's style, structure and test framework, and never weaken or delete a test to make it pass. " + findUnits(base) + runCmds
 		where = strings.Replace(where, "work's folder", "bug's folder", 1)
 	}
 	if cmd == workflow.DiscoverCmd {
@@ -164,7 +167,21 @@ func trackGuide(dir, project, track, cmd string) string {
 - current-state.md: what the system does (for whom, its main use cases), its modules and what each is for, its entry points (APIs, screens, jobs, commands), data stores and their main tables, integrations, how to build, test and run it (the exact commands, and whether they work now: run the build and the tests once and record the results: which pass, which fail), and its risky areas (no tests, complex, changed often: git log helps).
 - requirements.md: what it does today, as EARS requirements grouped by module, each with an id (EX-001, EX-002…), the code that does it (file) and the tests that cover it, or "no test". Only behaviour the code or the tests show; mark a guess [UNSURE].
 - conventions.md: the project's principles as its code shows them: language and framework versions, layout and layering, naming, error handling, logging, configuration, the test framework and style. Every change follows them.
+- code-units/<module>.md, one page per module: every code unit in it (a class, a struct or type with its methods, a file of functions, a UI component, a job, a command or endpoint handler), each under its own heading "### <unit id>" (its qualified name, e.g. orders.OrderPricing, kept the same across updates) with:
+  - Where: path:line, and its kind.
+  - What it does: its behaviour, inputs and outputs, in a few lines.
+  - Purpose: why it exists, the use case it serves, and its requirements (EX-…).
+  - Special: what a change to it must know: side effects (database, files, network, messages), state, caching, concurrency, transactions and retries, security checks, configuration and feature flags, reflection, generated code or framework magic, workarounds and TODOs, performance traps. "Nothing special" when there is none.
+  - Uses / used by: the units it calls and those that call it, as links to their headings.
+  - Tests: the tests that cover it, or "no test".
+  Data holders, constants and generated code get one line each under "Minor units", not a section.
+- index.md: the global index of the code. A table per module (module, path, what it is for, its page), then a table of every code unit: id (a link to its section in code-units/), kind, where (path:line), what it does in one line, its requirements (EX-…) and its tests. Every unit in code-units/ is in it, and every link resolves. End with "Coverage": the modules documented, and those not yet (with why); when the code is too large for one run, document first what the input asks for, then the entry points and the risky areas, and leave the rest listed there for the next Discover.
+- glossary.md: the domain's words as the users and the code use them, in one table: term, what it means, its other names (synonyms, abbreviations, its names in the code), the code units that hold it (links to their sections in code-units/) and its requirements (EX-…). Every term a requirement or a unit page uses that a newcomer would not know.
 - commit.txt: the commit you documented (git rev-parse HEAD), or "none" outside git.
+
+Before you finish, check that every link in index.md, code-units/ and glossary.md resolves: each path:line exists, each link reaches its heading, each unit page is in index.md. The app checks them too and shows the code map.
+
+In requirements.md, each requirement also names the code units that do it (their ids), so requirements and units link both ways. Read the code to write the unit pages, not only names and signatures; mark a guess [UNSURE].
 
 Change no code. Keep each file readable: sections per module, links to the code (path:line).`
 	}
@@ -176,6 +193,12 @@ Change no code. Keep each file readable: sections per module, links to the code 
 		g += "\n\n" + askFirst // open questions (openquestions.go)
 	}
 	return common + where + "\n\n" + g
+}
+
+// findUnits: the steps after Discover find code through its index of the
+// code units (index.md, code-units/) before searching the code.
+func findUnits(base string) string {
+	return "Find the code through " + base + "index.md (every code unit: where it is, what it does, its requirements and tests) and its pages in " + base + "code-units/ (purpose, what is special, who uses it) when they exist, then read the code itself. "
 }
 
 // runCmds: how the steps run commands. The agent's own shell may be
@@ -203,7 +226,7 @@ const commitCapability = "When this slice passed and it is the last of its capab
 // baseline up to date (a real Modernize run left conventions.md saying
 // money was a bare int64 after the slices made it a Money type).
 func baselineAfter(base string) string {
-	return "When it is VERIFIED (or MATCH), bring the baseline up to date: " + base + "conventions.md and current-state.md for what the work changed (types, patterns, versions, where things live), requirements.md only where behaviour changed on purpose; set commit.txt to the current commit when the work is committed. The next change then starts from the truth."
+	return "When it is VERIFIED (or MATCH), bring the baseline up to date: " + base + "conventions.md and current-state.md for what the work changed (types, patterns, versions, where things live), code-units/, index.md and glossary.md for the units and terms it added, changed, moved or removed, requirements.md only where behaviour changed on purpose; set commit.txt to the current commit when the work is committed. The next change then starts from the truth."
 }
 
 // guides are the track steps' instructions (besides Discover).
@@ -229,7 +252,7 @@ Change no production code in this step. If you cannot reproduce it, say so plain
 1. Run the reproduction test, then the whole test suite (and the build and lint when the project has them). ` + freshTests + `
 2. Compare with the tests that passed before the change (repro.md): a test that passed before and fails now is a regression; name it.
 3. Write verify.md: each command and its result, any regression, then the verdict on its own line, FIXED or NOT FIXED. FIXED only when the reproduction test and the whole suite pass. End with a one-line release note for users ("Fixed: …").`,
-		workflow.ChangeSpecCmd: `Read the baseline first (` + base + `current-state.md, requirements.md, conventions.md). No code in this step.
+		workflow.ChangeSpecCmd: `Read the baseline first (` + base + `current-state.md, requirements.md, conventions.md, glossary.md: write the change in its terms). No code in this step.
 Write change.md:
 1. The change as asked (keep the person's words), and why.
 2. The requirements it touches, in EARS, each marked:
@@ -253,7 +276,7 @@ No unrelated changes. Write implement.md: per task, what changed (files) and the
 2. Every ADD and CHANGE requirement has a test that passes; every KEEP requirement's tests still pass; for a refactoring every pinning test passes. A test that passed before (` + base + `current-state.md, characterize.md) and fails now is a regression: name it.
 3. Write verify.md: a table requirement | tests | result, the regressions, then the verdict on its own line, VERIFIED or NOT VERIFIED, and a one-line release note.
    Then bring impact.json up to date: each requirement's tests are the tests that cover it now (those you ran for it), so the impact map shows the work as it ended, not as it was planned.
-4. When VERIFIED, bring the baseline up to date: in ` + base + `requirements.md add the ADD requirements (as EX- ids), rewrite the CHANGE ones, drop the REMOVE ones, with their code and tests; set commit.txt to the current commit when it is committed. The next change then starts from the truth.`,
+4. When VERIFIED, bring the baseline up to date: in ` + base + `requirements.md add the ADD requirements (as EX- ids), rewrite the CHANGE ones, drop the REMOVE ones, with their code units and tests; bring code-units/ and index.md up to date for the units the change added, changed or removed; set commit.txt to the current commit when it is committed. The next change then starts from the truth.`,
 		workflow.CharacterizeCmd: `Read the baseline (` + base + `) first. Change no production code in this step.
 1. Write characterize.md: the code in scope (files), and the behaviour that must not change, as EARS requirements marked KEEP (their EX- ids from the baseline, or new ones).
 2. For each KEEP requirement without a test, write a characterization test that pins what the code does today, even when it looks wrong (record it in characterize.md as [ODD], do not fix it).

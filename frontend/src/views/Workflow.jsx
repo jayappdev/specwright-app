@@ -27,6 +27,7 @@ import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { StepQueue } from "./StepQueue.jsx";
 import { OpenQuestionsCard, openCount } from "./OpenQuestions.jsx";
 import { loadChangeReport } from "./ChangeReport.jsx";
+import { loadCodeMap } from "./CodeMap.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
@@ -571,6 +572,43 @@ function AutopilotSwitch({ wf }) {
   );
 }
 
+// Discover's code map in short (the whole of it is on the Code map tab):
+// how many units it indexed, and the links that lead nowhere
+function CodeMapNote({ wf }) {
+  const statuses = wf.steps.map((x) => x.status).join();
+  useEffect(() => {
+    loadCodeMap();
+  }, [wf.id, statuses]);
+  const m = S.codeMap?.map;
+  if (!m?.exists) return null;
+  const bad = m.problems.length;
+  return (
+    <div className={"banner wf-impact" + (bad ? " warn" : "")}>
+      {bad ? <Icon.warn /> : <Icon.info />}
+      <span>
+        <b>Code map:</b> {m.modules.length} modules, {m.units.length} code units, {m.glossary.length} glossary
+        terms.
+        {bad > 0 && (
+          <>
+            {" "}
+            <b>
+              {bad} link{bad === 1 ? "" : "s"} lead nowhere
+            </b>
+            : fix them before the next step.
+          </>
+        )}
+      </span>
+      <button
+        className="link"
+        style={{ marginLeft: "auto" }}
+        onClick={() => ((S.view = "codemap"), update())}
+      >
+        Open the code map
+      </button>
+    </div>
+  );
+}
+
 // the first step that asks for input
 export const firstAsk = (wf) => (wf.steps.find((x) => !x.input?.trim()) || wf.steps[0]).id;
 
@@ -920,6 +958,7 @@ export function Workflow() {
           </div>
         )}
         {trackOf(wf).id !== "feature" && <ImpactNote wf={wf} st={st} />}
+        {st.id === "discover" && <CodeMapNote wf={wf} />}
         {trackOf(wf).intro && i === 0 && state !== "done" && (
           <div className="banner wf-bug-note">
             <Icon.info />{" "}

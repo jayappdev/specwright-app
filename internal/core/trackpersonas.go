@@ -11,6 +11,7 @@ package core
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"codegen/internal/harness"
@@ -35,6 +36,30 @@ var trackLeads = map[string]string{
 	workflow.FixCmd:          harness.Developer,
 	workflow.ChangeDoCmd:     harness.Developer,
 	workflow.SliceCmd:        harness.Developer,
+}
+
+// trackStepsLedBy lists the track steps persona id leads, once per
+// command, in the order the tracks list them (Library › Personas).
+func trackStepsLedBy(id string) []harness.TrackStepLead {
+	var out []harness.TrackStepLead
+	at := map[string]int{}
+	for _, t := range workflow.Tracks {
+		for _, s := range t.Steps {
+			if trackLeads[s.Cmd] != id {
+				continue
+			}
+			i, ok := at[s.Cmd]
+			if !ok {
+				i = len(out)
+				at[s.Cmd] = i
+				out = append(out, harness.TrackStepLead{Cmd: s.Cmd, Title: s.Title})
+			} else if !slices.Contains(strings.Split(out[i].Title, " / "), s.Title) {
+				out[i].Title += " / " + s.Title
+			}
+			out[i].Tracks = append(out[i].Tracks, t.Name)
+		}
+	}
+	return out
 }
 
 // trackPersonaNote: how a Feature persona applies to a track step.

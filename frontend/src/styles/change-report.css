@@ -1016,3 +1016,159 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* Spec workflow › Code map (views/CodeMap.jsx): Discover's index of the code */
+.cm-problems {
+  align-items: flex-start;
+}
+.cm-problems > div {
+  flex: 1;
+  min-width: 0;
+}
+.cm-problems ul {
+  margin: 6px 0 4px;
+  padding-left: 18px;
+}
+.cm-problems li {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.cm-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.cm-bar h2 {
+  margin: 0;
+}
+.cm-bar input {
+  margin-left: auto;
+  width: min(340px, 100%);
+  font: inherit;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+.cm-body {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.cm-modules {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 0;
+}
+.cm-modules button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 6px;
+  text-align: left;
+  font: inherit;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.cm-modules button:hover {
+  background: color-mix(in srgb, var(--muted) 8%, transparent);
+}
+.cm-modules button.on {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.cm-modules small {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-table {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+  min-width: 0;
+}
+.cm-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.3fr) 2fr minmax(110px, 1fr) minmax(80px, 0.7fr) minmax(64px, 0.5fr);
+  gap: 10px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--border);
+  align-items: baseline;
+  font-size: 13px;
+}
+.cm-glossary .cm-row {
+  grid-template-columns: minmax(110px, 0.8fr) 2fr 1fr 1.3fr;
+}
+.cm-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cm-head {
+  border-top: 0;
+  font-size: 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 7%, transparent);
+}
+.cm-bad {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.cm-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+.cm-id .link {
+  font-weight: 600;
+  text-align: left;
+}
+.cm-warn {
+  color: var(--warn);
+  display: inline-flex;
+}
+.cm-warn svg {
+  width: 13px;
+  height: 13px;
+}
+.cm-where {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+  text-align: left;
+}
+.cm-req {
+  margin-right: 4px;
+  font-size: 12px;
+}
+.cm-untested {
+  color: var(--warn);
+}
+.cm-unit-link {
+  display: block;
+  text-align: left;
+}
+.cm-none {
+  padding: 10px 12px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .cm-body {
+    grid-template-columns: 1fr;
+  }
+  .cm-modules {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}

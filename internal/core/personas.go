@@ -389,6 +389,7 @@ func (h *Hub) listPersonas(root string) ([]harness.Persona, error) {
 	ps, err := harness.LoadPersonas(root)
 	for i := range ps {
 		ps[i].Warnings = h.personaWarnings(root, ps[i])
+		ps[i].TrackLeads = trackStepsLedBy(ps[i].ID)
 	}
 	return ps, err
 }

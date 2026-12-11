@@ -42,10 +42,21 @@ type Persona struct {
 	// harness's rules, not the file)
 	Leads    []string `json:"leads"`
 	Supports []string `json:"supports"`
-	Builtin  bool     `json:"builtin"` // a built-in persona exists with this id
+	// TrackLeads: the existing-project tracks' steps it leads (set by the
+	// app; those steps go by command, not the harness's rules)
+	TrackLeads []TrackStepLead `json:"trackLeads,omitempty"`
+	Builtin    bool            `json:"builtin"` // a built-in persona exists with this id
 	// Warnings: what may be wrong with it (LintPersona, and its knowledge
 	// bases), set by the app when it lists the personas
 	Warnings []string `json:"warnings,omitempty"`
+}
+
+// TrackStepLead is a track step a persona leads: its command, its titles
+// and the tracks that have it (Discover is in four).
+type TrackStepLead struct {
+	Cmd    string   `json:"cmd"`
+	Title  string   `json:"title"`
+	Tracks []string `json:"tracks"`
 }
 
 // Persona sources.
