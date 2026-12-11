@@ -43,14 +43,14 @@ export function HideListButton({ id }) {
 }
 
 // ListRail: what is left of a hidden list, to bring it back
-export function ListRail({ id, label, count }) {
+export function ListRail({ id, label, count, onShow }) {
   return (
     <nav className="ftree list-rail" aria-label={label}>
       <button
         className="icon-btn"
         title={`Show the list of ${label.toLowerCase()}`}
         aria-label={`Show the list of ${label.toLowerCase()}`}
-        onClick={() => setListHidden(id, false)}
+        onClick={() => (onShow ? onShow() : setListHidden(id, false))}
       >
         <Icon.panelL />
       </button>
