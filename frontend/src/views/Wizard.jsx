@@ -2,6 +2,7 @@ import { useState } from "react";
 import { backend } from "../backend.js";
 import { Linkify } from "../FileLinks.jsx";
 import { S, update, saveProfile, toast, call, saveText, openWorkspace } from "../store.js";
+import { newWindow, forgetFolder, folderName } from "../windows.js";
 import { Icon, Seg, Chip, Card } from "../ui.jsx";
 import { newTool, openTool } from "./tools/model.jsx";
 import { RichText } from "../RichEditor.jsx";
@@ -61,13 +62,61 @@ export function WorkspaceBar() {
             Browse…
           </button>
         )}
+        {S.ws && v.trim() && v.trim() !== S.ws.root && (
+          <button
+            className="btn secondary"
+            title="Keep this window on its folder and open this one in another window"
+            onClick={() => newWindow(v.trim())}
+          >
+            Open in new window
+          </button>
+        )}
       </div>
+      <RecentFolders />
       {S.wsError && (
         <p className="err-text" style={{ marginTop: 8 }}>
           {S.wsError}
         </p>
       )}
     </>
+  );
+}
+
+// the folders opened lately: open one here, or in a new window
+function RecentFolders() {
+  const list = (S.recent || []).filter((r) => r !== S.ws?.root);
+  if (!list.length) return null;
+  return (
+    <div className="recent-folders" aria-label="Recent folders">
+      <span className="muted">Recent</span>
+      {list.map((r) => (
+        <span key={r} className="recent-folder">
+          <button
+            className="recent-open"
+            title={r + " · open in this window"}
+            onClick={() => openWorkspace(r)}
+          >
+            {folderName(r)}
+          </button>
+          <button
+            className="recent-act"
+            title={"Open " + folderName(r) + " in a new window"}
+            aria-label={"Open " + folderName(r) + " in a new window"}
+            onClick={() => newWindow(r)}
+          >
+            <Icon.newWin />
+          </button>
+          <button
+            className="recent-act"
+            title={"Remove " + folderName(r) + " from this list"}
+            aria-label={"Remove " + folderName(r) + " from recent folders"}
+            onClick={() => forgetFolder(r)}
+          >
+            <Icon.x />
+          </button>
+        </span>
+      ))}
+    </div>
   );
 }
 

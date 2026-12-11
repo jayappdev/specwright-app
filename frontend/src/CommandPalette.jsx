@@ -87,12 +87,41 @@ export function useCommandPalette(views, toggleRail) {
       ["network", "Network and packages"],
       ["secrets", "Secrets"],
       ["approvals", "Approvals"],
+      ["folder", "This folder"],
     ])
       out.push({
         id: "settings:" + tab,
         label: "Settings: " + name,
         hint: "Settings",
         run: () => import("./views/Appearance.jsx").then((m) => m.openSettings(tab)),
+      });
+    // windows (windows.js): one folder each
+    out.push(
+      {
+        id: "win:new",
+        label: "New window",
+        hint: "Window · ⇧⌘N",
+        run: () => import("./windows.js").then((m) => m.newWindow("")),
+      },
+      {
+        id: "win:open",
+        label: "Open folder…",
+        hint: "Window · ⌘O",
+        run: () => import("./windows.js").then((m) => m.chooseFolder(false)),
+      },
+      {
+        id: "win:open-new",
+        label: "Open folder in new window…",
+        hint: "Window · ⇧⌘O",
+        run: () => import("./windows.js").then((m) => m.chooseFolder(true)),
+      },
+    );
+    for (const r of (S.recent || []).filter((x) => x !== S.ws?.root).slice(0, 5))
+      out.push({
+        id: "win:recent:" + r,
+        label: "Open in new window: " + r.split(/[\\/]/).pop(),
+        hint: r,
+        run: () => import("./windows.js").then((m) => m.newWindow(r)),
       });
     out.push({
       id: "keys",

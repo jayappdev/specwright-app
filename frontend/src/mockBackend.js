@@ -6666,6 +6666,15 @@ export function createMockBackend(methods) {
       persist();
       return { ...wsState(), fresh: fresh && db.root !== "~/src/orders-service" };
     },
+    // the preview's new window is a new tab on that folder (windows.js)
+    async OpenNewWindow(folder) {
+      const q = folder ? "?folder=" + encodeURIComponent(folder) : "?newwindow=1";
+      window.open(location.pathname + q, "_blank");
+      return { focused: false, name: folder ? folder.split("/").pop() : "" };
+    },
+    async ChooseFolder() {
+      return "";
+    },
     async SetStorage(mode) {
       if (!["local", "project"].includes(mode))
         throw new Error(`keep the files "${mode}"? Choose local or project`);

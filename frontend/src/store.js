@@ -22,6 +22,7 @@ const savePrefs = () => {
     view: S.view,
     setup: S.setup,
     lastWorkspace: S.ws?.root || S.lastWorkspace,
+    recent: S.recent,
     tab: S.run.tab,
     panes: S.panes,
     layout: S.layout,
@@ -64,6 +65,7 @@ export const S = {
   view: p.view || "home",
   setup: { done: false, provider: "", source: "", model: "", ...(p.setup || {}) },
   lastWorkspace: p.lastWorkspace || "",
+  recent: Array.isArray(p.recent) ? p.recent.filter((r) => typeof r === "string") : [], // windows.js
   // side pane widths in px, by pane key (PaneHandle); persisted
   panes: Object.fromEntries(
     Object.entries(p.panes || {}).filter(([k, v]) => typeof v === "number" && !LAYOUT_FLAGS.includes(k)),
@@ -262,7 +264,8 @@ export async function openWorkspace(path, viaPicker) {
     S.wf = ws.workflow;
     S.wsError = "";
     S.lastWorkspace = ws.root;
-    S.askStorage = ws.fresh ? ws.root : ""; // no FlowWright files yet: ask where to keep them (FolderStorage.jsx)
+    S.askStorage = ws.fresh ? ws.root : "";
+    S.recent = [ws.root, ...(S.recent || []).filter((r) => r !== ws.root)].slice(0, 8); // windows.js // no FlowWright files yet: ask where to keep them (FolderStorage.jsx)
     S.sel = currentStep(S.wf);
     S.files = { list: [], sel: "", content: "", open: {}, compile: null };
     S.history = { runs: [], sel: "", pos: 0, playing: false };
@@ -274,6 +277,7 @@ export async function openWorkspace(path, viaPicker) {
     loadHarness();
   } catch (e) {
     S.wsError = errMsg(e);
+    if (S.ws) toast(S.wsError, "error"); // still on the folder that was open
     update();
   }
 }
