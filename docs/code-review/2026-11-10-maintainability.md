@@ -104,7 +104,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - [x] **Unbounded growth.** (2026-12-11: Settings › Housekeeping can delete results folders after N days, off by default; runs are in SQLite with an index.)
   - Run results folders (`.codegen/runs/`) and store run files are never cleaned up: add a retention setting (e.g. keep 90 days or N runs).
   - `Store.Runs()` reads every run file on each call: add an index once runs number in the thousands.
-- [ ] **Hand-written mirrors between Go and JS.** (the method list is checked: `app_methods_test.go` fails when `backend.js` misses an `App` method; content-type detection is still in both)
+- [x] **Hand-written mirrors between Go and JS.** Checked now: `app_methods_test.go` fails when `backend.js` misses an `App` method, and content detection (Go `contentExt`, JS `contentFormat` in `content.js`) is tested by both sides against `testdata/content-formats.json` (2026-12-11).
   - Content-type detection (`contentExt` / `contentFormat`) and file-reference detection exist in both.
   - The 89 app methods are listed again by hand in `frontend/src/backend.js`; currently in sync, but a forgotten entry fails silently. Generate the list (or use the bindings Wails generates).
 - [ ] **Long functions to break up:** `TestExtensionWith` (230), `flow.Validate` (174, split per node type), `Mock.Run` (156), `WriteRunResults` (150, one writer per file kind), `Metrics` (120), `cmd/headless` `run` (119), `handleMCP` (114).
@@ -143,10 +143,10 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 Everything in "This week" and P6 has landed, and half of P2 and most of P4.
 The open items, in the suggested order: P2 (cut the mock down to
 fixtures), P3 (split `Hub`: now 137 files in `core`), the rest of P4,
-then the ongoing list: content-type detection in both Go and JS, long
-functions, naming, the CSS and `Workflow.jsx` splits, `internal/agent`
+then the ongoing list: long functions, naming, the CSS and `Workflow.jsx` splits, `internal/agent`
 coverage, and e2e smoke tests behind a build tag. Ignored errors,
-results retention and the method-list check were done on 2026-12-11.
+results retention, the method-list check and shared content-detection
+cases were done on 2026-12-11.
 
 ## Suggested order
 

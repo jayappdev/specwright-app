@@ -1,0 +1,26 @@
+{
+  "about": "Tool output and the format both detectors give it: Go contentExt (internal/core/results.go) and JS contentFormat (frontend/src/ContentView.jsx), checked by content_format_test.go and ContentView.test.js. Add a case here when either changes.",
+  "cases": [
+    { "text": "", "want": "txt" },
+    { "text": "   \n  ", "want": "txt" },
+    { "text": "hello world", "want": "txt" },
+    { "text": "<!DOCTYPE html><html><body>x</body></html>", "want": "html" },
+    { "text": "  <div class=\"a\">x</div>", "want": "html" },
+    { "text": "<svg viewBox=\"0 0 1 1\"></svg>", "want": "html" },
+    { "text": "<divider>not a tag we know</divider>", "want": "txt" },
+    { "text": "{\"a\": 1, \"b\": [1, 2]}", "want": "json" },
+    { "text": "[1, 2, 3]", "want": "json" },
+    { "text": "{not json", "want": "txt" },
+    { "text": "[a, b]\n[c, d]", "want": "csv" },
+    { "text": "name,qty\napples,3\npears,4", "want": "csv" },
+    { "text": "name,qty\napples,3\n\npears,4", "want": "csv" },
+    { "text": "name,qty\napples,3,extra", "want": "txt" },
+    { "text": "a,b", "want": "txt" },
+    { "text": "# Title\n\nSome text", "want": "md" },
+    { "text": "Intro\n- one\n- two", "want": "md" },
+    { "text": "Steps\n1. first", "want": "md" },
+    { "text": "| a | b |\n|---|---|", "want": "md" },
+    { "text": "```go\nfunc x() {}\n```", "want": "md" },
+    { "text": "#hashtag only", "want": "txt" }
+  ]
+}
