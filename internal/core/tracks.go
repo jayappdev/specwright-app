@@ -190,6 +190,12 @@ const impactMap = `plain JSON, nothing around it:
 {"requirements": [{"id": "CH-001", "kind": "ADD", "text": "When …, the system shall …", "files": ["src/…"], "tests": ["the test's file::name"]}],
  "files": [{"path": "src/…", "why": "…", "risk": "low"}]}`
 
+// commitCapability: work done in slices is committed by capability, not
+// per slice (the person's choice after a real Modernize run left its
+// slices uncommitted): the check commits a capability once its last
+// slice passes. Locally only; pushing stays the person's.
+const commitCapability = "When this slice passed and it is the last of its capability in slices.md (the \"## C<n> …\" heading it is under), commit that capability with git: one commit of every file its slices changed (and this work's documents), the message \"<capability>: <what the system does or how it is built now>\" with the slices on the next line (\"Slices S2-S3\"). Never push, never amend or rewrite earlier commits. Then add a line \"Commit: <hash>\" to verify-S<n>.md. When the slice did not pass, or it is not its capability's last, commit nothing. Outside git, say so and commit nothing. "
+
 // baselineAfter: the last check of work done in slices brings the
 // baseline up to date (a real Modernize run left conventions.md saying
 // money was a bare int64 after the slices made it a Money type).
@@ -265,21 +271,23 @@ Write mapping.md for the migration given:
 		workflow.SlicesCmd: `Read inventory.md or mapping.md, and characterize.md, first. No code in this step.
 Cut the work into slices (strangler fig: one module, path or table at a time), each small, shippable on its own, leaving the build and every test green.
 The pinning tests are already written and passing (characterize.md): no slice only adds, runs or commits them. Every slice changes code; put a doc or comment update in the slice whose change needs it, so no slice can end up empty.
-1. Write slices.md as a checklist in order: "- [ ] S1 <name>: scope, files, done when …".
+1. Write slices.md as a checklist in order, grouped by capability: what the system does, or how it is built, once a group's slices are done (e.g. "Money type", "Orders on PostgreSQL"). Each capability is a heading "## C1 <capability>" with its slices under it, "- [ ] S1 <name>: scope, files, done when …"; a capability's slices come one after another, and the slice numbers run on across capabilities. Each capability becomes one commit, so cut them so that each leaves the build and every test green and could ship alone.
 2. Write impact.json, the impact map the app shows: ` + impactMap + `
 kind is KEEP for each requirement of characterize.md (with its pinning tests), CHANGE only where behaviour changes on purpose; files are every file a slice changes, with the slice in why; risk is low, medium or high.
 3. When mapping.md exists, also write cutover.md: the switch-over steps in order, how to roll back at each, the data to move and how to check it, and who confirms.`,
 		workflow.SliceCmd: `Read slices.md, then inventory.md or mapping.md. Take the FIRST slice not ticked in slices.md, and only that one.
 Do it as the slice says, following conventions.md, running the related tests as you go. When its tests and the pinning tests (characterize.md) pass, tick it ("- [x]").
-Append to slices-log.md: the slice, what changed (files), the tests' results. When every slice is ticked already, say so and change nothing.`,
+Append to slices-log.md: the slice, what changed (files), the tests' results. Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.`,
 		workflow.SliceCheckCmd: `Read slices.md and slices-log.md (the last slice done).
 1. Run the build and the whole test suite; every pinning test (characterize.md) must pass. ` + freshTests + `
 2. Write verify-S<n>.md for that slice: each command and its result, any regression, the verdict on its own line, VERIFIED or NOT VERIFIED.
+   ` + commitCapability + `
 3. Say how many slices are left. When none are, also write verify.md: the whole work's verdict and a one-line release note; bring impact.json's tests up to date with those that cover each requirement now. ` + baselineAfter(base),
 		workflow.CompareCmd: `Read mapping.md, slices.md and slices-log.md (the last slice done).
 1. Run old and new on the same inputs (the inputs given, the pinning tests' inputs, a sample of real cases) and diff the outputs.
 2. Run the build and the whole test suite.
 3. Write compare-S<n>.md for that slice: the inputs, each difference (explained as intended by mapping.md, or a defect), the suite's result, the verdict on its own line, MATCH or MISMATCH.
+   ` + strings.ReplaceAll(commitCapability, "verify-S<n>.md", "compare-S<n>.md") + `
 4. Say how many slices are left. When none are, also write verify.md: the whole migration's verdict, and whether cutover.md is ready to run; bring impact.json's tests up to date with those that cover each requirement now. ` + baselineAfter(base),
 	}
 }

@@ -7340,6 +7340,8 @@ export function createMockBackend(methods) {
                 check: "verify-S1.md",
                 verdict: "VERIFIED",
                 passed: true,
+                capability: "C1 Runs on Java 21",
+                commit: "a41c9e0",
               },
               {
                 n: 2,
@@ -7349,6 +7351,8 @@ export function createMockBackend(methods) {
                 check: "verify-S2.md",
                 verdict: "VERIFIED",
                 passed: true,
+                capability: "C2 Jakarta persistence",
+                commit: "7d02b5f",
               },
               {
                 n: 3,
@@ -7358,9 +7362,22 @@ export function createMockBackend(methods) {
                 check: "verify-S3.md",
                 verdict: "NOT VERIFIED",
                 passed: false,
+                capability: "C3 Spring Boot 3 web",
               },
-              { n: 4, name: "Web layer", detail: "controllers and validation", done: false },
-              { n: 5, name: "Batch jobs", detail: "Spring Batch 5", done: false },
+              {
+                n: 4,
+                name: "Web layer",
+                detail: "controllers and validation",
+                done: false,
+                capability: "C3 Spring Boot 3 web",
+              },
+              {
+                n: 5,
+                name: "Batch jobs",
+                detail: "Spring Batch 5",
+                done: false,
+                capability: "C3 Spring Boot 3 web",
+              },
             ]
           : undefined;
       return {

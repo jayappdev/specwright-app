@@ -538,3 +538,36 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* The slice board by capability: one commit each */
+.dz-capability + .dz-capability {
+  margin-top: 14px;
+}
+.dz-capability-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.dz-capability-head code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dz-commit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ok);
+}
+.dz-commit svg {
+  width: 13px;
+  height: 13px;
+}
+.dz-commit-wait {
+  margin-left: auto;
+  font-size: 12px;
+}

@@ -461,3 +461,41 @@ func TestSliceGuidesFromRealRun(t *testing.T) {
 		t.Fatal("the change plan keeps the impact map")
 	}
 }
+
+// Work in slices is committed by capability: slices.md groups the slices
+// under "## C<n>" headings, and a check records its capability's commit.
+func TestSlicesByCapability(t *testing.T) {
+	dir := t.TempDir()
+	write := func(n, s string) { _ = os.WriteFile(filepath.Join(dir, n), []byte(s), 0o644) }
+	write("slices.md", "# Slices\n\n## C1 Money type\n\n- [x] S1 Money: the type\n- [x] S2 Constants: typed\n\n### **C2:** Discount rules\n- [ ] S3 Rule table: the struct\n")
+	write("verify-S1.md", "VERIFIED\n")
+	write("verify-S2.md", "## Verdict\nVERIFIED\n\n**Commit:** `4f2a9c1d`\n")
+	s := readSlices(dir)
+	if len(s) != 3 || s[0].Capability != "C1 Money type" || s[1].Capability != "C1 Money type" || s[2].Capability != "C2 Discount rules" {
+		t.Fatal("capabilities", s)
+	}
+	if s[0].Commit != "" || s[1].Commit != "4f2a9c1d" || !s[1].Passed || s[2].Done {
+		t.Fatal("the capability's commit is on its last slice", s)
+	}
+	write("slices.md", "- [x] S1 Alone: no capability\n")
+	if s = readSlices(dir); len(s) != 1 || s[0].Capability != "" || s[0].Name != "Alone" {
+		t.Fatal("slices without capabilities still read", s)
+	}
+	g := trackGuide(dir, "", workflow.TrackModernize, workflow.SlicesCmd)
+	for _, want := range []string{"## C1 <capability>", "one commit"} {
+		if !strings.Contains(g, want) {
+			t.Fatalf("slices: no %q", want)
+		}
+	}
+	if g := trackGuide(dir, "", workflow.TrackModernize, workflow.SliceCmd); !strings.Contains(g, "Do not commit") {
+		t.Fatal("a slice does not commit")
+	}
+	for _, c := range []struct{ track, cmd, file string }{{workflow.TrackModernize, workflow.SliceCheckCmd, "verify-S<n>.md"}, {workflow.TrackMigrate, workflow.CompareCmd, "compare-S<n>.md"}} {
+		g := trackGuide(dir, "", c.track, c.cmd)
+		for _, want := range []string{"last of its capability", "Never push", `"Commit: <hash>" to ` + c.file} {
+			if !strings.Contains(g, want) {
+				t.Fatalf("%s: no %q", c.cmd, want)
+			}
+		}
+	}
+}
