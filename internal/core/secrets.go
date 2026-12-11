@@ -17,6 +17,7 @@ import (
 
 	"codegen/internal/bus"
 	"codegen/internal/extension"
+	"codegen/internal/store"
 )
 
 // Secret sources (extension.Secret.Source):
@@ -59,9 +60,15 @@ type secretAnswer struct {
 // AskSecretsTimeout is how long a tool call waits for the user.
 var AskSecretsTimeout = 10 * time.Minute
 
-// secretsState holds secret values and prompts, under their own lock so a
-// keychain lookup or a waiting prompt does not hold the hub's lock.
-type secretsState struct {
+// secretsService (P3 of the maintainability review) owns the app
+// session's secret values: values typed with "remember for this session",
+// values resolved for tool runs (for leak checks), prompts waiting for the
+// UI, a flow run's secret inputs kept for trials, and the asker. It holds
+// them under its own lock, so a keychain lookup or a waiting prompt does
+// not hold the hub's lock. It needs only the redactor, the bus, the open
+// project's saved secrets and which run a context belongs to; the Hub's
+// secret methods are a façade over it.
+type secretsService struct {
 	mu       sync.RWMutex
 	values   map[string]string                                               // session values ("remember for this session"), by name
 	resolved map[string]string                                               // values resolved for tool runs, for leak checks
@@ -71,6 +78,113 @@ type secretsState struct {
 	// base), kept in memory for this app session only, so trials on it do
 	// not ask again (flowrun_secrets.go)
 	runs map[string]map[string]string
+
+	redactor *store.Redactor     // every value resolved or typed is masked from then on
+	bus      *bus.Bus            // secret.request / secret.resolved
+	project  projectSecretSource // the open project's saved secrets
+	// runOf: the run and step a context belongs to (a flow run's, or a
+	// workflow run's), to tag a request with
+	runOf func(ctx context.Context) (run, step string)
+}
+
+// projectSecretSource is the open project's saved (encrypted) secrets
+// (connections.go, projectsecrets.go).
+type projectSecretSource interface {
+	Root() string
+	projectSecretNames() map[string]bool
+	projectSecret(root, name string) (string, error)
+}
+
+func newSecretsService(red *store.Redactor, b *bus.Bus, project projectSecretSource, runOf func(context.Context) (string, string)) *secretsService {
+	return &secretsService{values: map[string]string{}, redactor: red, bus: b, project: project, runOf: runOf}
+}
+
+// secretRunOf is the run and step a secret request is for: a flow run's
+// step, or the workflow run a tool call comes from.
+func (h *Hub) secretRunOf(ctx context.Context) (string, string) {
+	if fr, step := flowRunFrom(ctx); fr != "" {
+		return fr, step
+	}
+	if a := h.runOf(ctx); a != nil {
+		return a.Session.ID, a.Session.Step
+	}
+	return "", ""
+}
+
+// sessionValue is the value kept for this session under name.
+func (s *secretsService) sessionValue(name string) (string, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	v, ok := s.values[name]
+	return v, ok
+}
+
+// setSessionValue keeps value for this session ("" forgets it).
+func (s *secretsService) setSessionValue(name, value string) {
+	s.mu.Lock()
+	if value == "" {
+		delete(s.values, name)
+	} else {
+		s.values[name] = value
+	}
+	s.mu.Unlock()
+	s.redactor.Add(value)
+}
+
+// moveSessionValue keeps the session value of from under to instead, when
+// it is v (a value remembered for a flow's input, not as a tool secret).
+func (s *secretsService) moveSessionValue(from, to, v string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.values[from] == v {
+		s.values[to] = v
+		delete(s.values, from)
+	}
+}
+
+// resolvedValue is the value last resolved for a tool run under name.
+func (s *secretsService) resolvedValue(name string) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.resolved[name]
+}
+
+// asker is how values are asked for: the one set (headless), or the UI.
+func (s *secretsService) asker() func(context.Context, SecretRequest) (map[string]string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.ask != nil {
+		return s.ask
+	}
+	return s.askThroughUI
+}
+
+// keepRun remembers a run's secret input values for this app session
+// (never saved), for trials on the run.
+func (s *secretsService) keepRun(root string, vals map[string]string) {
+	if root == "" || len(vals) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.runs == nil {
+		s.runs = map[string]map[string]string{}
+	}
+	if s.runs[root] == nil {
+		s.runs[root] = map[string]string{}
+	}
+	for k, v := range vals {
+		if v != "" {
+			s.runs[root][k] = v
+		}
+	}
+}
+
+// runValue is a value keepRun kept.
+func (s *secretsService) runValue(root, name string) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.runs[root][name]
 }
 
 func envName(s extension.Secret) string {
@@ -157,20 +271,22 @@ func UseLoginShellPath() {
 // --- state for the UI ----------------------------------------------------
 
 // SecretInfo reports, for each secret, where its value would come from.
-func (h *Hub) SecretInfo(secrets []extension.Secret) []SecretState {
-	inProject := h.projectSecretNames()
-	h.sec.mu.RLock()
-	defer h.sec.mu.RUnlock()
+func (h *Hub) SecretInfo(secrets []extension.Secret) []SecretState { return h.sec.info(secrets) }
+
+func (s *secretsService) info(secrets []extension.Secret) []SecretState {
+	inProject := s.project.projectSecretNames()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	out := make([]SecretState, 0, len(secrets))
-	for _, s := range secrets {
-		st := SecretState{Name: s.Name, Source: firstNonEmpty(s.Source, "auto"), Env: envName(s)}
+	for _, x := range secrets {
+		st := SecretState{Name: x.Name, Source: firstNonEmpty(x.Source, "auto"), Env: envName(x)}
 		_, st.EnvSet = lookupEnv(st.Env)
-		_, inSession := h.sec.values[s.Name]
+		_, inSession := s.values[x.Name]
 		inKeychain := false
 		if !inSession && !st.EnvSet && (st.Source == "auto" || st.Source == "keychain") {
-			_, inKeychain = kcGet(s.Name)
+			_, inKeychain = kcGet(x.Name)
 		}
-		if extension.IsSecretFamily(s) { // its members are asked for when a call names them
+		if extension.IsSecretFamily(x) { // its members are asked for when a call names them
 			st.Optional, st.Via, st.EnvSet = true, "optional", false
 			out = append(out, st)
 			continue
@@ -199,10 +315,10 @@ func (h *Hub) SecretInfo(secrets []extension.Secret) []SecretState {
 				st.Via = "ask"
 			}
 		}
-		if !inSession && inProject[s.Name] && (st.Source == "auto" || st.Source == "ask" || st.Source == "session") {
+		if !inSession && inProject[x.Name] && (st.Source == "auto" || st.Source == "ask" || st.Source == "session") {
 			st.Via = "project"
 		}
-		if s.Optional {
+		if x.Optional {
 			st.Optional = true
 			if st.Via == "ask" || st.Via == "missing" {
 				st.Via = "optional" // not set, and not needed: never asked for
@@ -232,89 +348,93 @@ func (h *Hub) SecretStatus(names []string) map[string]bool {
 // ResolveSecrets implements extension.Provider: the values e needs, asking
 // the user (through a "secret.request" event) for any that must be typed in.
 func (h *Hub) ResolveSecrets(ctx context.Context, e extension.Extension) (map[string]string, error) {
+	return h.sec.resolve(ctx, e)
+}
+
+func (s *secretsService) resolve(ctx context.Context, e extension.Extension) (map[string]string, error) {
 	vals := map[string]string{}
-	inProject := h.projectSecretNames() // connections.go: saved for the project, encrypted
-	root := h.Root()
+	inProject := s.project.projectSecretNames() // connections.go: saved for the project, encrypted
+	root := s.project.Root()
 	var ask []extension.Secret
 	var missing []string
-	h.sec.mu.RLock()
-	for _, s := range e.Secrets {
-		if extension.IsSecretFamily(s) { // its members are named by the call (WithArgSecrets)
+	s.mu.RLock()
+	for _, x := range e.Secrets {
+		if extension.IsSecretFamily(x) { // its members are named by the call (WithArgSecrets)
 			continue
 		}
-		src := firstNonEmpty(s.Source, "auto")
-		sv, inSession := h.sec.values[s.Name]
-		if s.Optional { // passed when known, never asked for
+		src := firstNonEmpty(x.Source, "auto")
+		sv, inSession := s.values[x.Name]
+		if x.Optional { // passed when known, never asked for
 			if inSession {
-				vals[s.Name] = sv
-			} else if v, ok := lookupEnv(envName(s)); ok && src != "keychain" {
-				vals[s.Name] = v
-			} else if v, ok := kcGet(s.Name); ok {
-				vals[s.Name] = v
+				vals[x.Name] = sv
+			} else if v, ok := lookupEnv(envName(x)); ok && src != "keychain" {
+				vals[x.Name] = v
+			} else if v, ok := kcGet(x.Name); ok {
+				vals[x.Name] = v
 			}
 			continue
 		}
-		if !inSession && inProject[s.Name] && (src == "auto" || src == "ask" || src == "session") {
-			if v, err := h.projectSecret(root, s.Name); err == nil {
-				vals[s.Name] = v
+		if !inSession && inProject[x.Name] && (src == "auto" || src == "ask" || src == "session") {
+			if v, err := s.project.projectSecret(root, x.Name); err == nil {
+				vals[x.Name] = v
 				continue
 			}
 		}
 		switch {
 		case (src == "auto" || src == "session" || src == "ask" || src == "keychain") && inSession:
-			vals[s.Name] = sv
+			vals[x.Name] = sv
 		case src == "keychain":
-			if v, ok := kcGet(s.Name); ok {
-				vals[s.Name] = v
+			if v, ok := kcGet(x.Name); ok {
+				vals[x.Name] = v
 			} else {
-				missing = append(missing, fmt.Sprintf("no keychain entry for %s (service %q, account %q)", s.Name, keychainService, s.Name))
+				missing = append(missing, fmt.Sprintf("no keychain entry for %s (service %q, account %q)", x.Name, keychainService, x.Name))
 			}
 		case src == "auto" || src == "env":
-			if v, ok := lookupEnv(envName(s)); ok {
-				vals[s.Name] = v
-			} else if v, ok := kcGet(s.Name); ok && src == "auto" {
-				vals[s.Name] = v
+			if v, ok := lookupEnv(envName(x)); ok {
+				vals[x.Name] = v
+			} else if v, ok := kcGet(x.Name); ok && src == "auto" {
+				vals[x.Name] = v
 			} else if src == "env" {
-				missing = append(missing, fmt.Sprintf("environment variable %s is not set (needed for %s)", envName(s), s.Name))
+				missing = append(missing, fmt.Sprintf("environment variable %s is not set (needed for %s)", envName(x), x.Name))
 			} else {
-				ask = append(ask, s)
+				ask = append(ask, x)
 			}
 		case src == "ask":
-			ask = append(ask, s)
+			ask = append(ask, x)
 		default: // session
-			missing = append(missing, s.Name+" has no value for this session; enter it under Tools › Secrets")
+			missing = append(missing, x.Name+" has no value for this session; enter it under Tools › Secrets")
 		}
 	}
-	asker := h.sec.ask
-	h.sec.mu.RUnlock()
+	asker := s.ask
+	s.mu.RUnlock()
 	if len(missing) > 0 {
 		return nil, errors.New(strings.Join(missing, "; "))
 	}
 	if len(ask) > 0 {
 		if asker == nil {
-			asker = h.askThroughUI
+			asker = s.askThroughUI
 		}
 		got, err := asker(ctx, SecretRequest{Tool: e.Name, Secrets: ask, Reason: e.Desc})
 		if err != nil {
 			return nil, err
 		}
-		for _, s := range ask {
-			if v := got[s.Name]; v != "" {
-				vals[s.Name] = v
+		for _, x := range ask {
+			if v := got[x.Name]; v != "" {
+				vals[x.Name] = v
 			} else {
-				return nil, fmt.Errorf("%s was not provided", s.Name)
+				return nil, fmt.Errorf("%s was not provided", x.Name)
 			}
 		}
 	}
-	h.sec.mu.Lock()
-	if h.sec.resolved == nil {
-		h.sec.resolved = map[string]string{}
+	s.mu.Lock()
+	if s.resolved == nil {
+		s.resolved = map[string]string{}
 	}
 	for k, v := range vals {
-		h.Store.Redactor().Add(v)
-		h.sec.resolved[k] = v
+		s.redactor.Add(v)
+		s.resolved[k] = v
 	}
-	h.sec.mu.Unlock()
+	s.mu.Unlock()
 	return vals, nil
 }
 
@@ -325,33 +445,29 @@ func (h *Hub) SetSecretAsker(f func(context.Context, SecretRequest) (map[string]
 	h.sec.mu.Unlock()
 }
 
-func (h *Hub) askThroughUI(ctx context.Context, req SecretRequest) (map[string]string, error) {
+func (s *secretsService) askThroughUI(ctx context.Context, req SecretRequest) (map[string]string, error) {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	req.ID = hex.EncodeToString(b)
 	ch := make(chan secretAnswer, 1)
-	h.sec.mu.Lock()
-	if h.sec.pending == nil {
-		h.sec.pending = map[string]chan secretAnswer{}
+	s.mu.Lock()
+	if s.pending == nil {
+		s.pending = map[string]chan secretAnswer{}
 	}
-	h.sec.pending[req.ID] = ch
-	h.sec.mu.Unlock()
-	defer func() { h.sec.mu.Lock(); delete(h.sec.pending, req.ID); h.sec.mu.Unlock() }()
+	s.pending[req.ID] = ch
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); delete(s.pending, req.ID); s.mu.Unlock() }()
 
 	var names []string
-	for _, s := range req.Secrets {
-		names = append(names, s.Name)
+	for _, x := range req.Secrets {
+		names = append(names, x.Name)
 	}
 	ev := bus.Event{Type: "secret.request", Summary: req.Tool + " needs " + strings.Join(names, ", "),
 		Data: map[string]any{"id": req.ID, "tool": req.Tool, "secrets": req.Secrets, "reason": req.Reason}}
-	if fr, step := flowRunFrom(ctx); fr != "" {
-		ev.RunID, ev.Step = fr, step
-	} else if a := h.runOf(ctx); a != nil {
-		ev.RunID, ev.Step = a.Session.ID, a.Session.Step
-	}
-	h.Bus.Publish(ev)
+	ev.RunID, ev.Step = s.runOf(ctx)
+	s.bus.Publish(ev)
 	done := func(ok bool) {
-		h.Bus.Publish(bus.Event{Type: "secret.resolved", RunID: ev.RunID, Step: ev.Step, Summary: map[bool]string{true: "provided", false: "not provided"}[ok], Data: map[string]any{"id": req.ID, "ok": ok}})
+		s.bus.Publish(bus.Event{Type: "secret.resolved", RunID: ev.RunID, Step: ev.Step, Summary: map[bool]string{true: "provided", false: "not provided"}[ok], Data: map[string]any{"id": req.ID, "ok": ok}})
 	}
 	t := time.NewTimer(AskSecretsTimeout)
 	defer t.Stop()
@@ -362,13 +478,13 @@ func (h *Hub) askThroughUI(ctx context.Context, req SecretRequest) (map[string]s
 			return nil, fmt.Errorf("you declined to provide %s", strings.Join(names, ", "))
 		}
 		if a.remember {
-			h.sec.mu.Lock()
+			s.mu.Lock()
 			for k, v := range a.values {
 				if v != "" {
-					h.sec.values[k] = v
+					s.values[k] = v
 				}
 			}
-			h.sec.mu.Unlock()
+			s.mu.Unlock()
 		}
 		done(true)
 		return a.values, nil
@@ -383,14 +499,18 @@ func (h *Hub) askThroughUI(ctx context.Context, req SecretRequest) (map[string]s
 
 // AnswerSecrets delivers the user's values for a pending request.
 func (h *Hub) AnswerSecrets(id string, values map[string]string, remember bool) error {
-	h.sec.mu.RLock()
-	ch := h.sec.pending[id]
-	h.sec.mu.RUnlock()
+	return h.sec.answer(id, values, remember)
+}
+
+func (s *secretsService) answer(id string, values map[string]string, remember bool) error {
+	s.mu.RLock()
+	ch := s.pending[id]
+	s.mu.RUnlock()
 	if ch == nil {
 		return errors.New("that request is no longer waiting (it may have timed out)")
 	}
 	for _, v := range values {
-		h.Store.Redactor().Add(v)
+		s.redactor.Add(v)
 	}
 	select {
 	case ch <- secretAnswer{values: values, remember: remember}:
@@ -401,10 +521,12 @@ func (h *Hub) AnswerSecrets(id string, values map[string]string, remember bool) 
 }
 
 // CancelSecrets declines a pending request; the tool call fails.
-func (h *Hub) CancelSecrets(id string) error {
-	h.sec.mu.RLock()
-	ch := h.sec.pending[id]
-	h.sec.mu.RUnlock()
+func (h *Hub) CancelSecrets(id string) error { return h.sec.cancel(id) }
+
+func (s *secretsService) cancel(id string) error {
+	s.mu.RLock()
+	ch := s.pending[id]
+	s.mu.RUnlock()
 	if ch == nil {
 		return nil
 	}

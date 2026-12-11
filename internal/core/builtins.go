@@ -188,9 +188,7 @@ var ErrBuiltinsAdminOnly = errors.New("built-in tools can only be viewed and tri
 // BuiltinsVisible says whether the UI may list and try built-in tools: only
 // in admin mode. Regular users never see them; agents always get them.
 func (h *Hub) BuiltinsVisible() bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.adminPriv != nil
+	return h.admin.unlocked()
 }
 
 // CallBuiltin lets an admin try a built-in tool directly (Tools screen).

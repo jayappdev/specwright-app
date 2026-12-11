@@ -5,7 +5,6 @@ package core
 import (
 	"codegen/internal/builtin"
 	"context"
-	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"os"
@@ -67,7 +66,7 @@ type Hub struct {
 	win        windowState         // this window among the others (windows.go)
 	folderLock string              // the claim on the open folder (windows.go)
 	chats      chatState           // live chat sessions (chatflow.go)
-	sec        secretsState        // session secrets, pending prompts, resolved values (secrets.go)
+	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
 	flowRuns   map[string]*flowRun // live flow runs
 	resultsWG  sync.WaitGroup      // results folders being written
@@ -75,12 +74,10 @@ type Hub struct {
 	// Clipboard copies text for a flow output's "copy" action (set by the
 	// desktop app; nil in headless runs).
 	Clipboard func(string) error
-	// admin mode: the decrypted signing key for this session (nil = locked)
-	// and the app-wide catalog of managed tools (global, not per workspace)
-	adminPriv ed25519.PrivateKey
-	adminName string
-	secretKey []byte // the passphrase-protected secrets key, unlocked (secretkey.go)
-	managed   *extension.ManagedStore
+	// admin mode: the signing key, trusted admins and the app-wide catalog
+	// of managed tools (global, not per workspace; admin.go)
+	admin     *adminService
+	secretKey []byte                  // the passphrase-protected secrets key, unlocked (secretkey.go)
 	libs      *extension.LibraryStore // corporate (global) libraries
 	tools     *builtin.Box            // built-in agent tools (read_file, edit_file, …)
 	aiShimDir string                  // claude/copilot launchers put first on tools' PATH ("" = off)
@@ -109,7 +106,7 @@ type Hub struct {
 
 // Options configure New.
 type Options struct {
-	StoreDir string // default store.DefaultDir()
+	StoreDir string // default store.DefaultDir() (FlowWright's home, apphome.go)
 	Agent    string // default "claude"
 	// AIShimExe is this program's path, for the claude/copilot launchers
 	// that count the AI a tool uses itself (see internal/aishim). Empty
@@ -130,6 +127,7 @@ type Options struct {
 // New creates a hub. Call Close when done.
 func New(o Options) (*Hub, error) {
 	if o.StoreDir == "" {
+		moveHome() // a move to ~/.flowwright an admin asked for (apphome.go)
 		o.StoreDir = store.DefaultDir()
 	}
 	safeenv.SetKeep(policyKeepEnv) // commands do not inherit secrets (item 5)
@@ -143,11 +141,12 @@ func New(o Options) (*Hub, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &Hub{Bus: bus.New(), Store: st, Agents: agent.NewRegistry(), ctx: ctx, cancel: cancel,
 		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner}
-	h.sec.values = map[string]string{}
+	h.sec = newSecretsService(st.Redactor(), h.Bus, h, h.secretRunOf)
 	if h.agentName == "" {
 		h.agentName = "claude"
 	}
-	h.managed = extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json"))
+	h.admin = newAdminService(st.Dir(), extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json")))
+	_, _ = store.Claim(h.appClaim()) // this window uses the data folder: no move while it runs (apphome.go)
 	h.libs = extension.NewLibraryStore(filepath.Join(st.Dir(), "managed-libraries.json"))
 	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()

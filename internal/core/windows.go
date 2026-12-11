@@ -131,6 +131,7 @@ func (h *Hub) releaseClaims() {
 		_ = os.Remove(focusFile(lock))
 	}
 	store.Release(filepath.Join(h.windowsDir(), "housekeeping.lock"))
+	store.Release(h.appClaim())
 }
 
 // NewWindowResult says what OpenNewWindow did.

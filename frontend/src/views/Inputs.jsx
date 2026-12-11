@@ -1,6 +1,15 @@
 import { useEffect } from "react";
 import { backend } from "../backend.js";
-import { S, update, toast, errMsg, saveProfile, saveWorkflow, downloadProjectZip } from "../store.js";
+import {
+  S,
+  update,
+  toast,
+  errMsg,
+  saveProfile,
+  saveWorkflow,
+  downloadProjectZip,
+  openWorkspace,
+} from "../store.js";
 import { ProjectPicker } from "../ProjectPicker.jsx";
 import { NeedWorkspace, WorkspaceBar } from "./Wizard.jsx";
 import { ModelPicker } from "../ModelPicker.jsx";
@@ -434,7 +443,7 @@ const slugName = (s) =>
 // the Spec Kit download (FlowWright does not ship it): poll while it runs
 async function refreshSpecKit() {
   try {
-    S.ws = { ...S.ws, speckit: { ...(S.ws.speckit || {}), ...(await backend.SpecKitInfo()) } };
+    S.ws = { ...S.ws, speckit: await backend.SpecKitInfo() }; // the whole state: merging kept a finished download's "downloading"
     update();
   } catch {
     /* ignore */
@@ -443,13 +452,23 @@ async function refreshSpecKit() {
 }
 async function downloadSpecKit(force) {
   try {
-    S.ws = { ...S.ws, speckit: { ...(S.ws.speckit || {}), ...(await backend.DownloadSpecKit(force)) } };
+    S.ws = { ...S.ws, speckit: await backend.DownloadSpecKit(force) }; // the whole state: merging kept a finished download's "downloading"
     update();
     refreshSpecKit();
   } catch (e) {
     toast(errMsg(e), "error");
   }
 }
+
+// the workspace's folders where Spec Kit can be set up around code already there
+async function loadSpecFolders() {
+  const k = sk();
+  k.folders = (await backend.SpecFolders().catch(() => null)) || [];
+  update();
+}
+
+// tracks that work on code that already exists
+const EXISTING_CODE = ["bugfix", "change", "refactor", "modernize", "migrate"];
 
 async function initSpecKit(project, integration) {
   const k = sk();
@@ -462,6 +481,7 @@ async function initSpecKit(project, integration) {
     const ws = await backend.Workspace();
     S.ws = { ...S.ws, ...ws };
     S.wf = ws.workflow;
+    loadSpecFolders();
     toast(
       `Spec Kit ${r.version} is set up for ${INTEGRATIONS.find((x) => x[0] === r.integration)?.[1] || r.integration}.`,
     );
@@ -477,6 +497,7 @@ function SpecKitCard() {
     info = S.ws.speckit || { initialized: S.ws.specKit };
   useEffect(() => {
     refreshSpecKit();
+    loadSpecFolders();
   }, [S.ws?.root]);
   const def = k.integration || info.integration || (S.setup.provider === "copilot" ? "copilot" : "claude");
   const integ = INTEGRATIONS.find((x) => x[0] === def) || INTEGRATIONS[0];
@@ -484,11 +505,25 @@ function SpecKitCard() {
   const r = k.result,
     cur = info.project || "",
     projects = S.ws.projects || [];
-  const creating = k.newMode || !projects.length; // a new project folder
-  const name = creating ? (k.name ?? (projects.length ? "" : slugName(S.ws.name) + "-app")) : cur;
-  const nameOk = !name || /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name);
-  const taken = creating && projects.some((x) => x.name === name);
-  const newFolder = creating && !!name && name !== cur;
+  const creating = k.newMode || !projects.length; // a project not set up yet
+  const folders = k.folders || [];
+  // where: "+new" (a new folder), "." (the workspace's own folder) or an
+  // existing folder; tracks on existing code start from the code
+  const existingFirst = EXISTING_CODE.includes((S.wf?.id || "").split("@")[0]);
+  const where =
+    k.where && (k.where === "+new" || folders.some((f) => f.name === k.where))
+      ? k.where
+      : (existingFirst && folders.find((f) => f.entries > 0)?.name) || "+new";
+  const inNew = creating && where === "+new";
+  const here = folders.find((f) => f.name === where);
+  const name = inNew
+    ? (k.name ?? (projects.length ? "" : slugName(S.ws.name) + "-app"))
+    : creating
+      ? where
+      : cur;
+  const nameOk = !inNew || !name || /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name);
+  const taken = inNew && (projects.some((x) => x.name === name) || folders.some((f) => f.name === name));
+  const newFolder = inNew && !!name && name !== cur;
   return (
     <div className="card sk-card" id="in-speckit">
       <div className="card-head">
@@ -521,10 +556,10 @@ function SpecKitCard() {
           </>
         ) : (
           <>
-            Create the project in its own folder inside this workspace and set it up with GitHub Spec Kit,
-            like{" "}
+            Set up GitHub Spec Kit in a new folder of this workspace, or around code that is already here (a
+            bugfix, a modernization): the code stays where it is. Like{" "}
             <code className="inline-code">
-              specify init {name || "my-project"} --integration {def}
+              specify init {where === "." ? "--here" : name || "my-project"} --integration {def}
             </code>
             .
           </>
@@ -582,8 +617,39 @@ function SpecKitCard() {
           )}
         </div>
       )}
+      {creating && (
+        <div className="sk-row">
+          <label className="field inline">
+            <span>Where</span>
+            <select
+              id="sk-where"
+              value={where}
+              disabled={k.busy}
+              onChange={(e) => {
+                k.where = e.target.value;
+                k.result = null;
+                update();
+              }}
+            >
+              <option value="+new">A new folder in this workspace</option>
+              {folders.map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.label}
+                  {f.entries ? "" : " · empty"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="muted sk-where">
+            Code somewhere else?{" "}
+            <button className="link" disabled={k.busy} onClick={() => openWorkspace(null, true)}>
+              Open its folder as the workspace
+            </button>
+          </span>
+        </div>
+      )}
       <div className="sk-row">
-        {creating && (
+        {inNew && (
           <label className="field inline">
             <span>{projects.length ? "New project folder" : "Project folder"}</span>
             <input
@@ -619,13 +685,16 @@ function SpecKitCard() {
           </select>
         </label>
         <button
-          className={"btn " + (info.initialized && !newFolder ? "secondary" : "primary")}
-          disabled={k.busy || !nameOk || taken || (creating && !name)}
+          className={
+            "btn " + (info.initialized && !newFolder && !(creating && here) ? "secondary" : "primary")
+          }
+          disabled={k.busy || !nameOk || taken || (inNew && !name)}
           onClick={async () => {
-            await initSpecKit(name, def);
+            await initSpecKit(inNew ? name : creating ? where : name, def);
             if (k.result) {
               k.newMode = false;
               k.name = null;
+              k.where = null;
               update();
             }
           }}
@@ -636,11 +705,13 @@ function SpecKitCard() {
               : "Setting up…"
             : newFolder
               ? `Create ${name}/ and set up Spec Kit`
-              : !info.initialized
-                ? "Set up Spec Kit"
-                : (info.integrations || []).includes(def)
-                  ? "Refresh Spec Kit files and context"
-                  : `Add ${integ[1]}`}
+              : creating && here
+                ? `Set up Spec Kit in ${where === "." ? "this folder" : where + "/"}`
+                : !info.initialized
+                  ? "Set up Spec Kit"
+                  : (info.integrations || []).includes(def)
+                    ? "Refresh Spec Kit files and context"
+                    : `Add ${integ[1]}`}
         </button>
         {info.initialized && !creating && (
           <button
@@ -718,8 +789,16 @@ function SpecKitCard() {
         <summary>What it sets up</summary>
         <ol>
           <li>
-            <b>The project folder</b> <code className="inline-code">{name || cur || "my-project"}/</code> in
-            this workspace: Spec Kit, the specs and the code all go there, and every step runs inside it.
+            <b>The project folder</b>{" "}
+            {where === "." && creating ? (
+              "this workspace's own folder"
+            ) : (
+              <>
+                <code className="inline-code">{name || cur || "my-project"}/</code> in this workspace
+              </>
+            )}
+            : Spec Kit, the specs and the code all go there, and every step and tool runs inside it. Code
+            already there stays where it is.
           </li>
           <li>
             <b>The Spec Kit template:</b> <code className="inline-code">.specify/</code> (constitution,

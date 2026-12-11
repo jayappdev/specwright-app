@@ -1,6 +1,7 @@
 package core
 
 import (
+	"codegen/internal/apphome"
 	"context"
 	"encoding/json"
 	"errors"
@@ -170,6 +171,17 @@ func (h *Hub) Env() []string {
 	if h.aiShimDir != "" {
 		env = append(env, aishim.EnvDir+"="+h.aiShimDir)
 	}
+	return append(env, h.toolPlaces()...)
+}
+
+// toolPlaces tells a tool where it works: in the Spec workflow's folder
+// (extension.WorkDir), with FlowWright's home for anything it keeps of its
+// own.
+func (h *Hub) toolPlaces() []string {
+	env := []string{"FLOWWRIGHT_HOME=" + apphome.Home()}
+	if d := h.specDir(); d != "" {
+		env = append(env, extension.WorkDirEnv+"="+d)
+	}
 	return env
 }
 
@@ -297,14 +309,7 @@ func (h *Hub) DeleteExtension(name string) error {
 
 // SetSecret keeps a secret value in memory for this session.
 func (h *Hub) SetSecret(name, value string) {
-	h.sec.mu.Lock()
-	if value == "" {
-		delete(h.sec.values, name)
-	} else {
-		h.sec.values[name] = value
-	}
-	h.sec.mu.Unlock()
-	h.Store.Redactor().Add(value)
+	h.sec.setSessionValue(name, value)
 }
 
 // GenerateRequest asks the agent to write an extension.
@@ -887,9 +892,7 @@ drain:
 	leak := false
 	all := agentText.String() + res.Text + tr.Output
 	for _, s := range d.Secrets {
-		h.sec.mu.RLock()
-		v := h.sec.resolved[s.Name]
-		h.sec.mu.RUnlock()
+		v := h.sec.resolvedValue(s.Name)
 		if v != "" && strings.Contains(all, v) {
 			leak = true
 		}
@@ -901,9 +904,7 @@ drain:
 			ans = strings.TrimSpace(agentText.String())
 		}
 		for _, s := range d.Secrets {
-			h.sec.mu.RLock()
-			v := h.sec.resolved[s.Name]
-			h.sec.mu.RUnlock()
+			v := h.sec.resolvedValue(s.Name)
 			if v != "" {
 				ans = strings.ReplaceAll(ans, v, "[REDACTED]")
 			}

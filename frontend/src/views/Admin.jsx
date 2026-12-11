@@ -207,6 +207,129 @@ function LockCard({ a }) {
   );
 }
 
+// HomeCard: where FlowWright keeps its own files (~/.flowwright), and the
+// admin-only move there from where earlier versions kept them. The move
+// happens at the next start, before anything is opened.
+function HomeCard({ a }) {
+  const [h, setH] = useState(null),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    backend
+      .FlowWrightHome()
+      .then(setH)
+      .catch(() => setH(null)); // not offered (an older backend, the browser mock)
+  }, [a.unlocked]);
+  if (!h) return null;
+  const act = async (fn, done) => {
+    setBusy(true);
+    try {
+      setH(await fn());
+      toast(done);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+  const when = (t) => (t ? new Date(t).toLocaleString() : "");
+  return (
+    <div className="card" id="admin-home">
+      <div className="card-head">
+        <Icon.home />
+        <h3>FlowWright home</h3>
+        {h.requested ? (
+          <span className="badge badge-warn">moves at next start</span>
+        ) : h.legacy ? (
+          <span className="badge badge-warn">earlier location</span>
+        ) : (
+          <span className="badge">in place</span>
+        )}
+      </div>
+      <p className="muted">
+        FlowWright keeps its own files (history, settings, keys, the Spec Kit download, managed tools and the
+        projects kept on this computer only) in one folder, set when it first starts. Your projects never
+        move.
+      </p>
+      <dl className="kv">
+        <dt>Home</dt>
+        <dd>
+          <code className="inline-code">{h.home}</code>
+        </dd>
+        <dt>Data</dt>
+        <dd>
+          <code className="inline-code">{h.data}</code>
+        </dd>
+        <dt>Projects kept here</dt>
+        <dd>
+          <code className="inline-code">{h.projects}</code>
+        </dd>
+      </dl>
+      {h.inUse && h.inUse !== h.data && (
+        <p className="muted">
+          This app was started with its own data folder, <code className="inline-code">{h.inUse}</code>, which
+          does not move.
+        </p>
+      )}
+      {h.lastError && <p className="err-text">The last move did not happen: {h.lastError}</p>}
+      {h.requested ? (
+        <>
+          <p>
+            {h.requested.by} asked on {when(h.requested.at)} to move these files to{" "}
+            <code className="inline-code">{h.home}</code>.{" "}
+            <b>Close every FlowWright window, then start it again.</b> The files move before anything opens.
+            The earlier folders are kept as backups.
+          </p>
+          <div className="row-actions">
+            <button
+              className="btn secondary"
+              disabled={busy || !h.canMove}
+              onClick={() => act(() => backend.CancelHomeMove(), "The move is cancelled.")}
+            >
+              Cancel the move
+            </button>
+          </div>
+        </>
+      ) : h.legacy ? (
+        <>
+          <p>
+            These files are still where an earlier version of FlowWright kept them. Moving them to{" "}
+            <code className="inline-code">{h.home}</code> copies them, checks the copy, keeps the earlier
+            folders as backups and leaves a link in their place, so nothing that points there breaks.
+          </p>
+          <div className="row-actions">
+            <button
+              className="btn primary"
+              disabled={busy || !h.canMove}
+              onClick={async () => {
+                if (
+                  await confirmDialog(
+                    `They move to ${h.home} when FlowWright next starts with no other window open.`,
+                    { title: "Move FlowWright's files at the next start?", ok: "Move at next start" },
+                  )
+                )
+                  act(() => backend.RequestHomeMove(), "FlowWright's files move at the next start.");
+              }}
+            >
+              Move to {h.home} at next start
+            </button>
+            {!h.canMove && <span className="muted">Unlock admin mode to move them.</span>}
+          </div>
+        </>
+      ) : h.moved ? (
+        <div className="muted">
+          Moved on {when(h.moved.at)}. The earlier folders are kept as backups:
+          <ul>
+            {Object.values(h.moved.backups || {}).map((b) => (
+              <li key={b}>
+                <code className="inline-code">{b}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function ManagedCard({ a }) {
   const list = S.managed || [];
   const retire = async (t) => {
@@ -524,6 +647,7 @@ export function Admin() {
       </LearnMore>
       <KeySetup a={a} />
       <LockCard a={a} />
+      <HomeCard a={a} />
       <ManagedCard a={a} />
       <BuiltinsCard a={a} />
       <TrustCard a={a} />

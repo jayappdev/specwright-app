@@ -2,10 +2,13 @@ package core
 
 import (
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"codegen/internal/extension"
 	"codegen/internal/workflow"
 )
 
@@ -95,4 +98,64 @@ func TestLegacyWorkflowMovesToProject(t *testing.T) {
 		t.Fatal(fresh.ID)
 	}
 	_ = os.Remove(workflow.Path(root, "speckit"))
+}
+
+// Code that is already there (a bugfix, a modernization) gets Spec Kit set
+// up around it, in the workspace's own folder or an existing subfolder,
+// and none of it moves.
+func TestSpecKitInExistingFolders(t *testing.T) {
+	usePolicy(t, "")
+	h, ws := newHub(t)
+	seedSpecKit(t, h)
+	legacy := filepath.Join(ws, "legacy-billing")
+	if err := os.MkdirAll(filepath.Join(legacy, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(legacy, "src", "Main.java"), []byte("class Main {}\n"), 0o644)
+	fs, err := h.SpecFolders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]int{}
+	for _, f := range fs {
+		names[f.Name] = f.Entries
+	}
+	if _, ok := names["."]; !ok || names["legacy-billing"] != 1 {
+		t.Fatalf("%+v", fs)
+	}
+
+	if _, err := h.InitSpecKit("legacy-billing", "claude"); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(legacy, "src", "Main.java")); err != nil || string(b) != "class Main {}\n" {
+		t.Fatalf("the code moved or changed: %q %v", b, err)
+	}
+	if h.specDir() != legacy {
+		t.Fatalf("steps run in %s", h.specDir())
+	}
+	// tools work there too, finding their own files from the workspace
+	if !slices.Contains(h.Env(), extension.WorkDirEnv+"="+legacy) {
+		t.Fatalf("tools are not told to work in %s: %v", legacy, h.Env())
+	}
+	fs, _ = h.SpecFolders()
+	for _, f := range fs {
+		if f.Name == "legacy-billing" {
+			t.Fatal("a folder with Spec Kit is still offered")
+		}
+	}
+
+	// the workspace's own folder, explicitly, even with a project chosen before
+	if _, err := h.InitSpecKit(".", "claude"); err != nil {
+		t.Fatal(err)
+	}
+	if h.specRel() != "" || h.specDir() != h.Root() {
+		t.Fatalf("project %q in %s", h.specRel(), h.specDir())
+	}
+	if _, err := os.Stat(filepath.Join(ws, ".specify")); err != nil {
+		t.Fatal("Spec Kit is not in the workspace's own folder")
+	}
+	ps, _ := h.SpecProjects()
+	if len(ps) != 2 || ps[0].Name != "" || !ps[0].Current || ps[1].Name != "legacy-billing" {
+		t.Fatalf("%+v", ps)
+	}
 }
