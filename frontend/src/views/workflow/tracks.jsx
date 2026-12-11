@@ -1,6 +1,15 @@
 import { backend } from "../../backend.js";
 import { confirmDialog } from "../../Dialog.jsx";
-import { S, update, toast, errMsg, currentStep, loadStepEvents, loadHarness } from "../../store.js";
+import {
+  S,
+  update,
+  toast,
+  errMsg,
+  currentStep,
+  loadStepEvents,
+  loadHarness,
+  loadSlices,
+} from "../../store.js";
 
 // What the project's work is (core/tracks.go, workflow/tracks.go): a new
 // feature (the Spec workflow), or a change to the existing project, which
@@ -91,6 +100,7 @@ export async function switchTrack(track) {
     S.sel = currentStep(wf);
     update();
     loadHarness();
+    loadSlices();
     loadStepEvents(S.sel);
   } catch (e) {
     toast(errMsg(e), "error");

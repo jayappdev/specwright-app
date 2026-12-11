@@ -534,3 +534,51 @@ func TestModernizeBuildFirst(t *testing.T) {
 		}
 	}
 }
+
+// How far the slices of the change under way have got, and Next slice
+// refused once every one is ticked.
+func TestSliceProgress(t *testing.T) {
+	h, ws := newHub(t)
+	if p, err := h.SliceProgress(); err != nil || p.Folder != "" || len(p.Slices) != 0 {
+		t.Fatal("the Spec workflow has no slices", p, err)
+	}
+	if _, err := h.SwitchTrack(workflow.TrackModernize); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := h.SliceProgress(); p.Folder != "" {
+		t.Fatal("no change yet", p)
+	}
+	dir := filepath.Join(ws, "changes", "001-java25-ejf")
+	_ = os.MkdirAll(dir, 0o755)
+	write := func(body string) {
+		if err := os.WriteFile(filepath.Join(dir, "slices.md"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("# Slices\n\n## C1 Java 25\n- [x] S1 Build on Java 25: pom, toolchain\n- [x] S2 Replace javax: jakarta imports\n\n## C2 Screens on EJF\n- [ ] S3 Shared components: header, table\n- [ ] S4 Redemption screen\n")
+	_ = os.WriteFile(filepath.Join(dir, "verify-S1.md"), []byte("All green.\n\nVERIFIED\n"), 0o644)
+	p, err := h.SliceProgress()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Folder != "changes/001-java25-ejf" || len(p.Slices) != 4 || p.Done != 2 || p.Passed != 1 || p.Left != 2 || p.Next == nil || p.Next.N != 3 || p.Next.Name != "Shared components" {
+		t.Fatalf("%+v next %+v", p, p.Next)
+	}
+	h.mu.Lock()
+	for i := range h.wf.Steps {
+		h.wf.Steps[i].Status = "done"
+	}
+	h.mu.Unlock()
+	if err := h.NextSlice(); err != nil {
+		t.Fatal("slices are left", err)
+	}
+	write("## C1 Java 25\n- [x] S1 Build on Java 25\n- [x] S2 Replace javax\n")
+	h.mu.Lock()
+	for i := range h.wf.Steps {
+		h.wf.Steps[i].Status = "done"
+	}
+	h.mu.Unlock()
+	if err := h.NextSlice(); err == nil || !strings.Contains(err.Error(), "all 2 slices") {
+		t.Fatal("every slice is done", err)
+	}
+}

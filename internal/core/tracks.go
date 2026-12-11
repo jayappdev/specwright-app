@@ -386,6 +386,9 @@ func (h *Hub) NextSlice() error {
 	if h.activeRun() != nil {
 		return errors.New("a step is still running")
 	}
+	if p, err := h.SliceProgress(); err == nil && len(p.Slices) > 0 && p.Left == 0 {
+		return fmt.Errorf("all %d slices in %s/slices.md are done: start the next change, or add slices to slices.md first", len(p.Slices), p.Folder)
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	t := workflow.TrackByID(workflow.TrackOf(h.wf.ID))

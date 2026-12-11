@@ -109,16 +109,27 @@ export function ImpactNote({ wf, st }) {
 export function NextActions({ wf, link }) {
   const t = trackOf(wf);
   const cls = link ? "link" : "btn secondary";
+  const p = S.slices,
+    allSliced = t.slices && p && p.left === 0;
   return (
     <>
       {t.slices && (
         <button
           className={link ? "link" : "btn primary"}
           style={link ? { marginLeft: "auto" } : undefined}
-          title="When slices.md has slices left: the slice and its check go back to pending"
+          title={
+            allSliced
+              ? "Every slice in slices.md is done: start the next change"
+              : "The next slice and its check go back to pending"
+          }
+          disabled={allSliced}
           onClick={() => backend.NextSlice().catch((e) => toast(errMsg(e), "error"))}
         >
-          Next slice
+          {allSliced
+            ? "All slices done"
+            : p?.next
+              ? `Next slice: S${p.next.n} (${p.left} left)`
+              : "Next slice"}
         </button>
       )}
       <button
@@ -129,5 +140,47 @@ export function NextActions({ wf, link }) {
         {t.next === "iteration" ? "Start next iteration" : `Start the next ${t.next}`}
       </button>
     </>
+  );
+}
+
+// SliceCount: how many slices of the change are done and left, and the
+// next one (Modernize, Migrate; from Plan slices on)
+export function SliceCount() {
+  const p = S.slices;
+  if (!p?.slices?.length) return null;
+  const n = p.slices.length,
+    unchecked = p.done - p.passed;
+  return (
+    <div className={"banner slice-count" + (p.left === 0 ? " all-done" : "")}>
+      <div className="slice-count-text">
+        {p.left === 0 ? (
+          <>
+            <b>All {n} slices done.</b> Start the next change when you are ready.
+          </>
+        ) : (
+          <>
+            <b>
+              Slices: {p.done} of {n} done · {p.left} left
+            </b>
+            {unchecked > 0 && <span className="muted"> ({unchecked} not verified yet)</span>}
+            {p.next && (
+              <>
+                {" "}
+                · next: <b>S{p.next.n}</b> {p.next.name}
+              </>
+            )}
+          </>
+        )}
+        <span className="muted"> · {p.folder}/slices.md</span>
+      </div>
+      <div
+        className="dz-bar"
+        style={{ flex: "none", width: "100%", height: 8 }}
+        aria-label={`${p.done} of ${n} slices done`}
+      >
+        <span className="dz-bar-ok" style={{ width: `${(100 * p.passed) / n}%` }} />
+        <span className="dz-bar-wait" style={{ width: `${(100 * unchecked) / n}%` }} />
+      </div>
+    </div>
   );
 }
