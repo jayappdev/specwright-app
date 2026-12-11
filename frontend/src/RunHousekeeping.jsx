@@ -259,9 +259,27 @@ export function RunActions({ area, runs, run }) {
 }
 
 // Settings › Runs › Housekeeping: after how many days runs are archived.
+// what the last pass deleted for good, for a toast
+const freedNote = (h) =>
+  h?.lastDeleted
+    ? ` Deleted ${h.lastDeleted} archived item${h.lastDeleted === 1 ? "" : "s"}, freeing ${mb(h.lastFreed || 0)}.`
+    : "";
+
+// measure: what the work area takes (null while measuring)
+function measure(set) {
+  set(null);
+  backend
+    .WorkAreaSpace()
+    .then(set)
+    .catch(() => set(false)); // not offered (an older backend, the browser mock)
+}
+
 export function HousekeepingCard() {
+  const [space, setSpace] = useState(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     loadHousekeeping();
+    measure(setSpace);
   }, []);
   useEffect(() => {
     if (S.scrollTo === "housekeeping") {
@@ -277,13 +295,17 @@ export function HousekeepingCard() {
         playgroundDays: +s.playgroundDays || 0,
         historyDays: +s.historyDays || 0,
         resultsDays: +s.resultsDays || 0,
+        deleteArchivedDays: +s.deleteArchivedDays || 0,
+        archiveFolderDays: +s.archiveFolderDays || 0,
       });
       const { lastArchived: a = 0, lastPruned: d = 0 } = S.housekeeping;
       toast(
         "Saved." +
           (a ? ` Archived ${a} run${a === 1 ? "" : "s"} now.` : "") +
-          (d ? ` Deleted the results folders of ${d} run${d === 1 ? "" : "s"}.` : ""),
+          (d ? ` Deleted the results folders of ${d} run${d === 1 ? "" : "s"}.` : "") +
+          freedNote(S.housekeeping),
       );
+      measure(setSpace);
       for (const a of ["playground", "history"]) hk(a);
       S.pg && (S.pg.loaded = false);
       update();
@@ -291,6 +313,37 @@ export function HousekeepingCard() {
       toast(errMsg(e), "error");
     }
   };
+  const cleanNow = async () => {
+    setBusy(true);
+    try {
+      S.housekeeping = await backend.CleanUpNow();
+      toast("Cleaned up." + (freedNote(S.housekeeping) || " Nothing was old enough to delete."));
+      for (const a of ["playground", "history"]) hk(a);
+      measure(setSpace);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+  const after = (k, label, note) => (
+    <label className="field">
+      <span className="muted">{label}</span>
+      <div className="hk-days">
+        <input
+          type="number"
+          min="0"
+          max="3650"
+          aria-label={label}
+          value={s[k] ?? 0}
+          onChange={(e) => {
+            s[k] = e.target.value;
+            update();
+          }}
+        />
+        <span className="muted">{note}</span>
+      </div>
+    </label>
+  );
   const days = (k, label) => (
     <label className="field">
       <span className="muted">{label}</span>
@@ -342,16 +395,38 @@ export function HousekeepingCard() {
           </span>
         </div>
       </label>
+      <h4 style={{ margin: "14px 0 4px" }}>Free up space</h4>
+      <p className="muted" style={{ margin: "0 0 8px" }}>
+        Delete what has been archived for a while, for good. Leave a few days to restore something archived by
+        mistake.
+      </p>
+      {after(
+        "deleteArchivedDays",
+        "Delete archived runs",
+        "days after they were archived (0: never). Their log, their History entry and their results folder go; the usage and cost figures stay.",
+      )}
+      {after(
+        "archiveFolderDays",
+        "Delete archived tools (this project's .codegen/archive/)",
+        "days after they were archived (0: never), with the packages installed for them.",
+      )}
+      <SpaceUsed space={space} />
       <div className="row-actions">
         <button className="btn primary" onClick={save}>
           Save and apply now
+        </button>
+        <button className="btn secondary" disabled={busy} onClick={cleanNow}>
+          {busy ? "Cleaning up…" : "Clean up now"}
         </button>
         {s.lastRun && (
           <span className="muted">
             Last checked {new Date(s.lastRun).toLocaleString()}
             {s.lastArchived ? ` · archived ${s.lastArchived}` : ""}
-            {s.lastPruned ? ` · deleted ${s.lastPruned} results folders` : ""}. Checked again every 6 hours
-            while the app is open.
+            {s.lastPruned ? ` · deleted ${s.lastPruned} results folders` : ""}
+            {s.lastDeleted
+              ? ` · deleted ${s.lastDeleted} archived item${s.lastDeleted === 1 ? "" : "s"} (${mb(s.lastFreed || 0)})`
+              : ""}
+            . Checked again every 6 hours while the app is open.
           </span>
         )}
       </div>
@@ -360,7 +435,40 @@ export function HousekeepingCard() {
 }
 
 const mb = (n) =>
-  n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+  n >= 1 << 30
+    ? `${(n / (1 << 30)).toFixed(2)} GB`
+    : n >= 1 << 20
+      ? `${(n / (1 << 20)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+// SpaceUsed: what the open project's .codegen and FlowWright's data folder
+// take, largest first.
+function SpaceUsed({ space }) {
+  if (space === false) return null;
+  if (!space) return <p className="muted">Measuring the space used…</p>;
+  const rows = [...(space.project || []).filter((u) => u.bytes >= 1 << 20), space.data];
+  return (
+    <details className="hk-space" open>
+      <summary>
+        Space used: <b>{mb(space.total)}</b>
+      </summary>
+      <table className="hk-space-table">
+        <tbody>
+          {rows.map((u) => (
+            <tr key={u.path + u.name}>
+              <td>
+                <code className="inline-code" title={u.path}>
+                  {u.name}
+                </code>
+              </td>
+              <td style={{ textAlign: "right" }}>{mb(u.bytes)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
 
 // The history database (store/db.go, store/backup.go): its size, what it
 // holds, and its daily copies.

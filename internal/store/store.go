@@ -280,6 +280,37 @@ func (s *Store) SetRunMeta(id string, archived *bool, group *string) error {
 	return s.dbPutRun(r)
 }
 
+// DeleteRun deletes a run for good: its record, its events and its place
+// in history search. The usage ledger keeps what the run cost.
+func (s *Store) DeleteRun(id string) error {
+	if _, err := s.GetRun(id); err != nil {
+		return err
+	}
+	if s.db != nil {
+		tx, err := s.db.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		for _, q := range []string{`DELETE FROM runs WHERE id=?`, `DELETE FROM search WHERE run_id=?`} {
+			if _, err := tx.Exec(q, id); err != nil {
+				return err
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range []string{s.runPath(id), s.metaPath(id)} {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
 // Append records one event of a run.
 func (s *Store) Append(e bus.Event) error {
 	return s.reportWrite("record an event of run "+e.RunID, s.appendEvent(e))

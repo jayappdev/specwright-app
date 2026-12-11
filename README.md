@@ -54,7 +54,7 @@ The Tools list has a search box (name, description or `#tag`), **Group by Source
 
 ### Archiving runs
 
-The Playground and History lists have a search box, **Active / Archived**, groups (collapsible headings) and **Select** to archive, restore or group several runs at once; the open run has **Archive** / **Restore** and **Group…**. Archived runs are hidden, not deleted. **Appearance › Housekeeping** sets after how many days finished runs are archived automatically — separately for Playground prompts and for History (workflow steps and flow runs); 0 is never. It applies on save, at start and every 6 hours; running runs are never archived. Archived flow runs also leave the Run flows list.
+The Playground and History lists have a search box, **Active / Archived**, groups (collapsible headings) and **Select** to archive, restore or group several runs at once; the open run has **Archive** / **Restore** and **Group…**. Archived runs are hidden, not deleted. **Appearance › Housekeeping** sets after how many days finished runs are archived automatically — separately for Playground prompts and for History (workflow steps and flow runs); 0 is never. It applies on save, at start and every 6 hours; running runs are never archived. Archived flow runs also leave the Run flows list. **Free up space** in the same card deletes, for good, archived runs (their log, History entry and results folder; the usage and cost figures stay) and the project's archived tools (`.codegen/archive/<date-time>/`, with their installed packages) a set number of days after they were archived (0 is never, the default). It shows what the project's `.codegen` and FlowWright's data folder take, largest first, and **Clean up now** applies it at once.
 
 ### Built-in tools
 
