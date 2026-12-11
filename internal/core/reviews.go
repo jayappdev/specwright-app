@@ -173,6 +173,15 @@ func (h *Hub) runReview(path string, r harness.Review, p harness.Persona) {
 	} else {
 		r.State = harness.ReviewDone
 	}
+	desc := fmt.Sprintf("%s review by the %s persona, v%d (%s): %s", h.stepTitle(r.Step), p.Name, p.Version, p.Source, r.CountText())
+	if r.State == harness.ReviewFailed {
+		desc = fmt.Sprintf("%s review by the %s persona failed: %s", h.stepTitle(r.Step), p.Name, r.Error)
+	}
+	// recorded before its findings show: once they do, the approver can
+	// act on them, and that must come after the review in the record
+	_, _, rec := h.recordFor(r.Step)
+	_ = harness.Append(rec, harness.Entry{Step: r.Step, Persona: p.ID, PersonaVersion: r.PersonaVersion, Person: "AI", Run: r.Run, Item: r.ID,
+		Action: harness.Reviewed, Description: desc})
 	_, _ = harness.UpdateReviews(path, func(rs []harness.Review) ([]harness.Review, error) {
 		for i := range rs {
 			if rs[i].ID == r.ID {
@@ -181,13 +190,6 @@ func (h *Hub) runReview(path string, r harness.Review, p harness.Persona) {
 		}
 		return rs, nil
 	})
-	desc := fmt.Sprintf("%s review by the %s persona, v%d (%s): %s", h.stepTitle(r.Step), p.Name, p.Version, p.Source, r.CountText())
-	if r.State == harness.ReviewFailed {
-		desc = fmt.Sprintf("%s review by the %s persona failed: %s", h.stepTitle(r.Step), p.Name, r.Error)
-	}
-	_, _, rec := h.recordFor(r.Step)
-	_ = harness.Append(rec, harness.Entry{Step: r.Step, Persona: p.ID, PersonaVersion: r.PersonaVersion, Person: "AI", Run: r.Run, Item: r.ID,
-		Action: harness.Reviewed, Description: desc})
 	h.Bus.Publish(bus.Event{Type: "harness.changed", Step: r.Step, Summary: desc})
 }
 
