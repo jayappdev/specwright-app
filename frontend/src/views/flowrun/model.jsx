@@ -342,9 +342,27 @@ export function AIActions() {
       toast(errMsg(e), "error");
     }
   };
+  // folded to one line unless opened (remembered): the run's button stays in view
+  const open = !!S.layout["fr:ai:open"];
+  const names = (on) =>
+    AI_KINDS.filter(([k]) => allowed.includes(k) === on)
+      .map(([, label]) => label.toLowerCase())
+      .join(", ");
   return (
-    <div className="card fr-ai-actions" role="region" aria-label="What the AI may do without asking">
-      <div className="card-head">
+    <div
+      className={"card fr-ai-actions" + (open ? "" : " folded")}
+      role="region"
+      aria-label="What the AI may do without asking"
+    >
+      <button
+        className="card-head fr-ai-toggle"
+        aria-expanded={open}
+        onClick={() => {
+          if (open) delete S.layout["fr:ai:open"];
+          else S.layout["fr:ai:open"] = 1;
+          update();
+        }}
+      >
         <Icon.shield />
         <h3>What the AI may do without asking</h3>
         {allowed.length ? (
@@ -352,28 +370,41 @@ export function AIActions() {
         ) : (
           <span className="badge">asks first</span>
         )}
-      </div>
-      <p className="wf-desc">
-        This flow's AI steps ask you before these actions. A scheduled or triggered run has nobody to answer,
-        so the step waits 10 minutes and then fails. Tick what this flow's AI may do unasked; it applies to
-        this flow in this project only, and other flows still ask.
-      </p>
-      <ul className="fr-ai-list">
-        {AI_KINDS.map(([k, label, hint]) => (
-          <li key={k}>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={allowed.includes(k)}
-                onChange={(e) => toggle(k, e.target.checked)}
-              />
-              <span>
-                <b>{label}</b> <span className="muted">· {hint}</span>
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
+        {!open && (
+          <span className="muted fr-ai-sum">
+            {allowed.length ? `Unasked: ${names(true)}` : "Asks before every one of them"}
+            {allowed.length && allowed.length < AI_KINDS.length ? ` · asks first: ${names(false)}` : ""}
+          </span>
+        )}
+        <span className="fr-ai-caret" aria-hidden="true">
+          {open ? "▾" : "▸"}
+        </span>
+      </button>
+      {open && (
+        <div className="fr-ai-body">
+          <p className="wf-desc">
+            This flow's AI steps ask you before these actions. A scheduled or triggered run has nobody to
+            answer, so the step waits 10 minutes and then fails. Tick what this flow's AI may do unasked; it
+            applies to this flow in this project only, and other flows still ask.
+          </p>
+          <ul className="fr-ai-list">
+            {AI_KINDS.map(([k, label, hint]) => (
+              <li key={k}>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={allowed.includes(k)}
+                    onChange={(e) => toggle(k, e.target.checked)}
+                  />
+                  <span>
+                    <b>{label}</b> <span className="muted">· {hint}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

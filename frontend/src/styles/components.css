@@ -1940,3 +1940,52 @@ button.pe-chip:hover:not(:disabled) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Personas: switching persona fades the overview in; a section folds to
+   its heading */
+.pe-ov {
+  animation: pe-in 0.25s ease-out both;
+}
+@keyframes pe-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pe-card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pe-caret {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.pe-card.shut {
+  align-self: start;
+}
+.pe-card.shut h3 {
+  margin-bottom: 0;
+}
+.pe-card .rich {
+  animation: pe-in 0.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pe-ov,
+  .pe-card .rich {
+    animation: none;
+  }
+}

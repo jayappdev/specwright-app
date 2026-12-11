@@ -1271,16 +1271,27 @@ export function Playground() {
     setTimeout(() => box.current?.focus(), 0);
   };
   const total = sumUsage(turns.map((t) => usageOf(S.events[t.id] || [])));
+  // while an answer is being written the list folds to a rail, to give the
+  // conversation the room; it comes back when the answer is done (or when
+  // its button is clicked)
+  const auto = running && !p.listPeek && !listHidden("askai");
+  if (!running) p.listPeek = false;
+  const folded = listHidden("askai") || auto;
   return (
     <div
       className={
         "files chats askai" +
         (r?.kind !== "flow" && panelOpen() ? " with-panel" : "") +
-        (listHidden("askai") ? " list-hidden" : "")
+        (folded ? " list-hidden" : "")
       }
     >
-      {listHidden("askai") ? (
-        <ListRail id="askai" label="Conversations" count={convs.size} />
+      {folded ? (
+        <ListRail
+          id="askai"
+          label="Conversations"
+          count={convs.size}
+          onShow={auto ? () => ((p.listPeek = true), update()) : undefined}
+        />
       ) : (
         <>
           <Pane

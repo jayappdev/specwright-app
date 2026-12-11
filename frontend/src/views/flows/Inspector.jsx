@@ -55,6 +55,7 @@ import {
   togglePane,
   tools,
   ancestors,
+  inspAway,
 } from "./model.jsx";
 import { AggregateInspector, DecisionInspector, EdgeInspector, FilterInspector } from "./Conditions.jsx";
 import {
@@ -1464,6 +1465,9 @@ export function Inspector() {
     n = f.sel ? nodeOf(f.sel) : null,
     e = !n && f.selEdge != null ? f.flow.edges[f.selEdge] : null,
     many = selectedIds();
+  if (n || e) f.showSettings = false; // a selection replaces Flow settings
+  const away = inspAway(),
+    keep = !!S.layout["flows:insp:keep"];
   if (S.layout["flows:insp:c"])
     return (
       <aside className="fl-inspector is-collapsed" aria-label="Inspector">
@@ -1478,15 +1482,29 @@ export function Inspector() {
       </aside>
     );
   return (
-    <aside className="fl-inspector" aria-label="Inspector">
-      <button
-        className="icon-btn fl-collapse fl-insp-collapse"
-        aria-label="Hide the inspector"
-        title="Hide the inspector (⌘\)"
-        onClick={() => togglePane("flows:insp:c")}
-      >
-        <Icon.panelR />
-      </button>
+    <aside className={"fl-inspector" + (away ? " away" : "")} aria-label="Inspector" aria-hidden={away}>
+      <div className="fl-insp-tools">
+        <button
+          className={"icon-btn fl-collapse" + (keep ? " on" : "")}
+          aria-pressed={keep}
+          title={
+            keep
+              ? "Kept open. Click to let it slide away when nothing is selected"
+              : "Keep the inspector open (now it slides away when nothing is selected)"
+          }
+          onClick={() => togglePane("flows:insp:keep")}
+        >
+          <Icon.pin />
+        </button>
+        <button
+          className="icon-btn fl-collapse"
+          aria-label="Hide the inspector"
+          title="Hide the inspector (⌘\)"
+          onClick={() => togglePane("flows:insp:c")}
+        >
+          <Icon.panelR />
+        </button>
+      </div>
       {many.length > 1 ? (
         <MultiInspector ids={many} />
       ) : n ? (

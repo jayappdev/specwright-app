@@ -353,6 +353,7 @@ export function Canvas() {
           )
         )
           return;
+        f.showSettings = false;
         const p = toLocal(e);
         setBand({ x0: p.x, y0: p.y, x: p.x, y: p.y, add: e.shiftKey || e.metaKey || e.ctrlKey });
       }}

@@ -943,6 +943,17 @@ export function setSelection(ids) {
 
 export const CLIP_FORMAT = "specwright-steps";
 
+// The palette is a rail of icons unless kept open: it opens over the canvas
+// while the pointer or focus is on it. The inspector shows only while it
+// has something to show (a selected step or arrow, or Flow settings), unless
+// kept open, so the canvas gets the room the rest of the time.
+export const palRail = () => !S.layout["flows:pal:full"];
+export function inspAway() {
+  const f = fl();
+  if (S.layout["flows:insp:keep"] || f.showSettings) return false;
+  return !(f.sel && nodeOf(f.sel)) && f.selEdge == null && selectedIds().length <= 1;
+}
+
 export function togglePane(k) {
   if (S.layout[k]) delete S.layout[k];
   else S.layout[k] = true;

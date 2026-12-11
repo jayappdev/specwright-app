@@ -41,6 +41,7 @@ import { Inputs } from "./views/Inputs.jsx";
 import { Workflow } from "./views/Workflow.jsx";
 import { Requirements } from "./views/Requirements.jsx";
 import { ChangeReport } from "./views/ChangeReport.jsx";
+import { WorkKindChip, WorkKindWizard } from "./views/WorkKind.jsx";
 import { Files } from "./views/Files.jsx";
 import { Metrics } from "./views/Metrics.jsx";
 import { History } from "./views/History.jsx";
@@ -527,6 +528,7 @@ export function App() {
           {tabs && (
             <SectionTabs sec={tabs} wf={wf} cur={cur} allDone={allDone} gate={gate} flowWait={flowWait} />
           )}
+          {tabs === SECTIONS.spec && <WorkKindWizard />}
           <ErrorBoundary name={view.label || "This view"} resetKey={S.view}>
             <view.C />
           </ErrorBoundary>
@@ -742,6 +744,7 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
           );
         })}
       </div>
+      {sec === SECTIONS.spec && <WorkKindChip />}
     </nav>
   );
 }

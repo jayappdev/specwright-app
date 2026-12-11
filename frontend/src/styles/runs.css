@@ -5860,7 +5860,9 @@ button.ctx-chip {
 }
 
 /* ---- Pages and filters (Pager.jsx): every list's ------------------------------------ */
+/* a pager inside a grid of cards takes the whole row, not a card's slot */
 .pager {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7601,4 +7603,139 @@ button.ctx-chip {
 }
 .time-saved .chip:hover:not(:disabled) {
   border-color: var(--accent, var(--fg));
+}
+
+/* ---- Run flows: the run slides up in place of the form; the step dots
+   pop as steps finish; the permissions card folds to one line ---- */
+.fview-in {
+  display: contents;
+}
+.fview-in > * {
+  animation: fview-in 0.32s ease-out both;
+}
+@keyframes fview-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.frs-dots li.s-done span {
+  animation: frs-pop 0.4s ease-out both;
+}
+@keyframes frs-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.fr-step.s-running {
+  animation: fr-step-live 1.6s ease-in-out infinite alternate;
+  border-radius: var(--radius);
+}
+@keyframes fr-step-live {
+  from {
+    background: transparent;
+  }
+  to {
+    background: color-mix(in srgb, var(--focus) 9%, transparent);
+  }
+}
+.fr-ai-toggle {
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+.fr-ai-actions.folded .fr-ai-toggle {
+  margin-bottom: 0;
+}
+.fr-ai-sum {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fr-ai-caret {
+  margin-left: auto;
+  color: var(--muted);
+}
+.fr-ai-body {
+  animation: fview-in 0.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fview-in > *,
+  .frs-dots li.s-done span,
+  .fr-step.s-running,
+  .fr-ai-body {
+    animation: none;
+  }
+}
+
+/* Chats with no Chatflow yet: the message in the middle of the screen */
+.chats-none {
+  display: grid;
+  place-items: center;
+  animation: fview-in 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chats-none {
+    animation: none;
+  }
+}
+
+/* Ask AI: the list folds to a rail while an answer is written; each turn
+   eases in */
+.files.askai {
+  transition: grid-template-columns 0.3s ease;
+}
+.askai .chat-msg {
+  animation: fview-in 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .files.askai {
+    transition: none;
+  }
+  .askai .chat-msg {
+    animation: none;
+  }
+}
+
+/* Tools home: with a few tools made, "Build a new tool" is one line */
+.tb-new-card.slim {
+  padding: 10px 14px;
+  align-items: center;
+}
+.tb-new-card.slim .tb-new-body {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.tb-new-card.slim h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.tb-new-card.slim .row-actions {
+  margin: 0;
+}
+.tb-new-card.slim .tb-new-icon {
+  width: 30px;
+  height: 30px;
 }

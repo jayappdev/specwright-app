@@ -68,6 +68,64 @@ export function stepState(wf, k) {
 }
 const statePill = (st) => <span className={`pill pill-${STATE_PILL[st]}`}>{STATE_LABEL[st]}</span>;
 
+// Moving to the next step: for a moment the whole picture shows (the full
+// lifecycle and step list), the approved step's tick pops, the arrow draws
+// in and "You are here" travels to the next step. Then it settles: the
+// lifecycle folds to a one-line strip and the step list to a rail, to
+// leave the screen to the step. Each can be kept open (S.layout).
+const MOVE_MS = 2300,
+  SETTLE_MS = 380;
+const lastCur = {};
+function trackMove(wf, cur) {
+  const key = wf.id + ":" + trackOf(wf).id;
+  const prev = lastCur[key];
+  lastCur[key] = cur;
+  if (prev === undefined || cur <= prev || S.wfMove?.key === key) return;
+  const m = { key, from: prev, to: cur, phase: "move" };
+  S.wfMove = m;
+  setTimeout(() => {
+    if (S.wfMove !== m) return;
+    m.phase = "settle";
+    update();
+    setTimeout(() => S.wfMove === m && ((S.wfMove = null), update()), SETTLE_MS);
+  }, MOVE_MS);
+}
+const moving = (wf) => (S.wfMove?.key === wf.id + ":" + trackOf(wf).id ? S.wfMove : null);
+
+// the lifecycle as one line: each step a chip, the current one marked
+function LifecycleStrip({ wf, cur, allDone }) {
+  return (
+    <ol className="lc-strip" aria-label="Steps">
+      {wf.steps.map((s, k) => {
+        const st = stepState(wf, k),
+          here = k === cur && !allDone;
+        return (
+          <li key={s.id}>
+            {k > 0 && (
+              <span className="lc-strip-arrow" aria-hidden="true">
+                ›
+              </span>
+            )}
+            <button
+              className={"lc-chip lc-chip-" + st + (here ? " here" : "") + (S.sel === k ? " sel" : "")}
+              aria-current={here ? "step" : undefined}
+              title={`${s.title}: ${STATE_LABEL[st]}`}
+              onClick={() => {
+                S.sel = k;
+                update();
+                loadStepEvents(k);
+              }}
+            >
+              <span className="lc-chip-n">{st === "done" ? <Icon.check /> : k + 1}</span>
+              {s.title}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Lifecycle({ wf }) {
   const n = wf.steps.length,
     W = 132,
@@ -76,7 +134,8 @@ function Lifecycle({ wf }) {
     Y = 72,
     H = 62,
     cur = currentStep(wf),
-    allDone = wfComplete(wf);
+    allDone = wfComplete(wf),
+    mv = moving(wf);
   const x = (k) => X0 + k * (W + G),
     total = x(n - 1) + W + X0;
   const tone = {
@@ -106,6 +165,15 @@ function Lifecycle({ wf }) {
       <path d="M0 0 L10 5 L0 10z" style={{ fill: `var(${v})` }} />
     </marker>
   );
+  // keep the step being arrived at in view while the diagram scrolls
+  useEffect(() => {
+    if (!mv) return;
+    const box = document.querySelector(".lc-scroll"),
+      svg = box?.querySelector("svg");
+    if (!box || !svg || box.scrollWidth <= box.clientWidth) return;
+    const scale = svg.getBoundingClientRect().width / total;
+    box.scrollTo({ left: Math.max(0, (x(mv.to) + W / 2) * scale - box.clientWidth / 2), behavior: "smooth" });
+  }, [mv?.to]);
   const phases = n === 6 && trackOf(wf).id === "feature" ? PHASES : []; // the Spec workflow's phases only
   return (
     <svg
@@ -141,6 +209,7 @@ function Lifecycle({ wf }) {
         return (
           <g key={"c" + k}>
             <path
+              className={mv && k === mv.to - 1 ? "lc-draw" : undefined}
               d={`M${ax} ${my} H${bx - 2}`}
               style={{ fill: "none", stroke: `var(${col})`, strokeWidth: 1.5 }}
               markerEnd={`url(#lc-arrow-${s.status === "done" ? "ok" : "dim"})`}
@@ -181,7 +250,11 @@ function Lifecycle({ wf }) {
         return (
           <g key={s.id}>
             <g
-              className="lc-node"
+              className={
+                "lc-node" +
+                (mv && k >= mv.from && k < mv.to ? " lc-approved" : "") +
+                (mv && k === mv.to ? " lc-arrive" : "")
+              }
               role="button"
               tabIndex={0}
               aria-label={`${s.title}: ${STATE_LABEL[st]}${here ? ", current step" : ""}`}
@@ -224,7 +297,11 @@ function Lifecycle({ wf }) {
               </text>
             </g>
             {here && (
-              <g aria-hidden="true">
+              <g
+                aria-hidden="true"
+                className={mv ? "lc-here-move" : undefined}
+                style={mv ? { "--lc-dx": `${x(mv.from) - x(k)}px` } : undefined}
+              >
                 <path d={`M${x(k) + W / 2 - 6} ${Y - 9} h12 l-6 7z`} style={{ fill: "var(--focus)" }} />
                 <rect
                   x={x(k) + W / 2 - 40}
@@ -368,12 +445,18 @@ function goSetUpSpecKit() {
 export const TRACKS = [
   {
     id: "feature",
+    when: "Build something that does not exist yet",
+    example: "A loyalty points page for customers",
+    steps: ["Constitution", "Specify", "Plan", "Tasks", "Implement", "Verify"],
     name: "New feature",
     hint: "Spec first: constitution, spec, plan, tasks, implement, verify (Spec Kit)",
     next: "iteration",
   },
   {
     id: "bugfix",
+    when: "Something is broken or gives a wrong result",
+    example: "Checkout fails with HTTP 500 at 100% off",
+    steps: ["Reproduce", "Root cause", "Fix", "Verify"],
     name: "Fix a bug",
     hint: "A failing test first, then the root cause, the smallest fix, and a check that nothing else broke",
     next: "bug",
@@ -383,6 +466,9 @@ export const TRACKS = [
   },
   {
     id: "change",
+    when: "It works; make it do something different",
+    example: "Add a STUDENT15 discount code",
+    steps: ["Discover", "Specify the change", "Plan", "Implement", "Verify"],
     name: "Change existing code",
     hint: "Document what exists, specify the change against it (add, change, remove, keep), plan, implement, verify",
     next: "change",
@@ -392,6 +478,9 @@ export const TRACKS = [
   },
   {
     id: "refactor",
+    when: "Same behaviour, cleaner code",
+    example: "Split the 2,000-line OrderService",
+    steps: ["Discover", "Pin behaviour", "Plan", "Refactor", "Verify"],
     name: "Refactor",
     hint: "Pin today's behaviour with tests, then restructure in small steps; behaviour stays the same",
     next: "change",
@@ -401,6 +490,9 @@ export const TRACKS = [
   },
   {
     id: "modernize",
+    when: "Same system, newer technology",
+    example: "Java 8 to 21, Spring Boot 2 to 3",
+    steps: ["Discover", "Inventory", "Pin behaviour", "Plan slices", "Slice by slice"],
     name: "Modernize",
     hint: "Upgrade a framework or language: inventory, pin behaviour, plan slices, then a slice at a time",
     next: "change",
@@ -411,6 +503,9 @@ export const TRACKS = [
   },
   {
     id: "migrate",
+    when: "Move to another database, cloud or API",
+    example: "Oracle to PostgreSQL",
+    steps: ["Discover", "Map", "Pin behaviour", "Plan slices", "Compare old and new"],
     name: "Migrate",
     hint: "Move to another database, cloud or API: map, pin behaviour, plan slices and cutover, compare old and new",
     next: "change",
@@ -425,7 +520,7 @@ export const trackOf = (wf) => {
   return TRACKS.find((x) => x.id === t) || TRACKS[0];
 };
 
-async function switchTrack(track) {
+export async function switchTrack(track) {
   try {
     const wf = await backend.SwitchTrack(track);
     S.wf = wf;
@@ -437,27 +532,6 @@ async function switchTrack(track) {
     toast(errMsg(e), "error");
   }
 }
-function TrackSwitch({ wf, disabled }) {
-  const t = trackOf(wf);
-  return (
-    <label className="wf-track" title={t.hint}>
-      <span className="muted">Work</span>
-      <select
-        aria-label="What kind of work"
-        value={t.id}
-        disabled={disabled}
-        onChange={(e) => switchTrack(e.target.value)}
-      >
-        {TRACKS.map((x) => (
-          <option key={x.id} value={x.id} title={x.hint}>
-            {x.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 async function nextIteration(wf) {
   const t = trackOf(wf);
   const msg =
@@ -495,71 +569,8 @@ function AutopilotSwitch({ wf }) {
   );
 }
 
-// Describe the work in a sentence: the app suggests which kind it is
-// (core/suggesttrack.go, by its words, no AI) and puts the sentence into
-// the step that asks for it
-function WorkSuggest({ wf }) {
-  const g = (S.suggest ||= { text: "", out: null });
-  const ask = async () => {
-    if (!g.text.trim()) return;
-    g.out = await backend.SuggestTrack(g.text).catch((e) => (toast(errMsg(e), "error"), null));
-    update();
-  };
-  const use = async () => {
-    const { track, step } = g.out;
-    if (trackOf(wf).id !== track) await switchTrack(track);
-    const k = S.wf?.steps?.findIndex((x) => x.id === step) ?? -1;
-    if (k >= 0) {
-      S.wf.steps[k].input = g.text.trim();
-      S.sel = k; // the step that asks for it (an index)
-      saveWorkflow();
-    }
-    g.text = "";
-    g.out = null;
-    update();
-  };
-  const same = g.out && g.out.track === trackOf(wf).id;
-  return (
-    <div className="wf-suggest">
-      <label className="muted" htmlFor="wf-suggest-in">
-        <b>What is the work?</b> Describe it in a sentence: the app suggests the kind of work and fills it in.
-      </label>
-      <div className="wf-suggest-row">
-        <input
-          id="wf-suggest-in"
-          value={g.text}
-          placeholder="e.g. Orders fail with HTTP 500 on a 100% discount · Upgrade to Java 21 · Move reports to PostgreSQL"
-          onChange={(e) => ((g.text = e.target.value), (g.out = null), update())}
-          onKeyDown={(e) => e.key === "Enter" && ask()}
-        />
-        <button className="btn secondary" disabled={!g.text.trim()} onClick={ask}>
-          Suggest
-        </button>
-      </div>
-      {g.out && (
-        <div className="wf-suggest-out">
-          <Icon.spark />
-          <span>
-            This looks like <b>{g.out.name}</b>: {g.out.why}.
-          </span>
-          <button className="btn primary" onClick={use}>
-            {same ? "Use it here" : `Switch to ${g.out.name}`}
-          </button>
-          {!same && (
-            <button
-              className="link"
-              onClick={() => ((g.out = { ...g.out, track: trackOf(wf).id, step: firstAsk(wf) }), use())}
-            >
-              Keep {trackOf(wf).name}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 // the first step that asks for input
-const firstAsk = (wf) => (wf.steps.find((x) => !x.input?.trim()) || wf.steps[0]).id;
+export const firstAsk = (wf) => (wf.steps.find((x) => !x.input?.trim()) || wf.steps[0]).id;
 
 // the impact map, in short, on the steps after the plan (the whole of it
 // is on the Change report tab)
@@ -635,7 +646,16 @@ export function Workflow() {
     state = stepState(wf, i),
     cur = currentStep(wf);
   const allDone = wfComplete(wf);
-  const lcHidden = !!S.layout["wf:lc:c"];
+  trackMove(wf, cur);
+  const mv = moving(wf);
+  // the whole picture while moving to the next step; compact once settled
+  const lcFull = !!mv || !!S.layout["wf:lc:full"];
+  const rail = !mv && !S.layout["wf:steps:full"];
+  const keep = (k) => {
+    if (S.layout[k]) delete S.layout[k];
+    else S.layout[k] = 1;
+    update();
+  };
   const editable = !["running", "paused"].includes(state);
   const evs = st.lastRun ? S.events[st.lastRun] || [] : [];
   // a run waiting at its gate (not one that ended: a tracked step waits
@@ -666,16 +686,35 @@ export function Workflow() {
     saveWorkflow();
   };
   return (
-    <div className="wf">
-      <Pane k="wf" v="--pane-l" pane=".wf-steps" min={200} max={420} label="Resize the step list" />
+    <div className={"wf" + (rail ? " wf-rail" : "") + (mv ? " wf-moving wf-" + mv.phase : "")}>
+      {!rail && (
+        <Pane k="wf" v="--pane-l" pane=".wf-steps" min={200} max={420} label="Resize the step list" />
+      )}
       <nav className="wf-steps" aria-label={wf.name + " steps"}>
-        <h1>{wf.name}</h1>
+        <div className="wf-steps-head">
+          <h1>{wf.name}</h1>
+          <button
+            className="icon-btn wf-rail-btn"
+            aria-pressed={!rail}
+            title={rail ? "Show the step list in full, and keep it" : "Fold the step list to a narrow rail"}
+            aria-label={rail ? "Show the step list in full" : "Fold the step list"}
+            onClick={() => keep("wf:steps:full")}
+          >
+            {rail ? "»" : "«"}
+          </button>
+        </div>
         {wf.steps.map((s, k) => {
           const ks = stepState(wf, k);
           return (
             <button
               key={s.id}
-              className={"wf-step" + (k === i ? " active" : "")}
+              className={
+                "wf-step" +
+                (k === i ? " active" : "") +
+                (mv && k === mv.to ? " wf-arrive" : "") +
+                (mv && k >= mv.from && k < mv.to ? " wf-approved" : "")
+              }
+              title={rail ? `${k + 1}. ${s.title}: ${STATE_LABEL[ks]}` : undefined}
               aria-current={k === cur ? "step" : undefined}
               onClick={() => {
                 S.sel = k;
@@ -707,30 +746,27 @@ export function Workflow() {
         <RunSettings wf={wf} />
       </nav>
       <div className="wf-pane">
-        <div className={"card lc-card" + (lcHidden ? " is-collapsed" : "")}>
+        <div className={"card lc-card" + (lcFull ? "" : " is-collapsed")}>
           <div className="card-head">
             <h3>
               <button
                 className="lc-toggle"
-                aria-expanded={!lcHidden}
+                aria-expanded={lcFull}
                 aria-controls="lc-body"
                 title={
-                  lcHidden
-                    ? "Show the lifecycle diagram"
-                    : "Hide the lifecycle diagram (the step list on the left has the same steps)"
+                  lcFull
+                    ? "Fold the lifecycle to one line"
+                    : "Show the lifecycle diagram in full, and keep it"
                 }
-                onClick={() => {
-                  if (lcHidden) delete S.layout["wf:lc:c"];
-                  else S.layout["wf:lc:c"] = 1;
-                  update();
-                }}
+                onClick={() => keep("wf:lc:full")}
               >
                 <span className="lc-caret" aria-hidden="true">
-                  {lcHidden ? "▸" : "▾"}
+                  {lcFull ? "▾" : "▸"}
                 </span>{" "}
                 Lifecycle
               </button>
             </h3>
+            {!lcFull && <LifecycleStrip wf={wf} cur={cur} allDone={allDone} />}
             {t.in > 0 && (
               <>
                 <span className="badge">{fmtK(t.in + t.out)} tokens</span>
@@ -741,12 +777,12 @@ export function Workflow() {
                 <span className="badge">{t.files} files</span>
               </>
             )}
-            <span className="muted" style={{ marginLeft: "auto" }}>
+            <span className="muted lc-where" style={{ marginLeft: "auto" }}>
               Step {cur + 1} of {wf.steps.length} · {wf.steps[cur].title} · {STATE_LABEL[stepState(wf, cur)]}
             </span>
           </div>
-          {!lcHidden && (
-            <div id="lc-body">
+          {lcFull && (
+            <div id="lc-body" className="lc-body">
               <div className="lc-scroll">
                 <Lifecycle wf={wf} />
               </div>
@@ -775,7 +811,7 @@ export function Workflow() {
               </div>
             </div>
           )}
-          {lcHidden && allDone && (
+          {!lcFull && allDone && (
             <div className="row-actions">
               <NextActions wf={wf} />
             </div>
@@ -790,7 +826,6 @@ export function Workflow() {
             </span>
           </h1>
           {statePill(state)}
-          <TrackSwitch wf={wf} disabled={state === "running" || state === "paused"} />
           {trackOf(wf).id !== "feature" && <AutopilotSwitch wf={wf} />}
           {(S.ws.projects || []).length > 0 && (
             <span className="wf-project" title="Each project has its own workflow progress">
@@ -876,7 +911,6 @@ export function Workflow() {
             </button>
           </div>
         )}
-        {i === 0 && wf.steps.every((x) => x.status === "pending") && <WorkSuggest wf={wf} />}
         {trackOf(wf).id !== "feature" && <ImpactNote wf={wf} st={st} />}
         {trackOf(wf).intro && i === 0 && state !== "done" && (
           <div className="banner wf-bug-note">

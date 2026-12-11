@@ -197,7 +197,7 @@ export function Personas() {
                     </button>
                   ))}
                 </div>
-                {tab === "overview" && <PersonaOverview cur={cur} text={text} dirty={dirty} />}
+                {tab === "overview" && <PersonaOverview key={cur.name} cur={cur} text={text} dirty={dirty} />}
                 {tab === "knowledge" && <PersonaKnowledge cur={cur} dirty={dirty} />}
                 {tab === "history" && <PersonaHistory cur={cur} />}
                 {tab === "edit" && (
@@ -295,6 +295,7 @@ function sectionKind(title) {
   return "other";
 }
 const KIND_ICON = { never: "x", check: "check", owns: "user", other: "book" };
+const OPEN_KINDS = ["never", "check"];
 
 // PersonaOverview: the persona as the AI reads it, laid out to be read by
 // people: who it is, the steps it leads and reviews, its knowledge, and
@@ -389,13 +390,29 @@ function PersonaOverview({ cur, text, dirty }) {
         {sections.map((s, i) => {
           const k = sectionKind(s.title);
           const I = Icon[KIND_ICON[k]] || Icon.book;
+          // what it must never do and what it checks are open; the rest
+          // fold to their heading until clicked (remembered per section)
+          const fk = cur.name + "\u0000" + s.title;
+          const open = (S.peOpen ||= {})[fk] ?? OPEN_KINDS.includes(k);
           return (
-            <section key={i} className={"pe-card pe-k-" + k}>
+            <section key={i} className={"pe-card pe-k-" + k + (open ? "" : " shut")}>
               <h3>
-                <I /> {s.title}
-                {items(s.md) > 0 && <span className="pe-count">{items(s.md)}</span>}
+                <button
+                  className="pe-card-toggle"
+                  aria-expanded={open}
+                  onClick={() => {
+                    S.peOpen[fk] = !open;
+                    update();
+                  }}
+                >
+                  <I /> {s.title}
+                  {items(s.md) > 0 && <span className="pe-count">{items(s.md)}</span>}
+                  <span className="pe-caret" aria-hidden="true">
+                    {open ? "▾" : "▸"}
+                  </span>
+                </button>
               </h3>
-              <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(s.md) }} />
+              {open && <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(s.md) }} />}
             </section>
           );
         })}

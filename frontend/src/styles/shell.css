@@ -1070,6 +1070,10 @@ textarea[aria-invalid="true"] {
   min-height: 0;
   height: auto;
 }
+/* the kind-of-work wizard (views/WorkKind.jsx) keeps its own height */
+.main.has-tabs > .wk {
+  flex: none;
+}
 .section-tabs {
   flex: none;
   display: flex;
@@ -1541,4 +1545,65 @@ textarea[aria-invalid="true"] {
 }
 .splash.is-still .sp-packet {
   display: none;
+}
+
+/* Files: Ask AI waits as a slim tab on the right; the tree can fold */
+.files.files-motion {
+  transition: grid-template-columns 0.28s ease;
+}
+.files.files-aitab {
+  grid-template-columns: var(--pane-l, 280px) 1fr 36px;
+}
+.files.files-aitab.list-hidden {
+  grid-template-columns: 44px 1fr 36px;
+}
+.files.files-ai.list-hidden {
+  grid-template-columns: 44px 1fr var(--pane-r, 400px);
+}
+.fa-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: var(--sidebar-bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fa-tab:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.fa-tab svg {
+  width: 16px;
+  height: 16px;
+  color: var(--link);
+}
+.fa-tab span {
+  writing-mode: vertical-rl;
+}
+.fa-side {
+  animation: fa-in 0.25s ease-out both;
+}
+@keyframes fa-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .files.files-motion {
+    transition: none;
+  }
+  .fa-side {
+    animation: none;
+  }
 }

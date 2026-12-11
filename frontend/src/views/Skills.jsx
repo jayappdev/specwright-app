@@ -193,26 +193,34 @@ export function Skills() {
           {org.length ? (
             <div className="sk-list">
               {org.map((l) => (
-                <article key={l.id} className="kn-card">
-                  <div className="kn-card-top">
-                    <b>{l.name}</b>
-                    {l.managed ? (
-                      <span className="badge badge-ok" title={"Signed by " + l.managed.signer}>
-                        version {l.managed.version}
-                      </span>
-                    ) : (
-                      <span className="badge" title="A file in this project only, not published by an admin">
-                        local copy
-                      </span>
-                    )}
-                  </div>
-                  {l.note && <p className="kn-card-desc">{l.note}</p>}
-                  <TagRow tagKey={skillTagKey(l)} label={l.name} />
-                  {workflowUse(l) && <p className="kn-stats muted">Spec workflow: {workflowUse(l)}</p>}
-                  {l.files?.length > 0 && <SkillFiles l={l} scope="global" canEdit={false} />}
-                  <code className="inline-code" data-file={l.path}>
-                    {l.path}
-                  </code>
+                <article key={l.id} className={"kn-card sk-card" + (isOpen(l) ? " open" : "")}>
+                  <SkillRow
+                    l={l}
+                    state={
+                      l.managed ? (
+                        <span className="badge badge-ok" title={"Signed by " + l.managed.signer}>
+                          version {l.managed.version}
+                        </span>
+                      ) : (
+                        <span
+                          className="badge"
+                          title="A file in this project only, not published by an admin"
+                        >
+                          local copy
+                        </span>
+                      )
+                    }
+                  />
+                  {isOpen(l) && (
+                    <div className="sk-body">
+                      <TagRow tagKey={skillTagKey(l)} label={l.name} />
+                      {workflowUse(l) && <p className="kn-stats muted">Spec workflow: {workflowUse(l)}</p>}
+                      {l.files?.length > 0 && <SkillFiles l={l} scope="global" canEdit={false} />}
+                      <code className="inline-code" data-file={l.path}>
+                        {l.path}
+                      </code>
+                    </div>
+                  )}
                 </article>
               ))}
             </div>
@@ -224,6 +232,30 @@ export function Skills() {
         </section>
       </div>
     </section>
+  );
+}
+
+// Each skill is one row (name, what it is, its state); clicking it opens
+// the rest, one skill at a time, so the list fits on a screen.
+const isOpen = (l) => S.skOpen === l.id;
+function SkillRow({ l, state }) {
+  const open = isOpen(l);
+  return (
+    <button
+      className="kn-card-top sk-row"
+      aria-expanded={open}
+      onClick={() => {
+        S.skOpen = open ? null : l.id;
+        update();
+      }}
+    >
+      <span className="sk-caret" aria-hidden="true">
+        {open ? "▾" : "▸"}
+      </span>
+      <b>{l.name}</b>
+      {l.note && <span className="muted sk-note">{l.note}</span>}
+      {state}
+    </button>
   );
 }
 
@@ -246,43 +278,43 @@ function SkillCard({ l }) {
   );
   return (
     <FileDrop
-      className="kn-card sk-card"
+      className={"kn-card sk-card" + (isOpen(l) ? " open" : "")}
       label={`Drop files to add them to ${l.name}`}
       onFiles={(files) => addToSkill(l, files)}
     >
-      <div className="kn-card-top">
-        <b>{l.name}</b>
-        {state}
-      </div>
-      {l.note && <p className="kn-card-desc">{l.note}</p>}
-      <TagRow tagKey={skillTagKey(l)} label={l.name} />
-      {use && <p className="kn-stats muted">Spec workflow: {use}</p>}
-      <SkillFiles l={l} scope="project" canEdit />
-      <div className="kn-card-acts">
-        <button className="btn secondary btn-sm" onClick={() => openLibraryEditor("project", "skill", l)}>
-          Edit
-        </button>
-        <button
-          className="btn secondary btn-sm"
-          aria-expanded={open}
-          onClick={() => {
-            if (!open) loadVersions(l.name);
-            setOpen(!open);
-          }}
-        >
-          <Icon.history /> Versions{l.versions?.length ? ` (${l.versions.length})` : ""}
-        </button>
-        <button
-          className="btn secondary btn-sm"
-          onClick={async () => {
-            await deleteLibrary("project", l);
-            refresh();
-          }}
-        >
-          Delete
-        </button>
-      </div>
-      {open && <Versions l={l} v={v} />}
+      <SkillRow l={l} state={state} />
+      {isOpen(l) && (
+        <div className="sk-body">
+          <TagRow tagKey={skillTagKey(l)} label={l.name} />
+          {use && <p className="kn-stats muted">Spec workflow: {use}</p>}
+          <SkillFiles l={l} scope="project" canEdit />
+          <div className="kn-card-acts">
+            <button className="btn secondary btn-sm" onClick={() => openLibraryEditor("project", "skill", l)}>
+              Edit
+            </button>
+            <button
+              className="btn secondary btn-sm"
+              aria-expanded={open}
+              onClick={() => {
+                if (!open) loadVersions(l.name);
+                setOpen(!open);
+              }}
+            >
+              <Icon.history /> Versions{l.versions?.length ? ` (${l.versions.length})` : ""}
+            </button>
+            <button
+              className="btn secondary btn-sm"
+              onClick={async () => {
+                await deleteLibrary("project", l);
+                refresh();
+              }}
+            >
+              Delete
+            </button>
+          </div>
+          {open && <Versions l={l} v={v} />}
+        </div>
+      )}
     </FileDrop>
   );
 }

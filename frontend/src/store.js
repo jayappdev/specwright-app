@@ -38,7 +38,20 @@ const savePrefs = () => {
 
 const p = loadPrefs() || {};
 // layout flags (see S.layout), e.g. "flows:pal:c" = Flow designer palette collapsed
-const LAYOUT_FLAGS = ["files:ai:c", "flows:insp:c", "flows:list:c", "flows:pal:c", "wf:lc:c", "wiz:all"];
+const LAYOUT_FLAGS = [
+  "files:ai:c",
+  "files:ai:open",
+  "flows:insp:c",
+  "flows:list:c",
+  "flows:pal:c",
+  "flows:pal:full",
+  "flows:insp:keep",
+  "fr:ai:open",
+  "wf:lc:c",
+  "wf:lc:full",
+  "wf:steps:full",
+  "wiz:all",
+];
 export const S = {
   appearance: {
     theme: "system",

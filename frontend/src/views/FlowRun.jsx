@@ -335,7 +335,10 @@ export function FlowRun() {
         </nav>
       )}
       <div className="fview">
-        {st ? <RunView st={st} /> : r.flow ? <Setup /> : <p className="muted">Choose a flow.</p>}
+        {/* the form gives way to the run, which slides up into its place */}
+        <div key={st ? "run:" + st.id : "setup"} className="fview-in">
+          {st ? <RunView st={st} /> : r.flow ? <Setup /> : <p className="muted">Choose a flow.</p>}
+        </div>
       </div>
       {st && panelOpen() && <Sidebar st={st} />}
     </div>
