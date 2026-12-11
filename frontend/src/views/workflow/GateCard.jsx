@@ -5,9 +5,11 @@ import { openCount } from "../OpenQuestions.jsx";
 import { ApproveAs, GateEvidence } from "../../components/Harness.jsx";
 import { decide } from "./actions.js";
 import { trackOf } from "./tracks.jsx";
+import { Linkify } from "../../FileLinks.jsx";
 
 // a run waiting at its gate: the evidence, the person approving, Approve / Request changes / Reject
-export function GateCard({ blocking, gate, i, st, wf }) {
+export function GateCard({ blocking, gate, i, st, wf, evs = [] }) {
+  const loopEv = gate === "loop" ? [...evs].reverse().find((e) => e.type === "loop.detected") : null;
   return (
     <div className={"gate-banner" + (gate === "loop" ? " loop" : "")}>
       <div className="gate-text">
@@ -19,6 +21,8 @@ export function GateCard({ blocking, gate, i, st, wf }) {
               <p>
                 The run was stopped. Accept what it produced, send feedback and rerun, or reject the step.
               </p>
+              <LoopOutput evs={evs} />
+              {loopEv && <LoopWhy e={loopEv} />}
             </>
           ) : (
             <>
@@ -159,6 +163,83 @@ export function GateCard({ blocking, gate, i, st, wf }) {
             </button>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+// LoopWhy: what the agent repeated and what led up to it, so the person can
+// tell a real loop from a false alarm and say what to do differently
+export function LoopWhy({ e }) {
+  const recent = e.recent || [];
+  return (
+    <details className="loop-why" open>
+      <summary>
+        Why: {e.reason || "the same action again and again"}
+        {e.action ? (
+          <>
+            {" "}
+            · <code>{e.action}</code>
+          </>
+        ) : null}
+      </summary>
+      {recent.length > 0 && (
+        <>
+          <p className="muted">
+            Its last {recent.length} actions, oldest first (the same call is only counted when it got the same
+            answer):
+          </p>
+          <ol className="loop-recent">
+            {recent.map((a, k) => (
+              <li key={k} className={a === e.action ? "same" : ""}>
+                <code>{a}</code>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      <p className="muted">
+        To stop it happening again, send feedback that tells the agent what it was missing (a file it could
+        not find, a command that keeps failing, an answer it was waiting for), then rerun. Every event of the
+        run is under Activity › History › Debug.
+      </p>
+    </details>
+  );
+}
+
+// LoopOutput: what a run stopped as a loop had produced (its files and its
+// last reply), so there is something to review before accepting it
+function LoopOutput({ evs }) {
+  const files = new Map();
+  // FlowWright's own records (approvals, personas, its .codegen) are not the agent's work
+  const own = /(^|\s|\/)(\.codegen\/|\.specify\/memory\/(record\.jsonl|personas\/))/;
+  for (const e of evs)
+    if (["fs.write", "fs.edit", "fs.delete"].includes(e.type) && !own.test(e.path || e.summary || ""))
+      files.set(e.path || e.summary, e);
+  const reply = [...evs].reverse().find((e) => e.type === "model.text");
+  if (!files.size && !reply)
+    return <p className="muted">It had not changed any files or replied yet: there is nothing to accept.</p>;
+  return (
+    <div className="loop-output">
+      {files.size > 0 && (
+        <>
+          <b>
+            What it produced ({files.size} file{files.size === 1 ? "" : "s"}):
+          </b>
+          <ul>
+            {[...files.values()].map((e, k) => (
+              <li key={k}>
+                <Linkify text={e.summary} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {reply && (
+        <>
+          <b>Its last reply:</b>
+          <blockquote className="loop-reply">{reply.text || reply.summary}</blockquote>
+        </>
       )}
     </div>
   );
