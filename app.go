@@ -884,6 +884,16 @@ func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, erro
 	return ok(a.hub.SaveKnowledgeBase(kb))
 }
 
+// OpenQuestionsOf lists the open questions a track step's document has.
+func (a *App) OpenQuestionsOf(stepID string) (core.OpenQuestions, error) {
+	return ok(a.hub.OpenQuestionsOf(stepID))
+}
+
+// AnswerOpenQuestions sends a person's answers to a step's open questions.
+func (a *App) AnswerOpenQuestions(stepID string, answers []core.QuestionAnswer) (string, error) {
+	return ok(a.hub.AnswerOpenQuestions(stepID, answers))
+}
+
 // MetricsRows lists the usage ledger's entries in a time range, as rows
 // Activity › Metrics filters and groups.
 func (a *App) MetricsRows(r core.MetricsRange) ([]core.MetricsRow, error) {

@@ -28,6 +28,8 @@ const METHODS = [
   "Metrics",
   "MetricsIn",
   "MetricsRows",
+  "OpenQuestionsOf",
+  "AnswerOpenQuestions",
   "FlowSecretStatus",
   "CheckKeychain",
   "SaveToKeychain",

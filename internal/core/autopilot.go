@@ -12,7 +12,8 @@ import (
 // only read the code and write documents (Discover, Root cause, Inventory,
 // Map: workflow.ReadOnlyCmd) run without a gate, and once a step is done
 // the next one starts. It still stops at every step that changes code or
-// tests, and at the last check, for a person to approve.
+// tests, and at the last check, for a person to approve; and after a step
+// whose document still has open questions (openquestions.go).
 
 // SetAutopilot turns Autopilot on or off for the open workflow.
 func (h *Hub) SetAutopilot(on bool) (*workflow.Workflow, error) {
@@ -47,7 +48,7 @@ func (h *Hub) autopilotNext(stepID string) {
 		}
 	}
 	h.mu.RUnlock()
-	if next == "" {
+	if next == "" || h.autopilotHeld(stepID) {
 		return
 	}
 	// the runner may still hold the ended run for a moment

@@ -25,6 +25,7 @@ import { stepIndex } from "./stepIndex.js";
 import { Icon } from "../ui.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { StepQueue } from "./StepQueue.jsx";
+import { OpenQuestionsCard, openCount } from "./OpenQuestions.jsx";
 import { loadChangeReport } from "./ChangeReport.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { agentLabel } from "./Setup.jsx";
@@ -930,6 +931,9 @@ export function Workflow() {
         )}
         {wf.id?.startsWith("speckit") && <StepPeople stepId={st.id} locked={!editable} />}
         <StepQueue step={st} />
+        {trackOf(wf).id !== "feature" && (
+          <OpenQuestionsCard st={st} waiting={!!gate} autopilot={wf.autopilot} />
+        )}
         {gate && (
           <div className={"gate-banner" + (gate === "loop" ? " loop" : "")}>
             <div className="gate-text">
@@ -991,7 +995,18 @@ export function Workflow() {
                       ? "Cannot be approved yet: " + blocking.join("; ")
                       : undefined
                   }
-                  onClick={() => decide(st, "approve")}
+                  onClick={async () => {
+                    const n = gate !== "loop" && trackOf(wf).id !== "feature" ? openCount(st) : 0;
+                    if (
+                      n &&
+                      !(await confirmDialog(
+                        `${n === 1 ? "1 question is" : n + " questions are"} still open. ${i < wf.steps.length - 1 ? wf.steps[i + 1].title + " will have to work around " + (n === 1 ? "it" : "them") : "They stay open"}; answering ${n === 1 ? "it" : "them"} first is safer.`,
+                        { title: "Approve with open questions?", ok: "Approve anyway" },
+                      ))
+                    )
+                      return;
+                    decide(st, "approve");
+                  }}
                 >
                   {gate === "loop"
                     ? "Accept output"

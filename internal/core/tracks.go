@@ -172,6 +172,9 @@ Change no code. Keep each file readable: sections per module, links to the code 
 	if g == "" {
 		return ""
 	}
+	if questionDocs[cmd] != "" {
+		g += "\n\n" + askFirst // open questions (openquestions.go)
+	}
 	return common + where + "\n\n" + g
 }
 
@@ -212,7 +215,7 @@ func guides(base string) map[string]string {
 4. Run it and show it fails for the reported reason (not a compile error or a missing fixture).
 5. Write repro.md: the test's path and name, the command that runs it, its failing output (trimmed), and which existing tests passed or failed before any change.
 
-Change no production code in this step. If you cannot reproduce it, say so plainly in repro.md: what you tried, and what is missing (data, a version, steps); do not guess a fix.`,
+Change no production code in this step. If you cannot reproduce it, say so plainly in repro.md: what you tried, and what is missing (data, a version, steps); ask the person for it (Questions, below) and try again with the answers; do not guess a fix.`,
 		workflow.CauseCmd: `Read report.md and repro.md first. Read-only: change no file except cause.md.
 1. Trace from the failing test to the cause: read the code it runs, the data it uses; use git log or blame on the code involved when it helps to know when and why it changed.
 2. Write cause.md: the root cause (file and line), the evidence (what in the code, the test's output or the history shows it), why it happens, and other places with the same flaw.
@@ -235,7 +238,7 @@ Write change.md:
    - REMOVE: an EX- requirement that goes, and why;
    - KEEP: the EX- requirements close to the change that must still hold (they protect what works).
 3. What is out of scope.
-4. Open questions, at most 5, highest impact first, each with the options you see (the person answers through Request changes). Do not guess an answer into a requirement: mark it [NEEDS CLARIFICATION].`,
+4. Decisions and open questions, as the Questions paragraph below says.`,
 		workflow.ChangePlanCmd: `Read the baseline (` + base + `) and the folder's change.md (or characterize.md for a refactoring: then behaviour must stay exactly the same). No code in this step.
 The stack is fixed: follow conventions.md, reuse what the project has, and add no framework or dependency unless the change cannot be done without it (say why).
 1. plan.md: the files and modules that change, each with why; the impact: the requirements touched and the tests that cover them, and the KEEP requirements with no test (tests to add first); the risks; how to roll it out, and back.
@@ -261,12 +264,13 @@ Write inventory.md for the target given:
 2. Deprecated or removed APIs the code uses, with the files and how many places.
 3. Patterns to replace (configuration, injection, date handling, threading…), with examples.
 4. The risky areas: no tests (baseline), complex, many places to change.
-5. An estimate per area (S, M or L), and what must happen first.`,
+5. An estimate per area (S, M or L), and what must happen first.
+6. Decisions and open questions (Questions, below): a choice of target or replacement only the person can make.`,
 		workflow.MapCmd: `Read the baseline (` + base + `) first. No code in this step.
 Write mapping.md for the migration given:
 1. What moves, from what to what.
 2. The data on both sides (schemas, tables, volumes) and the contracts (APIs, messages, files), with a mapping table old to new for each, and the transformations.
-3. What has no equivalent on the new side, and the decision needed for each.
+3. What has no equivalent on the new side, and the decision needed for each: ask the person (Questions, below).
 4. How old and new will be compared (the inputs, what counts as the same), and how data moves at cutover.`,
 		workflow.SlicesCmd: `Read inventory.md or mapping.md, and characterize.md, first. No code in this step.
 Cut the work into slices (strangler fig: one module, path or table at a time), each small, shippable on its own, leaving the build and every test green.
