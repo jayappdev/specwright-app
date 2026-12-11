@@ -1070,6 +1070,10 @@ textarea[aria-invalid="true"] {
   min-height: 0;
   height: auto;
 }
+/* the kind-of-work wizard (views/WorkKind.jsx) keeps its own height */
+.main.has-tabs > .wk {
+  flex: none;
+}
 .section-tabs {
   flex: none;
   display: flex;

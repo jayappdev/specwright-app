@@ -368,12 +368,18 @@ function goSetUpSpecKit() {
 export const TRACKS = [
   {
     id: "feature",
+    when: "Build something that does not exist yet",
+    example: "A loyalty points page for customers",
+    steps: ["Constitution", "Specify", "Plan", "Tasks", "Implement", "Verify"],
     name: "New feature",
     hint: "Spec first: constitution, spec, plan, tasks, implement, verify (Spec Kit)",
     next: "iteration",
   },
   {
     id: "bugfix",
+    when: "Something is broken or gives a wrong result",
+    example: "Checkout fails with HTTP 500 at 100% off",
+    steps: ["Reproduce", "Root cause", "Fix", "Verify"],
     name: "Fix a bug",
     hint: "A failing test first, then the root cause, the smallest fix, and a check that nothing else broke",
     next: "bug",
@@ -383,6 +389,9 @@ export const TRACKS = [
   },
   {
     id: "change",
+    when: "It works; make it do something different",
+    example: "Add a STUDENT15 discount code",
+    steps: ["Discover", "Specify the change", "Plan", "Implement", "Verify"],
     name: "Change existing code",
     hint: "Document what exists, specify the change against it (add, change, remove, keep), plan, implement, verify",
     next: "change",
@@ -392,6 +401,9 @@ export const TRACKS = [
   },
   {
     id: "refactor",
+    when: "Same behaviour, cleaner code",
+    example: "Split the 2,000-line OrderService",
+    steps: ["Discover", "Pin behaviour", "Plan", "Refactor", "Verify"],
     name: "Refactor",
     hint: "Pin today's behaviour with tests, then restructure in small steps; behaviour stays the same",
     next: "change",
@@ -401,6 +413,9 @@ export const TRACKS = [
   },
   {
     id: "modernize",
+    when: "Same system, newer technology",
+    example: "Java 8 to 21, Spring Boot 2 to 3",
+    steps: ["Discover", "Inventory", "Pin behaviour", "Plan slices", "Slice by slice"],
     name: "Modernize",
     hint: "Upgrade a framework or language: inventory, pin behaviour, plan slices, then a slice at a time",
     next: "change",
@@ -411,6 +426,9 @@ export const TRACKS = [
   },
   {
     id: "migrate",
+    when: "Move to another database, cloud or API",
+    example: "Oracle to PostgreSQL",
+    steps: ["Discover", "Map", "Pin behaviour", "Plan slices", "Compare old and new"],
     name: "Migrate",
     hint: "Move to another database, cloud or API: map, pin behaviour, plan slices and cutover, compare old and new",
     next: "change",
@@ -425,7 +443,7 @@ export const trackOf = (wf) => {
   return TRACKS.find((x) => x.id === t) || TRACKS[0];
 };
 
-async function switchTrack(track) {
+export async function switchTrack(track) {
   try {
     const wf = await backend.SwitchTrack(track);
     S.wf = wf;
@@ -437,27 +455,6 @@ async function switchTrack(track) {
     toast(errMsg(e), "error");
   }
 }
-function TrackSwitch({ wf, disabled }) {
-  const t = trackOf(wf);
-  return (
-    <label className="wf-track" title={t.hint}>
-      <span className="muted">Work</span>
-      <select
-        aria-label="What kind of work"
-        value={t.id}
-        disabled={disabled}
-        onChange={(e) => switchTrack(e.target.value)}
-      >
-        {TRACKS.map((x) => (
-          <option key={x.id} value={x.id} title={x.hint}>
-            {x.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 async function nextIteration(wf) {
   const t = trackOf(wf);
   const msg =
@@ -495,71 +492,8 @@ function AutopilotSwitch({ wf }) {
   );
 }
 
-// Describe the work in a sentence: the app suggests which kind it is
-// (core/suggesttrack.go, by its words, no AI) and puts the sentence into
-// the step that asks for it
-function WorkSuggest({ wf }) {
-  const g = (S.suggest ||= { text: "", out: null });
-  const ask = async () => {
-    if (!g.text.trim()) return;
-    g.out = await backend.SuggestTrack(g.text).catch((e) => (toast(errMsg(e), "error"), null));
-    update();
-  };
-  const use = async () => {
-    const { track, step } = g.out;
-    if (trackOf(wf).id !== track) await switchTrack(track);
-    const k = S.wf?.steps?.findIndex((x) => x.id === step) ?? -1;
-    if (k >= 0) {
-      S.wf.steps[k].input = g.text.trim();
-      S.sel = k; // the step that asks for it (an index)
-      saveWorkflow();
-    }
-    g.text = "";
-    g.out = null;
-    update();
-  };
-  const same = g.out && g.out.track === trackOf(wf).id;
-  return (
-    <div className="wf-suggest">
-      <label className="muted" htmlFor="wf-suggest-in">
-        <b>What is the work?</b> Describe it in a sentence: the app suggests the kind of work and fills it in.
-      </label>
-      <div className="wf-suggest-row">
-        <input
-          id="wf-suggest-in"
-          value={g.text}
-          placeholder="e.g. Orders fail with HTTP 500 on a 100% discount · Upgrade to Java 21 · Move reports to PostgreSQL"
-          onChange={(e) => ((g.text = e.target.value), (g.out = null), update())}
-          onKeyDown={(e) => e.key === "Enter" && ask()}
-        />
-        <button className="btn secondary" disabled={!g.text.trim()} onClick={ask}>
-          Suggest
-        </button>
-      </div>
-      {g.out && (
-        <div className="wf-suggest-out">
-          <Icon.spark />
-          <span>
-            This looks like <b>{g.out.name}</b>: {g.out.why}.
-          </span>
-          <button className="btn primary" onClick={use}>
-            {same ? "Use it here" : `Switch to ${g.out.name}`}
-          </button>
-          {!same && (
-            <button
-              className="link"
-              onClick={() => ((g.out = { ...g.out, track: trackOf(wf).id, step: firstAsk(wf) }), use())}
-            >
-              Keep {trackOf(wf).name}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 // the first step that asks for input
-const firstAsk = (wf) => (wf.steps.find((x) => !x.input?.trim()) || wf.steps[0]).id;
+export const firstAsk = (wf) => (wf.steps.find((x) => !x.input?.trim()) || wf.steps[0]).id;
 
 // the impact map, in short, on the steps after the plan (the whole of it
 // is on the Change report tab)
@@ -790,7 +724,6 @@ export function Workflow() {
             </span>
           </h1>
           {statePill(state)}
-          <TrackSwitch wf={wf} disabled={state === "running" || state === "paused"} />
           {trackOf(wf).id !== "feature" && <AutopilotSwitch wf={wf} />}
           {(S.ws.projects || []).length > 0 && (
             <span className="wf-project" title="Each project has its own workflow progress">
@@ -876,7 +809,6 @@ export function Workflow() {
             </button>
           </div>
         )}
-        {i === 0 && wf.steps.every((x) => x.status === "pending") && <WorkSuggest wf={wf} />}
         {trackOf(wf).id !== "feature" && <ImpactNote wf={wf} st={st} />}
         {trackOf(wf).intro && i === 0 && state !== "done" && (
           <div className="banner wf-bug-note">
