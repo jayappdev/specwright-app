@@ -68,6 +68,64 @@ export function stepState(wf, k) {
 }
 const statePill = (st) => <span className={`pill pill-${STATE_PILL[st]}`}>{STATE_LABEL[st]}</span>;
 
+// Moving to the next step: for a moment the whole picture shows (the full
+// lifecycle and step list), the approved step's tick pops, the arrow draws
+// in and "You are here" travels to the next step. Then it settles: the
+// lifecycle folds to a one-line strip and the step list to a rail, to
+// leave the screen to the step. Each can be kept open (S.layout).
+const MOVE_MS = 2300,
+  SETTLE_MS = 380;
+const lastCur = {};
+function trackMove(wf, cur) {
+  const key = wf.id + ":" + trackOf(wf).id;
+  const prev = lastCur[key];
+  lastCur[key] = cur;
+  if (prev === undefined || cur <= prev || S.wfMove?.key === key) return;
+  const m = { key, from: prev, to: cur, phase: "move" };
+  S.wfMove = m;
+  setTimeout(() => {
+    if (S.wfMove !== m) return;
+    m.phase = "settle";
+    update();
+    setTimeout(() => S.wfMove === m && ((S.wfMove = null), update()), SETTLE_MS);
+  }, MOVE_MS);
+}
+const moving = (wf) => (S.wfMove?.key === wf.id + ":" + trackOf(wf).id ? S.wfMove : null);
+
+// the lifecycle as one line: each step a chip, the current one marked
+function LifecycleStrip({ wf, cur, allDone }) {
+  return (
+    <ol className="lc-strip" aria-label="Steps">
+      {wf.steps.map((s, k) => {
+        const st = stepState(wf, k),
+          here = k === cur && !allDone;
+        return (
+          <li key={s.id}>
+            {k > 0 && (
+              <span className="lc-strip-arrow" aria-hidden="true">
+                ›
+              </span>
+            )}
+            <button
+              className={"lc-chip lc-chip-" + st + (here ? " here" : "") + (S.sel === k ? " sel" : "")}
+              aria-current={here ? "step" : undefined}
+              title={`${s.title}: ${STATE_LABEL[st]}`}
+              onClick={() => {
+                S.sel = k;
+                update();
+                loadStepEvents(k);
+              }}
+            >
+              <span className="lc-chip-n">{st === "done" ? <Icon.check /> : k + 1}</span>
+              {s.title}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Lifecycle({ wf }) {
   const n = wf.steps.length,
     W = 132,
@@ -76,7 +134,8 @@ function Lifecycle({ wf }) {
     Y = 72,
     H = 62,
     cur = currentStep(wf),
-    allDone = wfComplete(wf);
+    allDone = wfComplete(wf),
+    mv = moving(wf);
   const x = (k) => X0 + k * (W + G),
     total = x(n - 1) + W + X0;
   const tone = {
@@ -106,6 +165,15 @@ function Lifecycle({ wf }) {
       <path d="M0 0 L10 5 L0 10z" style={{ fill: `var(${v})` }} />
     </marker>
   );
+  // keep the step being arrived at in view while the diagram scrolls
+  useEffect(() => {
+    if (!mv) return;
+    const box = document.querySelector(".lc-scroll"),
+      svg = box?.querySelector("svg");
+    if (!box || !svg || box.scrollWidth <= box.clientWidth) return;
+    const scale = svg.getBoundingClientRect().width / total;
+    box.scrollTo({ left: Math.max(0, (x(mv.to) + W / 2) * scale - box.clientWidth / 2), behavior: "smooth" });
+  }, [mv?.to]);
   const phases = n === 6 && trackOf(wf).id === "feature" ? PHASES : []; // the Spec workflow's phases only
   return (
     <svg
@@ -141,6 +209,7 @@ function Lifecycle({ wf }) {
         return (
           <g key={"c" + k}>
             <path
+              className={mv && k === mv.to - 1 ? "lc-draw" : undefined}
               d={`M${ax} ${my} H${bx - 2}`}
               style={{ fill: "none", stroke: `var(${col})`, strokeWidth: 1.5 }}
               markerEnd={`url(#lc-arrow-${s.status === "done" ? "ok" : "dim"})`}
@@ -181,7 +250,11 @@ function Lifecycle({ wf }) {
         return (
           <g key={s.id}>
             <g
-              className="lc-node"
+              className={
+                "lc-node" +
+                (mv && k >= mv.from && k < mv.to ? " lc-approved" : "") +
+                (mv && k === mv.to ? " lc-arrive" : "")
+              }
               role="button"
               tabIndex={0}
               aria-label={`${s.title}: ${STATE_LABEL[st]}${here ? ", current step" : ""}`}
@@ -224,7 +297,11 @@ function Lifecycle({ wf }) {
               </text>
             </g>
             {here && (
-              <g aria-hidden="true">
+              <g
+                aria-hidden="true"
+                className={mv ? "lc-here-move" : undefined}
+                style={mv ? { "--lc-dx": `${x(mv.from) - x(k)}px` } : undefined}
+              >
                 <path d={`M${x(k) + W / 2 - 6} ${Y - 9} h12 l-6 7z`} style={{ fill: "var(--focus)" }} />
                 <rect
                   x={x(k) + W / 2 - 40}
@@ -569,7 +646,16 @@ export function Workflow() {
     state = stepState(wf, i),
     cur = currentStep(wf);
   const allDone = wfComplete(wf);
-  const lcHidden = !!S.layout["wf:lc:c"];
+  trackMove(wf, cur);
+  const mv = moving(wf);
+  // the whole picture while moving to the next step; compact once settled
+  const lcFull = !!mv || !!S.layout["wf:lc:full"];
+  const rail = !mv && !S.layout["wf:steps:full"];
+  const keep = (k) => {
+    if (S.layout[k]) delete S.layout[k];
+    else S.layout[k] = 1;
+    update();
+  };
   const editable = !["running", "paused"].includes(state);
   const evs = st.lastRun ? S.events[st.lastRun] || [] : [];
   // a run waiting at its gate (not one that ended: a tracked step waits
@@ -600,16 +686,35 @@ export function Workflow() {
     saveWorkflow();
   };
   return (
-    <div className="wf">
-      <Pane k="wf" v="--pane-l" pane=".wf-steps" min={200} max={420} label="Resize the step list" />
+    <div className={"wf" + (rail ? " wf-rail" : "") + (mv ? " wf-moving wf-" + mv.phase : "")}>
+      {!rail && (
+        <Pane k="wf" v="--pane-l" pane=".wf-steps" min={200} max={420} label="Resize the step list" />
+      )}
       <nav className="wf-steps" aria-label={wf.name + " steps"}>
-        <h1>{wf.name}</h1>
+        <div className="wf-steps-head">
+          <h1>{wf.name}</h1>
+          <button
+            className="icon-btn wf-rail-btn"
+            aria-pressed={!rail}
+            title={rail ? "Show the step list in full, and keep it" : "Fold the step list to a narrow rail"}
+            aria-label={rail ? "Show the step list in full" : "Fold the step list"}
+            onClick={() => keep("wf:steps:full")}
+          >
+            {rail ? "»" : "«"}
+          </button>
+        </div>
         {wf.steps.map((s, k) => {
           const ks = stepState(wf, k);
           return (
             <button
               key={s.id}
-              className={"wf-step" + (k === i ? " active" : "")}
+              className={
+                "wf-step" +
+                (k === i ? " active" : "") +
+                (mv && k === mv.to ? " wf-arrive" : "") +
+                (mv && k >= mv.from && k < mv.to ? " wf-approved" : "")
+              }
+              title={rail ? `${k + 1}. ${s.title}: ${STATE_LABEL[ks]}` : undefined}
               aria-current={k === cur ? "step" : undefined}
               onClick={() => {
                 S.sel = k;
@@ -641,30 +746,27 @@ export function Workflow() {
         <RunSettings wf={wf} />
       </nav>
       <div className="wf-pane">
-        <div className={"card lc-card" + (lcHidden ? " is-collapsed" : "")}>
+        <div className={"card lc-card" + (lcFull ? "" : " is-collapsed")}>
           <div className="card-head">
             <h3>
               <button
                 className="lc-toggle"
-                aria-expanded={!lcHidden}
+                aria-expanded={lcFull}
                 aria-controls="lc-body"
                 title={
-                  lcHidden
-                    ? "Show the lifecycle diagram"
-                    : "Hide the lifecycle diagram (the step list on the left has the same steps)"
+                  lcFull
+                    ? "Fold the lifecycle to one line"
+                    : "Show the lifecycle diagram in full, and keep it"
                 }
-                onClick={() => {
-                  if (lcHidden) delete S.layout["wf:lc:c"];
-                  else S.layout["wf:lc:c"] = 1;
-                  update();
-                }}
+                onClick={() => keep("wf:lc:full")}
               >
                 <span className="lc-caret" aria-hidden="true">
-                  {lcHidden ? "▸" : "▾"}
+                  {lcFull ? "▾" : "▸"}
                 </span>{" "}
                 Lifecycle
               </button>
             </h3>
+            {!lcFull && <LifecycleStrip wf={wf} cur={cur} allDone={allDone} />}
             {t.in > 0 && (
               <>
                 <span className="badge">{fmtK(t.in + t.out)} tokens</span>
@@ -675,12 +777,12 @@ export function Workflow() {
                 <span className="badge">{t.files} files</span>
               </>
             )}
-            <span className="muted" style={{ marginLeft: "auto" }}>
+            <span className="muted lc-where" style={{ marginLeft: "auto" }}>
               Step {cur + 1} of {wf.steps.length} · {wf.steps[cur].title} · {STATE_LABEL[stepState(wf, cur)]}
             </span>
           </div>
-          {!lcHidden && (
-            <div id="lc-body">
+          {lcFull && (
+            <div id="lc-body" className="lc-body">
               <div className="lc-scroll">
                 <Lifecycle wf={wf} />
               </div>
@@ -709,7 +811,7 @@ export function Workflow() {
               </div>
             </div>
           )}
-          {lcHidden && allDone && (
+          {!lcFull && allDone && (
             <div className="row-actions">
               <NextActions wf={wf} />
             </div>

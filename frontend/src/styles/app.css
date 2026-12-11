@@ -1668,3 +1668,257 @@ main[data-view="inputs"] .card h3,
   line-height: 1.55;
   font-size: 14px;
 }
+
+/* ---- Spec workflow: moving to the next step (Workflow.jsx trackMove) ----
+   For a moment the whole picture shows and the move is animated; then the
+   lifecycle folds to a strip and the step list to a rail. */
+.wf {
+  transition: grid-template-columns 0.35s ease;
+}
+.wf.wf-rail {
+  grid-template-columns: 56px 1fr;
+}
+.wf-steps-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wf-steps-head h1 {
+  flex: 1;
+  min-width: 0;
+}
+.wf-rail-btn {
+  flex: none;
+  font-size: 15px;
+  line-height: 1;
+}
+.wf-rail .wf-steps {
+  padding-left: 6px;
+  padding-right: 6px;
+  align-items: center;
+  overflow-x: hidden;
+}
+.wf-rail .wf-steps-head {
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.wf-rail .wf-steps-head h1,
+.wf-rail .wf-step .grow,
+.wf-rail .wf-gate-note,
+.wf-rail .wf-steps > :not(.wf-steps-head):not(.wf-step) {
+  display: none;
+}
+.wf-rail .wf-step {
+  justify-content: center;
+  width: 40px;
+  padding: 6px 0;
+}
+.wf-step.wf-approved .card-index {
+  animation: wf-pop 0.5s ease-out 0.1s both;
+}
+.wf-step.wf-arrive {
+  animation: wf-glow 1.4s ease-out 0.5s both;
+}
+@keyframes wf-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes wf-glow {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--focus) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+/* the full diagram while moving */
+.lc-body {
+  overflow: hidden;
+}
+.wf-settle .lc-body {
+  animation: lc-fold 0.38s ease-in both;
+}
+@keyframes lc-fold {
+  from {
+    max-height: 400px;
+    opacity: 1;
+  }
+  to {
+    max-height: 0;
+    opacity: 0;
+  }
+}
+.lc-node.lc-approved circle,
+.lc-node.lc-approved .lc-num {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wf-pop 0.5s ease-out 0.1s both;
+}
+.lc-draw {
+  stroke-dasharray: 50;
+  animation: lc-draw 0.45s ease-out 0.3s both;
+}
+@keyframes lc-draw {
+  from {
+    stroke-dashoffset: 50;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.lc-here-move {
+  animation: lc-slide 0.7s cubic-bezier(0.3, 0.7, 0.2, 1) 0.6s both;
+}
+@keyframes lc-slide {
+  from {
+    transform: translateX(var(--lc-dx));
+  }
+  to {
+    transform: none;
+  }
+}
+.lc-node.lc-arrive rect {
+  animation: lc-arrive 1.2s ease-out 1.1s both;
+}
+@keyframes lc-arrive {
+  0% {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  40% {
+    filter: drop-shadow(0 0 8px var(--focus));
+  }
+  100% {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+
+/* the lifecycle as one line */
+.lc-card.is-collapsed .card-head {
+  flex-wrap: nowrap;
+}
+.lc-strip {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  animation: lc-strip-in 0.3s ease-out both;
+}
+.lc-strip li {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.lc-strip-arrow {
+  margin: 0 4px;
+  color: var(--faint);
+}
+.lc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lc-chip:hover {
+  background: var(--hover);
+}
+.lc-chip.sel {
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+.lc-chip-n {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--code-bg);
+  font-size: 10px;
+  font-weight: 700;
+}
+.lc-chip-n svg {
+  width: 10px;
+  height: 10px;
+}
+.lc-chip-done {
+  color: var(--fg);
+}
+.lc-chip-done .lc-chip-n {
+  background: var(--ok);
+  color: var(--bg);
+}
+.lc-chip-paused .lc-chip-n {
+  background: var(--warn);
+  color: var(--bg);
+}
+.lc-chip-running .lc-chip-n {
+  background: var(--info);
+  color: var(--bg);
+}
+.lc-chip-failed .lc-chip-n,
+.lc-chip-interrupted .lc-chip-n {
+  background: var(--error);
+  color: var(--bg);
+}
+.lc-chip-locked {
+  border-style: dashed;
+}
+.lc-chip.here {
+  border-color: var(--focus);
+  box-shadow: inset 0 0 0 1px var(--focus);
+  color: var(--fg);
+  font-weight: 600;
+}
+.lc-chip.here .lc-chip-n {
+  background: var(--focus);
+  color: var(--btn-fg);
+}
+.lc-card.is-collapsed .lc-where {
+  flex: none;
+  white-space: nowrap;
+}
+@keyframes lc-strip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf,
+  .wf-step,
+  .wf-step .card-index,
+  .lc-body,
+  .lc-node circle,
+  .lc-node .lc-num,
+  .lc-node rect,
+  .lc-draw,
+  .lc-here-move,
+  .lc-strip {
+    animation: none !important;
+    transition: none !important;
+  }
+}
