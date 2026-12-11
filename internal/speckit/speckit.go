@@ -65,11 +65,12 @@ type Info struct {
 	Integrations []string `json:"integrations,omitempty"` // every installed one
 	Constitution bool     `json:"constitution"`           // the constitution has been written (not the blank template)
 	Project      string   `json:"project"`                // the project folder in the workspace ("" = the workspace)
-	// the download on this computer
-	Available   string `json:"available,omitempty"` // the downloaded version ("" = not downloaded yet)
-	Downloading bool   `json:"downloading,omitempty"`
-	Progress    string `json:"progress,omitempty"` // the last line of the download
-	Error       string `json:"error,omitempty"`    // why the last download failed
+	// the download on this computer: always sent, so a client that merges
+	// answers sees a download end ("downloading": false) and an error clear
+	Available   string `json:"available"` // the downloaded version ("" = not downloaded yet)
+	Downloading bool   `json:"downloading"`
+	Progress    string `json:"progress"` // the last line of the download
+	Error       string `json:"error"`    // why the last download failed
 }
 
 // Status reads a project's Spec Kit setup.

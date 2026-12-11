@@ -434,7 +434,7 @@ const slugName = (s) =>
 // the Spec Kit download (FlowWright does not ship it): poll while it runs
 async function refreshSpecKit() {
   try {
-    S.ws = { ...S.ws, speckit: { ...(S.ws.speckit || {}), ...(await backend.SpecKitInfo()) } };
+    S.ws = { ...S.ws, speckit: await backend.SpecKitInfo() }; // the whole state: merging kept a finished download's "downloading"
     update();
   } catch {
     /* ignore */
@@ -443,7 +443,7 @@ async function refreshSpecKit() {
 }
 async function downloadSpecKit(force) {
   try {
-    S.ws = { ...S.ws, speckit: { ...(S.ws.speckit || {}), ...(await backend.DownloadSpecKit(force)) } };
+    S.ws = { ...S.ws, speckit: await backend.DownloadSpecKit(force) }; // the whole state: merging kept a finished download's "downloading"
     update();
     refreshSpecKit();
   } catch (e) {
