@@ -46,7 +46,7 @@ export function DepsCard({ d, scope }) {
           <textarea
             rows={3}
             spellCheck="false"
-            style={{ fontFamily: "var(--font-mono)" }}
+            className="u-mono"
             placeholder={hint}
             value={text}
             onChange={(e) => {
@@ -237,7 +237,7 @@ export function SecretsCard({ d }) {
       ) : (
         <p className="muted">This tool needs no secrets.</p>
       )}
-      <p className="muted" style={{ marginTop: 8 }}>
+      <p className="muted u-mt8">
         Permissions:{" "}
         {(d.perms || []).map((p) => (
           <span key={p} className="badge" style={{ marginRight: 4 }}>
@@ -245,7 +245,7 @@ export function SecretsCard({ d }) {
           </span>
         ))}
       </p>
-      <p className="muted" style={{ marginTop: 4 }}>
+      <p className="muted u-mt4">
         Environment variables are read from the app and from your login shell (for example{" "}
         <code className="inline-code">~/.zshrc</code>), so values exported there work even when the app was
         opened from the Dock.

@@ -172,7 +172,7 @@ export function BuiltinView() {
           </span>
           <span className="badge">{t.group}</span>
         </div>
-        <p style={{ margin: 0 }}>{t.description}</p>
+        <p className="u-m0">{t.description}</p>
       </div>
       <div className="card">
         <h3>Parameters</h3>
@@ -240,11 +240,7 @@ export function BuiltinView() {
             Reset example
           </button>
           {!t.readOnly && <span className="muted">This one changes files or runs commands for real.</span>}
-          {bt.ms != null && !bt.running && (
-            <span className="muted" style={{ marginLeft: "auto" }}>
-              {bt.ms} ms
-            </span>
-          )}
+          {bt.ms != null && !bt.running && <span className="muted u-ml-auto">{bt.ms} ms</span>}
         </div>
         {bt.running ? (
           <pre className="code console-out">…</pre>

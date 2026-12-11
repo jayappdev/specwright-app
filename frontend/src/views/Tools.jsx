@@ -236,8 +236,7 @@ export function Tools() {
                 )}
                 {tb.editing && !tb.admin && !tb.ro && (d?.kind || "script") === "script" && (
                   <button
-                    className="btn secondary"
-                    style={{ marginLeft: "auto" }}
+                    className="btn secondary u-ml-auto"
                     title="Save this tool to a file another project can import"
                     onClick={() => exportTools([tb.editing])}
                   >

@@ -5,7 +5,8 @@
    Colors come only from theme variables (themes.generated.js).
    Each layer is a folder under styles/, one file per feature, imported
    below in cascade order: within a layer a later file wins a tie, so keep
-   the order. Unlayered rules (tool-share.css) win over every layer. */
+   the order. Unlayered rules (tool-share.css, and utilities.css, which
+   stands in for inline styles) win over every layer. */
 @layer base, app, skins, components, flow-designer, activity, runs, metrics, report, shell;
 @import "./styles/base/tokens.css" layer(base);
 @import "./styles/base/shell.css" layer(base);
@@ -150,3 +151,4 @@
 @import "./styles/shell/splash.css" layer(shell);
 @import "./styles/shell/files-fold.css" layer(shell);
 @import "./styles/tool-share.css";
+@import "./styles/utilities.css";

@@ -227,9 +227,7 @@ function Assistant({ onHide }) {
       <div className="card-head">
         <Icon.spark />
         <h3>Ask AI</h3>
-        <span className="muted" style={{ fontWeight: 400 }}>
-          find, explain, fix the build, install packages
-        </span>
+        <span className="muted u-fw-normal">find, explain, fix the build, install packages</span>
         {onHide && (
           <button
             className="icon-btn fa-hide"
@@ -242,8 +240,7 @@ function Assistant({ onHide }) {
         )}
         {a.runId && (
           <button
-            className="link"
-            style={{ marginLeft: "auto" }}
+            className="link u-ml-auto"
             onClick={() => {
               a.runId = "";
               update();
@@ -287,7 +284,7 @@ function Assistant({ onHide }) {
           </button>
         )}
       </div>
-      <div className="chips" style={{ marginTop: 8 }}>
+      <div className="chips u-mt8">
         {ACTIONS.filter((x) => !x.when || x.when()).map((x) => (
           <Chip
             key={x.label}
@@ -309,7 +306,7 @@ function Assistant({ onHide }) {
           </Chip>
         ))}
       </div>
-      <div className="row-actions" style={{ marginTop: 6 }}>
+      <div className="row-actions u-mt6">
         <label className="check">
           <input
             type="checkbox"
@@ -518,9 +515,7 @@ export function Files() {
             return list.length ? (
               <Tree node={buildTree(list)} prefix="" depth={0} />
             ) : (
-              <p className="muted" style={{ padding: "4px 8px" }}>
-                No file matches “{f.q}”.
-              </p>
+              <p className="muted u-p-4-8">No file matches “{f.q}”.</p>
             );
           })()}
         </nav>
@@ -550,7 +545,7 @@ export function Files() {
               <h3>
                 Compilation{" "}
                 {c.cmd && (
-                  <span className="muted" style={{ fontWeight: 400 }}>
+                  <span className="muted u-fw-normal">
                     <code>{c.cmd}</code>
                   </span>
                 )}

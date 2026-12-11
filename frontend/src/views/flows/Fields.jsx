@@ -206,7 +206,7 @@ export function SecretSourceEditor({ i }) {
           <input
             value={i.env || ""}
             placeholder={i.name.toUpperCase()}
-            style={{ fontFamily: "var(--font-mono)" }}
+            className="u-mono"
             onChange={(e) => set({ env: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })}
           />
         </Field>

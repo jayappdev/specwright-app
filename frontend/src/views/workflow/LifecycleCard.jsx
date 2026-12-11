@@ -33,7 +33,7 @@ export function LifecycleCard({ allDone, cur, keep, lcFull, t, wf }) {
             <span className="badge">{t.files} files</span>
           </>
         )}
-        <span className="muted lc-where" style={{ marginLeft: "auto" }}>
+        <span className="muted lc-where u-ml-auto">
           Step {cur + 1} of {wf.steps.length} · {wf.steps[cur].title} · {STATE_LABEL[stepState(wf, cur)]}
         </span>
       </div>
@@ -48,11 +48,11 @@ export function LifecycleCard({ allDone, cur, keep, lcFull, t, wf }) {
               current
             </span>
             <span>
-              <i style={{ borderColor: "var(--ok)" }} />
+              <i className="u-border-ok" />
               approved
             </span>
             <span>
-              <i style={{ borderColor: "var(--warn)" }} />
+              <i className="u-border-warn" />
               awaiting approval
             </span>
             <span>

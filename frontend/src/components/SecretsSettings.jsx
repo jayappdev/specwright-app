@@ -434,7 +434,7 @@ function KeyCard() {
             className="row-actions"
             onSubmit={(e) => run(e, () => backend.UnlockSecretKey(p1), "Secrets unlocked for this session.")}
           >
-            <label className="field" style={{ flex: 1 }}>
+            <label className="field u-grow">
               <span className="muted">Passphrase</span>
               <input
                 type="password"
@@ -496,7 +496,7 @@ function KeyCard() {
           />
         </label>
       </div>
-      <p className="muted" style={{ marginTop: 8 }}>
+      <p className="muted u-mt8">
         You will type it once each time the app starts; scheduled triggers that need a secret wait until then.
         There is no recovery: if it is lost, set the secrets again.
       </p>

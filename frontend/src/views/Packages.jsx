@@ -145,7 +145,7 @@ export function PackagesCard({ index }) {
         written to disk.
       </p>
       {missing.length > 0 && (
-        <p className="muted" style={{ color: "var(--warn)" }}>
+        <p className="muted u-text-warn">
           <Icon.warn /> Not installed here: {missing.join(", ")}. Tools in those languages cannot install
           packages until it is.
         </p>
@@ -159,7 +159,7 @@ export function PackagesCard({ index }) {
                 <span>{label}</span>
                 <span style={{ display: "flex", gap: 6 }}>
                   <input
-                    style={{ flex: 1, fontFamily: "var(--font-mono)" }}
+                    className="u-grow u-mono"
                     value={get(s, k)}
                     placeholder={get(p.detected, k) || (eg ? "e.g. " + eg : "")}
                     spellCheck="false"
@@ -192,7 +192,7 @@ export function PackagesCard({ index }) {
           </div>
         </div>
       ))}
-      <label className="check" style={{ marginTop: 10 }}>
+      <label className="check u-mt10">
         <input
           type="checkbox"
           checked={!!s.applyToAgents}
@@ -214,7 +214,7 @@ export function PackagesCard({ index }) {
         </button>
       </div>
       {Array.isArray(p.checks) && (
-        <table className="table" style={{ marginTop: 10 }}>
+        <table className="table u-mt10">
           <thead>
             <tr>
               <th>Registry</th>

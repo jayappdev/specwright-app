@@ -45,7 +45,7 @@ export function WorkspaceBar() {
       <div className="setup-input">
         <input
           aria-label="Workspace folder"
-          style={{ fontFamily: "var(--font-mono)" }}
+          className="u-mono"
           value={v}
           placeholder="~/src/my-workspace"
           onChange={(e) => {
@@ -73,11 +73,7 @@ export function WorkspaceBar() {
         )}
       </div>
       <RecentFolders />
-      {S.wsError && (
-        <p className="err-text" style={{ marginTop: 8 }}>
-          {S.wsError}
-        </p>
-      )}
+      {S.wsError && <p className="err-text u-mt8">{S.wsError}</p>}
     </>
   );
 }
@@ -135,7 +131,7 @@ function BuildRow({ modeKey }) {
         <b>Build rules{from ? " from the " + from : ""}</b>{" "}
         <span className="muted">· incremental adds what changed; bulk reloads everything</span>
       </span>
-      <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <span className="u-row-wrap">
         <Seg
           value={p[modeKey]}
           options={[
@@ -589,23 +585,20 @@ export function Wizard() {
             <ul className="lib-list">
               {p.folders.map((f, i) => (
                 <li key={i}>
-                  <span style={{ color: "var(--muted)" }}>
+                  <span className="u-muted">
                     <Icon.folder />
                   </span>
                   <input
                     aria-label="Folder path"
-                    className="grow"
+                    className="grow u-mono"
                     value={f.path}
-                    style={{ fontFamily: "var(--font-mono)" }}
                     onChange={(e) => {
                       f.path = e.target.value;
                       update();
                       saveProfile();
                     }}
                   />
-                  <span className="muted" style={{ flex: 1 }}>
-                    {f.note}
-                  </span>
+                  <span className="muted u-grow">{f.note}</span>
                 </li>
               ))}
             </ul>
@@ -631,7 +624,7 @@ export function Wizard() {
                     : "add or change one rule at a time in a side panel"}
                 </span>
               </span>
-              <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <span className="u-row-wrap">
                 <Seg
                   value={p.rulesMode || "incremental"}
                   options={[

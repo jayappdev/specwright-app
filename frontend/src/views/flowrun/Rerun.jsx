@@ -116,7 +116,7 @@ export function RerunPanel() {
                 rows={Math.min(10, Math.max(3, (x.received[i.id] || "").split("\n").length))}
                 value={x.received[i.id] ?? ""}
                 disabled={!i.editable}
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="u-mono"
                 onChange={(e) => {
                   x.received[i.id] = e.target.value;
                   update();
@@ -245,7 +245,7 @@ export function EditStepPanel() {
               <span className="muted">{k}</span>
               <input
                 value={typeof v === "string" ? v : JSON.stringify(v)}
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="u-mono"
                 onChange={(e) => {
                   n.args = { ...n.args, [k]: e.target.value };
                   update();

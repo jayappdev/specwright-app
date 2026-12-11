@@ -98,7 +98,7 @@ export function SecretPrompt() {
         {req.secrets.map((s, k) => {
           const bad = missing.includes(s.name) && !vals[s.name];
           return (
-            <div key={s.name} className="field" style={{ marginTop: 8 }}>
+            <div key={s.name} className="field u-mt8">
               <label htmlFor={"sp-in-" + s.name}>
                 <code className="inline-code">{s.name}</code> <span className="muted">{s.desc}</span>
               </label>
@@ -133,17 +133,17 @@ export function SecretPrompt() {
             </div>
           );
         })}
-        <label className="check" style={{ marginTop: 10 }}>
+        <label className="check u-mt10">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{" "}
           Remember for this session (until the app quits)
         </label>
         {kcOK && (
-          <label className="check" style={{ marginTop: 4 }}>
+          <label className="check u-mt4">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Save in the
             system keychain, so later runs find it without asking
           </label>
         )}
-        <div className="row-actions" style={{ marginTop: 12 }}>
+        <div className="row-actions u-mt12">
           <button className="btn primary" disabled={busy}>
             <Icon.check /> Provide and run
           </button>

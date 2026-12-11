@@ -191,9 +191,7 @@ export function FlowRun() {
               return (
                 <>
                   {chips}
-                  <p className="muted" style={{ padding: "4px 8px" }}>
-                    No flow matches.
-                  </p>
+                  <p className="muted u-p-4-8">No flow matches.</p>
                 </>
               );
             return (
@@ -277,14 +275,11 @@ export function FlowRun() {
                                 <span title={new Date(x.started).toLocaleString()}>
                                   {ago(x.started)}
                                   {(x.kind === "flow-trial" || S.flowRuns[x.id]?.trial) && (
-                                    <span className="badge badge-info" style={{ marginLeft: 6 }}>
-                                      trial
-                                    </span>
+                                    <span className="badge badge-info u-ml6">trial</span>
                                   )}
                                   {(x.trigger || S.flowRuns[x.id]?.options?.trigger) && (
                                     <span
-                                      className="badge badge-sched"
-                                      style={{ marginLeft: 6 }}
+                                      className="badge badge-sched u-ml6"
                                       title={
                                         "Started by " +
                                         (x.triggerName ||

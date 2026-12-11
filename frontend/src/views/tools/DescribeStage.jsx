@@ -30,16 +30,16 @@ export function DescribeStage({ tb, set }) {
         value={tb.prompt}
         onChange={(e) => set("prompt", e.target.value)}
       />
-      <div className="chips" style={{ marginTop: 8 }}>
+      <div className="chips u-mt8">
         {EXAMPLES.map((e) => (
           <Chip key={e} onClick={() => set("prompt", e)}>
             {e.split(" ").slice(0, 5).join(" ")}…
           </Chip>
         ))}
       </div>
-      <div className="two-col" style={{ marginTop: 12 }}>
+      <div className="two-col u-mt12">
         <div>
-          <h4 style={{ marginTop: 0 }}>Connects to</h4>
+          <h4 className="u-mt0">Connects to</h4>
           <div className="chips">
             {CONNECTS.map(([v, l]) => (
               <Chip
@@ -63,7 +63,7 @@ export function DescribeStage({ tb, set }) {
           </div>
         </div>
         <label className="field">
-          <h4 style={{ marginTop: 0 }}>Runs in</h4>
+          <h4 className="u-mt0">Runs in</h4>
           <select value={tb.runsIn} onChange={(e) => set("runsIn", e.target.value)}>
             {RUNS_IN.map((r) => (
               <option key={r} value={r}>

@@ -58,11 +58,7 @@ export function CodeMapNote({ wf }) {
           </>
         )}
       </span>
-      <button
-        className="link"
-        style={{ marginLeft: "auto" }}
-        onClick={() => ((S.view = "codemap"), update())}
-      >
+      <button className="link u-ml-auto" onClick={() => ((S.view = "codemap"), update())}>
         Open the code map
       </button>
     </div>
@@ -97,7 +93,7 @@ export function ImpactNote({ wf, st }) {
           </>
         )}
       </span>
-      <button className="link" style={{ marginLeft: "auto" }} onClick={() => ((S.view = "report"), update())}>
+      <button className="link u-ml-auto" onClick={() => ((S.view = "report"), update())}>
         Open the impact map
       </button>
     </div>

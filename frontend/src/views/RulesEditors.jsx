@@ -80,12 +80,7 @@ function RuleDrawer() {
         <header className="drawer-head">
           <h2 id="rd-title">{d.mode === "edit" ? "Edit rule" : "Add rules"}</h2>
           <span className="badge">{d.mode === "edit" ? "incremental · one rule" : "incremental"}</span>
-          <button
-            className="link"
-            style={{ marginLeft: "auto" }}
-            onClick={() => close("drawer")}
-            aria-label="Close"
-          >
+          <button className="link u-ml-auto" onClick={() => close("drawer")} aria-label="Close">
             Close
           </button>
         </header>
@@ -96,7 +91,7 @@ function RuleDrawer() {
           Formatting is kept as Markdown, which the agent reads.
         </p>
         {d.added.length > 0 && (
-          <div className="banner" style={{ borderColor: "var(--ok)" }}>
+          <div className="banner u-border-ok">
             <Icon.check /> Added {d.added.join(", ")}
           </div>
         )}
@@ -113,7 +108,7 @@ function RuleDrawer() {
           />
           {idTaken && <small className="err-text">Already used</small>}
         </label>
-        <div className="field" style={{ marginTop: 8 }}>
+        <div className="field u-mt8">
           <span className="muted">Rule</span>
           <RichEditor
             key={d.key || 0}
@@ -220,7 +215,7 @@ function BulkEditor() {
           <button className="btn secondary" onClick={cancel}>
             Cancel
           </button>
-          <span className="muted" style={{ marginLeft: "auto" }}>
+          <span className="muted u-ml-auto">
             Writes <code className="inline-code">.codegen/rules/rules.md</code> or{" "}
             <code className="inline-code">rules.html</code>; the profile always keeps the rules as Markdown.
           </span>

@@ -218,11 +218,7 @@ function RunItem({ r, inJob }) {
           {!inJob && <span className={"pg-turn-kind k-" + runKind(r)}>{RUN_KIND[runKind(r)]}</span>}{" "}
           <b>{inJob ? r.ask || r.title : r.title || (runKind(r) === "flow" ? r.workflow : r.step)}</b>
           {r.trigger && (
-            <span
-              className="badge badge-sched"
-              style={{ marginLeft: 6 }}
-              title={"Started by " + (r.triggerName || "a trigger")}
-            >
+            <span className="badge badge-sched u-ml6" title={"Started by " + (r.triggerName || "a trigger")}>
               {r.trigger}
             </span>
           )}
@@ -451,7 +447,7 @@ export function History() {
                   ))}
                 </select>
               </label>
-              <div className="scrubber" style={{ flex: 1 }}>
+              <div className="scrubber u-grow">
                 <input
                   type="range"
                   min="0"

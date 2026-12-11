@@ -101,7 +101,7 @@ export function LinkPanel() {
           <h2 id="lk-title" className="lk-title">
             {p?.title || host}
           </h2>
-          <button className="link" style={{ marginLeft: "auto" }} onClick={closeLink} aria-label="Close">
+          <button className="link u-ml-auto" onClick={closeLink} aria-label="Close">
             Close
           </button>
         </header>

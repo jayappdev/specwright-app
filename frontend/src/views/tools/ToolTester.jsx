@@ -672,7 +672,7 @@ function Meta({ tb, d }) {
   const managed = tb.admin || d.managed || d.scope === "managed";
   return (
     <div className="card">
-      <h3 style={{ marginTop: 0 }}>Inputs and output</h3>
+      <h3 className="u-mt0">Inputs and output</h3>
       <p className="muted tt-summary">
         {params.length
           ? params.map((p) => `${p.name}${p.required ? "*" : ""}: ${typeLabel(p)}`).join(" · ")
