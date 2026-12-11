@@ -44,6 +44,7 @@ import { DescribeStage } from "./tools/DescribeStage.jsx";
 import { ReviewStage } from "./tools/ReviewStage.jsx";
 import { TestTabs, AITestStage } from "./tools/TestStage.jsx";
 import { CopilotSaveStage, PublishStage, SaveStage } from "./tools/SaveStage.jsx";
+import { UseInSpec } from "../components/UseInSpec.jsx";
 // what other screens open through this view (some by a dynamic import)
 export { newTool, openTool, archiveTool } from "./tools/model.jsx";
 
@@ -246,6 +247,7 @@ export function Tools() {
                 )}
               </header>
               {tb.editing && <ToolTagsBar name={tb.editing} />}
+              {tb.editing && !tb.admin && <UseInSpec kind="tools" id={tb.editing} />}
               {tb.ro && <ManagedBanner d={d} />}
               {tb.admin && !tb.editing && (
                 <div className="banner admin-banner">

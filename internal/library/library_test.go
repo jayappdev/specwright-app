@@ -125,3 +125,49 @@ func TestJoinTheSameOnce(t *testing.T) {
 		t.Fatalf("%v %+v", err, rep)
 	}
 }
+
+// Connectors follow a renamed tool; skills, their versions and scripts
+// come in, renamed on a clash.
+func TestJoinConnectorsSkillsAndScripts(t *testing.T) {
+	tmp := t.TempDir()
+	lib := filepath.Join(tmp, "library")
+	aRoot, a := filepath.Join(tmp, "shop"), filepath.Join(tmp, "data-shop")
+	bRoot, b := filepath.Join(tmp, "billing"), filepath.Join(tmp, "data-billing")
+	for _, p := range []struct{ root, data, v string }{{aRoot, a, "shop"}, {bRoot, b, "billing"}} {
+		project(t, p.root, p.data, "console.log('"+p.v+"')", "W "+p.v)
+		write(t, filepath.Join(p.data, "connectors.json"), `[{"id":"orders","name":"Orders","tool":"report","fixed":{"db":"`+p.v+`"},"dynamic":["q"]}]`)
+		write(t, filepath.Join(p.data, "skills", "project", "money", "SKILL.md"), "money in "+p.v)
+		write(t, filepath.Join(p.data, "skill-versions", "money", "versions.json"), `["`+p.v+`"]`)
+		write(t, filepath.Join(p.data, "scripts", "build.sh"), "echo "+p.v)
+	}
+	if _, err := Join(a, lib, aRoot); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Join(b, lib, bRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Names["tool"]["report"] != "report-billing" || rep.Names["connector"]["orders"] != "orders-billing" ||
+		rep.Names["skill:project"]["money"] != "money-billing" || rep.Names["script"]["build.sh"] != "build-billing.sh" {
+		t.Fatalf("%+v", rep.Names)
+	}
+	var cons []map[string]any
+	if err := readList(filepath.Join(lib, "tools", "connectors.json"), &cons); err != nil || len(cons) != 2 {
+		t.Fatalf("%v %+v", err, cons)
+	}
+	if c := cons[1]; c["id"] != "orders-billing" || c["tool"] != "report-billing" || c["name"] != "Orders (billing)" {
+		t.Fatalf("%+v", c)
+	}
+	if bs, _ := os.ReadFile(filepath.Join(lib, "skills", "project", "money-billing", "SKILL.md")); string(bs) != "money in billing" {
+		t.Fatalf("%q", bs)
+	}
+	if bs, _ := os.ReadFile(filepath.Join(lib, "skill-versions", "money-billing", "versions.json")); string(bs) != `["billing"]` {
+		t.Fatalf("the versions did not follow the skill: %q", bs)
+	}
+	if bs, _ := os.ReadFile(filepath.Join(lib, "scripts", "build-billing.sh")); string(bs) != "echo billing" {
+		t.Fatalf("%q", bs)
+	}
+	if !Linked(b) {
+		t.Fatal("not linked")
+	}
+}

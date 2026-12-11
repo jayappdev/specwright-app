@@ -501,14 +501,25 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	// its flows, knowledge bases and tools are the shared library's
 	var lib *library.Report
 	if h.dataOutOfProjects {
+		var rep library.Report
 		if t := storage.Target(abs); t != "" && !library.Linked(t) {
-			rep, err := library.Join(t, library.Dir(), abs)
+			r, err := library.Join(t, library.Dir(), abs)
 			if err != nil {
 				return WorkspaceState{}, fmt.Errorf("sharing %s's flows, knowledge bases and tools with every folder (%s): %w", filepath.Base(abs), library.Dir(), err)
 			}
-			if rep.Added+len(rep.Renamed) > 0 {
-				lib = &rep
-			}
+			keepChoices(t, r)
+			rep = r
+		}
+		// and those of every other project kept on this computer, so a
+		// project moved out earlier is shared without being opened again
+		others, err := joinKeptProjects(library.Dir())
+		if err != nil {
+			h.Bus.Publish(bus.Event{Type: "library.error", Summary: "Some projects' flows, knowledge bases and tools could not join the shared library: " + err.Error()})
+		}
+		rep.Added += others.Added
+		rep.Renamed = append(rep.Renamed, others.Renamed...)
+		if rep.Added+len(rep.Renamed) > 0 {
+			lib = &rep
 		}
 	}
 	prof, err := workflow.LoadProfile(abs)
@@ -1084,6 +1095,15 @@ func (h *Hub) toolRefs() []workflow.ToolRef {
 	for _, t := range h.FlowBuiltinTools() {
 		_, desc, _ := strings.Cut(t.Desc, ": ") // drop the "Title: " the designer shows
 		out = append(out, workflow.ToolRef{Name: t.Name, Desc: desc})
+	}
+	// knowledge bases and connectors: Compose lists the chosen ones
+	if root := h.root; root != "" {
+		for _, kb := range h.loadKBs(root) {
+			out = append(out, workflow.ToolRef{Kind: "knowledge", Name: kb.ID, Desc: firstNonEmpty(kb.Desc, kb.Name)})
+		}
+		for _, c := range h.loadConnectors(root) {
+			out = append(out, workflow.ToolRef{Kind: "connector", Name: c.ID, Desc: firstNonEmpty(c.Desc, c.Name), Sets: c.Dynamic})
+		}
 	}
 	return out
 }

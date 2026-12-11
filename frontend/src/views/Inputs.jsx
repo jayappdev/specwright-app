@@ -15,6 +15,7 @@ import { NeedWorkspace, WorkspaceBar } from "./Wizard.jsx";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { ToolIcon } from "../ToolTile.jsx";
 import { Icon, LearnMore } from "../ui.jsx";
+import { inSpec, setInSpec, runTools } from "../components/UseInSpec.jsx";
 
 const CTX_SVG = (
   <svg className="diagram-thumb" viewBox="0 0 320 120" aria-hidden="true">
@@ -132,10 +133,6 @@ const BUILTIN_GROUPS = [
   ["execute", "Run"],
   ["web", "Web"],
 ];
-const runTools = () =>
-  (S.ws?.extensions || []).filter(
-    (t) => t.approved && t.status !== "in review" && (!t.managed || t.managed.status === "verified"),
-  );
 
 // One checkbox chip.
 function Pick({ on, onChange, children, title }) {
@@ -171,6 +168,80 @@ function Group({ title, count, total, all, none, children, empty }) {
         )}
       </div>
       {total ? <div className="ctx-grid">{children}</div> : <p className="muted ctx-empty">{empty}</p>}
+    </div>
+  );
+}
+
+// SourcesCard: the knowledge bases and connectors the steps are told to
+// use (FlowWright's shared library: the same with any folder open)
+function SourcesCard() {
+  const wf = S.wf;
+  useEffect(() => {
+    Promise.all([backend.KnowledgeBases?.().catch(() => []), backend.Connectors?.().catch(() => [])]).then(
+      ([kbs, cons]) => {
+        S.specSources = { kbs: kbs || [], cons: cons || [] };
+        update();
+      },
+    );
+  }, [S.ws?.root]);
+  if (!wf) return null;
+  const src = S.specSources || { kbs: [], cons: [] },
+    c = (wf.context ||= {});
+  const group = (kind, title, list, empty, sub) => (
+    <Group
+      title={title}
+      count={list.filter((x) => inSpec(kind, x.id)).length}
+      total={list.length}
+      empty={empty}
+      all={() => {
+        c[kind] = list.map((x) => x.id);
+        update();
+        saveWorkflow();
+      }}
+      none={() => {
+        c[kind] = [];
+        update();
+        saveWorkflow();
+      }}
+    >
+      {list.map((x) => (
+        <Pick
+          key={x.id}
+          on={inSpec(kind, x.id)}
+          title={x.desc || x.name}
+          onChange={(v) => setInSpec(kind, x.id, v)}
+        >
+          <span className="ctx-name">{x.name}</span>
+          {sub(x) && <span className="muted ctx-sub">{sub(x)}</span>}
+        </Pick>
+      ))}
+    </Group>
+  );
+  return (
+    <div className="card ctx-card" id="in-sources">
+      <div className="card-head">
+        <h3>Knowledge bases and connectors</h3>
+      </div>
+      <p className="wf-desc">
+        What the steps look things up in. A chosen knowledge base is searched with the search_knowledge
+        built-in, a connector queried with use_connector; both are named in each step&apos;s prompt (when its
+        Tools option is on). They are FlowWright&apos;s shared library, in ~/.flowwright, so they work
+        whichever folder the project is in.
+      </p>
+      {group(
+        "knowledge",
+        "Knowledge bases",
+        src.kbs,
+        "No knowledge bases yet. Make them under Library › Knowledge.",
+        (x) => (x.indexed ? "" : "not indexed"),
+      )}
+      {group(
+        "connectors",
+        "Connectors",
+        src.cons,
+        "No connectors yet. Set them up under Library › Knowledge › Connectors.",
+        (x) => x.tool,
+      )}
     </div>
   );
 }
@@ -418,6 +489,7 @@ function RunContextCard() {
           return list.length ? <div key={g}>{toolGroup("Built-in · " + l, list, "")}</div> : null;
         })}
       </div>
+      <SourcesCard />
       <p className="muted ctx-foot">
         Rules and skills go to every step whose Rules / Skills option is on (Run spec workflow › step
         options); they are on by default.
@@ -899,7 +971,8 @@ function InputSummary() {
   const nd = ["context", "sequence"].filter((k) => d[k]).length,
     steps = wf?.steps || [],
     withTools = steps.filter((s) => s.options?.tools).length;
-  const skills = (p.global?.length || 0) + (p.project?.length || 0);
+  const skills = (p.global?.length || 0) + (p.project?.length || 0),
+    sources = (wf?.context?.knowledge?.length || 0) + (wf?.context?.connectors?.length || 0);
   const jump = (id) => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
   const item = (id, ok, label, value) => (
     <button key={id} type="button" className={"in-sum-item" + (ok ? " ok" : "")} onClick={() => jump(id)}>
@@ -914,6 +987,7 @@ function InputSummary() {
       {item("in-model", true, "Model", wf?.model || "app default")}
       {item("in-skills", skills > 0, "Skills and libraries", `${skills} chosen`)}
       {item("in-tools", withTools > 0, "Steps with tools", `${withTools} of ${steps.length}`)}
+      {item("in-sources", sources > 0, "Knowledge and connectors", `${sources} chosen`)}
     </nav>
   );
 }

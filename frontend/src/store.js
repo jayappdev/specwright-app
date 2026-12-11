@@ -273,7 +273,7 @@ export async function openWorkspace(path, viaPicker) {
       );
     if (ws.library)
       toast(
-        `${ws.name}'s flows, knowledge bases and tools are now in FlowWright's shared library, used by every folder` +
+        `${ws.library.added} flows, knowledge bases, tools, connectors and skills from your projects are now in FlowWright's shared library (~/.flowwright/library), used by every folder` +
           (ws.library.renamed?.length
             ? `. Renamed, as the library had others of the same name: ${ws.library.renamed.join("; ")}`
             : "") +

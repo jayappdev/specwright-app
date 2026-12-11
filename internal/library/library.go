@@ -1,5 +1,6 @@
 // Package library is FlowWright's one shared library of flows, knowledge
-// bases and tools, kept in ~/.flowwright/library and used by every folder.
+// bases, tools and their connectors, skills and scripts, kept in
+// ~/.flowwright/library and used by every folder.
 //
 // A project's FlowWright files are in ~/.flowwright/projects/<name>-<hash>
 // (internal/storage); there, flows/, knowledge/ and tools/ are links into
@@ -7,7 +8,8 @@
 // (.codegen/flows/<id>.json, .codegen/tools/project/<tool>.js…) still works
 // and leads to the same files from any folder. The tool registry, kept in
 // .codegen/extensions.json before, is then tools/extensions.json
-// (extension.Store.Path).
+// (extension.Store.Path), and the connectors, .codegen/connectors.json
+// before, tools/connectors.json.
 //
 // Join brings a project that has its own into the library, losing
 // nothing: what the library does not have yet moves in; what it has the
@@ -27,6 +29,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -36,7 +39,7 @@ import (
 )
 
 // Shared are the folders the library holds, as named in .codegen.
-var Shared = []string{"flows", "knowledge", "tools"}
+var Shared = []string{"flows", "knowledge", "tools", "skills", "skill-versions", "scripts"}
 
 // Dir is the library: ~/.flowwright/library.
 func Dir() string { return filepath.Join(apphome.Home(), "library") }
@@ -47,6 +50,21 @@ type Report struct {
 	Same    int      `json:"same,omitempty"`    // already in the library, the same
 	Renamed []string `json:"renamed,omitempty"` // "tool x is now x-shop"
 	Kept    string   `json:"kept,omitempty"`    // where the project's files were kept
+	// Names: the renamed ones, by kind ("tool", "flow", "knowledge",
+	// "connector", "skill:global", "skill:project", "script") and old name,
+	// for the project's own choices that name them
+	Names map[string]map[string]string `json:"-"`
+}
+
+func (r *Report) renamed(kind, label, old, nu string) {
+	if r.Names == nil {
+		r.Names = map[string]map[string]string{}
+	}
+	if r.Names[kind] == nil {
+		r.Names[kind] = map[string]string{}
+	}
+	r.Names[kind][old] = nu
+	r.Renamed = append(r.Renamed, fmt.Sprintf("%s %s is now %s", label, old, nu))
 }
 
 // Linked reports whether data (a project's FlowWright folder) uses the
@@ -83,9 +101,15 @@ func Join(data, lib, root string) (Report, error) {
 	steps := []struct {
 		name string
 		fn   func() error
-	}{{"tools", j.tools}, {"flows", j.flows}, {"knowledge", j.knowledge}}
+	}{{"tools", j.tools}, {"flows", j.flows}, {"knowledge", j.knowledge}, {"skills", j.skills}, {"skill-versions", j.skillVersions}, {"scripts", j.scripts}}
 	for _, st := range steps {
 		if linked(filepath.Join(data, st.name)) {
+			if st.name == "tools" && exists(filepath.Join(data, "connectors.json")) {
+				// tools shared before connectors were: bring them now
+				if err := j.connectors(); err != nil {
+					return rep, fmt.Errorf("bringing the connectors into the library: %w", err)
+				}
+			}
 			continue
 		}
 		if err := st.fn(); err != nil {
@@ -106,8 +130,8 @@ func Join(data, lib, root string) (Report, error) {
 		rep.Kept = kept
 		return os.Rename(p, filepath.Join(kept, name))
 	}
-	if !linked(filepath.Join(data, "tools")) {
-		if err := keep("extensions.json"); err != nil {
+	for _, f := range []string{"extensions.json", "connectors.json"} {
+		if err := keep(f); err != nil {
 			return rep, err
 		}
 	}
@@ -213,7 +237,7 @@ func (j *joiner) tools() error {
 					e.ScriptPath = newRel + strings.TrimPrefix(e.ScriptPath, oldRel)
 				}
 			}
-			j.rep.Renamed = append(j.rep.Renamed, fmt.Sprintf("tool %s is now %s", e.Name, nn))
+			j.rep.renamed("tool", "tool", e.Name, nn)
 			e.Name = nn
 			if was && e.Approved {
 				e.Hash = e.Fingerprint() // the same tool: only its file's name changed
@@ -251,7 +275,123 @@ func (j *joiner) tools() error {
 		}
 	}
 	sort.SliceStable(theirs.Extensions, func(a, b int) bool { return theirs.Extensions[a].Name < theirs.Extensions[b].Name })
-	return writeJSON(libReg, theirs)
+	if err := writeJSON(libReg, theirs); err != nil {
+		return err
+	}
+	return j.connectors()
+}
+
+// connectors: the tools' saved settings for one data source
+// (connectors.json), by id; one of a renamed tool follows it
+func (j *joiner) connectors() error {
+	var mine, theirs []map[string]any
+	if err := readList(filepath.Join(j.data, "connectors.json"), &mine); err != nil {
+		return fmt.Errorf("reading connectors.json: %w", err)
+	}
+	dst := filepath.Join(j.lib, "tools", "connectors.json")
+	if err := readList(dst, &theirs); err != nil {
+		return fmt.Errorf("reading the library's connectors.json: %w", err)
+	}
+	if len(mine) == 0 {
+		return nil
+	}
+	idx := map[string]int{}
+	for i, c := range theirs {
+		idx[str(c["id"])] = i
+	}
+	tools := j.rep.Names["tool"]
+	for _, c := range mine {
+		id := str(c["id"])
+		if id == "" {
+			continue
+		}
+		if nu, ok := tools[str(c["tool"])]; ok {
+			c["tool"] = nu
+		}
+		if i, ok := idx[id]; ok {
+			if sameExcept(c, theirs[i], "updated") {
+				j.rep.Same++
+				continue
+			}
+			nid := unique(j.suffixed(id), func(n string) bool { _, t := idx[n]; return t })
+			c["id"] = nid
+			if n := str(c["name"]); n != "" {
+				c["name"] = n + " (" + filepath.Base(j.root) + ")"
+			}
+			j.rep.renamed("connector", "connector", id, nid)
+			idx[nid] = len(theirs)
+			theirs = append(theirs, c)
+			continue
+		}
+		j.rep.Added++
+		idx[id] = len(theirs)
+		theirs = append(theirs, c)
+	}
+	return writeJSON(dst, theirs)
+}
+
+// skills: skills/<global|project>/<name>/ (or <name>.md)
+func (j *joiner) skills() error {
+	for _, scope := range []string{"global", "project"} {
+		kind := "skill:" + scope
+		if err := mergeFiles(filepath.Join(j.data, "skills", scope), filepath.Join(j.lib, "skills", scope), j.suffix, func(o, n string) {
+			stem := func(x string) string { return strings.TrimSuffix(x, ".md") }
+			j.rep.renamed(kind, scope+" skill", stem(o), stem(n))
+		}, &j.rep.Added, &j.rep.Same); err != nil {
+			return err
+		}
+	}
+	return mergeTree(filepath.Join(j.data, "skills"), filepath.Join(j.lib, "skills"))
+}
+
+// skillVersions: a skill's saved versions follow it (renamed with it)
+func (j *joiner) skillVersions() error {
+	src, dst := filepath.Join(j.data, "skill-versions"), filepath.Join(j.lib, "skill-versions")
+	ents, _ := os.ReadDir(src)
+	ren := j.rep.Names["skill:project"]
+	for _, d := range ents {
+		name := d.Name()
+		if nu, ok := ren[name]; ok {
+			name = nu
+		}
+		if err := mergeTree(filepath.Join(src, d.Name()), filepath.Join(dst, name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// scripts: .codegen/scripts/<file>
+func (j *joiner) scripts() error {
+	return mergeFiles(filepath.Join(j.data, "scripts"), filepath.Join(j.lib, "scripts"), j.suffix, func(o, n string) {
+		j.rep.renamed("script", "script", o, n)
+	}, &j.rep.Added, &j.rep.Same)
+}
+
+func readList(p string, v any) error {
+	b, err := os.ReadFile(p)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && len(bytes.TrimSpace(b)) == 0 {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, v)
+}
+
+// sameExcept: equal apart from the keys named
+func sameExcept(a, b map[string]any, keys ...string) bool {
+	strip := func(m map[string]any) string {
+		c := map[string]any{}
+		for k, v := range m {
+			if !slices.Contains(keys, k) {
+				c[k] = v
+			}
+		}
+		x, _ := json.Marshal(c)
+		return string(x)
+	}
+	return strip(a) == strip(b)
 }
 
 // toolFiles: a tool's folder or script files under tools/<scope>/
@@ -332,7 +472,7 @@ func (j *joiner) flows() error {
 		if err := writeJSON(filepath.Join(dst, nid+".json"), fl); err != nil {
 			return err
 		}
-		j.rep.Renamed = append(j.rep.Renamed, fmt.Sprintf("flow %s is now %s", id, nid))
+		j.rep.renamed("flow", "flow", id, nid)
 	}
 	return nil
 }
@@ -357,9 +497,10 @@ func (j *joiner) knowledge() error {
 	}
 	// the notes first: a clashing note is renamed, and the bases reading it follow
 	notes := map[string]string{}
+	var n0, n1 int
 	if err := mergeFiles(filepath.Join(src, "notes"), filepath.Join(dst, "notes"), j.suffix, func(oldName, newName string) {
 		notes[".codegen/knowledge/notes/"+oldName] = ".codegen/knowledge/notes/" + newName
-	}); err != nil {
+	}, &n0, &n1); err != nil {
 		return err
 	}
 	idx := map[string]int{}
@@ -390,7 +531,7 @@ func (j *joiner) knowledge() error {
 				return err
 			}
 			k["id"] = nid
-			j.rep.Renamed = append(j.rep.Renamed, fmt.Sprintf("knowledge base %s is now %s", id, nid))
+			j.rep.renamed("knowledge", "knowledge base", id, nid)
 			idx[nid] = len(theirs)
 			theirs = append(theirs, k)
 			continue
@@ -436,19 +577,7 @@ func (j *joiner) fullPaths(k map[string]any) {
 }
 
 // sameBase: the same knowledge base, apart from when it was indexed
-func sameBase(a, b map[string]any) bool {
-	strip := func(m map[string]any) string {
-		c := map[string]any{}
-		for k, v := range m {
-			if k != "indexed" && k != "stats" {
-				c[k] = v
-			}
-		}
-		x, _ := json.Marshal(c)
-		return string(x)
-	}
-	return strip(a) == strip(b)
-}
+func sameBase(a, b map[string]any) bool { return sameExcept(a, b, "indexed", "stats") }
 
 // renamePaths replaces the renamed notes' paths in every string of v
 func renamePaths(v any, m map[string]string) any {
@@ -475,8 +604,9 @@ func renamePaths(v any, m map[string]string) any {
 func (j *joiner) suffixed(name string) string { return name + "-" + j.suffix }
 
 // mergeFiles moves src's files into dst: a free name moves, the same file
-// is left, a different one comes in renamed (renamed is told).
-func mergeFiles(src, dst, suffix string, renamed func(oldName, newName string)) error {
+// is left, a different one comes in renamed (renamed is told); added and
+// same count them.
+func mergeFiles(src, dst, suffix string, renamed func(oldName, newName string), added, same *int) error {
 	ents, err := os.ReadDir(src)
 	if err != nil {
 		return nil
@@ -490,9 +620,11 @@ func mergeFiles(src, dst, suffix string, renamed func(oldName, newName string)) 
 			if err := moveNew(f, to); err != nil {
 				return err
 			}
+			*added++
 			continue
 		}
 		if treeHash(f) == treeHash(to) {
+			*same++
 			continue
 		}
 		ext := filepath.Ext(d.Name())
