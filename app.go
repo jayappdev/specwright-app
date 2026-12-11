@@ -279,6 +279,7 @@ func (a *App) ReportTimeSaved(runID string, minutes int) (core.RunHours, error) 
 func (a *App) HoursSavedRules() core.HoursRules { return a.hub.HoursSavedRules() }
 
 func (a *App) Runs(limit int) ([]store.Run, error)         { return ok(a.hub.Runs(limit)) }
+func (a *App) AllRuns(limit int) ([]store.Run, error)      { return ok(a.hub.AllRuns(limit)) }
 func (a *App) RunEvents(runID string) ([]bus.Event, error) { return ok(a.hub.RunEvents(runID)) }
 
 // RunEventsBrief is RunEvents with long values cut to about max characters

@@ -1343,6 +1343,15 @@ func (h *Hub) Runs(limit int) ([]store.Run, error) {
 	h.mu.RLock()
 	root := h.root
 	h.mu.RUnlock()
+	return h.runsOf(root, limit)
+}
+
+// AllRuns lists the runs of every folder, newest first (Activity ›
+// History): the history is FlowWright's, kept in its own folder, so
+// opening another folder does not hide the runs made in the others.
+func (h *Hub) AllRuns(limit int) ([]store.Run, error) { return h.runsOf("", limit) }
+
+func (h *Hub) runsOf(root string, limit int) ([]store.Run, error) {
 	runs, err := h.Store.Runs(root, limit)
 	// a run that shows running but that nothing runs any more (the app
 	// crashed during it) is ended, so it can be continued

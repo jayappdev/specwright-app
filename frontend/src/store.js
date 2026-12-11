@@ -597,7 +597,7 @@ export function onHubEvent(e) {
           .catch(() => {});
       if (S.view === "history" && S.history)
         backend
-          .Runs(500)
+          .AllRuns(500)
           .then((r) => {
             S.history.runs = r || [];
             update();

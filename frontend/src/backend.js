@@ -56,6 +56,7 @@ const METHODS = [
   "CancelRun",
   "Live",
   "Runs",
+  "AllRuns",
   "RunEvents",
   "RunEventsBrief",
   "SearchHistory",
