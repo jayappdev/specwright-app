@@ -222,8 +222,8 @@ func TestSlicedTracks(t *testing.T) {
 }
 
 // A piece of work's record: its documents in order, the impact map and
-// the kept requirements without a test, the verdict, and the dossier.
-func TestTrackWorkAndDossier(t *testing.T) {
+// the kept requirements without a test, the verdict, and the change report.
+func TestTrackWorkAndChangeReport(t *testing.T) {
 	h, ws := newHub(t)
 	if _, err := h.TrackWorkOf(""); err == nil {
 		t.Fatal("the Spec workflow has no work folders")
@@ -266,18 +266,18 @@ func TestTrackWorkAndDossier(t *testing.T) {
 	if w, _ = h.TrackWorkOf("001-store-credit"); w.Verdict != "VERIFIED" || !w.Passed {
 		t.Fatal(w.Verdict)
 	}
-	md := DossierMarkdown(w, "")
+	md := ChangeReportMarkdown(w, "")
 	for _, want := range []string{"# Change existing code: Store credit (001)", "**VERIFIED**", "## Impact", "1 kept requirement has no test", "| Requirement | Kind | Files | Tests |", "| CH-001: When credit, offer it. | ADD |", "## The change", "### Files"} {
 		if !strings.Contains(md, want) {
-			t.Fatalf("dossier lacks %q:\n%s", want, md)
+			t.Fatalf("change report lacks %q:\n%s", want, md)
 		}
 	}
 	if strings.Contains(md, "# Store credit\n") {
 		t.Fatal("a document's own title gives way to its section")
 	}
 	for _, to := range []string{"md", "docx", "pdf", "html"} {
-		p, err := h.ExportDossier("", to)
-		if err != nil || p != "changes/001-store-credit/dossier."+to {
+		p, err := h.ExportChangeReport("", to)
+		if err != nil || p != "changes/001-store-credit/change-report."+to {
 			t.Fatal(to, p, err)
 		}
 		if fi, err := os.Stat(filepath.Join(ws, p)); err != nil || fi.Size() < 100 {
@@ -421,7 +421,7 @@ func TestTrackGuidesRunCommands(t *testing.T) {
 	}
 }
 
-// A document under a dossier section: its title goes, its top headings
+// A document under a change report section: its title goes, its top headings
 // become ###, and no level is skipped (a real run's ## became ####).
 func TestDemoteHeadings(t *testing.T) {
 	got := demote("# Change 001\n\n## 1. The change\n\ntext\n\n### Detail\n\n```\n# not a heading\n```\n\n#hashtag")

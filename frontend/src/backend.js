@@ -211,7 +211,7 @@ const METHODS = [
   "NextSlice",
   "SetAutopilot",
   "TrackWork",
-  "ExportDossier",
+  "ExportChangeReport",
   "SuggestTrack",
   "SavePlaybook",
   "PickLibraryZip",

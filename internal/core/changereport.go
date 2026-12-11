@@ -17,7 +17,7 @@ import (
 
 // A piece of work's record, from its folder (tracks.go): the impact map
 // the plan wrote (impact.json), its documents in reading order, the
-// verdict, and the change dossier: all of it as one document to share
+// verdict, and the change report: all of it as one document to share
 // (Markdown, Word, PDF or a web page) for a review, an audit or a change
 // board.
 
@@ -225,8 +225,8 @@ func (h *Hub) baselineOf(root, project string) Baseline {
 	return b
 }
 
-// DossierMarkdown is the work's record as one Markdown document.
-func DossierMarkdown(w TrackWork, project string) string {
+// ChangeReportMarkdown is the work's record as one Markdown document.
+func ChangeReportMarkdown(w TrackWork, project string) string {
 	var b strings.Builder
 	t := workflow.TrackByID(w.Track)
 	kind := "Work"
@@ -322,36 +322,36 @@ func demote(md string) string {
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
-// ExportDossier writes the work's dossier into its folder: dossier.md,
-// and dossier.<to> (docx, pdf or html). It returns the file's path.
-func (h *Hub) ExportDossier(folder, to string) (string, error) {
+// ExportChangeReport writes the work's change report into its folder: change-report.md,
+// and change-report.<to> (docx, pdf or html). It returns the file's path.
+func (h *Hub) ExportChangeReport(folder, to string) (string, error) {
 	w, err := h.TrackWorkOf(folder)
 	if err != nil {
 		return "", err
 	}
 	if w.Folder == "" {
-		return "", errors.New("there is no work to put in a dossier yet")
+		return "", errors.New("there is no work to put in a change report yet")
 	}
 	root, _ := h.need()
 	h.mu.RLock()
 	project := h.profile.SpecProject
 	h.mu.RUnlock()
-	md := DossierMarkdown(w, project)
+	md := ChangeReportMarkdown(w, project)
 	dir := filepath.Join(root, filepath.FromSlash(w.Folder))
-	if err := os.WriteFile(filepath.Join(dir, "dossier.md"), []byte(md), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "change-report.md"), []byte(md), 0o644); err != nil {
 		return "", err
 	}
 	if to == "" || to == "md" {
-		return w.Folder + "/dossier.md", nil
+		return w.Folder + "/change-report.md", nil
 	}
 	data, err := builtin.RenderDoc(md, w.Name, to)
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "dossier."+to), data, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "change-report."+to), data, 0o644); err != nil {
 		return "", err
 	}
-	return w.Folder + "/dossier." + to, nil
+	return w.Folder + "/change-report." + to, nil
 }
 
 func countWord(n int, one, many string) string {

@@ -7224,7 +7224,7 @@ export function createMockBackend(methods) {
       emit({ type: "workflow.changed" });
       return clone(db.wf);
     },
-    // a sample record (core/dossier.go): the work under way, or a bug
+    // a sample record (core/changereport.go): the work under way, or a bug
     async TrackWork(folder) {
       if (!MOCK_TRACKS[db.wf.id])
         throw new Error("the Spec workflow has no work folders: pick a kind of work for an existing project");
@@ -7385,10 +7385,10 @@ export function createMockBackend(methods) {
         },
       };
     },
-    async ExportDossier(folder, to) {
+    async ExportChangeReport(folder, to) {
       const w = await this.TrackWork(folder);
-      const path = `${w.folder}/dossier.${to || "md"}`;
-      (db.files ||= {})[path] = "# " + w.name + "\n\n(the dossier)";
+      const path = `${w.folder}/change-report.${to || "md"}`;
+      (db.files ||= {})[path] = "# " + w.name + "\n\n(the change report)";
       persist();
       return path;
     },
