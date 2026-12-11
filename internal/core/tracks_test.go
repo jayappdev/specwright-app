@@ -267,7 +267,7 @@ func TestTrackWorkAndDossier(t *testing.T) {
 		t.Fatal(w.Verdict)
 	}
 	md := DossierMarkdown(w, "")
-	for _, want := range []string{"# Change existing code: Store credit (001)", "**VERIFIED**", "## Impact", "1 kept requirements have no test", "| CH-001: When credit, offer it. | ADD |", "## The change", "### Files"} {
+	for _, want := range []string{"# Change existing code: Store credit (001)", "**VERIFIED**", "## Impact", "1 kept requirement has no test", "| Requirement | Kind | Files | Tests |", "| CH-001: When credit, offer it. | ADD |", "## The change", "### Files"} {
 		if !strings.Contains(md, want) {
 			t.Fatalf("dossier lacks %q:\n%s", want, md)
 		}
@@ -418,5 +418,20 @@ func TestTrackGuidesRunCommands(t *testing.T) {
 		if g := trackGuide(dir, "", track, c); !strings.Contains(g, "not from a cache") {
 			t.Fatal(c)
 		}
+	}
+}
+
+// A document under a dossier section: its title goes, its top headings
+// become ###, and no level is skipped (a real run's ## became ####).
+func TestDemoteHeadings(t *testing.T) {
+	got := demote("# Change 001\n\n## 1. The change\n\ntext\n\n### Detail\n\n```\n# not a heading\n```\n\n#hashtag")
+	if strings.Contains(got, "# Change 001") || !strings.Contains(got, "### 1. The change") || !strings.Contains(got, "#### Detail") || !strings.Contains(got, "\n# not a heading") || !strings.Contains(got, "#hashtag") {
+		t.Fatalf("%q", got)
+	}
+	if got := demote("# T\n\n#### Deep\n"); got != "### Deep" {
+		t.Fatalf("%q", got)
+	}
+	if got := demote("plain"); got != "plain" {
+		t.Fatal(got)
 	}
 }

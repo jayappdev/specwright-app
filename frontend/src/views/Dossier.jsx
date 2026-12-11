@@ -185,7 +185,7 @@ function Tiles({ w }) {
         <span className="dz-tile-s">
           {w.untested ? (
             <>
-              <Icon.warn /> write these tests first
+              <Icon.warn /> {w.verdict ? "still without a test" : "write these tests first"}
             </>
           ) : im ? (
             "every kept requirement is tested"
@@ -406,8 +406,9 @@ export function Dossier() {
             <b>
               {w.untested} kept requirement{w.untested === 1 ? " has" : "s have"} no test.
             </b>{" "}
-            They are what the change could break without anyone noticing: tasks.md should write their tests
-            before the change.
+            {w.verdict
+              ? "The work is checked, but nothing would notice if a later change broke them: add their tests."
+              : "They are what the change could break without anyone noticing: tasks.md should write their tests before the change."}
           </span>
         </div>
       )}
