@@ -10,6 +10,8 @@ import (
 
 	"codegen/internal/extension"
 	"codegen/internal/library"
+	"codegen/internal/storage"
+	"codegen/internal/store"
 )
 
 // Knowledge bases, connectors, tools and skills made with one folder open
@@ -173,5 +175,109 @@ func TestOpeningAFolderBringsInProjectsMovedOutEarlier(t *testing.T) {
 	}
 	if !library.Linked(old) {
 		t.Fatal("the old project does not use the library")
+	}
+}
+
+// A project whose .codegen is still inside it, never opened by a build that
+// moves it out: opening another folder brings it in when FlowWright worked
+// there (a run's folder) or when it holds the folder opened (a parent).
+func TestOpeningAFolderBringsInOldFoldersStillHoldingCodegen(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLOWWRIGHT_HOME", filepath.Join(home, ".flowwright"))
+	t.Setenv("HOME", home)
+	mk := func(root, rel, body string) {
+		p := filepath.Join(root, ".codegen", filepath.FromSlash(rel))
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a parent folder that was the workspace before
+	m3 := filepath.Join(home, "Documents", "project", "m3")
+	mk(m3, "knowledge/knowledge.json", `[{"id":"fuse","name":"FUSE spec","sources":[{"kind":"url","value":"https://example.com/fuse"}]}]`)
+	mk(m3, "skills/project/standards/SKILL.md", "Follow the standards.\n")
+	// a folder FlowWright ran in, elsewhere
+	other := filepath.Join(home, "src", "orders")
+	mk(other, "flows/nightly.json", `{"version":1,"id":"nightly","name":"Nightly","nodes":[],"edges":[]}`)
+	// a folder with no FlowWright files is left alone
+	plain := filepath.Join(home, "src", "plain")
+	_ = os.MkdirAll(plain, 0o755)
+
+	h, err := New(Options{StoreDir: filepath.Join(home, ".flowwright", "data"), Agent: "mock", DataOutOfProjects: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	for i, ws := range []string{other, plain} {
+		if err := h.Store.SaveRun(store.Run{ID: "r" + string(rune('a'+i)), Workspace: ws, State: "completed"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	repo := filepath.Join(m3, "code", "redemption")
+	_ = os.MkdirAll(repo, 0o755)
+	st, err := h.OpenWorkspace(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Library == nil || st.Library.Added < 3 || len(st.Library.From) != 2 {
+		t.Fatalf("the note: %+v", st.Library)
+	}
+	kbs, _ := h.KnowledgeBases()
+	if len(kbs) != 1 || kbs[0].ID != "fuse" {
+		t.Fatalf("knowledge bases: %+v", kbs)
+	}
+	if fl, _ := h.Flows(); len(fl) != 1 || fl[0].ID != "nightly" {
+		t.Fatalf("flows: %+v", fl)
+	}
+	libs, _ := h.Libraries()
+	found := false
+	for _, l := range libs {
+		found = found || l.ID == "project:skill:standards"
+	}
+	if !found {
+		t.Fatalf("skills: %+v", libs)
+	}
+	for _, d := range []string{m3, other} {
+		if storage.Mode(d) != storage.Local {
+			t.Fatalf("%s's .codegen was not moved out", d)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(plain, ".codegen")); err == nil {
+		t.Fatal("a folder with no FlowWright files got a .codegen")
+	}
+}
+
+// Settings › This folder › Bring in: a folder FlowWright never worked in
+func TestBringInFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLOWWRIGHT_HOME", filepath.Join(home, ".flowwright"))
+	t.Setenv("HOME", home)
+	h, err := New(Options{StoreDir: filepath.Join(home, ".flowwright", "data"), Agent: "mock", DataOutOfProjects: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	repo := filepath.Join(t.TempDir(), "repo")
+	_ = os.MkdirAll(repo, 0o755)
+	if _, err := h.OpenWorkspace(repo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.BringInFolder(filepath.Join(home, "nothing-here")); err == nil {
+		t.Fatal("a missing folder was accepted")
+	}
+	away := filepath.Join(home, "away")
+	_ = os.MkdirAll(away, 0o755)
+	if _, err := h.BringInFolder("~/away"); err == nil || !strings.Contains(err.Error(), "no FlowWright files") {
+		t.Fatalf("a folder with no .codegen: %v", err)
+	}
+	p := filepath.Join(away, ".codegen", "knowledge", "knowledge.json")
+	_ = os.MkdirAll(filepath.Dir(p), 0o755)
+	_ = os.WriteFile(p, []byte(`[{"id":"away-docs","name":"Away docs","sources":[{"kind":"url","value":"https://example.com"}]}]`), 0o644)
+	rep, err := h.BringInFolder("~/away")
+	if err != nil || rep.Added != 1 {
+		t.Fatalf("bring in: %+v %v", rep, err)
+	}
+	if kbs, _ := h.KnowledgeBases(); len(kbs) != 1 || kbs[0].ID != "away-docs" {
+		t.Fatalf("knowledge bases: %+v", kbs)
 	}
 }

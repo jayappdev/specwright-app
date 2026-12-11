@@ -50,6 +50,7 @@ type Report struct {
 	Same    int      `json:"same,omitempty"`    // already in the library, the same
 	Renamed []string `json:"renamed,omitempty"` // "tool x is now x-shop"
 	Kept    string   `json:"kept,omitempty"`    // where the project's files were kept
+	From    []string `json:"from,omitempty"`    // folders whose .codegen was moved out to bring them in
 	// Names: the renamed ones, by kind ("tool", "flow", "knowledge",
 	// "connector", "skill:global", "skill:project", "script") and old name,
 	// for the project's own choices that name them

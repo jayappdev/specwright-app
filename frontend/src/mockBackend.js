@@ -9491,6 +9491,11 @@ export function createMockBackend(methods) {
     async Runs(limit) {
       return clone(db.runs.filter((r) => r.workspace === db.root).slice(0, limit || 50));
     },
+    // another folder's library items (Settings › This folder)
+    async BringInFolder(dir) {
+      if (!String(dir || "").trim()) throw new Error("give the folder's full path");
+      return { added: 3 };
+    },
     // every folder's runs (Activity › History)
     async AllRuns(limit) {
       return clone(db.runs.slice(0, limit || 50));

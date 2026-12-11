@@ -3,12 +3,14 @@ package core
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"codegen/internal/apphome"
 	"codegen/internal/library"
+	"codegen/internal/storage"
 	"codegen/internal/workflow"
 )
 
@@ -142,4 +144,115 @@ func keptRoot(data string) string {
 		name = name[:i]
 	}
 	return filepath.Join(filepath.Dir(data), name)
+}
+
+// knownFolders: the folders FlowWright has worked in, other than open: those
+// of its runs (Activity › History) and the folders open is inside (a
+// workspace that held the project before a subfolder was chosen).
+func (h *Hub) knownFolders(open string) []string {
+	seen := map[string]bool{open: true}
+	var out []string
+	add := func(d string) {
+		d = filepath.Clean(d)
+		if d == "" || d == "." || seen[d] {
+			return
+		}
+		seen[d] = true
+		out = append(out, d)
+	}
+	home, _ := os.UserHomeDir()
+	// only folders inside the home folder, never home itself
+	for d := filepath.Dir(open); home != "" && strings.HasPrefix(d, home+string(filepath.Separator)); d = filepath.Dir(d) {
+		add(d)
+	}
+	if runs, err := h.Store.Runs("", 0); err == nil {
+		for _, r := range runs {
+			if r.Workspace != "" {
+				add(r.Workspace)
+			}
+		}
+	}
+	return out
+}
+
+// bringInFolder brings a project folder's flows, knowledge bases, tools,
+// connectors and skills into the shared library without opening it: a
+// .codegen still inside it is first moved out to ~/.flowwright/projects
+// (every file kept, a link left that git ignores), as opening it would.
+// moved says it was. A folder with no FlowWright files is left alone.
+func (h *Hub) bringInFolder(dir string) (rep library.Report, moved bool, err error) {
+	switch storage.Mode(dir) {
+	case storage.Project:
+		if err := notFlowWrightsOwn(dir, h.Store.Dir()); err != nil {
+			return rep, false, err
+		}
+		if _, err := storage.MakeLocal(dir); err != nil {
+			return rep, false, fmt.Errorf("moving its FlowWright files to %s: %w", apphome.ProjectsDir(), err)
+		}
+		moved = true
+	case storage.Local:
+	default:
+		return rep, false, nil
+	}
+	t := storage.Target(dir)
+	if t == "" || library.Linked(t) {
+		return rep, moved, nil
+	}
+	rep, err = library.Join(t, library.Dir(), dir)
+	if err == nil {
+		keepChoices(t, rep)
+	}
+	return rep, moved, err
+}
+
+// bringInKnownFolders: bringInFolder for every folder FlowWright has
+// worked in (knownFolders) whose files are not in the library yet. It
+// returns what came in, summed, and the folders whose .codegen it moved.
+func (h *Hub) bringInKnownFolders(open string) (library.Report, []string, error) {
+	var sum library.Report
+	var moved, errs []string
+	for _, d := range h.knownFolders(open) {
+		if st, err := os.Stat(d); err != nil || !st.IsDir() {
+			continue
+		}
+		rep, mv, err := h.bringInFolder(d)
+		if err != nil {
+			errs = append(errs, filepath.Base(d)+": "+err.Error())
+			continue
+		}
+		if mv {
+			moved = append(moved, d)
+		}
+		sum.Added += rep.Added
+		sum.Same += rep.Same
+		sum.Renamed = append(sum.Renamed, rep.Renamed...)
+	}
+	if len(errs) > 0 {
+		return sum, moved, errors.New(strings.Join(errs, "; "))
+	}
+	return sum, moved, nil
+}
+
+// BringInFolder (Settings › This folder): bring another folder's flows,
+// knowledge bases, tools, connectors and skills into the shared library,
+// for a project FlowWright did not find by itself.
+func (h *Hub) BringInFolder(dir string) (library.Report, error) {
+	dir = strings.TrimSpace(dir)
+	if strings.HasPrefix(dir, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			dir = filepath.Join(home, dir[2:])
+		}
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil || dir == "" {
+		return library.Report{}, errors.New("give the folder's full path")
+	}
+	if st, err := os.Stat(abs); err != nil || !st.IsDir() {
+		return library.Report{}, fmt.Errorf("%s is not a folder", abs)
+	}
+	if storage.Mode(abs) == storage.None {
+		return library.Report{}, fmt.Errorf("%s has no FlowWright files (.codegen)", abs)
+	}
+	rep, _, err := h.bringInFolder(abs)
+	return rep, err
 }

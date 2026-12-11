@@ -518,6 +518,15 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 		}
 		rep.Added += others.Added
 		rep.Renamed = append(rep.Renamed, others.Renamed...)
+		// and the folders FlowWright worked in before (its runs' folders,
+		// the folders this one is inside) whose .codegen is still in them
+		known, moved, err := h.bringInKnownFolders(abs)
+		if err != nil {
+			h.Bus.Publish(bus.Event{Type: "library.error", Summary: "Some folders' flows, knowledge bases and tools could not join the shared library: " + err.Error()})
+		}
+		rep.Added += known.Added
+		rep.Renamed = append(rep.Renamed, known.Renamed...)
+		rep.From = moved
 		if rep.Added+len(rep.Renamed) > 0 {
 			lib = &rep
 		}
