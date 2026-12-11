@@ -509,3 +509,28 @@ func TestSlicesByCapability(t *testing.T) {
 		}
 	}
 }
+
+// Modernize upgrades the build first (pom.xml, then the classes): its
+// inventory, slice plan and slices say so; Migrate, sharing those steps,
+// does not.
+func TestModernizeBuildFirst(t *testing.T) {
+	dir := t.TempDir()
+	for cmd, want := range map[string]string{
+		workflow.InventoryCmd: "list the build files (pom.xml",
+		workflow.SlicesCmd:    "Order the slices build first, then code",
+		workflow.SliceCmd:     "make that change first and build before touching the code",
+	} {
+		if g := trackGuide(dir, "", workflow.TrackModernize, cmd); !strings.Contains(g, want) {
+			t.Fatalf("%s: %s", cmd, g)
+		}
+	}
+	g := trackGuide(dir, "", workflow.TrackModernize, workflow.SlicesCmd)
+	if !strings.Contains(g, "Never put a version bump in one slice and the fixes it forces in a later one") {
+		t.Fatal(g)
+	}
+	for _, cmd := range []string{workflow.SlicesCmd, workflow.SliceCmd} {
+		if g := trackGuide(dir, "", workflow.TrackMigrate, cmd); strings.Contains(g, "build first") || strings.Contains(g, "build before touching") {
+			t.Fatalf("Migrate %s: %s", cmd, g)
+		}
+	}
+}
