@@ -20,14 +20,15 @@ func TestEveryTrackStepHasALead(t *testing.T) {
 }
 
 // A track step's prompt carries its lead, by command: Plan is the
-// Architect's in Change too, without Feature's compliance table, and
-// Fix is the Developer's.
+// Developer's in Change (the Architect's in Feature), without Feature's
+// compliance table.
 func TestTrackStepPrompts(t *testing.T) {
 	h, _ := newHub(t)
 	want := map[string]map[string]string{
 		workflow.TrackBugfix:    {"reproduce": "QA Engineer", "cause": "Reviewer", "fix": "Developer", "check": "QA Engineer"},
-		workflow.TrackChange:    {"discover": "Architect", "specify": "Product Owner", "plan": "Architect", "implement": "Developer"},
-		workflow.TrackModernize: {"inventory": "Architect", "slices": "Architect", "slice": "Developer"},
+		workflow.TrackChange:    {"discover": "Developer", "specify": "Product Owner", "plan": "Developer", "implement": "Developer"},
+		workflow.TrackModernize: {"inventory": "Developer", "slices": "Developer", "slice": "Developer"},
+		workflow.TrackMigrate:   {"map": "Developer", "compare": "QA Engineer"},
 	}
 	for track, steps := range want {
 		if _, err := h.SwitchTrack(track); err != nil {

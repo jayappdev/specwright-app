@@ -907,11 +907,11 @@ const S_KEY = { store: "file", locked: false, pass: "" };
 
 // core trackpersonas.go: each existing-project step's lead, by command
 const TRACK_LEADS = {
-  discover: "architect",
-  "plan-change": "architect",
-  inventory: "architect",
-  map: "architect",
-  slices: "architect",
+  discover: "developer",
+  "plan-change": "developer",
+  inventory: "developer",
+  map: "developer",
+  slices: "developer",
   change: "product-owner",
   reproduce: "qa-engineer",
   characterize: "qa-engineer",
@@ -925,7 +925,6 @@ const TRACK_LEADS = {
   slice: "developer",
 };
 const PERSONA_NAMES = {
-  architect: "Architect",
   "product-owner": "Product Owner",
   "qa-engineer": "QA Engineer",
   reviewer: "Reviewer",

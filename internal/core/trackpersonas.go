@@ -19,11 +19,11 @@ import (
 
 // trackLeads: the lead persona of each track step, by its command.
 var trackLeads = map[string]string{
-	workflow.DiscoverCmd:     harness.Architect,
-	workflow.ChangePlanCmd:   harness.Architect,
-	workflow.InventoryCmd:    harness.Architect,
-	workflow.MapCmd:          harness.Architect,
-	workflow.SlicesCmd:       harness.Architect,
+	workflow.DiscoverCmd:     harness.Developer,
+	workflow.ChangePlanCmd:   harness.Developer,
+	workflow.InventoryCmd:    harness.Developer,
+	workflow.MapCmd:          harness.Developer,
+	workflow.SlicesCmd:       harness.Developer,
 	workflow.ChangeSpecCmd:   harness.ProductOwner,
 	workflow.ReproduceCmd:    harness.QAEngineer,
 	workflow.CharacterizeCmd: harness.QAEngineer,
@@ -65,8 +65,8 @@ func (h *Hub) trackLead(root, stepID string) (harness.Persona, bool) {
 }
 
 // trackPersonaPrompt: personaPrompt for a track step: its lead's
-// instructions, and what the lead's knowledge bases (and, for the
-// Architect, the enterprise standards) say about the step's input.
+// instructions, and what the lead's knowledge bases (and its enterprise
+// standards, when it has any) say about the step's input.
 func (h *Hub) trackPersonaPrompt(root, stepID string) (string, *harness.Persona, []consulted) {
 	p, ok := h.trackLead(root, stepID)
 	if !ok {
