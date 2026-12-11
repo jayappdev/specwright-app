@@ -10,6 +10,7 @@ import (
 )
 
 func TestDevServerCalls(t *testing.T) {
+	t.Setenv("FLOWWRIGHT_HOME", t.TempDir()) // new folders keep their files there
 	app, err := newApp(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

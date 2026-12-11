@@ -2,8 +2,11 @@ package core
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"codegen/internal/storage"
 )
 
 // The move to ~/.flowwright is an admin's to ask for; each window claims
@@ -41,5 +44,42 @@ func TestFlowWrightHomeIsAdminOnly(t *testing.T) {
 	h.Close()
 	if _, err := os.Stat(claim); err == nil {
 		t.Fatal("the claim outlived the window")
+	}
+}
+
+// A folder opened for the first time keeps FlowWright's files on this
+// computer, and a project folder is never one of FlowWright's own.
+func TestProjectFoldersStayOutOfFlowWrightsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLOWWRIGHT_HOME", home)
+	h, err := New(Options{StoreDir: filepath.Join(t.TempDir(), "data"), Agent: "mock", NewFoldersLocal: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	ws := filepath.Join(t.TempDir(), "legacy-billing")
+	_ = os.MkdirAll(ws, 0o755)
+	st, err := h.OpenWorkspace(ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Fresh || st.Storage != storage.Local || !strings.HasPrefix(st.DataDir, filepath.Join(home, "projects")) {
+		t.Fatalf("fresh=%v storage=%s in %s", st.Fresh, st.Storage, st.DataDir)
+	}
+	// moved into the project, it stays there when opened again
+	if _, err := h.SetStorage(storage.Project); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ = h.OpenWorkspace(ws); st.Storage != storage.Project || st.Fresh {
+		t.Fatalf("%+v", st.Storage)
+	}
+	for _, own := range []string{home, filepath.Join(home, "projects", "x"), h.Store.Dir()} {
+		_ = os.MkdirAll(own, 0o755)
+		if _, err := h.OpenWorkspace(own); err == nil || !strings.Contains(err.Error(), "FlowWright's own folder") {
+			t.Fatalf("%s opened as a project: %v", own, err)
+		}
+	}
+	if h.Root() != ws {
+		t.Fatalf("a refused folder replaced the open one: %s", h.Root())
 	}
 }

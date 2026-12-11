@@ -6941,10 +6941,14 @@ export function createMockBackend(methods) {
     async ClearToken() {},
     async OpenWorkspace(path) {
       if (!path?.trim()) throw new Error("enter a folder");
+      if (/(^|\/)\.flowwright(\/|$)/.test(path.trim()))
+        throw new Error(
+          `${path.trim()} is inside FlowWright's own folder (~/.flowwright). Open your project's folder instead.`,
+        );
       if (path !== db.root) db.root = path.trim();
       db.storage ||= {};
       const fresh = !db.storage[db.root]; // the demo folder counts as one with files
-      if (fresh && db.root !== "~/src/orders-service") db.storage[db.root] = "none";
+      if (fresh && db.root !== "~/src/orders-service") db.storage[db.root] = "local"; // the app's default
       persist();
       return { ...wsState(), fresh: fresh && db.root !== "~/src/orders-service" };
     },

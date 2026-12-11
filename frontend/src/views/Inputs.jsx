@@ -492,6 +492,9 @@ async function initSpecKit(project, integration) {
   update();
 }
 
+// inFolder: the full path of a folder of the open project ("" = the project folder itself)
+const inFolder = (rel) => (S.ws?.root || "").replace(/[\\/]+$/, "") + (rel ? "/" + rel : "") + "/";
+
 function SpecKitCard() {
   const k = sk(),
     info = S.ws.speckit || { initialized: S.ws.specKit };
@@ -556,7 +559,7 @@ function SpecKitCard() {
           </>
         ) : (
           <>
-            Set up GitHub Spec Kit in a new folder of this workspace, or around code that is already here (a
+            Set up GitHub Spec Kit in a new folder of this project, or around code that is already here (a
             bugfix, a modernization): the code stays where it is. Like{" "}
             <code className="inline-code">
               specify init {where === "." ? "--here" : name || "my-project"} --integration {def}
@@ -594,13 +597,7 @@ function SpecKitCard() {
           </label>
           {!creating && (
             <span className="muted sk-where">
-              {cur ? (
-                <>
-                  in <code className="inline-code">{cur}/</code>
-                </>
-              ) : (
-                "in the top folder"
-              )}
+              in <code className="inline-code">{inFolder(cur)}</code>
             </span>
           )}
           {creating && (
@@ -631,7 +628,7 @@ function SpecKitCard() {
                 update();
               }}
             >
-              <option value="+new">A new folder in this workspace</option>
+              <option value="+new">A new folder in this project</option>
               {folders.map((f) => (
                 <option key={f.name} value={f.name}>
                   {f.label}
@@ -643,10 +640,20 @@ function SpecKitCard() {
           <span className="muted sk-where">
             Code somewhere else?{" "}
             <button className="link" disabled={k.busy} onClick={() => openWorkspace(null, true)}>
-              Open its folder as the workspace
+              Open its folder as the project
             </button>
           </span>
         </div>
+      )}
+      {creating && (
+        <p className="muted sk-path">
+          Spec Kit, the specs and the code go in{" "}
+          <code className="inline-code" id="sk-path">
+            {inFolder(where === "." ? "" : inNew ? name || "…" : where)}
+          </code>
+          . FlowWright&apos;s own folder (<code className="inline-code">~/.flowwright</code>) is never used
+          for them.
+        </p>
       )}
       <div className="sk-row">
         {inNew && (

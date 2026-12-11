@@ -12,8 +12,8 @@ import { confirmDialog } from "../Dialog.jsx";
 export const PLACES = [
   [
     "local",
-    "On this computer only",
-    "Nothing of FlowWright's is added to the folder. Good for someone else's repository, or a folder that has nothing to do with FlowWright.",
+    "On this computer, in ~/.flowwright (recommended)",
+    "Nothing of FlowWright's is added to your project but a .codegen link that git ignores. The default for every folder you open.",
   ],
   [
     "project",
@@ -21,6 +21,10 @@ export const PLACES = [
     "A .codegen folder in the project. Commit it to share flows, tools, rules and skills with your team.",
   ],
 ];
+
+// what the choice is about, said the same way everywhere
+const ABOUT =
+  "Your code, the specs and Spec Kit's files always stay in your project folder. This only decides where FlowWright's own working files for it go: run results, tools, flows, rules and the archive.";
 
 const placeName = (m) => PLACES.find(([id]) => id === m)?.[1] || "Not chosen yet";
 
@@ -96,18 +100,25 @@ export function FolderSettings() {
   };
   return (
     <div className="card fs-card">
-      <h3>Where FlowWright keeps this folder's files</h3>
+      <h3>FlowWright&apos;s working files for this project</h3>
       <p className="wf-desc">
+        Project folder:{" "}
         <span className="fs-path" title={ws.root}>
           {ws.root}
         </span>
         {" · "}
-        now: <b>{placeName(cur)}</b>
+        working files: <b>{placeName(cur)}</b>
       </p>
+      <p className="muted">{ABOUT}</p>
       <PlaceOptions value={cur} onChange={move} name="fs-place" />
       {cur === "local" && ws.dataDir && (
         <p className="muted fs-where">
           Kept in <code className="inline-code">{ws.dataDir}</code>
+        </p>
+      )}
+      {cur === "project" && (
+        <p className="muted fs-where">
+          Kept in <code className="inline-code">{ws.root.replace(/[\\/]+$/, "") + "/.codegen"}</code>
         </p>
       )}
       {busy && (
@@ -164,19 +175,19 @@ export function StorageAskHost() {
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
-            done(); // keeps today's behaviour: files go in the project when there are any
+            done(); // keeps the default: on this computer
           }
         }}
       >
-        <h3 id="fs-ask-title">Where should FlowWright keep its files for {ws.name}?</h3>
+        <h3 id="fs-ask-title">Where should FlowWright keep its working files for {ws.name}?</h3>
         <p className="dlg-msg">
-          FlowWright saves flows, tools, rules and run results for each folder. You can change this later in
+          {ABOUT} They are kept on this computer unless you choose the project. You can change this later in
           Settings › This folder.
         </p>
         <PlaceOptions value={pick} onChange={setPick} name="fs-ask" />
         <div className="row-actions dlg-actions">
           <button type="button" className="btn secondary" onClick={done} disabled={busy}>
-            Decide later
+            Keep the default
           </button>
           <button ref={okBtn} type="submit" className="btn primary" disabled={busy}>
             {busy ? "Setting up…" : "Use this"}
