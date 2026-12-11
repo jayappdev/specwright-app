@@ -435,3 +435,29 @@ func TestDemoteHeadings(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// Lessons of a real Modernize run: the slice plan made a slice of only
+// committing the pinning tests, wrote no impact map, and the last check
+// left the baseline's conventions as they were before the slices.
+func TestSliceGuidesFromRealRun(t *testing.T) {
+	dir := t.TempDir()
+	for _, tr := range []string{workflow.TrackModernize, workflow.TrackMigrate} {
+		g := trackGuide(dir, "", tr, workflow.SlicesCmd)
+		for _, want := range []string{"no slice only adds, runs or commits them", "impact.json", `"kind": "ADD"`} {
+			if !strings.Contains(g, want) {
+				t.Fatalf("%s slices: no %q", tr, want)
+			}
+		}
+	}
+	for _, c := range []struct{ track, cmd string }{{workflow.TrackModernize, workflow.SliceCheckCmd}, {workflow.TrackMigrate, workflow.CompareCmd}} {
+		g := trackGuide(dir, "", c.track, c.cmd)
+		for _, want := range []string{"conventions.md and current-state.md", "commit.txt", "impact.json's tests"} {
+			if !strings.Contains(g, want) {
+				t.Fatalf("%s %s: no %q", c.track, c.cmd, want)
+			}
+		}
+	}
+	if g := trackGuide(dir, "", workflow.TrackChange, workflow.ChangePlanCmd); !strings.Contains(g, `"risk": "low"`) {
+		t.Fatal("the change plan keeps the impact map")
+	}
+}

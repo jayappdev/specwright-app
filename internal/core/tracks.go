@@ -184,6 +184,19 @@ const runCmds = "Run commands (the tests, the build, git log, git blame) with Fl
 // real run's Verify reported Go's "(cached)").
 const freshTests = "Run them afresh, not from a cache (e.g. go test -count=1, or the build tool's no-cache option), and say so. "
 
+// impactMap: the impact.json the app shows (the Change report), written
+// by the change plan and the slice plan. A real Modernize run had none.
+const impactMap = `plain JSON, nothing around it:
+{"requirements": [{"id": "CH-001", "kind": "ADD", "text": "When …, the system shall …", "files": ["src/…"], "tests": ["the test's file::name"]}],
+ "files": [{"path": "src/…", "why": "…", "risk": "low"}]}`
+
+// baselineAfter: the last check of work done in slices brings the
+// baseline up to date (a real Modernize run left conventions.md saying
+// money was a bare int64 after the slices made it a Money type).
+func baselineAfter(base string) string {
+	return "When it is VERIFIED (or MATCH), bring the baseline up to date: " + base + "conventions.md and current-state.md for what the work changed (types, patterns, versions, where things live), requirements.md only where behaviour changed on purpose; set commit.txt to the current commit when the work is committed. The next change then starts from the truth."
+}
+
 // guides are the track steps' instructions (besides Discover).
 func guides(base string) map[string]string {
 	return map[string]string{
@@ -221,9 +234,7 @@ Write change.md:
 The stack is fixed: follow conventions.md, reuse what the project has, and add no framework or dependency unless the change cannot be done without it (say why).
 1. plan.md: the files and modules that change, each with why; the impact: the requirements touched and the tests that cover them, and the KEEP requirements with no test (tests to add first); the risks; how to roll it out, and back.
 2. tasks.md: the work as a checklist in order, tests first, each task small (under half a day): "- [ ] T1 <what>: <files> (requirement ids)".
-3. impact.json, the impact map the app shows (plain JSON, nothing around it):
-{"requirements": [{"id": "CH-001", "kind": "ADD", "text": "When …, the system shall …", "files": ["src/…"], "tests": ["the test's file::name"]}],
- "files": [{"path": "src/…", "why": "…", "risk": "low"}]}
+3. impact.json, the impact map the app shows: ` + impactMap + `
 kind is ADD, CHANGE, REMOVE or KEEP (every requirement of change.md or characterize.md); tests are the existing tests that cover it ([] when none: a KEEP requirement without a test gets one first, in tasks.md); risk is low, medium or high.`,
 		workflow.ChangeDoCmd: `Read plan.md and tasks.md first. Work through tasks.md in order (only the scope given, when one is):
 for each task, write its test first when it has one, make the change, run the related tests, then tick it ("- [x]"). Stop at the first failure you cannot fix, and say why.
@@ -253,19 +264,23 @@ Write mapping.md for the migration given:
 4. How old and new will be compared (the inputs, what counts as the same), and how data moves at cutover.`,
 		workflow.SlicesCmd: `Read inventory.md or mapping.md, and characterize.md, first. No code in this step.
 Cut the work into slices (strangler fig: one module, path or table at a time), each small, shippable on its own, leaving the build and every test green.
-Write slices.md as a checklist in order: "- [ ] S1 <name>: scope, files, done when …". When mapping.md exists, also write cutover.md: the switch-over steps in order, how to roll back at each, the data to move and how to check it, and who confirms.`,
+The pinning tests are already written and passing (characterize.md): no slice only adds, runs or commits them. Every slice changes code; put a doc or comment update in the slice whose change needs it, so no slice can end up empty.
+1. Write slices.md as a checklist in order: "- [ ] S1 <name>: scope, files, done when …".
+2. Write impact.json, the impact map the app shows: ` + impactMap + `
+kind is KEEP for each requirement of characterize.md (with its pinning tests), CHANGE only where behaviour changes on purpose; files are every file a slice changes, with the slice in why; risk is low, medium or high.
+3. When mapping.md exists, also write cutover.md: the switch-over steps in order, how to roll back at each, the data to move and how to check it, and who confirms.`,
 		workflow.SliceCmd: `Read slices.md, then inventory.md or mapping.md. Take the FIRST slice not ticked in slices.md, and only that one.
 Do it as the slice says, following conventions.md, running the related tests as you go. When its tests and the pinning tests (characterize.md) pass, tick it ("- [x]").
 Append to slices-log.md: the slice, what changed (files), the tests' results. When every slice is ticked already, say so and change nothing.`,
 		workflow.SliceCheckCmd: `Read slices.md and slices-log.md (the last slice done).
 1. Run the build and the whole test suite; every pinning test (characterize.md) must pass. ` + freshTests + `
 2. Write verify-S<n>.md for that slice: each command and its result, any regression, the verdict on its own line, VERIFIED or NOT VERIFIED.
-3. Say how many slices are left. When none are, also write verify.md: the whole work's verdict and a one-line release note.`,
+3. Say how many slices are left. When none are, also write verify.md: the whole work's verdict and a one-line release note; bring impact.json's tests up to date with those that cover each requirement now. ` + baselineAfter(base),
 		workflow.CompareCmd: `Read mapping.md, slices.md and slices-log.md (the last slice done).
 1. Run old and new on the same inputs (the inputs given, the pinning tests' inputs, a sample of real cases) and diff the outputs.
 2. Run the build and the whole test suite.
 3. Write compare-S<n>.md for that slice: the inputs, each difference (explained as intended by mapping.md, or a defect), the suite's result, the verdict on its own line, MATCH or MISMATCH.
-4. Say how many slices are left. When none are, also write verify.md: the whole migration's verdict, and whether cutover.md is ready to run.`,
+4. Say how many slices are left. When none are, also write verify.md: the whole migration's verdict, and whether cutover.md is ready to run; bring impact.json's tests up to date with those that cover each requirement now. ` + baselineAfter(base),
 	}
 }
 
