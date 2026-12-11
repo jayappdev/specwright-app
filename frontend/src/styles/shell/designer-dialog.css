@@ -1,0 +1,25 @@
+/* ---- flow designer: AI designer as a dialog; easier ports ------------------------- */
+.ai-scrim {
+  z-index: 45;
+}
+.ai-scrim > .ai-designer {
+  position: relative;
+  inset: auto;
+  width: min(980px, 100%);
+  max-height: calc(100vh - 48px);
+  box-shadow: 0 24px 60px rgba(1, 4, 9, 0.45);
+}
+.fl-port::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+.fl-node.linking .fl-port.in {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 30%, transparent);
+}
+
+.rail-handle {
+  bottom: 24px;
+}

@@ -1,0 +1,20 @@
+/* ---- tools: Review in tabs --------------------------------------------------------- */
+.tl-rtabs {
+  position: sticky;
+  top: calc(-1 * var(--pad));
+  z-index: 3;
+  background: var(--bg);
+  padding-top: 4px;
+  margin-bottom: 4px;
+}
+.tl-rtabs .badge {
+  margin-left: 6px;
+}
+.tl-review-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  z-index: 3;
+  background: var(--bg);
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}

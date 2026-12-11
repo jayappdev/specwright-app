@@ -1,0 +1,247 @@
+/* the Spec workflow's harness (components/Harness.jsx) */
+.hn-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hn-card.is-unnamed {
+  border-left: 4px solid var(--warn);
+}
+.hn-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hn-head svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.hn-head .btn {
+  margin-left: auto;
+}
+.hn-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+}
+.hn-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.hn-form > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.hn-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+}
+.hn-acts {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.hn-doc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.hn-stale {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+}
+.hn-stale svg {
+  width: 14px;
+  height: 14px;
+}
+.hn-name {
+  width: 160px;
+}
+.hn-approve-as {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.hn-approve-as .field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hn-approve-as .field.grow {
+  flex: 1;
+  min-width: 200px;
+}
+.hn-proposals {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.hn-proposals ul {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hn-proposals li .hn-acts {
+  margin-left: 10px;
+}
+.hn-mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  margin-top: 6px;
+}
+.hn-mark .field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hn-mark .field.grow {
+  flex: 1;
+  min-width: 200px;
+}
+.req-mark {
+  margin-left: auto;
+}
+.req.is-obsolete .req-text,
+.tr-table tr.is-obsolete .tr-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.hn-status {
+  margin: 4px 0 0;
+}
+.hn-prior {
+  margin-top: 4px;
+}
+.hn-prior ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.hn-record {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hn-record input[type="search"] {
+  max-width: 320px;
+}
+.hn-table td {
+  vertical-align: top;
+}
+.hn-desc {
+  min-width: 220px;
+}
+.hn-act-approved .badge {
+  color: var(--ok, var(--accent));
+}
+.hn-act-rejected .badge,
+.hn-act-obsolete .badge,
+.hn-act-superseded .badge {
+  color: var(--warn);
+}
+.hn-comp {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.hn-waive {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.hn-waive input {
+  min-width: 160px;
+}
+.hn-as {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Reviews and the gate's evidence (Harness.jsx Reviews, GateEvidence) */
+.hn-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.hn-review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hn-review p {
+  margin: 0;
+}
+.hn-review.is-failed .hn-review-head,
+.hn-review.is-interrupted .hn-review-head {
+  color: var(--warn);
+}
+.hn-finding {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: baseline;
+}
+.hn-finding.is-dismissed {
+  opacity: 0.65;
+}
+.hn-finding.is-dismissed b {
+  text-decoration: line-through;
+}
+.hn-finding-more {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.92em;
+}
+.badge.hn-sev-crit {
+  background: color-mix(in srgb, var(--error) 18%, var(--surface));
+  color: var(--error);
+  font-weight: 600;
+}
+.badge.hn-sev-high {
+  color: var(--warn);
+}
+.badge.hn-sev-low {
+  opacity: 0.75;
+}
+.hn-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.hn-gate-line {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+}

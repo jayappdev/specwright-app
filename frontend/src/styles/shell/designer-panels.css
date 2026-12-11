@@ -1,0 +1,65 @@
+/* ---- flow designer: collapsible panels, canvas toolbar, keyboard connect -------- */
+.fl-work {
+  position: relative;
+}
+.fl-pal-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fl-pal-head .link {
+  margin-left: auto;
+}
+.fl-collapse {
+  padding: 3px;
+  color: var(--muted);
+}
+.fl-collapse svg {
+  width: 14px;
+  height: 14px;
+}
+.fl-insp-collapse {
+  align-self: flex-end;
+  margin: -6px -8px -4px 0;
+}
+.fl-palette.is-collapsed,
+.fl-inspector.is-collapsed {
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+.fl-list-show {
+  flex: none;
+}
+.fl-zoom-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 3px;
+  background: var(--border);
+}
+.fl-zoom .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fl-node:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.fl-node.kb-from {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.fl-kb-hint {
+  position: sticky;
+  left: 12px;
+  top: 10px;
+  float: left;
+  margin: 10px;
+  z-index: 5;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--focus);
+  font-size: 0.9em;
+}

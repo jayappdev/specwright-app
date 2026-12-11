@@ -1,0 +1,58 @@
+/* skins */
+:root[data-skin="paper"] .activity {
+  background: transparent;
+  border-right: 0;
+}
+:root[data-skin="paper"] .main > .view {
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+}
+:root[data-skin="paper"] .split {
+  max-width: none;
+}
+:root[data-skin="paper"] h1 {
+  font-family: var(--font-body);
+  font-size: 1.7em;
+}
+:root[data-skin="paper"] .transcript {
+  border: 0;
+  background: transparent;
+}
+:root[data-skin="paper"] .row.assistant {
+  font-size: 1.08em;
+  line-height: 1.65;
+}
+:root[data-skin="console"] .btn,
+:root[data-skin="console"] .pill,
+:root[data-skin="console"] .badge {
+  border-radius: 0;
+}
+:root[data-skin="console"] .card {
+  border-style: dashed;
+}
+:root[data-skin="console"] h1::before {
+  content: "> ";
+  color: var(--activity-accent);
+}
+
+@media (max-width: 760px) {
+  .split {
+    flex-direction: column;
+    height: auto;
+  }
+  .tree,
+  .tree.wide {
+    width: auto;
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .caret,
+  .bar-indeterminate {
+    animation: none;
+  }
+}

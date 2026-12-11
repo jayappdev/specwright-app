@@ -1,0 +1,178 @@
+/* ---- Import skills from GitHub (components/GitHubImport.jsx) --------------------- */
+.ghi-dlg {
+  width: min(620px, calc(100vw - 32px));
+}
+.ghi-find {
+  display: flex;
+  gap: 8px;
+}
+.ghi-find input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.ghi-find .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.ghi-err {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--error);
+}
+.ghi-commit {
+  font-weight: 400;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.ghi-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ghi-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.ghi-list li + li {
+  border-top: 1px solid var(--border);
+}
+.ghi-list label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.ghi-list label:hover {
+  background: var(--hover);
+}
+.ghi-list li.off label {
+  cursor: default;
+  opacity: 0.7;
+}
+.ghi-list input {
+  margin-top: 3px;
+  flex: none;
+}
+.ghi-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ghi-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ghi-name b {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.ghi-desc {
+  font-size: 12.5px;
+}
+.ghi-meta {
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ghi-replace {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ghi-replace input {
+  margin-top: 2px;
+}
+.ghi-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: color-mix(in srgb, var(--warn, #d29922) 12%, transparent);
+}
+.ghi-warn svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn, #d29922);
+}
+.ghi-dlg .ct-sec-head h4 {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.chat-skill-menu {
+  width: min(420px, calc(100vw - 32px));
+  max-height: 60vh;
+  overflow: auto;
+}
+.chat-skill-menu .sk-pick li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* Metrics › Where the AI was used: the total line */
+.table tr.metrics-total td {
+  border-top: 2px solid var(--border);
+  font-weight: 600;
+}
+
+/* History: what a run added to hours saved, and how (RunHoursLine) */
+.run-hours {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.run-hours svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+/* Ask AI: "Did this save you time?" (components/TimeSaved.jsx) */
+.time-saved {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.time-saved .chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+  font-size: 12px;
+}
+.time-saved .chip:hover:not(:disabled) {
+  border-color: var(--accent, var(--fg));
+}

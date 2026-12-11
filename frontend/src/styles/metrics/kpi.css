@@ -1,0 +1,77 @@
+/* KPI tiles */
+.mx-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 12px;
+}
+.mx-kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--mx-radius);
+  box-shadow: var(--mx-shadow);
+}
+.mx-kpi.hero {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--mx-accent) 12%, var(--surface)),
+    var(--surface) 70%
+  );
+}
+.mx-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.mx-kpi-value {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.mx-kpi-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+.mx-kpi-sub {
+  color: var(--muted);
+}
+.mx-delta {
+  font-weight: 650;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.mx-delta.good {
+  color: var(--mx-good);
+}
+.mx-delta.bad {
+  color: var(--mx-bad);
+}
+/* the trend: its own row under the figures, so they keep the tile's width */
+.mx-spark {
+  display: block;
+  flex: none;
+  margin: auto 0 0 auto;
+  padding-top: 6px;
+  box-sizing: content-box;
+}
+.mx-spark path {
+  fill: none;
+  stroke: var(--cat-other);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.mx-spark circle {
+  fill: var(--mx-accent);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}

@@ -1,0 +1,50 @@
+/* ---- History / replay and small app additions ---- */
+.hist {
+  display: grid;
+  grid-template-columns: var(--pane-l, 320px) 1fr;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+}
+.hist .ftree {
+  padding: var(--pad) 0;
+}
+.run-item small {
+  color: var(--muted);
+}
+.replay-bar input[type="range"] {
+  flex: 1;
+  min-width: 160px;
+}
+.ws-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+}
+.err-text {
+  color: var(--error);
+}
+.budget {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.budget input {
+  width: 100%;
+}
+@media (max-width: 860px) {
+  .hist {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+}

@@ -1,0 +1,244 @@
+/* ---- Spec workflow › a step run as a queue (views/StepQueue.jsx) ---------------------- */
+.sq .card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sq .card-index svg {
+  width: 14px;
+  height: 14px;
+}
+.sq-switch {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sq-intro {
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+.sq-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+.sq-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sq-mode.on {
+  font-weight: 600;
+}
+.sq-modes small {
+  flex-basis: 100%;
+}
+.sq-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.sq-bar .grow {
+  flex: 1;
+}
+.sq-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sq-item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.sq-item.is-current {
+  background: color-mix(in srgb, var(--link) 6%, transparent);
+}
+.sq-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sq-note {
+  color: var(--muted);
+}
+.sq-done .sq-text,
+.sq-waived .sq-text {
+  color: var(--muted);
+}
+.sq-meta {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sq-acts {
+  display: inline-flex;
+  gap: 4px;
+}
+@media (max-width: 760px) {
+  .sq-item {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .sq-meta,
+  .sq-acts {
+    grid-column: 3;
+  }
+}
+.tr-code {
+  max-width: 220px;
+}
+.tr-code code {
+  display: inline-block;
+  margin: 0 4px 2px 0;
+  font-size: 11px;
+  white-space: nowrap;
+  word-break: normal;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.req-prep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.req-prep span {
+  flex: 1;
+}
+.sq-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.sq-cap input {
+  width: 72px;
+}
+
+/* Knowledge › a knowledge base's files left out, and why */
+.kn-skipped {
+  margin: 6px 0;
+  font-size: 12px;
+}
+.kn-skipped summary {
+  cursor: pointer;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.kn-skipped summary svg {
+  width: 13px;
+  height: 13px;
+}
+.kn-skipped.is-empty summary {
+  color: var(--warn, #d97706);
+  font-weight: 600;
+}
+.kn-skipped ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+/* Ask AI › "Automate this as a flow" under a conversation (components/AutomateWizard.jsx) */
+.ask-automate {
+  width: 100%;
+  max-width: 860px;
+  margin: 14px auto 6px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+/* Flow designer › a tool step that runs a connector */
+.fl-conn-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.fl-conn-note svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* the permission prompt's "Always allow in this project" row (PermissionPrompt.jsx) */
+.perm-always {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.perm-always small {
+  flex-basis: 100%;
+}
+
+/* a conversation's permission mode (components/PermMode.jsx) */
+.perm-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.perm-mode svg {
+  width: 14px;
+  height: 14px;
+}
+.perm-mode select {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  padding: 2px 2px;
+  cursor: pointer;
+}
+.perm-mode-all {
+  border-color: var(--warn);
+}
+.perm-mode-all svg {
+  color: var(--warn);
+}
+/* Settings › Approvals (components/ApprovalsSettings.jsx) */
+.appr-rules {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.appr-rules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.appr-rules li button {
+  margin-left: auto;
+}
+.appr-modes {
+  margin: 8px 0;
+  padding-left: 18px;
+}

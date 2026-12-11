@@ -1,0 +1,81 @@
+/* gate, steps */
+.gate-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: 1px solid var(--warn);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.35);
+}
+.gate-changes {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gate-changes textarea {
+  width: 100%;
+}
+.btn.danger-quiet {
+  color: var(--error);
+}
+.gate-banner.loop {
+  border-color: var(--error);
+}
+.gate-banner p {
+  margin: 0;
+  color: var(--muted);
+}
+.gate-text {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+}
+.gate-text svg {
+  width: 18px;
+  height: 18px;
+  color: var(--warn);
+  flex: none;
+  margin-top: 2px;
+}
+.gate-actions {
+  display: flex;
+  gap: 8px;
+}
+.stepstrip {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.stepchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.stepchip.st-running {
+  border-color: var(--info);
+}
+.stepchip.st-paused {
+  border-color: var(--warn);
+}
+.stepchip.st-failed {
+  border-color: var(--error);
+}
+.stepchip-title {
+  font-weight: 500;
+}
