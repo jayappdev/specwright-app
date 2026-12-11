@@ -5860,7 +5860,9 @@ button.ctx-chip {
 }
 
 /* ---- Pages and filters (Pager.jsx): every list's ------------------------------------ */
+/* a pager inside a grid of cards takes the whole row, not a card's slot */
 .pager {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
