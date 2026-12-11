@@ -30,7 +30,7 @@ func TestToolsFromFlowWrightsHomeWorkOutside(t *testing.T) {
 	usePolicy(t, "")
 	home := t.TempDir()
 	t.Setenv("FLOWWRIGHT_HOME", home)
-	h, err := New(Options{StoreDir: filepath.Join(home, "data"), Agent: "mock", NewFoldersLocal: true})
+	h, err := New(Options{StoreDir: filepath.Join(home, "data"), Agent: "mock", DataOutOfProjects: true})
 	if err != nil {
 		t.Fatal(err)
 	}
