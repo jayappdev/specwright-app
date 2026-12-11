@@ -55,7 +55,14 @@ import {
   uploadFiles,
 } from "../components/Sources.jsx";
 import { useFileDrop } from "../Attachments.jsx";
-import { sourcesBlock, askOf, signedInBlock, signedInDomains, knowledgeBrief } from "./flows/intro.js";
+import {
+  sourcesBlock,
+  askOf,
+  signedInBlock,
+  signedInDomains,
+  knowledgeBrief,
+  workOf,
+} from "./flows/intro.js";
 import { Automate } from "../components/AutomateWizard.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
@@ -302,6 +309,7 @@ async function run() {
         model: p.model.trim(),
         permissions: p.perm || "reads", // core/approvals.go
         web: p.web !== false,
+        work: workOf(added), // core/workrecord.go
         parents,
         interactive: p.ask !== false,
         // history shows the question itself, never what goes with it (the

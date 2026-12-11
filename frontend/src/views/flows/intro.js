@@ -152,6 +152,7 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
       skill:
         `- Skill: ${x.value} (read it with read_file before you answer, and follow it).` +
         skillFilesNote(x.dir, x.files),
+      work: `- Spec workflow work: ${x.label || x.value} (its folder ${x.value}/). Its decisions, who made them and why, the personas that led each step and the knowledge they drew on: work_record (work "${x.value}"). The code: code_map first (the baseline's index: each unit's purpose and what is special, its requirements and tests, the glossary, and which changes touched it), then the code itself. Its documents: read_file. When a document is wrong or out of date, propose_revision (a person applies it); never edit the work's documents yourself`,
       guide:
         "- FlowWright guide: this app's own documentation (app_guide); use it for any question about FlowWright, its concepts and screens",
     })[x.kind] || `- ${x.value}`;
@@ -163,6 +164,10 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
     noWeb
   );
 }
+
+// workOf: the work a conversation is about ("" when none): its work tools
+// are then listed to the agent in full (core PromptOptions.Work)
+export const workOf = (sources = []) => sources.find((s) => s.kind === "work")?.value || "";
 
 // kbsTogether: with several knowledge bases connected, one search_knowledge
 // call searches them all (their best passages, best first) instead of one

@@ -303,7 +303,13 @@ func (h *Hub) DecideAs(runID, kind, feedback, by string) error {
 			return err
 		}
 	}
-	return run.Session.Decide(session.Decision{Kind: kind, Feedback: feedback})
+	if err := run.Session.Decide(session.Decision{Kind: kind, Feedback: feedback}); err != nil {
+		return err
+	}
+	if !h.harnessOn() {
+		h.recordTrackDecision(step, runID, kind, feedback, by) // the work's own record (workrecord.go)
+	}
+	return nil
 }
 
 // ApproveDoc approves a step's document again after it changed since its

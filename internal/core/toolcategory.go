@@ -51,6 +51,9 @@ var builtinCategory = map[string]string{
 	"spec_index":            CatKnowledge,
 	"spec_report":           CatKnowledge,
 	"spec_propose_obsolete": CatKnowledge,
+	"work_record":           CatKnowledge,
+	"code_map":              CatKnowledge,
+	"propose_revision":      CatKnowledge,
 }
 
 func builtinCat(t builtin.Tool) string {

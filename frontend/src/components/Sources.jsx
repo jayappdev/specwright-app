@@ -51,6 +51,7 @@ export const SRC_ICON = {
   kb: Icon.book,
   connector: Icon.tool,
   skill: Icon.spark,
+  work: Icon.workflow,
 };
 export const srcLabel = (x) =>
   x.label ||
@@ -313,6 +314,44 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
                   ))}
                 {!(S.kn?.list || []).some((kb) => kb.indexed) && <p className="muted">None indexed yet.</p>}
                 <button onClick={act(() => ((S.view = "knowledge"), update()))}>Manage knowledge…</button>
+              </div>
+            )}
+            <button
+              role="menuitem"
+              aria-expanded={sub === "work"}
+              title="A Feature, a bug or a change from the Spec workflow, or the project's baseline: chat about its decisions, its code and its documents"
+              onClick={() => {
+                setSub(sub === "work" ? "" : "work");
+                backend
+                  .Works?.()
+                  .then((l) => ((S.works = l || []), update()))
+                  .catch(() => {});
+              }}
+            >
+              <Icon.workflow /> Spec workflow work
+              <span className={"fi-menu-chev" + (sub === "work" ? " on" : "")} aria-hidden="true">
+                ›
+              </span>
+            </button>
+            {sub === "work" && (
+              <div className="fi-menu-sub" role="group" aria-label="Spec workflow work">
+                {(S.works || []).map((w) => (
+                  <button
+                    key={w.ref}
+                    role="menuitemcheckbox"
+                    aria-checked={x.sources.some((s) => s.kind === "work" && s.value === w.ref)}
+                    title={w.ref}
+                    onClick={act(() => addSource(x, "work", w.ref, w.title))}
+                  >
+                    {w.title}
+                    <small className="muted">
+                      {" "}
+                      {w.track || w.kind}
+                      {w.verdict ? " · " + w.verdict : w.current ? " · current" : ""}
+                    </small>
+                  </button>
+                ))}
+                {!(S.works || []).length && <p className="muted">No Spec workflow work yet.</p>}
               </div>
             )}
             <button

@@ -237,10 +237,15 @@ func writePassage(b *strings.Builder, kb string, p chat.Passage) {
 // recordConsulted records what a run's prompt drew on: its persona with
 // its version, and each knowledge base with when it was last indexed.
 func (h *Hub) recordConsulted(step, run string, p *harness.Persona, used []consulted) {
-	if (p == nil && len(used) == 0) || !h.harnessOn() { // a track step: no feature record
+	if p == nil && len(used) == 0 {
 		return
 	}
-	_, _, rec := h.recordFor(step)
+	var rec string
+	if h.harnessOn() {
+		_, _, rec = h.recordFor(step)
+	} else if rec = h.trackRecordPath(step); rec == "" { // a track step: its work's record (workrecord.go)
+		return
+	}
 	var es []harness.Entry
 	h.keepPersona(p)
 	if p != nil {

@@ -275,6 +275,8 @@ export async function openWorkspace(path, viaPicker) {
     refreshSecrets();
     loadSpecAttention();
     loadHarness();
+    // the revisions proposed in chats about a work (components/WorkChat.jsx)
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("specwright:revisions"));
   } catch (e) {
     S.wsError = errMsg(e);
     if (S.ws) toast(S.wsError, "error"); // still on the folder that was open
@@ -466,6 +468,12 @@ export function onHubEvent(e) {
       break;
     case "harness.changed":
       loadHarness();
+      break;
+    case "revision.proposed":
+    case "revision.decided":
+      // a chat proposed (or someone decided) a revision of a work's
+      // document (components/WorkChat.jsx listens)
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("specwright:revisions"));
       break;
     case "workspace.files":
       // flows changed on disk (an agent in the Playground, another window, git):

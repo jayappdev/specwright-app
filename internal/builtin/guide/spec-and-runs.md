@@ -185,6 +185,34 @@ Steps read them through the `spec_index` tool:
 The Requirements tab shows each document's size and what the last step
 runs read against the whole. Each run's history records it too.
 
+### Chat about the work afterwards
+When a piece of work is done (or at any time), **Chat about this work**
+on the Change report and on Requirements, and **Chat about the code** on
+the Code map, open Ask AI with that work as a source (the + menu has it
+too, under **Spec workflow work**: a Feature, a bug, a change or the
+baseline). In that chat the AI has three tools:
+- `work_record`: the work's documents, who leads each step (the persona,
+  its knowledge bases and standards) and its record: approvals, requests
+  for changes and why, rejections, answers to open questions, the persona
+  version and knowledge each run drew on, documents revised later, and
+  the commits. Ask "why did we choose X?" or "who approved the plan?".
+- `code_map`: the baseline's index of the code: a unit's purpose and what
+  is special about it, who mentions it, its requirements, tests and
+  glossary terms, and the changes and bugs that touched it, with the
+  persona that led each and the knowledge it drew on.
+- `propose_revision`: when the chat finds a document wrong or out of date
+  (spec.md, plan.md, a baseline page, the glossary…), the AI proposes the
+  change. Nothing is written until you **Apply** it (it shows under
+  things that need you, and on the work's tab, with the change line by
+  line). Applying checks the document has not changed since, records a
+  new version by you with the reason (an approved Feature document needs
+  approving again) and names the documents written after it to check.
+  **Decline** keeps the document as it is.
+
+Track steps (Discover, Plan, Fix…) now record their decisions in the
+work's own `record.jsonl` (the baseline's for Discover); work done
+before this has no record, and the tool says so.
+
 ## Ask AI
 A free conversation with the AI about the project, with the project's
 tools. The **+** button adds the same sources as Flows › Start

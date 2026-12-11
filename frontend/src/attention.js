@@ -54,6 +54,16 @@ export function needsYou() {
       go: () => import("./views/FlowRun.jsx").then((m) => m.showFlowRun(r.id)),
     });
   }
+  for (const r of (S.revisions || []).filter((x) => x.state === "pending")) {
+    out.push({
+      id: "revision:" + r.id,
+      kind: "review",
+      title: `Review a revision of ${r.doc.split("/").pop()}`,
+      detail: r.reason,
+      action: "Review",
+      go: go(r.kind === "baseline" ? "codemap" : r.kind === "feature" ? "requirements" : "report"),
+    });
+  }
   for (const w of S.specAttention || []) {
     const k = S.wf?.steps.findIndex((s) => s.id === w.step) ?? -1;
     const what = w.step === "implement" ? "task" : "requirement";

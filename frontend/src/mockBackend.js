@@ -8116,6 +8116,59 @@ export function createMockBackend(methods) {
       db.codeMapFixed = true;
       return this.RunStep("discover");
     },
+    // chats about a piece of Spec workflow work (core workrecord.go) and
+    // the revisions they propose (core revisions.go): one waits in the demo
+    async Works() {
+      await wait(40);
+      return [
+        {
+          ref: "changes/001-store-credit",
+          kind: "change",
+          title: "Store credit (001)",
+          track: "Change existing code",
+          current: true,
+        },
+        {
+          ref: "bugs/001-zero-total",
+          kind: "bug",
+          title: "Zero total (001)",
+          track: "Fix a bug",
+          closed: true,
+          verdict: "FIXED",
+        },
+        { ref: "baseline", kind: "baseline", title: "The project as it is (baseline)" },
+      ];
+    },
+    async Revisions(work) {
+      await wait(40);
+      db.revisions ||= [
+        {
+          id: "rev-demo1",
+          at: new Date().toISOString(),
+          work: "baseline",
+          kind: "baseline",
+          doc: "baseline/glossary.md",
+          reason: "Support also calls a reservation an allocation; add it so the AI finds it by either word",
+          run: "run-chat-demo",
+          before: MOCK_BASE["baseline/glossary.md"],
+          after: MOCK_BASE["baseline/glossary.md"].replace("| hold |", "| hold, allocation |"),
+          state: "pending",
+        },
+      ];
+      return db.revisions.filter((r) => !work || r.work === work);
+    },
+    async ApplyRevision(id) {
+      const r = (db.revisions || []).find((x) => x.id === id);
+      if (!r || r.state !== "pending") throw new Error("no pending revision " + id);
+      Object.assign(r, { state: "applied", by: "you", when: new Date().toISOString(), later: ["index.md"] });
+      return r;
+    },
+    async DeclineRevision(id) {
+      const r = (db.revisions || []).find((x) => x.id === id);
+      if (!r || r.state !== "pending") throw new Error("no pending revision " + id);
+      Object.assign(r, { state: "declined", by: "you", when: new Date().toISOString() });
+      return r;
+    },
     // open questions of a track step (core openquestions.go): the demo's
     // questions once the step has run, until they are answered
     async OpenQuestionsOf(id) {

@@ -9,6 +9,7 @@ import { Icon, EmptyState } from "../ui.jsx";
 import { MdView } from "../Diagrams.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { confirmDialog } from "../Dialog.jsx";
+import { ChatAboutWork, PendingRevisions } from "../components/WorkChat.jsx";
 
 const cs = () =>
   (S.codeMap ||= { map: null, error: "", module: "", q: "", busy: false, allProblems: false, sort: "" });
@@ -286,7 +287,7 @@ export function CodeMap() {
   const c = cs();
   useEffect(() => {
     loadCodeMap();
-  }, [S.wf?.id, S.wf?.steps?.map((s) => s.status).join()]);
+  }, [S.wf?.id, S.wf?.steps?.map((s) => s.status).join(), S.revisedAt]);
   if (c.error) return <div className="banner error">{c.error}</div>;
   const m = c.map;
   if (!m) return null;
@@ -311,6 +312,10 @@ export function CodeMap() {
           <code className="muted">{m.path}/index.md</code>
         </div>
         <div className="dz-acts">
+          <ChatAboutWork
+            w={{ ref: m.path, title: "The project as it is (baseline)", kind: "baseline" }}
+            label="Chat about the code"
+          />
           <button className="btn secondary" onClick={() => openPreview(m.path + "/index.md")}>
             Open index.md
           </button>
@@ -325,6 +330,7 @@ export function CodeMap() {
         </div>
       </header>
       <Tiles m={m} />
+      <PendingRevisions work={m.path} />
       <Problems m={m} />
       <Units m={m} />
       <Glossary m={m} />
