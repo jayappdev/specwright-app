@@ -192,7 +192,26 @@ Change no code. Keep each file readable: sections per module, links to the code 
 	if questionDocs[cmd] != "" {
 		g += "\n\n" + askFirst // open questions (openquestions.go)
 	}
+	if track == workflow.TrackModernize && buildFirst[cmd] != "" {
+		g += "\n\n" + buildFirst[cmd]
+	}
 	return common + where + "\n\n" + g
+}
+
+// buildFirst: a modernization upgrades the build before the code that
+// depends on it (a Java project: pom.xml or build.gradle first, then the
+// classes). A version bump and the code changes it forces go in one slice:
+// alone, the bump would leave the build red (Spring Boot 3 without javax
+// to jakarta does not compile).
+var buildFirst = map[string]string{
+	workflow.InventoryCmd: `Build first: list the build files (pom.xml and every module's, the parent and BOMs, build.gradle, package.json…) and, for each version that changes, what it forces in the code (e.g. Spring Boot 3 forces javax to jakarta; Java 17+ removes some APIs). Say which changes can be made in the build alone and still compile, and which need code changes with them. For a multi-module build, list the modules in dependency order (those others depend on first). Name an automated recipe where one exists for a mechanical rewrite (e.g. OpenRewrite for Java and Spring upgrades).`,
+	workflow.SlicesCmd: `Order the slices build first, then code:
+- C1 Build tooling: what changes in the build files only and stays green on the current versions (build plugins such as the compiler and surefire, the enforcer rules, the toolchain, the wrapper). No production code.
+- C2 Language version: the language level in the build (e.g. <release>25</release>), with only the code the new version breaks (removed APIs, illegal reflective access).
+- Then one framework or library upgrade per slice, each with the code changes it forces in the same slice so the build stays green (e.g. Spring Boot 3 with javax to jakarta), the parent build file before the modules, and modules in dependency order (those others depend on first).
+- Last, modernizing the code itself on the upgraded build (new language features, UI or framework migrations a screen or component at a time): never before the build it needs is green.
+Never put a version bump in one slice and the fixes it forces in a later one.`,
+	workflow.SliceCmd: `When the slice changes the build files, make that change first and build before touching the code; then fix only what the slice's upgrade breaks, building and running the tests until they pass. Use an automated recipe (e.g. OpenRewrite) for a mechanical rewrite when inventory.md names one, and review what it changed.`,
 }
 
 // findUnits: the steps after Discover find code through its index of the
