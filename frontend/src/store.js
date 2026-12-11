@@ -264,8 +264,13 @@ export async function openWorkspace(path, viaPicker) {
     S.wf = ws.workflow;
     S.wsError = "";
     S.lastWorkspace = ws.root;
-    S.askStorage = ws.fresh ? ws.root : "";
-    S.recent = [ws.root, ...(S.recent || []).filter((r) => r !== ws.root)].slice(0, 8); // windows.js // no FlowWright files yet: ask where to keep them (FolderStorage.jsx)
+    S.recent = [ws.root, ...(S.recent || []).filter((r) => r !== ws.root)].slice(0, 8); // windows.js
+    if (ws.movedOut)
+      toast(
+        `FlowWright's working files for ${ws.name} moved out of the project to ${ws.movedOut}. ` +
+          "Only Spec Kit's files, the specs, the code and the agent's instructions and skills stay in the project.",
+        "warn",
+      );
     S.sel = currentStep(S.wf);
     S.files = { list: [], sel: "", content: "", open: {}, compile: null };
     S.history = { runs: [], sel: "", pos: 0, playing: false };

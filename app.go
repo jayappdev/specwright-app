@@ -66,7 +66,7 @@ func newAppWith(o core.Options) (*App, error) {
 	core.UseLoginShellPath()
 	exe, _ := os.Executable()
 	o.AIShimExe = exe
-	o.NewFoldersLocal = true // FlowWright's files stay out of the person's project unless they move them in
+	o.DataOutOfProjects = true // FlowWright's files stay out of the person's project unless they move them in
 	h, err := core.New(o)
 	if err != nil {
 		return nil, err

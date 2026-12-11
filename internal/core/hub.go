@@ -19,6 +19,7 @@ import (
 
 	"codegen/internal/agent"
 	"codegen/internal/aishim"
+	"codegen/internal/apphome"
 	"codegen/internal/browser"
 	"codegen/internal/bus"
 	"codegen/internal/extension"
@@ -36,11 +37,11 @@ const Version = "0.1.0"
 
 // Hub owns the bus, store, agents, extension bridge and the open workspace.
 type Hub struct {
-	newFoldersLocal bool // Options.NewFoldersLocal
-	Bus             *bus.Bus
-	Store           *store.Store
-	Agents          *agent.Registry
-	Bridge          *extension.Bridge
+	dataOutOfProjects bool // Options.DataOutOfProjects
+	Bus               *bus.Bus
+	Store             *store.Store
+	Agents            *agent.Registry
+	Bridge            *extension.Bridge
 	// Browser: pages of sites the person signed in to (browse_page)
 	Browser *browser.Browser
 
@@ -123,10 +124,13 @@ type Options struct {
 	// which does not reopen the last folder (windows.go)
 	StartFolder string
 	NewWindow   bool
-	// NewFoldersLocal: a folder opened for the first time keeps
-	// FlowWright's files on this computer (~/.flowwright/projects), not in
-	// the project; the person can move them into it later (SetStorage).
-	NewFoldersLocal bool
+	// DataOutOfProjects: FlowWright's working files for a project (workflow
+	// progress, run results, tools, knowledge, caches, the archive) are
+	// always kept on this computer (~/.flowwright/projects), never in the
+	// project: a folder that has them inside is moved out when opened, and
+	// SetStorage does not move them back. The project keeps only Spec Kit's
+	// files, the specs, the code and the agent's instructions and skills.
+	DataOutOfProjects bool
 }
 
 // New creates a hub. Call Close when done.
@@ -145,7 +149,7 @@ func New(o Options) (*Hub, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &Hub{Bus: bus.New(), Store: st, Agents: agent.NewRegistry(), ctx: ctx, cancel: cancel,
-		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner, newFoldersLocal: o.NewFoldersLocal}
+		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner, dataOutOfProjects: o.DataOutOfProjects}
 	h.sec = newSecretsService(st.Redactor(), h.Bus, h, h.secretRunOf)
 	if h.agentName == "" {
 		h.agentName = "claude"
@@ -414,6 +418,9 @@ type WorkspaceState struct {
 	// Fresh: the folder had no FlowWright files when it was opened (only on
 	// OpenWorkspace's answer), so the app asks where to keep them
 	Fresh bool `json:"fresh,omitempty"`
+	// MovedOut: where the folder's FlowWright files went when it was opened,
+	// from a .codegen folder in the project (DataOutOfProjects)
+	MovedOut string `json:"movedOut,omitempty"`
 }
 
 // OpenWorkspace makes root the workspace: loads its profile, workflow and
@@ -470,10 +477,16 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	if err := notFlowWrightsOwn(abs, h.Store.Dir()); err != nil {
 		return WorkspaceState{}, err
 	}
-	fresh := storage.Mode(abs) == storage.None
-	if fresh && h.newFoldersLocal {
-		if _, err := storage.MakeLocal(abs); err != nil {
-			return WorkspaceState{}, fmt.Errorf("keeping FlowWright's files for %s on this computer: %w", filepath.Base(abs), err)
+	mode := storage.Mode(abs)
+	fresh := mode == storage.None
+	movedOut := ""
+	if h.dataOutOfProjects && mode != storage.Local {
+		dst, err := storage.MakeLocal(abs)
+		if err != nil {
+			return WorkspaceState{}, fmt.Errorf("keeping FlowWright's files for %s in %s: %w", filepath.Base(abs), apphome.ProjectsDir(), err)
+		}
+		if mode == storage.Project {
+			movedOut = dst
 		}
 	}
 	if err := storage.Repair(abs); err != nil { // its files' folder on this computer was cleared
@@ -547,7 +560,7 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	}
 	h.Bus.Publish(bus.Event{Type: "workspace.opened", Summary: abs, Data: map[string]any{"root": abs}})
 	st, err := h.Workspace()
-	st.Fresh = fresh
+	st.Fresh, st.MovedOut = fresh, movedOut
 	return st, err
 }
 
@@ -570,6 +583,10 @@ func (h *Hub) SetStorage(mode string) (WorkspaceState, error) {
 	}
 	h.mu.Unlock()
 	waitTimeout(&h.sched, 5*time.Second) // as at shutdown: never hang on a stuck trigger
+	if h.dataOutOfProjects && mode == storage.Project {
+		return WorkspaceState{}, fmt.Errorf("FlowWright keeps its working files in %s, never in your project; "+
+			"Spec Kit's files, the specs, the code and the agent's instructions and skills stay in the project", apphome.ProjectsDir())
+	}
 	switch mode {
 	case storage.Local:
 		_, err = storage.MakeLocal(root)

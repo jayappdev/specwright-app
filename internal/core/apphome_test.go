@@ -52,7 +52,7 @@ func TestFlowWrightHomeIsAdminOnly(t *testing.T) {
 func TestProjectFoldersStayOutOfFlowWrightsHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLOWWRIGHT_HOME", home)
-	h, err := New(Options{StoreDir: filepath.Join(t.TempDir(), "data"), Agent: "mock", NewFoldersLocal: true})
+	h, err := New(Options{StoreDir: filepath.Join(t.TempDir(), "data"), Agent: "mock", DataOutOfProjects: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,12 +66,30 @@ func TestProjectFoldersStayOutOfFlowWrightsHome(t *testing.T) {
 	if !st.Fresh || st.Storage != storage.Local || !strings.HasPrefix(st.DataDir, filepath.Join(home, "projects")) {
 		t.Fatalf("fresh=%v storage=%s in %s", st.Fresh, st.Storage, st.DataDir)
 	}
-	// moved into the project, it stays there when opened again
-	if _, err := h.SetStorage(storage.Project); err != nil {
+	// never moved into the project
+	if _, err := h.SetStorage(storage.Project); err == nil || storage.Mode(ws) != storage.Local {
+		t.Fatalf("FlowWright's files moved into the project: %v", err)
+	}
+	// a project that has them inside (an earlier version, a committed
+	// .codegen) has them moved out when opened, every file kept
+	team := filepath.Join(t.TempDir(), "team-repo")
+	_ = os.MkdirAll(filepath.Join(team, ".codegen", "runs", "2026-12-01"), 0o755)
+	_ = os.WriteFile(filepath.Join(team, ".codegen", "runs", "2026-12-01", "out.txt"), []byte("kept"), 0o644)
+	st, err = h.OpenWorkspace(team)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if st, _ = h.OpenWorkspace(ws); st.Storage != storage.Project || st.Fresh {
-		t.Fatalf("%+v", st.Storage)
+	if st.Storage != storage.Local || st.MovedOut == "" || !strings.HasPrefix(st.MovedOut, filepath.Join(home, "projects")) {
+		t.Fatalf("storage=%s movedOut=%q", st.Storage, st.MovedOut)
+	}
+	if b, err := os.ReadFile(filepath.Join(st.MovedOut, "runs", "2026-12-01", "out.txt")); err != nil || string(b) != "kept" {
+		t.Fatalf("a file was lost in the move: %q %v", b, err)
+	}
+	if st, _ = h.OpenWorkspace(team); st.MovedOut != "" {
+		t.Fatal("the note about the move comes once")
+	}
+	if _, err := h.OpenWorkspace(ws); err != nil {
+		t.Fatal(err)
 	}
 	for _, own := range []string{home, filepath.Join(home, "projects", "x"), h.Store.Dir()} {
 		_ = os.MkdirAll(own, 0o755)
