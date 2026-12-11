@@ -12,6 +12,7 @@ import { Icon, EmptyState } from "../ui.jsx";
 import { MdView } from "../Diagrams.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { askText } from "../Dialog.jsx";
+import { CodeChanges } from "./CodeChanges.jsx";
 
 const ds = () => (S.changeReport ||= { folder: "", work: null, error: "", doc: "", busy: "" });
 
@@ -457,6 +458,7 @@ export function ChangeReport() {
       )}
       {w.slices?.length > 0 && <SliceBoard slices={w.slices} />}
       <ImpactMap im={w.impact} />
+      {w.folder && <CodeChanges w={w} />}
       {w.docs?.length > 0 ? (
         <Documents w={w} />
       ) : (

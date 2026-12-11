@@ -1059,6 +1059,17 @@ func (a *App) ExportChangeReport(folder, to string) (string, error) {
 	return a.hub.ExportChangeReport(folder, to)
 }
 
+// CodeChanges lists the files a piece of work changed: since it started,
+// or in one commit (a capability's) when commit is given.
+func (a *App) CodeChanges(folder, commit string) (core.CodeChanges, error) {
+	return a.hub.CodeChanges(folder, commit)
+}
+
+// FileCompare is one file of a piece of work, before and after.
+func (a *App) FileCompare(folder, path, commit string) (core.FileDiff, error) {
+	return a.hub.FileCompare(folder, path, commit)
+}
+
 // SuggestTrack picks the kind of work a sentence describes.
 func (a *App) SuggestTrack(text string) core.TrackSuggestion { return core.SuggestTrack(text) }
 
