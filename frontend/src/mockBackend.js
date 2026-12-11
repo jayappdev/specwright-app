@@ -1098,109 +1098,38 @@ export function createMockBackend(methods) {
     return out;
   };
   const contextFor = (parents) => {
-    const all = [],
-      seen = new Set();
-    for (const p of parents) {
+    for (const p of parents)
       if (!db.runs.some((x) => x.id === p)) throw new Error(`the earlier run ${p} is no longer recorded`);
-      for (const d of thread(p))
-        if (!seen.has(d.id)) {
-          seen.add(d.id);
-          all.push(d);
-        }
-    }
-    all.sort((a, b) => String(a.started).localeCompare(String(b.started)));
-    const label = { playground: "Prompt", workflow: "Workflow step", flow: "Flow run" };
+    const all = [...new Map(parents.flatMap((p) => thread(p)).map((d) => [d.id, d])).values()];
     return (
-      "This continues earlier work in this project. The earlier runs are below, oldest first. Their complete results are in the folders named; read those files when you need more detail.\n" +
-      all
-        .slice(-10)
-        .map(
-          (d, i) =>
-            `\n### ${i + 1}. ${label[d.kind] || "Run"}: ${d.title} (${String(d.started).slice(0, 16).replace("T", " ")}, ${d.state})\n${d.results ? "Results folder: " + d.results + "/\n" : ""}Request: ${d.ask}\nAnswer:\n${(d.answer || "(no text answer)").slice(0, 6000)}\n`,
-        )
-        .join("") +
-      "\n---\n\nNow, continuing from the above:\n"
+      "This continues earlier work in this project. The earlier runs, oldest first:\n" +
+      all.map((d) => `- ${d.title} (${d.state})${d.results ? ": " + d.results + "/" : ""}`).join("\n") +
+      "\n\n---\n\nNow, continuing from the above:\n"
     );
   };
+  // a run's results folder: its prompt, answer, events and a summary (the Go
+  // backend also keeps each tool call's input and output, and a flow's steps)
   const writeResults = (id) => {
     const r = db.runs.find((x) => x.id === id),
       d = digest(id);
     if (!r || !d) return;
     const dir = resultsDir(id),
       evs = db.events[id] || [],
-      put = (n, c) => {
-        db.files[`${dir}/${n}`] = c;
-      };
-    const prompt = [...evs].reverse().find((e) => e.type === "prompt.compose")?.prompt || d.ask;
-    const calls = evs.filter((e) => e.type === "tool.call");
-    put("prompt.md", prompt + "\n");
+      put = (n, c) => (db.files[`${dir}/${n}`] = c);
+    put("prompt.md", ([...evs].reverse().find((e) => e.type === "prompt.compose")?.prompt || d.ask) + "\n");
     if (d.answer) put("answer.md", d.answer + "\n");
-    if (calls.length)
-      put(
-        "tools.md",
-        `# Tool calls (${calls.length})\n\n` +
-          calls
-            .map(
-              (c, i) => `## ${i + 1}. ${String(c.tool).replace("mcp__agentbridge__", "")}\n\n${c.summary}\n`,
-            )
-            .join("\n"),
-      );
-    const extOf = (t) => {
-      t = String(t || "").trim();
-      if (/^\s*(<!doctype|<html|<(div|p|h[1-6]|table|body)\b)/i.test(t)) return "html";
-      if (/^[[{]/.test(t)) {
-        try {
-          JSON.parse(t);
-          return "json";
-        } catch {
-          /* no */
-        }
-      }
-      const l = t.split("\n"),
-        n = (l[0].match(/,/g) || []).length;
-      if (l.length > 1 && n && l.slice(1).every((x) => !x.trim() || (x.match(/,/g) || []).length === n))
-        return "csv";
-      return /^(#{1,6}\s|\s*[-*]\s)/m.test(t) ? "md" : "txt";
-    };
-    calls.forEach((c, i) => {
-      const dirc = `tools/${pad2(i + 1)}-${String(c.tool)
-        .replace(/^mcp__agentbridge__/, "")
-        .replace(/[^A-Za-z0-9._-]+/g, "_")}`;
-      const res = evs.find(
-        (x) => x.type === "tool.result" && x.seq > c.seq && (c.id ? x.id === c.id : x.tool === c.tool),
-      );
-      if (c.args) put(dirc + "/input.json", JSON.stringify(c.args, null, 2) + "\n");
-      if (res) put(dirc + "/output." + extOf(res.output), res.output || "");
-    });
-    if (d.files.length)
-      put("files.md", "# Files changed\n\n" + d.files.map((f) => "- " + f).join("\n") + "\n");
-    if (d.kind === "flow") {
-      const st = [...evs].reverse().find((e) => e.type === "flow.state")?.state;
-      if (st) {
-        put("state.json", JSON.stringify(st, null, 2));
-        st.steps.forEach((x) => x.output && put(`steps/${x.id}.txt`, x.output));
-        st.outputs.forEach((o, i) =>
-          put(
-            `outputs/${pad2(i + 1)}-${o.title
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, "-")
-              .replace(/^-|-$/g, "")}.${o.format}`,
-            o.content,
-          ),
-        );
-      }
-    }
     put("events.jsonl", evs.map((e) => JSON.stringify(e)).join("\n") + "\n");
     r.results = dir;
     put("run.json", JSON.stringify(r, null, 2));
-    const kindLabel = { playground: "Ask AI question", workflow: "Workflow step", flow: "Flow run" }[d.kind];
     put(
       "summary.md",
-      `# ${kindLabel}: ${d.title}\n\n- **Run id:** \`${id}\`\n- **Started:** ${d.started}${r.ended ? " · **ended** " + r.ended : ""}\n- **State:** ${r.state}\n- **Agent:** ${r.agent}${r.model ? " · " + r.model : ""}\n${d.parents.length ? "- **Continues:** " + d.parents.join(", ") + "\n" : ""}\n## Files here\n\n- \`prompt.md\`, \`answer.md\`, \`tools.md\`, \`events.jsonl\`, \`run.json\`${d.kind === "flow" ? ", `outputs/`, `steps/`, `state.json`" : ""}\n${d.answer ? "\n## Answer\n\n" + d.answer.slice(0, 1500) + "\n" : ""}`,
+      `# ${d.title}\n\n- **Run id:** \`${id}\`\n- **Started:** ${d.started}\n- **State:** ${r.state}\n` +
+        (d.answer ? "\n## Answer\n\n" + d.answer.slice(0, 1500) + "\n" : ""),
     );
     persist();
     emit({ type: "results.saved", run_id: id, dir, summary: dir });
   };
+
   function makeRun(st) {
     const id = newRunId();
     const t0 = Date.now();
@@ -2841,6 +2770,8 @@ export function createMockBackend(methods) {
         add(n.id, "error", `The tool "${n.tool}" is not available in this project.`);
       if (n.type === "ai" && !(n.prompt || "").trim()) add(n.id, "error", `${label} needs a prompt.`);
       if (n.type === "transform" && !FLOW_OPS[n.op]) add(n.id, "error", `${label}: choose a transformation.`);
+      if (n.type === "improve" && improvePartner(f, n).error)
+        add(n.id, "error", `${label}: ${improvePartner(f, n).error}.`);
       if (n.type === "filter" || n.type === "decision") {
         const e = n.cond && condCheck(n.cond);
         if (e) add(n.id, "error", `${label}: ${e}`);
@@ -2943,177 +2874,36 @@ export function createMockBackend(methods) {
   };
   const flowLive = new Map();
   // loops (mirrors internal/flow/loop.go)
+  // a Loop's items: a JSON array, else one per line (the Go backend also
+  // reads CSV, regex matches and the list inside a JSON object)
   const splitItems = (src, n) => {
     src = String(src || "").trim();
-    let mode = n.split || "auto",
-      raw = [];
-    // the list inside a JSON object (flow.SplitItems): the loop's field, else the only field, else the only list
-    const field = (n.field || "").trim();
-    if (mode !== "regex" && (field || src.startsWith("{"))) {
-      let v,
-        ok = true;
-      try {
-        v = JSON.parse(src);
-      } catch {
-        ok = false;
-        if (field)
-          throw new Error(`the list should be taken from the field "${field}", but the input is not JSON`);
-      }
-      if (ok) {
-        let picked,
-          has = false;
-        if (field) {
-          const got = field
-            .split(".")
-            .reduce((o, k) => (o && typeof o === "object" && k in o ? o[k] : undefined), v);
-          if (got === undefined)
-            throw new Error(
-              `the input has no field "${field}"` +
-                (v && typeof v === "object" && !Array.isArray(v)
-                  ? ` (its fields: ${Object.keys(v).join(", ")})`
-                  : ""),
-            );
-          picked = got;
-          has = true;
-        } else if (v && typeof v === "object" && !Array.isArray(v)) {
-          const ks = Object.keys(v),
-            arrs = ks.filter((k) => Array.isArray(v[k]));
-          if (ks.length === 1) {
-            picked = v[ks[0]];
-            has = true;
-          } else if (arrs.length === 1) {
-            picked = v[arrs[0]];
-            has = true;
-          } else
-            throw new Error(
-              `the input is a JSON object with the fields ${ks.join(", ")}: choose the field that holds the list in “List from”`,
-            );
-        }
-        if (has) {
-          if (Array.isArray(picked)) {
-            src = JSON.stringify(picked);
-            if (mode === "auto" || mode === "lines") mode = "json";
-          } else {
-            src = typeof picked === "string" ? picked.trim() : picked == null ? "" : JSON.stringify(picked);
-            if (mode === "json" && !src.startsWith("["))
-              throw new Error("the list is text, not a JSON array: split it “One item per line” (or Detect)");
-          }
-        }
-      }
-    }
-    if (mode === "auto") {
-      mode = "lines";
-      if (src.startsWith("[")) {
-        try {
-          JSON.parse(src);
-          mode = "json";
-        } catch {
-          /* lines */
-        }
-      }
-    }
-    if (mode === "json") raw = JSON.parse(src).map((v) => (typeof v === "string" ? v : JSON.stringify(v)));
-    else if (mode === "csv") {
-      const [h, ...rows] = src.split("\n").filter((l) => l.trim());
-      const ks = h.split(",");
-      raw = rows.map((r) => JSON.stringify(Object.fromEntries(r.split(",").map((v, i) => [ks[i], v]))));
-    } else if (mode === "regex") {
-      const re = new RegExp(n.expr, "g");
-      raw = [...src.matchAll(re)].map((m) => m[1] ?? m[0]);
-    } else
-      raw = src
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean);
-    const keep = n.filter ? new RegExp(n.filter) : null,
-      seen = new Set(),
-      out = [];
-    for (const r of raw) {
-      if (keep && !keep.test(r)) continue;
-      if (n.unique && seen.has(r)) continue;
-      seen.add(r);
-      out.push(r);
-      if (out.length >= (n.max || 1000)) break;
-    }
-    return out;
-  };
-  const itemTitle = (it) => {
-    let s = String(it).trim();
-    if (s.startsWith("{")) {
-      try {
-        const o = JSON.parse(s);
-        for (const k of ["name", "id", "title", "symbol", "key", "path", "file"])
-          if (k in o) {
-            s = String(o[k]);
-            break;
-          }
-      } catch {
-        /* text */
-      }
-    }
-    return s.length > 120 ? s.slice(0, 120) + "…" : s;
-  };
-  const asVal = (s) => {
+    let raw = null;
     try {
-      return JSON.parse(s);
+      const v = JSON.parse(src);
+      if (Array.isArray(v)) raw = v.map((x) => (typeof x === "string" ? x : JSON.stringify(x)));
     } catch {
-      return s;
+      /* lines */
     }
+    raw ||= src
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const keep = n.filter ? new RegExp(n.filter) : null;
+    return raw.filter((r) => !keep || keep.test(r)).slice(0, n.max || 1000);
   };
-  // joinText (flow.JoinText): a blank line between parts, but one line break
-  // between table rows or list items, so Markdown tables and lists stay whole
-  const joinText = (parts, sep) => {
-    if (sep.replace(/^[ \t]+|[ \t]+$/g, "") !== "\n\n" && sep !== "\n") return parts.join(sep);
-    const row = /^\s*\|.*\|\s*$/,
-      li = /^\s*([-*+]|\d+[.)])\s+\S/;
-    let out = "",
-      prev = "";
-    parts.forEach((p, i) => {
-      p = String(p);
-      if (sep === "\n\n") p = p.replace(/\n+$/, "");
-      if (i > 0) {
-        const last = prev
-            .replace(/[\n ]+$/, "")
-            .split("\n")
-            .pop(),
-          first = p.replace(/^\n+/, "").split("\n")[0];
-        out += (row.test(last) && row.test(first)) || (li.test(last) && li.test(first)) ? "\n" : sep;
-      }
-      out += p;
-      if (p.trim()) prev = p;
-    });
-    return out;
-  };
-  const gatherItems = (n, rs, d) => {
-    const ok = (r) => (r.error ? "ERROR: " + r.error : String(r.output).trim()),
-      sep = (n.separator || "").replace(/\\n/g, "\n");
-    switch (n.mode || "concat") {
-      case "sections":
-        return rs.map((r) => `## ${itemTitle(r.item)}\n\n${ok(r)}`).join("\n\n");
-      case "json-array":
-        return JSON.stringify(
-          rs.map((r) => (r.error ? { item: asVal(r.item), error: r.error } : asVal(String(r.output).trim()))),
-          null,
-          2,
-        );
-      case "json-object":
-        return JSON.stringify(
-          Object.fromEntries(
-            rs.map((r) => [itemTitle(r.item), r.error ? { error: r.error } : asVal(String(r.output).trim())]),
-          ),
-          null,
-          2,
-        );
-      case "template":
-        return joinText(
-          rs.map((r, i) =>
-            render(n.template, { ...d, item: r.item, itemIndex: i + 1, itemCount: rs.length, input: ok(r) }),
-          ),
-          sep || "\n",
-        );
-      default:
-        return joinText(rs.map(ok), sep || "\n\n");
-    }
+  // a Gather's per-item results: sections, a JSON array, or one after the other
+  const gatherItems = (n, rs) => {
+    const out = (r) => (r.error ? "ERROR: " + r.error : String(r.output).trim());
+    if (n.mode === "sections")
+      return rs.map((r) => `## ${String(r.item).slice(0, 120)}\n\n${out(r)}`).join("\n\n");
+    if (n.mode === "json-array" || n.mode === "json-object")
+      return JSON.stringify(
+        rs.map((r) => ({ item: r.item, output: out(r) })),
+        null,
+        2,
+      );
+    return rs.map(out).join("\n\n");
   };
   const loopStacks = (f) => {
     // id → loops it runs inside; loop → its gather
@@ -3290,97 +3080,21 @@ export function createMockBackend(methods) {
       });
       return text;
     };
-    // a rough stand-in for the built-in tools, over the mock's files
+    // the built-in tools answer with sample text, except reading and writing
+    // the mock's files (the app runs them over the real project)
     const mockBuiltin = (name, a) => {
-      const files = Object.keys(db.files).sort();
-      if (name === "read_file") {
-        const t = db.files[a.path];
-        if (t == null) return `${a.path}: no such file`;
-        const ls = t.split("\n"),
-          from = Number(a.start_line) || 1,
-          to = Number(a.end_line) || ls.length;
-        return ls
-          .slice(from - 1, to)
-          .map((l, i) => String(from + i).padStart(4) + " | " + l)
+      if (name === "read_file") return db.files[a.path] ?? `${a.path}: no such file`;
+      if (name === "list_directory")
+        return Object.keys(db.files)
+          .filter((f) => !a.path || f.startsWith(String(a.path).replace(/\/$/, "") + "/"))
+          .sort()
           .join("\n");
-      }
-      if (name === "list_directory") {
-        const d = (a.path || "").replace(/\/$/, "");
-        return files
-          .filter((f) => !d || f.startsWith(d + "/"))
-          .map((f) => f.slice(d ? d.length + 1 : 0))
-          .join("\n");
-      }
-      if (name === "file_search") {
-        const re = new RegExp(
-          "^" +
-            (a.pattern || "*")
-              .replace(/[.+^$()|[\]\\]/g, "\\$&")
-              .replace(/\*\*\//g, "(?:.*/)?")
-              .replace(/\*/g, "[^/]*")
-              .replace(/\?/g, ".") +
-            "$",
-        );
-        return files.filter((f) => re.test(f) || re.test(f.split("/").pop())).join("\n") || "No files match.";
-      }
-      if (name === "text_search" || name === "find_usages") {
-        const q = String(a.query || a.symbol || ""),
-          out = [];
-        for (const f of files)
-          db.files[f].split("\n").forEach((l, i) => {
-            if (q && l.toLowerCase().includes(q.toLowerCase())) out.push(`${f}:${i + 1}: ${l.trim()}`);
-          });
-        return out.slice(0, 200).join("\n") || `No matches for "${q}".`;
-      }
       if (name === "create_file") {
         db.files[a.path] = a.content || "";
-        return `Created ${a.path} (${(a.content || "").split("\n").length} lines)`;
+        return `Created ${a.path}`;
       }
-      if (name === "workspace_changes")
-        return "On branch main\nChanges not staged for commit:\n  modified: src/main/java/com/acme/orders/domain/Order.java";
       if (name === "run_command") return `$ ${a.command}\nok\n(exit code 0)`;
-      if (name === "get_problems") return "Build OK: no errors or warnings.";
-      if (name === "fetch_webpage") {
-        if (String(a.format || "").trim() === "json") {
-          const api = /api|json|\.json/i.test(a.url || "");
-          return JSON.stringify(
-            {
-              url: a.url,
-              status: 200,
-              statusText: "200 OK",
-              ok: true,
-              contentType: api ? "application/json" : "text/html",
-              ...(api ? {} : { title: "Preview page" }),
-              headers: { "content-type": api ? "application/json" : "text/html" },
-              ...(api
-                ? {
-                    json: {
-                      items: [
-                        { id: 1, name: "first" },
-                        { id: 2, name: "second" },
-                      ],
-                    },
-                  }
-                : { body: "The page's text (preview)." }),
-              size: 120,
-              truncated: false,
-            },
-            null,
-            2,
-          );
-        }
-        if (String(a.format || "").trim() === "raw")
-          return /api|json|\.json/i.test(a.url || "")
-            ? JSON.stringify({
-                items: [
-                  { id: 1, name: "first" },
-                  { id: 2, name: "second" },
-                ],
-              })
-            : "<html><body><h1>Preview page</h1></body></html>";
-        return `${a.url} → 200 OK\n\nThe page's text (preview).`;
-      }
-      return name + ": ok";
+      return `${name}: ok (sample output in the browser preview)`;
     };
     const tool = async (step, name, args) => {
       const e = db.exts.find((x) => x.name === name) || adm.managed.find((x) => x.name === name);
@@ -3525,7 +3239,7 @@ export function createMockBackend(methods) {
           return pack;
         }
         case "gather":
-          return gatherItems(n, gathered[n.id] || [], d);
+          return gatherItems(n, gathered[n.id] || []);
         case "merge": {
           const r = await api.PreviewFlowStep(
             { ...f, edges: f.edges.filter((e) => e.to !== n.id || parents.includes(e.from)) },
@@ -3684,118 +3398,66 @@ export function createMockBackend(methods) {
     const stepOf = (nid) => st.steps.find((s) => s.id === nid);
     const gathered = {}; // a Gather's per-item results
     const paired = {}; // an Improve step's checking tool's last result (pair after)
-    // Improve until done (browser preview): round 1 is not good enough, round 2 is
+    // Improve (browser preview): one round that meets the goal, then the
+    // approval the step asks for; the Go backend runs the real rounds
     const improveStep = async (n, d) => {
       const pid = improvePartner(f, n).id;
       if (!pid) throw new Error("it is not paired with a tool step");
       const t = f.nodes.find((x) => x.id === pid),
         s = stepOf(n.id),
         ts = stepOf(pid),
-        after = n.pair === "after",
-        hist = [];
-      let limit = Math.min(20, n.rounds || 5);
-      let approve = lr.noReview || o.review === "none" ? "none" : n.approve || "done";
-      const runTool = async (args, round) => {
+        goal = R(n.goal || "", d);
+      let result = d.steps[pid] || "";
+      if (n.pair === "after") {
+        result = await ai(n.id, R(n.prompt, d));
+        const args = Object.fromEntries(Object.entries(t.args || {}).map(([k, v]) => [k, R(v, d)]));
         Object.assign(ts, { status: "running", attempts: (ts.attempts || 0) + 1, args });
-        if (round > 1) ts.notes = [...(ts.notes || []), `Run again by ${s.title} (round ${round})`];
         state();
-        const out = await tool(pid, t.tool, args);
-        Object.assign(ts, { status: "done", output: String(out).slice(0, 24000) });
-        return out;
-      };
-      const baseArgs = (dd) =>
-        Object.fromEntries(Object.entries(t.args || {}).map(([k, v]) => [k, R(v, dd)]));
-      let result = after ? await ai(n.id, R(n.prompt, d)) : d.steps[pid] || "";
-      let args = after ? null : { ...(ts.args || baseArgs(d)) };
-      if (after) paired[pid] = await runTool(baseArgs({ ...d, steps: { ...d.steps, [n.id]: result } }), 1);
-      let feedback = "";
-      for (let round = 1; ; round++) {
-        Object.assign(s, { iteration: round, iterations: limit });
-        state();
-        await ai(n.id, "You are improving the result, round " + round + ". Done when: " + R(n.goal || "", d));
-        const done = round >= 2 && !feedback;
-        const reason = done
-          ? "It meets the goal: " + R(n.goal || "", d).slice(0, 120)
-          : feedback
-            ? "Changing it as you asked: " + feedback.slice(0, 120)
-            : after
-              ? `${t.title || t.tool} found problems; revising the result.`
-              : "Not good enough yet; changing the arguments and running it again.";
-        const changes = done ? "" : after ? "the result" : "arguments: " + Object.keys(args || {}).join(", ");
-        feedback = "";
-        hist.push({ round, by: "ai", done, reason, changes });
-        s.rounds = [...hist];
-        pub(
-          "flow.improve",
-          `${s.title} · round ${round} of ${limit}: ${done ? "done" : "not done yet"} — ${reason}`,
-          {
-            step: n.id,
-            round,
-            rounds: limit,
-            done,
-          },
-        );
-        state();
-        const last = !done && round >= limit;
-        if (approve === "each" || (approve === "done" && (done || last))) {
-          st.status = "review";
-          st.review = {
-            step: n.id,
-            title: s.title,
-            type: "improve",
-            output: String(result).slice(0, 24000),
-            round,
-            rounds: limit,
-            verdict: done ? "done" : last ? `not done after ${round} rounds` : "not done yet",
-            reason,
-            history: [...hist],
-          };
-          s.status = "review";
-          state();
-          pub("flow.review", `Waiting for you: ${s.title}, round ${round}`, { step: n.id, node: n.id });
-          const dec = await new Promise((res) => {
-            lr.decide = res;
-          });
-          lr.decide = null;
-          st.status = "running";
-          st.review = null;
-          s.status = "running";
-          if (dec.action === "stop") throw Object.assign(new Error("stopped by you"), { stopped: true });
-          if (dec.action === "edit") return dec.output;
-          if (dec.action === "continue" || dec.action === "no-more-reviews") {
-            if (dec.action === "no-more-reviews") lr.noReview = true;
-            s.notes = [`Approved by you after round ${round}`];
-            return result;
-          }
-          const fb = (dec.prompt || "").trim();
-          if (fb) {
-            hist.push({ round, by: "person", reason: fb });
-            s.rounds = [...hist];
-            feedback = fb;
-          }
-          if (round >= limit) limit = round + 1; // one more round, asked for by a person
-          if (fb || done) continue;
-        } else {
-          if (done) return result;
-          if (last) {
-            if (n.continueOnError) return result;
-            throw new Error(`not done after ${round} rounds: ${reason}`);
-          }
-        }
-        if (after) {
-          result = "Revised: " + String(result).replace(/^Revised: /, "");
-          paired[pid] = await runTool(baseArgs({ ...d, steps: { ...d.steps, [n.id]: result } }), round + 1);
-        } else {
-          args = Object.fromEntries(
-            Object.entries(args || {}).map(([k, v]) => [
-              k,
-              String(v).replace(/ \(revised\)$/, "") + " (revised)",
-            ]),
-          );
-          result = await runTool(args, round + 1);
-          d.steps[pid] = result;
-        }
+        paired[pid] = await tool(pid, t.tool, args);
+        Object.assign(ts, { status: "done", output: String(paired[pid]).slice(0, 24000) });
       }
+      await ai(n.id, "You are improving the result, round 1. Done when: " + goal);
+      const reason = "It meets the goal: " + goal.slice(0, 120);
+      Object.assign(s, {
+        iteration: 1,
+        iterations: 1,
+        rounds: [{ round: 1, by: "ai", done: true, reason, changes: "" }],
+      });
+      pub("flow.improve", `${s.title} · round 1 of 1: done — ${reason}`, {
+        step: n.id,
+        round: 1,
+        rounds: 1,
+        done: true,
+      });
+      state();
+      if (lr.noReview || o.review === "none" || n.approve === "none") return result;
+      st.status = "review";
+      st.review = {
+        step: n.id,
+        title: s.title,
+        type: "improve",
+        output: String(result).slice(0, 24000),
+        round: 1,
+        rounds: 1,
+        verdict: "done",
+        reason,
+        history: [...s.rounds],
+      };
+      s.status = "review";
+      state();
+      pub("flow.review", `Waiting for you: ${s.title}, round 1`, { step: n.id, node: n.id });
+      const dec = await new Promise((res) => {
+        lr.decide = res;
+      });
+      lr.decide = null;
+      st.status = "running";
+      st.review = null;
+      s.status = "running";
+      if (dec.action === "stop") throw Object.assign(new Error("stopped by you"), { stopped: true });
+      if (dec.action === "edit") return dec.output;
+      if (dec.action === "no-more-reviews") lr.noReview = true;
+      s.notes = ["Approved by you after round 1"];
+      return result;
     };
     const runStep = async (n, d) => {
       const s = stepOf(n.id),
