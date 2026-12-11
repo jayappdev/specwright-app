@@ -308,6 +308,7 @@ func (c *Copilot) env(req Request) []string {
 
 // Run implements Driver.
 func (c *Copilot) Run(ctx context.Context, req Request, emit func(Event)) (res Result, err error) {
+	req = WithKeptFolders(req) // .codegen kept in ~/.flowwright/projects
 	// a resumed session reports its usage so far (both ways of running it
 	// read the session's metrics), not this run's
 	defer func() { res.UsageSoFar = req.Resume }()
