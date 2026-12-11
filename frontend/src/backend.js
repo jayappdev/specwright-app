@@ -29,6 +29,8 @@ const METHODS = [
   "MetricsIn",
   "MetricsRows",
   "MetricsRowsPacked",
+  "OpenQuestionsOf",
+  "AnswerOpenQuestions",
   "FlowSecretStatus",
   "CheckKeychain",
   "SaveToKeychain",

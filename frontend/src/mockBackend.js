@@ -905,6 +905,33 @@ function zipStore(entries) {
 // the mock's secrets key (Settings › Secrets)
 const S_KEY = { store: "file", locked: false, pass: "" };
 
+// the questions a demo track step leaves open (core openquestions.go)
+const DEMO_QUESTIONS = {
+  "/flowwright.change": {
+    doc: "changes/001-demo/change.md",
+    questions: [
+      "Can store credit pay part of an order, with the card paying the rest? Options: yes; no, credit or card only",
+      "Which currency is credit kept in? Options: always EUR; the order's currency",
+    ],
+  },
+  "/flowwright.map": {
+    doc: "changes/001-demo/mapping.md",
+    questions: [
+      "Oracle's ROWID is used as an order reference in the export: keep a column for it, or drop it? Options: keep as legacy_rowid; drop",
+    ],
+  },
+  "/flowwright.inventory": {
+    doc: "changes/001-demo/inventory.md",
+    questions: [
+      "javax.xml.bind has no Java 21 version: move to Jakarta XML Binding, or replace XML with JSON? Options: Jakarta XML Binding; JSON",
+    ],
+  },
+  "/flowwright.reproduce": {
+    doc: "bugs/001-demo/repro.md",
+    questions: ["Which discount code shows the error? The test data has none at 100%."],
+  },
+};
+
 export function createMockBackend(methods) {
   let db;
   // the hours per spec workflow step: the team's where it set them (core.stepHours)
@@ -7810,6 +7837,30 @@ export function createMockBackend(methods) {
       writeAgentContext();
       if (!st.input.trim()) throw new Error(`cannot run ${st.title}: inputs are missing`);
       return startRun(st);
+    },
+    // open questions of a track step (core openquestions.go): the demo's
+    // questions once the step has run, until they are answered
+    async OpenQuestionsOf(id) {
+      const st = db.wf.steps.find((s) => s.id === id);
+      const asks = st && DEMO_QUESTIONS[st.cmd];
+      if (!asks || !["paused", "done"].includes(st.status)) return { questions: [] };
+      db.openQ ||= {};
+      db.openQ[id] ??= [...asks.questions];
+      return { doc: asks.doc, questions: db.openQ[id] };
+    },
+    async AnswerOpenQuestions(id, answers) {
+      const done = (answers || []).filter((a) => (a.answer || "").trim()).map((a) => a.question);
+      if (!done.length) throw new Error("write an answer to at least one question");
+      const st = db.wf.steps.find((s) => s.id === id);
+      db.openQ[id] = (db.openQ[id] || []).filter((q) => !done.includes(q));
+      const fb =
+        "The person answered open questions:\n" +
+        answers.map((a) => `${a.question}\n   Answer: ${a.answer}`).join("\n");
+      if (st.status === "paused" && live?.waiter) {
+        await this.Decide(st.lastRun, "changes", fb);
+        return st.lastRun;
+      }
+      return this.RunStep(id);
     },
     async Decide(runId, kind, feedback, by) {
       if (!live || live.id !== runId || !live.waiter)

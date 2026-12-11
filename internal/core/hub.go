@@ -1036,7 +1036,11 @@ func (h *Hub) toolRefs() []workflow.ToolRef {
 }
 
 // RunStep starts step stepID with the chosen agent and returns the run id.
-func (h *Hub) RunStep(stepID string) (string, error) {
+func (h *Hub) RunStep(stepID string) (string, error) { return h.runStep(stepID, "") }
+
+// runStep: RunStep, with feedback for the step's first attempt (a
+// person's answers to its open questions: openquestions.go).
+func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	if _, err := h.need(); err != nil {
 		return "", err
 	}
@@ -1088,7 +1092,7 @@ func (h *Hub) RunStep(stepID string) (string, error) {
 		_, _ = speckit.EnsureTemplates(dir) // EARS spec, plan design elements, tagged tasks (speckit/templates.go)
 	}
 	extra, persona, used := h.personaPrompt(stepID)
-	prompt, err := h.composeWith(stepID, "", extra)
+	prompt, err := h.composeWith(stepID, feedback, extra)
 	if err != nil {
 		return "", err
 	}
