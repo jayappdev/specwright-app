@@ -142,7 +142,7 @@ func (h *Hub) selectProject(project string) error {
 		return nil
 	}
 	if workflow.IsSpecKit(h.wf.ID) || workflow.IsTrack(h.wf.ID) {
-		_ = workflow.Save(h.root, h.wf) // the project being left keeps its progress
+		h.saveWorkflowNoted(h.root, h.wf) // the project being left keeps its progress
 	}
 	w, err := workflow.LoadTrack(h.root, project, workflow.TrackOf(h.wf.ID), h.wf)
 	if err != nil {

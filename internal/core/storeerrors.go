@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"codegen/internal/bus"
+	"codegen/internal/workflow"
 )
 
 // reportStoreErrors makes failed history writes visible. Runs keep going when
@@ -31,4 +32,19 @@ func (h *Hub) reportStoreErrors() {
 		}
 		h.Bus.Publish(bus.Event{Type: "store.error", Summary: "Run history could not be saved (" + op + "): " + err.Error() + ". The run goes on, but it may be missing from History and Metrics. Check free disk space and that the app's data folder is writable."})
 	})
+}
+
+// saveWorkflowNoted saves the workflow's progress where a caller has no one
+// to return the error to (a run ending, a project or track being left).
+// A failure is logged and told to the UI: the step would otherwise show its
+// old status after a restart with no sign why. Callers may hold h.mu, so the
+// event is sent from a goroutine (a subscriber may take the lock).
+func (h *Hub) saveWorkflowNoted(root string, wf *workflow.Workflow) {
+	if wf == nil || root == "" {
+		return
+	}
+	if err := workflow.Save(root, wf); err != nil {
+		log.Printf("workflow: could not save progress in %s: %v", root, err)
+		go h.Bus.Publish(bus.Event{Type: "store.error", Summary: "The Spec workflow's progress could not be saved: " + err.Error() + ". It may show older step states after a restart. Check free disk space and that the project folder is writable."})
+	}
 }

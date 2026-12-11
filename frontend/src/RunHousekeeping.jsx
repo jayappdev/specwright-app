@@ -276,11 +276,13 @@ export function HousekeepingCard() {
       S.housekeeping = await backend.SaveHousekeeping({
         playgroundDays: +s.playgroundDays || 0,
         historyDays: +s.historyDays || 0,
+        resultsDays: +s.resultsDays || 0,
       });
+      const { lastArchived: a = 0, lastPruned: d = 0 } = S.housekeeping;
       toast(
-        S.housekeeping.lastArchived
-          ? `Saved. Archived ${S.housekeeping.lastArchived} run${S.housekeeping.lastArchived === 1 ? "" : "s"} now.`
-          : "Saved.",
+        "Saved." +
+          (a ? ` Archived ${a} run${a === 1 ? "" : "s"} now.` : "") +
+          (d ? ` Deleted the results folders of ${d} run${d === 1 ? "" : "s"}.` : ""),
       );
       for (const a of ["playground", "history"]) hk(a);
       S.pg && (S.pg.loaded = false);
@@ -318,6 +320,28 @@ export function HousekeepingCard() {
         {days("playgroundDays", "Ask AI questions")}
         {days("historyDays", "History (workflow steps and flow runs)")}
       </div>
+      <label className="field">
+        <span className="muted">
+          Delete run results folders (this project&apos;s <code>.codegen/runs/</code>)
+        </span>
+        <div className="hk-days">
+          <input
+            type="number"
+            min="0"
+            max="3650"
+            aria-label="Delete run results folders after this many days"
+            value={s.resultsDays ?? 0}
+            onChange={(e) => {
+              s.resultsDays = e.target.value;
+              update();
+            }}
+          />
+          <span className="muted">
+            days after the run&apos;s day (0: never). The files are deleted for good; the runs stay in
+            History. A day with a run still going is kept.
+          </span>
+        </div>
+      </label>
       <div className="row-actions">
         <button className="btn primary" onClick={save}>
           Save and apply now
@@ -325,8 +349,9 @@ export function HousekeepingCard() {
         {s.lastRun && (
           <span className="muted">
             Last checked {new Date(s.lastRun).toLocaleString()}
-            {s.lastArchived ? ` · archived ${s.lastArchived}` : ""}. Checked again every 6 hours while the app
-            is open.
+            {s.lastArchived ? ` · archived ${s.lastArchived}` : ""}
+            {s.lastPruned ? ` · deleted ${s.lastPruned} results folders` : ""}. Checked again every 6 hours
+            while the app is open.
           </span>
         )}
       </div>

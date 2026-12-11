@@ -22,10 +22,15 @@ import (
 // automatically (0: never). Playground: prompts from the Prompt playground;
 // History: workflow steps and flow runs.
 type HousekeepingSettings struct {
-	PlaygroundDays int       `json:"playgroundDays"`
-	HistoryDays    int       `json:"historyDays"`
-	LastRun        time.Time `json:"lastRun,omitzero"`
-	LastArchived   int       `json:"lastArchived,omitempty"`
+	PlaygroundDays int `json:"playgroundDays"`
+	HistoryDays    int `json:"historyDays"`
+	// ResultsDays: the open project's run results folders
+	// (.codegen/runs/<date>/) are deleted this many days after their day
+	// (0: never). The runs stay in History; only their saved files go.
+	ResultsDays  int       `json:"resultsDays"`
+	LastRun      time.Time `json:"lastRun,omitzero"`
+	LastArchived int       `json:"lastArchived,omitempty"`
+	LastPruned   int       `json:"lastPruned,omitempty"` // results folders deleted at LastRun
 }
 
 func (h *Hub) housekeepingPath() string { return filepath.Join(h.Store.Dir(), "housekeeping.json") }
@@ -41,7 +46,7 @@ func (h *Hub) Housekeeping() HousekeepingSettings {
 
 // SaveHousekeeping stores the auto-archive settings and applies them now.
 func (h *Hub) SaveHousekeeping(s HousekeepingSettings) (HousekeepingSettings, error) {
-	if s.PlaygroundDays < 0 || s.HistoryDays < 0 || s.PlaygroundDays > 3650 || s.HistoryDays > 3650 {
+	if s.PlaygroundDays < 0 || s.HistoryDays < 0 || s.ResultsDays < 0 || s.PlaygroundDays > 3650 || s.HistoryDays > 3650 || s.ResultsDays > 3650 {
 		return s, errors.New("days must be between 0 (never) and 3650")
 	}
 	if err := h.writeHousekeeping(s); err != nil {
@@ -68,16 +73,17 @@ func runArea(r store.Run) string {
 // every workspace). It returns how many it archived.
 func (h *Hub) AutoArchive() int {
 	s := h.Housekeeping()
-	if s.PlaygroundDays == 0 && s.HistoryDays == 0 {
-		return 0
-	}
-	runs, err := h.Store.Runs("", 0)
-	if err != nil {
+	if s.PlaygroundDays == 0 && s.HistoryDays == 0 && s.ResultsDays == 0 {
 		return 0
 	}
 	now, n := time.Now(), 0
+	s.LastPruned = h.pruneResults(h.Root(), s.ResultsDays, now)
+	runs, err := h.Store.Runs("", 0)
+	if err != nil {
+		runs = nil
+	}
 	for _, r := range runs {
-		if r.Archived || r.State == "running" || r.State == "paused" || r.State == "review" || r.State == "scheduled" {
+		if r.Archived || unfinished(r.State) {
 			continue
 		}
 		days := s.HistoryDays
@@ -101,6 +107,48 @@ func (h *Hub) AutoArchive() int {
 	s.LastRun, s.LastArchived = now.UTC(), n
 	_ = h.writeHousekeeping(s)
 	return n
+}
+
+// pruneResults deletes a project's run results folders for days more than
+// days ago (0: none), except a day with a run that has not finished. It
+// returns how many run folders went.
+func (h *Hub) pruneResults(root string, days int, now time.Time) int {
+	if root == "" || days <= 0 {
+		return 0
+	}
+	base := filepath.Join(root, filepath.FromSlash(ResultsDir))
+	dates, err := os.ReadDir(base)
+	if err != nil {
+		return 0
+	}
+	cut := now.AddDate(0, 0, -days)
+	n := 0
+	for _, d := range dates {
+		day, err := time.ParseInLocation("2006-01-02", d.Name(), time.Local)
+		if err != nil || !d.IsDir() || !day.AddDate(0, 0, 1).Before(cut) {
+			continue
+		}
+		dir := filepath.Join(base, d.Name())
+		ids, _ := os.ReadDir(dir)
+		live := false
+		for _, id := range ids {
+			if r, err := h.Store.GetRun(id.Name()); err == nil && unfinished(r.State) {
+				live = true
+				break
+			}
+		}
+		if live {
+			continue
+		}
+		if os.RemoveAll(dir) == nil {
+			n += len(ids)
+		}
+	}
+	return n
+}
+
+func unfinished(state string) bool {
+	return state == "running" || state == "paused" || state == "review" || state == "scheduled"
 }
 
 // autoArchiveLoop applies the settings at start and every six hours.

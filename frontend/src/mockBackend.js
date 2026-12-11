@@ -8240,8 +8240,9 @@ export function createMockBackend(methods) {
     },
     async SaveHousekeeping(h) {
       const pd = +h.playgroundDays || 0,
-        hd = +h.historyDays || 0;
-      if (pd < 0 || hd < 0 || pd > 3650 || hd > 3650)
+        hd = +h.historyDays || 0,
+        rd = +h.resultsDays || 0;
+      if (pd < 0 || hd < 0 || rd < 0 || pd > 3650 || hd > 3650 || rd > 3650)
         throw new Error("days must be between 0 (never) and 3650");
       let n = 0;
       const t = Date.now();
@@ -8254,7 +8255,14 @@ export function createMockBackend(methods) {
           n++;
         }
       }
-      db.housekeeping = { playgroundDays: pd, historyDays: hd, lastRun: now(), lastArchived: n };
+      // results folders: the demo has none on disk to delete
+      db.housekeeping = {
+        playgroundDays: pd,
+        historyDays: hd,
+        resultsDays: rd,
+        lastRun: now(),
+        lastArchived: n,
+      };
       persist();
       return clone(db.housekeeping);
     },

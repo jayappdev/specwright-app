@@ -894,7 +894,7 @@ func (h *Hub) onStepStatus(stepID, status, runID string) {
 	if i := h.wf.Index(stepID); i >= 0 {
 		h.wf.Steps[i].Status = status
 		h.wf.Steps[i].LastRun = runID
-		_ = workflow.Save(root, h.wf)
+		h.saveWorkflowNoted(root, h.wf)
 	}
 	h.mu.Unlock()
 	if status != "running" {
