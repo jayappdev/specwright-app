@@ -10,6 +10,7 @@ import { loadPackages } from "./Packages.jsx";
 import { Linkify as FileLinkify } from "../FileLinks.jsx";
 import { FileView, loadFileInto } from "../FileView.jsx";
 import { AiProgress } from "../AiProgress.jsx";
+import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 
 // the open file's content (PreviewFile result), shown with the shared FileView
 const view = () => (S.files.view ||= {});
@@ -458,15 +459,27 @@ export function Files() {
   }, [f.sel, f.list.length]);
   if (!S.ws) return <NeedWorkspace what="files" />;
   const c = f.compile,
-    aiHidden = !!S.layout["files:ai:c"];
+    // Ask AI is a slim tab on the right until opened (kept open once used,
+    // or when opened by hand); the tree can fold to a rail
+    aiHidden = !S.layout["files:ai:open"] && !fa().runId,
+    treeHidden = listHidden("files");
   const toggleAI = () => {
-    if (aiHidden) delete S.layout["files:ai:c"];
-    else S.layout["files:ai:c"] = 1;
+    if (aiHidden) S.layout["files:ai:open"] = 1;
+    else {
+      delete S.layout["files:ai:open"];
+      fa().runId = "";
+    }
     update();
   };
   return (
-    <div className={"files" + (aiHidden ? "" : " files-ai")}>
-      <Pane k="files" v="--pane-l" pane=".ftree" min={200} max={560} label="Resize the file tree" />
+    <div
+      className={
+        "files files-motion" + (aiHidden ? " files-aitab" : " files-ai") + (treeHidden ? " list-hidden" : "")
+      }
+    >
+      {!treeHidden && (
+        <Pane k="files" v="--pane-l" pane=".ftree" min={200} max={560} label="Resize the file tree" />
+      )}
       {!aiHidden && (
         <Pane
           k="files-ai"
@@ -478,45 +491,46 @@ export function Files() {
           label="Resize the Ask AI panel"
         />
       )}
-      <nav className="ftree" aria-label="Files, packages and folders">
-        <ListHead title="Files" />
-        <input
-          className="tree-filter"
-          type="search"
-          placeholder="Filter files"
-          aria-label="Filter files by name or path"
-          value={f.q || ""}
-          onChange={(e) => {
-            f.q = e.target.value;
-            update();
-          }}
-        />
-        <div className="tree-folder" title={S.ws.root}>
-          {S.ws.name}
-        </div>
-        {(() => {
-          const q = (f.q || "").toLowerCase().trim(),
-            list = q ? f.list.filter((p) => p.toLowerCase().includes(q)) : f.list;
-          return list.length ? (
-            <Tree node={buildTree(list)} prefix="" depth={0} />
-          ) : (
-            <p className="muted" style={{ padding: "4px 8px" }}>
-              No file matches “{f.q}”.
-            </p>
-          );
-        })()}
-      </nav>
+      {treeHidden ? (
+        <ListRail id="files" label="Files" count={f.list.length || null} />
+      ) : (
+        <nav className="ftree" aria-label="Files, packages and folders">
+          <ListHead title="Files">
+            <HideListButton id="files" />
+          </ListHead>
+          <input
+            className="tree-filter"
+            type="search"
+            placeholder="Filter files"
+            aria-label="Filter files by name or path"
+            value={f.q || ""}
+            onChange={(e) => {
+              f.q = e.target.value;
+              update();
+            }}
+          />
+          <div className="tree-folder" title={S.ws.root}>
+            {S.ws.name}
+          </div>
+          {(() => {
+            const q = (f.q || "").toLowerCase().trim(),
+              list = q ? f.list.filter((p) => p.toLowerCase().includes(q)) : f.list;
+            return list.length ? (
+              <Tree node={buildTree(list)} prefix="" depth={0} />
+            ) : (
+              <p className="muted" style={{ padding: "4px 8px" }}>
+                No file matches “{f.q}”.
+              </p>
+            );
+          })()}
+        </nav>
+      )}
       <div className="fview">
         <header className="view-head">
           <h1 style={{ fontFamily: "var(--font-mono)", fontSize: "1em", wordBreak: "break-all" }}>
             {f.sel || "No file selected"}
           </h1>
           <div className="head-controls head-model">
-            {aiHidden && (
-              <button className="btn secondary" onClick={toggleAI} title="Show the Ask AI panel">
-                <Icon.spark /> Ask AI
-              </button>
-            )}
             <ModelPicker
               value={fa().model || ""}
               onChange={(v) => {
@@ -556,7 +570,16 @@ export function Files() {
           </div>
         )}
       </div>
-      {!aiHidden && (
+      {aiHidden ? (
+        <button
+          className="fa-tab"
+          onClick={toggleAI}
+          title="Ask AI about the project: find, explain, fix the build"
+        >
+          <Icon.spark />
+          <span>Ask AI</span>
+        </button>
+      ) : (
         <aside className="fa-side" aria-label="Ask AI about the project">
           <Assistant onHide={toggleAI} />
         </aside>

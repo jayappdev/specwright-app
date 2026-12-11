@@ -40,6 +40,7 @@ const p = loadPrefs() || {};
 // layout flags (see S.layout), e.g. "flows:pal:c" = Flow designer palette collapsed
 const LAYOUT_FLAGS = [
   "files:ai:c",
+  "files:ai:open",
   "flows:insp:c",
   "flows:list:c",
   "flows:pal:c",
