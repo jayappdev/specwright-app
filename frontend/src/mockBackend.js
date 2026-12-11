@@ -1447,6 +1447,11 @@ export function createMockBackend(methods) {
     specKit: !!skInfo().initialized,
     speckit: skInfo(),
     projects: mockProjects(),
+    storage: (db.storage ||= {})[db.root] || "project",
+    dataDir:
+      (db.storage ||= {})[db.root] === "local"
+        ? "~/Library/Application Support/FlowWright/projects/" + db.root.split("/").pop() + "-3f9a1c0b2e"
+        : "",
   });
   // several Spec Kit projects per workspace, each with its own workflow (mirrors core/projects.go)
   const wfKey = (p) => (p ? "speckit@" + p : "speckit");
@@ -6655,6 +6660,25 @@ export function createMockBackend(methods) {
     async OpenWorkspace(path) {
       if (!path?.trim()) throw new Error("enter a folder");
       if (path !== db.root) db.root = path.trim();
+      db.storage ||= {};
+      const fresh = !db.storage[db.root]; // the demo folder counts as one with files
+      if (fresh && db.root !== "~/src/orders-service") db.storage[db.root] = "none";
+      persist();
+      return { ...wsState(), fresh: fresh && db.root !== "~/src/orders-service" };
+    },
+    // the preview's new window is a new tab on that folder (windows.js)
+    async OpenNewWindow(folder) {
+      const q = folder ? "?folder=" + encodeURIComponent(folder) : "?newwindow=1";
+      window.open(location.pathname + q, "_blank");
+      return { focused: false, name: folder ? folder.split("/").pop() : "" };
+    },
+    async ChooseFolder() {
+      return "";
+    },
+    async SetStorage(mode) {
+      if (!["local", "project"].includes(mode))
+        throw new Error(`keep the files "${mode}"? Choose local or project`);
+      (db.storage ||= {})[db.root] = mode;
       persist();
       return wsState();
     },

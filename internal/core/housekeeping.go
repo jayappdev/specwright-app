@@ -105,7 +105,9 @@ func (h *Hub) AutoArchive() int {
 
 // autoArchiveLoop applies the settings at start and every six hours.
 func (h *Hub) autoArchiveLoop() {
-	h.AutoArchive()
+	if h.housekeeper() { // one window archives for all (windows.go)
+		h.AutoArchive()
+	}
 	t := time.NewTicker(6 * time.Hour)
 	defer t.Stop()
 	for {
@@ -113,7 +115,9 @@ func (h *Hub) autoArchiveLoop() {
 		case <-h.ctx.Done():
 			return
 		case <-t.C:
-			h.AutoArchive()
+			if h.housekeeper() {
+				h.AutoArchive()
+			}
 		}
 	}
 }

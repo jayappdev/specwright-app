@@ -1,6 +1,7 @@
 // Command FlowWright is the desktop app: a Wails shell around core.Hub.
 //
 //	FlowWright             start the desktop app
+//	FlowWright window [--folder DIR]  another main window (File › New window)
 //	FlowWright agentbridge run the agentbridge MCP server on stdio (started by the agent CLIs)
 //	FlowWright aishim <cli> run claude/copilot for a tool and record the AI it uses
 //	FlowWright devserver   serve the real backend to the browser preview (development)
@@ -9,9 +10,11 @@ package main
 
 import (
 	"codegen/internal/browser"
+	"codegen/internal/core"
 	"codegen/internal/crashlog"
 	"codegen/internal/store"
 	"embed"
+	"flag"
 	"fmt"
 	"os"
 
@@ -65,15 +68,32 @@ func main() {
 		}
 		return
 	}
+	o := core.Options{}
+	var agentName, model string
+	if len(os.Args) > 1 && os.Args[1] == "window" { // another main window (core/windows.go)
+		fs := flag.NewFlagSet("window", flag.ExitOnError)
+		folder := fs.String("folder", "", "the folder to open")
+		fs.StringVar(&agentName, "agent", "", "claude, copilot or mock")
+		fs.StringVar(&model, "model", "", "the model")
+		_ = fs.Parse(os.Args[2:])
+		o.StartFolder, o.NewWindow = *folder, true
+	}
 	// a crash closes the window with no word: keep why, and say so next time
 	lastCrash = crashlog.Take(store.DefaultDir())
 	crashlog.Start(store.DefaultDir(), "app")
-	app, err := NewApp()
+	app, err := newAppWith(o)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "codegen:", err)
 		os.Exit(1)
 	}
+	if token := os.Getenv(core.RunnerTokenEnv); o.NewWindow && token != "" && agentName != "" {
+		os.Unsetenv(core.RunnerTokenEnv) // the session's token, not for the tools it starts
+		if err := app.hub.SetAgent(agentName, token, model); err != nil {
+			fmt.Fprintln(os.Stderr, "window: agent:", err)
+		}
+	}
 	err = wails.Run(&options.App{
+		Menu:             appMenu(app),
 		Title:            "FlowWright",
 		Width:            1360,
 		Height:           880,

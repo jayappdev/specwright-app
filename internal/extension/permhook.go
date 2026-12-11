@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"codegen/internal/storage"
 )
 
 // PermissionHook answers one Copilot CLI "permissionRequest" hook.
@@ -183,9 +185,14 @@ func editInside(tool string, input map[string]any, dirs []string) bool {
 		}
 	}
 	f := real(path)
-	for _, d := range dirs {
+	inside := func(d string) bool {
 		rel, err := filepath.Rel(real(d), f)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+	}
+	for _, d := range dirs {
+		// a folder's .codegen kept on this computer is a link out of it
+		// (internal/storage): what it leads to is still that folder's
+		if inside(d) || (storage.Target(d) != "" && inside(storage.Target(d))) {
 			return true
 		}
 	}

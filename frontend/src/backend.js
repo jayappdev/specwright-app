@@ -17,6 +17,9 @@ const METHODS = [
   "ReadFile",
   "SetDiagram",
   "PickFolder",
+  "SetStorage",
+  "OpenNewWindow",
+  "ChooseFolder",
   "PickKnowledgeFile",
   "PickKnowledgeFolder",
   "PickDiagram",
@@ -341,6 +344,7 @@ function wailsBackend() {
   const api = { kind: "desktop" };
   for (const m of METHODS) api[m] = (...a) => app[m](...a);
   api.on = (cb) => window.runtime.EventsOn("hub:event", cb);
+  api.onMenu = (cb) => window.runtime.EventsOn("menu", cb); // File menu (main.go appMenu)
   return api;
 }
 

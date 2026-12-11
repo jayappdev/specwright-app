@@ -166,6 +166,11 @@ export const Icon = {
     14,
   ),
   x: mk(<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />, 14),
+  // a window of its own: a box with an arrow out of its corner
+  newWin: mk(
+    <path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2.5" />,
+    14,
+  ),
   expand: mk(<path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" />, 14),
   collapse: mk(<path d="M13 7H9V3M9 7l4.5-4.5M3 9h4v4M7 9l-4.5 4.5" />, 14),
   warn: mk(

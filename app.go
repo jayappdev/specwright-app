@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -75,10 +76,18 @@ func newAppWith(o core.Options) (*App, error) {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.hub.Clipboard = func(text string) error { return runtime.ClipboardSetText(ctx, text) }
+	a.hub.SetOnFocus(func() { // another window asked for this one (core/windows.go)
+		runtime.WindowUnminimise(ctx)
+		runtime.WindowShow(ctx)
+		runtime.Show(ctx)
+	})
 	ch, unsub := a.hub.Bus.Subscribe(1024, nil)
 	a.unsub = unsub
 	go func() {
 		for e := range ch {
+			if e.Type == "workspace.opened" && a.hub.RunnerFlow() == "" { // the title names the folder
+				runtime.WindowSetTitle(ctx, filepath.Base(e.Summary)+" — FlowWright")
+			}
 			runtime.EventsEmit(ctx, "hub:event", e)
 		}
 	}()
@@ -97,6 +106,17 @@ func (a *App) Info() core.Info                            { return val(a.hub.Inf
 func (a *App) DetectCredentials() []core.CredentialSource { return val(a.hub.DetectCredentials()) }
 func (a *App) SetAgent(name, token, model string) error   { return a.hub.SetAgent(name, token, model) }
 func (a *App) ClearToken()                                { a.hub.ClearToken() }
+
+// OpenNewWindow opens folder in a new FlowWright window ("" = one with no
+// folder); a folder open in another window brings that one forward.
+func (a *App) OpenNewWindow(folder string) (core.NewWindowResult, error) {
+	return ok(a.hub.OpenNewWindow(folder))
+}
+
+// ChooseFolder asks for a folder without opening it here ("" = cancelled).
+func (a *App) ChooseFolder() (string, error) {
+	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a folder to open in a new window", CanCreateDirectories: true})
+}
 
 // OpenRunnerWindow opens a flow in a FlowWright window of its own, where
 // it can be run and watched apart from the rest of the app.
@@ -126,7 +146,11 @@ func (a *App) OpenWorkspace(path string) (core.WorkspaceState, error) {
 	return ok(a.hub.OpenWorkspace(path))
 }
 func (a *App) Workspace() (core.WorkspaceState, error) { return ok(a.hub.Workspace()) }
-func (a *App) SaveProfile(p workflow.Profile) error    { return a.hub.SaveProfile(p) }
+
+// SetStorage moves the folder's FlowWright files: "local" (on this
+// computer) or "project" (.codegen in the folder); internal/storage.
+func (a *App) SetStorage(mode string) (core.WorkspaceState, error) { return ok(a.hub.SetStorage(mode)) }
+func (a *App) SaveProfile(p workflow.Profile) error                { return a.hub.SaveProfile(p) }
 func (a *App) BuildRules(section, mode string) (string, error) {
 	return ok(a.hub.BuildRules(section, mode))
 }

@@ -3,6 +3,7 @@ package watch
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -35,5 +36,41 @@ func TestPoll(t *testing.T) {
 	_ = os.Remove(f)
 	if ch := w.Poll(); len(ch) != 1 || ch[0].Op != "deleted" {
 		t.Fatalf("delete %v", ch)
+	}
+}
+
+// FlowWright's files kept on this computer: .codegen is a link to a folder
+// outside the project, and its files are listed and watched as before.
+func TestCodegenLink(t *testing.T) {
+	root, data := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(data, "flows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "flows", "a.json"), []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(data, filepath.Join(root, ".codegen")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	got := strings.Join(ListFiles(root, 0), ",")
+	if !strings.Contains(got, ".codegen/flows/a.json") || !strings.Contains(got, "main.go") {
+		t.Fatalf("ListFiles = %s", got)
+	}
+	for _, f := range ListFiles(root, 0) {
+		if f == ".codegen" {
+			t.Fatal("the link itself is listed as a file")
+		}
+	}
+	w := New(root, time.Second)
+	w.Poll()
+	if err := os.WriteFile(filepath.Join(data, "flows", "b.json"), []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ch := w.Poll()
+	if len(ch) != 1 || ch[0].Path != ".codegen/flows/b.json" || ch[0].Op != "created" {
+		t.Fatalf("changes = %+v", ch)
 	}
 }

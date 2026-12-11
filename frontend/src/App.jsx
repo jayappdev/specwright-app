@@ -65,6 +65,8 @@ import { HoursGuide } from "./views/HoursGuide.jsx";
 import { FilePreview } from "./FilePreview.jsx";
 import { LibraryEditor } from "./views/LibraryEditor.jsx";
 import { DialogHost } from "./Dialog.jsx";
+import { StorageAskHost } from "./components/FolderStorage.jsx";
+import { listenToMenu, startFolder } from "./windows.js";
 import { RunPicker, FilePicker } from "./views/Playground.jsx";
 import { CompareDialog, TryVersionDialog } from "./views/flowrun/Rerun.jsx";
 import { installFileLinks } from "./FileLinks.jsx";
@@ -247,11 +249,15 @@ async function boot() {
     if (S.setup.copilotWeb) await backend.SetCopilotWeb(S.setup.copilotWeb).catch(() => {});
   }
   update();
-  // the dev server's open folder wins (the remembered one may be the mock's)
+  listenToMenu();
+  // a window opened on a folder opens it (a New window: none); else the
+  // dev server's open folder wins (the remembered one may be the mock's)
+  const start = startFolder();
   const ws =
-    (backend.kind === "dev" && S.info?.workspace) ||
-    S.lastWorkspace ||
-    (backend.kind === "mock" ? S.info?.workspace : "");
+    start ??
+    ((backend.kind === "dev" && S.info?.workspace) ||
+      S.lastWorkspace ||
+      (backend.kind === "mock" ? S.info?.workspace : ""));
   if (ws) await openWorkspace(ws);
 }
 
@@ -680,6 +686,7 @@ export function App() {
       </ErrorBoundary>
       <ErrorBoundary floating name="The dialog">
         <DialogHost />
+        <StorageAskHost />
       </ErrorBoundary>
       <ErrorBoundary floating name="The command palette">
         <CommandPalette />

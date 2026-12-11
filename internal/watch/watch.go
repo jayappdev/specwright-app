@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"codegen/internal/storage"
 )
 
 // Change is one file created, modified or deleted.
@@ -110,28 +112,58 @@ func (w *Watcher) Poll() []Change {
 	return out
 }
 
+// walk visits root's files and folders like filepath.WalkDir, with each
+// one's slash-separated path relative to root; when FlowWright's files are
+// kept on this computer (.codegen is a link, internal/storage) it walks
+// the folder the link leads to as .codegen/..., so they are seen as before.
+func walk(root string, fn func(path, rel string, d fs.DirEntry) error) {
+	stopped := false
+	visit := func(base, prefix string) {
+		_ = filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			rel, _ := filepath.Rel(base, path)
+			rel = filepath.ToSlash(rel)
+			if prefix != "" {
+				if rel == "." {
+					rel = prefix
+				} else {
+					rel = prefix + "/" + rel
+				}
+			} else if rel == storage.Name && !d.IsDir() {
+				return nil // the link: walked below
+			}
+			err = fn(path, rel, d)
+			if err == fs.SkipAll {
+				stopped = true
+			}
+			return err
+		})
+	}
+	visit(root, "")
+	if t := storage.Target(root); t != "" && !stopped {
+		visit(t, storage.Name)
+	}
+}
+
 func (w *Watcher) scan(prev map[string]entry) map[string]entry {
 	out := map[string]entry{}
-	_ = filepath.WalkDir(w.root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
+	walk(w.root, func(path, rel string, d fs.DirEntry) error {
 		name := d.Name()
 		if d.IsDir() {
-			if path != w.root && (Skip[name] || name == "history" || ((name == "cache" || name == "runs") && filepath.Base(filepath.Dir(path)) == ".codegen")) {
+			if rel != "." && (Skip[name] || name == "history" || rel == storage.Name+"/cache" || rel == storage.Name+"/runs") {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if strings.HasPrefix(name, ".") && name != ".gitignore" && !strings.Contains(path, ".specify") && !strings.Contains(path, ".codegen") {
+		if strings.HasPrefix(name, ".") && name != ".gitignore" && !strings.Contains(rel, ".specify") && !strings.HasPrefix(rel, storage.Name+"/") {
 			return nil
 		}
 		info, err := d.Info()
 		if err != nil || !info.Mode().IsRegular() {
 			return nil
 		}
-		rel, _ := filepath.Rel(w.root, path)
-		rel = filepath.ToSlash(rel)
 		if p, ok := prev[rel]; ok && p.mod.Equal(info.ModTime()) && p.size == info.Size() {
 			out[rel] = p
 			return nil
@@ -184,12 +216,9 @@ func diff(a, b map[string]int) (added, removed int) {
 // ListFiles returns every tracked file path under root (sorted by the walk).
 func ListFiles(root string, limit int) []string {
 	var out []string
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
+	walk(root, func(path, rel string, d fs.DirEntry) error {
 		if d.IsDir() {
-			if path != root && (Skip[d.Name()] || d.Name() == ".git") {
+			if rel != "." && (Skip[d.Name()] || d.Name() == ".git") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -197,8 +226,7 @@ func ListFiles(root string, limit int) []string {
 		if d.Name() == ".DS_Store" {
 			return nil
 		}
-		rel, _ := filepath.Rel(root, path)
-		out = append(out, filepath.ToSlash(rel))
+		out = append(out, rel)
 		if limit > 0 && len(out) >= limit {
 			return fs.SkipAll
 		}
