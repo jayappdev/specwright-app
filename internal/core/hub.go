@@ -478,6 +478,11 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 		return WorkspaceState{}, fmt.Errorf("%s is not a folder", root)
 	}
 	if a := h.activeRun(); a != nil {
+		// the folder already open (the window reloaded while a step runs
+		// or waits for approval) stays open as it is
+		if cur, err := h.Workspace(); err == nil && cur.Root == abs {
+			return cur, nil
+		}
 		return WorkspaceState{}, errors.New("finish or cancel the running step before switching workspace")
 	}
 	if err := notFlowWrightsOwn(abs, h.Store.Dir()); err != nil {
@@ -1329,6 +1334,18 @@ func (h *Hub) Decide(runID, kind, feedback string) error {
 }
 
 // CancelRun stops a live run.
+// SteerRun gives a running step's agent an instruction: it stops its
+// current turn and goes on in the same conversation with the instruction.
+func (h *Hub) SteerRun(runID, text string) error {
+	h.mu.RLock()
+	run := h.runs[runID]
+	h.mu.RUnlock()
+	if run == nil {
+		return workflow.ErrNotSteerable
+	}
+	return run.Steer(text)
+}
+
 func (h *Hub) CancelRun(runID string) error {
 	h.mu.RLock()
 	run := h.runs[runID]

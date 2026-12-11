@@ -248,7 +248,10 @@ func (a *App) Decide(runID, kind, feedback, by string) error {
 	return a.hub.DecideAs(runID, kind, feedback, by)
 }
 func (a *App) CancelRun(runID string) error { return a.hub.CancelRun(runID) }
-func (a *App) Live() *core.LiveRun          { return val(a.hub.Live()) }
+
+// SteerRun sends an instruction to a running step's agent.
+func (a *App) SteerRun(runID, text string) error { return a.hub.SteerRun(runID, text) }
+func (a *App) Live() *core.LiveRun               { return val(a.hub.Live()) }
 
 // MetricsValue: the hourly rate and prices behind Metrics' return on
 // investment.

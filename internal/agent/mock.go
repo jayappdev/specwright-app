@@ -18,7 +18,9 @@ import (
 // them) and really calls extensions through the loopback bridge.
 //
 // Prompt markers change its behaviour: "[mock:loop]" repeats one tool call
-// forever (to trip loop detection) and "[mock:fail]" exits with an error.
+// forever (to trip loop detection), "[mock:slow]" keeps reading new files
+// until it is stopped (a long step, to steer) and "[mock:fail]" exits with
+// an error.
 type Mock struct {
 	Delay time.Duration // pause between events (default 250ms)
 }
@@ -148,15 +150,28 @@ func (m *Mock) Run(ctx context.Context, req Request, emit func(Event)) (Result, 
 		_ = sleep()
 		return res, fmt.Errorf("mock agent failed on purpose ([mock:fail] in prompt)")
 	}
-	if strings.Contains(req.Prompt, "[mock:loop]") {
-		for {
+	if strings.Contains(req.Prompt, "[mock:slow]") {
+		for i := 0; ; i++ {
 			request()
 			if err := sleep(); err != nil {
 				return res, err
 			}
 			respond(60, "tool_use", "")
-			emit(Event{Type: "tool.call", Summary: "Read specs/001-feature/spec.md", Data: map[string]any{"tool": "Read", "args": map[string]any{"file_path": "specs/001-feature/spec.md"}}})
-			emit(Event{Type: "tool.result", Summary: "Read ok", Data: map[string]any{"tool": "Read", "ok": true, "duration_ms": 12}})
+			id, f := fmt.Sprintf("slow-%d", i), fmt.Sprintf("src/module%d.go", i)
+			emit(Event{Type: "tool.call", Summary: "Read " + f, Data: map[string]any{"tool": "Read", "id": id, "args": map[string]any{"file_path": f}}})
+			emit(Event{Type: "tool.result", Summary: "Read ok", Data: map[string]any{"tool": "Read", "id": id, "ok": true, "duration_ms": 12, "output": "package m" + fmt.Sprint(i)}})
+		}
+	}
+	if strings.Contains(req.Prompt, "[mock:loop]") {
+		for i := 0; ; i++ {
+			request()
+			if err := sleep(); err != nil {
+				return res, err
+			}
+			respond(60, "tool_use", "")
+			id := fmt.Sprintf("loop-%d", i)
+			emit(Event{Type: "tool.call", Summary: "Read specs/001-feature/spec.md", Data: map[string]any{"tool": "Read", "id": id, "args": map[string]any{"file_path": "specs/001-feature/spec.md"}}})
+			emit(Event{Type: "tool.result", Summary: "Read ok", Data: map[string]any{"tool": "Read", "id": id, "ok": true, "duration_ms": 12, "output": "# Feature spec"}})
 		}
 	}
 
