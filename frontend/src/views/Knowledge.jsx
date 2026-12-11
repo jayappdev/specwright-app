@@ -294,7 +294,8 @@ export function Knowledge() {
               </button>
             )}
           </div>
-          {kbOpen && (
+          {/* an empty section is one line: what it is goes in the line's tooltip */}
+          {kbOpen && !(k.list && !k.list.length) && (
             <p className="muted kn-section-desc">
               Project folders and files, web pages, or what a connector tool exports (Confluence, SharePoint,
               a database), indexed so the AI can search the documents and query the tables. Kept in the
@@ -444,7 +445,10 @@ export function Knowledge() {
             </>
           ) : (
             !k.edit && (
-              <div className="kn-empty">
+              <div
+                className="kn-empty slim"
+                title="Project folders and files, web pages, or what a connector tool exports (Confluence, SharePoint, a database), indexed so the AI can search them. Kept in .codegen/knowledge."
+              >
                 <Icon.book />
                 <p>
                   No knowledge bases yet. Make one from your docs folder, a wiki export or a few web pages,
@@ -573,7 +577,7 @@ function Connectors({ q, finding }) {
           <Icon.plus /> New connector
         </button>
       </div>
-      {open && (
+      {open && !(list && !list.length) && (
         <p className="muted kn-section-desc">
           A live data source: a database (Postgres, Oracle, DuckDB), a web page, an API. Its configuration and
           credentials are set once; the AI decides only the query, the link or the search each time. Import
@@ -659,7 +663,10 @@ function Connectors({ q, finding }) {
         </>
       ) : (
         !pick && (
-          <div className="kn-empty">
+          <div
+            className="kn-empty slim"
+            title="A live data source: a database, a web page, an API. Its configuration and credentials are set once; the AI decides only the query. Kept in .codegen/connectors.json."
+          >
             <Icon.tool />
             <p>
               No connectors yet. Make one from a database or web tool, and a conversation can query it live.

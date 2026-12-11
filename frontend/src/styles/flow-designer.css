@@ -3086,3 +3086,32 @@
     animation: none;
   }
 }
+
+/* Knowledge: an empty section is one line, not a paragraph and a box;
+   a section's body eases in when it opens */
+.kn-empty.slim {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 9px 14px;
+  box-shadow: none;
+  border-style: dashed;
+  cursor: help;
+}
+.kn-empty.slim p {
+  max-width: none;
+}
+.kn-empty.slim svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.kn-section > :not(.kn-section-head) {
+  animation: fi-rise 0.25s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kn-section > :not(.kn-section-head) {
+    animation: none;
+  }
+}
