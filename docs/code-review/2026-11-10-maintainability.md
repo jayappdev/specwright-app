@@ -131,7 +131,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 ## Testing and tooling
 
 - [x] `internal/workflow` (Spec workflow runner) has no tests of its own; it's only covered through `core`.
-- [ ] `internal/agent` is at 26% (37% on 2026-12-11): add recorded output fixtures for the Claude stream-json and Copilot JSON/text parsers (versions change their formats).
+- [x] `internal/agent` is at 26% (37% on 2026-12-11, 89% on 2026-12-11 after): table tests for the Claude stream-json and Copilot JSON/text parsers, argument building, errors, cancellation, usage accounting and the mock, using fake CLI scripts. Still open: `runSDK` (needs a Copilot SDK runtime).
 - [ ] The app layer (`app.go`) and the command-line runner (`cmd/headless`) are untested.
 - [x] Add a `Makefile` or `Taskfile`: `test`, `test-race`, `lint` (golangci-lint, ESLint), `fmt`, `build`, `dev`.
 - [x] Add CI running those on every push.
