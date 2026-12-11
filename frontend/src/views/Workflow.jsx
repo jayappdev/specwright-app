@@ -21,6 +21,7 @@ import {
   approverName,
   loadHarness,
 } from "../store.js";
+import { stepIndex } from "./stepIndex.js";
 import { Icon } from "../ui.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { StepQueue } from "./StepQueue.jsx";
@@ -640,11 +641,17 @@ const FILES_HEAD = "Files (saved in the project; read them):";
 
 export function Workflow() {
   if (!S.ws || !S.wf) return <NeedWorkspace what="the workflow" />;
-  const wf = S.wf,
-    i = Math.min(S.sel, wf.steps.length - 1),
+  const wf = S.wf;
+  if (!wf.steps?.length)
+    return (
+      <section className="view">
+        <p className="muted">This workflow has no steps yet. Pick a kind of work above to start one.</p>
+      </section>
+    );
+  const i = stepIndex(S.sel, wf.steps.length),
     st = wf.steps[i],
     state = stepState(wf, i),
-    cur = currentStep(wf);
+    cur = stepIndex(currentStep(wf), wf.steps.length);
   const allDone = wfComplete(wf);
   trackMove(wf, cur);
   const mv = moving(wf);

@@ -543,7 +543,12 @@ export function App() {
           </span>
           {wf && (
             <span className="status-item">
-              {wf.name} · {allDone ? "complete" : `step ${cur + 1}/${wf.steps.length} ${wf.steps[cur].title}`}
+              {wf.name} ·{" "}
+              {allDone
+                ? "complete"
+                : wf.steps[cur]
+                  ? `step ${cur + 1}/${wf.steps.length} ${wf.steps[cur].title}`
+                  : "no steps yet"}
             </span>
           )}
           {gate && (
@@ -731,7 +736,7 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
               {sec === SECTIONS.spec && <span className="section-tab-num">{i + 1}</span>}
               {v.tab}
               {id === "inputs" && S.ws?.speckit?.initialized && <Icon.check />}
-              {id === "workflow" && wf && !allDone && (
+              {id === "workflow" && wf?.steps?.length > 0 && !allDone && (
                 <span className="section-tab-meta">
                   step {cur + 1}/{wf.steps.length}
                 </span>
