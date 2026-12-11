@@ -135,7 +135,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - [ ] The app layer (`app.go`) and the command-line runner (`cmd/headless`) are untested.
 - [x] Add a `Makefile` or `Taskfile`: `test`, `test-race`, `lint` (golangci-lint, ESLint), `fmt`, `build`, `dev`.
 - [x] Add CI running those on every push.
-- [ ] Check in the real-CLI smoke tests (the temporary `cmd/flowtest`, `cmd/attachtest` programs written during development) behind a build tag (e.g. `//go:build e2e`), so the Claude/Copilot checks are repeatable.
+- [x] Check in the real-CLI smoke tests (the temporary `cmd/flowtest`, `cmd/attachtest` programs written during development) behind a build tag (e.g. `//go:build e2e`), so the Claude/Copilot checks are repeatable. (2026-12-11: `e2e/`, `make e2e`: the hub on a temp project with a fake `claude` CLI (`e2e/fakeclaude`) printing canned stream-json; open a project, a Spec step to its gate and approval, a Bugfix step after a passing build check, a flow, Ask AI, history and results. ~4 s. No real CLI is run.)
 
 ---
 

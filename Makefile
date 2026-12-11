@@ -1,5 +1,5 @@
 # SpecWright tasks. `make check` runs what CI runs.
-.PHONY: check test test-race vet fmt fmt-check ui-check ui-test ui-lint ui-fmt ui-fmt-check ui-build build dev devserver
+.PHONY: check test test-race e2e vet fmt fmt-check ui-check ui-test ui-lint ui-fmt ui-fmt-check ui-build build dev devserver
 
 check: fmt-check vet test ui-check
 
@@ -9,6 +9,11 @@ test:
 
 test-race:
 	go test -race ./...
+
+# end-to-end smoke tests: the app layer on a temporary project, with a fake
+# claude CLI (e2e/fakeclaude) that prints canned output; spends nothing
+e2e:
+	go test -tags e2e -race -count=1 ./e2e/...
 
 vet:
 	go vet ./...
