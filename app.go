@@ -1238,6 +1238,13 @@ func (a *App) UnlockAdmin(passphrase string) (core.AdminStatus, error) {
 }
 func (a *App) LockAdmin() { a.hub.LockAdmin() }
 
+// FlowWright's home (~/.flowwright) and the admin-only move to it
+func (a *App) FlowWrightHome() core.HomeStatus { return a.hub.FlowWrightHome() }
+func (a *App) RequestHomeMove() (core.HomeStatus, error) {
+	return ok(a.hub.RequestHomeMove())
+}
+func (a *App) CancelHomeMove() (core.HomeStatus, error) { return ok(a.hub.CancelHomeMove()) }
+
 // --- secrets key (item 8 of the security review) ---------------------------
 
 func (a *App) SecretKeyStatus() core.SecretKeyStatus { return a.hub.SecretKeyStatus() }

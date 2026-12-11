@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"codegen/internal/apphome"
 	"codegen/internal/bus"
 )
 
@@ -186,14 +187,10 @@ func Open(dir string) (*Store, error) {
 // DBError says why the history database is not in use (nil when it is).
 func (s *Store) DBError() error { return s.dbErr }
 
-// DefaultDir is <user config dir>/codegen.
-func DefaultDir() string {
-	d, err := os.UserConfigDir()
-	if err != nil {
-		d = os.TempDir()
-	}
-	return filepath.Join(d, "codegen")
-}
+// DefaultDir is the app's data folder: ~/.flowwright/data, or where an
+// earlier version kept it (<user config dir>/codegen) until an admin moves
+// it (internal/apphome).
+func DefaultDir() string { return apphome.DataDir() }
 
 // Dir returns the store root.
 func (s *Store) Dir() string { return s.dir }

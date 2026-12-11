@@ -106,7 +106,7 @@ type Hub struct {
 
 // Options configure New.
 type Options struct {
-	StoreDir string // default store.DefaultDir()
+	StoreDir string // default store.DefaultDir() (FlowWright's home, apphome.go)
 	Agent    string // default "claude"
 	// AIShimExe is this program's path, for the claude/copilot launchers
 	// that count the AI a tool uses itself (see internal/aishim). Empty
@@ -127,6 +127,7 @@ type Options struct {
 // New creates a hub. Call Close when done.
 func New(o Options) (*Hub, error) {
 	if o.StoreDir == "" {
+		moveHome() // a move to ~/.flowwright an admin asked for (apphome.go)
 		o.StoreDir = store.DefaultDir()
 	}
 	safeenv.SetKeep(policyKeepEnv) // commands do not inherit secrets (item 5)
@@ -145,6 +146,7 @@ func New(o Options) (*Hub, error) {
 		h.agentName = "claude"
 	}
 	h.admin = newAdminService(st.Dir(), extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json")))
+	_, _ = store.Claim(h.appClaim()) // this window uses the data folder: no move while it runs (apphome.go)
 	h.libs = extension.NewLibraryStore(filepath.Join(st.Dir(), "managed-libraries.json"))
 	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()

@@ -18,7 +18,7 @@ FlowWright (formerly SpecWright) is a desktop app for building and running AI fl
 - `agent`: Claude (`claude -p --output-format stream-json`), Copilot (`copilot -p … --allow-all-tools`) and a scripted mock. All output is normalized into events.
 - `session`: per-run state machine (idle → running → paused → done / failed / cancelled / interrupted).
 - `workflow`: steps, approval gates, retries, token/cost/premium-request budgets, prompt composition, the step runner.
-- `store`: redacted JSONL run history, the usage ledger (`usage.jsonl`) and replay. Kept in the user config dir (`~/Library/Application Support/codegen` on macOS).
+- `store`: redacted JSONL run history, the usage ledger (`usage.jsonl`) and replay. Kept in FlowWright's home, `~/.flowwright/data` (`internal/apphome`), next to `~/.flowwright/projects` (projects whose files are kept on this computer only). An install from before keeps `~/Library/Application Support/codegen` (macOS; the user config dir elsewhere) until an admin moves it with **Admin › FlowWright home**: the move runs at the next start with no other window open, copies and checks the files, keeps the earlier folders as backups and leaves links in their place.
 - `watch`: stdlib polling watcher; file changes are attributed to the running step with +/− line counts.
 - `loop`: detects repeated tool calls or replies; the run pauses at a "loop" gate.
 - `bus`: in-process event bus. Every event is redacted before fan-out.
