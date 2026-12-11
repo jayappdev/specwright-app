@@ -30,6 +30,7 @@ const METHODS = [
   "MetricsRows",
   "MetricsRowsPacked",
   "OpenQuestionsOf",
+  "ExistingFiles",
   "TrackLeads",
   "AnswerOpenQuestions",
   "FlowSecretStatus",

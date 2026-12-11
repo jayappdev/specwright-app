@@ -11807,6 +11807,18 @@ export function createMockBackend(methods) {
       persist();
       return annotated();
     },
+    // the paths PreviewFile can open (core ExistingFiles)
+    async ExistingFiles(paths) {
+      const ok = await Promise.all(
+        (paths || []).map((p) =>
+          this.PreviewFile(p).then(
+            () => true,
+            () => false,
+          ),
+        ),
+      );
+      return (paths || []).filter((_, i) => ok[i]);
+    },
     async PreviewFile(path) {
       await wait(80);
       const p = String(path || "")

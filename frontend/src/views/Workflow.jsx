@@ -4,7 +4,7 @@ import { Pane } from "../Pane.jsx";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { ProjectPicker } from "../ProjectPicker.jsx";
 import { confirmDialog } from "../Dialog.jsx";
-import { Linkify } from "../FileLinks.jsx";
+import { LinkifyExisting } from "../FileLinks.jsx";
 import {
   S,
   update,
@@ -1300,7 +1300,7 @@ export function Workflow() {
           </div>
           {S._prompt && (
             <pre className="code console-out">
-              <Linkify text={S._prompt} />
+              <LinkifyExisting text={S._prompt} />
             </pre>
           )}
         </div>

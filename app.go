@@ -890,6 +890,10 @@ func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, erro
 	return ok(a.hub.SaveKnowledgeBase(kb))
 }
 
+// ExistingFiles keeps the paths a preview can open (the links a prompt
+// shows: it names files the step will write).
+func (a *App) ExistingFiles(paths []string) []string { return a.hub.ExistingFiles(paths) }
+
 // TrackLeads names the lead persona of each step of an existing-project
 // track.
 func (a *App) TrackLeads() (map[string]core.StepLead, error) { return ok(a.hub.TrackLeads()) }
