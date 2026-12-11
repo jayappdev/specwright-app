@@ -1,6 +1,7 @@
 package core
 
 import (
+	"codegen/internal/apphome"
 	"context"
 	"encoding/json"
 	"errors"
@@ -169,6 +170,17 @@ func (h *Hub) Env() []string {
 	env := h.packageSettings().Env(h.Root())
 	if h.aiShimDir != "" {
 		env = append(env, aishim.EnvDir+"="+h.aiShimDir)
+	}
+	return append(env, h.toolPlaces()...)
+}
+
+// toolPlaces tells a tool where it works: in the Spec workflow's folder
+// (extension.WorkDir), with FlowWright's home for anything it keeps of its
+// own.
+func (h *Hub) toolPlaces() []string {
+	env := []string{"FLOWWRIGHT_HOME=" + apphome.Home()}
+	if d := h.specDir(); d != "" {
+		env = append(env, extension.WorkDirEnv+"="+d)
 	}
 	return env
 }

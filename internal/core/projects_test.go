@@ -3,10 +3,12 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"codegen/internal/extension"
 	"codegen/internal/workflow"
 )
 
@@ -130,6 +132,10 @@ func TestSpecKitInExistingFolders(t *testing.T) {
 	}
 	if h.specDir() != legacy {
 		t.Fatalf("steps run in %s", h.specDir())
+	}
+	// tools work there too, finding their own files from the workspace
+	if !slices.Contains(h.Env(), extension.WorkDirEnv+"="+legacy) {
+		t.Fatalf("tools are not told to work in %s: %v", legacy, h.Env())
 	}
 	fs, _ = h.SpecFolders()
 	for _, f := range fs {

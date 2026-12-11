@@ -797,8 +797,8 @@ function SpecKitCard() {
                 <code className="inline-code">{name || cur || "my-project"}/</code> in this workspace
               </>
             )}
-            : Spec Kit, the specs and the code all go there, and every step runs inside it. Code already there
-            stays where it is.
+            : Spec Kit, the specs and the code all go there, and every step and tool runs inside it. Code
+            already there stays where it is.
           </li>
           <li>
             <b>The Spec Kit template:</b> <code className="inline-code">.specify/</code> (constitution,
