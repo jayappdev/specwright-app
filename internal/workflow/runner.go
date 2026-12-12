@@ -225,6 +225,10 @@ type StartOptions struct {
 	// the core ones (extension.CoreTools): a Spec step's spec_index and
 	// spec_report. The others it finds with find_tools.
 	ListTools []string
+	// Wrap, when set, stands in front of the agent: the app's own work
+	// first (Verify slice runs the build and the tests itself), the agent
+	// only when it is needed
+	Wrap func(agent.Driver) agent.Driver
 }
 
 // NewRunID returns a unique, sortable run id: the local date and time the
@@ -249,6 +253,9 @@ func (rn *Runner) Start(ctx context.Context, wfID, stepID string, o StartOptions
 	drv, err := rn.Agents.Get(o.Agent)
 	if err != nil {
 		return nil, err
+	}
+	if o.Wrap != nil {
+		drv = o.Wrap(drv)
 	}
 	rn.mu.Lock()
 	for _, r := range rn.live {

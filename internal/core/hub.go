@@ -1212,6 +1212,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 		p, _ := h.composeWith(stepID, fb, extra)
 		return p
 	}
+	if checksItself(st.Cmd) {
+		o.Wrap = h.appCheckFor() // the build and the tests without AI first (appcheck.go)
+	}
 	run, err := runner.Start(h.ctx, h.wf.ID, stepID, o)
 	if err != nil {
 		return "", err
