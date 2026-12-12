@@ -73,6 +73,7 @@ type Hub struct {
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
 	sliceFails int                 // Run all slices: slices failed in a row (sliceloop.go)
 	sliceLast  int                 // Run all slices: the slice its last Next slice worked on
+	sliceAgain bool                // Run all slices: the slices set aside are being solved at the end
 	flowRuns   map[string]*flowRun // live flow runs
 	resultsWG  sync.WaitGroup      // results folders being written
 	closing    bool                // Close has started: no new results writes
@@ -1054,6 +1055,9 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	}
 	h.mu.RUnlock()
 	brief := h.baselineBrief(root, docProject, step)            // takes h.mu itself (baselinekb.go)
+	if lb := h.lessonsBrief(root, docProject, step); lb != "" { // slicelessons.go
+		brief = strings.TrimSpace(brief + "\n\n" + lb)
+	}
 	if bb := buildBrief(root, docProject, step.Cmd); bb != "" { // buildcheck.go
 		brief = strings.TrimSpace(brief + "\n\n" + bb)
 	}
@@ -1233,6 +1237,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 		h.mu.Unlock()
 		if writesBaseline(st.Cmd) {
 			h.indexBaseline() // the baseline as a knowledge base (baselinekb.go)
+		}
+		if learnsLessons(st.Cmd) {
+			h.indexLessons() // a lesson the run wrote (slicelessons.go)
 		}
 		recordStart(dir, kind, start)
 		h.autopilotNext(stepID)

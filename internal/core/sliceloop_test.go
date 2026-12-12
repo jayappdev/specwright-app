@@ -65,29 +65,67 @@ func TestRunAllSlices(t *testing.T) {
 		b, _ := os.ReadFile(filepath.Join(dir, "slices-log.md"))
 		return strings.Join(strings.Fields(string(b)), " ")
 	}
+	// S2 fails, is set aside, S3 goes on; at the end S2 is solved, and
+	// what fixed it is kept as a lesson
 	msg := run()
-	if !strings.Contains(msg, "1 of 3 failed their check and are set aside to revisit: S2 Java 25") {
-		t.Fatal(msg)
-	}
-	if logged() != "S1 S2 S3" {
-		t.Fatal("S2 set aside, S3 done next:", logged())
+	if !strings.Contains(msg, "All 3 slices") || logged() != "S1 S2 S3 S2" {
+		t.Fatal("S2 solved at the end:", msg, logged())
 	}
 	p, _ := h.SliceProgress()
-	if p.Passed != 2 || p.Left != 0 || p.Work != nil || len(p.Aside) != 1 || p.Aside[0].N != 2 {
+	if p.Passed != 3 || p.Left != 0 || p.Work != nil || len(p.Aside) != 0 {
 		t.Fatalf("%+v", p)
 	}
 	if wf, _ := h.Workflow(); wf.SliceLoop {
 		t.Fatal("off once done")
 	}
-	if err := h.NextSlice(); err == nil || !strings.Contains(err.Error(), "revisit them first") {
+	ws := filepath.Dir(filepath.Dir(dir))
+	lesson, err := os.ReadFile(filepath.Join(ws, "lessons", "lessons.md"))
+	if err != nil || !strings.Contains(string(lesson), "- Fix: replace javax") {
+		t.Fatal("the fix kept as a lesson:", err, string(lesson))
+	}
+	if h.lessonsKB(ws, "") == "" {
+		t.Fatal("the lessons became a knowledge base")
+	}
+	st := workflow.Step{Cmd: workflow.FixCmd, Title: "Fix", Input: "package javax.servlet does not exist"}
+	if b := h.lessonsBrief(ws, "", st); !strings.Contains(b, "jakarta") {
+		t.Fatal("a later step gets the lesson:", b)
+	}
+	if b := h.lessonsBrief(ws, "", workflow.Step{Cmd: workflow.InventoryCmd, Input: "javax"}); b != "" {
+		t.Fatal("only the steps that change code:", b)
+	}
+}
+
+// Run all slices when only slices set aside are left: it solves them.
+func TestRunAllSlicesSolvesWhatWasSetAside(t *testing.T) {
+	h, dir := startSliced(t, "## C1 Build\n- [x] S1 a: a [mock:failcheck]\n")
+	_ = os.WriteFile(filepath.Join(dir, "verify-S1.md"), []byte("NOT VERIFIED\n\nRevisit: later\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "slices-log.md"), []byte("S1\n"), 0o644)
+	h.mu.Lock()
+	for i := range h.wf.Steps {
+		h.wf.Steps[i].Status = "done"
+	}
+	h.mu.Unlock()
+	ch, unsub := h.Bus.Subscribe(4096, nil)
+	defer unsub()
+	if _, err := h.RunAllSlices(); err != nil {
 		t.Fatal(err)
 	}
-	// revisited: S2 is fixed first, and passes
-	if p, err := h.SetSliceAside(0, false); err != nil || p.Why != "fix" || p.Work.N != 2 || len(p.Aside) != 0 {
-		t.Fatalf("%v %+v", err, p)
-	}
-	if msg := run(); !strings.Contains(msg, "All 3 slices") || logged() != "S1 S2 S3 S2" {
-		t.Fatal(msg, logged())
+	to := time.After(60 * time.Second)
+	for {
+		select {
+		case e := <-ch:
+			if e.Type == "sliceloop.stopped" {
+				t.Fatal(e.Summary)
+			}
+			if e.Type == "sliceloop.done" {
+				if !strings.Contains(e.Summary, "All 1 slices") {
+					t.Fatal(e.Summary)
+				}
+				return
+			}
+		case <-to:
+			t.Fatal("the loop did not finish")
+		}
 	}
 }
 
@@ -175,7 +213,7 @@ func TestRunAllSlicesUnfinishedSlice(t *testing.T) {
 					case "sliceloop.stopped":
 						t.Fatal(e.Summary)
 					case "sliceloop.done":
-						if !strings.Contains(e.Summary, "set aside to revisit: S2 b") {
+						if !strings.Contains(e.Summary, "still fail after one more try at the end, set aside to revisit: S2 b") {
 							t.Fatal(e.Summary)
 						}
 						done = true
@@ -185,8 +223,8 @@ func TestRunAllSlicesUnfinishedSlice(t *testing.T) {
 				}
 			}
 			b, _ := os.ReadFile(filepath.Join(dir, "slices-log.md"))
-			if got := strings.Join(strings.Fields(string(b)), " "); got != "S1 S2 S3" {
-				t.Fatal("S2 once, then S3:", got)
+			if got := strings.Join(strings.Fields(string(b)), " "); got != "S1 S2 S3 S2" {
+				t.Fatal("S2, S3, then S2 once more at the end:", got)
 			}
 			p, _ := h.SliceProgress()
 			if len(p.Aside) != 1 || p.Aside[0].N != 2 || p.Aside[0].Done || p.Left != 0 || p.Done != 2 {

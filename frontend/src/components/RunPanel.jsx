@@ -18,6 +18,7 @@ import {
   fmtCredits,
   saveText,
 } from "../store.js";
+import { newestFirst } from "../runOrder.js";
 import { Pill, Chip, Stat } from "../ui.jsx";
 
 const EV_TONE = {
@@ -329,11 +330,13 @@ export function RunPanel({ st, evs, running }) {
     body = (
       <div className="transcript" style={{ minHeight: 200 }}>
         <div className="transcript-inner">
-          {/* seq can repeat when stored and live events overlap: the position keeps keys unique */}
-          {evs.map((e, i) => (
+          {/* the latest first, with what is going on now on top; seq can
+              repeat when stored and live events overlap: the position keeps
+              keys unique */}
+          {running && <AiProgress evs={evs} compact />}
+          {newestFirst(evs).map((e, i) => (
             <ActivityRow key={`${e.seq}-${i}`} e={e} evs={evs} />
           ))}
-          {running && <AiProgress evs={evs} compact />}
         </div>
       </div>
     );
@@ -454,7 +457,7 @@ export function RunPanel({ st, evs, running }) {
             <span className="num">in</span>
             <span className="num">out</span>
           </div>
-          {shown.map((e, i) => {
+          {newestFirst(shown).map((e, i) => {
             const open = S.run.dbgAll || S.run.dbgOpen.includes(e.seq);
             return (
               <div key={`${e.seq}-${i}`} style={{ display: "contents" }}>

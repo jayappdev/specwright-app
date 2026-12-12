@@ -513,6 +513,10 @@ export function onHubEvent(e) {
     case "autopilot.stopped":
       toast(e.summary, "warn");
       break;
+    case "sliceloop.revisit":
+      toast(e.summary);
+      loadSlices();
+      break;
     case "sliceloop.aside":
       toast(e.summary, "warn");
       loadSlices();
