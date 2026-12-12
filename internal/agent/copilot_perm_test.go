@@ -74,6 +74,13 @@ func TestCopilotTokenEnvAndWeb(t *testing.T) {
 	if a := c.extraArgs(ctx, "copilot", Request{}); !slices.Equal(a, []string{"--secret-env-vars=COPILOT_GITHUB_TOKEN,GH_TOKEN,GITHUB_TOKEN"}) {
 		t.Fatalf("default: %q", a)
 	}
+	// a CLI with its own ask_user: hidden, so FlowWright's is the one used
+	c2 := NewCopilot()
+	c2.help = "--no-ask-user --secret-env-vars"
+	c2.helpOnce.Do(func() {})
+	if a := c2.extraArgs(ctx, "copilot", Request{}); !slices.Contains(a, "--no-ask-user") {
+		t.Fatalf("no-ask-user: %q", a)
+	}
 	c.SetWeb(WebAccess{Mode: "sites", Sites: []string{"docs.github.com", " "}})
 	if a := c.extraArgs(ctx, "copilot", Request{}); !slices.Contains(a, "--allow-url") || !slices.Contains(a, "docs.github.com") || len(a) != 3 {
 		t.Fatalf("sites: %q", a)
