@@ -519,38 +519,52 @@ export function RunPanel({ st, evs, running }) {
             <span className="num">in</span>
             <span className="num">out</span>
           </div>
-          {newestFirst(shown).map((e, i) => {
-            const open = S.run.dbgAll || S.run.dbgOpen.includes(e.seq);
-            return (
-              <div key={`${e.seq}-${i}`} style={{ display: "contents" }}>
-                <button
-                  className={"dbg-row" + (open ? " open" : "")}
-                  aria-expanded={open}
-                  onClick={() => {
-                    const o = S.run.dbgOpen;
-                    o.includes(e.seq) ? o.splice(o.indexOf(e.seq), 1) : o.push(e.seq);
-                    update();
-                  }}
-                >
-                  <span className="muted">{e.seq}</span>
-                  <span className="muted">+{fmtMs(e.dt || 0)}</span>
-                  <span
-                    className="dbg-type"
-                    style={{ color: `var(${EV_TONE[e.type.split(".")[0]] || "--fg"})` }}
+          {newestFirst(shown)
+            .slice(0, S.run.actAll ? undefined : ACT_SHOWN)
+            .map((e) => {
+              const open = S.run.dbgAll || S.run.dbgOpen.includes(e.seq);
+              return (
+                <div key={placeOf(evs).get(e)} style={{ display: "contents" }}>
+                  <button
+                    className={"dbg-row" + (open ? " open" : "")}
+                    aria-expanded={open}
+                    onClick={() => {
+                      const o = S.run.dbgOpen;
+                      o.includes(e.seq) ? o.splice(o.indexOf(e.seq), 1) : o.push(e.seq);
+                      update();
+                    }}
                   >
-                    <EventIcon e={e} />
-                    {e.type}
-                  </span>
-                  <span className="dbg-sum">
-                    <Linkify text={e.summary} />
-                  </span>
-                  <span className="num">{e.input_tokens ? fmtK(e.input_tokens) : ""}</span>
-                  <span className="num">{e.output_tokens ? fmtK(e.output_tokens) : ""}</span>
-                </button>
-                {open && <pre className="dbg-json">{JSON.stringify(e, null, 2)}</pre>}
-              </div>
-            );
-          })}
+                    <span className="muted">{e.seq}</span>
+                    <span className="muted">+{fmtMs(e.dt || 0)}</span>
+                    <span
+                      className="dbg-type"
+                      style={{ color: `var(${EV_TONE[e.type.split(".")[0]] || "--fg"})` }}
+                    >
+                      <EventIcon e={e} />
+                      {e.type}
+                    </span>
+                    <span className="dbg-sum">
+                      <Linkify text={e.summary} />
+                    </span>
+                    <span className="num">{e.input_tokens ? fmtK(e.input_tokens) : ""}</span>
+                    <span className="num">{e.output_tokens ? fmtK(e.output_tokens) : ""}</span>
+                  </button>
+                  {open && <pre className="dbg-json">{JSON.stringify(e, null, 2)}</pre>}
+                </div>
+              );
+            })}
+          {!S.run.actAll && shown.length > ACT_SHOWN && (
+            <button
+              className="btn secondary"
+              style={{ margin: "8px 0", gridColumn: "1 / -1" }}
+              onClick={() => {
+                S.run.actAll = true;
+                update();
+              }}
+            >
+              Show the {shown.length - ACT_SHOWN} older events
+            </button>
+          )}
           {running && (
             <div className="dbg-row">
               <span />
