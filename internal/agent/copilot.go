@@ -96,6 +96,13 @@ func (c *Copilot) extraArgs(ctx context.Context, bin string, req Request) []stri
 	if req.SessionID != "" && c.hasFlag(ctx, bin, "--session-id") {
 		args = append(args, "--session-id", req.SessionID)
 	}
+	// Copilot's own ask_user cannot ask anyone in a -p run, and it shares
+	// its name with FlowWright's (agentbridge-ask_user): the model called
+	// Copilot's, was told it is unavailable, and left its questions open
+	// instead of asking. Hidden, FlowWright's is the only one.
+	if c.hasFlag(ctx, bin, "--no-ask-user") {
+		args = append(args, "--no-ask-user")
+	}
 	if c.hasFlag(ctx, bin, "--secret-env-vars") {
 		args = append(args, "--secret-env-vars="+strings.Join(tokenVars, ","))
 	}
