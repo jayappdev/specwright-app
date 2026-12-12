@@ -1,0 +1,76 @@
+package agent
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// The mock agent's slice loop (Modernize, Migrate), for testing Run all
+// slices without a real agent: Next slice ticks the slice the guide names
+// under "This run" and logs it; Verify slice checks the last slice logged.
+// A slice whose line in slices.md says [mock:failcheck] fails its first
+// check and passes once fixed.
+
+var (
+	mockWorkFolder = regexp.MustCompile(`The work's folder is ([^\s:]+?)/[:\s]`)
+	mockThisRun    = regexp.MustCompile(`This run: (?:fix )?S(\d+) `)
+)
+
+// mockSliceStep does the slice step's work in dir; false when prompt is
+// not a slice step.
+func mockSliceStep(dir, prompt string) (string, bool) {
+	slice := strings.HasPrefix(prompt, "/flowwright.slice ")
+	check := strings.HasPrefix(prompt, "/flowwright.verify-slice ")
+	m := mockWorkFolder.FindStringSubmatch(prompt)
+	if !slice && !check || m == nil {
+		return "", false
+	}
+	work := filepath.Join(dir, filepath.FromSlash(m[1]))
+	b, err := os.ReadFile(filepath.Join(work, "slices.md"))
+	if err != nil {
+		return "no slices.md", true
+	}
+	lines := strings.Split(string(b), "\n")
+	logPath := filepath.Join(work, "slices-log.md")
+	if slice {
+		r := mockThisRun.FindStringSubmatch(prompt)
+		if r == nil {
+			return "every slice is done", true
+		}
+		for i, l := range lines {
+			if strings.HasPrefix(l, "- [ ] S"+r[1]+" ") {
+				lines[i] = "- [x] " + strings.TrimPrefix(l, "- [ ] ")
+			}
+		}
+		_ = os.WriteFile(filepath.Join(work, "slices.md"), []byte(strings.Join(lines, "\n")), 0o644)
+		f, _ := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if f != nil {
+			fmt.Fprintf(f, "S%s\n", r[1])
+			_ = f.Close()
+		}
+		return "Did S" + r[1] + " and ticked it.", true
+	}
+	lb, _ := os.ReadFile(logPath)
+	logged := strings.Fields(string(lb))
+	if len(logged) == 0 {
+		return "no slice done yet", true
+	}
+	last := logged[len(logged)-1]
+	tries := 0
+	for _, s := range logged {
+		if s == last {
+			tries++
+		}
+	}
+	verdict := "VERIFIED"
+	for _, l := range lines {
+		if strings.Contains(l, " "+last+" ") && strings.Contains(l, "[mock:failcheck]") && tries < 2 {
+			verdict = "NOT VERIFIED"
+		}
+	}
+	_ = os.WriteFile(filepath.Join(work, "verify-"+last+".md"), []byte("Build and suite (mock).\n\n"+verdict+"\n"), 0o644)
+	return last + ": " + verdict, true
+}

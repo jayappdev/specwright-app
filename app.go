@@ -1602,3 +1602,10 @@ func (a *App) DecideProposal(feature, id string, confirm bool, by, note string) 
 func (a *App) MarkObsolete(feature, item, supersededBy, reason, by string) (core.HarnessView, error) {
 	return a.hub.MarkObsolete(feature, item, supersededBy, reason, by)
 }
+
+// RunAllSlices runs Next slice and Verify slice, slice after slice,
+// without stopping for approval, until every slice passed its check.
+func (a *App) RunAllSlices() (*workflow.Workflow, error) { return ok(a.hub.RunAllSlices()) }
+
+// StopSliceLoop stops Run all slices after the step under way.
+func (a *App) StopSliceLoop() (*workflow.Workflow, error) { return ok(a.hub.StopSliceLoop()) }

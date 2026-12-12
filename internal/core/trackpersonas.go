@@ -65,18 +65,19 @@ func trackStepsLedBy(id string) []harness.TrackStepLead {
 // trackPersonaNote: how a Feature persona applies to a track step.
 const trackPersonaNote = "This step's own instructions (above) come first: what to read, what to write, what not to change and whether to commit. The persona is written for new features; where it names the Spec workflow's documents, ids or steps (spec.md, plan.md, tasks.md, FR/SC/DES/T ids, Tasks, the feature branch), apply the same care to this work's documents and the baseline, and skip what has no counterpart here."
 
+// sliceScope: in the slice loop (Next slice, Verify slice) the Feature
+// personas made each small slice a feature's worth of work: tasks, design
+// patterns, new integration tests, coverage, every test run several times,
+// the branch's whole diff (longer every slice). The slice keeps to itself.
+const sliceScope = "This is one slice of a larger change, not a new feature: keep to the slice. From the persona, skip what a slice does not need: writing tasks, design patterns or dependency injection the slice does not call for, new integration tests, spec_report, coverage reports, running a test more than once to show it is stable, and reviewing the branch's whole diff (review only what this slice changed)."
+
+// sliceLoop: the steps repeated once per slice.
+var sliceLoop = []string{workflow.SliceCmd, workflow.SliceCheckCmd, workflow.CompareCmd}
+
 // trackLead is the lead persona of the open workflow's step stepID, when
 // it is a track step.
 func (h *Hub) trackLead(root, stepID string) (harness.Persona, bool) {
-	h.mu.RLock()
-	cmd := ""
-	if h.wf != nil && !workflow.IsSpecKit(h.wf.ID) {
-		if i := h.wf.Index(stepID); i >= 0 {
-			cmd = h.wf.Steps[i].Cmd
-		}
-	}
-	h.mu.RUnlock()
-	id := trackLeads[cmd]
+	id := trackLeads[h.stepCmd(stepID)]
 	if id == "" {
 		return harness.Persona{}, false
 	}
@@ -89,6 +90,19 @@ func (h *Hub) trackLead(root, stepID string) (harness.Persona, bool) {
 	return harness.Persona{}, false
 }
 
+// stepCmd is the command of the open track workflow's step stepID ("" for
+// Feature).
+func (h *Hub) stepCmd(stepID string) string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.wf != nil && !workflow.IsSpecKit(h.wf.ID) {
+		if i := h.wf.Index(stepID); i >= 0 {
+			return h.wf.Steps[i].Cmd
+		}
+	}
+	return ""
+}
+
 // trackPersonaPrompt: personaPrompt for a track step: its lead's
 // instructions, and what the lead's knowledge bases (and its enterprise
 // standards, when it has any) say about the step's input.
@@ -98,7 +112,11 @@ func (h *Hub) trackPersonaPrompt(root, stepID string) (string, *harness.Persona,
 		return "", nil, nil
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "## Persona: %s\nYou do this step as the %s. %s\n\n%s\n", p.Name, p.Name, trackPersonaNote, p.Body)
+	note := trackPersonaNote
+	if slices.Contains(sliceLoop, h.stepCmd(stepID)) {
+		note += " " + sliceScope
+	}
+	fmt.Fprintf(&b, "## Persona: %s\nYou do this step as the %s. %s\n\n%s\n", p.Name, p.Name, note, p.Body)
 	var queries []string
 	h.mu.RLock()
 	if i := h.wf.Index(stepID); i >= 0 {

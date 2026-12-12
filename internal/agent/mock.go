@@ -145,6 +145,15 @@ func (m *Mock) Run(ctx context.Context, req Request, emit func(Event)) (Result, 
 		return finish()
 	}
 
+	if out, ok := mockSliceStep(req.Dir, req.Prompt); ok { // the slice loop (mock_slices.go)
+		request()
+		if err := sleep(); err != nil {
+			return res, err
+		}
+		res.Text = out
+		respond(120, "end_turn", out)
+		return finish()
+	}
 	if strings.Contains(req.Prompt, "[mock:fail]") {
 		request()
 		_ = sleep()

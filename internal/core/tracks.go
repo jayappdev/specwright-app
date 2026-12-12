@@ -192,10 +192,29 @@ Change no code. Keep each file readable: sections per module, links to the code 
 	if questionDocs[cmd] != "" {
 		g += "\n\n" + askFirst // open questions (openquestions.go)
 	}
+	if cmd == workflow.SliceCmd && cur != "" {
+		g += "\n\n" + sliceThisRun(filepath.Join(dir, filepath.FromSlash(t.Folder), cur))
+	}
 	if track == workflow.TrackModernize && buildFirst[cmd] != "" {
 		g += "\n\n" + buildFirst[cmd]
 	}
 	return common + where + "\n\n" + g
+}
+
+// sliceThisRun names the slice Next slice works on (sliceToWork) and why.
+func sliceThisRun(dir string) string {
+	w, why := sliceToWork(readSlices(dir))
+	if w == nil {
+		return "This run: every slice in slices.md is ticked and passed its check. Say so and change nothing."
+	}
+	name := fmt.Sprintf("S%d %s", w.N, w.Name)
+	switch why {
+	case "fix":
+		return fmt.Sprintf("This run: fix %s. It is ticked, but its check failed (%s): read what failed there and in slices-log.md, and fix that, this slice only. Keep it ticked once its tests and the pinning tests pass; append to slices-log.md what you fixed. Do not start the next slice.", name, w.Check)
+	case "finish":
+		return fmt.Sprintf("This run: %s again. It is ticked but not checked yet, so this is a rerun of it: read slices-log.md for what was done, then finish or correct it (with the notes and feedback given), this slice only. Do not start the next slice.", name)
+	}
+	return "This run: " + name + ", the first slice not ticked."
 }
 
 // buildFirst: a modernization upgrades the build before the code that
@@ -223,11 +242,20 @@ func findUnits(base string) string {
 // runCmds: how the steps run commands. The agent's own shell may be
 // turned off (FlowWright's run_command replaces Claude's Bash); a real run
 // gave up on git log when Bash was refused.
-const runCmds = "Run commands (the tests, the build, git log, git blame) with FlowWright's run_command tool; when your own shell tool is refused, use run_command instead, and never skip a command this step asks for because one tool was refused. "
+const runCmds = "Run commands (the tests, the build, git log, git blame) with FlowWright's run_command tool; when your own shell tool is refused, use run_command instead, and never skip a command this step asks for because one tool was refused. " + inParallel
+
+// inParallel: a step does at once what does not depend on each other:
+// it read one file per turn and waited out each build before reading on.
+const inParallel = "Work in parallel where the work does not depend on each other: read or search several files in one turn (several tool calls at once, not one per turn); start a long build or test run in the background (run_command with background true) and read or write what does not depend on it meanwhile, then wait for it with get_command_output. Never run two builds or test runs in the same project at once (they share the build output), and never edit a file a running build or test uses. "
 
 // freshTests: a check must run the tests, not repeat cached results (a
 // real run's Verify reported Go's "(cached)").
 const freshTests = "Run them afresh, not from a cache (e.g. go test -count=1, or the build tool's no-cache option), and say so. "
+
+// quickRuns: the slice loop's builds kept short. Each slice ran the build
+// and the suite with full logs (and often a clean build) in both steps;
+// a modernization has many slices.
+const quickRuns = "Keep builds short: no clean build unless the slice changed the build files; offline and in parallel where it can (e.g. mvn -B -o -T 1C) unless the slice changed dependencies; keep command output to the summary and the failures (quiet or batch mode, e.g. mvn -B -q), not the whole log. Run the tests in parallel where the project's tests allow it (e.g. Surefire -DforkCount=1C, or JUnit 5's parallel execution when the project turns it on); a test that fails only when run in parallel is rerun alone before it counts as a failure, and you say so. "
 
 // impactMap: the impact.json the app shows (the Change report), written
 // by the change plan and the slice plan. A real Modernize run had none.
@@ -321,12 +349,13 @@ The pinning tests are already written and passing (characterize.md): no slice on
 2. Write impact.json, the impact map the app shows: ` + impactMap + `
 kind is KEEP for each requirement of characterize.md (with its pinning tests), CHANGE only where behaviour changes on purpose; files are every file a slice changes, with the slice in why; risk is low, medium or high.
 3. When mapping.md exists, also write cutover.md: the switch-over steps in order, how to roll back at each, the data to move and how to check it, and who confirms.`,
-		workflow.SliceCmd: `Read slices.md, then inventory.md or mapping.md. Take the FIRST slice not ticked in slices.md, and only that one.
+		workflow.SliceCmd: `Read slices.md, then inventory.md or mapping.md. Work on the slice named under "This run" below, and only that one (without it: the first slice not ticked).
 Do it as the slice says, following conventions.md, running the related tests as you go. When its tests and the pinning tests (characterize.md) pass, tick it ("- [x]").
-Append to slices-log.md: the slice, what changed (files), the tests' results. Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.`,
+Append to slices-log.md: the slice, what changed (files), the tests' results. Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.
+` + quickRuns + `Build only the modules the slice touched and those they need, where the build tool can (e.g. mvn -pl <modules> -am), and run the tests of the code the slice changes and the pinning tests, not the whole suite: Verify slice runs that.`,
 		workflow.SliceCheckCmd: `Read slices.md and slices-log.md (the last slice done).
-1. Run the build and the whole test suite; every pinning test (characterize.md) must pass. ` + freshTests + `
-2. Write verify-S<n>.md for that slice: each command and its result, any regression, the verdict on its own line, VERIFIED or NOT VERIFIED.
+1. Run the build and the whole test suite once; every pinning test (characterize.md) must pass. ` + freshTests + quickRuns + `When something fails, rerun only what failed to confirm it, not the whole suite.
+2. Write verify-S<n>.md for that slice: each command and its result, any regression, the verdict on its own line, VERIFIED or NOT VERIFIED. When NOT VERIFIED, add "## To fix": each failure with the command that shows it, the file and test, and the error in a line, so the next run of Next slice fixes exactly that.
    ` + commitCapability + `
 3. Say how many slices are left. When none are, also write verify.md: the whole work's verdict and a one-line release note; bring impact.json's tests up to date with those that cover each requirement now. ` + baselineAfter(base),
 		workflow.CompareCmd: `Read mapping.md, slices.md and slices-log.md (the last slice done).
@@ -386,7 +415,7 @@ func (h *Hub) NextSlice() error {
 	if h.activeRun() != nil {
 		return errors.New("a step is still running")
 	}
-	if p, err := h.SliceProgress(); err == nil && len(p.Slices) > 0 && p.Left == 0 {
+	if p, err := h.SliceProgress(); err == nil && len(p.Slices) > 0 && p.Left == 0 && p.Why != "fix" {
 		return fmt.Errorf("all %d slices in %s/slices.md are done: start the next change, or add slices to slices.md first", len(p.Slices), p.Folder)
 	}
 	h.mu.Lock()

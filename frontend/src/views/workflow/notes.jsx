@@ -110,7 +110,8 @@ export function NextActions({ wf, link }) {
   const t = trackOf(wf);
   const cls = link ? "link" : "btn secondary";
   const p = S.slices,
-    allSliced = t.slices && p && p.left === 0;
+    fix = p?.why === "fix" ? p.work : null,
+    allSliced = t.slices && p && p.left === 0 && !fix;
   return (
     <>
       {t.slices && (
@@ -120,16 +121,20 @@ export function NextActions({ wf, link }) {
           title={
             allSliced
               ? "Every slice in slices.md is done: start the next change"
-              : "The next slice and its check go back to pending"
+              : fix
+                ? `S${fix.n} failed its check: Next slice fixes it before going on`
+                : "The next slice and its check go back to pending"
           }
           disabled={allSliced}
           onClick={() => backend.NextSlice().catch((e) => toast(errMsg(e), "error"))}
         >
           {allSliced
             ? "All slices done"
-            : p?.next
-              ? `Next slice: S${p.next.n} (${p.left} left)`
-              : "Next slice"}
+            : fix
+              ? `Fix slice S${fix.n}`
+              : p?.next
+                ? `Next slice: S${p.next.n} (${p.left} left)`
+                : "Next slice"}
         </button>
       )}
       <button
@@ -149,11 +154,20 @@ export function SliceCount() {
   const p = S.slices;
   if (!p?.slices?.length) return null;
   const n = p.slices.length,
-    unchecked = p.done - p.passed;
+    unchecked = p.done - p.passed,
+    fix = p.why === "fix" ? p.work : null;
   return (
     <div className={"banner slice-count" + (p.left === 0 ? " all-done" : "")}>
       <div className="slice-count-text">
-        {p.left === 0 ? (
+        {fix && (
+          <>
+            <b style={{ color: "var(--warn)" }}>
+              S{fix.n} {fix.name} failed its check ({fix.check}).
+            </b>{" "}
+            Next slice fixes it before going on.{" "}
+          </>
+        )}
+        {p.left === 0 && !fix ? (
           <>
             <b>All {n} slices done.</b> Start the next change when you are ready.
           </>
@@ -173,6 +187,7 @@ export function SliceCount() {
         )}
         <span className="muted"> · {p.folder}/slices.md</span>
       </div>
+      <SliceLoopControl p={p} />
       <div
         className="dz-bar"
         style={{ flex: "none", width: "100%", height: 8 }}
@@ -181,6 +196,51 @@ export function SliceCount() {
         <span className="dz-bar-ok" style={{ width: `${(100 * p.passed) / n}%` }} />
         <span className="dz-bar-wait" style={{ width: `${(100 * unchecked) / n}%` }} />
       </div>
+    </div>
+  );
+}
+
+// SliceLoopControl: Run all slices (core/sliceloop.go): Next slice and its
+// check, slice after slice, without stopping for approval; a failed check
+// is fixed (twice at most) before going on
+function SliceLoopControl({ p }) {
+  const wf = S.wf;
+  if (!wf || (!p.work && !wf.sliceLoop)) return null;
+  const set = (call) =>
+    call()
+      .then((w) => {
+        if (w) S.wf = w;
+        update();
+      })
+      .catch((e) => toast(errMsg(e), "error"));
+  return (
+    <div className="row-actions" style={{ marginTop: 4 }}>
+      {wf.sliceLoop ? (
+        <>
+          <span className="muted">
+            Running all slices: each slice and its check run without stopping for approval, until every slice
+            passes.
+          </span>
+          <button
+            className="btn secondary"
+            title="The step under way finishes and waits for your approval; nothing starts after it"
+            onClick={() => set(backend.StopSliceLoop)}
+          >
+            Stop after this step
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            className="btn primary"
+            title="Run Next slice and its check, slice after slice, without stopping for approval. A failed check is fixed up to twice; it stops on a failure, open questions or the budget."
+            onClick={() => set(backend.RunAllSlices)}
+          >
+            Run all slices ({p.left + (p.why === "fix" ? 1 : 0)} to go)
+          </button>
+          <span className="muted">without stopping for approval</span>
+        </>
+      )}
     </div>
   );
 }
