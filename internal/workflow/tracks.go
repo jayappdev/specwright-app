@@ -101,7 +101,7 @@ func slicesStep(cutover bool) Step {
 func sliceStep() Step {
 	return trackStep("slice", "Next slice", SliceCmd, "Notes for this slice",
 		"e.g. Keep the old endpoint working until the last slice.",
-		"Do the next slice only, with the tests green; tick it off.",
+		"Do the next slice only; tick it off when its tests pass, and keep its changes even when they do not build yet.",
 		"Do the next slice in slices.md.")
 }
 

@@ -69,7 +69,7 @@ const trackPersonaNote = "This step's own instructions (above) come first: what 
 // personas made each small slice a feature's worth of work: tasks, design
 // patterns, new integration tests, coverage, every test run several times,
 // the branch's whole diff (longer every slice). The slice keeps to itself.
-const sliceScope = "This is one slice of a larger change, not a new feature: keep to the slice. From the persona, skip what a slice does not need: writing tasks, design patterns or dependency injection the slice does not call for, new integration tests, spec_report, coverage reports, running a test more than once to show it is stable, and reviewing the branch's whole diff (review only what this slice changed)."
+const sliceScope = "This is one slice of a larger change, not a new feature: keep to the slice, and keep its changes applied even when they do not build yet (never roll them back). From the persona, skip what a slice does not need: writing tasks, design patterns or dependency injection the slice does not call for, new integration tests, spec_report, coverage reports, running a test more than once to show it is stable, and reviewing the branch's whole diff (review only what this slice changed)."
 
 // sliceLoop: the steps repeated once per slice.
 var sliceLoop = []string{workflow.SliceCmd, workflow.SliceCheckCmd, workflow.CompareCmd}
