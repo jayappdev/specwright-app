@@ -134,7 +134,7 @@ export function Appearance() {
                 />{" "}
                 Match system (now {cur.name})
               </label>
-              <div className="tabs" role="tablist" aria-label="Theme family" style={{ marginTop: 10 }}>
+              <div className="tabs u-mt10" role="tablist" aria-label="Theme family">
                 {FAMILIES.map((f) => (
                   <button
                     key={f.id}
@@ -207,7 +207,7 @@ export function Appearance() {
                     </div>
                     {custom && <span className="badge badge-ok">in use</span>}
                   </div>
-                  <p className="muted" style={{ marginTop: 6 }}>
+                  <p className="muted u-mt6">
                     Material You builds the whole scheme (buttons, containers, surfaces, outlines and code
                     colors) from the one color you pick.
                   </p>
@@ -234,7 +234,7 @@ export function Appearance() {
             )}
             <div className="card">
               <h3>Style</h3>
-              <p className="muted" style={{ margin: "0 0 8px" }}>
+              <p className="muted u-m-0-0-8">
                 Fonts, shapes and spacing. Colors come from the theme, so any style works with any theme.
               </p>
               <div className="skin-grid">
@@ -290,7 +290,7 @@ export function Appearance() {
                   func (o Order) Total() float64 {"{"} return o.Price {"}"}
                 </code>
               </div>
-              <div className="field inline size-row" style={{ marginTop: 10 }}>
+              <div className="field inline size-row u-mt10">
                 <label htmlFor="ap-size">Text size {a.fontSize}px</label>
                 <span className="size-slider">
                   <input
@@ -322,7 +322,7 @@ export function Appearance() {
                   </button>
                 )}
               </div>
-              <div className="field inline size-row" style={{ marginTop: 10 }}>
+              <div className="field inline size-row u-mt10">
                 <span id="ap-density">Density</span>
                 <span className="seg" role="radiogroup" aria-labelledby="ap-density">
                   {[
@@ -345,7 +345,7 @@ export function Appearance() {
                   })}
                 </span>
               </div>
-              <p className="muted" style={{ marginTop: 6 }}>
+              <p className="muted u-mt6">
                 Roboto, Roboto Mono, Mona Sans, Inter and JetBrains Mono ship with the app (SIL Open Font
                 License), so they work offline.
               </p>
@@ -418,11 +418,11 @@ export function Appearance() {
                 }}
               />
             </div>
-            <p className="muted" style={{ marginTop: 4 }}>
+            <p className="muted u-mt4">
               Used wherever a screen leaves its own model on Default: workflow steps, Ask AI, tool tests and
               flows.
             </p>
-            <p className="muted" style={{ marginTop: 8 }}>
+            <p className="muted u-mt8">
               The app never stores agent credentials. The CLIs use their own sign-in; a pasted token lives in
               memory until the app quits. Run history is kept in{" "}
               <code className="inline-code">{S.info?.storeDir}</code>.
@@ -482,7 +482,7 @@ function CopilotWeb() {
   return (
     <div className="card">
       <h3>Web pages for Copilot</h3>
-      <p className="muted" style={{ margin: "0 0 8px" }}>
+      <p className="muted u-m-0-0-8">
         Pages allowed here open without asking. For any other page Copilot asks you in the app when it can,
         and otherwise refuses it.
       </p>
@@ -498,7 +498,7 @@ function CopilotWeb() {
         ))}
       </div>
       {mode === "sites" && (
-        <label className="field" style={{ marginTop: 10 }}>
+        <label className="field u-mt10">
           <span className="muted">
             One domain or address per line, e.g. docs.github.com or https://*.npmjs.com
           </span>
@@ -527,7 +527,7 @@ function CopilotWeb() {
       )}
       {err && <small className="field-error">{err}</small>}
       {mode === "all" && (
-        <p className="muted" style={{ marginTop: 8 }}>
+        <p className="muted u-mt8">
           A page can contain instructions aimed at the AI; allow only sites you trust if you can.
         </p>
       )}

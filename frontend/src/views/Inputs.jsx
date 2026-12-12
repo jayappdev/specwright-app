@@ -19,7 +19,7 @@ import { inSpec, setInSpec, runTools } from "../components/UseInSpec.jsx";
 
 const CTX_SVG = (
   <svg className="diagram-thumb" viewBox="0 0 320 120" aria-hidden="true">
-    <g fill="none" stroke="currentColor" strokeWidth="1.2" style={{ color: "var(--muted)" }}>
+    <g fill="none" stroke="currentColor" strokeWidth="1.2" className="u-muted">
       <rect x="120" y="40" width="80" height="40" rx="6" />
       <rect x="10" y="10" width="70" height="30" rx="4" />
       <rect x="10" y="80" width="70" height="30" rx="4" />
@@ -30,7 +30,7 @@ const CTX_SVG = (
 );
 const SEQ_SVG = (
   <svg className="diagram-thumb" viewBox="0 0 320 120" aria-hidden="true">
-    <g fill="none" stroke="currentColor" strokeWidth="1.2" style={{ color: "var(--muted)" }}>
+    <g fill="none" stroke="currentColor" strokeWidth="1.2" className="u-muted">
       <path d="M50 22v92M160 22v92M270 22v92" strokeDasharray="3 3" />
       <path d="M50 45h110M160 65h110M270 85H160M160 100H50" />
     </g>
@@ -69,7 +69,7 @@ function DiagramCard({ kind, title, desc, thumb }) {
             <span>
               <code className="inline-code">{v}</code>
             </span>
-            <div className="row-actions" style={{ margin: 0 }}>
+            <div className="row-actions u-m0">
               <button className="btn secondary" onClick={() => setDiagram(kind, "")}>
                 Remove
               </button>
@@ -81,7 +81,7 @@ function DiagramCard({ kind, title, desc, thumb }) {
               Pick a .drawio, .svg, .png, Mermaid or PlantUML file. Its path is sent with every step that has
               “Attach input diagrams” on.
             </span>
-            <div className="row-actions" style={{ margin: 0 }}>
+            <div className="row-actions u-m0">
               {backend.kind === "desktop" && (
                 <button
                   className="btn secondary"
@@ -404,8 +404,7 @@ function RunContextCard() {
           <h3>Tools</h3>
           {c.tools && (
             <button
-              className="link"
-              style={{ marginLeft: "auto" }}
+              className="link u-ml-auto"
               onClick={() => {
                 delete c.tools;
                 save();
@@ -1041,7 +1040,7 @@ export function Inputs() {
           <h3>Workspace folder</h3>
         </div>
         <WorkspaceBar />
-        <p className="muted" style={{ marginTop: 8 }}>
+        <p className="muted u-mt8">
           {S.ws.fileCount} files indexed · {p.lang} · {p.build}. It holds your Spec Kit projects (each in its
           own folder) and the skills, rules and tools they share in{" "}
           <code className="inline-code">.codegen/</code>. Only this folder is visible to the agent.

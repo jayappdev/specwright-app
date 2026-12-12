@@ -1,0 +1,346 @@
+/* ---- run results, conversations ------------------------------------------------ */
+.results-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  font-size: 0.88em;
+  background: var(--bg);
+}
+.results-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.results-head svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  flex: none;
+}
+.results-head .file-link {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  word-break: break-all;
+}
+.results-files {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.results-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6px;
+}
+.pg-cont {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--focus) 7%, transparent);
+}
+.pg-cont svg,
+.pg-thread-head svg,
+.pg-continue svg,
+.pg-turn-res svg {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+.pg-cont-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--focus) 40%, var(--border));
+  font-size: 0.88em;
+  max-width: 320px;
+}
+.pg-cont-chip button {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  padding: 2px;
+}
+.pg-cont-chip button svg {
+  width: 10px;
+  height: 10px;
+}
+.pg-cont-hint {
+  font-size: max(11px, 0.82em);
+  flex-basis: 100%;
+}
+.pg-continue {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  font-size: 0.9em;
+}
+.pg-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 3px solid color-mix(in srgb, var(--focus) 45%, var(--border));
+  padding-left: 12px;
+}
+.pg-thread-head {
+  font-size: 0.85em;
+}
+.pg-turn {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pg-turn-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+.pg-turn-head b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.pg-turn-head .muted {
+  font-size: max(11px, 0.82em);
+  flex: none;
+}
+.pg-turn-kind {
+  flex: none;
+  font-size: max(11px, 0.72em);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+}
+.k-flow .pg-turn-kind,
+.pg-turn-kind.k-flow {
+  background: color-mix(in srgb, var(--activity-accent) 18%, transparent);
+  color: var(--activity-accent);
+}
+.k-workflow .pg-turn-kind,
+.pg-turn-kind.k-workflow {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+}
+.pg-turn-ask {
+  font-size: 0.9em;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.pg-turn-answer {
+  white-space: pre-wrap;
+  font-size: 0.92em;
+  max-height: 6.5em;
+  overflow: hidden;
+  position: relative;
+  -webkit-mask-image: linear-gradient(#000 60%, transparent);
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+.pg-turn-answer.open {
+  max-height: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.pg-turn-res {
+  font-size: max(11px, 0.82em);
+  color: var(--muted);
+}
+.pg-you {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--btn-bg) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--btn-bg) 25%, var(--border));
+  white-space: pre-wrap;
+}
+.pg-you-tag {
+  flex: none;
+  font-size: max(11px, 0.72em);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--btn-bg);
+  padding-top: 3px;
+}
+.pg-thread-mark {
+  color: var(--focus);
+  font-weight: 700;
+}
+.pg-picker {
+  width: min(640px, calc(100vw - 32px));
+  max-height: 80vh;
+}
+.pg-picker-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pg-picker-bar input {
+  flex: 1;
+  min-width: 180px;
+}
+.pg-picker-bar .seg {
+  display: inline-flex;
+}
+.pg-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  max-height: 46vh;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pg-picker-list li {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.pg-picker-list li:last-child {
+  border-bottom: 0;
+}
+.pg-picker-list label {
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+}
+.pg-picker-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pg-picker-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hist-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.hist-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fr-args {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fr-args > .muted svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  color: var(--btn-bg);
+}
+.fr-arg {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.fr-arg pre {
+  margin: 0;
+  max-height: 180px;
+}
+.fl-inspector .seg button svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  margin-right: 3px;
+}
+.fl-edge-label {
+  font: 600 10.5px var(--font-mono);
+  fill: var(--link);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.fl-receives {
+  font-size: 0.85em;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--info) 8%, transparent);
+}
+.fl-receives svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  color: var(--info);
+}
+.fl-use {
+  margin-left: 6px;
+  border: 1px solid color-mix(in srgb, var(--link) 40%, var(--border));
+  background: none;
+  color: var(--link);
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: max(11px, 0.8em);
+  cursor: pointer;
+}
+.fl-use:hover {
+  background: color-mix(in srgb, var(--link) 10%, transparent);
+}
+.fl-how {
+  margin-top: 4px;
+}
+.fl-how summary {
+  cursor: pointer;
+  color: var(--link);
+  font-size: 0.95em;
+}
+.fl-how ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

@@ -1,0 +1,239 @@
+/* Copilot extensions (Tools) */
+.cx-item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cx-glyph {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--activity-accent);
+}
+.cx-title-glyph .cx-glyph {
+  width: 22px;
+  height: 22px;
+  vertical-align: -3px;
+}
+.cx-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid var(--border);
+}
+.cx-dot.cx-ok {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.cx-dot.cx-warn {
+  background: var(--warn);
+  border-color: var(--warn);
+}
+.cx-badge.cx-ok {
+  color: var(--ok);
+  background: transparent;
+  border: 1px solid var(--ok);
+}
+.cx-badge.cx-warn {
+  color: var(--warn);
+  background: transparent;
+  border: 1px solid var(--warn);
+}
+.cx-hero {
+  border-left: 3px solid var(--activity-accent);
+}
+.cx-desc {
+  margin: 0 0 12px;
+  font-size: 1.05em;
+}
+.cx-dep {
+  font-family: var(--font-mono);
+  margin-right: 4px;
+}
+.cx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+.cx-same {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok);
+}
+.cx-where {
+  margin: 8px 0 0;
+}
+.cx-log {
+  margin: 10px 0 0;
+  max-height: 200px;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+}
+.cx-tools {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cx-tools li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.cx-tools li code {
+  flex: none;
+}
+.cx-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 2 220px;
+}
+.cx-files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  break-inside: avoid;
+}
+.cx-help ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.cx-tool-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cx-needs {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--border));
+}
+/* Copilot extensions in the Development wizard */
+.cx-tile-icon {
+  --tc: var(--activity-accent);
+  width: 42px;
+  height: 42px;
+}
+.cx-tile-icon .cx-glyph {
+  width: 22px;
+  height: 22px;
+  color: inherit;
+}
+.cx-tile .tt-foot {
+  gap: 8px;
+}
+.cx-tile .tt-foot > .muted {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-tile .tt-foot .btn {
+  flex: none;
+  padding: 3px 10px;
+  font-size: 0.85em;
+}
+/* Write a project script with AI */
+.le-ai {
+  margin: 0 0 12px;
+  padding: 12px;
+}
+.le-ai textarea {
+  width: 100%;
+  resize: vertical;
+}
+.le-ai-row {
+  margin-top: 8px;
+  align-items: center;
+}
+.le-ai-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.le-ai-sum {
+  margin: 10px 0 0;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.le-ai-sum svg {
+  color: var(--ok);
+  flex: none;
+  margin-top: 3px;
+}
+.le-ai-open {
+  align-self: flex-start;
+  margin-bottom: 10px;
+}
+/* A project skill's own files (docs, scripts/) in the Development wizard */
+.skill-files {
+  display: block;
+  margin-top: 6px;
+}
+.skill-files ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 2px 10px;
+  border-left: 2px solid var(--border);
+  display: grid;
+  gap: 2px;
+}
+.skill-files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88em;
+  min-width: 0;
+}
+.skill-files li > svg {
+  flex: none;
+  color: var(--muted);
+}
+.skill-files .sf-name {
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.skill-files .sf-del {
+  border: 0;
+  background: none;
+  padding: 2px;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  display: inline-grid;
+}
+.skill-files li:hover .sf-del,
+.skill-files .sf-del:focus-visible {
+  opacity: 1;
+}
+.skill-files .sf-del:hover {
+  color: var(--error);
+}
+.skill-files .sf-add {
+  display: inline-flex;
+  gap: 12px;
+  margin: 4px 0 0 10px;
+  font-size: 0.88em;
+}
+.skill-files .sf-add .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}

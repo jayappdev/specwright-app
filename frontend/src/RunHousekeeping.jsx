@@ -367,7 +367,7 @@ export function HousekeepingCard() {
   return (
     <div className="card" id="housekeeping">
       <h3>Housekeeping</h3>
-      <p className="muted" style={{ margin: "0 0 8px" }}>
+      <p className="muted u-m-0-0-8">
         Archive finished runs automatically to keep the lists short. Archived runs are hidden, not deleted:
         open <b>Archived</b> above a list to find or restore them. Running runs are never archived.
       </p>
@@ -398,7 +398,7 @@ export function HousekeepingCard() {
         </div>
       </label>
       <h4 style={{ margin: "14px 0 4px" }}>Free up space</h4>
-      <p className="muted" style={{ margin: "0 0 8px" }}>
+      <p className="muted u-m-0-0-8">
         Delete what has been archived for a while, for good. Leave a few days to restore something archived by
         mistake.
       </p>
@@ -491,7 +491,7 @@ export function HistoryDBCard() {
     <div className="card" id="history-db">
       <h3>History database</h3>
       {info.open ? (
-        <p className="muted" style={{ margin: "0 0 8px" }}>
+        <p className="muted u-m-0-0-8">
           {mb(info.bytes)} · {info.runs} runs · {info.lessons} lessons · {info.toolCalls} tool calls recorded
           {info.queued ? ` · ${info.queued} runs waiting` : ""}. Lessons, tool records and waiting runs are
           only here, so a copy is made every day while the app is open (the newest 7 are kept).

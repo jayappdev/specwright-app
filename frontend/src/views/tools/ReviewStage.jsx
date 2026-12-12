@@ -59,7 +59,7 @@ export function ReviewStage({ tb, d, set, setD }) {
                   <input
                     value={d.name}
                     disabled={npm}
-                    style={{ fontFamily: "var(--font-mono)" }}
+                    className="u-mono"
                     onChange={(e) => setD("name", e.target.value)}
                   />
                 </label>
@@ -69,7 +69,7 @@ export function ReviewStage({ tb, d, set, setD }) {
                 </label>
               </div>
               {npm && (
-                <p className="muted" style={{ marginTop: 8 }}>
+                <p className="muted u-mt8">
                   From <code className="inline-code">package.json</code> →{" "}
                   <code className="inline-code">scripts["ext:{d.name}"]</code>. Agents can run it only after
                   you approve it; editing the script in package.json withdraws the approval. Needs Node.js
@@ -102,7 +102,7 @@ export function ReviewStage({ tb, d, set, setD }) {
                             <input
                               aria-label="Parameter name"
                               value={p.name}
-                              style={{ width: "100%", fontFamily: "var(--font-mono)" }}
+                              className="u-w100 u-mono"
                               onChange={(e) => {
                                 p.name = e.target.value;
                                 update();
@@ -113,7 +113,7 @@ export function ReviewStage({ tb, d, set, setD }) {
                             <select
                               aria-label="Type"
                               value={(p.type || "string") + "|" + (p.format || "")}
-                              style={{ width: "100%" }}
+                              className="u-w100"
                               onChange={(e) => {
                                 const [t, f] = e.target.value.split("|");
                                 p.type = t;
@@ -152,7 +152,7 @@ export function ReviewStage({ tb, d, set, setD }) {
                             <input
                               aria-label="Description"
                               value={p.desc}
-                              style={{ width: "100%" }}
+                              className="u-w100"
                               onChange={(e) => {
                                 p.desc = e.target.value;
                                 update();
@@ -220,17 +220,17 @@ export function ReviewStage({ tb, d, set, setD }) {
             </div>
             {!npm &&
               (d.deps?.length ? (
-                <p className="muted" style={{ marginBottom: 8 }}>
+                <p className="muted u-mb8">
                   The app writes the command for tools with dependencies: it runs{" "}
                   <code className="inline-code">{entryFile(d.lang)}</code> from the tool's folder, with the
                   parameters in order.
                 </p>
               ) : (
-                <label className="field" style={{ marginBottom: 8 }}>
+                <label className="field u-mb8">
                   <span className="muted">Command template</span>
                   <input
                     value={d.command}
-                    style={{ fontFamily: "var(--font-mono)" }}
+                    className="u-mono"
                     onChange={(e) => setD("command", e.target.value)}
                   />
                 </label>
@@ -245,7 +245,7 @@ export function ReviewStage({ tb, d, set, setD }) {
               onChange={(e) => setD("script", e.target.value)}
             />
             {!npm && (
-              <label className="field" style={{ marginTop: 10 }}>
+              <label className="field u-mt10">
                 <span className="muted">Ask AI to change something</span>
                 <div className="setup-input">
                   <input

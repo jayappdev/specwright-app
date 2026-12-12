@@ -1,0 +1,201 @@
+/* ---- rules editors ---- */
+.rule-list li {
+  align-items: flex-start;
+}
+.rule-text > :first-child {
+  margin-top: 0;
+}
+.rule-text > :last-child {
+  margin-bottom: 0;
+}
+.rich p {
+  margin: 0 0 6px;
+}
+.rich ul,
+.rich ol {
+  margin: 4px 0 6px;
+  padding-left: 22px;
+}
+.rich h1,
+.rich h2,
+.rich h3,
+.rich h4 {
+  margin: 10px 0 4px;
+  font-size: 1.02em;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+.rich h1 {
+  font-size: 1.25em;
+}
+.rich h2 {
+  font-size: 1.1em;
+  font-family: var(--font-mono);
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.rich code {
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.92em;
+}
+.rich pre {
+  background: var(--code-bg);
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  overflow: auto;
+}
+.rich pre code {
+  background: none;
+  padding: 0;
+}
+.rich blockquote {
+  margin: 4px 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+.rich a {
+  color: var(--link);
+}
+.rte {
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rte:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.rte-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.rte-btn {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 7px;
+  cursor: pointer;
+  color: var(--fg);
+  font-size: 0.9em;
+  min-width: 26px;
+}
+.rte-btn:hover {
+  background: var(--hover);
+  border-color: var(--border);
+}
+.rte-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 4px;
+}
+.rte-body {
+  padding: 10px 12px;
+  outline: none;
+  overflow: auto;
+  border: 0;
+  background: transparent;
+}
+.rte-body.rich:empty::before {
+  content: attr(data-placeholder);
+  color: var(--faint);
+}
+.rte-md {
+  font-family: var(--font-mono);
+  resize: vertical;
+  width: 100%;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.rte-big .rte-body {
+  max-height: calc(100vh - 330px);
+}
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgba(1, 4, 9, 0.35);
+  animation: fadein 0.15s ease-out;
+}
+.drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(560px, 100%);
+  background: var(--bg);
+  border-left: 1px solid var(--border);
+  box-shadow: -18px 0 40px rgba(1, 4, 9, 0.35);
+  padding: var(--pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  overflow: auto;
+  animation: slidein 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.drawer-head h2 {
+  margin: 0;
+  font-size: 1.2em;
+}
+.drawer-actions {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.bulk-modal {
+  width: min(980px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@keyframes slidein {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer-scrim {
+    animation: none;
+  }
+}
+/* rule bodies sit inside .lib-list: undo its row styling for their own lists */
+.rule-text ul,
+.rule-text ol {
+  display: block;
+  margin: 4px 0;
+  padding-left: 20px;
+}
+.rule-text ul {
+  list-style: disc;
+}
+.rule-text ol {
+  list-style: decimal;
+}
+.rule-text li {
+  display: list-item;
+  border: 0;
+  padding: 1px 0;
+}

@@ -1,0 +1,36 @@
+/* code and syntax */
+.code {
+  margin: 6px 0;
+  padding: 10px 12px;
+  background: var(--code-bg);
+  border-radius: var(--radius);
+  overflow: auto;
+  font-size: 0.92em;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+}
+.syn-comment {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+.syn-keyword {
+  color: var(--syn-keyword);
+}
+.syn-string {
+  color: var(--syn-string);
+}
+.syn-number {
+  color: var(--syn-number);
+}
+.syn-function {
+  color: var(--syn-function);
+}
+.syn-type {
+  color: var(--syn-type);
+}
+.syn-variable {
+  color: var(--syn-variable);
+}
+.syn-property {
+  color: var(--syn-property);
+}

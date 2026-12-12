@@ -122,7 +122,7 @@ function KeySetup({ a }) {
           )}
         </label>
       </div>
-      <p className="muted" style={{ marginTop: 8 }}>
+      <p className="muted u-mt8">
         There is no recovery: if the passphrase is lost, create a new key and publish the tools again.
       </p>
       <div className="row-actions">
@@ -189,7 +189,7 @@ function LockCard({ a }) {
           <span className="muted">Locks when the app quits.</span>
         </div>
       ) : (
-        <form className="setup-input" style={{ marginTop: 10 }} onSubmit={unlock}>
+        <form className="setup-input u-mt10" onSubmit={unlock}>
           <input
             id="admin-pass"
             type="password"
@@ -367,7 +367,7 @@ function ManagedCard({ a }) {
       <ul className="lib-list">
         {list.map((t) => (
           <li key={t.name}>
-            <span style={{ color: "var(--muted)" }}>
+            <span className="u-muted">
               <Icon.lock />
             </span>
             <div className="grow">
@@ -551,7 +551,7 @@ function TrustCard({ a }) {
         {!(a.trusted || []).length && <li className="muted">No trusted admin keys.</li>}
       </ul>
       {a.allowLocal && (
-        <div className="two-col" style={{ marginTop: 10 }}>
+        <div className="two-col u-mt10">
           <label className="field">
             <span className="muted">Admin name</span>
             <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -564,7 +564,7 @@ function TrustCard({ a }) {
                 onChange={(e) => setKey(e.target.value.trim())}
                 aria-invalid={(!!key && !keyOk(key)) || undefined}
                 aria-describedby="ak-key"
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="u-mono"
               />
               <button className="btn secondary" disabled={!keyOk(key)} onClick={add}>
                 Trust
@@ -586,7 +586,7 @@ function TrustCard({ a }) {
             <b>Your public key</b>{" "}
             <span className="muted">· share it so other computers trust your tools</span>
           </span>
-          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <span className="u-row-wrap">
             <button
               className="btn secondary"
               onClick={() =>

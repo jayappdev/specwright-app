@@ -531,7 +531,7 @@ function Options() {
                   <input
                     value={o.forEach.filter}
                     placeholder="e.g. ^ORD- or error|fail"
-                    style={{ fontFamily: "var(--font-mono)" }}
+                    className="u-mono"
                     onChange={(e) => {
                       o.forEach.filter = e.target.value;
                       update();

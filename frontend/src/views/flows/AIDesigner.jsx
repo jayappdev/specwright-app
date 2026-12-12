@@ -369,12 +369,7 @@ export function AIDesigner({ inline }) {
             ? "The AI changes this flow; you get versions of it to choose from"
             : "Describe what you want in your own words"}
         </span>
-        <button
-          className="link"
-          style={{ marginLeft: "auto" }}
-          aria-label="Close"
-          onClick={() => set("open", false)}
-        >
+        <button className="link u-ml-auto" aria-label="Close" onClick={() => set("open", false)}>
           <Icon.x />
         </button>
       </div>

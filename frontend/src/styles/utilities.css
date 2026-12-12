@@ -1,0 +1,93 @@
+/* Utilities: small classes for what used to be repeated inline styles
+   (style={{ marginTop: 8 }} and the like). They are unlayered, so like the
+   inline styles they replace they win over every layer. One property each
+   (u-row-wrap excepted), so no two on one element set the same thing.
+   A one-off or computed value (a width from data) stays inline. */
+
+/* type */
+.u-mono {
+  font-family: var(--font-mono);
+}
+.u-fw-normal {
+  font-weight: 400;
+}
+.u-case-none {
+  text-transform: none;
+}
+.u-muted {
+  color: var(--muted);
+}
+.u-text-warn {
+  color: var(--warn);
+}
+
+/* borders and fills */
+.u-border-warn {
+  border-color: var(--warn);
+}
+.u-border-ok {
+  border-color: var(--ok);
+}
+.u-fill-focus {
+  fill: var(--focus);
+}
+
+/* layout */
+.u-grow {
+  flex: 1;
+}
+.u-w100 {
+  width: 100%;
+}
+.u-span-all {
+  grid-column: 1 / -1;
+}
+.u-row-wrap {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* spacing */
+.u-ml-auto {
+  margin-left: auto;
+}
+.u-ml6 {
+  margin-left: 6px;
+}
+.u-mt0 {
+  margin-top: 0;
+}
+.u-mt4 {
+  margin-top: 4px;
+}
+.u-mt6 {
+  margin-top: 6px;
+}
+.u-mt8 {
+  margin-top: 8px;
+}
+.u-mt10 {
+  margin-top: 10px;
+}
+.u-mt12 {
+  margin-top: 12px;
+}
+.u-mb8 {
+  margin-bottom: 8px;
+}
+.u-m0 {
+  margin: 0;
+}
+.u-m-0-0-8 {
+  margin: 0 0 8px;
+}
+.u-m-4-0-0 {
+  margin: 4px 0 0;
+}
+.u-p-4-8 {
+  padding: 4px 8px;
+}
+.u-p-0-6 {
+  padding: 0 6px;
+}

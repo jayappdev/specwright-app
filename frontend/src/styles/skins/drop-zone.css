@@ -1,0 +1,135 @@
+/* a place files can be dropped, while files are over it */
+.file-drop-over {
+  position: relative;
+  outline: 2px dashed var(--focus);
+  outline-offset: 2px;
+}
+.file-drop-over::after {
+  content: attr(data-drop-label);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--focus) 12%, var(--bg) 78%);
+  color: var(--fg);
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 5;
+}
+.lib-actions {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+  align-self: center;
+}
+.lib-use {
+  display: inline-flex;
+  gap: 6px;
+  flex: none;
+  align-self: center;
+}
+.lib-use select {
+  font-size: 12px;
+  padding: 2px 6px;
+}
+.lib-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 0.9em;
+  margin: 0 0 8px;
+}
+.lib-note svg {
+  flex: none;
+  margin-top: 3px;
+}
+.row-actions .btn svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  margin-right: 2px;
+}
+.lib-drawer {
+  width: min(820px, 100%);
+}
+.lib-code {
+  min-height: 360px;
+  flex: 1;
+}
+.style-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sample-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  align-items: center;
+}
+.sample-btn {
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-size: max(11px, 0.8em);
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: 6px;
+}
+.sample-chip {
+  border: 1px solid var(--border);
+  font-size: max(11px, 0.8em);
+  padding: 1px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+}
+[data-sample="console"] {
+  font-family: var(--font-mono);
+}
+[data-sample="console"] .sample-btn,
+[data-sample="console"] .sample-chip {
+  border-radius: 0;
+}
+[data-sample="paper"] b {
+  font-family: Georgia, serif;
+}
+[data-sample="paper"] .sample-btn {
+  border-radius: 10px;
+}
+[data-sample="material"] {
+  font-family: "Roboto Variable", Roboto, sans-serif;
+}
+[data-sample="material"] .sample-btn {
+  border-radius: 999px;
+  padding: 3px 14px;
+}
+[data-sample="material"] .sample-chip {
+  border-radius: 8px;
+}
+[data-sample="copilot"] {
+  font-family: "Mona Sans Variable", sans-serif;
+}
+[data-sample="copilot"] .sample-btn {
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--btn-bg), var(--syn-number));
+}
+.font-preview {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.font-preview span {
+  font-size: 1.15em;
+}
+.font-preview code {
+  color: var(--syn-function);
+}
+.sk-pick .lib-use {
+  margin: 2px 0 4px 24px;
+}

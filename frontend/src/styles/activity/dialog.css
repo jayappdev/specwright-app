@@ -1,0 +1,42 @@
+/* ---- in-app dialog ------------------------------------------------------------ */
+.dlg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgb(1 4 9 / 0.38);
+  animation: fadein 0.12s ease-out;
+}
+.dlg {
+  width: min(440px, calc(100vw - 32px));
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.5);
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dlg h3 {
+  margin: 0;
+  font-size: 1.1em;
+}
+.dlg-msg {
+  margin: 0;
+  color: var(--muted);
+}
+/* text fields fill the dialog; checkboxes and radios keep their size */
+.dlg input:not([type="checkbox"], [type="radio"]) {
+  width: 100%;
+  padding: 7px 10px;
+}
+.dlg-actions {
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.btn.primary.danger {
+  background: var(--error);
+  color: #fff;
+}

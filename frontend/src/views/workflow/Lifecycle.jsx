@@ -214,14 +214,14 @@ export function Lifecycle({ wf }) {
                 className={mv ? "lc-here-move" : undefined}
                 style={mv ? { "--lc-dx": `${x(mv.from) - x(k)}px` } : undefined}
               >
-                <path d={`M${x(k) + W / 2 - 6} ${Y - 9} h12 l-6 7z`} style={{ fill: "var(--focus)" }} />
+                <path d={`M${x(k) + W / 2 - 6} ${Y - 9} h12 l-6 7z`} className="u-fill-focus" />
                 <rect
                   x={x(k) + W / 2 - 40}
                   y={Y - 27}
                   width="80"
                   height="17"
                   rx="8.5"
-                  style={{ fill: "var(--focus)" }}
+                  className="u-fill-focus"
                 />
                 <text x={x(k) + W / 2} y={Y - 15} textAnchor="middle" className="lc-here">
                   YOU ARE HERE

@@ -1,0 +1,131 @@
+/* ---- Material skin (Android, Material 3) ------------------------------------
+   Roboto, 4-dp grid, pill buttons, 12-16 px rounded containers that sit on
+   tonal surfaces instead of borders, outlined fields, a navigation rail with
+   a pill-shaped active indicator. */
+:root[data-skin="material"] {
+  --font-ui: "Roboto Variable", Roboto, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Roboto Mono Variable", ui-monospace, Menlo, monospace;
+  --radius: 12px;
+  --gap: 16px;
+  --pad: 20px;
+  --row-pad: 8px;
+}
+:root[data-skin="material"] body {
+  letter-spacing: 0.01em;
+}
+:root[data-skin="material"] h1 {
+  font-weight: 400;
+  font-size: 1.6em;
+  letter-spacing: 0;
+}
+:root[data-skin="material"] h3 {
+  font-weight: 500;
+  font-size: 1.1em;
+}
+:root[data-skin="material"] h4 {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 500;
+  font-size: 0.9em;
+}
+:root[data-skin="material"] .card {
+  border: 0;
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 1px 3px 1px rgb(0 0 0 / 0.06);
+}
+:root[data-skin="material"] .banner {
+  border: 0;
+  border-radius: 12px;
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+:root[data-skin="material"] .btn {
+  border-radius: 999px;
+  padding: 8px 22px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  min-height: 36px;
+}
+:root[data-skin="material"] .btn.primary {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+:root[data-skin="material"] .btn.primary:hover:not(:disabled) {
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+:root[data-skin="material"] .btn.secondary {
+  background: var(--btn2-bg);
+  border-color: transparent;
+}
+:root[data-skin="material"] .chip,
+:root[data-skin="material"] .stepchip {
+  border-radius: 8px;
+  padding: 5px 14px;
+}
+:root[data-skin="material"] .chip[aria-pressed="true"] {
+  border-color: transparent;
+}
+:root[data-skin="material"] input,
+:root[data-skin="material"] select,
+:root[data-skin="material"] textarea {
+  border-radius: 4px;
+  padding: 8px 12px;
+  background: transparent;
+}
+:root[data-skin="material"] input:focus,
+:root[data-skin="material"] select:focus,
+:root[data-skin="material"] textarea:focus {
+  outline: none;
+  border-color: var(--btn-bg);
+  box-shadow: inset 0 0 0 1px var(--btn-bg);
+}
+:root[data-skin="material"] .app {
+  grid-template-columns: 72px 1fr;
+}
+:root[data-skin="material"] .activity {
+  border-right: 0;
+  padding-top: 8px;
+}
+:root[data-skin="material"] .activity-btn {
+  width: 56px;
+  height: 32px;
+  margin: 4px 0;
+  border: 0;
+  border-radius: 999px;
+}
+:root[data-skin="material"] .activity-btn.active {
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+:root[data-skin="material"] .activity-group {
+  border-top: 0;
+  padding: 4px 0;
+}
+:root[data-skin="material"] .activity-label {
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-weight: 500;
+}
+:root[data-skin="material"] .tree-item,
+:root[data-skin="material"] .run-item {
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+:root[data-skin="material"] .tab[aria-selected="true"] {
+  border-bottom-width: 3px;
+}
+:root[data-skin="material"] .badge,
+:root[data-skin="material"] .pill {
+  font-weight: 500;
+}
+:root[data-skin="material"] .code,
+:root[data-skin="material"] .transcript {
+  border: 0;
+  border-radius: 12px;
+}
+:root[data-skin="material"] .statusbar {
+  border-top: 0;
+}

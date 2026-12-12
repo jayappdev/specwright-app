@@ -371,7 +371,7 @@ function InputsEditor() {
               <Field label="Name">
                 <input
                   value={i.name}
-                  style={{ fontFamily: "var(--font-mono)" }}
+                  className="u-mono"
                   onChange={(e) => {
                     i.name = e.target.value.replace(/[^A-Za-z0-9_]/g, "");
                     changed();
@@ -735,7 +735,7 @@ function ArgsEditor({ node, args, toolName, extraVars, aiFills }) {
               placeholder={
                 aiFills ? "AI fills this (or type a value to fix it)" : p.required ? "Required" : "Optional"
               }
-              style={{ fontFamily: "var(--font-mono)" }}
+              className="u-mono"
               {...track}
               onChange={(e) => {
                 args[p.name] = e.target.value;
@@ -861,7 +861,7 @@ function StepInspector({ n }) {
               <input
                 defaultValue={n.id}
                 key={n.id}
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="u-mono"
                 onBlur={(e) => e.target.value !== n.id && renameNode(n, e.target.value)}
               />
             </Field>
@@ -952,7 +952,7 @@ function StepInspector({ n }) {
                           <VarChips node={n} />
                           <h4>
                             Fixed values{" "}
-                            <span className="muted" style={{ fontWeight: 400, textTransform: "none" }}>
+                            <span className="muted u-fw-normal u-case-none">
                               · optional; AI fills the rest
                             </span>
                           </h4>
@@ -1101,7 +1101,7 @@ function StepInspector({ n }) {
                     >
                       <input
                         value={n.expr || ""}
-                        style={{ fontFamily: "var(--font-mono)" }}
+                        className="u-mono"
                         {...track}
                         onChange={(e) => set("expr", e.target.value)}
                       />
@@ -1111,7 +1111,7 @@ function StepInspector({ n }) {
                     <Field label="Keep only items matching" hint="A regular expression; empty keeps all">
                       <input
                         value={n.filter || ""}
-                        style={{ fontFamily: "var(--font-mono)" }}
+                        className="u-mono"
                         placeholder="e.g. ^[A-Z]"
                         onChange={(e) => set("filter", e.target.value)}
                       />
@@ -1231,7 +1231,7 @@ function StepInspector({ n }) {
                     list={/^json-(path|template|stringify|parse)$/.test(n.op) ? "paths-" + n.id : undefined}
                     data-path={/^json-(path|template|stringify|parse)$/.test(n.op) ? "1" : undefined}
                     value={n.expr || ""}
-                    style={{ fontFamily: "var(--font-mono)" }}
+                    className="u-mono"
                     {...track}
                     onChange={(e) => set("expr", e.target.value)}
                   />
@@ -1241,7 +1241,7 @@ function StepInspector({ n }) {
                 <Field label="Replace with">
                   <input
                     value={n.replace || ""}
-                    style={{ fontFamily: "var(--font-mono)" }}
+                    className="u-mono"
                     onChange={(e) => set("replace", e.target.value)}
                   />
                 </Field>
@@ -1254,7 +1254,7 @@ function StepInspector({ n }) {
                       placeholder={
                         "SELECT region, sum(amount) AS total\nFROM sales\nGROUP BY region\nORDER BY total DESC"
                       }
-                      style={{ fontFamily: "var(--font-mono)" }}
+                      className="u-mono"
                       rows={8}
                       spellCheck={false}
                       onChange={(e) => set("template", e.target.value)}
@@ -1378,7 +1378,7 @@ function StepInspector({ n }) {
                     >
                       <input
                         value={a.path || ""}
-                        style={{ fontFamily: "var(--font-mono)" }}
+                        className="u-mono"
                         {...track}
                         onChange={(e) => {
                           a.path = e.target.value;
@@ -1641,7 +1641,7 @@ function MultiInspector({ ids }) {
             {inner} connection{inner === 1 ? "" : "s"} between them
           </small>
         </div>
-        <button className="link" style={{ marginLeft: "auto" }} onClick={removeSelected}>
+        <button className="link u-ml-auto" onClick={removeSelected}>
           Delete
         </button>
       </div>
@@ -1903,7 +1903,7 @@ function ExpectedReply({ n, set }) {
         rows={6}
         value={text}
         placeholder={'{"type": "bug", "title": "Checkout crashes", "priority": 2}'}
-        style={{ fontFamily: "var(--font-mono)" }}
+        className="u-mono"
         onChange={(e) => setText(e.target.value)}
         onBlur={apply}
       />
@@ -2011,7 +2011,7 @@ function LoopListFrom({ n, set }) {
         {...track}
         value={n.field || ""}
         placeholder={obj ? ps.find((p) => p.depth === 0)?.path || "field" : "e.g. data.items"}
-        style={{ fontFamily: "var(--font-mono)" }}
+        className="u-mono"
         onChange={(e) => set("field", e.target.value)}
       />
       <datalist id={"listpaths-" + n.id}>

@@ -1,0 +1,117 @@
+/* shell */
+.app {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  grid-template-rows: 1fr 24px;
+  height: 100%;
+}
+.activity {
+  grid-row: 1;
+  background: var(--activity-bg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
+}
+.activity-btn {
+  position: relative;
+  width: 48px;
+  height: 46px;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  color: var(--activity-dim);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.activity-btn:hover {
+  color: var(--activity-fg);
+}
+.activity-btn.active {
+  color: var(--activity-fg);
+  border-left-color: var(--activity-accent);
+}
+.activity-btn svg {
+  width: 22px;
+  height: 22px;
+}
+.activity-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 6px 0 4px;
+  border-top: 1px solid var(--border);
+}
+.activity-group:first-of-type {
+  border-top: 0;
+}
+.activity-bottom {
+  margin-top: auto;
+}
+.activity-label {
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--activity-dim);
+  padding: 2px 0 4px;
+  user-select: none;
+}
+.activity-dot {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.main {
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.statusbar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 10px;
+  background: var(--status-bg);
+  color: var(--status-fg);
+  border-top: 1px solid var(--status-border);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.status-spacer {
+  flex: 1;
+}
+.status-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+.status-btn {
+  background: none;
+  border: 0;
+  padding: 0 4px;
+  margin: 0 -4px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 3px;
+  height: 18px;
+}
+.status-btn.status-warn {
+  color: var(--warn);
+}
+.status-btn:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}

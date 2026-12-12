@@ -1,0 +1,32 @@
+/* ---- workflow: hideable lifecycle, locked banner -------------------------------- */
+.lc-toggle {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lc-caret {
+  font-size: 0.8em;
+  color: var(--muted);
+  width: 1em;
+}
+.lc-card.is-collapsed .card-head {
+  margin-bottom: 0;
+}
+.wf-locked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wf-locked > svg {
+  flex: none;
+  color: var(--muted);
+}
+.wf-locked > span {
+  flex: 1;
+}

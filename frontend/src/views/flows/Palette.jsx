@@ -163,20 +163,14 @@ export function Palette() {
         </div>
       ))}
       {!projectTools().length && !f.q && (
-        <p className="muted" style={{ padding: "0 6px" }}>
-          No project tools yet. Create one on the Tools screen.
-        </p>
+        <p className="muted u-p-0-6">No project tools yet. Create one on the Tools screen.</p>
       )}
       {!!f.q &&
         !ts.length &&
         !bs.length &&
         ![...STEP_TYPES, ...VIZ].some((s) =>
           (s.name + " " + s.help + " " + (s.keywords || "")).toLowerCase().includes(f.q.toLowerCase()),
-        ) && (
-          <p className="muted" style={{ padding: "0 6px" }}>
-            Nothing matches “{f.q}”.
-          </p>
-        )}
+        ) && <p className="muted u-p-0-6">Nothing matches “{f.q}”.</p>}
       <p className="muted fl-pal-hint">Drag onto the canvas, or click to add after the selected step.</p>
     </aside>
   );

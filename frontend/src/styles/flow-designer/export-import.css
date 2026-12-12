@@ -1,0 +1,20 @@
+/* Export / Import a zip */
+.lz-group + .lz-group {
+  margin-top: 10px;
+}
+.lz-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.wf-bug-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}

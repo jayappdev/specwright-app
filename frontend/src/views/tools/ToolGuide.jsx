@@ -214,7 +214,7 @@ export function ToolGuideEditor({ tb, d }) {
                   />
                 </label>
               </div>
-              <div className="muted" style={{ marginTop: 8 }}>
+              <div className="muted u-mt8">
                 Step fields — <code className="inline-code">{"{{sample.buffer_output}}"}</code>,{" "}
                 <code className="inline-code">{"{{input}}"}</code> and{" "}
                 <code className="inline-code">{"{{input_file}}"}</code> are the sample input below

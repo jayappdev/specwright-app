@@ -1617,8 +1617,7 @@ function FlowWatch({ r, evs }) {
             }
           />
           <button
-            className="link"
-            style={{ marginLeft: "auto" }}
+            className="link u-ml-auto"
             onClick={() => {
               openFlowRunner(st.flowId);
               setTimeout(() => {
@@ -1646,7 +1645,7 @@ function FlowWatch({ r, evs }) {
         </div>
         {live && <AiProgress evs={evs} />}
         {st.outputs?.length > 0 && (
-          <p className="muted" style={{ margin: "4px 0 0" }}>
+          <p className="muted u-m-4-0-0">
             {st.outputs.length} output{st.outputs.length === 1 ? "" : "s"}
             {st.outputs.flatMap((o) => o.saved || []).length
               ? " · saved " + [...new Set(st.outputs.flatMap((o) => o.saved || []))].join(", ")

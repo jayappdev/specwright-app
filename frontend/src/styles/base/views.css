@@ -1,0 +1,153 @@
+/* views */
+.view {
+  padding: var(--pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 0;
+  min-width: 0;
+}
+.view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  flex-wrap: wrap;
+}
+.head-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.head-controls.head-model {
+  align-items: center;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.wf-desc {
+  color: var(--muted);
+  max-width: 80ch;
+  margin: 0;
+}
+.run-view {
+  height: 100%;
+}
+.split {
+  flex-direction: row;
+  height: 100%;
+  padding: 0;
+  gap: 0;
+}
+.tree {
+  width: 250px;
+  flex: none;
+  background: var(--sidebar-bg);
+  color: var(--sidebar-fg);
+  border-right: 1px solid var(--border);
+  padding: var(--pad) 8px;
+  overflow: auto;
+}
+.tree.wide {
+  width: 320px;
+}
+.tree h1 {
+  padding: 0 8px 8px;
+}
+.tree-folder {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: max(11px, 0.78em);
+  color: var(--muted);
+  padding: 10px 8px 3px;
+}
+.tree-item,
+.run-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 3px 8px;
+  cursor: pointer;
+}
+.tree-item:hover,
+.run-item:hover {
+  background: var(--hover);
+}
+.tree-item.active,
+.run-item.active {
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+.run-item {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  gap: 2px;
+}
+.run-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+/* a background job's requests (Condense), under its one entry */
+.run-item-sub {
+  padding-left: 26px;
+  font-size: 0.95em;
+}
+.run-job.open {
+  background: var(--hover);
+}
+.run-job-caret {
+  display: inline-block;
+  width: 1em;
+  color: var(--muted);
+}
+.tree-new {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+  padding: 0 4px;
+  flex-wrap: wrap;
+}
+.tree-new input {
+  flex: 1;
+  min-width: 80px;
+}
+.editor-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad);
+  gap: var(--gap);
+  min-height: 0;
+}
+.editor-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.hint {
+  margin: 0;
+}
+.editor {
+  flex: 1;
+  min-height: 240px;
+  resize: none;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+  background: var(--code-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  padding: 10px;
+  tab-size: 2;
+}

@@ -1,0 +1,66 @@
+/* pills and badges: one family. A badge is a label (kind: neutral, ok,
+   warn, info, danger); a pill is a status, with a dot. Tinted, never solid,
+   so they read the same in every theme. */
+.badge,
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.badge {
+  color: var(--muted);
+}
+.badge-ok {
+  color: var(--ok);
+}
+.badge-warn {
+  color: var(--warn);
+}
+.badge-info {
+  color: var(--info);
+}
+.badge-danger {
+  color: var(--error);
+}
+.pill {
+  font-weight: 600;
+  color: var(--muted);
+}
+.pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.pill-idle,
+.pill-pending,
+.pill-cancelled {
+  color: var(--muted);
+}
+.pill-running {
+  color: var(--info);
+}
+.pill-running::before {
+  animation: frs-pulse 0.8s ease-in-out infinite alternate;
+}
+.pill-paused {
+  color: var(--warn);
+}
+.pill-done {
+  color: var(--ok);
+}
+.pill-failed,
+.pill-interrupted {
+  color: var(--error);
+}

@@ -1,0 +1,121 @@
+/* ---- sidebar: labels when open (S.railOpen), search, collapse ------------------- */
+.activity-text,
+.activity-meta {
+  display: none;
+}
+.activity-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding: 4px 0;
+}
+.rail-chev {
+  font-size: 15px;
+  line-height: 1;
+}
+.activity-sub svg {
+  width: 18px;
+  height: 18px;
+}
+/* the shell layer comes after skins, so this beats Material's 72px .app column */
+.app.rail-open {
+  grid-template-columns: var(--rail-w, 232px) 1fr;
+  position: relative;
+}
+.app.rail-open .activity {
+  align-items: stretch;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.app.rail-open .activity .activity-group,
+.app.rail-open .activity .activity-tools {
+  align-items: stretch;
+}
+.app.rail-open .activity .activity-label {
+  padding: 6px 14px 4px;
+  font-size: 11px;
+}
+.app.rail-open .activity .activity-btn {
+  width: auto;
+  height: 34px;
+  margin: 1px 6px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  border-radius: var(--radius);
+  border-left: 0;
+  text-align: left;
+}
+.app.rail-open .activity .activity-btn.active {
+  background: var(--select-bg, color-mix(in srgb, var(--activity-accent) 14%, transparent));
+  color: var(--select-fg, var(--activity-fg));
+  box-shadow: inset 3px 0 0 var(--activity-accent);
+}
+.app.rail-open .activity .activity-btn:hover:not(.active) {
+  background: color-mix(in srgb, var(--activity-fg) 8%, transparent);
+}
+.app.rail-open .activity .activity-btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.app.rail-open .activity .activity-sub {
+  padding-left: 30px;
+  height: 30px;
+}
+.app.rail-open .activity .activity-sub svg {
+  width: 15px;
+  height: 15px;
+}
+.app.rail-open .activity .activity-text {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.app.rail-open .activity .activity-meta {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--activity-dim);
+  font-variant-numeric: tabular-nums;
+}
+.app.rail-open .activity .activity-dot {
+  position: static;
+  flex: none;
+}
+.app.rail-open .activity .activity-meta + .activity-dot {
+  margin-left: -4px;
+}
+.app.rail-open .brand-mark {
+  align-self: flex-start;
+  margin-left: 4px;
+}
+.activity-text kbd {
+  font: inherit;
+  font-size: 11px;
+  color: var(--activity-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 6px;
+}
+@media (max-width: 760px) {
+  .app.rail-open {
+    grid-template-columns: 48px 1fr;
+  }
+  .app.rail-open .activity .activity-text,
+  .app.rail-open .activity .activity-meta {
+    display: none;
+  }
+  .app.rail-open .activity .activity-btn {
+    justify-content: center;
+    padding: 0;
+  }
+}

@@ -1,0 +1,160 @@
+/* ---- AI progress (one quiet line while an agent works) ---------------------- */
+.ai-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px 7px 9px;
+  margin: 6px 0;
+  border-radius: 999px;
+  max-width: 100%;
+  background: color-mix(in srgb, var(--focus) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--focus) 22%, var(--border));
+  font-size: 0.92em;
+  align-self: flex-start;
+}
+.ai-progress.compact {
+  padding: 4px 10px 4px 6px;
+  margin: 4px 0;
+  font-size: 0.86em;
+  gap: 7px;
+}
+.ai-in-card {
+  margin: 4px 0 10px;
+}
+.ai-orb {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--btn-bg), var(--syn-number), var(--info), var(--btn-bg));
+  animation: spin 1.1s linear infinite;
+  -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+  mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+}
+.ai-progress.compact .ai-orb {
+  width: 14px;
+  height: 14px;
+  -webkit-mask: radial-gradient(circle, transparent 3.8px, #000 4.3px);
+  mask: radial-gradient(circle, transparent 3.8px, #000 4.3px);
+}
+.ai-orb i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--btn-bg) 45%, transparent);
+  animation: ai-pulse 1.6s ease-in-out infinite;
+}
+.ai-phase {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  animation: ai-slide 0.3s ease-out;
+}
+.ai-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: -4px;
+}
+.ai-dots b {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.25;
+  animation: ai-dot 1.2s infinite;
+}
+.ai-dots b:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.ai-dots b:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.ai-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+.ai-tools i {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ok) 70%, transparent);
+  animation: ai-slide 0.3s ease-out;
+}
+.ai-tools em {
+  font-style: normal;
+  font-size: max(11px, 0.8em);
+  color: var(--muted);
+}
+.ai-time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+@keyframes ai-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes ai-dot {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 0.9;
+    transform: translateY(-2px);
+  }
+}
+@keyframes ai-slide {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb,
+  .ai-orb i,
+  .ai-dots b,
+  .ai-phase,
+  .ai-tools i {
+    animation: none;
+  }
+}
+/* a list title with its Refresh button */
+.list-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.list-head .refresh-btn {
+  margin-left: auto;
+  font-size: 1rem;
+}
+.refresh-btn.busy svg {
+  animation: refresh-spin 0.8s linear infinite;
+}
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .refresh-btn.busy svg {
+    animation: none;
+  }
+}

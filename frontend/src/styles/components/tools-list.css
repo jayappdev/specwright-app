@@ -1,0 +1,65 @@
+/* ---- the Tools list column: tools as rows that fit (icon · name · status,
+   the description under the name), not narrow cards that cut names off ---- */
+.tool-grid.compact {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.tool-tile.compact {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon name status"
+    "icon desc desc"
+    "icon rel rel"
+    "icon tags tags";
+  column-gap: 10px;
+  row-gap: 1px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.tool-tile.compact:hover {
+  transform: none;
+  box-shadow: none;
+  background: var(--hover);
+}
+.tool-tile.compact .tt-top {
+  display: contents;
+}
+.tool-tile.compact .tool-icon {
+  grid-area: icon;
+  align-self: start;
+  width: 32px !important;
+  height: 32px !important;
+}
+.tool-tile.compact .tt-top > .badge {
+  grid-area: status;
+  justify-self: end;
+}
+.tool-tile.compact .tt-name {
+  grid-area: name;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.tool-tile.compact .tt-desc {
+  grid-area: desc;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-line-clamp: unset;
+}
+/* the run summary and the tags each get a line: a tool with both used to
+   draw them on top of each other */
+.tool-tile.compact .tt-rel {
+  grid-area: rel;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-tile.compact .tt-tags {
+  grid-area: tags;
+  margin-top: 3px;
+}

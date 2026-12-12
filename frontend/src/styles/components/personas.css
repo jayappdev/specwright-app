@@ -1,0 +1,140 @@
+/* Library › Personas */
+.pe {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: 16px;
+  padding: 16px;
+  min-height: 0;
+  height: 100%;
+}
+.pe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pe-list h1 {
+  margin: 0;
+  font-size: 1.2em;
+}
+.pe-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.pe-item.active {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.pe-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.pe-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pe-head h2 {
+  margin: 0;
+  font-size: 1.1em;
+}
+.pe-head p {
+  margin: 4px 0 0;
+}
+.pe-text {
+  flex: 1;
+  min-height: 360px;
+  width: 100%;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.pe-kb {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.pe-kb-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.pe-kb-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin-top: 6px;
+}
+.pe-kb-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.pe-kb .kn-editor {
+  margin-top: 8px;
+}
+.hn-kb {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+.hn-kb .btn {
+  margin-left: auto;
+}
+.pe-help p {
+  margin: 0 0 6px;
+}
+.pe-item-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pe-av {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--pe-c);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.pe-av.big {
+  width: 48px;
+  height: 48px;
+  font-size: 17px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pe-c) 22%, transparent);
+}
+.pe-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pe-kbview .kn-view {
+  padding: 0;
+}

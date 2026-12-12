@@ -30,7 +30,7 @@ export function ShapeEditor({ label, hint, value, onChange }) {
         <textarea
           rows={value ? 6 : 3}
           spellCheck="false"
-          style={{ fontFamily: "var(--font-mono)" }}
+          className="u-mono"
           value={text}
           placeholder={'{"id": "A-1001", "total": 120.5, "items": [{"sku": "KB-01", "qty": 2}]}'}
           onChange={(e) => setText(e.target.value)}

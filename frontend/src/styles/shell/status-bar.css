@@ -1,0 +1,73 @@
+/* ---- status bar messages --------------------------------------------------------- */
+.notices {
+  position: relative;
+  display: inline-flex;
+}
+.status-btn svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -2px;
+}
+.status-btn.status-err {
+  color: var(--error);
+}
+.notices-pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: min(420px, 90vw);
+  max-height: 50vh;
+  overflow: auto;
+  padding: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.25);
+  white-space: normal;
+  font-size: var(--font-size);
+}
+.notices-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 4px 6px;
+}
+.notices-pop ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.notice {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 4px;
+  border-top: 1px solid var(--border);
+}
+.notice svg {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: var(--ok);
+}
+.notice-error svg {
+  color: var(--error);
+}
+.notice small {
+  white-space: nowrap;
+}
+
+.settings-tabs {
+  margin-bottom: 4px;
+}
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}

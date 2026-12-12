@@ -1,0 +1,30 @@
+/* replay */
+.replay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 0;
+  flex: 1;
+}
+/* its parts keep their height: squeezed to the pane's, the header's buttons
+   spilled over the question below it; the pane (.fview) scrolls instead */
+.replay > * {
+  flex-shrink: 0;
+}
+.replay-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.replay-bar > b {
+  align-self: center;
+}
+.scrubber {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.scrubber input {
+  flex: 1;
+}
