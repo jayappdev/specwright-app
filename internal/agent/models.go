@@ -104,7 +104,7 @@ func prettyModel(id string) string {
 func tierOf(id string) string {
 	l := strings.ToLower(id)
 	switch {
-	case strings.Contains(l, "haiku"), strings.Contains(l, "mini"), strings.Contains(l, "flash"), strings.Contains(l, "nano"):
+	case strings.Contains(l, "haiku"), strings.Contains(l, "-mini"), strings.Contains(l, "flash"), strings.Contains(l, "nano"):
 		return "fast"
 	case strings.Contains(l, "opus"), strings.Contains(l, "fable"), strings.Contains(l, "pro"):
 		return "best"
