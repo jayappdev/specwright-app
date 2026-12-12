@@ -53,6 +53,7 @@ function play() {
 async function select(id) {
   stop();
   S.history.sel = id;
+  S.history.replay = false; // the run as it is; replayed only when asked
   if (!S.loaded[id] || !S.events[id]?.length) {
     S.events[id] = await backend.RunEvents(id).catch((e) => (toast(errMsg(e), "error"), []));
     S.loaded[id] = true;
@@ -80,36 +81,38 @@ function usageLine(r) {
 }
 
 // Space plays or pauses the replay, ← and → step through it (not while typing)
-function useReplayKeys(evCount) {
+function useReplayKeys(evCount, on) {
   useEffect(
     () =>
-      register({
-        id: "replay",
-        scope: "history",
-        keys: [" ", "arrowleft", "arrowright"],
-        help: [
-          [" ", "Play or pause the replay"],
-          ["arrowleft", "Previous event"],
-          ["arrowright", "Next event"],
-        ],
-        run: (e) => {
-          const h = S.history;
-          // a focused button or the scrubber keeps its own Space and arrows
-          if (!h?.sel || e.target.closest?.("button, input[type=range]")) return false;
-          e.preventDefault();
-          if (e.key === " ") {
-            if (h.playing) {
+      on
+        ? register({
+            id: "replay",
+            scope: "history",
+            keys: [" ", "arrowleft", "arrowright"],
+            help: [
+              [" ", "Play or pause the replay"],
+              ["arrowleft", "Previous event"],
+              ["arrowright", "Next event"],
+            ],
+            run: (e) => {
+              const h = S.history;
+              // a focused button or the scrubber keeps its own Space and arrows
+              if (!h?.sel || e.target.closest?.("button, input[type=range]")) return false;
+              e.preventDefault();
+              if (e.key === " ") {
+                if (h.playing) {
+                  stop();
+                  update();
+                } else play();
+                return;
+              }
               stop();
+              h.pos = e.key === "ArrowLeft" ? Math.max(0, h.pos - 1) : Math.min(evCount, h.pos + 1);
               update();
-            } else play();
-            return;
-          }
-          stop();
-          h.pos = e.key === "ArrowLeft" ? Math.max(0, h.pos - 1) : Math.min(evCount, h.pos + 1);
-          update();
-        },
-      }),
-    [evCount],
+            },
+          })
+        : undefined,
+    [evCount, on],
   );
 }
 
@@ -303,8 +306,10 @@ export function History() {
   usePoll(() => loadRuns(), HISTORY_POLL * 1000, [S.ws?.root]);
   const run = h.runs.find((r) => r.id === h.sel),
     evs = S.events[h.sel] || [];
-  useReplayKeys(evs.length);
-  const shown = upTo(evs, h.pos); // the same array while nothing changed (evCache.js)
+  // the replay (its bar, position and keys) is built only when asked: a
+  // run opens as it is, the run's own events
+  useReplayKeys(evs.length, !!h.replay);
+  const shown = h.replay ? upTo(evs, h.pos) : evs; // upTo: the same array while nothing changed (evCache.js)
   return (
     <div className="hist">
       <Pane k="history" v="--pane-l" pane=".ftree" min={220} max={560} label="Resize the run list" />
@@ -418,7 +423,10 @@ export function History() {
         {run ? (
           <div className="replay">
             <header className="view-head">
-              <h1>Replay · {run.title || run.step}</h1>
+              <h1>
+                {h.replay ? "Replay · " : ""}
+                {run.title || run.step}
+              </h1>
               <span className="muted run-id" title={run.id}>
                 {shortId(run.id)} <CopyButton text={run.id} />
                 {run.reason ? " · " + run.reason : ""}
@@ -426,6 +434,23 @@ export function History() {
               <RunHoursLine id={run.id} state={run.state} />
               <div className="head-controls">
                 <RunActions area="history" runs={h.runs} run={run} />
+                <button
+                  className="btn secondary"
+                  title="Play the run again, event by event"
+                  onClick={() => {
+                    if (h.replay) {
+                      stop();
+                      h.replay = false;
+                      h.pos = evs.length;
+                      return update();
+                    }
+                    h.replay = true;
+                    h.pos = 0;
+                    play();
+                  }}
+                >
+                  {h.replay ? "Close replay" : "Replay"}
+                </button>
                 <button className="btn secondary" onClick={() => continueInPlayground([run.id])}>
                   <Icon.history /> Continue in the playground
                 </button>
@@ -439,85 +464,87 @@ export function History() {
                 <div>{run.ask}</div>
               </div>
             )}
-            <div className="replay-bar card">
-              <button
-                className="btn secondary"
-                aria-label="Previous event"
-                title="Previous event (←)"
-                disabled={h.pos <= 0}
-                onClick={() => {
-                  stop();
-                  h.pos = Math.max(0, h.pos - 1);
-                  update();
-                }}
-              >
-                ‹
-              </button>
-              <button
-                className="btn primary"
-                title="Play or pause (Space)"
-                onClick={() => (h.playing ? (stop(), update()) : play())}
-              >
-                {h.playing ? "Pause" : h.pos >= evs.length ? "Replay" : "Play"}
-              </button>
-              <button
-                className="btn secondary"
-                aria-label="Next event"
-                title="Next event (→)"
-                disabled={h.pos >= evs.length}
-                onClick={() => {
-                  stop();
-                  h.pos = Math.min(evs.length, h.pos + 1);
-                  update();
-                }}
-              >
-                ›
-              </button>
-              <label className="field inline">
-                <span>Speed</span>
-                <select
-                  value={h.speed || 4}
-                  onChange={(e) => {
-                    h.speed = +e.target.value;
+            {h.replay && (
+              <div className="replay-bar card">
+                <button
+                  className="btn secondary"
+                  aria-label="Previous event"
+                  title="Previous event (←)"
+                  disabled={h.pos <= 0}
+                  onClick={() => {
+                    stop();
+                    h.pos = Math.max(0, h.pos - 1);
                     update();
                   }}
                 >
-                  {[1, 2, 4, 8, 32].map((s) => (
-                    <option key={s} value={s}>
-                      {s}×
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="scrubber" style={{ flex: 1 }}>
-                <input
-                  type="range"
-                  min="0"
-                  max={evs.length}
-                  value={h.pos}
-                  aria-label="Replay position"
-                  aria-valuetext={`Event ${h.pos} of ${evs.length}${h.pos ? ": " + (evs[h.pos - 1]?.type || "") : ""}`}
-                  onChange={(e) => {
+                  ‹
+                </button>
+                <button
+                  className="btn primary"
+                  title="Play or pause (Space)"
+                  onClick={() => (h.playing ? (stop(), update()) : play())}
+                >
+                  {h.playing ? "Pause" : h.pos >= evs.length ? "Replay" : "Play"}
+                </button>
+                <button
+                  className="btn secondary"
+                  aria-label="Next event"
+                  title="Next event (→)"
+                  disabled={h.pos >= evs.length}
+                  onClick={() => {
                     stop();
-                    h.pos = +e.target.value;
+                    h.pos = Math.min(evs.length, h.pos + 1);
                     update();
                   }}
-                />
-                <b>
-                  {h.pos}/{evs.length}
-                </b>
-                {h.pos > 0 && <span className="muted replay-at">{evs[h.pos - 1]?.type}</span>}
+                >
+                  ›
+                </button>
+                <label className="field inline">
+                  <span>Speed</span>
+                  <select
+                    value={h.speed || 4}
+                    onChange={(e) => {
+                      h.speed = +e.target.value;
+                      update();
+                    }}
+                  >
+                    {[1, 2, 4, 8, 32].map((s) => (
+                      <option key={s} value={s}>
+                        {s}×
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="scrubber" style={{ flex: 1 }}>
+                  <input
+                    type="range"
+                    min="0"
+                    max={evs.length}
+                    value={h.pos}
+                    aria-label="Replay position"
+                    aria-valuetext={`Event ${h.pos} of ${evs.length}${h.pos ? ": " + (evs[h.pos - 1]?.type || "") : ""}`}
+                    onChange={(e) => {
+                      stop();
+                      h.pos = +e.target.value;
+                      update();
+                    }}
+                  />
+                  <b>
+                    {h.pos}/{evs.length}
+                  </b>
+                  {h.pos > 0 && <span className="muted replay-at">{evs[h.pos - 1]?.type}</span>}
+                </div>
               </div>
-            </div>
+            )}
             <RunPanel
               st={{
                 id: run.step,
                 cmd: run.step,
-                status: h.pos >= evs.length ? run.state : "running",
+                status: !h.replay || h.pos >= evs.length ? run.state : "running",
                 lastRun: run.id,
               }}
               evs={shown}
-              running={h.playing}
+              running={h.replay && h.playing}
             />
           </div>
         ) : (
