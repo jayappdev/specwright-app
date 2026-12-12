@@ -96,6 +96,19 @@ function step(cur, dir) {
   return STEPS[Math.max(0, (i < 0 ? STEPS.length : i) - 1)];
 }
 
+// highlighted: a file's lines in color, kept while its text is the same
+// (the app redraws on every event of a running step; a long file was
+// colored again each time)
+const lastLit = [];
+function highlighted(text, name) {
+  const hit = lastLit.find((c) => c.text === text && c.name === name);
+  if (hit) return hit.lines;
+  const lines = highlight(text, name);
+  lastLit.unshift({ text, name, lines });
+  lastLit.length = Math.min(lastLit.length, 4);
+  return lines;
+}
+
 export function FileView({ slot, line = 0, label = "File contents" }) {
   const box = useRef(null),
     img = useRef(null),
@@ -174,7 +187,7 @@ export function FileView({ slot, line = 0, label = "File contents" }) {
   if (!d) return null;
   const lines =
     d.kind === "text" && !(md && mode === "rendered")
-      ? highlight(d.text, fmt === "json" && !/\.json$/i.test(d.name) ? "x.json" : d.name)
+      ? highlighted(d.text, fmt === "json" && !/\.json$/i.test(d.name) ? "x.json" : d.name)
       : [];
   const zoomable = ["text", "image", "pdf", "dir"].includes(d.kind) && !(d.kind === "text" && !d.text);
   const pct = z === "fit" ? "Fit" : z + "%";

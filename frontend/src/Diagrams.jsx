@@ -1,7 +1,7 @@
 // HtmlFrame and MdView: HTML and Markdown previews with their Mermaid and
 // PlantUML diagrams drawn (diagrams.js). The text shows at once; the
 // diagrams take its place as they are drawn.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { hasDiagrams, renderDiagramsIn } from "./diagrams.js";
 import { mdRender } from "./markdown.js";
 
@@ -68,6 +68,8 @@ export function HtmlFrame({ html, ...props }) {
 
 // MdView: Markdown as HTML, diagrams drawn (```mermaid, ```plantuml)
 export function MdView({ text, className }) {
-  const out = useDrawn(mdRender(String(text || "")), false);
+  // rendered again only when the text changes, not on every redraw
+  const html = useMemo(() => mdRender(String(text || "")), [text]);
+  const out = useDrawn(html, false);
   return <div className={className} dangerouslySetInnerHTML={{ __html: out }} />;
 }
