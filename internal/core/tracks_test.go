@@ -615,3 +615,40 @@ func TestSliceLoopKeptShort(t *testing.T) {
 		t.Fatal("Inventory is not a slice", p)
 	}
 }
+
+// Next slice fixes a slice whose check failed, and a rerun finishes its
+// own slice, instead of starting the next one.
+func TestSliceToWork(t *testing.T) {
+	h, ws := newHub(t)
+	if _, err := h.SwitchTrack(workflow.TrackModernize); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(ws, "changes", "001-x")
+	_ = os.MkdirAll(dir, 0o755)
+	write := func(name, s string) { _ = os.WriteFile(filepath.Join(dir, name), []byte(s), 0o644) }
+	write("slices.md", "## C1 Build\n- [x] S1 Plugins: a\n- [ ] S2 Java 25: b\n- [ ] S3 Spring 3: c\n")
+	guide := func() string { return trackGuide(ws, "", workflow.TrackModernize, workflow.SliceCmd) }
+	// S1 done, not checked: a rerun of Next slice finishes S1
+	if g := guide(); !strings.Contains(g, "This run: S1 Plugins again") {
+		t.Fatal(g)
+	}
+	// S1 checked and failed: Next slice fixes it, and NextSlice is allowed
+	write("verify-S1.md", "Build red.\n\nNOT VERIFIED\n")
+	if g := guide(); !strings.Contains(g, "This run: fix S1 Plugins") || !strings.Contains(g, "verify-S1.md") {
+		t.Fatal(g)
+	}
+	if p, _ := h.SliceProgress(); p.Why != "fix" || p.Work == nil || p.Work.N != 1 {
+		t.Fatalf("%+v", p)
+	}
+	// S1 passed: the next slice
+	write("verify-S1.md", "Green.\n\nVERIFIED\n")
+	if g := guide(); !strings.Contains(g, "This run: S2 Java 25, the first slice not ticked") {
+		t.Fatal(g)
+	}
+	// all ticked, the last failed its check: not done, NextSlice fixes it
+	write("slices.md", "## C1 Build\n- [x] S1 Plugins: a\n")
+	write("verify-S1.md", "NOT VERIFIED\n")
+	if p, _ := h.SliceProgress(); p.Left != 0 || p.Why != "fix" {
+		t.Fatalf("%+v", p)
+	}
+}

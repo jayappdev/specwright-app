@@ -110,7 +110,8 @@ export function NextActions({ wf, link }) {
   const t = trackOf(wf);
   const cls = link ? "link" : "btn secondary";
   const p = S.slices,
-    allSliced = t.slices && p && p.left === 0;
+    fix = p?.why === "fix" ? p.work : null,
+    allSliced = t.slices && p && p.left === 0 && !fix;
   return (
     <>
       {t.slices && (
@@ -120,16 +121,20 @@ export function NextActions({ wf, link }) {
           title={
             allSliced
               ? "Every slice in slices.md is done: start the next change"
-              : "The next slice and its check go back to pending"
+              : fix
+                ? `S${fix.n} failed its check: Next slice fixes it before going on`
+                : "The next slice and its check go back to pending"
           }
           disabled={allSliced}
           onClick={() => backend.NextSlice().catch((e) => toast(errMsg(e), "error"))}
         >
           {allSliced
             ? "All slices done"
-            : p?.next
-              ? `Next slice: S${p.next.n} (${p.left} left)`
-              : "Next slice"}
+            : fix
+              ? `Fix slice S${fix.n}`
+              : p?.next
+                ? `Next slice: S${p.next.n} (${p.left} left)`
+                : "Next slice"}
         </button>
       )}
       <button
@@ -149,11 +154,20 @@ export function SliceCount() {
   const p = S.slices;
   if (!p?.slices?.length) return null;
   const n = p.slices.length,
-    unchecked = p.done - p.passed;
+    unchecked = p.done - p.passed,
+    fix = p.why === "fix" ? p.work : null;
   return (
     <div className={"banner slice-count" + (p.left === 0 ? " all-done" : "")}>
       <div className="slice-count-text">
-        {p.left === 0 ? (
+        {fix && (
+          <>
+            <b style={{ color: "var(--warn)" }}>
+              S{fix.n} {fix.name} failed its check ({fix.check}).
+            </b>{" "}
+            Next slice fixes it before going on.{" "}
+          </>
+        )}
+        {p.left === 0 && !fix ? (
           <>
             <b>All {n} slices done.</b> Start the next change when you are ready.
           </>

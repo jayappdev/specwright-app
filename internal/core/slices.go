@@ -104,6 +104,41 @@ type SliceProgress struct {
 	Passed int     `json:"passed"` // checked and passed
 	Left   int     `json:"left"`
 	Next   *Slice  `json:"next,omitempty"` // the first not ticked
+	// Work is the slice Next slice works on (sliceToWork), and Why says
+	// why: "fix" (its check failed), "finish" (done, not checked yet) or
+	// "next"
+	Work *Slice `json:"work,omitempty"`
+	Why  string `json:"why,omitempty"`
+}
+
+// sliceToWork picks the slice Next slice works on. Next slice ticks a
+// slice before Verify slice checks it, so "the first not ticked" skipped
+// a slice whose check failed, and a rerun of Next slice (Request changes)
+// started the next slice instead of finishing its own: the person ran the
+// same slice again and again. In order:
+//   - "fix": the first slice ticked whose check failed;
+//   - "finish": the last slice ticked, when it has no check yet (Next
+//     slice did it, Verify slice has not run);
+//   - "next": the first slice not ticked.
+func sliceToWork(ss []Slice) (*Slice, string) {
+	last := -1
+	for i, s := range ss {
+		if s.Done && s.Check != "" && !s.Passed {
+			return &ss[i], "fix"
+		}
+		if s.Done {
+			last = i
+		}
+	}
+	if last >= 0 && ss[last].Check == "" {
+		return &ss[last], "finish"
+	}
+	for i, s := range ss {
+		if !s.Done {
+			return &ss[i], "next"
+		}
+	}
+	return nil, ""
 }
 
 // SliceProgress reads the slices of the work under way; an empty result
@@ -143,6 +178,10 @@ func (h *Hub) SliceProgress() (SliceProgress, error) {
 				p.Next = &n
 			}
 		}
+	}
+	if w, why := sliceToWork(p.Slices); w != nil {
+		c := *w
+		p.Work, p.Why = &c, why
 	}
 	return p, nil
 }
