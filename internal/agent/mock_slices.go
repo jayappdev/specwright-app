@@ -12,7 +12,9 @@ import (
 // slices without a real agent: Next slice ticks the slice the guide names
 // under "This run" and logs it; Verify slice checks the last slice logged.
 // A slice whose line in slices.md says [mock:failcheck] fails its first
-// check and passes once fixed.
+// check and passes once fixed; [mock:nocompile] is never finished (not
+// ticked) and fails every check; [mock:wrongcheck] is never finished, and
+// its check looks at the last slice ticked instead.
 
 var (
 	mockWorkFolder = regexp.MustCompile(`The work's folder is ([^\s:]+?)/[:\s]`)
@@ -41,7 +43,7 @@ func mockSliceStep(dir, prompt string) (string, bool) {
 			return "every slice is done", true
 		}
 		for i, l := range lines {
-			if strings.HasPrefix(l, "- [ ] S"+r[1]+" ") {
+			if strings.HasPrefix(l, "- [ ] S"+r[1]+" ") && !strings.Contains(l, "[mock:nocompile]") && !strings.Contains(l, "[mock:wrongcheck]") {
 				lines[i] = "- [x] " + strings.TrimPrefix(l, "- [ ] ")
 			}
 		}
@@ -67,8 +69,18 @@ func mockSliceStep(dir, prompt string) (string, bool) {
 	}
 	verdict := "VERIFIED"
 	for _, l := range lines {
-		if strings.Contains(l, " "+last+" ") && strings.Contains(l, "[mock:failcheck]") && tries < 2 {
+		if !strings.Contains(l, " "+last+" ") {
+			continue
+		}
+		if strings.Contains(l, "[mock:failcheck]") && tries < 2 || strings.Contains(l, "[mock:nocompile]") {
 			verdict = "NOT VERIFIED"
+		}
+		if strings.Contains(l, "[mock:wrongcheck]") { // checks the last slice ticked
+			for _, m := range lines {
+				if f := strings.Fields(m); strings.HasPrefix(m, "- [x] S") && len(f) > 2 {
+					last = f[2]
+				}
+			}
 		}
 	}
 	_ = os.WriteFile(filepath.Join(work, "verify-"+last+".md"), []byte("Build and suite (mock).\n\n"+verdict+"\n"), 0o644)

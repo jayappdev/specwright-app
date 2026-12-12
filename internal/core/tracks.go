@@ -210,7 +210,7 @@ func sliceThisRun(dir string) string {
 	name := fmt.Sprintf("S%d %s", w.N, w.Name)
 	switch why {
 	case "fix":
-		return fmt.Sprintf("This run: fix %s. It is ticked, but its check failed (%s): read what failed there and in slices-log.md, and fix that, this slice only. Keep it ticked once its tests and the pinning tests pass; append to slices-log.md what you fixed. Do not start the next slice.", name, w.Check)
+		return fmt.Sprintf("This run: fix %s. Its check failed (%s): read what failed there and in slices-log.md, and fix that, this slice only. It is ticked (\"- [x]\") once it builds and its tests and the pinning tests pass; append to slices-log.md what you fixed. Do not start the next slice.", name, w.Check)
 	case "finish":
 		return fmt.Sprintf("This run: %s again. It is ticked but not checked yet, so this is a rerun of it: read slices-log.md for what was done, then finish or correct it (with the notes and feedback given), this slice only. Do not start the next slice.", name)
 	}
@@ -351,14 +351,14 @@ kind is KEEP for each requirement of characterize.md (with its pinning tests), C
 3. When mapping.md exists, also write cutover.md: the switch-over steps in order, how to roll back at each, the data to move and how to check it, and who confirms.`,
 		workflow.SliceCmd: `Read slices.md, then inventory.md or mapping.md. Work on the slice named under "This run" below, and only that one (without it: the first slice not ticked).
 Do it as the slice says, following conventions.md, running the related tests as you go. When its tests and the pinning tests (characterize.md) pass, tick it ("- [x]").
-Append to slices-log.md: the slice, what changed (files), the tests' results. Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.
+Append to slices-log.md: the slice, what changed (files), the tests' results. When you cannot make it build and pass, leave it unticked, append to slices-log.md the slice, "NOT DONE" and what fails (the command and the error), and stop: never start another slice. Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.
 ` + quickRuns + `Build only the modules the slice touched and those they need, where the build tool can (e.g. mvn -pl <modules> -am), and run the tests of the code the slice changes and the pinning tests, not the whole suite: Verify slice runs that.`,
-		workflow.SliceCheckCmd: `Read slices.md and slices-log.md (the last slice done).
+		workflow.SliceCheckCmd: `Read slices.md and slices-log.md. Check the slice of the last entry in slices-log.md, ticked or not (one Next slice could not finish is not ticked: it is NOT VERIFIED).
 1. Run the build and the whole test suite once; every pinning test (characterize.md) must pass. ` + freshTests + quickRuns + `When something fails, rerun only what failed to confirm it, not the whole suite.
 2. Write verify-S<n>.md for that slice: each command and its result, any regression, the verdict on its own line, VERIFIED or NOT VERIFIED. When NOT VERIFIED, add "## To fix": each failure with the command that shows it, the file and test, and the error in a line, so the next run of Next slice fixes exactly that.
    ` + commitCapability + `
 3. Say how many slices are left. When none are, also write verify.md: the whole work's verdict and a one-line release note; bring impact.json's tests up to date with those that cover each requirement now. ` + baselineAfter(base),
-		workflow.CompareCmd: `Read mapping.md, slices.md and slices-log.md (the last slice done).
+		workflow.CompareCmd: `Read mapping.md, slices.md and slices-log.md. Compare for the slice of the last entry in slices-log.md, ticked or not (one Next slice could not finish is not ticked: it is MISMATCH).
 1. Run old and new on the same inputs (the inputs given, the pinning tests' inputs, a sample of real cases) and diff the outputs.
 2. Run the build and the whole test suite.
 3. Write compare-S<n>.md for that slice: the inputs, each difference (explained as intended by mapping.md, or a defect), the suite's result, the verdict on its own line, MATCH or MISMATCH.
