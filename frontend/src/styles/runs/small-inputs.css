@@ -1,0 +1,97 @@
+/* Metrics › time range */
+.metrics-range {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.metrics-range .seg {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  max-width: 100%;
+}
+.metrics-range-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.metrics-range-row input[type="number"] {
+  width: 6em;
+}
+
+/* Run flows › a secret input */
+.fr-secret {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.fr-input .fr-secret input {
+  flex: 1;
+  width: auto;
+  font-family: var(--font-mono);
+}
+.fr-secret-src {
+  font-size: 0.92em;
+}
+.fr-secret-src.ok {
+  color: var(--ok, #1a7f37);
+}
+.fr-secret-src.warn {
+  color: var(--warn, #9a6700);
+}
+.fr-secret-save {
+  font-size: 0.92em;
+}
+.fl-secret {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fl-secret-kc {
+  align-items: center;
+  gap: 8px;
+}
+.fl-secret-kc input {
+  flex: 1;
+  min-width: 0;
+}
+select.fl-secret-pick {
+  width: auto;
+  padding: 0 4px;
+  font-size: 0.85em;
+}
+.ok-text {
+  color: var(--ok);
+}
+
+/* Improve until done: its rounds */
+.fr-rounds {
+  margin: 6px 0 10px;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.fr-rounds li {
+  border-left: 3px solid var(--border);
+  padding: 2px 0 2px 10px;
+  line-height: 1.45;
+}
+.fr-rounds li.is-done {
+  border-left-color: var(--ok);
+}
+.fr-rounds li.by-person {
+  border-left-color: var(--warn);
+}
+
+/* date and date-time inputs: the picker, then Today / Now and Clear */
+.date-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.date-field input {
+  width: auto;
+  min-width: 12em;
+}

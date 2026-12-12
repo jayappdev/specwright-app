@@ -472,14 +472,14 @@ export function CopilotToolReview({ d, onNext }) {
             {d.deps?.length ? <span className="muted"> · installed in its folder on first use</span> : null}
           </dd>
         </dl>
-        <p className="muted" style={{ marginTop: 10 }}>
+        <p className="muted u-mt10">
           Works like any project tool: agents (Claude and Copilot) can call it, flows can use it as a step,
           and you can test it with AI. It runs the extension's own code with Node.js in the project folder;
           Copilot hooks and session events are not available outside Copilot. To change it, edit the
           extension's files; approval covers every file, so a change needs approving again.
         </p>
         {needs && (
-          <div className="banner" style={{ marginTop: 10, borderColor: "var(--warn)" }}>
+          <div className="banner u-mt10 u-border-warn">
             {d.approved
               ? "The extension's files changed since it was approved."
               : "This extension came with the project and has not been approved on this computer."}{" "}

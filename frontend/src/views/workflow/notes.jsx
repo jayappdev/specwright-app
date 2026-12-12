@@ -58,11 +58,7 @@ export function CodeMapNote({ wf }) {
           </>
         )}
       </span>
-      <button
-        className="link"
-        style={{ marginLeft: "auto" }}
-        onClick={() => ((S.view = "codemap"), update())}
-      >
+      <button className="link u-ml-auto" onClick={() => ((S.view = "codemap"), update())}>
         Open the code map
       </button>
     </div>
@@ -97,7 +93,7 @@ export function ImpactNote({ wf, st }) {
           </>
         )}
       </span>
-      <button className="link" style={{ marginLeft: "auto" }} onClick={() => ((S.view = "report"), update())}>
+      <button className="link u-ml-auto" onClick={() => ((S.view = "report"), update())}>
         Open the impact map
       </button>
     </div>
@@ -177,7 +173,7 @@ export function SliceCount() {
       <div className="slice-count-text">
         {fix && (
           <>
-            <b style={{ color: "var(--warn)" }}>
+            <b className="u-text-warn">
               S{fix.n} {fix.name} failed its check ({fix.check}).
             </b>{" "}
             Next slice fixes it before going on, or{" "}
@@ -203,7 +199,7 @@ export function SliceCount() {
               Slices: {p.done} of {n} done · {p.left} left
             </b>
             {unchecked > 0 && <span className="muted"> ({unchecked} not verified yet)</span>}
-            {aside.length > 0 && <span style={{ color: "var(--warn)" }}> · {aside.length} set aside</span>}
+            {aside.length > 0 && <span className="u-text-warn"> · {aside.length} set aside</span>}
             {p.next && (
               <>
                 {" "}
@@ -243,7 +239,7 @@ function SliceLoopControl({ p }) {
       })
       .catch((e) => toast(errMsg(e), "error"));
   return (
-    <div className="row-actions" style={{ marginTop: 4 }}>
+    <div className="row-actions u-mt4">
       {wf.sliceLoop ? (
         <>
           <span className="muted">

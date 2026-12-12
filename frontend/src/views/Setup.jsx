@@ -121,7 +121,7 @@ export function Setup() {
         )}
         {provider !== "mock" && (
           <>
-            <div className="card-head" style={{ margin: "4px 0 0" }}>
+            <div className="card-head u-m-4-0-0">
               <h3>Credentials found on this computer</h3>
               {rows ? (
                 <button type="button" className="link" onClick={scan}>
@@ -153,7 +153,7 @@ export function Setup() {
                         {r.where}
                         {r.found ? " · " + r.who : " · not set"}
                       </small>
-                      {r.found && r.warn && <small style={{ color: "var(--warn)" }}>{r.warn}</small>}
+                      {r.found && r.warn && <small className="u-text-warn">{r.warn}</small>}
                     </div>
                     {r.found && (
                       <button

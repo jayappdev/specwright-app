@@ -129,8 +129,7 @@ export function DecisionLog({ tb }) {
         <span className="badge">{h.length}</span>
         {!tb.ro && tb.draft && (
           <button
-            className="btn secondary"
-            style={{ marginLeft: "auto" }}
+            className="btn secondary u-ml-auto"
             onClick={() => openToolInPlayground()}
             title="Opens an Ask AI conversation with this tool, its history and its last test; apply the AI's revision from there"
           >

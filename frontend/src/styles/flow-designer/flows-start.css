@@ -1,0 +1,572 @@
+/* What's on your mind (FlowIntro.jsx): the Flows Start tab. One look for
+   every card on it: a hairline border, a soft shadow, the same radius and
+   spacing; the composer (box, sources, send) is the same at the top and in
+   a conversation. */
+.fi {
+  --fi-radius: 14px;
+  --fi-pad: 16px;
+  --fi-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -16px rgb(0 0 0 / 0.25);
+  --fi-accent: linear-gradient(135deg, #22d3ee, #a78bfa 55%, #f472b6);
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 44px 28px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.fi.is-going {
+  padding-top: 24px;
+}
+.fi-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fi-hero h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.fi.is-going .fi-hero h1 {
+  font-size: 18px;
+  text-align: left;
+}
+.fi-hero p {
+  margin: 0 auto;
+  max-width: 560px;
+  font-size: 14px;
+}
+
+/* cards */
+.fi-card,
+.fi-composer,
+.fi-auto {
+  border: 1px solid var(--border);
+  border-radius: var(--fi-radius);
+  background: var(--surface);
+  box-shadow: var(--fi-shadow);
+}
+.fi-card {
+  display: flex;
+  flex-direction: column;
+}
+.fi-card > :first-child {
+  border-radius: var(--fi-radius) var(--fi-radius) 0 0;
+}
+.fi-card > :last-child {
+  border-radius: 0 0 var(--fi-radius) var(--fi-radius);
+}
+.fi-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px var(--fi-pad);
+  border-bottom: 1px solid var(--border);
+}
+.fi-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.fi-card-title small {
+  font-weight: 400;
+}
+.fi-card-acts {
+  display: inline-flex;
+  gap: 6px;
+}
+.fi .btn-sm {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.fi-card-foot {
+  padding: 12px var(--fi-pad) var(--fi-pad);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.fi-request-text {
+  margin: 0;
+  padding: 12px var(--fi-pad) 14px;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+
+/* the composer */
+.fi-composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 8px 14px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.fi-card-foot .fi-composer {
+  box-shadow: none;
+}
+.fi-composer:focus-within {
+  border-color: var(--focus);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent),
+    var(--fi-shadow);
+}
+.fi-composer textarea {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--fg);
+  outline: none;
+  line-height: 1.5;
+  padding: 4px 0;
+  min-height: 3.2em;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.fi-composer.is-big textarea {
+  font-size: 15px;
+  min-height: 7.6em;
+  max-height: 50vh;
+}
+/* drag the corner to resize; the expand button makes it tall */
+.fi-composer textarea {
+  resize: vertical;
+  padding-right: 30px;
+}
+.fi-composer.is-tall textarea {
+  min-height: 55vh;
+  max-height: 75vh;
+}
+.fi-expand {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.7;
+}
+.fi-expand:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--fg);
+}
+.fi-expand:hover,
+.fi-expand:focus-visible,
+.fi-composer:focus-within .fi-expand {
+  opacity: 1;
+}
+.fi-composer-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.fi-send {
+  margin-left: auto;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+
+/* sources: switches and connected chips, in the composer */
+.fi-sources {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fi-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  max-width: 220px;
+}
+.fi-src span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fi-src svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.fi-src > button {
+  all: unset;
+  display: grid;
+  place-items: center;
+  margin-right: -4px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.fi-src > button:hover {
+  color: var(--fg);
+}
+.fi-add {
+  position: relative;
+  flex: none;
+}
+.fi-plus {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.fi-plus svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s;
+}
+.fi-plus:hover {
+  background: var(--hover);
+}
+.fi-add.is-open .fi-plus {
+  border-color: var(--focus);
+  background: var(--hover);
+}
+.fi-add.is-open .fi-plus svg {
+  transform: rotate(45deg);
+}
+/* the + menu: its own styles (the Start page's layer cannot change Ask
+   AI's menu, which a later layer styles) */
+.fi-add-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 290px;
+  max-width: calc(100vw - 32px);
+  max-height: 460px;
+  overflow: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.06),
+    0 18px 48px -18px rgb(0 0 0 / 0.45);
+  animation: fi-menu 0.14s ease-out;
+}
+.fi-add.to-left .fi-add-menu {
+  left: auto;
+  right: 0;
+}
+/* below or above the + button, whichever has room (set when it opens) */
+.fi-add.to-top .fi-add-menu {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+.fi-add.to-bottom .fi-add-menu {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+.fi-add-menu hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 5px 8px;
+}
+.fi-add-menu button,
+.fi-menu-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13.5px;
+}
+.fi-add-menu button:hover,
+.fi-add-menu button:focus-visible,
+.fi-menu-switch:hover,
+.fi-menu-switch:focus-within {
+  background: var(--hover);
+  outline: none;
+}
+.fi-add-menu svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+.fi-menu-chev {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 16px;
+  transition: transform 0.15s;
+}
+.fi-menu-chev.on {
+  transform: rotate(90deg);
+}
+.fi-menu-sub {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 4px 28px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+.fi-menu-sub button {
+  min-height: 30px;
+  font-size: 12.5px;
+}
+.fi-menu-sub button.fi-menu-ver {
+  padding-left: 22px;
+  font-size: 12px;
+}
+.fi-menu-sub button[aria-checked="true"]::after {
+  content: "✓";
+  margin-left: auto;
+  color: var(--focus);
+}
+.fi-menu-cat small {
+  display: block;
+  padding: 6px 10px 2px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.fi-menu-sub p {
+  margin: 4px 10px 6px;
+  font-size: 12px;
+}
+.fi-menu-switch span {
+  flex: 1;
+}
+.fi-menu-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+/* a toggle switch, drawn after its (hidden) checkbox */
+.fi-toggle {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 35%, var(--bg));
+  transition: background 0.15s;
+}
+.fi-toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
+}
+.fi-menu-switch input:checked + .fi-toggle {
+  background: var(--focus);
+}
+.fi-menu-switch input:checked + .fi-toggle::after {
+  transform: translateX(16px);
+}
+.fi-menu-switch input:focus-visible + .fi-toggle {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* a switch away from its default, shown in the composer (click to undo) */
+.fi-src-off {
+  cursor: pointer;
+  color: var(--muted);
+  border-style: dashed;
+}
+.fi-src-off:hover {
+  background: var(--hover);
+}
+@keyframes fi-menu {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* examples and links under the first composer */
+.fi-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+}
+.fi-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fi-chip:hover {
+  background: var(--hover);
+}
+.fi-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.fi-link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--fi-radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: var(--fi-shadow);
+}
+.fi-link-card:hover {
+  border-color: color-mix(in srgb, var(--focus) 45%, var(--border));
+}
+.fi-link-card > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.fi-link-card span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fi-link-card small {
+  font-size: 12px;
+}
+
+/* the conversation */
+.fi-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 18px var(--fi-pad);
+}
+.fi-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fi-msg-user {
+  display: flex;
+  justify-content: flex-end;
+}
+.fi-msg-bubble {
+  max-width: 78%;
+  padding: 9px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: color-mix(in srgb, var(--focus) 12%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--focus) 22%, var(--border));
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+.fi-msg-ai {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.fi-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--fi-accent);
+}
+.fi-avatar svg {
+  width: 16px;
+  height: 16px;
+}
+.fi-msg-body {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.fi-msg-body .rich > :first-child {
+  margin-top: 0;
+}
+.fi-msg-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.fi-used {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.fi-used svg {
+  width: 11px;
+  height: 11px;
+}
+.fi-turn-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}

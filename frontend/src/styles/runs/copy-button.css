@@ -1,0 +1,90 @@
+/* copy button: icon + ways to copy */
+.copy-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.copy-btn .icon-btn {
+  padding: 3px 4px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.copy-btn .copy-more {
+  padding: 3px 2px;
+  font-size: max(11px, 0.7em);
+}
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+.menu-btn {
+  min-width: 32px;
+  padding-inline: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  display: grid;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+.menu-list button {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 7px 10px;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.menu-list button:hover,
+.menu-list button:focus-visible {
+  background: var(--hover);
+}
+.menu-list button.danger {
+  color: var(--error);
+}
+.menu-list button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.copy-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 40;
+  display: grid;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg, #fff);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.copy-menu button {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.copy-menu button:hover {
+  background: color-mix(in srgb, var(--btn-bg) 12%, transparent);
+}

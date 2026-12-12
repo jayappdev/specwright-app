@@ -183,7 +183,7 @@ export function FlowWizard() {
               Sessions
             </button>
           )}
-          <button className="link" style={{ marginLeft: "auto" }} aria-label="Close" onClick={close}>
+          <button className="link u-ml-auto" aria-label="Close" onClick={close}>
             <Icon.x />
           </button>
         </div>
@@ -362,7 +362,7 @@ function Clarify({ s }) {
     <>
       <h4>
         Requirements{" "}
-        <span className="muted" style={{ fontWeight: 400 }}>
+        <span className="muted u-fw-normal">
           · {list.length - unclear} clear{unclear ? `, ${unclear} not clear` : ""}
         </span>
       </h4>
@@ -790,7 +790,7 @@ function Components({ info }) {
   return (
     <div className="fwz-spec">
       {comps.length > 0 && (
-        <div style={{ gridColumn: "1 / -1" }}>
+        <div className="u-span-all">
           <h4>Reusable components</h4>
           <ul>
             {comps.map((c, i) => (
@@ -819,7 +819,7 @@ function Components({ info }) {
         </div>
       )}
       {news.length > 0 && (
-        <div style={{ gridColumn: "1 / -1" }}>
+        <div className="u-span-all">
           <h4>Tools to create</h4>
           <p className="muted fl-help">
             The project has no tool for these yet. Each is planned for general use, driven by its parameters
@@ -1344,10 +1344,7 @@ function Activity({ s }) {
   return (
     <aside className="fwz-activity" aria-label="Activity">
       <h4>
-        Activity{" "}
-        <span className="muted" style={{ fontWeight: 400 }}>
-          {usageText(s.usage)}
-        </span>
+        Activity <span className="muted u-fw-normal">{usageText(s.usage)}</span>
       </h4>
       <ol>
         {s.log

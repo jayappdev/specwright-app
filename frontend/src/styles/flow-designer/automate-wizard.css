@@ -1,0 +1,72 @@
+/* Start › Automate this as a flow › Review: what the flow is built on */
+.fi-qw-uses {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.fi-qw-uses .fi-srcs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fi-menu-sub .fi-menu-more {
+  color: var(--focus);
+  border-top: 1px dashed var(--border);
+  border-radius: 0 0 9px 9px;
+  margin-top: 2px;
+}
+.kn-head-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* Automate › What starts it: the schedule, files or flow (AutomateWizard.jsx) */
+.fi-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.fi-start .seg {
+  align-self: flex-start;
+}
+.fi-start-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.fi-start-row input[type="number"] {
+  width: 72px;
+}
+.fi-start-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.fi-start-col textarea {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+.fi-start-col select {
+  max-width: 360px;
+}
+.fi-start-say {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ok, #1a7f37);
+}
+.fi-start-say.is-missing {
+  color: var(--muted);
+}

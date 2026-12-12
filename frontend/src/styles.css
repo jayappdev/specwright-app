@@ -2,56 +2,155 @@
    one whatever the selectors' specificity. Skins restyle the base and app
    styles; component and view styles (sizes for a particular place) win over
    a skin; the shell (layout of the window) wins over everything.
-   Colors come only from theme variables (themes.generated.js). */
+   Colors come only from theme variables (themes.generated.js).
+   Each layer is a folder under styles/, one file per feature, imported
+   below in cascade order: within a layer a later file wins a tie, so keep
+   the order. Unlayered rules (tool-share.css, and utilities.css, which
+   stands in for inline styles) win over every layer. */
 @layer base, app, skins, components, flow-designer, activity, runs, metrics, report, shell;
-@import "./styles/base.css" layer(base);
-@import "./styles/app.css" layer(app);
-@import "./styles/skins.css" layer(skins);
-@import "./styles/components.css" layer(components);
-@import "./styles/flow-designer.css" layer(flow-designer);
-@import "./styles/activity.css" layer(activity);
-@import "./styles/runs.css" layer(runs);
-@import "./styles/metrics.css" layer(metrics);
-@import "./styles/change-report.css" layer(report);
-@import "./styles/shell.css" layer(shell);
-
-/* ---- tool export / import --------------------------------------------------------- */
-.share-modal {
-  width: min(760px, 100%);
-}
-.share-list {
-  list-style: none;
-  margin: 8px 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 52vh;
-  overflow: auto;
-}
-.share-list.import > li {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.share-list.import > li.skipped {
-  opacity: 0.6;
-}
-.share-row {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-}
-.share-row select {
-  flex: none;
-}
-.share-code {
-  max-height: 220px;
-  overflow: auto;
-  margin: 0;
-  font-size: max(11px, 0.85em);
-  white-space: pre;
-}
+@import "./styles/base/tokens.css" layer(base);
+@import "./styles/base/shell.css" layer(base);
+@import "./styles/base/views.css" layer(base);
+@import "./styles/base/controls.css" layer(base);
+@import "./styles/base/surfaces.css" layer(base);
+@import "./styles/base/badges.css" layer(base);
+@import "./styles/base/gate-steps.css" layer(base);
+@import "./styles/base/transcript.css" layer(base);
+@import "./styles/base/code.css" layer(base);
+@import "./styles/base/replay.css" layer(base);
+@import "./styles/base/appearance.css" layer(base);
+@import "./styles/base/skins.css" layer(base);
+@import "./styles/base/setup.css" layer(base);
+@import "./styles/base/date-time.css" layer(base);
+@import "./styles/base/density.css" layer(base);
+@import "./styles/base/accessibility.css" layer(base);
+@import "./styles/base/run-now.css" layer(base);
+@import "./styles/app/screens.css" layer(app);
+@import "./styles/app/lifecycle-status.css" layer(app);
+@import "./styles/app/history.css" layer(app);
+@import "./styles/app/brand.css" layer(app);
+@import "./styles/app/secrets.css" layer(app);
+@import "./styles/app/playground.css" layer(app);
+@import "./styles/app/rules.css" layer(app);
+@import "./styles/app/admin.css" layer(app);
+@import "./styles/app/builtins.css" layer(app);
+@import "./styles/app/list-headings.css" layer(app);
+@import "./styles/app/flat-sections.css" layer(app);
+@import "./styles/app/link-panel.css" layer(app);
+@import "./styles/app/track-move.css" layer(app);
+@import "./styles/skins/material.css" layer(skins);
+@import "./styles/skins/copilot.css" layer(skins);
+@import "./styles/skins/appearance.css" layer(skins);
+@import "./styles/skins/drop-zone.css" layer(skins);
+@import "./styles/components/file-links.css" layer(components);
+@import "./styles/components/tool-tiles.css" layer(components);
+@import "./styles/components/ai-progress.css" layer(components);
+@import "./styles/components/nav-arrows.css" layer(components);
+@import "./styles/components/list-head.css" layer(components);
+@import "./styles/components/learn-more.css" layer(components);
+@import "./styles/components/charts.css" layer(components);
+@import "./styles/components/tools-list.css" layer(components);
+@import "./styles/components/harness.css" layer(components);
+@import "./styles/components/personas.css" layer(components);
+@import "./styles/components/personas-overview.css" layer(components);
+@import "./styles/components/personas-knowledge.css" layer(components);
+@import "./styles/components/signed-in-sites.css" layer(components);
+@import "./styles/components/personas-motion.css" layer(components);
+@import "./styles/flow-designer/designer.css" layer(flow-designer);
+@import "./styles/flow-designer/flow-library.css" layer(flow-designer);
+@import "./styles/flow-designer/flows-start.css" layer(flow-designer);
+@import "./styles/flow-designer/automate.css" layer(flow-designer);
+@import "./styles/flow-designer/knowledge.css" layer(flow-designer);
+@import "./styles/flow-designer/automate-wizard.css" layer(flow-designer);
+@import "./styles/flow-designer/skills.css" layer(flow-designer);
+@import "./styles/flow-designer/save-knowledge.css" layer(flow-designer);
+@import "./styles/flow-designer/kb-view.css" layer(flow-designer);
+@import "./styles/flow-designer/condense-review.css" layer(flow-designer);
+@import "./styles/flow-designer/kb-versions.css" layer(flow-designer);
+@import "./styles/flow-designer/export-import.css" layer(flow-designer);
+@import "./styles/flow-designer/designer-folding.css" layer(flow-designer);
+@import "./styles/flow-designer/start-motion.css" layer(flow-designer);
+@import "./styles/flow-designer/knowledge-compact.css" layer(flow-designer);
+@import "./styles/flow-designer/skills-rows.css" layer(flow-designer);
+@import "./styles/activity/dialog.css" layer(activity);
+@import "./styles/activity/timeline.css" layer(activity);
+@import "./styles/activity/folder-storage.css" layer(activity);
+@import "./styles/activity/recent-folders.css" layer(activity);
+@import "./styles/runs/run-flows.css" layer(runs);
+@import "./styles/runs/run-results.css" layer(runs);
+@import "./styles/runs/content-view.css" layer(runs);
+@import "./styles/runs/copilot-extensions.css" layer(runs);
+@import "./styles/runs/choose-input.css" layer(runs);
+@import "./styles/runs/designer-steps.css" layer(runs);
+@import "./styles/runs/markdown.css" layer(runs);
+@import "./styles/runs/run-fix-step.css" layer(runs);
+@import "./styles/runs/list-search.css" layer(runs);
+@import "./styles/runs/copy-button.css" layer(runs);
+@import "./styles/runs/small-inputs.css" layer(runs);
+@import "./styles/runs/flow-wizard.css" layer(runs);
+@import "./styles/runs/tool-test-triggers.css" layer(runs);
+@import "./styles/runs/flow-extras.css" layer(runs);
+@import "./styles/runs/run-simple.css" layer(runs);
+@import "./styles/runs/chats.css" layer(runs);
+@import "./styles/runs/chats-polished.css" layer(runs);
+@import "./styles/runs/settings-secrets.css" layer(runs);
+@import "./styles/runs/ask-ai.css" layer(runs);
+@import "./styles/runs/context-panel.css" layer(runs);
+@import "./styles/runs/rerun.css" layer(runs);
+@import "./styles/runs/ref-complete.css" layer(runs);
+@import "./styles/runs/chat-memory.css" layer(runs);
+@import "./styles/runs/ask-ai-finished.css" layer(runs);
+@import "./styles/runs/tools-home.css" layer(runs);
+@import "./styles/runs/pager.css" layer(runs);
+@import "./styles/runs/ai-activity.css" layer(runs);
+@import "./styles/runs/ai-answers.css" layer(runs);
+@import "./styles/runs/list-pane.css" layer(runs);
+@import "./styles/runs/visuals.css" layer(runs);
+@import "./styles/runs/connect-tool.css" layer(runs);
+@import "./styles/runs/requirements.css" layer(runs);
+@import "./styles/runs/step-queue.css" layer(runs);
+@import "./styles/runs/wizard-sessions.css" layer(runs);
+@import "./styles/runs/github-import.css" layer(runs);
+@import "./styles/runs/run-motion.css" layer(runs);
+@import "./styles/runs/time-split.css" layer(runs);
+@import "./styles/metrics/metrics.css" layer(metrics);
+@import "./styles/metrics/kpi.css" layer(metrics);
+@import "./styles/metrics/charts.css" layer(metrics);
+@import "./styles/metrics/hours-guide.css" layer(metrics);
+@import "./styles/metrics/value.css" layer(metrics);
+@import "./styles/metrics/hours-charts.css" layer(metrics);
+@import "./styles/report/change-report.css" layer(report);
+@import "./styles/report/autopilot-slices.css" layer(report);
+@import "./styles/report/code-changes.css" layer(report);
+@import "./styles/report/work-kind.css" layer(report);
+@import "./styles/report/open-questions.css" layer(report);
+@import "./styles/report/code-map.css" layer(report);
+@import "./styles/report/work-chat.css" layer(report);
+@import "./styles/report/build-check.css" layer(report);
+@import "./styles/shell/panes.css" layer(shell);
+@import "./styles/shell/designer-panels.css" layer(shell);
+@import "./styles/shell/secret-prompt.css" layer(shell);
+@import "./styles/shell/sidebar.css" layer(shell);
+@import "./styles/shell/command-palette.css" layer(shell);
+@import "./styles/shell/tooltips.css" layer(shell);
+@import "./styles/shell/status-bar.css" layer(shell);
+@import "./styles/shell/empty-states.css" layer(shell);
+@import "./styles/shell/workflow.css" layer(shell);
+@import "./styles/shell/choose-input.css" layer(shell);
+@import "./styles/shell/files-ask-ai.css" layer(shell);
+@import "./styles/shell/playground-dock.css" layer(shell);
+@import "./styles/shell/tools-review.css" layer(shell);
+@import "./styles/shell/wizard.css" layer(shell);
+@import "./styles/shell/designer-dialog.css" layer(shell);
+@import "./styles/shell/run-approvals.css" layer(shell);
+@import "./styles/shell/new-menu.css" layer(shell);
+@import "./styles/shell/home.css" layer(shell);
+@import "./styles/shell/section-tabs.css" layer(shell);
+@import "./styles/shell/help-panel.css" layer(shell);
+@import "./styles/shell/skeleton.css" layer(shell);
+@import "./styles/shell/crumbs.css" layer(shell);
+@import "./styles/shell/keys-sheet.css" layer(shell);
+@import "./styles/shell/splash.css" layer(shell);
+@import "./styles/shell/files-fold.css" layer(shell);
+@import "./styles/tool-share.css";
+@import "./styles/utilities.css";

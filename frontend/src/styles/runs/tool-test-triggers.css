@@ -1,0 +1,132 @@
+/* Tools › Test › Run with arguments */
+.tt-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 16px;
+}
+.tt-field > span {
+  display: block;
+  margin-bottom: 4px;
+}
+.tt-field input,
+.tt-field select,
+.tt-field textarea {
+  width: 100%;
+}
+.tt-mono {
+  font-family: var(--font-mono);
+}
+.tt-secrets {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+.tt-secrets h4 {
+  margin: 0;
+}
+.tt-result {
+  margin-top: 12px;
+  border-left: 3px solid var(--border);
+  padding-left: 10px;
+  display: grid;
+  gap: 6px;
+}
+.tt-case-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.tt-cases {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.tt-proposal {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.tt-params {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.tt-params th,
+.tt-params td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+/* Flow designer: the flow changed on disk while edited here */
+.fl-conflict {
+  margin: 8px 12px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+/* Flow Designer › Inputs › Triggers */
+.fl-triggers {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.fl-triggers h4 {
+  margin: 0;
+}
+.fl-trigger {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+.fl-trigger.off {
+  opacity: 0.7;
+}
+/* the cards fit a narrow inspector: their column shrinks, button rows wrap */
+.fl-triggers,
+.fl-trigger {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fl-trigger .seg,
+.fl-triggers > .row-actions {
+  flex-wrap: wrap;
+}
+.fl-trigger textarea,
+.fl-trigger select {
+  max-width: 100%;
+}
+.fl-trigger-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.fl-trigger-name {
+  flex: 1;
+  min-width: 0;
+}
+.fl-trigger-every {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.fl-trigger-every input[type="number"] {
+  width: 6em;
+}
+.fl-node-sched {
+  font-size: 11px;
+  color: var(--ok);
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 10px 4px;
+}
+.badge-sched {
+  color: var(--ok);
+}

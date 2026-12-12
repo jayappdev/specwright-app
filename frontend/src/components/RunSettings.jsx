@@ -79,7 +79,7 @@ export function RunSettings({ wf, open }) {
           />{" "}
           Approval gate after {st.title}
         </label>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted u-m0">
           0 means no limit. A run that exceeds a budget is stopped and marked rejected.
         </p>
       </div>

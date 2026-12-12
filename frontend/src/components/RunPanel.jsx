@@ -574,7 +574,7 @@ export function RunPanel({ st, evs, running }) {
             </div>
           )}
         </div>
-        <p className="muted" style={{ marginTop: 6 }}>
+        <p className="muted u-mt6">
           Token-shaped strings and secret values are redacted before events are published or recorded.
         </p>
       </>
@@ -619,7 +619,7 @@ export function RunPanel({ st, evs, running }) {
           <div className="mstat">
             <b>{ctxPct}%</b>
             <span>Context used</span>
-            <span className="bar-track" style={{ marginTop: 4 }}>
+            <span className="bar-track u-mt4">
               <span className="bar-fill" style={{ width: ctxPct + "%" }} />
             </span>
           </div>

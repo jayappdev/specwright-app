@@ -102,7 +102,7 @@ export function StepFixPanel({ st, s }) {
         <textarea
           rows={4}
           value={fx.expected}
-          style={{ fontFamily: "var(--font-mono)" }}
+          className="u-mono"
           placeholder={"e.g. | Ticker | Price |\n|---|---|\n| AMZN | 265.58 |"}
           onChange={(e) => set("expected", e.target.value)}
         />

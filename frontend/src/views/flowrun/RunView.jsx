@@ -253,7 +253,7 @@ function ReviewStep({ st }) {
           <Icon.x /> Stop the flow
         </button>
       </div>
-      <div className="tabs" role="tablist" style={{ marginTop: 12 }}>
+      <div className="tabs u-mt12" role="tablist">
         {[
           ["refine", "Refine with AI"],
           ["command", "Run a command"],
@@ -296,7 +296,7 @@ function ReviewStep({ st }) {
             <input
               value={d.command || ""}
               placeholder="e.g. jq '.items[] | .name'   or   sort -u   or   grep -v DEBUG"
-              style={{ fontFamily: "var(--font-mono)" }}
+              className="u-mono"
               onChange={(e) => setD("command", e.target.value)}
             />
             <small className="muted">
@@ -352,7 +352,7 @@ function ReviewStep({ st }) {
                   <textarea
                     rows={/sql|query|body|json/i.test(k) ? 3 : 1}
                     value={d.node.args[k]}
-                    style={{ fontFamily: "var(--font-mono)" }}
+                    className="u-mono"
                     onChange={(e) => {
                       d.node.args[k] = e.target.value;
                       update();

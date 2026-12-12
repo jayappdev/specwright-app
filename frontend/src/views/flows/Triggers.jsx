@@ -74,10 +74,7 @@ export function TriggersEditor() {
   return (
     <div className="fl-triggers">
       <h4>
-        Triggers{" "}
-        <span className="muted" style={{ fontWeight: 400, textTransform: "none" }}>
-          · start this flow by itself
-        </span>
+        Triggers <span className="muted u-fw-normal u-case-none">· start this flow by itself</span>
       </h4>
       {!list.length && (
         <p className="muted fl-help">

@@ -1,0 +1,20 @@
+/* ---- playground: the prompt box docked under an open run ------------------------- */
+.pg-dock {
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  z-index: 4;
+  margin-bottom: calc(-1 * var(--pad));
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: 0 -8px 24px -12px rgb(0 0 0 / 0.35);
+}
+.pg-dock textarea {
+  min-height: 3.2em;
+}
+.pg-dock .row-actions {
+  margin-top: 6px;
+}
+.pg-dock-cont {
+  margin-bottom: 6px;
+  font-size: max(11px, 0.92em);
+}

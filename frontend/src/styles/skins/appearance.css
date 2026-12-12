@@ -1,0 +1,101 @@
+/* Appearance: style samples, font preview, matching-style hint */
+.att-bar {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.att-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.att-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+.att-actions svg {
+  width: 14px;
+  height: 14px;
+}
+.att-hint {
+  font-size: 0.85em;
+}
+.att-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.att-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.att-chip.saving {
+  opacity: 0.7;
+}
+.att-chip img,
+.att-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex: none;
+}
+.att-icon {
+  display: grid;
+  place-items: center;
+  font-size: max(11px, 0.68em);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: var(--code-bg);
+  color: var(--muted);
+}
+.att-icon.att-pdf {
+  background: color-mix(in srgb, var(--error) 18%, transparent);
+  color: var(--error);
+}
+.att-icon.att-image {
+  background: color-mix(in srgb, var(--info) 18%, transparent);
+  color: var(--info);
+}
+.att-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.att-size {
+  color: var(--muted);
+  font-size: max(11px, 0.82em);
+  white-space: nowrap;
+}
+.att-x {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px;
+  display: grid;
+}
+.att-x:hover {
+  color: var(--fg);
+}
+.att-zone {
+  transition:
+    box-shadow 0.12s,
+    border-color 0.12s;
+}
+.att-drop-over {
+  border-color: var(--focus) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent);
+}

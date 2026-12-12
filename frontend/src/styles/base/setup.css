@@ -1,0 +1,105 @@
+/* First-run setup */
+.setup {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+}
+.setup-card {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+.setup-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.setup-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.setup-choice.active {
+  border-color: var(--activity-accent, currentColor);
+  box-shadow: 0 0 0 1px var(--activity-accent, currentColor);
+}
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.setup-input {
+  display: flex;
+  gap: 8px;
+}
+.setup-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.app > .main.main-full {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.row.extension {
+  border-left: 3px solid var(--activity-accent);
+}
+.ext-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 640px;
+}
+.ext-form input,
+.ext-form textarea {
+  padding: 6px 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.ext-form textarea {
+  font-family: var(--font-mono);
+  resize: vertical;
+}
+
+/* a part of the app that failed to render (ErrorBoundary) */
+.err-boundary {
+  margin: 16px;
+  max-width: 760px;
+  border-color: var(--error, #d33);
+}
+.err-boundary.full {
+  margin: 48px auto;
+}
+.err-boundary-msg {
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.err-boundary.floating {
+  position: fixed;
+  top: 56px;
+  right: 16px;
+  width: min(460px, calc(100vw - 32px));
+  margin: 0;
+  z-index: 200;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}

@@ -48,7 +48,7 @@ export function PublishStage({ tb, d, set }) {
         them but never change, replace or remove them. The tool is signed with your admin key; any edit made
         outside admin mode breaks the signature and the app stops running it.
       </p>
-      <dl className="kv" style={{ marginTop: 12 }}>
+      <dl className="kv u-mt12">
         <dt>Name</dt>
         <dd>
           <code>{d.name}</code>
@@ -78,12 +78,12 @@ export function PublishStage({ tb, d, set }) {
         </dd>
       </dl>
       {!passed && (
-        <div className="banner" style={{ marginTop: 10, borderColor: "var(--warn)" }}>
+        <div className="banner u-mt10 u-border-warn">
           Managed tools must pass a test before they are published.
         </div>
       )}
       {!S.admin?.unlocked && (
-        <div className="banner error" style={{ marginTop: 10 }}>
+        <div className="banner error u-mt10">
           Admin mode is locked. Unlock it on the Admin screen to publish.
         </div>
       )}
@@ -106,7 +106,7 @@ export function SaveStage({ tb, d, set }) {
     <div className="card">
       <h3>{npm ? "Approve this npm script?" : "Where should this tool live?"}</h3>
       {!npm && (
-        <div className="setup-choices" role="radiogroup" aria-label="Scope" style={{ marginTop: 8 }}>
+        <div className="setup-choices u-mt8" role="radiogroup" aria-label="Scope">
           <button
             type="button"
             role="radio"
@@ -134,7 +134,7 @@ export function SaveStage({ tb, d, set }) {
           </button>
         </div>
       )}
-      <dl className="kv" style={{ marginTop: 12 }}>
+      <dl className="kv u-mt12">
         <dt>Name</dt>
         <dd>
           <code>{d.name}</code>
@@ -165,7 +165,7 @@ export function SaveStage({ tb, d, set }) {
         </dd>
       </dl>
       {!passed && !npm && (
-        <div className="banner" style={{ marginTop: 10, borderColor: "var(--warn)" }}>
+        <div className="banner u-mt10 u-border-warn">
           The tool has not passed a test.{" "}
           {tb.scope === "global"
             ? "Global tools must pass a test before they can be submitted."

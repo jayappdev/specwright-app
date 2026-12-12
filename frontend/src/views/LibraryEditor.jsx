@@ -283,14 +283,13 @@ function ScriptAI() {
       <div className="card-head">
         <Icon.spark />
         <h3>{has ? "Change it with AI" : "Write it with AI"}</h3>
-        <span className="muted" style={{ fontWeight: 400 }}>
+        <span className="muted u-fw-normal">
           {has
             ? "say what to change; the AI edits the script below"
             : "not sure how to write it? describe what it should do"}
         </span>
         <button
-          className="link"
-          style={{ marginLeft: "auto" }}
+          className="link u-ml-auto"
           onClick={() => {
             a.open = false;
             update();
@@ -442,7 +441,7 @@ export function LibraryEditor() {
           ) : (
             <span className="badge">this project</span>
           )}
-          <button className="link" style={{ marginLeft: "auto" }} onClick={close} aria-label="Close">
+          <button className="link u-ml-auto" onClick={close} aria-label="Close">
             Close
           </button>
         </header>
@@ -520,7 +519,7 @@ export function LibraryEditor() {
                   <option value="">No skill · shared .codegen/scripts/</option>
                 </select>
               ) : (
-                <input value={e.skill} disabled style={{ fontFamily: "var(--font-mono)" }} />
+                <input value={e.skill} disabled className="u-mono" />
               )}
               {e.chooseSkill && !skills.length && (
                 <small className="muted">
@@ -540,7 +539,7 @@ export function LibraryEditor() {
               disabled={g && !gfile && !e.isNew}
               placeholder={script ? "gen-dto.sh" : doc ? "docs/api.md" : "orders-domain"}
               aria-invalid={!!e.name && !nameOk}
-              style={{ fontFamily: "var(--font-mono)" }}
+              className="u-mono"
               onChange={(x) => {
                 e.name = x.target.value;
                 if (script && !e.content) e.content = SCRIPT_TEMPLATE(e.name);
@@ -584,7 +583,7 @@ export function LibraryEditor() {
             <span className="spinner" /> Loading…
           </div>
         ) : script ? (
-          <label className="field" style={{ flex: 1 }}>
+          <label className="field u-grow">
             <span className="muted">Script</span>
             <textarea
               className="editor lib-code"
@@ -599,7 +598,7 @@ export function LibraryEditor() {
             />
           </label>
         ) : doc && !md ? (
-          <label className="field" style={{ flex: 1 }}>
+          <label className="field u-grow">
             <span className="muted">File</span>
             <textarea
               className="editor lib-code"
@@ -613,7 +612,7 @@ export function LibraryEditor() {
             />
           </label>
         ) : doc ? (
-          <div className="field" style={{ flex: 1 }}>
+          <div className="field u-grow">
             <span className="muted">Document (Markdown)</span>
             <RichEditor
               key={e.key}
@@ -628,7 +627,7 @@ export function LibraryEditor() {
             />
           </div>
         ) : (
-          <div className="field" style={{ flex: 1 }}>
+          <div className="field u-grow">
             <span className="muted">Skill (SKILL.md)</span>
             <RichEditor
               key={e.key}

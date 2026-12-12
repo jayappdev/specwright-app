@@ -1,0 +1,19 @@
+/* ---- wizard: one section at a time ------------------------------------------------- */
+.wiz-all {
+  margin-top: 10px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  font-size: max(11px, 0.92em);
+}
+.wiz-nav a .badge {
+  margin-left: auto;
+}
+.wiz-steps {
+  margin-top: 4px;
+}
+@media (max-width: 860px) {
+  .wiz-all {
+    border-top: 0;
+    margin-top: 0;
+  }
+}

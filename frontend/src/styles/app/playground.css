@@ -1,0 +1,81 @@
+/* ---- playground ---- */
+.pg-composer textarea {
+  font-family: var(--font-body);
+  font-size: 1.02em;
+}
+.pg-model input {
+  width: 200px;
+}
+.pg-item-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.pg .run-item-top {
+  gap: 8px;
+}
+.pg-text {
+  padding: 4px 0;
+  line-height: 1.6;
+}
+.pg-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pg-tool {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.pg-tool.is-error {
+  border-color: var(--error);
+}
+.pg-tool > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  min-width: 0;
+}
+.pg-tool > summary::-webkit-details-marker {
+  display: none;
+}
+.pg-tool > summary svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+}
+.pg-tool-n {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  display: grid;
+  place-items: center;
+  font-size: max(11px, 0.75em);
+  font-weight: 600;
+  flex: none;
+}
+.pg-tool.is-error .tool-state {
+  color: var(--error);
+}
+.pg-tool-body {
+  padding: 0 10px 10px;
+}
+.pg-more > summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.pg-more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}

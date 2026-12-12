@@ -72,7 +72,7 @@ export function AITestStage({ tb, d, set, missing }) {
             disabled={t?.running}
           />
         </div>
-        <label className="check" style={{ marginTop: 8 }}>
+        <label className="check u-mt8">
           <input
             type="checkbox"
             checked={tb.autoFix !== false}
@@ -81,13 +81,13 @@ export function AITestStage({ tb, d, set, missing }) {
           Fix automatically with AI when the test fails (up to {MAX_FIX} attempts)
         </label>
         {missing.length > 0 && (
-          <p className="muted" style={{ marginTop: 8, color: "var(--warn)" }}>
+          <p className="muted u-mt8 u-text-warn">
             <Icon.warn /> {missing.map((s) => s.name).join(", ")} has no value. Set the environment variable,
             enter it under Review › Secrets, or switch it to “Ask me”.
           </p>
         )}
         {(d.secrets || []).some((s) => S.secretInfo[s.name]?.via === "ask") && (
-          <p className="muted" style={{ marginTop: 8 }}>
+          <p className="muted u-mt8">
             You will be asked for{" "}
             {(d.secrets || [])
               .filter((s) => S.secretInfo[s.name]?.via === "ask")

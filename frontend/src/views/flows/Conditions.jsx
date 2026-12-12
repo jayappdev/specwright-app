@@ -26,7 +26,7 @@ export function EdgeInspector({ e }) {
           </h3>
           <small className="muted">Connection</small>
         </div>
-        <button className="link" style={{ marginLeft: "auto" }} onClick={removeSelected}>
+        <button className="link u-ml-auto" onClick={removeSelected}>
           Delete
         </button>
       </div>
@@ -106,13 +106,12 @@ function CondEditor({ cond, onChange, depth = 0, what = "the data", listId }) {
         ) : (
           <div key={i} className="fl-rule">
             <input
-              className="fl-rule-field"
+              className="fl-rule-field u-mono"
               aria-label="Field"
               list={listId}
               data-path="1"
               placeholder="field, e.g. customer.tier (empty: the whole value)"
               value={r.field || ""}
-              style={{ fontFamily: "var(--font-mono)" }}
               {...track}
               onChange={(e) => setRule(i, "field", e.target.value)}
             />
@@ -593,7 +592,7 @@ export function AggregateInspector({ n, set }) {
                   {...track}
                   placeholder={m.fn === "count" ? "field (empty: rows)" : "field, e.g. total"}
                   value={m.field || ""}
-                  style={{ fontFamily: "var(--font-mono)" }}
+                  className="u-mono"
                   onChange={(e) => {
                     ms[i] = { ...m, field: e.target.value };
                     put();
