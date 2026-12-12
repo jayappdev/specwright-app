@@ -42,3 +42,17 @@ describe("a run's events, worked on once per change", () => {
     expect(performance.now() - t).toBeLessThan(200);
   });
 });
+
+describe("History's replay position", () => {
+  it("gives the same array while neither the run nor the position changes", async () => {
+    const { upTo } = await import("./evCache.js");
+    const evs = [{ seq: 1 }, { seq: 2 }, { seq: 3 }];
+    expect(upTo(evs, 3)).toBe(evs); // the whole run: its own array
+    const two = upTo(evs, 2);
+    expect(two.map((e) => e.seq)).toEqual([1, 2]);
+    expect(upTo(evs, 2)).toBe(two); // a redraw: the same, so the caches hold
+    evs.push({ seq: 4 });
+    expect(upTo(evs, 4)).toBe(evs);
+    expect(upTo(evs, 1)).not.toBe(two);
+  });
+});

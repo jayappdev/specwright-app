@@ -43,3 +43,17 @@ export const resultsOf = cached((evs) => {
   }
   return out;
 });
+
+// upTo: a run's first n events (History's replay position), the same
+// array each time while neither changes; the whole run is the run's own
+// array. A new slice on every redraw missed every cache above: History
+// redid all the work for the open run on each event of a running step.
+const prefixes = new WeakMap();
+export function upTo(evs, n) {
+  if (!Array.isArray(evs) || n >= evs.length) return evs;
+  const c = prefixes.get(evs);
+  if (c && c.n === n && c.len === evs.length) return c.arr;
+  const arr = evs.slice(0, Math.max(0, n));
+  prefixes.set(evs, { n, len: evs.length, arr });
+  return arr;
+}

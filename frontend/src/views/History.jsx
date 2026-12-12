@@ -22,6 +22,7 @@ import { TimeSaved } from "../components/TimeSaved.jsx";
 import { registerPlace } from "../navigation.js";
 import { RunListBar, RunGroup, PickBox, RunActions, visibleRuns, hk } from "../RunHousekeeping.jsx";
 import { foldJobs } from "./runJobs.js";
+import { upTo } from "../evCache.js";
 
 let timer;
 function stop() {
@@ -303,7 +304,7 @@ export function History() {
   const run = h.runs.find((r) => r.id === h.sel),
     evs = S.events[h.sel] || [];
   useReplayKeys(evs.length);
-  const shown = evs.slice(0, h.pos);
+  const shown = upTo(evs, h.pos); // the same array while nothing changed (evCache.js)
   return (
     <div className="hist">
       <Pane k="history" v="--pane-l" pane=".ftree" min={220} max={560} label="Resize the run list" />
