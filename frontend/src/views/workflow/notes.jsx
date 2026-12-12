@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { backend } from "../../backend.js";
-import { S, update, toast, errMsg } from "../../store.js";
+import { S, update, toast, errMsg, loadSlices } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { loadChangeReport } from "../ChangeReport.jsx";
 import { loadCodeMap } from "../CodeMap.jsx";
@@ -137,6 +137,21 @@ export function NextActions({ wf, link }) {
                 : "Next slice"}
         </button>
       )}
+      {fix && (
+        <button
+          className={cls}
+          title={`Set S${fix.n} aside to revisit later and go on to the next slice`}
+          onClick={() =>
+            backend
+              .SetSliceAside(fix.n, true)
+              .then(() => backend.NextSlice())
+              .then(loadSlices)
+              .catch((e) => toast(errMsg(e), "error"))
+          }
+        >
+          {p.next ? `Skip to S${p.next.n}, revisit S${fix.n} later` : `Set S${fix.n} aside`}
+        </button>
+      )}
       <button
         className={cls}
         style={link && !t.slices ? { marginLeft: "auto" } : undefined}
@@ -154,29 +169,41 @@ export function SliceCount() {
   const p = S.slices;
   if (!p?.slices?.length) return null;
   const n = p.slices.length,
-    unchecked = p.done - p.passed,
+    aside = p.aside || [],
+    unchecked = p.done - p.passed - aside.length,
     fix = p.why === "fix" ? p.work : null;
   return (
-    <div className={"banner slice-count" + (p.left === 0 ? " all-done" : "")}>
+    <div className={"banner slice-count" + (p.left === 0 && !fix && !aside.length ? " all-done" : "")}>
       <div className="slice-count-text">
         {fix && (
           <>
             <b style={{ color: "var(--warn)" }}>
               S{fix.n} {fix.name} failed its check ({fix.check}).
             </b>{" "}
-            Next slice fixes it before going on.{" "}
+            Next slice fixes it before going on, or{" "}
+            <button className="link" onClick={() => setAside(fix.n, true)}>
+              set it aside to revisit later
+            </button>
+            .{" "}
           </>
         )}
         {p.left === 0 && !fix ? (
-          <>
-            <b>All {n} slices done.</b> Start the next change when you are ready.
-          </>
+          aside.length ? (
+            <>
+              <b>Every slice is done; {aside.length} set aside to revisit.</b>
+            </>
+          ) : (
+            <>
+              <b>All {n} slices done.</b> Start the next change when you are ready.
+            </>
+          )
         ) : (
           <>
             <b>
               Slices: {p.done} of {n} done · {p.left} left
             </b>
             {unchecked > 0 && <span className="muted"> ({unchecked} not verified yet)</span>}
+            {aside.length > 0 && <span style={{ color: "var(--warn)" }}> · {aside.length} set aside</span>}
             {p.next && (
               <>
                 {" "}
@@ -187,6 +214,7 @@ export function SliceCount() {
         )}
         <span className="muted"> · {p.folder}/slices.md</span>
       </div>
+      {aside.length > 0 && <SlicesAside aside={aside} />}
       <SliceLoopControl p={p} />
       <div
         className="dz-bar"
@@ -195,6 +223,7 @@ export function SliceCount() {
       >
         <span className="dz-bar-ok" style={{ width: `${(100 * p.passed) / n}%` }} />
         <span className="dz-bar-wait" style={{ width: `${(100 * unchecked) / n}%` }} />
+        <span style={{ width: `${(100 * aside.length) / n}%`, background: "var(--warn)" }} />
       </div>
     </div>
   );
@@ -240,6 +269,47 @@ function SliceLoopControl({ p }) {
           </button>
           <span className="muted">without stopping for approval</span>
         </>
+      )}
+    </div>
+  );
+}
+
+// setAside sets slice n's failed check aside to revisit later, or takes it
+// back (n 0: every slice set aside) so Next slice fixes it next
+function setAside(n, aside) {
+  backend
+    .SetSliceAside(n, aside)
+    .then((p) => {
+      S.slices = p?.slices?.length ? p : null;
+      update();
+    })
+    .catch((e) => toast(errMsg(e), "error"));
+}
+
+// SlicesAside: the failed slices set aside to revisit (core/slices.go)
+function SlicesAside({ aside }) {
+  return (
+    <div className="slices-aside">
+      <b>Set aside to revisit</b>{" "}
+      <span className="muted">(their check failed; the slices after them went on)</span>
+      <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
+        {aside.map((s) => (
+          <li key={s.n}>
+            <b>S{s.n}</b> {s.name} <span className="muted">· {s.check}</span>{" "}
+            <button className="link" title="Next slice fixes it next" onClick={() => setAside(s.n, false)}>
+              Revisit
+            </button>
+          </li>
+        ))}
+      </ul>
+      {aside.length > 1 && (
+        <button
+          className="btn secondary"
+          title="Next slice (or Run all slices) fixes them one by one, first to last"
+          onClick={() => setAside(0, false)}
+        >
+          Revisit all {aside.length}
+        </button>
       )}
     </div>
   );

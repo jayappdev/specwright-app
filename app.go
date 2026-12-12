@@ -1609,3 +1609,9 @@ func (a *App) RunAllSlices() (*workflow.Workflow, error) { return ok(a.hub.RunAl
 
 // StopSliceLoop stops Run all slices after the step under way.
 func (a *App) StopSliceLoop() (*workflow.Workflow, error) { return ok(a.hub.StopSliceLoop()) }
+
+// SetSliceAside sets slice n's failed check aside to revisit later, or
+// takes it back so Next slice fixes it next (n 0: every slice set aside).
+func (a *App) SetSliceAside(n int, aside bool) (core.SliceProgress, error) {
+	return ok(a.hub.SetSliceAside(n, aside))
+}

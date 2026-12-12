@@ -71,7 +71,7 @@ type Hub struct {
 	chats      chatState           // live chat sessions (chatflow.go)
 	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
-	sliceFixes map[int]int         // Run all slices: fixes tried per slice (sliceloop.go)
+	sliceFails int                 // Run all slices: slices failed in a row (sliceloop.go)
 	flowRuns   map[string]*flowRun // live flow runs
 	resultsWG  sync.WaitGroup      // results folders being written
 	closing    bool                // Close has started: no new results writes

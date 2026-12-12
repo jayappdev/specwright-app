@@ -2,9 +2,12 @@ package core
 
 // Run all slices (Modernize, Migrate): Next slice and Verify slice run
 // one after the other without a gate, slice after slice, until every slice
-// in slices.md passed its check. A slice whose check fails is fixed by the
-// next Next slice (sliceToWork), at most sliceFixTries times; then the
-// loop stops for a person. It also stops when a run fails, is cancelled,
+// in slices.md was done and checked. A slice whose check fails is set
+// aside to revisit later (an upgrade's slices can fail in between, until
+// a later slice lands) and the loop goes on; it stops when sliceFailStop
+// slices fail in a row (the build is likely broken). Revisiting a slice
+// (SetSliceAside) makes it the next one Next slice fixes, in or out of
+// the loop. The loop also stops when a run fails, is cancelled,
 // goes over budget or leaves open questions, and when it is turned off
 // (the run under way finishes first).
 
@@ -19,8 +22,9 @@ import (
 	"codegen/internal/workflow"
 )
 
-// sliceFixTries: how many times the loop fixes one slice before it stops.
-const sliceFixTries = 2
+// sliceFailStop: this many slices failing their check in a row stop the
+// loop.
+const sliceFailStop = 3
 
 // RunAllSlices turns Run all slices on and starts the next step of the
 // loop: Next slice, or Verify slice when the slice is done but not
@@ -59,7 +63,7 @@ func (h *Hub) RunAllSlices() (*workflow.Workflow, error) {
 		first = h.wf.Steps[check].ID
 	}
 	h.wf.SliceLoop = true
-	h.sliceFixes = map[int]int{}
+	h.sliceFails = 0
 	err = workflow.Save(root, h.wf)
 	h.mu.Unlock()
 	if err != nil {
@@ -146,27 +150,43 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 		h.stopSliceLoop(stepID, err.Error())
 		return true
 	}
+	// the slice just checked failed: set aside to revisit, and on
+	h.mu.Lock()
+	if p.Why == "fix" {
+		h.sliceFails++
+	} else {
+		h.sliceFails = 0
+	}
+	fails := h.sliceFails
+	h.mu.Unlock()
+	if p.Why == "fix" {
+		failed := *p.Work
+		if p, err = h.SetSliceAside(failed.N, true); err != nil {
+			h.stopSliceLoop(stepID, err.Error())
+			return true
+		}
+		h.Bus.Publish(bus.Event{Type: "sliceloop.aside", Step: stepID,
+			Summary: fmt.Sprintf("S%d %s failed its check (%s): set aside to revisit later.", failed.N, failed.Name, failed.Check)})
+		if fails >= sliceFailStop {
+			h.stopSliceLoop(stepID, fmt.Sprintf("%d slices in a row failed their check (the last S%d %s): the build may be broken. See %s, then revisit the slices set aside.", fails, failed.N, failed.Name, failed.Check))
+			return true
+		}
+	}
 	switch {
 	case p.Work == nil:
 		h.stopSliceLoop("", "")
 		msg := fmt.Sprintf("All %d slices in %s/slices.md are done and verified.", len(p.Slices), p.Folder)
+		if len(p.Aside) > 0 {
+			var names []string
+			for _, s := range p.Aside {
+				names = append(names, fmt.Sprintf("S%d %s", s.N, s.Name))
+			}
+			msg = fmt.Sprintf("Every slice in %s/slices.md is done; %d of %d failed their check and are set aside to revisit: %s.", p.Folder, len(p.Aside), len(p.Slices), strings.Join(names, ", "))
+		}
 		h.Bus.Publish(bus.Event{Type: "sliceloop.done", Step: stepID, Summary: msg})
-		_ = h.desktopNotify("All slices done", msg, "")
+		_ = h.desktopNotify("Run all slices finished", msg, "")
 	case p.Why == "finish":
 		h.stopSliceLoop(stepID, fmt.Sprintf("%s wrote no verdict for S%d.", st.Title, p.Work.N))
-	case p.Why == "fix":
-		h.mu.Lock()
-		if h.sliceFixes == nil {
-			h.sliceFixes = map[int]int{}
-		}
-		h.sliceFixes[p.Work.N]++
-		n := h.sliceFixes[p.Work.N]
-		h.mu.Unlock()
-		if n > sliceFixTries {
-			h.stopSliceLoop(stepID, fmt.Sprintf("S%d %s still fails its check after %d fixes: see %s.", p.Work.N, p.Work.Name, sliceFixTries, p.Work.Check))
-			return true
-		}
-		h.startWhenFree("slice", h.nextSliceRun)
 	default:
 		h.startWhenFree("slice", h.nextSliceRun)
 	}
