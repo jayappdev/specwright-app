@@ -170,7 +170,7 @@ export function SliceCount() {
   if (!p?.slices?.length) return null;
   const n = p.slices.length,
     aside = p.aside || [],
-    unchecked = p.done - p.passed - aside.length,
+    unchecked = p.done - p.passed - aside.filter((s) => s.done).length,
     fix = p.why === "fix" ? p.work : null;
   return (
     <div className={"banner slice-count" + (p.left === 0 && !fix && !aside.length ? " all-done" : "")}>

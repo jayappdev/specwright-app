@@ -72,6 +72,7 @@ type Hub struct {
 	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
 	sliceFails int                 // Run all slices: slices failed in a row (sliceloop.go)
+	sliceLast  int                 // Run all slices: the slice its last Next slice worked on
 	flowRuns   map[string]*flowRun // live flow runs
 	resultsWG  sync.WaitGroup      // results folders being written
 	closing    bool                // Close has started: no new results writes

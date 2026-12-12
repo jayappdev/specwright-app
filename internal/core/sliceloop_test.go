@@ -154,3 +154,48 @@ func TestRunAllSlicesNeedsThePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A slice Next slice cannot finish (it does not compile) is not ticked:
+// its failed check, or the same slice coming back with no verdict, sets
+// it aside, and the loop goes on instead of starting it again and again.
+func TestRunAllSlicesUnfinishedSlice(t *testing.T) {
+	for _, marker := range []string{"[mock:nocompile]", "[mock:wrongcheck]"} {
+		t.Run(marker, func(t *testing.T) {
+			h, dir := startSliced(t, "## C1 Build\n- [ ] S1 a: a\n- [ ] S2 b: b "+marker+"\n- [ ] S3 c: c\n")
+			ch, unsub := h.Bus.Subscribe(4096, nil)
+			defer unsub()
+			if _, err := h.RunAllSlices(); err != nil {
+				t.Fatal(err)
+			}
+			to := time.After(60 * time.Second)
+			for done := false; !done; {
+				select {
+				case e := <-ch:
+					switch e.Type {
+					case "sliceloop.stopped":
+						t.Fatal(e.Summary)
+					case "sliceloop.done":
+						if !strings.Contains(e.Summary, "set aside to revisit: S2 b") {
+							t.Fatal(e.Summary)
+						}
+						done = true
+					}
+				case <-to:
+					t.Fatal("the loop did not finish")
+				}
+			}
+			b, _ := os.ReadFile(filepath.Join(dir, "slices-log.md"))
+			if got := strings.Join(strings.Fields(string(b)), " "); got != "S1 S2 S3" {
+				t.Fatal("S2 once, then S3:", got)
+			}
+			p, _ := h.SliceProgress()
+			if len(p.Aside) != 1 || p.Aside[0].N != 2 || p.Aside[0].Done || p.Left != 0 || p.Done != 2 {
+				t.Fatalf("%+v", p)
+			}
+			// revisited, it is the slice Next slice fixes
+			if p, _ := h.SetSliceAside(2, false); p.Why != "fix" || p.Work.N != 2 {
+				t.Fatalf("%+v", p)
+			}
+		})
+	}
+}

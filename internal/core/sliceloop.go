@@ -14,6 +14,8 @@ package core
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -63,7 +65,7 @@ func (h *Hub) RunAllSlices() (*workflow.Workflow, error) {
 		first = h.wf.Steps[check].ID
 	}
 	h.wf.SliceLoop = true
-	h.sliceFails = 0
+	h.sliceFails, h.sliceLast = 0, 0
 	err = workflow.Save(root, h.wf)
 	h.mu.Unlock()
 	if err != nil {
@@ -73,6 +75,9 @@ func (h *Hub) RunAllSlices() (*workflow.Workflow, error) {
 	if first == "" {
 		err = h.nextSliceRun()
 	} else {
+		if first == "slice" {
+			h.noteSliceRun()
+		}
 		_, err = h.RunStep(first)
 	}
 	if err != nil {
@@ -150,6 +155,21 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 		h.stopSliceLoop(stepID, err.Error())
 		return true
 	}
+	// the same slice again, not ticked, with no failed check (its check
+	// looked at another slice): it is failed, not next
+	h.mu.RLock()
+	last := h.sliceLast
+	h.mu.RUnlock()
+	if p.Why == "next" && last != 0 && p.Work.N == last {
+		if err := h.failUnfinished(p, last); err != nil {
+			h.stopSliceLoop(stepID, err.Error())
+			return true
+		}
+		if p, err = h.SliceProgress(); err != nil {
+			h.stopSliceLoop(stepID, err.Error())
+			return true
+		}
+	}
 	// the slice just checked failed: set aside to revisit, and on
 	h.mu.Lock()
 	if p.Why == "fix" {
@@ -199,8 +219,39 @@ func (h *Hub) nextSliceRun() error {
 	if err := h.NextSlice(); err != nil {
 		return err
 	}
+	h.noteSliceRun()
 	_, err := h.RunStep("slice")
 	return err
+}
+
+// noteSliceRun remembers the slice this Next slice works on, for the
+// guard in sliceLoopNext.
+func (h *Hub) noteSliceRun() {
+	n := 0
+	if p, err := h.SliceProgress(); err == nil && p.Work != nil {
+		n = p.Work.N
+	}
+	h.mu.Lock()
+	h.sliceLast = n
+	h.mu.Unlock()
+}
+
+// failUnfinished records slice n as failed when Next slice left it
+// unticked and its check gave it no verdict (it checked another slice):
+// its check file says NOT VERIFIED, and why.
+func (h *Hub) failUnfinished(p SliceProgress, n int) error {
+	root, err := h.need()
+	if err != nil {
+		return err
+	}
+	h.mu.RLock()
+	dir := filepath.Join(root, filepath.FromSlash(h.profile.SpecProject), filepath.FromSlash(p.Folder))
+	h.mu.RUnlock()
+	path := filepath.Join(dir, fmt.Sprintf("verify-S%d.md", n))
+	if _, err := os.Stat(path); err == nil {
+		return markAside(path, false) // a verdict of its own: read again
+	}
+	return os.WriteFile(path, []byte(fmt.Sprintf("Next slice did not finish S%d: it is not ticked in slices.md, and the check gave it no verdict. See slices-log.md for what failed.\n\nNOT VERIFIED\n", n)), 0o644)
 }
 
 // startWhenFree runs start once the run that just ended has let go (the

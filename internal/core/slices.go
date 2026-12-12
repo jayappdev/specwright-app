@@ -128,7 +128,8 @@ type SliceProgress struct {
 // a slice whose check failed, and a rerun of Next slice (Request changes)
 // started the next slice instead of finishing its own: the person ran the
 // same slice again and again. In order:
-//   - "fix": the first slice ticked whose check failed, unless it was set
+//   - "fix": the first slice whose check failed, ticked or not (Next slice
+//     leaves a slice it could not finish unticked), unless it was set
 //     aside to revisit later;
 //   - "finish": the last slice ticked, when it has no check yet (Next
 //     slice did it, Verify slice has not run);
@@ -136,7 +137,10 @@ type SliceProgress struct {
 func sliceToWork(ss []Slice) (*Slice, string) {
 	last := -1
 	for i, s := range ss {
-		if s.Done && s.Check != "" && !s.Passed && !s.Aside {
+		// ticked or not: a slice Next slice could not finish (it does not
+		// compile) is not ticked, and its check failed; taken as the next
+		// slice, it was started again and again
+		if s.Check != "" && !s.Passed && !s.Aside {
 			return &ss[i], "fix"
 		}
 		if s.Done {
@@ -147,7 +151,7 @@ func sliceToWork(ss []Slice) (*Slice, string) {
 		return &ss[last], "finish"
 	}
 	for i, s := range ss {
-		if !s.Done {
+		if !s.Done && !s.Aside {
 			return &ss[i], "next"
 		}
 	}
@@ -184,6 +188,7 @@ func (h *Hub) SliceProgress() (SliceProgress, error) {
 			if s.Passed {
 				p.Passed++
 			}
+		case s.Aside: // not finished, set aside: not left either
 		default:
 			p.Left++
 			if p.Next == nil {
