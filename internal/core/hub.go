@@ -1215,6 +1215,10 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	if checksItself(st.Cmd) {
 		o.Wrap = h.appCheckFor() // the build and the tests without AI first (appcheck.go)
 	}
+	var kept func()
+	if st.Cmd == workflow.SliceCmd {
+		kept = h.watchSliceChanges(dir, stepID) // were its changes rolled back? (slicekept.go)
+	}
 	run, err := runner.Start(h.ctx, h.wf.ID, stepID, o)
 	if err != nil {
 		return "", err
@@ -1245,6 +1249,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 			h.indexLessons() // a lesson the run wrote (slicelessons.go)
 		}
 		recordStart(dir, kind, start)
+		if kept != nil {
+			kept()
+		}
 		h.autopilotNext(stepID)
 	}()
 	return run.Session.ID, nil
