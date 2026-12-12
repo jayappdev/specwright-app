@@ -19,6 +19,12 @@ import {
   saveText,
 } from "../store.js";
 import { newestFirst } from "../runOrder.js";
+import { cached, resultsOf } from "../evCache.js";
+
+// the Activity rows drawn until the person asks for the older ones
+const ACT_SHOWN = 300;
+// placeOf: each event's place in its run
+const placeOf = cached((evs) => new Map(evs.map((e, i) => [e, i])));
 import { timeSplit } from "../timeSplit.js";
 import { Pill, Chip, Stat } from "../ui.jsx";
 
@@ -69,9 +75,7 @@ function Act({ e, kind = "", children, extra }) {
 function ActivityRow({ e, evs }) {
   switch (e.type) {
     case "tool.call": {
-      const res = evs.find(
-        (x) => x.type === "tool.result" && x.seq > e.seq && (e.id ? x.id === e.id : x.tool === e.tool),
-      );
+      const res = resultsOf(evs).get(e);
       const t = shortTool(e.tool),
         ext = /extension_managed$/.test(t);
       const label = ext ? "project tool " + (e.args?.name || "") : t;
@@ -358,7 +362,7 @@ export function RunPanel({ st, evs, running }) {
       </div>
     );
   const filter = S.run.dbgFilter,
-    shown = evs.filter((e) => filter === "all" || e.type.startsWith(filter + "."));
+    shown = filter === "all" ? evs : evs.filter((e) => e.type.startsWith(filter + "."));
   const lastReq = [...evs].reverse().find((e) => e.type === "model.request");
   const ctxPct = Math.min(100, Math.round((lastReq?.input_tokens || 0) / 2000));
   const jsonl = () => evs.map((e) => JSON.stringify(e)).join("\n");
@@ -372,13 +376,29 @@ export function RunPanel({ st, evs, running }) {
     body = (
       <div className="transcript" style={{ minHeight: 200 }}>
         <div className="transcript-inner">
-          {/* the latest first, with what is going on now on top; seq can
-              repeat when stored and live events overlap: the position keeps
-              keys unique */}
+          {/* the latest first, with what is going on now on top; the
+              latest ACT_SHOWN only until asked (a long run has thousands,
+              all drawn again on every event); keyed by the event's place in
+              the run, which a new event does not change (seq can repeat
+              when stored and live events overlap) */}
           {running && <AiProgress evs={evs} compact />}
-          {newestFirst(evs).map((e, i) => (
-            <ActivityRow key={`${e.seq}-${i}`} e={e} evs={evs} />
-          ))}
+          {newestFirst(evs)
+            .slice(0, S.run.actAll ? undefined : ACT_SHOWN)
+            .map((e) => (
+              <ActivityRow key={placeOf(evs).get(e)} e={e} evs={evs} />
+            ))}
+          {!S.run.actAll && evs.length > ACT_SHOWN && (
+            <button
+              className="btn secondary"
+              style={{ margin: "8px 0" }}
+              onClick={() => {
+                S.run.actAll = true;
+                update();
+              }}
+            >
+              Show the {evs.length - ACT_SHOWN} older events
+            </button>
+          )}
         </div>
       </div>
     );

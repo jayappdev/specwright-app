@@ -6,6 +6,7 @@
 // itself, without AI (Verify slice's check), are counted as theirs and
 // noted.
 import { stepOf } from "./activity.js";
+import { cached, resultsOf } from "./evCache.js";
 
 const TEST =
   /\b(test|tests|pytest|jest|vitest|mocha|surefire|failsafe|verify|ctest|rspec|phpunit|karma|playwright|cypress)\b/i;
@@ -32,7 +33,9 @@ export function kindOf(tool, args = {}) {
 
 // timeSplit: { total, parts: [{ key, label, ms }] (those with time, in
 // PARTS order), byApp: ms of commands the app ran itself }
-export function timeSplit(evs) {
+export const timeSplit = cached(split);
+
+function split(evs) {
   const ms = Object.fromEntries(PARTS.map(([k]) => [k, 0]));
   if (!evs?.length) return { total: 0, parts: [], byApp: 0 };
   const total = Math.max(0, ...evs.map((e) => e.dt || 0));
@@ -42,9 +45,7 @@ export function timeSplit(evs) {
   const tools = { build: 0, test: 0, cmd: 0, tools: 0 };
   for (const e of evs) {
     if (e.type !== "tool.call") continue;
-    const res = evs.find(
-      (x) => x.type === "tool.result" && x.seq > e.seq && (e.id ? x.id === e.id : x.tool === e.tool),
-    );
+    const res = resultsOf(evs).get(e);
     if (!res) continue;
     const d = res.duration_ms ?? Math.max(0, (res.dt || 0) - (e.dt || 0));
     tools[kindOf(e.tool, e.args)] += d;

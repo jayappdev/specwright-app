@@ -2,10 +2,14 @@
 // run lists of History and the Playground (by group, the group with the
 // latest run first).
 
+import { cached } from "./evCache.js";
+
 const time = (s) => Date.parse(s) || 0;
 
 // newestFirst: a run's events, the latest first (by time, then by order)
-export function newestFirst(evs) {
+export const newestFirst = cached(sortNewest);
+
+function sortNewest(evs) {
   return evs
     .map((e, i) => [e, i])
     .sort(([a, i], [b, j]) => time(b.ts) - time(a.ts) || (b.seq || 0) - (a.seq || 0) || j - i)

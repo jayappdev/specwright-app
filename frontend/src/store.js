@@ -4,6 +4,7 @@
 import { keepNewer } from "./flowstate.js";
 import { useSyncExternalStore } from "react";
 import { backend } from "./backend.js";
+import { cached } from "./evCache.js";
 
 const PREFS_KEY = "codegen.prefs.v1";
 const loadPrefs = () => {
@@ -697,7 +698,9 @@ export function onHubEvent(e) {
 }
 
 // Usage of one run, computed from its events exactly as the Go runner does.
-export function usageOf(evs = []) {
+export const usageOf = cached(usage);
+
+function usage(evs = []) {
   const u = {
     in: 0,
     out: 0,
