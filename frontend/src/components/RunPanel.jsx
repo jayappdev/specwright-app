@@ -18,6 +18,8 @@ import {
   fmtCredits,
   saveText,
 } from "../store.js";
+import { newestFirst } from "../runOrder.js";
+import { timeSplit } from "../timeSplit.js";
 import { Pill, Chip, Stat } from "../ui.jsx";
 
 const EV_TONE = {
@@ -127,6 +129,12 @@ function ActivityRow({ e, evs }) {
         <Act e={e} kind="act-quiet">
           Asked {e.model || "the model"}
           {e.input_tokens ? <span className="muted"> · {fmtK(e.input_tokens)} tokens in context</span> : null}
+        </Act>
+      );
+    case "app.check":
+      return (
+        <Act e={e} kind={/VERIFIED/.test(e.summary || "") ? "act-good" : ""}>
+          {e.summary}
         </Act>
       );
     case "gate.wait":
@@ -297,6 +305,41 @@ function ActivityRow({ e, evs }) {
   return null;
 }
 
+// TimeSplit: where the step's time went (timeSplit.js), as one bar
+function TimeSplit({ evs }) {
+  const s = timeSplit(evs);
+  if (s.total < 1000 || !s.parts.length) return null;
+  const pct = (ms) => Math.round((100 * ms) / s.total);
+  return (
+    <div className="time-split" aria-label="Where the time went">
+      <div className="time-split-head">
+        <b>Where the time went</b>
+        {s.byApp > 0 && (
+          <span className="muted"> · {fmtMs(s.byApp)} of commands run by the app, without AI</span>
+        )}
+      </div>
+      <div className="time-split-bar">
+        {s.parts.map((p) => (
+          <span
+            key={p.key}
+            className={"ts-" + p.key}
+            style={{ width: (100 * p.ms) / s.total + "%" }}
+            title={`${p.label}: ${fmtMs(p.ms)}`}
+          />
+        ))}
+      </div>
+      <div className="time-split-keys">
+        {s.parts.map((p) => (
+          <span key={p.key}>
+            <i className={"ts-" + p.key} aria-hidden="true" />
+            {p.label} <b>{fmtMs(p.ms)}</b> <span className="muted">{pct(p.ms)}%</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function RunPanel({ st, evs, running }) {
   const u = usageOf(evs),
     tab = S.run.tab;
@@ -329,11 +372,13 @@ export function RunPanel({ st, evs, running }) {
     body = (
       <div className="transcript" style={{ minHeight: 200 }}>
         <div className="transcript-inner">
-          {/* seq can repeat when stored and live events overlap: the position keeps keys unique */}
-          {evs.map((e, i) => (
+          {/* the latest first, with what is going on now on top; seq can
+              repeat when stored and live events overlap: the position keeps
+              keys unique */}
+          {running && <AiProgress evs={evs} compact />}
+          {newestFirst(evs).map((e, i) => (
             <ActivityRow key={`${e.seq}-${i}`} e={e} evs={evs} />
           ))}
-          {running && <AiProgress evs={evs} compact />}
         </div>
       </div>
     );
@@ -454,7 +499,7 @@ export function RunPanel({ st, evs, running }) {
             <span className="num">in</span>
             <span className="num">out</span>
           </div>
-          {shown.map((e, i) => {
+          {newestFirst(shown).map((e, i) => {
             const open = S.run.dbgAll || S.run.dbgOpen.includes(e.seq);
             return (
               <div key={`${e.seq}-${i}`} style={{ display: "contents" }}>
@@ -545,6 +590,7 @@ export function RunPanel({ st, evs, running }) {
             </span>
           </div>
         </div>
+        <TimeSplit evs={evs} />
         <ResultsLink id={st.lastRun} ended={!running && evs.some((e) => e.type === "run.end")} />
       </div>
       <div className="tabs" role="tablist">

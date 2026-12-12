@@ -112,6 +112,7 @@
 @import "./styles/runs/wizard-sessions.css" layer(runs);
 @import "./styles/runs/github-import.css" layer(runs);
 @import "./styles/runs/run-motion.css" layer(runs);
+@import "./styles/runs/time-split.css" layer(runs);
 @import "./styles/metrics/metrics.css" layer(metrics);
 @import "./styles/metrics/kpi.css" layer(metrics);
 @import "./styles/metrics/charts.css" layer(metrics);

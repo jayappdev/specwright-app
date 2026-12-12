@@ -30,7 +30,7 @@ var questionDocs = map[string]string{
 }
 
 // askFirst: how a step that can leave open questions asks them.
-const askFirst = `Questions: when something only the person can decide is unclear, ask them with FlowWright's ask_user tool before you write: at most 5, highest impact first, each with the options you see and your recommended answer, and if_no_answer "fail". Record each answer under "## Decisions" (the question, the answer, and who answered). A question still without an answer (nobody answered in time) goes where it applies as [NEEDS CLARIFICATION: <the question; the options>], and again under "## Open questions": never guess it into the document. FlowWright shows these to the person and does not go on until they are answered.`
+const askFirst = `Questions: when something only the person can decide is unclear, ask them with FlowWright's ask_user tool before you write (agentbridge-ask_user in GitHub Copilot, mcp__agentbridge__ask_user in Claude Code; not an ask_user of the agent's own, which cannot reach the person here; when none is among your tools, find_tools or extension_managed reach it by the name ask_user): at most 5, highest impact first, each with the options you see and your recommended answer, and if_no_answer "fail". Record each answer under "## Decisions" (the question, the answer, and who answered). A question still without an answer (nobody answered in time) goes where it applies as [NEEDS CLARIFICATION: <the question; the options>], and again under "## Open questions": never guess it into the document. FlowWright shows these to the person and does not go on until they are answered.`
 
 // OpenQuestions is what a step's document still asks the person.
 type OpenQuestions struct {

@@ -71,6 +71,9 @@ type Hub struct {
 	chats      chatState           // live chat sessions (chatflow.go)
 	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
+	sliceFails int                 // Run all slices: slices failed in a row (sliceloop.go)
+	sliceLast  int                 // Run all slices: the slice its last Next slice worked on
+	sliceAgain bool                // Run all slices: the slices set aside are being solved at the end
 	flowRuns   map[string]*flowRun // live flow runs
 	resultsWG  sync.WaitGroup      // results folders being written
 	closing    bool                // Close has started: no new results writes
@@ -1052,6 +1055,9 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	}
 	h.mu.RUnlock()
 	brief := h.baselineBrief(root, docProject, step)            // takes h.mu itself (baselinekb.go)
+	if lb := h.lessonsBrief(root, docProject, step); lb != "" { // slicelessons.go
+		brief = strings.TrimSpace(brief + "\n\n" + lb)
+	}
 	if bb := buildBrief(root, docProject, step.Cmd); bb != "" { // buildcheck.go
 		brief = strings.TrimSpace(brief + "\n\n" + bb)
 	}
@@ -1088,6 +1094,10 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 		if brief != "" {
 			w.Steps[i].Guide += "\n\n" + brief
 		}
+	} else {
+		// the Spec workflow's own steps work in parallel too (track
+		// steps have it in their guide: runCmds)
+		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + inParallel)
 	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
@@ -1169,6 +1179,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	if h.wf.Autopilot && workflow.ReadOnlyCmd(st.Cmd) {
 		o.Gate = false // Autopilot: a step that only reads and writes documents does not stop (autopilot.go)
 	}
+	if h.wf.SliceLoop && slices.Contains(sliceLoop, st.Cmd) {
+		o.Gate = false // Run all slices: the slice and its check do not stop (sliceloop.go)
+	}
 	if specRun {
 		o.ListTools = extension.SpecTools
 	}
@@ -1199,6 +1212,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 		p, _ := h.composeWith(stepID, fb, extra)
 		return p
 	}
+	if checksItself(st.Cmd) {
+		o.Wrap = h.appCheckFor() // the build and the tests without AI first (appcheck.go)
+	}
 	run, err := runner.Start(h.ctx, h.wf.ID, stepID, o)
 	if err != nil {
 		return "", err
@@ -1224,6 +1240,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 		h.mu.Unlock()
 		if writesBaseline(st.Cmd) {
 			h.indexBaseline() // the baseline as a knowledge base (baselinekb.go)
+		}
+		if learnsLessons(st.Cmd) {
+			h.indexLessons() // a lesson the run wrote (slicelessons.go)
 		}
 		recordStart(dir, kind, start)
 		h.autopilotNext(stepID)

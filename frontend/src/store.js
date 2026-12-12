@@ -509,6 +509,22 @@ export function onHubEvent(e) {
     case "harness.changed":
       loadHarness();
       break;
+    case "sliceloop.stopped":
+    case "autopilot.stopped":
+      toast(e.summary, "warn");
+      break;
+    case "sliceloop.revisit":
+      toast(e.summary);
+      loadSlices();
+      break;
+    case "sliceloop.aside":
+      toast(e.summary, "warn");
+      loadSlices();
+      break;
+    case "sliceloop.done":
+      toast(e.summary);
+      loadSlices();
+      break;
     case "buildcheck.changed":
       // the build check ran a command or ended (views/BuildCheck.jsx listens)
       if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("specwright:buildcheck"));

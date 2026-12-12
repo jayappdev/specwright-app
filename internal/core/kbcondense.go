@@ -218,7 +218,26 @@ func saveCondensed(root string, st CondenseState) error {
 	}
 	st.Running, st.Doing = false, ""
 	b, _ := json.MarshalIndent(st, "", "  ")
-	return os.WriteFile(filepath.Join(d, "condensed.json"), append(b, '\n'), 0o644)
+	// whole or not at all: a reader never sees it half written, and the
+	// sections saved at once each write a file of their own first
+	f, err := os.CreateTemp(d, "condensed-*.tmp")
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(append(b, '\n'))
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Chmod(f.Name(), 0o644)
+	}
+	if werr == nil {
+		werr = os.Rename(f.Name(), filepath.Join(d, "condensed.json"))
+	}
+	if werr != nil {
+		_ = os.Remove(f.Name())
+	}
+	return werr
 }
 
 // CondenseStatus is a knowledge base's condensing as it stands.
@@ -504,12 +523,16 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 	st := job.state
 	defer func() {
 		condenseMu.Lock()
-		st.Running, st.Doing, st.Finished = false, "", time.Now()
+		st.Doing, st.Finished = "", time.Now()
 		sortCondensed(st.Docs)
 		final := *st
+		final.Docs = append([]CondensedDoc(nil), st.Docs...)
 		condenseMu.Unlock()
-		_ = saveCondensed(root, final) // saved before the job goes, so its status is never read from an older save
+		// saved before it reads as ended and before the job goes, so no one
+		// told it is done reads an older (or half-written) save
+		_ = saveCondensed(root, final)
 		condenseMu.Lock()
+		st.Running = false
 		delete(condenseJobs, root+"\x00"+kb.ID)
 		condenseMu.Unlock()
 		// its AI calls are Ask AI runs: Metrics counts them there
