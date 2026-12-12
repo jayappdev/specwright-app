@@ -72,7 +72,7 @@ const trackPersonaNote = "This step's own instructions (above) come first: what 
 const sliceScope = "This is one slice of a larger change, not a new feature: keep to the slice. From the persona, skip what a slice does not need: writing tasks, design patterns or dependency injection the slice does not call for, new integration tests, spec_report, coverage reports, running a test more than once to show it is stable, and reviewing the branch's whole diff (review only what this slice changed)."
 
 // sliceLoop: the steps repeated once per slice.
-var sliceLoop = []string{workflow.SliceCmd, workflow.SliceCheckCmd}
+var sliceLoop = []string{workflow.SliceCmd, workflow.SliceCheckCmd, workflow.CompareCmd}
 
 // trackLead is the lead persona of the open workflow's step stepID, when
 // it is a track step.

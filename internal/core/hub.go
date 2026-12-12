@@ -71,6 +71,7 @@ type Hub struct {
 	chats      chatState           // live chat sessions (chatflow.go)
 	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
+	sliceFixes map[int]int         // Run all slices: fixes tried per slice (sliceloop.go)
 	flowRuns   map[string]*flowRun // live flow runs
 	resultsWG  sync.WaitGroup      // results folders being written
 	closing    bool                // Close has started: no new results writes
@@ -1168,6 +1169,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	}
 	if h.wf.Autopilot && workflow.ReadOnlyCmd(st.Cmd) {
 		o.Gate = false // Autopilot: a step that only reads and writes documents does not stop (autopilot.go)
+	}
+	if h.wf.SliceLoop && slices.Contains(sliceLoop, st.Cmd) {
+		o.Gate = false // Run all slices: the slice and its check do not stop (sliceloop.go)
 	}
 	if specRun {
 		o.ListTools = extension.SpecTools

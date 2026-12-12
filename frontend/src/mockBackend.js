@@ -8352,6 +8352,19 @@ export function createMockBackend(methods) {
       if (!String(text || "").trim()) throw new Error("write the instruction first");
     },
     // the slices of the change under way (core slices.go): none here
+    // Run all slices (core/sliceloop.go): only the switch here
+    async RunAllSlices() {
+      db.wf.sliceLoop = true;
+      persist();
+      emit({ type: "workflow.changed" });
+      return clone(db.wf);
+    },
+    async StopSliceLoop() {
+      db.wf.sliceLoop = false;
+      persist();
+      emit({ type: "workflow.changed" });
+      return clone(db.wf);
+    },
     async SliceProgress() {
       return { slices: [], done: 0, passed: 0, left: 0 };
     },

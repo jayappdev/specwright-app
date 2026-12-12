@@ -36,6 +36,9 @@ func (h *Hub) SetAutopilot(on bool) (*workflow.Workflow, error) {
 // stepID's run ended approved. A failed, cancelled or rejected run stops
 // it.
 func (h *Hub) autopilotNext(stepID string) {
+	if h.sliceLoopNext(stepID) {
+		return
+	}
 	h.mu.RLock()
 	on := h.wf != nil && h.wf.Autopilot
 	next := ""
