@@ -39,6 +39,14 @@ func (h *Hub) RunAllSlices() (*workflow.Workflow, error) {
 	if h.activeRun() != nil {
 		return nil, errors.New("a step is still running: run all slices once it ends")
 	}
+	// only slices set aside are left: this run solves them
+	again := false
+	if p, err := h.SliceProgress(); err == nil && p.Work == nil && len(p.Aside) > 0 {
+		if _, err := h.SetSliceAside(0, false); err != nil {
+			return nil, err
+		}
+		again = true
+	}
 	h.mu.Lock()
 	t := workflow.TrackByID(workflow.TrackOf(h.wf.ID))
 	if t == nil || t.SliceFrom == "" {
@@ -65,7 +73,7 @@ func (h *Hub) RunAllSlices() (*workflow.Workflow, error) {
 		first = h.wf.Steps[check].ID
 	}
 	h.wf.SliceLoop = true
-	h.sliceFails, h.sliceLast = 0, 0
+	h.sliceFails, h.sliceLast, h.sliceAgain = 0, 0, again
 	err = workflow.Save(root, h.wf)
 	h.mu.Unlock()
 	if err != nil {
@@ -193,6 +201,23 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 		}
 	}
 	switch {
+	case p.Work == nil && len(p.Aside) > 0 && !h.solvingAgain():
+		// every slice done but those set aside: solve them now, at the end,
+		// once each (a later slice may have fixed what broke them)
+		var names []string
+		for _, s := range p.Aside {
+			names = append(names, fmt.Sprintf("S%d %s", s.N, s.Name))
+		}
+		h.mu.Lock()
+		h.sliceAgain, h.sliceFails = true, 0
+		h.mu.Unlock()
+		if _, err := h.SetSliceAside(0, false); err != nil {
+			h.stopSliceLoop(stepID, err.Error())
+			return true
+		}
+		h.Bus.Publish(bus.Event{Type: "sliceloop.revisit", Step: stepID,
+			Summary: fmt.Sprintf("Every other slice is done: now solving the %d set aside, once each: %s.", len(p.Aside), strings.Join(names, ", "))})
+		h.startWhenFree("slice", h.nextSliceRun)
 	case p.Work == nil:
 		h.stopSliceLoop("", "")
 		msg := fmt.Sprintf("All %d slices in %s/slices.md are done and verified.", len(p.Slices), p.Folder)
@@ -202,6 +227,9 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 				names = append(names, fmt.Sprintf("S%d %s", s.N, s.Name))
 			}
 			msg = fmt.Sprintf("Every slice in %s/slices.md is done; %d of %d failed their check and are set aside to revisit: %s.", p.Folder, len(p.Aside), len(p.Slices), strings.Join(names, ", "))
+			if h.solvingAgain() {
+				msg = fmt.Sprintf("Every slice in %s/slices.md is done; %d of %d still fail after one more try at the end, set aside to revisit: %s.", p.Folder, len(p.Aside), len(p.Slices), strings.Join(names, ", "))
+			}
 		}
 		h.Bus.Publish(bus.Event{Type: "sliceloop.done", Step: stepID, Summary: msg})
 		_ = h.desktopNotify("Run all slices finished", msg, "")
@@ -211,6 +239,13 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 		h.startWhenFree("slice", h.nextSliceRun)
 	}
 	return true
+}
+
+// solvingAgain: the loop is solving the slices set aside, at the end.
+func (h *Hub) solvingAgain() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.sliceAgain
 }
 
 // nextSliceRun puts Next slice and Verify slice back to pending and starts

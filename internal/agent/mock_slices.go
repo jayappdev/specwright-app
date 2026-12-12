@@ -19,6 +19,7 @@ import (
 var (
 	mockWorkFolder = regexp.MustCompile(`The work's folder is ([^\s:]+?)/[:\s]`)
 	mockThisRun    = regexp.MustCompile(`This run: (?:fix )?S(\d+) `)
+	mockLessonTo   = regexp.MustCompile(`add what you learned to (\S+) \(`)
 )
 
 // mockSliceStep does the slice step's work in dir; false when prompt is
@@ -52,6 +53,15 @@ func mockSliceStep(dir, prompt string) (string, bool) {
 		if f != nil {
 			fmt.Fprintf(f, "S%s\n", r[1])
 			_ = f.Close()
+		}
+		// a fix: what it learned, as a lesson
+		if l := mockLessonTo.FindStringSubmatch(prompt); l != nil && strings.Contains(prompt, "This run: fix S"+r[1]) {
+			path := filepath.Join(dir, filepath.FromSlash(l[1]))
+			_ = os.MkdirAll(filepath.Dir(path), 0o755)
+			if lf, _ := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); lf != nil {
+				fmt.Fprintf(lf, "## javax imports left after the Spring Boot 3 upgrade\n- Symptom: package javax.servlet does not exist\n- Cause: Spring Boot 3 moved to Jakarta EE\n- Fix: replace javax.* imports with jakarta.*, then build\n- Applies to: Java 17+, Spring Boot 3\n- Seen in: S%s\n\n", r[1])
+				_ = lf.Close()
+			}
 		}
 		return "Did S" + r[1] + " and ticked it.", true
 	}

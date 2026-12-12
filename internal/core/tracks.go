@@ -193,7 +193,7 @@ Change no code. Keep each file readable: sections per module, links to the code 
 		g += "\n\n" + askFirst // open questions (openquestions.go)
 	}
 	if cmd == workflow.SliceCmd && cur != "" {
-		g += "\n\n" + sliceThisRun(filepath.Join(dir, filepath.FromSlash(t.Folder), cur))
+		g += "\n\n" + sliceThisRun(filepath.Join(dir, filepath.FromSlash(t.Folder), cur), lessonsPath(strings.TrimSuffix(pre, "/")))
 	}
 	if track == workflow.TrackModernize && buildFirst[cmd] != "" {
 		g += "\n\n" + buildFirst[cmd]
@@ -202,7 +202,7 @@ Change no code. Keep each file readable: sections per module, links to the code 
 }
 
 // sliceThisRun names the slice Next slice works on (sliceToWork) and why.
-func sliceThisRun(dir string) string {
+func sliceThisRun(dir, lessons string) string {
 	w, why := sliceToWork(readSlices(dir))
 	if w == nil {
 		return "This run: every slice in slices.md is ticked and passed its check. Say so and change nothing."
@@ -210,7 +210,7 @@ func sliceThisRun(dir string) string {
 	name := fmt.Sprintf("S%d %s", w.N, w.Name)
 	switch why {
 	case "fix":
-		return fmt.Sprintf("This run: fix %s. Its check failed (%s): read what failed there and in slices-log.md, and fix that, this slice only. It is ticked (\"- [x]\") once it builds and its tests and the pinning tests pass; append to slices-log.md what you fixed. Do not start the next slice.", name, w.Check)
+		return fmt.Sprintf("This run: fix %s. Its check failed (%s): read what failed there and in slices-log.md, and fix that, this slice only. It is ticked (\"- [x]\") once it builds and its tests and the pinning tests pass; append to slices-log.md what you fixed. Do not start the next slice. %s", name, w.Check, writeLesson(lessons))
 	case "finish":
 		return fmt.Sprintf("This run: %s again. It is ticked but not checked yet, so this is a rerun of it: read slices-log.md for what was done, then finish or correct it (with the notes and feedback given), this slice only. Do not start the next slice.", name)
 	}

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { backend } from "./backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { askText } from "./Dialog.jsx";
+import { latestGroups } from "./runOrder.js";
 
 // the per-list state: hk("playground") / hk("history")
 export const hk = (area) =>
@@ -17,8 +18,9 @@ export async function loadHousekeeping() {
   update();
 }
 
-// visibleRuns: the runs of the chosen view matching the search, by group
-// (named groups first, A–Z; then the ungrouped ones)
+// visibleRuns: the runs of the chosen view matching the search, by group,
+// the latest first: the group with the latest run first, and in each
+// group the latest run first
 export function visibleRuns(area, runs, text) {
   const h = hk(area),
     q = h.q.trim().toLowerCase();
@@ -33,7 +35,7 @@ export function visibleRuns(area, runs, text) {
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(r);
   }
-  return [...groups.entries()].sort(([a], [b]) => !a - !b || a.localeCompare(b));
+  return latestGroups(groups.entries());
 }
 
 async function act(area, runs, kind, ids) {
