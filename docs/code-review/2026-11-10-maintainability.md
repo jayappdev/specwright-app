@@ -53,7 +53,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - **Why it matters:** every feature is written twice and the copies already differ (the mock's validation misses checks the Go code has). The preview can pass while the desktop app is broken; the Create-a-flow `prompt()` bug was exactly this.
 - **Fix:**
   - [x] Run the browser preview against the real Go backend (done: `go run . devserver`, `make devserver`; the preview connects with `#devbackend=…&token=…`). Was:: use `wails dev`'s browser mode, or a small dev-only HTTP/JSON-RPC bridge over the `App` methods plus an event stream for `hub:event`.
-  - [ ] Shrink the mock to fixtures (still open, 2026-12-11: `mockBackend.js` has grown to 13,468 lines) (sample workspace, runs, flows) for offline UI work, or delete it.
+  - [x] Shrink the mock to fixtures (2026-12-11): the sample data is in `frontend/src/mock/fixtures/`, the helpers in `frontend/src/mock/`, and the copies of the Go flow engine (templating, transforms, format conversion, validation, trial runs, the Context step, loop splitting, built-in tools, results folders) are canned stand-ins. `mockBackend.js` went from 13,599 to 10,389 lines (12,357 with fixtures and helpers); the method bodies that drive the previews (scripted agent, flow runs, chats, harness) are still there.
 
 ### P3. `Hub` does everything
 - **Evidence:** `internal/core.Hub` has 155 methods and 39 fields guarded by one lock used at 70+ places, across 15 files: workspace, profile, workflow runs, playground, extensions, secrets, keychain, admin, managed tools, libraries, flows, flow runs, results, metrics, attachments, preview, built-ins, packages.
@@ -156,7 +156,7 @@ cases were done on 2026-12-11.
    - [x] Makefile + CI
    - [x] P7: approval for flow commands from imported flows
 2. **Next**
-   - [ ] P2: browser preview against the real Go backend; cut the mock down to fixtures
+   - [x] P2: browser preview against the real Go backend; cut the mock down to fixtures
    - [x] P6: batch re-renders, save prefs only on change, evict old events
 3. **Then**
    - [x] P4: extract `internal/flowrun` behind interfaces
