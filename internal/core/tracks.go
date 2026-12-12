@@ -267,7 +267,7 @@ const impactMap = `plain JSON, nothing around it:
 // per slice (the person's choice after a real Modernize run left its
 // slices uncommitted): the check commits a capability once its last
 // slice passes. Locally only; pushing stays the person's.
-const commitCapability = "When this slice passed and it is the last of its capability in slices.md (the \"## C<n> …\" heading it is under), commit that capability with git: one commit of every file its slices changed (and this work's documents), the message \"<capability>: <what the system does or how it is built now>\" with the slices on the next line (\"Slices S2-S3\"). Never push, never amend or rewrite earlier commits. Then add a line \"Commit: <hash>\" to verify-S<n>.md. When the slice did not pass, or it is not its capability's last, commit nothing. Outside git, say so and commit nothing. "
+const commitCapability = "When this slice passed and, with it, every slice of its capability in slices.md (the \"## C<n> …\" heading it is under) is ticked and passed its check (its verify file says VERIFIED or MATCH; a slice set aside to revisit has not), the last of its capability to pass: commit that capability with git: one commit of every file its slices changed (and this work's documents), the message \"<capability>: <what the system does or how it is built now>\" with the slices on the next line (\"Slices S2-S3\"). Never push, never amend or rewrite earlier commits. Then add a line \"Commit: <hash>\" to verify-S<n>.md. When the slice did not pass, or a slice of its capability is not ticked or did not pass, commit nothing: the capability is committed once its last slice passes, revisited ones included. Outside git, say so and commit nothing. "
 
 // baselineAfter: the last check of work done in slices brings the
 // baseline up to date (a real Modernize run left conventions.md saying
@@ -416,6 +416,9 @@ func (h *Hub) NextSlice() error {
 		return errors.New("a step is still running")
 	}
 	if p, err := h.SliceProgress(); err == nil && len(p.Slices) > 0 && p.Left == 0 && p.Why != "fix" {
+		if len(p.Aside) > 0 {
+			return fmt.Errorf("every slice in %s/slices.md is done, but %d failed their check and are set aside: revisit them first", p.Folder, len(p.Aside))
+		}
 		return fmt.Errorf("all %d slices in %s/slices.md are done: start the next change, or add slices to slices.md first", len(p.Slices), p.Folder)
 	}
 	h.mu.Lock()

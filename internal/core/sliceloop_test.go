@@ -32,77 +32,115 @@ func startSliced(t *testing.T, slicesMD string) (*Hub, string) {
 	return h, dir
 }
 
-// Run all slices runs Next slice and Verify slice slice after slice, fixes
-// a slice whose check failed, and stops when every slice passed.
+// Run all slices runs Next slice and Verify slice slice after slice; a
+// slice whose check fails is set aside and the loop goes on. Revisited,
+// it is fixed first.
 func TestRunAllSlices(t *testing.T) {
 	h, dir := startSliced(t, "## C1 Build\n- [ ] S1 Plugins: a\n- [ ] S2 Java 25: b [mock:failcheck]\n\n## C2 Spring\n- [ ] S3 Boot 3: c\n")
 	ch, unsub := h.Bus.Subscribe(4096, nil)
 	defer unsub()
-	if wf, err := h.RunAllSlices(); err != nil || !wf.SliceLoop {
-		t.Fatal(err)
-	}
-	to := time.After(60 * time.Second)
-	for done := false; !done; {
-		select {
-		case e := <-ch:
-			switch e.Type {
-			case "gate.wait":
-				t.Fatal("stopped for approval at", e.Step)
-			case "sliceloop.stopped":
-				t.Fatal(e.Summary)
-			case "sliceloop.done":
-				done = true
+	run := func() string {
+		t.Helper()
+		if wf, err := h.RunAllSlices(); err != nil || !wf.SliceLoop {
+			t.Fatal(err)
+		}
+		to := time.After(60 * time.Second)
+		for {
+			select {
+			case e := <-ch:
+				switch e.Type {
+				case "gate.wait":
+					t.Fatal("stopped for approval at", e.Step)
+				case "sliceloop.stopped":
+					t.Fatal(e.Summary)
+				case "sliceloop.done":
+					return e.Summary
+				}
+			case <-to:
+				t.Fatal("the loop did not finish")
 			}
-		case <-to:
-			t.Fatal("the loop did not finish")
 		}
 	}
-	p, _ := h.SliceProgress()
-	if p.Passed != 3 || p.Left != 0 || p.Work != nil {
-		t.Fatalf("%+v", p)
+	logged := func() string {
+		b, _ := os.ReadFile(filepath.Join(dir, "slices-log.md"))
+		return strings.Join(strings.Fields(string(b)), " ")
 	}
-	log, _ := os.ReadFile(filepath.Join(dir, "slices-log.md"))
-	if got := strings.Fields(string(log)); strings.Join(got, " ") != "S1 S2 S2 S3" {
-		t.Fatal("S2 fixed once, after its failed check:", got)
+	msg := run()
+	if !strings.Contains(msg, "1 of 3 failed their check and are set aside to revisit: S2 Java 25") {
+		t.Fatal(msg)
+	}
+	if logged() != "S1 S2 S3" {
+		t.Fatal("S2 set aside, S3 done next:", logged())
+	}
+	p, _ := h.SliceProgress()
+	if p.Passed != 2 || p.Left != 0 || p.Work != nil || len(p.Aside) != 1 || p.Aside[0].N != 2 {
+		t.Fatalf("%+v", p)
 	}
 	if wf, _ := h.Workflow(); wf.SliceLoop {
 		t.Fatal("off once done")
 	}
+	if err := h.NextSlice(); err == nil || !strings.Contains(err.Error(), "revisit them first") {
+		t.Fatal(err)
+	}
+	// revisited: S2 is fixed first, and passes
+	if p, err := h.SetSliceAside(0, false); err != nil || p.Why != "fix" || p.Work.N != 2 || len(p.Aside) != 0 {
+		t.Fatalf("%v %+v", err, p)
+	}
+	if msg := run(); !strings.Contains(msg, "All 3 slices") || logged() != "S1 S2 S3 S2" {
+		t.Fatal(msg, logged())
+	}
 }
 
-// A slice that keeps failing its check stops the loop after the fixes.
-func TestRunAllSlicesStopsOnAStubbornSlice(t *testing.T) {
-	h, _ := startSliced(t, "## C1 Build\n- [ ] S1 Plugins: a [mock:failcheck]\n")
-	h.mu.Lock()
-	h.sliceFixes = nil
-	h.mu.Unlock()
+// Slices failing in a row stop the loop: the build is likely broken.
+func TestRunAllSlicesStopsWhenSlicesKeepFailing(t *testing.T) {
+	h, _ := startSliced(t, "## C1 Build\n- [ ] S1 a: a [mock:failcheck]\n- [ ] S2 b: b [mock:failcheck]\n- [ ] S3 c: c [mock:failcheck]\n- [ ] S4 d: d\n")
 	ch, unsub := h.Bus.Subscribe(4096, nil)
 	defer unsub()
 	if _, err := h.RunAllSlices(); err != nil {
 		t.Fatal(err)
 	}
-	h.mu.Lock()
-	h.sliceFixes = map[int]int{1: sliceFixTries} // its fixes used up: the next failure stops it
-	h.mu.Unlock()
 	to := time.After(60 * time.Second)
 	for {
 		select {
 		case e := <-ch:
 			if e.Type == "sliceloop.stopped" {
-				if !strings.Contains(e.Summary, "S1 Plugins still fails its check") {
+				if !strings.Contains(e.Summary, "3 slices in a row failed") {
 					t.Fatal(e.Summary)
 				}
-				if wf, _ := h.Workflow(); wf.SliceLoop {
-					t.Fatal("off once stopped")
+				if p, _ := h.SliceProgress(); len(p.Aside) != 3 || p.Work == nil || p.Work.N != 4 {
+					t.Fatalf("%+v", p)
 				}
 				return
 			}
 			if e.Type == "sliceloop.done" {
-				t.Fatal("a failing slice is not done")
+				t.Fatal("stopped before S4:", e.Summary)
 			}
 		case <-to:
 			t.Fatal("the loop did not stop")
 		}
+	}
+}
+
+// Setting a slice aside by hand: Next slice goes on past it.
+func TestSetSliceAside(t *testing.T) {
+	h, dir := startSliced(t, "## C1 Build\n- [x] S1 a: a\n- [ ] S2 b: b\n")
+	_ = os.WriteFile(filepath.Join(dir, "verify-S1.md"), []byte("Red.\n\nNOT VERIFIED\n"), 0o644)
+	if p, _ := h.SliceProgress(); p.Why != "fix" {
+		t.Fatalf("%+v", p)
+	}
+	p, err := h.SetSliceAside(1, true)
+	if err != nil || p.Why != "next" || p.Work.N != 2 || len(p.Aside) != 1 {
+		t.Fatalf("%v %+v", err, p)
+	}
+	if g := trackGuide(filepath.Dir(filepath.Dir(dir)), "", workflow.TrackModernize, workflow.SliceCmd); !strings.Contains(g, "This run: S2 b, the first slice not ticked") {
+		t.Fatal(g)
+	}
+	if p, err = h.SetSliceAside(1, false); err != nil || p.Why != "fix" {
+		t.Fatalf("%v %+v", err, p)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "verify-S1.md"), []byte("VERIFIED\n"), 0o644)
+	if _, err := h.SetSliceAside(1, true); err == nil {
+		t.Fatal("a passed slice is not set aside")
 	}
 }
 

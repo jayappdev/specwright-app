@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"codegen/internal/bus"
 	"codegen/internal/workflow"
 )
 
@@ -30,7 +32,14 @@ type Slice struct {
 	// "" when slices.md has none
 	Capability string `json:"capability,omitempty"`
 	Commit     string `json:"commit,omitempty"` // the capability's commit, from its check
+	// Aside: its check failed and it was set aside to revisit later
+	// ("Revisit: later" in its check, setAsideLine); Next slice goes on
+	// past it until it is revisited
+	Aside bool `json:"aside,omitempty"`
 }
+
+// setAsideLine marks a failed slice's check as set aside to revisit.
+const setAsideLine = "Revisit: later"
 
 // "- [x] S3 Orders module: scope …" (the name ends at the first ':' or
 // ' - ')
@@ -88,6 +97,7 @@ func readSlices(dir string) []Slice {
 			if c := commitRE.FindStringSubmatch(string(c)); c != nil {
 				s.Commit = c[1]
 			}
+			s.Aside = !s.Passed && strings.Contains(string(c), setAsideLine)
 			break
 		}
 		out = append(out, s)
@@ -109,6 +119,8 @@ type SliceProgress struct {
 	// "next"
 	Work *Slice `json:"work,omitempty"`
 	Why  string `json:"why,omitempty"`
+	// Aside: the failed slices set aside to revisit
+	Aside []Slice `json:"aside,omitempty"`
 }
 
 // sliceToWork picks the slice Next slice works on. Next slice ticks a
@@ -116,14 +128,15 @@ type SliceProgress struct {
 // a slice whose check failed, and a rerun of Next slice (Request changes)
 // started the next slice instead of finishing its own: the person ran the
 // same slice again and again. In order:
-//   - "fix": the first slice ticked whose check failed;
+//   - "fix": the first slice ticked whose check failed, unless it was set
+//     aside to revisit later;
 //   - "finish": the last slice ticked, when it has no check yet (Next
 //     slice did it, Verify slice has not run);
 //   - "next": the first slice not ticked.
 func sliceToWork(ss []Slice) (*Slice, string) {
 	last := -1
 	for i, s := range ss {
-		if s.Done && s.Check != "" && !s.Passed {
+		if s.Done && s.Check != "" && !s.Passed && !s.Aside {
 			return &ss[i], "fix"
 		}
 		if s.Done {
@@ -179,9 +192,70 @@ func (h *Hub) SliceProgress() (SliceProgress, error) {
 			}
 		}
 	}
+	for _, s := range p.Slices {
+		if s.Aside {
+			p.Aside = append(p.Aside, s)
+		}
+	}
 	if w, why := sliceToWork(p.Slices); w != nil {
 		c := *w
 		p.Work, p.Why = &c, why
 	}
 	return p, nil
+}
+
+// SetSliceAside sets slice n's failed check aside to revisit later (Next
+// slice goes on past it), or takes it back (aside false: Next slice fixes
+// it next). n 0 with aside false revisits every slice set aside.
+func (h *Hub) SetSliceAside(n int, aside bool) (SliceProgress, error) {
+	p, err := h.SliceProgress()
+	if err != nil {
+		return p, err
+	}
+	if p.Folder == "" {
+		return p, errors.New("no slices yet")
+	}
+	root, _ := h.need()
+	h.mu.RLock()
+	dir := filepath.Join(root, filepath.FromSlash(h.profile.SpecProject), filepath.FromSlash(p.Folder))
+	h.mu.RUnlock()
+	found := false
+	for _, s := range p.Slices {
+		if n != 0 && s.N != n {
+			continue
+		}
+		if n == 0 && !s.Aside {
+			continue
+		}
+		found = true
+		if s.Check == "" || s.Passed {
+			return p, fmt.Errorf("S%d has no failed check to set aside", s.N)
+		}
+		if err := markAside(filepath.Join(dir, s.Check), aside); err != nil {
+			return p, err
+		}
+	}
+	if !found && n != 0 {
+		return p, fmt.Errorf("no slice S%d in slices.md", n)
+	}
+	h.Bus.Publish(bus.Event{Type: "workflow.changed"})
+	return h.SliceProgress()
+}
+
+// markAside adds or removes setAsideLine in a slice's check file.
+func markAside(path string, aside bool) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var keep []string
+	for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+		if strings.TrimSpace(l) != setAsideLine {
+			keep = append(keep, l)
+		}
+	}
+	if aside {
+		keep = append(keep, "", setAsideLine)
+	}
+	return os.WriteFile(path, []byte(strings.Join(keep, "\n")+"\n"), 0o644)
 }
