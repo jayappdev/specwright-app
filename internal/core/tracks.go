@@ -229,6 +229,11 @@ const runCmds = "Run commands (the tests, the build, git log, git blame) with Fl
 // real run's Verify reported Go's "(cached)").
 const freshTests = "Run them afresh, not from a cache (e.g. go test -count=1, or the build tool's no-cache option), and say so. "
 
+// quickRuns: the slice loop's builds kept short. Each slice ran the build
+// and the suite with full logs (and often a clean build) in both steps;
+// a modernization has many slices.
+const quickRuns = "Keep builds short: no clean build unless the slice changed the build files; offline and in parallel where it can (e.g. mvn -B -o -T 1C) unless the slice changed dependencies; keep command output to the summary and the failures (quiet or batch mode, e.g. mvn -B -q), not the whole log. "
+
 // impactMap: the impact.json the app shows (the Change report), written
 // by the change plan and the slice plan. A real Modernize run had none.
 const impactMap = `plain JSON, nothing around it:
@@ -323,9 +328,10 @@ kind is KEEP for each requirement of characterize.md (with its pinning tests), C
 3. When mapping.md exists, also write cutover.md: the switch-over steps in order, how to roll back at each, the data to move and how to check it, and who confirms.`,
 		workflow.SliceCmd: `Read slices.md, then inventory.md or mapping.md. Take the FIRST slice not ticked in slices.md, and only that one.
 Do it as the slice says, following conventions.md, running the related tests as you go. When its tests and the pinning tests (characterize.md) pass, tick it ("- [x]").
-Append to slices-log.md: the slice, what changed (files), the tests' results. Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.`,
+Append to slices-log.md: the slice, what changed (files), the tests' results. Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.
+` + quickRuns + `Build only the modules the slice touched and those they need, where the build tool can (e.g. mvn -pl <modules> -am), and run the tests of the code the slice changes and the pinning tests, not the whole suite: Verify slice runs that.`,
 		workflow.SliceCheckCmd: `Read slices.md and slices-log.md (the last slice done).
-1. Run the build and the whole test suite; every pinning test (characterize.md) must pass. ` + freshTests + `
+1. Run the build and the whole test suite once; every pinning test (characterize.md) must pass. ` + freshTests + quickRuns + `When something fails, rerun only what failed to confirm it, not the whole suite.
 2. Write verify-S<n>.md for that slice: each command and its result, any regression, the verdict on its own line, VERIFIED or NOT VERIFIED.
    ` + commitCapability + `
 3. Say how many slices are left. When none are, also write verify.md: the whole work's verdict and a one-line release note; bring impact.json's tests up to date with those that cover each requirement now. ` + baselineAfter(base),

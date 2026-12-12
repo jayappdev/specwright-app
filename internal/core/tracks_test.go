@@ -582,3 +582,36 @@ func TestSliceProgress(t *testing.T) {
 		t.Fatal("every slice is done", err)
 	}
 }
+
+// The slice loop keeps to the slice: the Feature personas' extra work is
+// skipped, and the builds are kept short; other steps keep their persona
+// as it is.
+func TestSliceLoopKeptShort(t *testing.T) {
+	h, ws := newHub(t)
+	if _, err := h.SwitchTrack(workflow.TrackModernize); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(ws, "changes", "001-x")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "slices.md"), []byte("## C1 Build\n- [ ] S1 a: b\n"), 0o644)
+	for _, st := range []string{"slice", "check"} {
+		p, err := h.Compose(st, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"keep to the slice", "review only what this slice changed", "no clean build unless the slice changed the build files", "mvn -B -q"} {
+			if !strings.Contains(p, want) {
+				t.Fatalf("%s: no %q", st, want)
+			}
+		}
+	}
+	if p, _ := h.Compose("slice", ""); !strings.Contains(p, "mvn -pl <modules> -am") || !strings.Contains(p, "not the whole suite") {
+		t.Fatal("Next slice builds the modules it touched", p)
+	}
+	if p, _ := h.Compose("check", ""); strings.Contains(p, "mvn -pl") || !strings.Contains(p, "whole test suite once") {
+		t.Fatal("Verify slice runs the whole suite", p)
+	}
+	if p, _ := h.Compose("inventory", ""); strings.Contains(p, "keep to the slice") {
+		t.Fatal("Inventory is not a slice", p)
+	}
+}
