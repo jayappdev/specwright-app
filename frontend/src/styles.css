@@ -24,6 +24,7 @@
 @import "./styles/base/date-time.css" layer(base);
 @import "./styles/base/density.css" layer(base);
 @import "./styles/base/accessibility.css" layer(base);
+@import "./styles/base/run-now.css" layer(base);
 @import "./styles/app/screens.css" layer(app);
 @import "./styles/app/lifecycle-status.css" layer(app);
 @import "./styles/app/history.css" layer(app);

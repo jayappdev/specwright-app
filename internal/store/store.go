@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"codegen/internal/apphome"
 	"codegen/internal/bus"
 )
 
@@ -186,14 +187,10 @@ func Open(dir string) (*Store, error) {
 // DBError says why the history database is not in use (nil when it is).
 func (s *Store) DBError() error { return s.dbErr }
 
-// DefaultDir is <user config dir>/codegen.
-func DefaultDir() string {
-	d, err := os.UserConfigDir()
-	if err != nil {
-		d = os.TempDir()
-	}
-	return filepath.Join(d, "codegen")
-}
+// DefaultDir is the app's data folder: ~/.flowwright/data, or where an
+// earlier version kept it (<user config dir>/codegen) until an admin moves
+// it (internal/apphome).
+func DefaultDir() string { return apphome.DataDir() }
 
 // Dir returns the store root.
 func (s *Store) Dir() string { return s.dir }
@@ -281,6 +278,37 @@ func (s *Store) SetRunMeta(id string, archived *bool, group *string) error {
 		return err
 	}
 	return s.dbPutRun(r)
+}
+
+// DeleteRun deletes a run for good: its record, its events and its place
+// in history search. The usage ledger keeps what the run cost.
+func (s *Store) DeleteRun(id string) error {
+	if _, err := s.GetRun(id); err != nil {
+		return err
+	}
+	if s.db != nil {
+		tx, err := s.db.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		for _, q := range []string{`DELETE FROM runs WHERE id=?`, `DELETE FROM search WHERE run_id=?`} {
+			if _, err := tx.Exec(q, id); err != nil {
+				return err
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range []string{s.runPath(id), s.metaPath(id)} {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 // Append records one event of a run.

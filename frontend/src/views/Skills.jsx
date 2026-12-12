@@ -15,6 +15,7 @@ import { openLibraryEditor, deleteLibrary } from "./LibraryEditor.jsx";
 import { NeedWorkspace, SkillFiles } from "./Wizard.jsx";
 import { FileDrop } from "../Attachments.jsx";
 import { TagRow, TagFilter, loadItemTags, itemTags, skillTagKey } from "../ItemTags.jsx";
+import { UseInSpec } from "../components/UseInSpec.jsx";
 
 // dropped files: a skill's text, or a reason it is not one
 const SCRIPT_RE = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|ps1|bat|cmd|go|pl)$/i;
@@ -289,6 +290,7 @@ function SkillCard({ l }) {
           {use && <p className="kn-stats muted">Spec workflow: {use}</p>}
           <SkillFiles l={l} scope="project" canEdit />
           <div className="kn-card-acts">
+            <UseInSpec kind="skill" id={l.id} />
             <button className="btn secondary btn-sm" onClick={() => openLibraryEditor("project", "skill", l)}>
               Edit
             </button>

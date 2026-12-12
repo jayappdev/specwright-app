@@ -22,6 +22,7 @@ import (
 	"codegen/internal/extension"
 	"codegen/internal/flow"
 	"codegen/internal/harness"
+	"codegen/internal/library"
 	"codegen/internal/memory"
 	"codegen/internal/speckit"
 	"codegen/internal/store"
@@ -66,6 +67,7 @@ func newAppWith(o core.Options) (*App, error) {
 	core.UseLoginShellPath()
 	exe, _ := os.Executable()
 	o.AIShimExe = exe
+	o.DataOutOfProjects = true // FlowWright's files stay out of the person's project unless they move them in
 	h, err := core.New(o)
 	if err != nil {
 		return nil, err
@@ -246,7 +248,13 @@ func (a *App) Decide(runID, kind, feedback, by string) error {
 	return a.hub.DecideAs(runID, kind, feedback, by)
 }
 func (a *App) CancelRun(runID string) error { return a.hub.CancelRun(runID) }
-func (a *App) Live() *core.LiveRun          { return val(a.hub.Live()) }
+
+// SliceProgress: how many slices of the work under way are done and left.
+func (a *App) SliceProgress() (core.SliceProgress, error) { return ok(a.hub.SliceProgress()) }
+
+// SteerRun sends an instruction to a running step's agent.
+func (a *App) SteerRun(runID, text string) error { return a.hub.SteerRun(runID, text) }
+func (a *App) Live() *core.LiveRun               { return val(a.hub.Live()) }
 
 // MetricsValue: the hourly rate and prices behind Metrics' return on
 // investment.
@@ -277,8 +285,13 @@ func (a *App) ReportTimeSaved(runID string, minutes int) (core.RunHours, error) 
 // HoursSavedRules is how Metrics works out hours saved (its help page).
 func (a *App) HoursSavedRules() core.HoursRules { return a.hub.HoursSavedRules() }
 
-func (a *App) Runs(limit int) ([]store.Run, error)         { return ok(a.hub.Runs(limit)) }
-func (a *App) RunEvents(runID string) ([]bus.Event, error) { return ok(a.hub.RunEvents(runID)) }
+func (a *App) Runs(limit int) ([]store.Run, error)    { return ok(a.hub.Runs(limit)) }
+func (a *App) AllRuns(limit int) ([]store.Run, error) { return ok(a.hub.AllRuns(limit)) }
+
+// BringInFolder brings another folder's flows, knowledge bases, tools,
+// connectors and skills into the shared library.
+func (a *App) BringInFolder(dir string) (library.Report, error) { return a.hub.BringInFolder(dir) }
+func (a *App) RunEvents(runID string) ([]bus.Event, error)      { return ok(a.hub.RunEvents(runID)) }
 
 // RunEventsBrief is RunEvents with long values cut to about max characters
 // (answers whole): for Ask AI, which shows a run rather than its record.
@@ -699,6 +712,13 @@ func (a *App) SaveHousekeeping(s core.HousekeepingSettings) (core.HousekeepingSe
 	return ok(a.hub.SaveHousekeeping(s))
 }
 
+// WorkAreaSpace: what the open project's .codegen and FlowWright's data
+// folder take on disk.
+func (a *App) WorkAreaSpace() core.WorkAreaSpace { return a.hub.WorkAreaSpace() }
+
+// CleanUpNow applies the housekeeping settings now.
+func (a *App) CleanUpNow() core.HousekeepingSettings { return a.hub.CleanUpNow() }
+
 // PlanCondense says what condensing a knowledge base would do.
 func (a *App) PlanCondense(id string) (core.CondensePlan, error) { return a.hub.PlanCondense(id) }
 
@@ -1116,6 +1136,10 @@ func (a *App) SpecKitInfo() speckit.Info { return val(a.hub.SpecKitInfo()) }
 // SpecProjects lists the workspace's Spec Kit projects.
 func (a *App) SpecProjects() ([]core.SpecProject, error) { return ok(a.hub.SpecProjects()) }
 
+// SpecFolders lists the workspace's folders where Spec Kit can be set up
+// around code that is already there.
+func (a *App) SpecFolders() ([]core.SpecFolder, error) { return a.hub.SpecFolders() }
+
 // SwitchSpecProject selects another Spec Kit project of the workspace.
 func (a *App) SwitchSpecProject(project string) (core.WorkspaceState, error) {
 	return ok(a.hub.SwitchSpecProject(project))
@@ -1237,6 +1261,13 @@ func (a *App) UnlockAdmin(passphrase string) (core.AdminStatus, error) {
 	return ok(a.hub.UnlockAdmin(passphrase))
 }
 func (a *App) LockAdmin() { a.hub.LockAdmin() }
+
+// FlowWright's home (~/.flowwright) and the admin-only move to it
+func (a *App) FlowWrightHome() core.HomeStatus { return a.hub.FlowWrightHome() }
+func (a *App) RequestHomeMove() (core.HomeStatus, error) {
+	return ok(a.hub.RequestHomeMove())
+}
+func (a *App) CancelHomeMove() (core.HomeStatus, error) { return ok(a.hub.CancelHomeMove()) }
 
 // --- secrets key (item 8 of the security review) ---------------------------
 

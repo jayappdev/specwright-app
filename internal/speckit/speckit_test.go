@@ -2,6 +2,7 @@ package speckit
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -117,5 +118,19 @@ func TestHelperSample(t *testing.T) {
 func TestVersionOrder(t *testing.T) {
 	if !versionLess("1.4.0", "1.10.0") || versionLess("2.0.0", "1.9.9") || !versionLess("1.4.0", "1.4.1") {
 		t.Fatal("version order")
+	}
+}
+
+// A finished download must say so: the UI polls until "downloading" is
+// false, and a field left out kept the spinner turning forever.
+func TestInfoAlwaysSendsTheDownloadState(t *testing.T) {
+	b, err := json.Marshal(Info{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{`"available":""`, `"downloading":false`, `"progress":""`, `"error":""`} {
+		if !strings.Contains(string(b), k) {
+			t.Errorf("%s missing from %s", k, b)
+		}
 	}
 }

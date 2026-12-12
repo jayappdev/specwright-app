@@ -11,9 +11,7 @@ import (
 func setup(t *testing.T, git bool) (root, conf string) {
 	t.Helper()
 	conf = t.TempDir()
-	old := configDir
-	configDir = func() (string, error) { return conf, nil }
-	t.Cleanup(func() { configDir = old })
+	t.Setenv("FLOWWRIGHT_HOME", conf)
 	root = filepath.Join(t.TempDir(), "shop")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
@@ -63,7 +61,7 @@ func TestMoveBothWaysKeepsTheFiles(t *testing.T) {
 	if Mode(root) != Local {
 		t.Fatalf("mode = %s, want local", Mode(root))
 	}
-	if !strings.HasPrefix(dst, filepath.Join(conf, "FlowWright", "projects")) {
+	if !strings.HasPrefix(dst, filepath.Join(conf, "projects")) {
 		t.Fatalf("kept at %s, not in FlowWright's folder", dst)
 	}
 	// the app keeps using .codegen/... and finds the same file

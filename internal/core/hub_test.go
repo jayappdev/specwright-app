@@ -470,3 +470,87 @@ func seedSpecKit(t *testing.T, h *Hub) {
 		}
 	}
 }
+
+// Copilot reports a step's tokens only once it has finished (7.0M in, 6.5M
+// of it cached context sent again, 0.24M out). Cached context is not
+// counted; over the budget even so, the finished step's work is kept and
+// waits for approval with a warning, instead of failing.
+func TestBudgetOverAfterTheStepFinished(t *testing.T) {
+	for _, c := range []struct {
+		max  int
+		over bool
+	}{{3_000_000, false}, {500_000, true}} {
+		h, _ := newHub(t)
+		specKitReady(t, h)
+		ch, unsub := h.Bus.Subscribe(4096, nil)
+		setInput(t, h, "constitution", "x [mock:lateusage]")
+		wf, _ := h.Workflow()
+		wf.Budget.MaxTokens = c.max
+		_ = h.SaveWorkflow(*wf)
+		id, err := h.RunStep("constitution")
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := waitFor(t, ch, id, "gate.wait")
+		if g.Str("gate") != "approval" {
+			t.Fatalf("budget %d: gate %v", c.max, g.Data)
+		}
+		evs, _ := h.RunEvents(id)
+		var warn string
+		for _, e := range evs {
+			if e.Type == "budget.exceeded" {
+				warn = e.Summary
+			}
+		}
+		if c.over != (warn != "") {
+			t.Fatalf("budget %d: warning %q", c.max, warn)
+		}
+		if c.over && !strings.Contains(warn, "its work is kept") {
+			t.Fatalf("warning: %s", warn)
+		}
+		unsub()
+	}
+}
+
+// An instruction sent while a step runs: the agent's turn stops and the
+// same conversation goes on with the instruction, the run still running.
+func TestSteerRunningStep(t *testing.T) {
+	h, _ := newHub(t)
+	specKitReady(t, h)
+	ch, unsub := h.Bus.Subscribe(4096, nil)
+	defer unsub()
+	setInput(t, h, "constitution", "[mock:slow]")
+	id, err := h.RunStep("constitution")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := waitFor(t, ch, id, "prompt.compose")
+	waitFor(t, ch, id, "tool.call")
+	if err := h.SteerRun(id, "   "); err == nil {
+		t.Fatal("an empty instruction was taken")
+	}
+	if err := h.SteerRun(id, "Only cover the payments module"); err != nil {
+		t.Fatal(err)
+	}
+	s := waitFor(t, ch, id, "run.steer")
+	if r, _ := s.Data["resumed"].(bool); !r {
+		t.Fatalf("not continued in the same conversation: %v", s.Data)
+	}
+	p := waitFor(t, ch, id, "prompt.compose")
+	if r, _ := p.Data["resume"].(bool); !r || !strings.Contains(p.Str("prompt"), "Only cover the payments module") || strings.Contains(p.Str("prompt"), "[mock:slow]") {
+		t.Fatalf("the next turn: %v (first %v)", p.Data, first.Data["resume"])
+	}
+	if g := waitFor(t, ch, id, "gate.wait"); g.Str("gate") != "approval" {
+		t.Fatalf("gate %v", g.Data)
+	}
+	if err := h.SteerRun(id, "more"); err == nil {
+		t.Fatal("an instruction was taken at the gate")
+	}
+	waitReviews(t, h, "constitution")
+	if err := h.Decide(id, "approve", ""); err != nil {
+		t.Fatal(err)
+	}
+	if e := waitFor(t, ch, id, "run.end"); e.Str("state") != "done" {
+		t.Fatal(e.Data)
+	}
+}

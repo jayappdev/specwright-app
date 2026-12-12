@@ -190,15 +190,27 @@ type file struct {
 
 // Store is the extensions.json of one workspace.
 type Store struct {
-	mu   sync.Mutex
 	root string
 }
+
+// storeMu: every workspace's store, since workspaces that use FlowWright's
+// shared library (internal/library) share one extensions.json.
+var storeMu sync.Mutex
 
 // NewStore opens the store for workspace root.
 func NewStore(root string) *Store { return &Store{root: root} }
 
-// Path is <root>/.codegen/extensions.json.
-func (s *Store) Path() string { return filepath.Join(s.root, ".codegen", "extensions.json") }
+// Path is <root>/.codegen/extensions.json, or, when the workspace's tools
+// are FlowWright's shared library (.codegen/tools is a link into
+// ~/.flowwright/library, internal/library), the library's
+// .codegen/tools/extensions.json, which every folder uses.
+func (s *Store) Path() string {
+	tools := filepath.Join(s.root, storageName, "tools")
+	if fi, err := os.Lstat(tools); err == nil && (fi.Mode()&os.ModeSymlink != 0 || fi.Mode()&os.ModeIrregular != 0) {
+		return filepath.Join(tools, "extensions.json")
+	}
+	return filepath.Join(s.root, storageName, "extensions.json")
+}
 
 func (s *Store) read() ([]Extension, error) {
 	b, err := os.ReadFile(s.Path())
@@ -234,8 +246,8 @@ func (s *Store) write(exts []Extension) error {
 // List returns saved script extensions merged with the workspace's ext:*
 // npm scripts.
 func (s *Store) List() ([]Extension, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return nil, err
@@ -322,8 +334,8 @@ func (s *Store) Save(e Extension) (Extension, error) {
 	if e.Scope == "global" && e.Kind == "script" {
 		e.Status = "in review"
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return e, err
@@ -366,8 +378,8 @@ func (s *Store) Approve(name string) (Extension, error) {
 		e.Approved, e.ApprovedAt = true, time.Now()
 		e.Hash = e.Fingerprint()
 		e.Status = "untested"
-		s.mu.Lock()
-		defer s.mu.Unlock()
+		storeMu.Lock()
+		defer storeMu.Unlock()
 		exts, err := s.read()
 		if err != nil {
 			return e, err
@@ -388,8 +400,8 @@ func (s *Store) Approve(name string) (Extension, error) {
 
 // SetTest records a test result and updates status.
 func (s *Store) SetTest(name string, tr TestResult) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return err
@@ -408,8 +420,8 @@ func (s *Store) SetTest(name string, tr TestResult) error {
 
 // Delete removes an extension (its script file stays for the user to delete).
 func (s *Store) Delete(name string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return err
@@ -584,9 +596,12 @@ func ExecInput(ctx context.Context, root string, e Extension, args map[string]an
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir = root
+	dir := WorkDir(root, e, extraEnv)
+	run := Anchor(root, argv) // its own files, from whichever folder it works in
+	cmd := exec.CommandContext(ctx, run[0], run[1:]...)
+	cmd.Dir = dir
 	env := append(safeenv.Clean(os.Environ()), extraEnv...)
+	env = append(env, WorkspaceEnv+"="+root, WorkDirEnv+"="+dir)
 	// the arguments by name as well (JSON): a word that is only an empty
 	// placeholder is left out of argv, which shifts positional arguments;
 	// a script with optional parameters reads them from here instead
@@ -668,6 +683,61 @@ func (l *limited) Write(p []byte) (int, error) {
 }
 
 // envValue is the last value of key in env (later entries win, as in exec).
+// Where a tool works. Its files are kept with FlowWright's (.codegen, which
+// may be a link into ~/.flowwright/projects), while it works on the code:
+// in the Spec workflow's folder, the same one the agent and the steps use.
+const (
+	// WorkDirEnv is the folder a tool works in (its working directory).
+	// Set in a tool's extra environment, it chooses that folder.
+	WorkDirEnv = "FLOWWRIGHT_WORK_DIR"
+	// WorkspaceEnv is the workspace, where the tool's own files are found.
+	WorkspaceEnv = "FLOWWRIGHT_WORKSPACE"
+)
+
+// WorkDir is the folder e works in: the one WorkDirEnv names in extraEnv
+// when it is a folder of the workspace root, else root. npm scripts stay
+// at root, next to the package.json that declares them.
+func WorkDir(root string, e Extension, extraEnv []string) string {
+	d := envValue(extraEnv, WorkDirEnv)
+	if d == "" || e.Kind == "npm" || !filepath.IsAbs(d) {
+		return root
+	}
+	if r, err := filepath.Rel(root, d); err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return root
+	}
+	if fi, err := os.Stat(d); err != nil || !fi.IsDir() {
+		return root
+	}
+	return filepath.Clean(d)
+}
+
+// Anchor makes the tool's own file paths in argv (".codegen/…", relative
+// to the workspace, as saved commands write them) absolute, so the tool
+// runs the same whatever folder it works in. It looks at each part of a
+// path list (java -cp a:b) and at the value of a --name=value option.
+func Anchor(root string, argv []string) []string {
+	out := make([]string, len(argv))
+	sep := string(os.PathListSeparator)
+	for i, w := range argv {
+		parts := strings.Split(w, sep)
+		for j, p := range parts {
+			pre, rest := "", p
+			if k := strings.Index(p, "="); k > 0 && strings.HasPrefix(p, "-") {
+				pre, rest = p[:k+1], p[k+1:]
+			}
+			r := strings.TrimPrefix(filepath.ToSlash(rest), "./")
+			if r == storageName || strings.HasPrefix(r, storageName+"/") {
+				parts[j] = pre + filepath.Join(root, filepath.FromSlash(r))
+			}
+		}
+		out[i] = strings.Join(parts, sep)
+	}
+	return out
+}
+
+// storageName is FlowWright's folder in a workspace (internal/storage.Name).
+const storageName = ".codegen"
+
 func envValue(env []string, key string) string {
 	v := ""
 	for _, kv := range env {

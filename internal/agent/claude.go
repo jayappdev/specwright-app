@@ -118,6 +118,7 @@ type claudeBlock struct {
 
 // Run implements Driver.
 func (c *Claude) Run(ctx context.Context, req Request, emit func(Event)) (Result, error) {
+	req = WithKeptFolders(req) // .codegen kept in ~/.flowwright/projects
 	bin, err := c.bin()
 	if err != nil {
 		return Result{}, err

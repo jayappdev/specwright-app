@@ -381,7 +381,7 @@ func (h *Hub) RunToolWith(e extension.Extension, args map[string]any, secrets ma
 	ctx, cancel := context.WithTimeout(h.ctx, 2*time.Minute)
 	defer cancel()
 	start := time.Now()
-	res := extension.Exec(ctx, root, td, checked, vals, h.childEnv(), 2*time.Minute)
+	res := extension.Exec(ctx, root, td, checked, vals, append(h.childEnv(), h.toolPlaces()...), 2*time.Minute)
 	run.DurationMS = time.Since(start).Milliseconds()
 	show := func(s string) string {
 		if sp != "" {

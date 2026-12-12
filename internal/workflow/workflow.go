@@ -33,6 +33,11 @@ type Options struct {
 type RunContext struct {
 	Rules *[]string `json:"rules,omitempty"` // rule ids
 	Tools *[]string `json:"tools,omitempty"` // tool names; built-ins as "builtin:<name>"
+	// Knowledge and Connectors: the knowledge bases and connectors (ids)
+	// the steps are told to use, through the search_knowledge and
+	// use_connector built-ins; none when nil
+	Knowledge  []string `json:"knowledge,omitempty"`
+	Connectors []string `json:"connectors,omitempty"`
 }
 
 // BuiltinToolPrefix marks a built-in tool in RunContext.Tools.
@@ -851,6 +856,43 @@ type ToolRef struct {
 	Name    string
 	Desc    string
 	Secrets []string
+	// Kind: "" a tool, or "knowledge" / "connector" (Name is the id), for
+	// RunContext.Knowledge and Connectors; Sets: a connector's per-call
+	// parameters
+	Kind string
+	Sets []string
+}
+
+// sourcesBlock lists the chosen knowledge bases and connectors (heading
+// is "##" or "###")
+func sourcesBlock(w *Workflow, tools []ToolRef, heading string) string {
+	var b strings.Builder
+	var kbs, cons []ToolRef
+	for _, t := range tools {
+		switch {
+		case t.Kind == "knowledge" && slicesContains(w.Context.Knowledge, t.Name):
+			kbs = append(kbs, t)
+		case t.Kind == "connector" && slicesContains(w.Context.Connectors, t.Name):
+			cons = append(cons, t)
+		}
+	}
+	if len(kbs) > 0 {
+		fmt.Fprintf(&b, "\n%s Knowledge bases to search\nSearch them with the built-in search_knowledge tool (MCP server agentbridge), naming the knowledge base by its id.\n", heading)
+		for _, t := range kbs {
+			fmt.Fprintf(&b, "- %s: %s\n", t.Name, firstNonBlank(t.Desc, "no description"))
+		}
+	}
+	if len(cons) > 0 {
+		fmt.Fprintf(&b, "\n%s Connectors to use\nCall them with the built-in use_connector tool (MCP server agentbridge), by id; their configuration and credentials are set, give only the values listed.\n", heading)
+		for _, t := range cons {
+			fmt.Fprintf(&b, "- %s: %s", t.Name, firstNonBlank(t.Desc, "no description"))
+			if len(t.Sets) > 0 {
+				fmt.Fprintf(&b, " (give: %s)", strings.Join(t.Sets, ", "))
+			}
+			b.WriteString("\n")
+		}
+	}
+	return b.String()
 }
 
 // Compose builds the prompt for step i: the slash command and its input,
@@ -939,6 +981,7 @@ func Compose(w *Workflow, i int, p *Profile, libs []Library, tools []ToolRef, fe
 	for _, t := range tools {
 		isBuiltin := strings.HasPrefix(t.Name, BuiltinToolPrefix)
 		switch {
+		case t.Kind != "": // knowledge bases and connectors: sourcesBlock
 		case w.Context.Tools == nil && isBuiltin: // listed only when chosen
 		case !chosen(w.Context.Tools, t.Name):
 		case isBuiltin:
@@ -966,6 +1009,9 @@ func Compose(w *Workflow, i int, p *Profile, libs []Library, tools []ToolRef, fe
 			}
 			b.WriteString("\n")
 		}
+	}
+	if s.Options.Tools {
+		b.WriteString(sourcesBlock(w, tools, "##"))
 	}
 	fmt.Fprintf(&b, "\n## Project\nLanguage: %s · build: %s\n", p.Lang, p.Build)
 	if f := strings.TrimSpace(feedback); f != "" {
@@ -1020,7 +1066,7 @@ func ContextDoc(w *Workflow, p *Profile, libs []Library, tools []ToolRef) string
 	for _, t := range tools {
 		isB := strings.HasPrefix(t.Name, BuiltinToolPrefix)
 		switch {
-		case w.Context.Tools == nil && isB, !chosen(w.Context.Tools, t.Name):
+		case t.Kind != "", w.Context.Tools == nil && isB, !chosen(w.Context.Tools, t.Name):
 		case isB:
 			builtins = append(builtins, t)
 		default:
@@ -1039,6 +1085,7 @@ func ContextDoc(w *Workflow, p *Profile, libs []Library, tools []ToolRef) string
 			fmt.Fprintf(&b, "- %s: %s\n", strings.TrimPrefix(t.Name, BuiltinToolPrefix), t.Desc)
 		}
 	}
+	b.WriteString(sourcesBlock(w, tools, "###"))
 	if len(p.Diagrams) > 0 {
 		b.WriteString("\n### Reference diagrams\n")
 		for _, k := range []string{"context", "sequence"} {

@@ -1,5 +1,7 @@
 // RunPanel: a run's activity, files changed and debug events, with the
 // timeline rows (ActivityRow). Used by the workflow, History, Playground and Run flows.
+import { RunNow } from "./RunNow.jsx";
+import { LoopWhy } from "../views/workflow/GateCard.jsx";
 import { Linkify } from "../FileLinks.jsx";
 import { AiProgress } from "../AiProgress.jsx";
 import { EventIcon } from "../EventIcon.jsx";
@@ -151,13 +153,30 @@ function ActivityRow({ e, evs }) {
           {e.summary || "Rejected. The workflow stops here."}
         </Act>
       );
-    case "tools.unreachable":
     case "loop.detected":
+      return (
+        <Act e={e} kind="act-bad">
+          <LoopWhy e={e} />
+        </Act>
+      );
+    case "tools.unreachable":
     case "budget.exceeded":
     case "error":
       return (
         <Act e={e} kind="act-bad">
           <Linkify text={e.summary} />
+        </Act>
+      );
+    case "run.steer":
+      return (
+        <Act e={e} kind="act-gate">
+          <b>You steered the agent</b>
+          {e.resumed === false ? " (it started over with the step and your instruction)" : ""}:
+          {(e.instructions || []).map((m, k) => (
+            <blockquote key={k} className="steer-msg">
+              {m}
+            </blockquote>
+          ))}
         </Act>
       );
     case "run.retry":
@@ -305,7 +324,8 @@ export function RunPanel({ st, evs, running }) {
     update();
   };
   let body;
-  if (tab === "activity")
+  if (tab === "now") body = <RunNow evs={evs} running={running} />;
+  else if (tab === "activity")
     body = (
       <div className="transcript" style={{ minHeight: 200 }}>
         <div className="transcript-inner">
@@ -529,6 +549,7 @@ export function RunPanel({ st, evs, running }) {
       </div>
       <div className="tabs" role="tablist">
         {[
+          ["now", "Now"],
           ["activity", "Activity"],
           ["files", `Files changed · ${u.files.length}`],
           ["debug", `Debug · ${evs.length} events`],

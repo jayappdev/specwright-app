@@ -30,6 +30,7 @@ import { CondenseRow, loadCondense, condensedOf } from "./KnowledgeCondense.jsx"
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
 import { TagRow, TagFilter, loadItemTags, itemTags, tagTexts, kbTagKey, skillTagKey } from "../ItemTags.jsx";
+import { UseInSpec } from "../components/UseInSpec.jsx";
 
 const kn = () => (S.kn ||= { list: null, edit: null, busy: "", q: "", tag: "" });
 
@@ -298,8 +299,8 @@ export function Knowledge() {
           {kbOpen && !(k.list && !k.list.length) && (
             <p className="muted kn-section-desc">
               Project folders and files, web pages, or what a connector tool exports (Confluence, SharePoint,
-              a database), indexed so the AI can search the documents and query the tables. Kept in the
-              project (.codegen/knowledge).
+              a database), indexed so the AI can search the documents and query the tables. Shared by every
+              folder, in ~/.flowwright/library.
             </p>
           )}
           {k.edit && <Editor />}
@@ -372,6 +373,7 @@ export function Knowledge() {
                         )}
                         <CondenseRow kb={kb} busy={!!k.busy} />
                         <div className="kn-card-acts">
+                          <UseInSpec kind="knowledge" id={kb.id} />
                           {kb.indexed && (
                             <button
                               className="btn secondary btn-sm"
@@ -581,7 +583,7 @@ function Connectors({ q, finding }) {
         <p className="muted kn-section-desc">
           A live data source: a database (Postgres, Oracle, DuckDB), a web page, an API. Its configuration and
           credentials are set once; the AI decides only the query, the link or the search each time. Import
-          one in Chats or on Flows › Start. Kept in the project (.codegen/connectors.json).
+          one in Chats or on Flows › Start. Shared by every folder, in ~/.flowwright/library.
         </p>
       )}
       {pick && (
@@ -623,6 +625,7 @@ function Connectors({ q, finding }) {
                       ))}
                     </div>
                     <div className="kn-card-acts">
+                      <UseInSpec kind="connectors" id={c.id} />
                       <button className="btn secondary btn-sm" onClick={() => edit(c)}>
                         Edit
                       </button>

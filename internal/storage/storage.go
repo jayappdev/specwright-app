@@ -26,8 +26,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
+
+	"codegen/internal/apphome"
 )
 
 // Name is the folder FlowWright keeps a project's files in.
@@ -40,22 +41,11 @@ const (
 	Local   = "local"   // a link to this computer's FlowWright folder
 )
 
-// configDir is where FlowWright keeps its own folders (a variable for tests).
-var configDir = os.UserConfigDir
-
-// Home is the folder that holds the "local" project folders:
-// <user config>/FlowWright/projects, or $FLOWWRIGHT_HOME/projects when
-// that is set (another disk, a test).
-func Home() (string, error) {
-	if v := os.Getenv("FLOWWRIGHT_HOME"); v != "" {
-		return filepath.Join(v, "projects"), nil
-	}
-	c, err := configDir()
-	if err != nil {
-		return "", fmt.Errorf("no folder for FlowWright's own files: %w", err)
-	}
-	return filepath.Join(c, "FlowWright", "projects"), nil
-}
+// Home is the folder that holds the "local" project folders: the projects
+// folder of FlowWright's home (~/.flowwright/projects, or
+// $FLOWWRIGHT_HOME/projects), or where an earlier version kept them until
+// an admin moves them (internal/apphome).
+func Home() (string, error) { return apphome.ProjectsDir(), nil }
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
@@ -121,6 +111,32 @@ func Target(root string) string {
 		t = filepath.Join(root, t)
 	}
 	return filepath.Clean(t)
+}
+
+// KeptDirs is where root's FlowWright files really are, when kept on this
+// computer: the folder .codegen leads to, and the folders its own links
+// lead to (flows/, knowledge/ and tools/: the shared library,
+// internal/library). Each counts as root's. Nil when .codegen is no link.
+func KeptDirs(root string) []string {
+	t := Target(root)
+	if t == "" {
+		return nil
+	}
+	out := []string{t}
+	ents, _ := os.ReadDir(t)
+	for _, e := range ents {
+		p := filepath.Join(t, e.Name())
+		if !isLink(p) {
+			continue
+		}
+		if l, err := os.Readlink(p); err == nil {
+			if !filepath.IsAbs(l) {
+				l = filepath.Join(t, l)
+			}
+			out = append(out, filepath.Clean(l))
+		}
+	}
+	return out
 }
 
 // Repair recreates the folder a .codegen link leads to when it is gone
@@ -254,17 +270,7 @@ func copyTree(src, dst string) error {
 
 // link makes at lead to target: a symlink, or on Windows (where a symlink
 // needs admin rights or developer mode) a directory junction.
-func link(target, at string) error {
-	err := os.Symlink(target, at)
-	if err == nil || runtime.GOOS != "windows" {
-		return err
-	}
-	out, jerr := exec.Command("cmd", "/c", "mklink", "/J", at, target).CombinedOutput()
-	if jerr != nil {
-		return fmt.Errorf("could not link %s: %v (%s)", at, err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
+func link(target, at string) error { return apphome.Link(target, at) }
 
 // unlink removes the link itself, never what it leads to.
 func unlink(at string) error {

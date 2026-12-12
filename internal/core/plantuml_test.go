@@ -16,6 +16,11 @@ func TestRenderPlantUML(t *testing.T) {
 		t.Skip("uses a shell script as plantuml")
 	}
 	h, _ := newHub(t)
+	// diagrams drawn by an earlier run (go test -count=N) would be served
+	// from the cache without looking for plantuml
+	plantCache.Lock()
+	clear(plantCache.m)
+	plantCache.Unlock()
 	if _, err := h.RenderPlantUML("  "); err == nil {
 		t.Fatal("an empty diagram")
 	}

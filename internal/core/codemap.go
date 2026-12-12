@@ -181,6 +181,13 @@ func readCodeMap(root, project string) CodeMap {
 			}
 			return ""
 		}
+		if kind == "units" || kind == "modules" {
+			for i, c := range row {
+				if v := cellText(c); isPlaceholder(v) && i < len(cols) {
+					problem(idx, lineNo, cellText(row[0]), "", fmt.Sprintf("its %q says %s: write it from the code", cols[i], v))
+				}
+			}
+		}
 		switch kind {
 		case "units":
 			idCell := cell("unit", "id", "name")
@@ -256,6 +263,22 @@ func readCodeMap(root, project string) CodeMap {
 		for _, hd := range pages.headings(f) {
 			if hd.level == 3 && !inIndex[normID(hd.text)] {
 				problem(f, hd.line, hd.text, "", "this unit is not in index.md")
+			}
+		}
+		// a field left empty by a script that wrote the page
+		if pb, err := os.ReadFile(f); err == nil {
+			unit := ""
+			for i, l := range strings.Split(string(pb), "\n") {
+				if hm := headingRE.FindStringSubmatch(l); hm != nil {
+					unit = cellText(hm[2])
+					if isPlaceholder(unit) {
+						problem(f, i+1, unit, "", "a unit is named "+unit+": write its id from the code")
+					}
+					continue
+				}
+				if fm := placeholderFieldRE.FindStringSubmatch(l); fm != nil {
+					problem(f, i+1, unit, "", fmt.Sprintf("its %q says %s: write it from the code", strings.Trim(fm[1], "*_ "), fm[2]))
+				}
 			}
 		}
 	}
@@ -577,6 +600,19 @@ func slugHeading(s string) string {
 // FixCodeMap sends the code map's problems back to Discover: a paused
 // Discover gets them as requested changes, otherwise it runs again with
 // them.
+// isPlaceholder: a value a script printed for a field it did not have
+// (JavaScript's undefined, a null, an object printed as text).
+func isPlaceholder(v string) bool {
+	switch strings.ToLower(strings.Trim(strings.TrimSpace(v), "`*_")) {
+	case "undefined", "null", "nan", "none", "[object object]", "<nil>", "nil":
+		return true
+	}
+	return false
+}
+
+// placeholderFieldRE: a "Field: undefined" line of a unit page.
+var placeholderFieldRE = regexp.MustCompile(`^\s*(?:[-*]\s+)?([*_]{0,2}[A-Za-z][A-Za-z /()'-]{0,40}[*_]{0,2})\s*:\s*[*_]{0,2}\s*` + "`?" + `(undefined|null|NaN|\[object Object\]|<nil>)` + "`?" + `\s*[*_]{0,2}\s*\.?\s*$`)
+
 func (h *Hub) FixCodeMap() (string, error) {
 	m, err := h.CodeMapOf()
 	if err != nil {
@@ -603,7 +639,7 @@ func (h *Hub) FixCodeMap() (string, error) {
 		// a new run: say why in the record (a decision on a paused run is
 		// recorded with its feedback)
 		h.recordTrackEntries(stepID, harness.Entry{Step: stepID, Person: h.me(), Action: harness.ChangesRequested, Doc: "index.md",
-			Description: fmt.Sprintf("Fix the code map: %d broken link%s", len(m.Problems), plural(len(m.Problems)))})
+			Description: fmt.Sprintf("Fix the code map: %d problem%s", len(m.Problems), plural(len(m.Problems)))})
 	}
 	if status == "paused" && last != "" {
 		return last, h.Decide(last, "changes", fb)
@@ -615,7 +651,7 @@ func (h *Hub) FixCodeMap() (string, error) {
 // counted).
 func codeMapFeedback(m CodeMap) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "The app checked the code map in %s/ and found %d link%s that lead nowhere. Fix each in the baseline (change no code): point it at the right file, line or heading, add the missing unit or requirement, or remove what no longer exists. Then check again that every link in index.md, code-units/ and glossary.md resolves.\n", m.Path, len(m.Problems), plural(len(m.Problems)))
+	fmt.Fprintf(&b, "The app checked the code map in %s/ and found %d problem%s: links that lead nowhere, or fields that say undefined or null (a script that wrote the pages without the value). Fix each in the baseline (change no code): point a link at the right file, line or heading, add the missing unit or requirement, or remove what no longer exists; write a missing value from the code itself, by hand, not with a script. Then check again that every link in index.md, code-units/ and glossary.md resolves and no field says undefined.\n", m.Path, len(m.Problems), plural(len(m.Problems)))
 	for i, p := range m.Problems {
 		if i == 60 {
 			fmt.Fprintf(&b, "- … and %d more of the same kinds\n", len(m.Problems)-60)

@@ -59,8 +59,8 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - **Evidence:** `internal/core.Hub` has 155 methods and 39 fields guarded by one lock used at 70+ places, across 15 files: workspace, profile, workflow runs, playground, extensions, secrets, keychain, admin, managed tools, libraries, flows, flow runs, results, metrics, attachments, preview, built-ins, packages.
 - **Why it matters:** unrelated features share state and a lock. It's hard to test one part alone, lock-ordering mistakes are easy, and every feature touches the same type.
 - **Fix:** split into services behind small interfaces, one area at a time, keeping tests green after each:
-  - [ ] `SecretsService` (session values, environment, keychain, asking, redaction registration)
-  - [ ] `AdminService` (key, unlock, trust, managed tool catalog)
+  - [x] `SecretsService` (session values, environment, keychain, asking, redaction registration) (2026-12-11: `secretsService` in `secrets.go`, own lock; depends on the redactor, the bus, a `projectSecretSource` and a run-of-context func; the Hub's secret methods delegate)
+  - [x] `AdminService` (key, unlock, trust, managed tool catalog) (2026-12-11: `adminService` in `admin.go`, own lock; depends on the store folder and the managed-tools catalog; the Hub's admin methods delegate)
   - [ ] `Libraries` (corporate catalog + sync, project skills/scripts)
   - [ ] `Flows` (designer CRUD, import/export, validation, preview)
   - [ ] `Results` (run results folders, digests, threads, continuation)
@@ -69,7 +69,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 ### P4. The flow executor is one 1,456-line file
 - **Evidence:** `internal/core/flowrun.go` holds the run API, scheduling, items/repeat, step execution, reviews and iteration, tool calls, agent calls, shell commands, input/output files and keychain-free credential plumbing. Functions: `execStep` 153 lines, `execFlow` 97, `reviewStep` 96, `flowTool` 93, `flowAgent` 85.
 - **Fix:**
-  - [ ] Extract `internal/flowrun` (partly, 2026-12-11: `internal/flowrun` holds the walk, run state and a `Host` interface; step execution still lives in `core/flowrun_*.go`), depending on small interfaces (`ToolRunner`, `AgentRunner`, `SecretResolver`, `ResultsSink`, `Publisher`) instead of `*core.Hub`.
+  - [x] Extract `internal/flowrun`, depending on small interfaces (`ToolRunner`, `AgentRunner`, `SecretResolver`, `ResultsSink`, `Publisher`) instead of `*core.Hub` (2026-12-11: `flowrun.Runner` runs passes, items and every step type (`exec.go`) through those interfaces plus a `Reviewer` (`services.go`); core's `flowServices` implements them, and the tool, agent, Improve, Context, AI-decision and review internals stay in `core`; fake-runner tests in `exec_test.go`).
   - [x] Split by concern (done in `core`: `flowrun.go` is 390 lines, plus 13 `flowrun_*.go` files): `run.go` (API, lifecycle, items/repeat), `step.go` (per-type execution), `review.go`, `tools.go`, `agent.go`, `files.go`.
   - [x] Unit-test steps with fake runners (no full app): `internal/flowrun/walk_test.go`.
 
@@ -123,7 +123,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
   - [x] `views/FlowRun.jsx` → `flowrun/Setup.jsx`, `Review.jsx`, `Steps.jsx`, `Outputs.jsx`, `Sidebar.jsx`
   - [x] `views/Tools.jsx` (stages: describe, review, test, save)
   - [x] `views/Workflow.jsx` → `workflow/Lifecycle.jsx`, `LifecycleCard.jsx`, `StepList.jsx`, `StepHeader.jsx`, `GateCard.jsx`, `StepEditor.jsx`, `ReadyCard.jsx`, `notes.jsx`, `tracks.jsx`, `steps.jsx`, `actions.js` (2026-12-11; the view itself is 183 lines)
-- [x] **Styles.** (2026-12-11: each cascade layer is a folder under `frontend/src/styles/`, one file per feature (142 files), imported by `styles.css` in the old order, so the bundled rules are identical; 148 repeated inline styles are `u-*` classes in `styles/utilities.css`, unlayered so they win as inline styles did; 112 left, 72 computed and 40 one-offs.) `styles.css` is one 85 KB file with skin overrides throughout; 178 inline `style={{…}}` uses. Split CSS by feature (or CSS modules) and turn repeated inline styles into classes.
+- [x] **Styles.** (2026-12-11: each cascade layer is a folder under `frontend/src/styles/`, one file per feature (143 files), imported by `styles.css` in the old order, so the bundled rules are identical; 149 repeated inline styles are `u-*` classes in `styles/utilities.css`, unlayered so they win as inline styles did; 118 left, 74 computed and 44 one-offs.) `styles.css` is one 85 KB file with skin overrides throughout; 178 inline `style={{…}}` uses. Split CSS by feature (or CSS modules) and turn repeated inline styles into classes.
 - [x] **Duplicated label maps.** (`labels.js`) `STATUS_LABEL` (`ui.jsx`, `FlowRun.jsx`), `KIND` (`History.jsx`, `Playground.jsx`), `PG_LABEL`, the mock's `kindLabel`. Define once in a `labels.js`.
 - [x] **No checks.** ESLint and Prettier run in `make check` and CI. Add ESLint (react-hooks rules would catch several patterns used here) and Prettier; consider JSDoc types or a gradual move to TypeScript for `store.js`, `backend.js` and the flow model.
 - [x] **No tests.** Vitest runs in `make check` (29 test files). Add Vitest + Testing Library: the flow designer (connect, auto-wire, rename), the content viewer (format detection, Preview/Raw), `filerefs.js` (the detector already has an ad-hoc test), `richtext.js` (Markdown ⇄ HTML).
@@ -159,8 +159,8 @@ cases were done on 2026-12-11.
    - [ ] P2: browser preview against the real Go backend; cut the mock down to fixtures
    - [x] P6: batch re-renders, save prefs only on change, evict old events
 3. **Then**
-   - [ ] P4: extract `internal/flowrun` behind interfaces
-   - [ ] P3: split `Hub` into services, one area at a time
+   - [x] P4: extract `internal/flowrun` behind interfaces
+   - [ ] P3: split `Hub` into services, one area at a time (partly, 2026-12-11: `SecretsService` and `AdminService` done; `Libraries`, `Flows` and `Results` remain, and they share `h.mu` with the workspace and profile)
 4. **Ongoing**
    - [ ] Split large React views and the CSS by feature
    - [ ] Unify naming

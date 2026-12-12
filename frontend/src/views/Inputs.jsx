@@ -1,11 +1,21 @@
 import { useEffect } from "react";
 import { backend } from "../backend.js";
-import { S, update, toast, errMsg, saveProfile, saveWorkflow, downloadProjectZip } from "../store.js";
+import {
+  S,
+  update,
+  toast,
+  errMsg,
+  saveProfile,
+  saveWorkflow,
+  downloadProjectZip,
+  openWorkspace,
+} from "../store.js";
 import { ProjectPicker } from "../ProjectPicker.jsx";
 import { NeedWorkspace, WorkspaceBar } from "./Wizard.jsx";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { ToolIcon } from "../ToolTile.jsx";
 import { Icon, LearnMore } from "../ui.jsx";
+import { inSpec, setInSpec, runTools } from "../components/UseInSpec.jsx";
 
 const CTX_SVG = (
   <svg className="diagram-thumb" viewBox="0 0 320 120" aria-hidden="true">
@@ -123,10 +133,6 @@ const BUILTIN_GROUPS = [
   ["execute", "Run"],
   ["web", "Web"],
 ];
-const runTools = () =>
-  (S.ws?.extensions || []).filter(
-    (t) => t.approved && t.status !== "in review" && (!t.managed || t.managed.status === "verified"),
-  );
 
 // One checkbox chip.
 function Pick({ on, onChange, children, title }) {
@@ -162,6 +168,80 @@ function Group({ title, count, total, all, none, children, empty }) {
         )}
       </div>
       {total ? <div className="ctx-grid">{children}</div> : <p className="muted ctx-empty">{empty}</p>}
+    </div>
+  );
+}
+
+// SourcesCard: the knowledge bases and connectors the steps are told to
+// use (FlowWright's shared library: the same with any folder open)
+function SourcesCard() {
+  const wf = S.wf;
+  useEffect(() => {
+    Promise.all([backend.KnowledgeBases?.().catch(() => []), backend.Connectors?.().catch(() => [])]).then(
+      ([kbs, cons]) => {
+        S.specSources = { kbs: kbs || [], cons: cons || [] };
+        update();
+      },
+    );
+  }, [S.ws?.root]);
+  if (!wf) return null;
+  const src = S.specSources || { kbs: [], cons: [] },
+    c = (wf.context ||= {});
+  const group = (kind, title, list, empty, sub) => (
+    <Group
+      title={title}
+      count={list.filter((x) => inSpec(kind, x.id)).length}
+      total={list.length}
+      empty={empty}
+      all={() => {
+        c[kind] = list.map((x) => x.id);
+        update();
+        saveWorkflow();
+      }}
+      none={() => {
+        c[kind] = [];
+        update();
+        saveWorkflow();
+      }}
+    >
+      {list.map((x) => (
+        <Pick
+          key={x.id}
+          on={inSpec(kind, x.id)}
+          title={x.desc || x.name}
+          onChange={(v) => setInSpec(kind, x.id, v)}
+        >
+          <span className="ctx-name">{x.name}</span>
+          {sub(x) && <span className="muted ctx-sub">{sub(x)}</span>}
+        </Pick>
+      ))}
+    </Group>
+  );
+  return (
+    <div className="card ctx-card" id="in-sources">
+      <div className="card-head">
+        <h3>Knowledge bases and connectors</h3>
+      </div>
+      <p className="wf-desc">
+        What the steps look things up in. A chosen knowledge base is searched with the search_knowledge
+        built-in, a connector queried with use_connector; both are named in each step&apos;s prompt (when its
+        Tools option is on). They are FlowWright&apos;s shared library, in ~/.flowwright, so they work
+        whichever folder the project is in.
+      </p>
+      {group(
+        "knowledge",
+        "Knowledge bases",
+        src.kbs,
+        "No knowledge bases yet. Make them under Library › Knowledge.",
+        (x) => (x.indexed ? "" : "not indexed"),
+      )}
+      {group(
+        "connectors",
+        "Connectors",
+        src.cons,
+        "No connectors yet. Set them up under Library › Knowledge › Connectors.",
+        (x) => x.tool,
+      )}
     </div>
   );
 }
@@ -408,6 +488,7 @@ function RunContextCard() {
           return list.length ? <div key={g}>{toolGroup("Built-in · " + l, list, "")}</div> : null;
         })}
       </div>
+      <SourcesCard />
       <p className="muted ctx-foot">
         Rules and skills go to every step whose Rules / Skills option is on (Run spec workflow › step
         options); they are on by default.
@@ -433,7 +514,7 @@ const slugName = (s) =>
 // the Spec Kit download (FlowWright does not ship it): poll while it runs
 async function refreshSpecKit() {
   try {
-    S.ws = { ...S.ws, speckit: { ...(S.ws.speckit || {}), ...(await backend.SpecKitInfo()) } };
+    S.ws = { ...S.ws, speckit: await backend.SpecKitInfo() }; // the whole state: merging kept a finished download's "downloading"
     update();
   } catch {
     /* ignore */
@@ -442,13 +523,23 @@ async function refreshSpecKit() {
 }
 async function downloadSpecKit(force) {
   try {
-    S.ws = { ...S.ws, speckit: { ...(S.ws.speckit || {}), ...(await backend.DownloadSpecKit(force)) } };
+    S.ws = { ...S.ws, speckit: await backend.DownloadSpecKit(force) }; // the whole state: merging kept a finished download's "downloading"
     update();
     refreshSpecKit();
   } catch (e) {
     toast(errMsg(e), "error");
   }
 }
+
+// the workspace's folders where Spec Kit can be set up around code already there
+async function loadSpecFolders() {
+  const k = sk();
+  k.folders = (await backend.SpecFolders().catch(() => null)) || [];
+  update();
+}
+
+// tracks that work on code that already exists
+const EXISTING_CODE = ["bugfix", "change", "refactor", "modernize", "migrate"];
 
 async function initSpecKit(project, integration) {
   const k = sk();
@@ -461,6 +552,7 @@ async function initSpecKit(project, integration) {
     const ws = await backend.Workspace();
     S.ws = { ...S.ws, ...ws };
     S.wf = ws.workflow;
+    loadSpecFolders();
     toast(
       `Spec Kit ${r.version} is set up for ${INTEGRATIONS.find((x) => x[0] === r.integration)?.[1] || r.integration}.`,
     );
@@ -471,11 +563,15 @@ async function initSpecKit(project, integration) {
   update();
 }
 
+// inFolder: the full path of a folder of the open project ("" = the project folder itself)
+const inFolder = (rel) => (S.ws?.root || "").replace(/[\\/]+$/, "") + (rel ? "/" + rel : "") + "/";
+
 function SpecKitCard() {
   const k = sk(),
     info = S.ws.speckit || { initialized: S.ws.specKit };
   useEffect(() => {
     refreshSpecKit();
+    loadSpecFolders();
   }, [S.ws?.root]);
   const def = k.integration || info.integration || (S.setup.provider === "copilot" ? "copilot" : "claude");
   const integ = INTEGRATIONS.find((x) => x[0] === def) || INTEGRATIONS[0];
@@ -483,11 +579,25 @@ function SpecKitCard() {
   const r = k.result,
     cur = info.project || "",
     projects = S.ws.projects || [];
-  const creating = k.newMode || !projects.length; // a new project folder
-  const name = creating ? (k.name ?? (projects.length ? "" : slugName(S.ws.name) + "-app")) : cur;
-  const nameOk = !name || /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name);
-  const taken = creating && projects.some((x) => x.name === name);
-  const newFolder = creating && !!name && name !== cur;
+  const creating = k.newMode || !projects.length; // a project not set up yet
+  const folders = k.folders || [];
+  // where: "+new" (a new folder), "." (the workspace's own folder) or an
+  // existing folder; tracks on existing code start from the code
+  const existingFirst = EXISTING_CODE.includes((S.wf?.id || "").split("@")[0]);
+  const where =
+    k.where && (k.where === "+new" || folders.some((f) => f.name === k.where))
+      ? k.where
+      : (existingFirst && folders.find((f) => f.entries > 0)?.name) || "+new";
+  const inNew = creating && where === "+new";
+  const here = folders.find((f) => f.name === where);
+  const name = inNew
+    ? (k.name ?? (projects.length ? "" : slugName(S.ws.name) + "-app"))
+    : creating
+      ? where
+      : cur;
+  const nameOk = !inNew || !name || /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name);
+  const taken = inNew && (projects.some((x) => x.name === name) || folders.some((f) => f.name === name));
+  const newFolder = inNew && !!name && name !== cur;
   return (
     <div className="card sk-card" id="in-speckit">
       <div className="card-head">
@@ -520,10 +630,10 @@ function SpecKitCard() {
           </>
         ) : (
           <>
-            Create the project in its own folder inside this workspace and set it up with GitHub Spec Kit,
-            like{" "}
+            Set up GitHub Spec Kit in a new folder of this project, or around code that is already here (a
+            bugfix, a modernization): the code stays where it is. Like{" "}
             <code className="inline-code">
-              specify init {name || "my-project"} --integration {def}
+              specify init {where === "." ? "--here" : name || "my-project"} --integration {def}
             </code>
             .
           </>
@@ -558,13 +668,7 @@ function SpecKitCard() {
           </label>
           {!creating && (
             <span className="muted sk-where">
-              {cur ? (
-                <>
-                  in <code className="inline-code">{cur}/</code>
-                </>
-              ) : (
-                "in the top folder"
-              )}
+              in <code className="inline-code">{inFolder(cur)}</code>
             </span>
           )}
           {creating && (
@@ -581,8 +685,49 @@ function SpecKitCard() {
           )}
         </div>
       )}
+      {creating && (
+        <div className="sk-row">
+          <label className="field inline">
+            <span>Where</span>
+            <select
+              id="sk-where"
+              value={where}
+              disabled={k.busy}
+              onChange={(e) => {
+                k.where = e.target.value;
+                k.result = null;
+                update();
+              }}
+            >
+              <option value="+new">A new folder in this project</option>
+              {folders.map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.label}
+                  {f.entries ? "" : " · empty"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="muted sk-where">
+            Code somewhere else?{" "}
+            <button className="link" disabled={k.busy} onClick={() => openWorkspace(null, true)}>
+              Open its folder as the project
+            </button>
+          </span>
+        </div>
+      )}
+      {creating && (
+        <p className="muted sk-path">
+          Spec Kit, the specs and the code go in{" "}
+          <code className="inline-code" id="sk-path">
+            {inFolder(where === "." ? "" : inNew ? name || "…" : where)}
+          </code>
+          . FlowWright&apos;s own folder (<code className="inline-code">~/.flowwright</code>) is never used
+          for them.
+        </p>
+      )}
       <div className="sk-row">
-        {creating && (
+        {inNew && (
           <label className="field inline">
             <span>{projects.length ? "New project folder" : "Project folder"}</span>
             <input
@@ -618,13 +763,16 @@ function SpecKitCard() {
           </select>
         </label>
         <button
-          className={"btn " + (info.initialized && !newFolder ? "secondary" : "primary")}
-          disabled={k.busy || !nameOk || taken || (creating && !name)}
+          className={
+            "btn " + (info.initialized && !newFolder && !(creating && here) ? "secondary" : "primary")
+          }
+          disabled={k.busy || !nameOk || taken || (inNew && !name)}
           onClick={async () => {
-            await initSpecKit(name, def);
+            await initSpecKit(inNew ? name : creating ? where : name, def);
             if (k.result) {
               k.newMode = false;
               k.name = null;
+              k.where = null;
               update();
             }
           }}
@@ -635,11 +783,13 @@ function SpecKitCard() {
               : "Setting up…"
             : newFolder
               ? `Create ${name}/ and set up Spec Kit`
-              : !info.initialized
-                ? "Set up Spec Kit"
-                : (info.integrations || []).includes(def)
-                  ? "Refresh Spec Kit files and context"
-                  : `Add ${integ[1]}`}
+              : creating && here
+                ? `Set up Spec Kit in ${where === "." ? "this folder" : where + "/"}`
+                : !info.initialized
+                  ? "Set up Spec Kit"
+                  : (info.integrations || []).includes(def)
+                    ? "Refresh Spec Kit files and context"
+                    : `Add ${integ[1]}`}
         </button>
         {info.initialized && !creating && (
           <button
@@ -717,8 +867,16 @@ function SpecKitCard() {
         <summary>What it sets up</summary>
         <ol>
           <li>
-            <b>The project folder</b> <code className="inline-code">{name || cur || "my-project"}/</code> in
-            this workspace: Spec Kit, the specs and the code all go there, and every step runs inside it.
+            <b>The project folder</b>{" "}
+            {where === "." && creating ? (
+              "this workspace's own folder"
+            ) : (
+              <>
+                <code className="inline-code">{name || cur || "my-project"}/</code> in this workspace
+              </>
+            )}
+            : Spec Kit, the specs and the code all go there, and every step and tool runs inside it. Code
+            already there stays where it is.
           </li>
           <li>
             <b>The Spec Kit template:</b> <code className="inline-code">.specify/</code> (constitution,
@@ -812,7 +970,8 @@ function InputSummary() {
   const nd = ["context", "sequence"].filter((k) => d[k]).length,
     steps = wf?.steps || [],
     withTools = steps.filter((s) => s.options?.tools).length;
-  const skills = (p.global?.length || 0) + (p.project?.length || 0);
+  const skills = (p.global?.length || 0) + (p.project?.length || 0),
+    sources = (wf?.context?.knowledge?.length || 0) + (wf?.context?.connectors?.length || 0);
   const jump = (id) => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
   const item = (id, ok, label, value) => (
     <button key={id} type="button" className={"in-sum-item" + (ok ? " ok" : "")} onClick={() => jump(id)}>
@@ -827,6 +986,7 @@ function InputSummary() {
       {item("in-model", true, "Model", wf?.model || "app default")}
       {item("in-skills", skills > 0, "Skills and libraries", `${skills} chosen`)}
       {item("in-tools", withTools > 0, "Steps with tools", `${withTools} of ${steps.length}`)}
+      {item("in-sources", sources > 0, "Knowledge and connectors", `${sources} chosen`)}
     </nav>
   );
 }

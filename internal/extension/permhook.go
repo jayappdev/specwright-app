@@ -192,8 +192,13 @@ func editInside(tool string, input map[string]any, dirs []string) bool {
 	for _, d := range dirs {
 		// a folder's .codegen kept on this computer is a link out of it
 		// (internal/storage): what it leads to is still that folder's
-		if inside(d) || (storage.Target(d) != "" && inside(storage.Target(d))) {
+		if inside(d) {
 			return true
+		}
+		for _, k := range storage.KeptDirs(d) {
+			if inside(k) {
+				return true
+			}
 		}
 	}
 	return false

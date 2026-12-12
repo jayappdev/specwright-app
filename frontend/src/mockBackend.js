@@ -1728,11 +1728,8 @@ export function createMockBackend(methods) {
     specKit: !!skInfo().initialized,
     speckit: skInfo(),
     projects: mockProjects(),
-    storage: (db.storage ||= {})[db.root] || "project",
-    dataDir:
-      (db.storage ||= {})[db.root] === "local"
-        ? "~/Library/Application Support/FlowWright/projects/" + db.root.split("/").pop() + "-3f9a1c0b2e"
-        : "",
+    storage: "local", // always on this computer (internal/storage, DataOutOfProjects)
+    dataDir: "~/.flowwright/projects/" + db.root.split("/").pop() + "-3f9a1c0b2e",
   });
   // several Spec Kit projects per workspace, each with its own workflow (mirrors core/projects.go)
   const wfKey = (p) => (p ? "speckit@" + p : "speckit");
@@ -6941,10 +6938,14 @@ export function createMockBackend(methods) {
     async ClearToken() {},
     async OpenWorkspace(path) {
       if (!path?.trim()) throw new Error("enter a folder");
+      if (/(^|\/)\.flowwright(\/|$)/.test(path.trim()))
+        throw new Error(
+          `${path.trim()} is inside FlowWright's own folder (~/.flowwright). Open your project's folder instead.`,
+        );
       if (path !== db.root) db.root = path.trim();
       db.storage ||= {};
       const fresh = !db.storage[db.root]; // the demo folder counts as one with files
-      if (fresh && db.root !== "~/src/orders-service") db.storage[db.root] = "none";
+      if (fresh && db.root !== "~/src/orders-service") db.storage[db.root] = "local"; // always
       persist();
       return { ...wsState(), fresh: fresh && db.root !== "~/src/orders-service" };
     },
@@ -6958,8 +6959,8 @@ export function createMockBackend(methods) {
       return "";
     },
     async SetStorage(mode) {
-      if (!["local", "project"].includes(mode))
-        throw new Error(`keep the files "${mode}"? Choose local or project`);
+      if (mode !== "local")
+        throw new Error("FlowWright keeps its working files in ~/.flowwright, never in your project");
       (db.storage ||= {})[db.root] = mode;
       persist();
       return wsState();
@@ -6983,6 +6984,23 @@ export function createMockBackend(methods) {
       selectProject(name);
       return wsState();
     },
+    async SpecFolders() {
+      const tops = new Set(
+        Object.keys(db.files)
+          .filter((f) => f.includes("/") && !f.startsWith("."))
+          .map((f) => f.split("/")[0]),
+      );
+      const has = (d) => Object.keys(db.files).some((f) => f.startsWith((d ? d + "/" : "") + ".specify/"));
+      const out = has("") ? [] : [{ name: ".", label: "this workspace's own folder", entries: tops.size }];
+      for (const d of [...tops].sort())
+        if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(d) && !has(d))
+          out.push({
+            name: d,
+            label: d + "/",
+            entries: Object.keys(db.files).filter((f) => f.startsWith(d + "/")).length,
+          });
+      return out;
+    },
     async DownloadSpecKit(force) {
       if (force || !db.speckitAvailable) skDownload();
       return skInfo();
@@ -6991,7 +7009,8 @@ export function createMockBackend(methods) {
       if (!db.speckitAvailable) await skDownload();
       await wait(400);
       integration ||= "claude";
-      project = (project || "").trim().replace(/^\/+|\/+$/g, "") || db.profile.specProject || "";
+      project = (project || "").trim().replace(/^\/+|\/+$/g, "");
+      project = project === "." ? "" : project || db.profile.specProject || "";
       if (project && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(project))
         throw new Error(
           `"${project}" is not a good project folder name: use letters, digits, - . _ (e.g. orders-service)`,
@@ -8326,6 +8345,16 @@ export function createMockBackend(methods) {
       live.waiter = null;
       w({ kind, feedback });
     },
+    // an instruction for the running step's agent (core Run.Steer)
+    async SteerRun(runId, text) {
+      if (!live || live.id !== runId || live.waiter)
+        throw new Error("the step is not running: instructions can be given only while the agent works");
+      if (!String(text || "").trim()) throw new Error("write the instruction first");
+    },
+    // the slices of the change under way (core slices.go): none here
+    async SliceProgress() {
+      return { slices: [], done: 0, passed: 0, left: 0 };
+    },
     async CancelRun(runId) {
       if (!live || live.id !== runId) throw new Error(`run ${runId} is not live`);
       live.cancelled = true;
@@ -9471,6 +9500,15 @@ export function createMockBackend(methods) {
     },
     async Runs(limit) {
       return clone(db.runs.filter((r) => r.workspace === db.root).slice(0, limit || 50));
+    },
+    // another folder's library items (Settings › This folder)
+    async BringInFolder(dir) {
+      if (!String(dir || "").trim()) throw new Error("give the folder's full path");
+      return { added: 3 };
+    },
+    // every folder's runs (Activity › History)
+    async AllRuns(limit) {
+      return clone(db.runs.slice(0, limit || 50));
     },
     // the history database (store/backup.go) and the trigger queue (core/trigger_queue.go)
     async HistoryDBInfo() {

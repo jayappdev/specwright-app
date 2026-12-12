@@ -5,7 +5,6 @@ package core
 import (
 	"codegen/internal/builtin"
 	"context"
-	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"os"
@@ -20,9 +19,11 @@ import (
 
 	"codegen/internal/agent"
 	"codegen/internal/aishim"
+	"codegen/internal/apphome"
 	"codegen/internal/browser"
 	"codegen/internal/bus"
 	"codegen/internal/extension"
+	"codegen/internal/library"
 	"codegen/internal/memory"
 	"codegen/internal/safeenv"
 	"codegen/internal/speckit"
@@ -37,10 +38,11 @@ const Version = "0.1.0"
 
 // Hub owns the bus, store, agents, extension bridge and the open workspace.
 type Hub struct {
-	Bus    *bus.Bus
-	Store  *store.Store
-	Agents *agent.Registry
-	Bridge *extension.Bridge
+	dataOutOfProjects bool // Options.DataOutOfProjects
+	Bus               *bus.Bus
+	Store             *store.Store
+	Agents            *agent.Registry
+	Bridge            *extension.Bridge
 	// Browser: pages of sites the person signed in to (browse_page)
 	Browser *browser.Browser
 
@@ -67,7 +69,7 @@ type Hub struct {
 	win        windowState         // this window among the others (windows.go)
 	folderLock string              // the claim on the open folder (windows.go)
 	chats      chatState           // live chat sessions (chatflow.go)
-	sec        secretsState        // session secrets, pending prompts, resolved values (secrets.go)
+	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
 	flowRuns   map[string]*flowRun // live flow runs
 	resultsWG  sync.WaitGroup      // results folders being written
@@ -75,12 +77,10 @@ type Hub struct {
 	// Clipboard copies text for a flow output's "copy" action (set by the
 	// desktop app; nil in headless runs).
 	Clipboard func(string) error
-	// admin mode: the decrypted signing key for this session (nil = locked)
-	// and the app-wide catalog of managed tools (global, not per workspace)
-	adminPriv ed25519.PrivateKey
-	adminName string
-	secretKey []byte // the passphrase-protected secrets key, unlocked (secretkey.go)
-	managed   *extension.ManagedStore
+	// admin mode: the signing key, trusted admins and the app-wide catalog
+	// of managed tools (global, not per workspace; admin.go)
+	admin     *adminService
+	secretKey []byte                  // the passphrase-protected secrets key, unlocked (secretkey.go)
 	libs      *extension.LibraryStore // corporate (global) libraries
 	tools     *builtin.Box            // built-in agent tools (read_file, edit_file, …)
 	aiShimDir string                  // claude/copilot launchers put first on tools' PATH ("" = off)
@@ -109,7 +109,7 @@ type Hub struct {
 
 // Options configure New.
 type Options struct {
-	StoreDir string // default store.DefaultDir()
+	StoreDir string // default store.DefaultDir() (FlowWright's home, apphome.go)
 	Agent    string // default "claude"
 	// AIShimExe is this program's path, for the claude/copilot launchers
 	// that count the AI a tool uses itself (see internal/aishim). Empty
@@ -125,11 +125,21 @@ type Options struct {
 	// which does not reopen the last folder (windows.go)
 	StartFolder string
 	NewWindow   bool
+	// DataOutOfProjects: FlowWright's working files for a project (workflow
+	// progress, run results, caches, the archive) are always kept on this
+	// computer (~/.flowwright/projects), never in the project: a folder that
+	// has them inside is moved out when opened, and SetStorage does not move
+	// them back. Its flows, knowledge bases and tools are one library every
+	// folder shares (~/.flowwright/library, internal/library). The project
+	// keeps only Spec Kit's files, the specs, the code and the agent's
+	// instructions and skills.
+	DataOutOfProjects bool
 }
 
 // New creates a hub. Call Close when done.
 func New(o Options) (*Hub, error) {
 	if o.StoreDir == "" {
+		moveHome() // a move to ~/.flowwright an admin asked for (apphome.go)
 		o.StoreDir = store.DefaultDir()
 	}
 	safeenv.SetKeep(policyKeepEnv) // commands do not inherit secrets (item 5)
@@ -142,12 +152,13 @@ func New(o Options) (*Hub, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &Hub{Bus: bus.New(), Store: st, Agents: agent.NewRegistry(), ctx: ctx, cancel: cancel,
-		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner}
-	h.sec.values = map[string]string{}
+		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner, dataOutOfProjects: o.DataOutOfProjects}
+	h.sec = newSecretsService(st.Redactor(), h.Bus, h, h.secretRunOf)
 	if h.agentName == "" {
 		h.agentName = "claude"
 	}
-	h.managed = extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json"))
+	h.admin = newAdminService(st.Dir(), extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json")))
+	_, _ = store.Claim(h.appClaim()) // this window uses the data folder: no move while it runs (apphome.go)
 	h.libs = extension.NewLibraryStore(filepath.Join(st.Dir(), "managed-libraries.json"))
 	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()
@@ -410,6 +421,12 @@ type WorkspaceState struct {
 	// Fresh: the folder had no FlowWright files when it was opened (only on
 	// OpenWorkspace's answer), so the app asks where to keep them
 	Fresh bool `json:"fresh,omitempty"`
+	// MovedOut: where the folder's FlowWright files went when it was opened,
+	// from a .codegen folder in the project (DataOutOfProjects)
+	MovedOut string `json:"movedOut,omitempty"`
+	// Library: what the folder's flows, knowledge bases and tools brought
+	// into the shared library when it was opened (once)
+	Library *library.Report `json:"library,omitempty"`
 }
 
 // OpenWorkspace makes root the workspace: loads its profile, workflow and
@@ -461,11 +478,63 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 		return WorkspaceState{}, fmt.Errorf("%s is not a folder", root)
 	}
 	if a := h.activeRun(); a != nil {
+		// the folder already open (the window reloaded while a step runs
+		// or waits for approval) stays open as it is
+		if cur, err := h.Workspace(); err == nil && cur.Root == abs {
+			return cur, nil
+		}
 		return WorkspaceState{}, errors.New("finish or cancel the running step before switching workspace")
 	}
-	fresh := storage.Mode(abs) == storage.None
+	if err := notFlowWrightsOwn(abs, h.Store.Dir()); err != nil {
+		return WorkspaceState{}, err
+	}
+	mode := storage.Mode(abs)
+	fresh := mode == storage.None
+	movedOut := ""
+	if h.dataOutOfProjects && mode != storage.Local {
+		dst, err := storage.MakeLocal(abs)
+		if err != nil {
+			return WorkspaceState{}, fmt.Errorf("keeping FlowWright's files for %s in %s: %w", filepath.Base(abs), apphome.ProjectsDir(), err)
+		}
+		if mode == storage.Project {
+			movedOut = dst
+		}
+	}
 	if err := storage.Repair(abs); err != nil { // its files' folder on this computer was cleared
 		return WorkspaceState{}, fmt.Errorf("FlowWright's folder for %s: %w", filepath.Base(abs), err)
+	}
+	// its flows, knowledge bases and tools are the shared library's
+	var lib *library.Report
+	if h.dataOutOfProjects {
+		var rep library.Report
+		if t := storage.Target(abs); t != "" && !library.Linked(t) {
+			r, err := library.Join(t, library.Dir(), abs)
+			if err != nil {
+				return WorkspaceState{}, fmt.Errorf("sharing %s's flows, knowledge bases and tools with every folder (%s): %w", filepath.Base(abs), library.Dir(), err)
+			}
+			keepChoices(t, r)
+			rep = r
+		}
+		// and those of every other project kept on this computer, so a
+		// project moved out earlier is shared without being opened again
+		others, err := joinKeptProjects(library.Dir())
+		if err != nil {
+			h.Bus.Publish(bus.Event{Type: "library.error", Summary: "Some projects' flows, knowledge bases and tools could not join the shared library: " + err.Error()})
+		}
+		rep.Added += others.Added
+		rep.Renamed = append(rep.Renamed, others.Renamed...)
+		// and the folders FlowWright worked in before (its runs' folders,
+		// the folders this one is inside) whose .codegen is still in them
+		known, moved, err := h.bringInKnownFolders(abs)
+		if err != nil {
+			h.Bus.Publish(bus.Event{Type: "library.error", Summary: "Some folders' flows, knowledge bases and tools could not join the shared library: " + err.Error()})
+		}
+		rep.Added += known.Added
+		rep.Renamed = append(rep.Renamed, known.Renamed...)
+		rep.From = moved
+		if rep.Added+len(rep.Renamed) > 0 {
+			lib = &rep
+		}
 	}
 	prof, err := workflow.LoadProfile(abs)
 	if err != nil {
@@ -535,7 +604,7 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	}
 	h.Bus.Publish(bus.Event{Type: "workspace.opened", Summary: abs, Data: map[string]any{"root": abs}})
 	st, err := h.Workspace()
-	st.Fresh = fresh
+	st.Fresh, st.MovedOut, st.Library = fresh, movedOut, lib
 	return st, err
 }
 
@@ -558,6 +627,10 @@ func (h *Hub) SetStorage(mode string) (WorkspaceState, error) {
 	}
 	h.mu.Unlock()
 	waitTimeout(&h.sched, 5*time.Second) // as at shutdown: never hang on a stuck trigger
+	if h.dataOutOfProjects && mode == storage.Project {
+		return WorkspaceState{}, fmt.Errorf("FlowWright keeps its working files in %s, never in your project; "+
+			"Spec Kit's files, the specs, the code and the agent's instructions and skills stay in the project", apphome.ProjectsDir())
+	}
 	switch mode {
 	case storage.Local:
 		_, err = storage.MakeLocal(root)
@@ -1037,6 +1110,15 @@ func (h *Hub) toolRefs() []workflow.ToolRef {
 		_, desc, _ := strings.Cut(t.Desc, ": ") // drop the "Title: " the designer shows
 		out = append(out, workflow.ToolRef{Name: t.Name, Desc: desc})
 	}
+	// knowledge bases and connectors: Compose lists the chosen ones
+	if root := h.root; root != "" {
+		for _, kb := range h.loadKBs(root) {
+			out = append(out, workflow.ToolRef{Kind: "knowledge", Name: kb.ID, Desc: firstNonEmpty(kb.Desc, kb.Name)})
+		}
+		for _, c := range h.loadConnectors(root) {
+			out = append(out, workflow.ToolRef{Kind: "connector", Name: c.ID, Desc: firstNonEmpty(c.Desc, c.Name), Sets: c.Dynamic})
+		}
+	}
 	return out
 }
 
@@ -1252,6 +1334,18 @@ func (h *Hub) Decide(runID, kind, feedback string) error {
 }
 
 // CancelRun stops a live run.
+// SteerRun gives a running step's agent an instruction: it stops its
+// current turn and goes on in the same conversation with the instruction.
+func (h *Hub) SteerRun(runID, text string) error {
+	h.mu.RLock()
+	run := h.runs[runID]
+	h.mu.RUnlock()
+	if run == nil {
+		return workflow.ErrNotSteerable
+	}
+	return run.Steer(text)
+}
+
 func (h *Hub) CancelRun(runID string) error {
 	h.mu.RLock()
 	run := h.runs[runID]
@@ -1314,6 +1408,15 @@ func (h *Hub) Runs(limit int) ([]store.Run, error) {
 	h.mu.RLock()
 	root := h.root
 	h.mu.RUnlock()
+	return h.runsOf(root, limit)
+}
+
+// AllRuns lists the runs of every folder, newest first (Activity ›
+// History): the history is FlowWright's, kept in its own folder, so
+// opening another folder does not hide the runs made in the others.
+func (h *Hub) AllRuns(limit int) ([]store.Run, error) { return h.runsOf("", limit) }
+
+func (h *Hub) runsOf(root string, limit int) ([]store.Run, error) {
 	runs, err := h.Store.Runs(root, limit)
 	// a run that shows running but that nothing runs any more (the app
 	// crashed during it) is ended, so it can be continued

@@ -509,3 +509,76 @@ func TestSlicesByCapability(t *testing.T) {
 		}
 	}
 }
+
+// Modernize upgrades the build first (pom.xml, then the classes): its
+// inventory, slice plan and slices say so; Migrate, sharing those steps,
+// does not.
+func TestModernizeBuildFirst(t *testing.T) {
+	dir := t.TempDir()
+	for cmd, want := range map[string]string{
+		workflow.InventoryCmd: "list the build files (pom.xml",
+		workflow.SlicesCmd:    "Order the slices build first, then code",
+		workflow.SliceCmd:     "make that change first and build before touching the code",
+	} {
+		if g := trackGuide(dir, "", workflow.TrackModernize, cmd); !strings.Contains(g, want) {
+			t.Fatalf("%s: %s", cmd, g)
+		}
+	}
+	g := trackGuide(dir, "", workflow.TrackModernize, workflow.SlicesCmd)
+	if !strings.Contains(g, "Never put a version bump in one slice and the fixes it forces in a later one") {
+		t.Fatal(g)
+	}
+	for _, cmd := range []string{workflow.SlicesCmd, workflow.SliceCmd} {
+		if g := trackGuide(dir, "", workflow.TrackMigrate, cmd); strings.Contains(g, "build first") || strings.Contains(g, "build before touching") {
+			t.Fatalf("Migrate %s: %s", cmd, g)
+		}
+	}
+}
+
+// How far the slices of the change under way have got, and Next slice
+// refused once every one is ticked.
+func TestSliceProgress(t *testing.T) {
+	h, ws := newHub(t)
+	if p, err := h.SliceProgress(); err != nil || p.Folder != "" || len(p.Slices) != 0 {
+		t.Fatal("the Spec workflow has no slices", p, err)
+	}
+	if _, err := h.SwitchTrack(workflow.TrackModernize); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := h.SliceProgress(); p.Folder != "" {
+		t.Fatal("no change yet", p)
+	}
+	dir := filepath.Join(ws, "changes", "001-java25-ejf")
+	_ = os.MkdirAll(dir, 0o755)
+	write := func(body string) {
+		if err := os.WriteFile(filepath.Join(dir, "slices.md"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("# Slices\n\n## C1 Java 25\n- [x] S1 Build on Java 25: pom, toolchain\n- [x] S2 Replace javax: jakarta imports\n\n## C2 Screens on EJF\n- [ ] S3 Shared components: header, table\n- [ ] S4 Redemption screen\n")
+	_ = os.WriteFile(filepath.Join(dir, "verify-S1.md"), []byte("All green.\n\nVERIFIED\n"), 0o644)
+	p, err := h.SliceProgress()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Folder != "changes/001-java25-ejf" || len(p.Slices) != 4 || p.Done != 2 || p.Passed != 1 || p.Left != 2 || p.Next == nil || p.Next.N != 3 || p.Next.Name != "Shared components" {
+		t.Fatalf("%+v next %+v", p, p.Next)
+	}
+	h.mu.Lock()
+	for i := range h.wf.Steps {
+		h.wf.Steps[i].Status = "done"
+	}
+	h.mu.Unlock()
+	if err := h.NextSlice(); err != nil {
+		t.Fatal("slices are left", err)
+	}
+	write("## C1 Java 25\n- [x] S1 Build on Java 25\n- [x] S2 Replace javax\n")
+	h.mu.Lock()
+	for i := range h.wf.Steps {
+		h.wf.Steps[i].Status = "done"
+	}
+	h.mu.Unlock()
+	if err := h.NextSlice(); err == nil || !strings.Contains(err.Error(), "all 2 slices") {
+		t.Fatal("every slice is done", err)
+	}
+}

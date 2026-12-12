@@ -301,12 +301,14 @@ func (b *Box) resolve(p string) (abs, rel string, err error) {
 	// FlowWright's files kept on this computer: .codegen is a link to its
 	// own folder (internal/storage), which counts as inside the workspace
 	inData := false
-	if t := storage.Target(root); t != "" && within(filepath.Join(root, storage.Name), cand) {
-		rt, err := filepath.EvalSymlinks(t)
-		if err != nil {
-			rt = t
+	if within(filepath.Join(root, storage.Name), cand) {
+		for _, t := range storage.KeptDirs(root) {
+			rt, err := filepath.EvalSymlinks(t)
+			if err != nil {
+				rt = t
+			}
+			inData = inData || within(rt, real)
 		}
-		inData = within(rt, real)
 	}
 	if !within(realRoot, real) && !inData {
 		return "", "", fmt.Errorf("%s resolves (through a symlink) outside the workspace", p)

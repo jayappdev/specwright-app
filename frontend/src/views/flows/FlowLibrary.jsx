@@ -102,7 +102,7 @@ export function FlowLibrary({ list, actions }) {
         <div>
           <h2>Your flows</h2>
           <p className="muted">
-            {n ? `${n} flow${n === 1 ? "" : "s"} in this project. ` : ""}
+            {n ? `${n} flow${n === 1 ? "" : "s"}, shared by every folder. ` : ""}
             Steps on a canvas: inputs → tools, AI and transforms → outputs. A Chat step makes a Chatflow.
           </p>
         </div>

@@ -2,6 +2,7 @@ package core
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -93,7 +94,39 @@ func TestReadCodeMap(t *testing.T) {
 		t.Fatalf("%+v", m.Problems[4])
 	}
 	fb := codeMapFeedback(m)
-	if !strings.Contains(fb, "6 links") || !strings.Contains(fb, "index.md:14: orders.Store src/orders/store.go:99: the file has 10 lines") || !strings.Contains(fb, "change no code") {
+	if !strings.Contains(fb, "6 problems") || !strings.Contains(fb, "index.md:14: orders.Store src/orders/store.go:99: the file has 10 lines") || !strings.Contains(fb, "change no code") {
+		t.Fatal(fb)
+	}
+}
+
+// Pages a script wrote with fields it did not have: "undefined" in the
+// index and on a unit page is a problem Discover is asked to fix.
+func TestCodeMapFindsUndefinedFields(t *testing.T) {
+	root := t.TempDir()
+	writeBaselineFixture(t, root)
+	idx := filepath.Join(root, "baseline", "index.md")
+	b, _ := os.ReadFile(idx)
+	_ = os.WriteFile(idx, []byte(strings.Replace(string(b), "| struct | src/orders/store.go:99 | Saves orders |", "| undefined | src/orders/store.go:9 | undefined |", 1)), 0o644)
+	page := filepath.Join(root, "baseline", "code-units", "orders.md")
+	b, _ = os.ReadFile(page)
+	_ = os.WriteFile(page, []byte(string(b)+"\n### undefined\n\n- **Purpose:** undefined\n- Who uses it: `null`\n- Notes: returns undefined when the order is empty\n"), 0o644)
+	var got []string
+	for _, p := range readCodeMap(root, "").Problems {
+		if strings.Contains(p.Why, "undefined") || strings.Contains(p.Why, "null") {
+			got = append(got, path.Base(p.Doc)+": "+p.Why)
+		}
+	}
+	want := []string{
+		`index.md: its "kind" says undefined: write it from the code`,
+		`index.md: its "what it does" says undefined: write it from the code`,
+		`orders.md: a unit is named undefined: write its id from the code`,
+		`orders.md: its "Purpose" says undefined: write it from the code`,
+		`orders.md: its "Who uses it" says null: write it from the code`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got:\n%s", strings.Join(got, "\n"))
+	}
+	if fb := codeMapFeedback(readCodeMap(root, "")); !strings.Contains(fb, "not with a script") {
 		t.Fatal(fb)
 	}
 }

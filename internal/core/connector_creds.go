@@ -30,9 +30,7 @@ func (h *Hub) connectorSecrets(id string, e extension.Extension) map[string]stri
 			continue
 		}
 		n := connectorSecretName(id, s.Name)
-		h.sec.mu.RLock()
-		v, ok := h.sec.values[n]
-		h.sec.mu.RUnlock()
+		v, ok := h.sec.sessionValue(n)
 		if !ok && inProject[n] && root != "" {
 			if pv, err := h.projectSecret(root, n); err == nil {
 				v, ok = pv, true
@@ -102,9 +100,7 @@ func (h *Hub) ConnectorCredentials(id, tool string) ([]ConnectorCredential, erro
 		c := ConnectorCredential{SecretState: st}
 		if id != "" && !st.Optional {
 			n := connectorSecretName(id, st.Name)
-			h.sec.mu.RLock()
-			_, inSession := h.sec.values[n]
-			h.sec.mu.RUnlock()
+			_, inSession := h.sec.sessionValue(n)
 			switch {
 			case inSession:
 				c.Via, c.Own = "session", true

@@ -75,3 +75,27 @@ func TestComposeSkillUse(t *testing.T) {
 		t.Fatalf("unknown version:\n%s", out)
 	}
 }
+
+// Knowledge bases and connectors chosen on Choose input are named in the
+// step's prompt and the agent's instruction file; others are not.
+func TestComposeKnowledgeAndConnectors(t *testing.T) {
+	w := &Workflow{Steps: []Step{{ID: "plan", Cmd: "/speckit.plan", Options: Options{Tools: true}}}}
+	p := &Profile{Lang: "Java", Build: "Maven"}
+	refs := []ToolRef{
+		{Kind: "knowledge", Name: "team-docs", Desc: "How the team builds services"},
+		{Kind: "knowledge", Name: "old-wiki", Desc: "Not chosen"},
+		{Kind: "connector", Name: "orders-db", Desc: "The orders database", Sets: []string{"query"}},
+	}
+	if out := Compose(w, 0, p, nil, refs, ""); strings.Contains(out, "team-docs") || strings.Contains(out, "orders-db") {
+		t.Fatalf("none chosen:\n%s", out)
+	}
+	w.Context = RunContext{Knowledge: []string{"team-docs"}, Connectors: []string{"orders-db"}}
+	out := Compose(w, 0, p, nil, refs, "")
+	if !strings.Contains(out, "## Knowledge bases to search") || !strings.Contains(out, "- team-docs: How the team builds services") || strings.Contains(out, "old-wiki") ||
+		!strings.Contains(out, "## Connectors to use") || !strings.Contains(out, "- orders-db: The orders database (give: query)") || strings.Contains(out, "## Tools available") {
+		t.Fatalf("chosen:\n%s", out)
+	}
+	if doc := ContextDoc(w, p, nil, refs); !strings.Contains(doc, "### Knowledge bases to search") || !strings.Contains(doc, "### Connectors to use") {
+		t.Fatalf("instruction file:\n%s", doc)
+	}
+}

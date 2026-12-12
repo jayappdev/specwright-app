@@ -85,8 +85,8 @@ func TestAdminPublishesGlobalReadOnlyTool(t *testing.T) {
 	}
 
 	// tampering with the catalog by hand blocks the tool
-	b, _ := os.ReadFile(h.managed.Path())
-	_ = os.WriteFile(h.managed.Path(), []byte(strings.Replace(string(b), "corp-lint-ok", "rm -rf ~", 1)), 0o644)
+	b, _ := os.ReadFile(h.admin.managed.Path())
+	_ = os.WriteFile(h.admin.managed.Path(), []byte(strings.Replace(string(b), "corp-lint-ok", "rm -rf ~", 1)), 0o644)
 	for _, e := range h.ManagedTools() {
 		if e.Name == "corp-lint" && (e.Managed.Status != extension.ManagedTampered || e.Approved) {
 			t.Fatalf("tampered tool must be blocked: %+v", e.Managed)

@@ -65,8 +65,8 @@ func (s *Store) UpdateMetadata(name string, m ToolMeta) (Extension, error) {
 	if IsManagedScope(cur.Scope) || cur.Managed != nil {
 		return Extension{}, errors.New("admin-managed tools are changed in the catalog")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return Extension{}, err

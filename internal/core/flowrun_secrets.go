@@ -75,36 +75,27 @@ func (h *Hub) promptSecrets(ctx context.Context, fr *flowRun) error {
 	key := func(in flow.Input) string { return "flow:" + fr.Flow.ID + ":" + in.Name }
 	var ask []extension.Secret
 	vals := map[string]string{}
-	h.sec.mu.RLock()
 	for _, in := range o.AskSecrets {
-		if v := h.sec.values[key(in)]; v != "" {
+		if v, _ := h.sec.sessionValue(key(in)); v != "" {
 			vals[in.Name] = v
 			continue
 		}
 		ask = append(ask, extension.Secret{Name: in.Name, Desc: firstNonEmpty(strings.TrimSpace(in.Label+" "+in.Description), in.Name), Source: "ask"})
 	}
-	asker := h.sec.ask
-	h.sec.mu.RUnlock()
 	if len(ask) > 0 {
-		if asker == nil {
-			asker = h.askThroughUI
-		}
+		asker := h.sec.asker()
 		h.flowPublish(fr, "flow.secrets", fmt.Sprintf("Waiting for %d secret value(s)", len(ask)), nil)
 		got, err := asker(withFlowStep(ctx, fr.St.ID, "start"), SecretRequest{Tool: fr.Flow.Name, Secrets: ask, Reason: "The flow " + fr.Flow.Name + " needs these to run."})
 		if err != nil {
 			return err
 		}
-		h.sec.mu.Lock()
 		for _, s := range ask {
 			if v := got[s.Name]; v != "" {
 				vals[s.Name] = v
-				if h.sec.values[s.Name] == v { // "remember for this session": kept for this flow's input, not as a tool secret
-					h.sec.values[key(flow.Input{Name: s.Name})] = v
-					delete(h.sec.values, s.Name)
-				}
+				// "remember for this session": kept for this flow's input, not as a tool secret
+				h.sec.moveSessionValue(s.Name, key(flow.Input{Name: s.Name}), v)
 			}
 		}
-		h.sec.mu.Unlock()
 	}
 	for _, in := range o.AskSecrets {
 		if vals[in.Name] == "" && in.Required {
@@ -138,28 +129,7 @@ func runRoot(st FlowRunState) string {
 
 // keepRunSecrets remembers a run's secret input values for this app
 // session (never saved), for trials on the run.
-func (h *Hub) keepRunSecrets(root string, vals map[string]string) {
-	if root == "" || len(vals) == 0 {
-		return
-	}
-	h.sec.mu.Lock()
-	defer h.sec.mu.Unlock()
-	if h.sec.runs == nil {
-		h.sec.runs = map[string]map[string]string{}
-	}
-	if h.sec.runs[root] == nil {
-		h.sec.runs[root] = map[string]string{}
-	}
-	for k, v := range vals {
-		if v != "" {
-			h.sec.runs[root][k] = v
-		}
-	}
-}
+func (h *Hub) keepRunSecrets(root string, vals map[string]string) { h.sec.keepRun(root, vals) }
 
 // runSecret is a value keepRunSecrets kept.
-func (h *Hub) runSecret(root, name string) string {
-	h.sec.mu.RLock()
-	defer h.sec.mu.RUnlock()
-	return h.sec.runs[root][name]
-}
+func (h *Hub) runSecret(root, name string) string { return h.sec.runValue(root, name) }

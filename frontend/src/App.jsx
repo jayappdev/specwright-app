@@ -66,7 +66,6 @@ import { HoursGuide } from "./views/HoursGuide.jsx";
 import { FilePreview } from "./FilePreview.jsx";
 import { LibraryEditor } from "./views/LibraryEditor.jsx";
 import { DialogHost } from "./Dialog.jsx";
-import { StorageAskHost } from "./components/FolderStorage.jsx";
 import { listenToMenu, startFolder } from "./windows.js";
 import { RunPicker, FilePicker } from "./views/Playground.jsx";
 import { CompareDialog, TryVersionDialog } from "./views/flowrun/Rerun.jsx";
@@ -688,7 +687,6 @@ export function App() {
       </ErrorBoundary>
       <ErrorBoundary floating name="The dialog">
         <DialogHost />
-        <StorageAskHost />
       </ErrorBoundary>
       <ErrorBoundary floating name="The command palette">
         <CommandPalette />

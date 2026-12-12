@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"codegen/internal/workflow"
 )
 
 // The slice board (Modernize, Migrate): the slices slices.md lists, in
@@ -91,4 +93,56 @@ func readSlices(dir string) []Slice {
 		out = append(out, s)
 	}
 	return out
+}
+
+// SliceProgress is how far a sliced track's work under way has got
+// (slices.md in its folder): for the Run page and the Next slice button.
+type SliceProgress struct {
+	Folder string  `json:"folder,omitempty"` // changes/NNN-<name>, "" before Plan slices made one
+	Slices []Slice `json:"slices"`
+	Done   int     `json:"done"`   // ticked
+	Passed int     `json:"passed"` // checked and passed
+	Left   int     `json:"left"`
+	Next   *Slice  `json:"next,omitempty"` // the first not ticked
+}
+
+// SliceProgress reads the slices of the work under way; an empty result
+// for a track not done in slices, or before slices.md exists.
+func (h *Hub) SliceProgress() (SliceProgress, error) {
+	root, err := h.need()
+	if err != nil {
+		return SliceProgress{}, err
+	}
+	h.mu.RLock()
+	track, project := workflow.TrackOf(h.wf.ID), h.profile.SpecProject
+	h.mu.RUnlock()
+	t := workflow.TrackByID(track)
+	var p SliceProgress
+	if t == nil || t.SliceFrom == "" {
+		return p, nil
+	}
+	dir := filepath.Join(root, filepath.FromSlash(project))
+	folder := currentWork(dir, t.Folder)
+	if folder == "" {
+		return p, nil
+	}
+	p.Folder = t.Folder + "/" + folder
+	p.Slices = readSlices(filepath.Join(dir, t.Folder, folder))
+	for i := range p.Slices {
+		s := &p.Slices[i]
+		switch {
+		case s.Done:
+			p.Done++
+			if s.Passed {
+				p.Passed++
+			}
+		default:
+			p.Left++
+			if p.Next == nil {
+				n := *s
+				p.Next = &n
+			}
+		}
+	}
+	return p, nil
 }

@@ -85,7 +85,7 @@ export const S = {
   sel: 0, // selected step index
   events: {}, // runId -> events[]
   loaded: {}, // runId -> true when history was fetched
-  run: { tab: p.tab || "activity", dbgFilter: "all", dbgOpen: [], dbgAll: false },
+  run: { tab: p.tab || "now", dbgFilter: "all", dbgOpen: [], dbgAll: false },
   files: { list: [], sel: "", content: "", open: {}, compile: null },
   tb: null, // tool builder state
   secrets: {}, // name -> bool: has a value without asking; values never kept here
@@ -264,8 +264,25 @@ export async function openWorkspace(path, viaPicker) {
     S.wf = ws.workflow;
     S.wsError = "";
     S.lastWorkspace = ws.root;
-    S.askStorage = ws.fresh ? ws.root : "";
-    S.recent = [ws.root, ...(S.recent || []).filter((r) => r !== ws.root)].slice(0, 8); // windows.js // no FlowWright files yet: ask where to keep them (FolderStorage.jsx)
+    S.recent = [ws.root, ...(S.recent || []).filter((r) => r !== ws.root)].slice(0, 8); // windows.js
+    if (ws.movedOut)
+      toast(
+        `FlowWright's working files for ${ws.name} moved out of the project to ${ws.movedOut}. ` +
+          "Only Spec Kit's files, the specs, the code and the agent's instructions and skills stay in the project.",
+        "warn",
+      );
+    if (ws.library)
+      toast(
+        `${ws.library.added} flows, knowledge bases, tools, connectors and skills from your projects are now in FlowWright's shared library (~/.flowwright/library), used by every folder` +
+          (ws.library.from?.length
+            ? `. FlowWright's files were moved out of ${ws.library.from.join(", ")} to ~/.flowwright/projects, every file kept`
+            : "") +
+          (ws.library.renamed?.length
+            ? `. Renamed, as the library had others of the same name: ${ws.library.renamed.join("; ")}`
+            : "") +
+          ".",
+        ws.library.renamed?.length ? "warn" : "info",
+      );
     S.sel = currentStep(S.wf);
     S.files = { list: [], sel: "", content: "", open: {}, compile: null };
     S.history = { runs: [], sel: "", pos: 0, playing: false };
@@ -275,6 +292,7 @@ export async function openWorkspace(path, viaPicker) {
     refreshSecrets();
     loadSpecAttention();
     loadHarness();
+    loadSlices();
     // the revisions proposed in chats about a work (components/WorkChat.jsx)
     if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("specwright:revisions"));
   } catch (e) {
@@ -305,6 +323,26 @@ export async function refreshWorkflow() {
   update();
   loadSpecAttention();
   loadHarness();
+  loadSlices();
+}
+
+// loadSlices: how far the slices of the change under way have got (core
+// slices.go SliceProgress), for Modernize and Migrate
+let slicesSeq = 0;
+export async function loadSlices() {
+  if (!S.ws || !S.wf || S.wf.id?.startsWith("speckit")) {
+    S.slices = null;
+    return;
+  }
+  const n = ++slicesSeq;
+  try {
+    const p = await backend.SliceProgress();
+    if (n !== slicesSeq) return;
+    S.slices = p?.slices?.length ? p : null;
+  } catch {
+    S.slices = null;
+  }
+  update();
 }
 
 // loadHarness: the Spec workflow's harness (core harness.go): each step's
@@ -461,6 +499,8 @@ export function onHubEvent(e) {
     if ((e.type === "run.start" || e.type === "run.end") && S.pg && !S.pg.runs.some((x) => x.id === e.run_id))
       S.pgStale = true;
   }
+  // slices.md written or ticked: the slice count follows
+  if ((e.type === "fs.write" || e.type === "fs.edit") && /(^|\/)slices\.md$/.test(e.path || "")) loadSlices();
   switch (e.type) {
     case "workflow.changed":
       clearTimeout(wfTimer);
@@ -592,7 +632,7 @@ export function onHubEvent(e) {
           .catch(() => {});
       if (S.view === "history" && S.history)
         backend
-          .Runs(500)
+          .AllRuns(500)
           .then((r) => {
             S.history.runs = r || [];
             update();
@@ -768,6 +808,7 @@ export async function switchProject(name) {
     loadStepEvents(S.sel);
     loadSpecAttention();
     loadHarness();
+    loadSlices();
   } catch (e) {
     toast(errMsg(e), "error");
   }

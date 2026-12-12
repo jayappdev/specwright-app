@@ -99,10 +99,10 @@ func (p *copilotJSON) line(l string) {
 			Content      string `json:"content"`
 			Model        string `json:"model"`
 			ToolRequests []struct {
-				ID        string         `json:"toolCallId"`
-				Name      string         `json:"name"`
-				Arguments map[string]any `json:"arguments"`
-				Title     string         `json:"intentionSummary"`
+				ID        string          `json:"toolCallId"`
+				Name      string          `json:"name"`
+				Arguments json.RawMessage `json:"arguments"`
+				Title     string          `json:"intentionSummary"`
 			} `json:"toolRequests"`
 		}
 		_ = json.Unmarshal(e.Data, &d)
@@ -118,10 +118,11 @@ func (p *copilotJSON) line(l string) {
 		}
 		for _, tr := range d.ToolRequests {
 			name := cpToolName(tr.Name)
+			args := cpArgs(tr.Arguments)
 			p.names[tr.ID] = name
 			p.started[tr.ID] = time.Now()
-			p.emit(Event{Type: "tool.call", Summary: strings.TrimSpace(name + " " + short(toolTarget(tr.Arguments), 120)),
-				Data: map[string]any{"tool": name, "args": tr.Arguments, "id": tr.ID}})
+			p.emit(Event{Type: "tool.call", Summary: strings.TrimSpace(name + " " + short(toolTarget(args), 120)),
+				Data: map[string]any{"tool": name, "args": args, "id": tr.ID}})
 		}
 	case "tool.execution_complete":
 		var d struct {
@@ -208,4 +209,19 @@ func errorText(e any) string {
 		}
 	}
 	return fmt.Sprint(e)
+}
+
+// cpArgs reads a tool request's arguments: an object, or the plain text a
+// "custom" tool takes (apply_patch's patch), kept as "input" so two
+// different patches are not the same call to the loop detector.
+func cpArgs(raw json.RawMessage) map[string]any {
+	var m map[string]any
+	if json.Unmarshal(raw, &m) == nil && m != nil {
+		return m
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil && s != "" {
+		return map[string]any{"input": s}
+	}
+	return map[string]any{}
 }

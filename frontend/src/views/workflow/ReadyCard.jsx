@@ -3,6 +3,7 @@ import { LinkifyExisting } from "../../FileLinks.jsx";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { agentLabel } from "../Setup.jsx";
+import { useState } from "react";
 import { OPTS, goSetUpSpecKit, runStep } from "./actions.js";
 
 // the command preview, the checks before the step can run, and Run
@@ -98,11 +99,64 @@ export function ReadyCard({ canRun, checks, editable, opts, st, state }) {
           Agent: {agentLabel()} · reads {S.ws.root}
         </span>
       </div>
+      {state === "running" && st.lastRun && <SteerBox runId={st.lastRun} />}
       {S._prompt && (
         <pre className="code console-out">
           <LinkifyExisting text={S._prompt} />
         </pre>
       )}
+    </div>
+  );
+}
+
+// SteerBox: an instruction for the agent while the step runs. Its current
+// turn stops and it goes on in the same conversation with the instruction,
+// keeping what it has done; the run carries on (no gate, no restart).
+export function SteerBox({ runId }) {
+  const [text, setText] = useState(""),
+    [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    try {
+      await backend.SteerRun(runId, text.trim());
+      setText("");
+      toast("Sent. The agent takes it into account and carries on.", "info");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="steer-box">
+      <label className="field">
+        <span>
+          <b>Steer the agent</b>{" "}
+          <span className="muted">
+            while it works: a correction, a focus or something it should know. It stops what it is doing,
+            reads this and carries on from where it was.
+          </span>
+        </span>
+        <textarea
+          id="wf-steer"
+          rows={2}
+          value={text}
+          placeholder="e.g. Skip the generated code under target/; focus on the payment services first."
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+              e.preventDefault();
+              send();
+            }
+          }}
+        />
+      </label>
+      <div className="row-actions">
+        <button className="btn secondary" disabled={!text.trim() || busy} onClick={send}>
+          {busy ? "Sending…" : "Send to the agent"}
+        </button>
+        <span className="muted">⌘/Ctrl+Enter</span>
+      </div>
     </div>
   );
 }

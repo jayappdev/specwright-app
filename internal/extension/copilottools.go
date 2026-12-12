@@ -224,8 +224,8 @@ func mergeCopilot(root string, exts []Extension) []Extension {
 // PutCopilotTools replaces the saved tools of one project extension (rel
 // is .github/extensions/<name>) with tools.
 func (s *Store) PutCopilotTools(rel string, tools []Extension) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	exts, err := s.read()
 	if err != nil {
 		return err
