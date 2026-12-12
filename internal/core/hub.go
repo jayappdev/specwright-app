@@ -1089,6 +1089,10 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 		if brief != "" {
 			w.Steps[i].Guide += "\n\n" + brief
 		}
+	} else {
+		// the Spec workflow's own steps work in parallel too (track
+		// steps have it in their guide: runCmds)
+		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + inParallel)
 	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)

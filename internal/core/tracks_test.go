@@ -652,3 +652,28 @@ func TestSliceToWork(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 }
+
+// Every step works in parallel where it can (track steps and the Spec
+// workflow's own), and the slice loop runs its tests in parallel.
+func TestStepsWorkInParallel(t *testing.T) {
+	h, ws := newHub(t)
+	p, err := h.Compose("specify", "")
+	if err != nil || !strings.Contains(p, "several tool calls at once") {
+		t.Fatal("Spec workflow step:", err, p)
+	}
+	if _, err := h.SwitchTrack(workflow.TrackModernize); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(ws, "changes", "001-x")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "slices.md"), []byte("## C1 Build\n- [ ] S1 a: b\n"), 0o644)
+	for _, st := range []string{"inventory", "slice", "check"} {
+		p, _ := h.Compose(st, "")
+		if strings.Count(p, "several tool calls at once") != 1 || !strings.Contains(p, "background true") {
+			t.Fatal(st, p)
+		}
+	}
+	if p, _ := h.Compose("check", ""); !strings.Contains(p, "-DforkCount=1C") || !strings.Contains(p, "rerun alone") {
+		t.Fatal("parallel tests in Verify slice", p)
+	}
+}

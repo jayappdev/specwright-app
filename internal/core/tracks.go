@@ -242,7 +242,11 @@ func findUnits(base string) string {
 // runCmds: how the steps run commands. The agent's own shell may be
 // turned off (FlowWright's run_command replaces Claude's Bash); a real run
 // gave up on git log when Bash was refused.
-const runCmds = "Run commands (the tests, the build, git log, git blame) with FlowWright's run_command tool; when your own shell tool is refused, use run_command instead, and never skip a command this step asks for because one tool was refused. "
+const runCmds = "Run commands (the tests, the build, git log, git blame) with FlowWright's run_command tool; when your own shell tool is refused, use run_command instead, and never skip a command this step asks for because one tool was refused. " + inParallel
+
+// inParallel: a step does at once what does not depend on each other:
+// it read one file per turn and waited out each build before reading on.
+const inParallel = "Work in parallel where the work does not depend on each other: read or search several files in one turn (several tool calls at once, not one per turn); start a long build or test run in the background (run_command with background true) and read or write what does not depend on it meanwhile, then wait for it with get_command_output. Never run two builds or test runs in the same project at once (they share the build output), and never edit a file a running build or test uses. "
 
 // freshTests: a check must run the tests, not repeat cached results (a
 // real run's Verify reported Go's "(cached)").
@@ -251,7 +255,7 @@ const freshTests = "Run them afresh, not from a cache (e.g. go test -count=1, or
 // quickRuns: the slice loop's builds kept short. Each slice ran the build
 // and the suite with full logs (and often a clean build) in both steps;
 // a modernization has many slices.
-const quickRuns = "Keep builds short: no clean build unless the slice changed the build files; offline and in parallel where it can (e.g. mvn -B -o -T 1C) unless the slice changed dependencies; keep command output to the summary and the failures (quiet or batch mode, e.g. mvn -B -q), not the whole log. "
+const quickRuns = "Keep builds short: no clean build unless the slice changed the build files; offline and in parallel where it can (e.g. mvn -B -o -T 1C) unless the slice changed dependencies; keep command output to the summary and the failures (quiet or batch mode, e.g. mvn -B -q), not the whole log. Run the tests in parallel where the project's tests allow it (e.g. Surefire -DforkCount=1C, or JUnit 5's parallel execution when the project turns it on); a test that fails only when run in parallel is rerun alone before it counts as a failure, and you say so. "
 
 // impactMap: the impact.json the app shows (the Change report), written
 // by the change plan and the slice plan. A real Modernize run had none.
