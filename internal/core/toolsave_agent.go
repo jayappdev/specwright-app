@@ -70,7 +70,7 @@ func (h *Hub) agentSaveTool(args map[string]any) (string, error) {
 	}
 	_, changes := extension.InferParams(d)
 	var b strings.Builder
-	if saved, err := h.exts.Get(d.Name); err == nil {
+	if saved, err := h.extStore().Get(d.Name); err == nil {
 		if saved.Kind == extension.KindCopilot || saved.Managed != nil || extension.IsManagedScope(saved.Scope) {
 			return "", fmt.Errorf("%s is not a project tool you can revise here (a Copilot extension or an admin tool)", d.Name)
 		}

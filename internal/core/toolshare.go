@@ -40,7 +40,7 @@ func (h *Hub) ExportTools(names, exts []string) (ToolExport, error) {
 			return ToolExport{}, err
 		}
 		out = append(out, t)
-		if e, err := h.exts.Get(n); err == nil {
+		if e, err := h.extStore().Get(n); err == nil {
 			if files := extension.OutsideFiles(root, e); len(files) > 0 {
 				res.Warnings = append(res.Warnings, fmt.Sprintf("%s's command uses %s, which is not part of the tool and is not in the file; the project that imports it needs the same file", n, strings.Join(files, ", ")))
 			}
@@ -73,7 +73,7 @@ func (h *Hub) bundleTool(name string) (extension.BundledTool, error) {
 	if h.isManagedName(name) {
 		return extension.BundledTool{}, fmt.Errorf("%s is managed by an admin; share it by publishing it", name)
 	}
-	e, err := h.exts.Get(name)
+	e, err := h.extStore().Get(name)
 	if err != nil {
 		return extension.BundledTool{}, fmt.Errorf("no tool named %s in this project", name)
 	}
@@ -122,7 +122,7 @@ func (h *Hub) PreviewToolImport(data string) (ToolImportPreview, error) {
 	}
 	var out ToolImportPreview
 	for _, t := range b.Tools {
-		_, exErr := h.exts.Get(t.Name)
+		_, exErr := h.extStore().Get(t.Name)
 		it := ToolImportItem{Tool: t, Exists: exErr == nil, Managed: h.isManagedName(t.Name), Files: sortedKeys(t.Files)}
 		it.Tool.Files = nil
 		if it.Exists || it.Managed {
@@ -166,7 +166,7 @@ func (h *Hub) freeToolName(name string) string {
 			base = base[:40-len(suffix)]
 		}
 		n := base + suffix
-		if _, err := h.exts.Get(n); err != nil && !h.isManagedName(n) {
+		if _, err := h.extStore().Get(n); err != nil && !h.isManagedName(n) {
 			return n
 		}
 	}
@@ -235,7 +235,7 @@ func (h *Hub) ImportTools(data string, actions map[string]string) (ToolImportRes
 
 // importTool saves one tool (or skips it) and returns the name it was saved under.
 func (h *Hub) importTool(t extension.BundledTool, action string) (string, string, error) {
-	_, exErr := h.exts.Get(t.Name)
+	_, exErr := h.extStore().Get(t.Name)
 	exists, managed := exErr == nil, h.isManagedName(t.Name)
 	if action == "" {
 		action = map[bool]string{true: "skip", false: "import"}[exists || managed]
@@ -252,7 +252,7 @@ func (h *Hub) importTool(t extension.BundledTool, action string) (string, string
 		if !extension.NameRE.MatchString(n) {
 			return "", "", fmt.Errorf("%q is not a valid tool name", n)
 		}
-		if _, err := h.exts.Get(n); err == nil || h.isManagedName(n) {
+		if _, err := h.extStore().Get(n); err == nil || h.isManagedName(n) {
 			return "", "", fmt.Errorf("a tool named %s already exists", n)
 		}
 		t.Name = n
@@ -268,7 +268,7 @@ func (h *Hub) importTool(t extension.BundledTool, action string) (string, string
 		// the command runs the file Save writes; point it at that file
 		e.Command = extension.RepointScript(e.Command, t.Name, ".codegen/tools/project/"+t.Name+extension.ScriptExt(e.Lang))
 	}
-	saved, err := h.exts.Save(e)
+	saved, err := h.extStore().Save(e)
 	if err != nil {
 		return "", "", fmt.Errorf("%s: %v", t.Name, err)
 	}
@@ -276,7 +276,7 @@ func (h *Hub) importTool(t extension.BundledTool, action string) (string, string
 	if err := extension.RestoreToolFiles(h.Root(), saved.Dir, t); err != nil {
 		return "", "", fmt.Errorf("%s: %v", t.Name, err)
 	}
-	if _, err := h.exts.MarkUnapproved(t.Name); err != nil {
+	if _, err := h.extStore().MarkUnapproved(t.Name); err != nil {
 		return "", "", err
 	}
 	if len(t.Tags) > 0 {

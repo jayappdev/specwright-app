@@ -55,6 +55,15 @@ func (h *Hub) ChangedTools() []extension.Extension {
 	return out
 }
 
+// extStore: the open project's tool store, read under the lock (a
+// project opening at the same time replaces it). Callers holding h.mu
+// use h.exts.
+func (h *Hub) extStore() *extension.Store {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.exts
+}
+
 func (h *Hub) callableLocked() []extension.Extension {
 	// verified managed tools (global, admin-signed) come first and cannot be
 	// shadowed by a workspace tool of the same name
@@ -213,7 +222,7 @@ func (h *Hub) Extensions() ([]extension.Extension, error) {
 	if _, err := h.need(); err != nil {
 		return nil, err
 	}
-	mine, err := h.exts.List()
+	mine, err := h.extStore().List()
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +263,7 @@ func (h *Hub) SaveExtension(e extension.Extension) (extension.Extension, error) 
 	if e.Scope == "global" && (e.LastTest == nil || !e.LastTest.Pass) {
 		return e, errors.New("global tools must pass a test before they can be submitted")
 	}
-	saved, err := h.exts.Save(e)
+	saved, err := h.extStore().Save(e)
 	if err != nil || !extension.HasDeps(saved) {
 		return saved, err
 	}
@@ -275,7 +284,7 @@ func (h *Hub) ApproveExtension(name string) (extension.Extension, error) {
 	if h.isManagedName(name) {
 		return extension.Extension{}, managedRefusal(name)
 	}
-	if e, err := h.exts.Get(name); err == nil && e.Kind == extension.KindCopilot {
+	if e, err := h.extStore().Get(name); err == nil && e.Kind == extension.KindCopilot {
 		// approving one tool of a Copilot extension approves the extension:
 		// its tools are read again from its current files
 		x, err := extension.CopilotExtOf(h.Root(), e)
@@ -293,7 +302,7 @@ func (h *Hub) ApproveExtension(name string) (extension.Extension, error) {
 		}
 		return tools[0], nil
 	}
-	return h.exts.Approve(name)
+	return h.extStore().Approve(name)
 }
 
 // DeleteExtension removes an extension from extensions.json.
@@ -304,7 +313,7 @@ func (h *Hub) DeleteExtension(name string) error {
 	if h.isManagedName(name) {
 		return managedRefusal(name)
 	}
-	return h.exts.Delete(name)
+	return h.extStore().Delete(name)
 }
 
 // SetSecret keeps a secret value in memory for this session.
@@ -948,8 +957,8 @@ drain:
 			tr.Summary += " Agent error: " + trunc(runErr.Error(), 200)
 		}
 	}
-	if saved, err := h.exts.Get(d.Name); err == nil && saved.Kind == d.Kind {
-		_ = h.exts.SetTest(d.Name, tr)
+	if saved, err := h.extStore().Get(d.Name); err == nil && saved.Kind == d.Kind {
+		_ = h.extStore().SetTest(d.Name, tr)
 	}
 	return tr, nil
 }

@@ -387,7 +387,7 @@ func (h *Hub) PreviewLibraryZip(p string) (LibraryPreview, error) {
 	}
 	if tb, ok := lz.tools(); ok {
 		for _, t := range tb.Tools {
-			_, err := h.exts.Get(t.Name)
+			_, err := h.extStore().Get(t.Name)
 			out.Items = append(out.Items, LibraryItem{Kind: "tool", ID: t.Name, Name: t.Name, Exists: err == nil})
 		}
 	}
@@ -414,7 +414,7 @@ func (h *Hub) ImportLibraryZip(p string, replace bool) (LibraryImport, error) {
 	if tb, ok := lz.tools(); ok {
 		actions := map[string]string{}
 		for _, t := range tb.Tools {
-			if _, err := h.exts.Get(t.Name); err == nil {
+			if _, err := h.extStore().Get(t.Name); err == nil {
 				actions[t.Name] = map[bool]string{true: "replace", false: "skip"}[replace]
 			}
 		}

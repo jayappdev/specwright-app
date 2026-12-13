@@ -297,7 +297,7 @@ func (h *Hub) SaveToolMeta(name string, m extension.ToolMeta) (extension.Extensi
 	if _, err := h.need(); err != nil {
 		return extension.Extension{}, err
 	}
-	return h.exts.UpdateMetadata(name, m)
+	return h.extStore().UpdateMetadata(name, m)
 }
 
 // ToolRun is a direct run of a tool from its test page.
@@ -437,8 +437,8 @@ func (h *Hub) RunToolTests(e extension.Extension, tests []extension.ToolTest, se
 	}
 	// a saved tool, run as saved: its test cases are its last test, so a
 	// tool whose cases pass is "tested" (in Tools and for flows)
-	if saved, err := h.exts.Get(e.Name); err == nil && saved.Fingerprint() == e.Fingerprint() && saved.Kind != extension.KindCopilot {
-		_ = h.exts.SetTest(e.Name, CasesResult(out))
+	if saved, err := h.extStore().Get(e.Name); err == nil && saved.Fingerprint() == e.Fingerprint() && saved.Kind != extension.KindCopilot {
+		_ = h.extStore().SetTest(e.Name, CasesResult(out))
 	}
 	return out, nil
 }

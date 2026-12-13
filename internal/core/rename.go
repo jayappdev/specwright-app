@@ -108,7 +108,7 @@ func (h *Hub) RenameTool(old, name string) (extension.Extension, error) {
 		return extension.Extension{}, err
 	}
 	name = strings.TrimSpace(name)
-	e, err := h.exts.Get(old)
+	e, err := h.extStore().Get(old)
 	if err != nil {
 		return e, err
 	}
@@ -128,7 +128,7 @@ func (h *Hub) RenameTool(old, name string) (extension.Extension, error) {
 	case !extension.NameRE.MatchString(name):
 		return e, errors.New("a tool name starts with a letter and uses lowercase letters, digits, - and _ (at most 40)")
 	}
-	if _, err := h.exts.Get(name); err == nil || h.isManagedName(name) {
+	if _, err := h.extStore().Get(name); err == nil || h.isManagedName(name) {
 		return e, fmt.Errorf("there is already a tool named %s", name)
 	}
 	for _, b := range h.BuiltinTools() {
@@ -138,11 +138,11 @@ func (h *Hub) RenameTool(old, name string) (extension.Extension, error) {
 	}
 	ne := e
 	ne.Name = name
-	saved, err := h.exts.Save(ne)
+	saved, err := h.extStore().Save(ne)
 	if err != nil {
 		return e, err
 	}
-	if err := h.exts.Delete(old); err != nil {
+	if err := h.extStore().Delete(old); err != nil {
 		return saved, err
 	}
 	// the old script (a file, or a folder for a tool with packages)

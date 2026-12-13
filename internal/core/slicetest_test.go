@@ -187,7 +187,7 @@ func TestTestedUnchanged(t *testing.T) {
 	cmds := []CheckCommand{{ID: "test", Command: "mvn -q test"}}
 	rs := []CheckResult{{ID: "test", Command: "mvn -q test", OK: true}}
 	_ = os.WriteFile(filepath.Join(dir, "Main.java"), []byte("class Main { int x; }\n"), 0o644)
-	h.sliceTested = map[string]sliceTested{folder: {N: 2, Tree: treeState(dir, folder), Results: rs, At: time.Now()}}
+	h.slices.passed(folder, sliceTested{N: 2, Tree: treeState(dir, folder), Results: rs, At: time.Now()})
 	// the work's documents and the app's own files do not count
 	_ = os.WriteFile(filepath.Join(folder, "verify-S2.md"), []byte("x"), 0o644)
 	_ = os.MkdirAll(filepath.Join(dir, ".codegen"), 0o755)
