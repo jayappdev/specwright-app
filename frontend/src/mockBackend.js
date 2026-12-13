@@ -4815,6 +4815,8 @@ export function createMockBackend(methods) {
       db.wf.budget = w.budget;
       db.wf.model = (w.model || "").trim();
       db.wf.readModel = (w.readModel || "").trim();
+      db.wf.sliceModel = (w.sliceModel || "").trim();
+      db.wf.autoModels = !!w.autoModels;
       db.wf.context = w.context || {};
       persist();
     },

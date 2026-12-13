@@ -232,8 +232,8 @@ commands itself, without AI. When one fails, the agent gets the failing command 
 last lines in the same conversation and fixes it: up to 3 times for the
 build and 3 times for the tests. When it still fails, the agent's most
 capable model (Opus, for Claude Code) gets one more go before the slice
-is left NOT DONE, so **Next slice** can run on a faster model (pick it
-in the step's model picker) without losing slices to it. While
+is left NOT DONE, so **Next slice** can run on a faster model without
+losing slices to it. While
 it fixes failing tests, the app reruns the build and just those tests
 (Maven, Gradle, go test, pytest, Jest and Vitest, when the test command
 is a single command), and the whole suite once they pass. A slice
@@ -242,6 +242,16 @@ NOT DONE, its changes kept. **Verify slice** does not run the same
 commands again while the project has not changed since. The run's "Where
 the time went" bar shows the commands the app ran. Without build
 commands, the agent tests each slice itself, as before.
+
+### Models per kind of step
+A step's header has the workflow's model and, for existing projects, a
+model for the **Reading steps** (Discover, Root cause, Inventory, Map)
+and, for work done in slices, for the **Slice steps** (Next slice and its
+check). Left empty, they use the workflow's model. **Auto models**, off
+unless you turn it on, runs the reading and slice steps that have no model
+of their own on the agent's everyday model (Sonnet for Claude Code), and
+keeps the workflow's model for planning and the other steps. With
+Copilot's own **Auto** as the workflow's model, Copilot keeps choosing.
 
 ### Commands without asking during Run all slices
 Next to **Run all slices**, **Run the build check's commands and

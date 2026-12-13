@@ -158,6 +158,14 @@ type Workflow struct {
 	// documents (ReadOnlyCmd: Discover, Root cause, Inventory, Map), often
 	// a cheaper one; "" = Model
 	ReadModel string `json:"readModel,omitempty"`
+	// SliceModel: the model for Next slice and its check (the steps Run
+	// all slices repeats); "" = Model. A slice that still fails after its
+	// fixes gets one more by the agent's most capable model.
+	SliceModel string `json:"sliceModel,omitempty"`
+	// AutoModels: the app picks the reading and slice steps' models when
+	// none is chosen for them: the agent's everyday model, not its most
+	// capable one (core/automodels.go)
+	AutoModels bool `json:"autoModels,omitempty"`
 }
 
 // Current is the first step not yet approved (or the last step).

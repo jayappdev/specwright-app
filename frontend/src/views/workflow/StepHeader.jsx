@@ -63,6 +63,43 @@ export function StepHeader({ i, st, state, wf }) {
           />
         </span>
       )}
+      {trackOf(wf).slices && (
+        <span
+          className="wf-model"
+          title="Next slice and its check. A slice that still fails after its fixes gets one more by the agent's most capable model, so a faster model is often enough"
+        >
+          <span className="muted">Slice steps</span>
+          <ModelPicker
+            compact
+            label="Model for slice steps"
+            value={S.wf.sliceModel || ""}
+            disabled={state === "running"}
+            onChange={(v) => {
+              S.wf.sliceModel = v;
+              update();
+              saveWorkflow();
+            }}
+          />
+        </span>
+      )}
+      {trackOf(wf).id !== "feature" && (
+        <label
+          className="wf-autopilot"
+          title="Off unless you turn it on. The reading steps and the slice steps with no model of their own run on the agent's everyday model (Sonnet for Claude Code) instead of the workflow's. Planning and the other steps keep the workflow's model."
+        >
+          <input
+            type="checkbox"
+            checked={!!S.wf.autoModels}
+            disabled={state === "running"}
+            onChange={(e) => {
+              S.wf.autoModels = e.target.checked;
+              update();
+              saveWorkflow();
+            }}
+          />
+          Auto models
+        </label>
+      )}
     </header>
   );
 }
