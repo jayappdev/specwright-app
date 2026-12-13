@@ -128,7 +128,8 @@ type Input struct {
 //	          headless runs ask when they get there)
 var SecretSources = []string{"ask", "keychain", "env", "auto", "prompt"}
 
-// DefaultKeychainService is the keychain service of SpecWright's entries.
+// DefaultKeychainService is the keychain service of FlowWright's entries:
+// the app's name before it was renamed, kept so saved entries are found.
 const DefaultKeychainService = "SpecWright"
 
 // KeychainRef names a keychain entry: a password stored under a service

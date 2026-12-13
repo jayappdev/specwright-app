@@ -5,10 +5,10 @@ import (
 	"sync"
 	"testing"
 
-	"codegen/internal/agent"
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/agent"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 func TestChatMeter(t *testing.T) {

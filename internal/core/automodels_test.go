@@ -3,8 +3,8 @@ package core
 import (
 	"testing"
 
-	"codegen/internal/agent"
-	"codegen/internal/workflow"
+	"flowwright/internal/agent"
+	"flowwright/internal/workflow"
 )
 
 // Reading and slice steps run on their own models; with Auto on and none

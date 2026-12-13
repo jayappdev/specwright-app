@@ -3,9 +3,9 @@
 package core
 
 import (
-	"codegen/internal/builtin"
 	"context"
 	"errors"
+	"flowwright/internal/builtin"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,20 +17,20 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/aishim"
-	"codegen/internal/apphome"
-	"codegen/internal/browser"
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/library"
-	"codegen/internal/memory"
-	"codegen/internal/safeenv"
-	"codegen/internal/speckit"
-	"codegen/internal/storage"
-	"codegen/internal/store"
-	"codegen/internal/watch"
-	"codegen/internal/workflow"
+	"flowwright/internal/agent"
+	"flowwright/internal/aishim"
+	"flowwright/internal/apphome"
+	"flowwright/internal/browser"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/library"
+	"flowwright/internal/memory"
+	"flowwright/internal/safeenv"
+	"flowwright/internal/speckit"
+	"flowwright/internal/storage"
+	"flowwright/internal/store"
+	"flowwright/internal/watch"
+	"flowwright/internal/workflow"
 )
 
 // Version of the app.

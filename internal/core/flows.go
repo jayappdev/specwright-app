@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/builtin"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // Flow designer: flows are pipelines of tools, AI prompts, merges and

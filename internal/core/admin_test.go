@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 func usePolicy(t *testing.T, content string) {

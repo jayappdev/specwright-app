@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // The system keychain stores secret values the user chose to keep between

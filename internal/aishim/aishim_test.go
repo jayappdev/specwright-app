@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/aishim"
-	"codegen/internal/extension"
+	"flowwright/internal/aishim"
+	"flowwright/internal/extension"
 )
 
 // The test binary doubles as the shim: the launchers start it as

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"sync"
 
-	"codegen/internal/agent"
-	"codegen/internal/loop"
+	"flowwright/internal/agent"
+	"flowwright/internal/loop"
 )
 
 // Discover split by module: on a project with several modules and no

@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/agent"
+	"flowwright/internal/agent"
 )
 
 // sliceConvoMax: the slices one conversation works on before a new one

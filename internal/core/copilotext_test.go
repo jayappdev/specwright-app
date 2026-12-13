@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 const greeterExt = `import { joinSession } from "@github/copilot-sdk/extension";

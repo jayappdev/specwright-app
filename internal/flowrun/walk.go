@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // Host is what the walk over a flow's steps needs from the app: run one

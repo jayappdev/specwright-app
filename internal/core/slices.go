@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 // The slice board (Modernize, Migrate): the slices slices.md lists, in

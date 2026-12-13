@@ -1,10 +1,10 @@
 package core
 
 import (
-	"codegen/internal/apphome"
 	"context"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/aishim"
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/store"
+	"flowwright/internal/agent"
+	"flowwright/internal/aishim"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/store"
 )
 
 // --- extension.Provider -------------------------------------------------

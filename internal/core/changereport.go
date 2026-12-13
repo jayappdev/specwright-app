@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/workflow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/workflow"
 )
 
 // A piece of work's record, from its folder (tracks.go): the impact map

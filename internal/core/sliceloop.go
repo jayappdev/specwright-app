@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 // sliceFailStop: this many slices failing their check in a row stop the

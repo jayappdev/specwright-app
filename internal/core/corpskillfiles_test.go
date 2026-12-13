@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 func TestCorporateSkillFiles(t *testing.T) {

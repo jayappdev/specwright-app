@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 // A workflow that cannot be saved where no caller gets the error is told to

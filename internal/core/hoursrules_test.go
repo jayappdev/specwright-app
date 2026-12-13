@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // The help page shows the very tables the totals use: every step that

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // Tool export and import.

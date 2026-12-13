@@ -20,10 +20,10 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/core"
-	"codegen/internal/speckit"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/core"
+	"flowwright/internal/speckit"
+	"flowwright/internal/workflow"
 )
 
 // binDir holds the fake claude, its rules.json and its calls.jsonl.

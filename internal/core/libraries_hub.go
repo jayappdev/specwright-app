@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/workflow"
+	"flowwright/internal/extension"
+	"flowwright/internal/workflow"
 )
 
 // --- the open project, as the libraries service sees it ---------------------

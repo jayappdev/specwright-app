@@ -32,10 +32,10 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/bus"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 const (

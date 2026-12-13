@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 func TestOpenQuestionsIn(t *testing.T) {

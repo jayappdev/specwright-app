@@ -15,8 +15,8 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // SaveFlowTool is the built-in agents change flows with.

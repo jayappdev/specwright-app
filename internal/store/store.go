@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/apphome"
-	"codegen/internal/bus"
+	"flowwright/internal/apphome"
+	"flowwright/internal/bus"
 )
 
 // Run is the summary row of one recorded run.

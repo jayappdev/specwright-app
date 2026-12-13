@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"codegen/internal/bus"
+	"flowwright/internal/bus"
 )
 
 // A failed history write is reported through the hook, not only returned

@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
 )
 
 // sqlRows: how many rows a Query with SQL step gives at most

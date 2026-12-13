@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/chat"
-	"codegen/internal/store"
+	"flowwright/internal/agent"
+	"flowwright/internal/chat"
+	"flowwright/internal/store"
 )
 
 // The ledger's Workflow for what is not a spec workflow.

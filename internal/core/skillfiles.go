@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/workflow"
+	"flowwright/internal/extension"
+	"flowwright/internal/workflow"
 )
 
 // A project skill can be a folder with more than SKILL.md: docs and

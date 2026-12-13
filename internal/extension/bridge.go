@@ -1,12 +1,12 @@
 package extension
 
 import (
-	"codegen/internal/bigout"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"flowwright/internal/bigout"
 	"fmt"
 	"net"
 	"net/http"

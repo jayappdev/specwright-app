@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"codegen/internal/agent"
-	"codegen/internal/workflow"
+	"flowwright/internal/agent"
+	"flowwright/internal/workflow"
 )
 
 // stepModel: the model a step of the open workflow runs on. Reading steps

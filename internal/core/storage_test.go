@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/storage"
+	"flowwright/internal/storage"
 )
 
 // Moving an open folder's FlowWright files to this computer and back: the

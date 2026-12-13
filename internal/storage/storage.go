@@ -28,7 +28,7 @@ import (
 	"regexp"
 	"strings"
 
-	"codegen/internal/apphome"
+	"flowwright/internal/apphome"
 )
 
 // Name is the folder FlowWright keeps a project's files in.

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/memory"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
 )
 
 // memoryOff: whether memory is off for this Chatflow

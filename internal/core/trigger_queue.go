@@ -11,9 +11,9 @@ package core
 import (
 	"fmt"
 
-	"codegen/internal/bus"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/bus"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // triggeredLive is how many runs triggers have going (or waiting to start).

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // A flow's inputs reach its steps as text ({{inputs.name}}), whatever the

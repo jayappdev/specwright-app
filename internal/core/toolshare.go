@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // ToolExport is an exported tool file and what the user should know about it.

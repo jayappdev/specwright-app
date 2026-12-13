@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 func gitT(t *testing.T, dir string, args ...string) string {

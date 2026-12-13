@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 // codeState fingerprints the project's changes not committed yet, the

@@ -1,7 +1,7 @@
 package core
 
 import (
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 	"os"
 	"os/exec"
 	"path/filepath"

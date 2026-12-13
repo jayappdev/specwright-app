@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 var skillVersionRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$`)

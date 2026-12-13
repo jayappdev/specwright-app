@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codegen/internal/harness"
+	"flowwright/internal/harness"
 )
 
 // CodeMapQuery is one code_map call.

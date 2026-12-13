@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 func TestFlowBuiltinTools(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // paramNameRE is a parameter name (as JSON Schema property names go).

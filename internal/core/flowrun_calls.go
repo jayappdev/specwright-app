@@ -3,10 +3,10 @@ package core
 // Flow runs: calls out of a step — tools, shell commands and the agent.
 
 import (
-	"codegen/internal/bigout"
 	"context"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/bigout"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,10 +17,10 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/extension"
-	"codegen/internal/safeenv"
-	"codegen/internal/store"
+	"flowwright/internal/agent"
+	"flowwright/internal/extension"
+	"flowwright/internal/safeenv"
+	"flowwright/internal/store"
 )
 
 func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name string, args map[string]any, timeout time.Duration, input ...flowInput) (string, error) {

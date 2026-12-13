@@ -3,8 +3,8 @@ package workflow
 import (
 	"testing"
 
-	"codegen/internal/agent"
-	"codegen/internal/loop"
+	"flowwright/internal/agent"
+	"flowwright/internal/loop"
 )
 
 // The app's own commands between the agent's turns (a slice's build and

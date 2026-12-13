@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/workflow"
+	"flowwright/internal/agent"
+	"flowwright/internal/workflow"
 )
 
 // appCheck stands in front of the agent for one run of Verify slice.

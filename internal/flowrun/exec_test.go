@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // fakeApp is every service a Runner needs, with no app behind it: tools and

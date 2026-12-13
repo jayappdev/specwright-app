@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // Flow command approval.

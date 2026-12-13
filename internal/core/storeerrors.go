@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 // reportStoreErrors makes failed history writes visible. Runs keep going when

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
+	"flowwright/internal/agent"
 )
 
 // sliceAgent is an agent for one work folder: it ticks the slice it is

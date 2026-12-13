@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"codegen/internal/bus"
+	"flowwright/internal/bus"
 )
 
 // RunEventsBrief is RunEvents for a screen that shows a run, not its full

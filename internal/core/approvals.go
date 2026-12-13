@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // Permission modes of a conversation.

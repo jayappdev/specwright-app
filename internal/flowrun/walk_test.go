@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // fakeHost runs steps without the app: each step's output is its id and

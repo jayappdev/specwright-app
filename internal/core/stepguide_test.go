@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // An AI step's own instructions and skills go into its prompt, with the

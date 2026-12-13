@@ -20,9 +20,9 @@ package core
 // The states live in the feature's trace.json (trace/queue.go).
 
 import (
-	"codegen/internal/harness"
 	"context"
 	"errors"
+	"flowwright/internal/harness"
 	"fmt"
 	"maps"
 	"os"
@@ -34,12 +34,12 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/speckit"
-	"codegen/internal/trace"
-	"codegen/internal/workflow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/speckit"
+	"flowwright/internal/trace"
+	"flowwright/internal/workflow"
 )
 
 // queueState is a run of a tracked step's open items going on now: one

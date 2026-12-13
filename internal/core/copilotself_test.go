@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // FlowWright's own Copilot extension: written into the user's Copilot

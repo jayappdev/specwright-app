@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // ScheduleFlowTool is the built-in agents schedule flows with.

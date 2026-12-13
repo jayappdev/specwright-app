@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/watch"
+	"flowwright/internal/flow"
+	"flowwright/internal/watch"
 )
 
 // a small flow that shows its "from" input

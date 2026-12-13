@@ -1,6 +1,6 @@
 # Code review: structure and maintainability (2026-11-10)
 
-A whole-codebase review of SpecWright, recorded as a backlog to work through. Tick items off as they land; add a short note with the commit or PR.
+A whole-codebase review of FlowWright (then SpecWright), recorded as a backlog to work through. Tick items off as they land; add a short note with the commit or PR.
 
 **Verdict:** the backend is in decent shape and the frontend needs restructuring. The internal Go packages are well separated and tested, but most new features have landed in one large Go type and a few very large React files. No git repository, linting or CI means changes aren't tracked or checked automatically.
 
@@ -112,7 +112,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 - [x] **Long functions to break up:** `TestExtensionWith` (230), `flow.Validate` (174, split per node type), `Mock.Run` (156), `WriteRunResults` (150, one writer per file kind), `Metrics` (120), `cmd/headless` `run` (119), `handleMCP` (114).
   2026-12-13: they had grown since (`Validate` 402, `Mock.Run` 203, `TestExtensionWith` 196, `MetricsIn` 172, `WriteRunResults` and `run` 160). Now `Validate` 36 with a `validator` and a method per step type, `Mock.Run` 36 with `mockRun`, `TestExtensionWith` 69 with `toolTest`, `MetricsIn` 37 with `metricsTally`, `WriteRunResults` 49 with `resultsWriter` (one writer per file kind), and `run` 57 with `options`, `setUp` and `prepareWorkflow`. `handleMCP` was already down to 85 and stays. The messages are unchanged (checked string by string).
 - [x] **Keychain write passes the secret on the command line** (now sent on stdin to `security -i`) (`security add-generic-password … -w <value>`, macOS), briefly visible in the process list. Use a Keychain API via cgo-free tooling or an interactive/stdin form if one becomes available; at least document it.
-- [ ] **Naming.**
+- [x] **Naming.** 2026-12-13: the product is FlowWright (SpecWright was its earlier name); the prose that still said SpecWright now says FlowWright, and the names saved on disk or in the system stay (keychain service, admin policy path, signing certificate). The Go module is `flowwright`. The other words are mapped, not renamed: [docs/glossary.md](../glossary.md).
   - **Old name:** module `codegen`, store folder `codegen`, `.codegen/` and the `codegen.prefs.v1` storage key, while the product is SpecWright.
   - **Two workflows:** `workflow` (the Spec workflow) vs `flow` (designed flows).
   - **Tools vs extensions:** UI "Tools" vs code `Extension` / `extensions.json`.
@@ -168,6 +168,6 @@ cases were done on 2026-12-11.
    - [ ] P3: split `Hub` into services, one area at a time (partly: `SecretsService` and `AdminService` on 2026-12-11, `Libraries`, `Flows` and `Results` on 2026-12-13; the five areas this review named are done, and the rest of `Hub` (runs, extensions, flow runs, chats) is still one type, and they share `h.mu` with the workspace and profile)
 4. **Ongoing**
    - [ ] Split large React views and the CSS by feature
-   - [ ] Unify naming
+   - [x] Unify naming (glossary, module `flowwright`)
    - [x] Retention for run results
    - [x] Fix ignored errors and hoist regexes

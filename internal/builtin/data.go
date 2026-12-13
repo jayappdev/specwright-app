@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"codegen/internal/chat"
+	"flowwright/internal/chat"
 )
 
 const (

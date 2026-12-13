@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"codegen/internal/memory"
+	"flowwright/internal/memory"
 )
 
 // valueWords: words that are a preference's value rather than its subject,

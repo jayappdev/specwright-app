@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // A run that shows running but that nothing runs (the app crashed during

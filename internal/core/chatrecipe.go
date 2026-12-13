@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/memory"
+	"flowwright/internal/bus"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
 )
 
 // replayRows: how many rows of a replayed query the answer shows (the

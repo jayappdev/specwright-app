@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/extension"
+	"flowwright/internal/agent"
+	"flowwright/internal/extension"
 )
 
 // Without MCP, an agent runs FlowWright's tools with its shell:

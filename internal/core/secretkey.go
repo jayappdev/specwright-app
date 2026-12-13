@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 const triggerKeyAccount = "FlowWright trigger secrets key"

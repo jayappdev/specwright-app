@@ -5,9 +5,9 @@ import (
 	"math"
 	"strings"
 
-	"codegen/internal/aishim"
-	"codegen/internal/bus"
-	"codegen/internal/store"
+	"flowwright/internal/aishim"
+	"flowwright/internal/bus"
+	"flowwright/internal/store"
 )
 
 // toolAIUsage sums the AI a tool used itself (its own claude / copilot

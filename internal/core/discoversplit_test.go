@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
+	"flowwright/internal/agent"
 )
 
 // files: n source files under each folder

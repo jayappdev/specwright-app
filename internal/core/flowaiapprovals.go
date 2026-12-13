@@ -26,8 +26,8 @@ import (
 	"sort"
 	"sync"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // AI action kinds a flow can pre-approve.

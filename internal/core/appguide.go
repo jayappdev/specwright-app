@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"strings"
 
-	"codegen/internal/builtin"
-	"codegen/internal/extension"
+	"flowwright/internal/builtin"
+	"flowwright/internal/extension"
 )
 
 func (h *Hub) toolGuidePages() []builtin.GuidePage {

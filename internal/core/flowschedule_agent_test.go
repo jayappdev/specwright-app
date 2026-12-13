@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 func TestScheduleFlowTool(t *testing.T) {

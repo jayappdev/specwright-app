@@ -4,7 +4,7 @@ package core
 // binds, which hand over to h.flows. The Hub itself is the service's
 // workspace, tools and run history.
 
-import "codegen/internal/flow"
+import "flowwright/internal/flow"
 
 func (h *Hub) Flows() ([]flow.Summary, error)          { return h.flows.Flows() }
 func (h *Hub) LoadFlow(id string) (*flow.Flow, error)  { return h.flows.LoadFlow(id) }

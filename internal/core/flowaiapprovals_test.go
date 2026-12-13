@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // A flow can pre-approve what its AI steps do: the bridge matches each call

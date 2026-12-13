@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/chat"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/agent"
+	"flowwright/internal/chat"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // chatScript answers each call with the next reply, remembering the requests

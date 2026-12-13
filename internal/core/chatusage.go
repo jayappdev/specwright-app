@@ -7,9 +7,9 @@ package core
 import (
 	"sync"
 
-	"codegen/internal/agent"
-	"codegen/internal/chat"
-	"codegen/internal/store"
+	"flowwright/internal/agent"
+	"flowwright/internal/chat"
+	"flowwright/internal/store"
 )
 
 // chatMeter totals one agent run from its events. A driver that reports

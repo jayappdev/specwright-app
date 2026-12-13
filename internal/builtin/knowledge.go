@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"codegen/internal/chat"
+	"flowwright/internal/chat"
 )
 
 // KnowledgeInfo is a knowledge base the app gives search_knowledge: its

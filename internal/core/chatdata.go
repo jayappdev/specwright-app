@@ -18,8 +18,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"codegen/internal/builtin"
-	"codegen/internal/chat"
+	"flowwright/internal/builtin"
+	"flowwright/internal/chat"
 )
 
 const (

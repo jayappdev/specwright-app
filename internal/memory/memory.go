@@ -20,7 +20,7 @@ import (
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
 
-	"codegen/internal/sqlitex"
+	"flowwright/internal/sqlitex"
 )
 
 // File is the memory database, relative to the project.

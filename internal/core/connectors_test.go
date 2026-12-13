@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/chat"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/chat"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 func TestConnectors(t *testing.T) {

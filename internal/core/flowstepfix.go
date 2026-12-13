@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // Fixing one step from Run flows: after a run, a failed step can be fixed

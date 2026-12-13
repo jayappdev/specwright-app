@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/workflow"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/workflow"
 )
 
 // usedSkill is a skill resolved for a prompt: the file to read (a saved

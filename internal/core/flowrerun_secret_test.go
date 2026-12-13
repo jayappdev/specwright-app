@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // A trial on an earlier run whose secret input is gone (secrets are never

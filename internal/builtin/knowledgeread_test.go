@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/chat"
+	"flowwright/internal/chat"
 )
 
 // read pages through what is longer than it returns at once, and together

@@ -23,10 +23,10 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/chat"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/chat"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // Connector is a tool set up for one data source.

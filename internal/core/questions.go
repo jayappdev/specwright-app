@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/bus"
+	"flowwright/internal/builtin"
+	"flowwright/internal/bus"
 )
 
 // QuestionRequest is a pending ask_user call, for the dialog.

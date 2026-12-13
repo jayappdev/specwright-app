@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // Archived things are deleted for good a few days after they were archived,
