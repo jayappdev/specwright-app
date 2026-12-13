@@ -95,9 +95,9 @@ func (t *sliceTest) Run(ctx context.Context, req agent.Request, emit func(agent.
 	if sid == "" {
 		sid = req.SessionID
 	}
+	var failing []string // the tests the last run named as failing
 	for round := 1; ; round++ {
-		emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("The app builds S%d and runs the tests itself, without AI", t.slice.N)})
-		rs, ok := runAppCommands(ctx, t.dir, t.cmds, t.redact, emit, fmt.Sprintf("slice-test-%d", round))
+		rs, ok := t.test(ctx, emit, round, failing)
 		if ctx.Err() != nil {
 			return res, ctx.Err()
 		}
@@ -108,6 +108,7 @@ func (t *sliceTest) Run(ctx context.Context, req agent.Request, emit func(agent.
 			return res, nil
 		}
 		bad := rs[len(rs)-1]
+		failing = bad.failing
 		if round > sliceFixRounds {
 			text := t.notDone(bad, t.cmds[len(rs)-1].Label)
 			emit(agent.Event{Type: "app.check", Summary: text})
@@ -131,6 +132,28 @@ func (t *sliceTest) Run(ctx context.Context, req agent.Request, emit func(agent.
 			sid = r2.SessionID
 		}
 	}
+}
+
+// test runs the app's commands for one round. After a failure that named
+// its tests, it runs the build and just those tests first, and the whole
+// suite only once they pass (focusedtests.go). The results are always
+// those of the full commands when they pass.
+func (t *sliceTest) test(ctx context.Context, emit func(agent.Event), round int, failing []string) ([]CheckResult, bool) {
+	id := fmt.Sprintf("slice-test-%d", round)
+	last := len(t.cmds) - 1
+	if f, ok := focusedCommand(t.cmds[last], failing); ok && round > 1 {
+		emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("The app builds S%d and reruns the %d failing test%s first, without AI", t.slice.N, len(failing), plural(len(failing)))})
+		cmds := append(append([]CheckCommand{}, t.cmds[:last]...), f)
+		rs, ok := runAppCommands(ctx, t.dir, cmds, t.redact, emit, id+"-failing")
+		if !ok || ctx.Err() != nil {
+			return rs, false
+		}
+		emit(agent.Event{Type: "app.check", Summary: "They pass: the app runs the whole suite once"})
+		full, ok := runAppCommands(ctx, t.dir, t.cmds[last:], t.redact, emit, id)
+		return append(rs[:last], full...), ok
+	}
+	emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("The app builds S%d and runs the tests itself, without AI", t.slice.N)})
+	return runAppCommands(ctx, t.dir, t.cmds, t.redact, emit, id)
 }
 
 // addRun: the result of a run continued in the same conversation.
