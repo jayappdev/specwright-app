@@ -60,7 +60,7 @@ func (h *Hub) sliceStepMayRun(step, cmd string) bool {
 		return false
 	}
 	for _, x := range c.Commands {
-		if x.ID != "deps" && cmd == strings.TrimSpace(x.Command) {
+		if x.ID != "deps" && x.ID != formatID && cmd == strings.TrimSpace(x.Command) {
 			return true
 		}
 	}

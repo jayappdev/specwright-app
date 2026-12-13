@@ -46,6 +46,7 @@ type sliceTest struct {
 	folder string // the work's folder
 	slice  Slice
 	cmds   []CheckCommand
+	format *CheckCommand // formats the files it changed first (formatslice.go)
 	redact func(string) string
 }
 
@@ -66,7 +67,7 @@ func (h *Hub) sliceTestFor() func(agent.Driver) agent.Driver {
 	s := *p.Work
 	redact := h.Store.Redactor().String
 	return func(d agent.Driver) agent.Driver {
-		return &sliceTest{Driver: d, h: h, dir: dir, folder: folder, slice: s, cmds: cmds, redact: redact}
+		return &sliceTest{Driver: d, h: h, dir: dir, folder: folder, slice: s, cmds: cmds, format: h.formatCommand(), redact: redact}
 	}
 }
 
@@ -80,11 +81,26 @@ func (h *Hub) appCommands() []CheckCommand {
 	}
 	var cmds []CheckCommand
 	for _, cmd := range c.Commands {
-		if cmd.ID != "deps" && strings.TrimSpace(cmd.Command) != "" {
+		if cmd.ID != "deps" && cmd.ID != formatID && strings.TrimSpace(cmd.Command) != "" {
 			cmds = append(cmds, cmd)
 		}
 	}
 	return cmds
+}
+
+// formatCommand: the build check's format command, when it has one and
+// the project is ready.
+func (h *Hub) formatCommand() *CheckCommand {
+	c, err := h.BuildCheck()
+	if err != nil || !c.Ready {
+		return nil
+	}
+	for _, cmd := range c.Commands {
+		if cmd.ID == formatID && strings.TrimSpace(cmd.Command) != "" {
+			return &cmd
+		}
+	}
+	return nil
 }
 
 func (t *sliceTest) Run(ctx context.Context, req agent.Request, emit func(agent.Event)) (agent.Result, error) {
@@ -196,6 +212,7 @@ func (t *sliceTest) strongerModel(ctx context.Context, model string) (string, st
 // suite only once they pass (focusedtests.go). The results are always
 // those of the full commands when they pass.
 func (t *sliceTest) test(ctx context.Context, emit func(agent.Event), round int, failing []string) ([]CheckResult, bool) {
+	t.formatChanged(ctx, emit, round)
 	id := fmt.Sprintf("slice-test-%d", round)
 	last := len(t.cmds) - 1
 	if f, ok := focusedCommand(t.cmds[last], failing); ok && round > 1 {

@@ -52,9 +52,21 @@ func TestDetectBuild(t *testing.T) {
 	if strings.Join(tools, " ") != "go@1.22 node@18 pnpm@ python@ java@17" { // Maven: the wrapper, no mvn needed
 		t.Fatal(tools)
 	}
-	if len(c.Commands) != 3 || c.Commands[0].ID != "deps" || !strings.Contains(c.Commands[0].Command, "go mod download && pnpm install --frozen-lockfile") ||
+	// format: gofmt for Go; Prettier, Ruff/Black and Spotless only when the project uses them
+	if len(c.Commands) != 4 || c.Commands[3].ID != formatID || c.Commands[3].Command != "gofmt -w {files:.go}" || c.Commands[0].ID != "deps" || !strings.Contains(c.Commands[0].Command, "go mod download && pnpm install --frozen-lockfile") ||
 		!strings.Contains(c.Commands[1].Command, "pnpm run build") || !strings.Contains(c.Commands[2].Command, "-m pytest") || !strings.Contains(c.Commands[2].Command, "mvn") {
 		t.Fatalf("%+v", c.Commands)
+	}
+	f := t.TempDir()
+	writeFiles(t, f, map[string]string{
+		"package.json":   `{"scripts":{"test":"jest"},"devDependencies":{"prettier":"3.0.0"}}`,
+		"pom.xml":        "<project><build><plugins><plugin><artifactId>spotless-maven-plugin</artifactId></plugin></plugins></build></project>",
+		"pyproject.toml": "[project]\nname='x'\n[tool.ruff]\nline-length=100\n",
+	})
+	fc := detectBuild(f)
+	if last := fc.Commands[len(fc.Commands)-1]; last.ID != formatID || !strings.Contains(last.Command, "npx prettier --write --ignore-unknown {files:.js,") ||
+		!strings.Contains(last.Command, "-m ruff format -q {files:.py}") || !strings.Contains(last.Command, "mvn -B -q spotless:apply -DspotlessFiles={regex:.java,.kt}") {
+		t.Fatalf("%+v", last)
 	}
 	// Python with no manifest: its sources; pytest named in the README
 	py := t.TempDir()

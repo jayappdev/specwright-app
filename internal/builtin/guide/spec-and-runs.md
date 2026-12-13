@@ -199,9 +199,13 @@ those steps (and on Discover) shows:
   FlowWright does not install software itself;
 - the commands that install the dependencies, build and test (Python in
   a `.venv`). **Change** replaces them with your own.
+- a **Format a slice's files** command, when the project has a formatter:
+  gofmt, or Prettier, Ruff or Black, Spotless (Maven) and `dotnet format`
+  when the project uses them. `{files:.java}` in it names the files a
+  slice changed, `{regex:.java}` lists them as regexes (Spotless).
 
 **Run the build check** runs them in the project folder, one after
-another; the first that fails stops it and shows its last lines. **Ask AI
+another (all but the format command); the first that fails stops it and shows its last lines. **Ask AI
 for help** opens Ask AI with the failure, to explain it and what to
 install. The steps wait until a check passes, or until you choose **Go
 ahead without a working build** and say why. The agent is told the
@@ -210,8 +214,9 @@ result (and your reason), and a later passing check clears the skip.
 ### Slices tested by the app
 With build and test commands in the build check, **Next slice** does not
 leave the building or the testing to the agent. The agent only makes the
-slice's change; then the app runs the build and test commands itself,
-without AI. When one fails, the agent gets the failing command and its
+slice's change; then the app formats the files the slice changed (when
+the build check has a format command) and runs the build and test
+commands itself, without AI. When one fails, the agent gets the failing command and its
 last lines in the same conversation and fixes it: up to 3 times for the
 build and 3 times for the tests. When it still fails, the agent's most
 capable model (Opus, for Claude Code) gets one more go before the slice

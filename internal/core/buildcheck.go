@@ -226,6 +226,9 @@ func (h *Hub) RunBuildCheck() (BuildCheck, error) {
 		// clear could land after the next run has started
 		run := BuildRun{At: time.Now(), By: by, OK: true}
 		for _, cmd := range c.Commands {
+			if cmd.ID == formatID { // the files a slice changed: Next slice runs it (formatslice.go)
+				continue
+			}
 			buildRunning.Store(dir, cmd.Label)
 			h.Bus.Publish(bus.Event{Type: "buildcheck.changed", Summary: cmd.Label + ": " + cmd.Command})
 			r := runCheckCommand(h.ctx, dir, cmd, h.Store.Redactor().String)
@@ -423,7 +426,7 @@ func detectBuild(dir string) BuildCheck {
 		c.Tools = append(c.Tools, t)
 	}
 	command := func(id, cmd string) {
-		label := map[string]string{"deps": "Install dependencies", "build": "Build", "test": "Test"}[id]
+		label := checkLabels[id]
 		c.Commands = append(c.Commands, CheckCommand{ID: id, Label: label, Command: cmd})
 	}
 
@@ -434,6 +437,7 @@ func detectBuild(dir string) BuildCheck {
 		command("deps", "go mod download")
 		command("build", "go build ./...")
 		command("test", "go test ./...")
+		command(formatID, "gofmt -w {files:.go}")
 	}
 	if has("package.json") {
 		stack("node", "Node.js", "package.json")
@@ -470,6 +474,10 @@ func detectBuild(dir string) BuildCheck {
 		if t := pj.Scripts["test"]; t != "" && !strings.Contains(t, "no test specified") {
 			command("test", pm+" test")
 		}
+		if usesPrettier(read("package.json"), has) {
+			run := map[string]string{"npm": "npx", "pnpm": "pnpm exec", "yarn": "yarn", "bun": "bunx"}[pm]
+			command(formatID, run+" prettier --write --ignore-unknown {files:.js,.jsx,.mjs,.cjs,.ts,.tsx,.vue,.svelte,.css,.scss,.less,.html,.json}")
+		}
 	}
 	if has("pyproject.toml") || has("requirements.txt") || has("setup.py") {
 		file := firstNonEmpty(map[bool]string{true: "pyproject.toml"}[has("pyproject.toml")], map[bool]string{true: "requirements.txt"}[has("requirements.txt")], "setup.py")
@@ -496,6 +504,13 @@ func detectBuild(dir string) BuildCheck {
 			command("deps", venv+" && "+py+" -m pip install -e .")
 		}
 		command("build", py+" -m compileall -q .")
+		pyText := read("pyproject.toml") + read("requirements.txt") + read("requirements-dev.txt")
+		switch {
+		case strings.Contains(pyText, "[tool.ruff") || has("ruff.toml") || has(".ruff.toml"):
+			command(formatID, py+" -m ruff format -q {files:.py}")
+		case strings.Contains(pyText, "[tool.black") || cachedRE(`(?m)^black\b`).MatchString(pyText):
+			command(formatID, py+" -m black -q {files:.py}")
+		}
 		if has("pytest.ini") || has("conftest.py") || has("tests") || strings.Contains(read("pyproject.toml")+read("requirements.txt"), "pytest") {
 			command("test", py+" -m pytest")
 		} else {
@@ -516,6 +531,9 @@ func detectBuild(dir string) BuildCheck {
 		}
 		command("build", mvn+" -B -q -DskipTests package")
 		command("test", mvn+" -B test")
+		if strings.Contains(read("pom.xml"), "spotless-maven-plugin") {
+			command(formatID, mvn+" -B -q spotless:apply -DspotlessFiles={regex:.java,.kt}")
+		}
 	}
 	if g := firstNonEmpty(map[bool]string{true: "build.gradle.kts"}[has("build.gradle.kts")], map[bool]string{true: "build.gradle"}[has("build.gradle")]); g != "" {
 		stack("gradle", "Java/Kotlin (Gradle)", g)
@@ -538,6 +556,7 @@ func detectBuild(dir string) BuildCheck {
 		tool("dotnet", ".NET", need, why)
 		command("deps", "dotnet restore")
 		command("build", "dotnet build --no-restore")
+		command(formatID, "dotnet format --no-restore --include {files:.cs,.vb,.fs}")
 		command("test", "dotnet test --no-build")
 	}
 	if has("Cargo.toml") {
@@ -608,7 +627,7 @@ func detectBuild(dir string) BuildCheck {
 	}
 	// one deps, build and test each, in that order, when stacks share them
 	var sorted []CheckCommand
-	for _, id := range []string{"deps", "build", "test"} {
+	for _, id := range checkIDs {
 		var parts []string
 		for _, x := range c.Commands {
 			if x.ID == id {
@@ -616,7 +635,7 @@ func detectBuild(dir string) BuildCheck {
 			}
 		}
 		if len(parts) > 0 {
-			sorted = append(sorted, CheckCommand{ID: id, Label: map[string]string{"deps": "Install dependencies", "build": "Build", "test": "Test"}[id], Command: strings.Join(parts, " && ")})
+			sorted = append(sorted, CheckCommand{ID: id, Label: checkLabels[id], Command: strings.Join(parts, " && ")})
 		}
 	}
 	if sorted == nil {
@@ -625,6 +644,27 @@ func detectBuild(dir string) BuildCheck {
 	c.Commands = sorted
 	return c
 }
+
+// usesPrettier: package.json depends on Prettier, or a Prettier config
+// is there.
+func usesPrettier(pkg string, has func(string) bool) bool {
+	if strings.Contains(pkg, `"prettier"`) {
+		return true
+	}
+	for _, f := range []string{".prettierrc", ".prettierrc.json", ".prettierrc.js", ".prettierrc.cjs", ".prettierrc.mjs", ".prettierrc.yaml", ".prettierrc.yml", "prettier.config.js", "prettier.config.mjs"} {
+		if has(f) {
+			return true
+		}
+	}
+	return false
+}
+
+// checkLabels: the build check's commands, by ID, in the order they run
+// (format runs only on a slice's files, formatslice.go)
+var (
+	checkIDs    = []string{"deps", "build", "test", formatID}
+	checkLabels = map[string]string{"deps": "Install dependencies", "build": "Build", "test": "Test", formatID: "Format a slice's files"}
+)
 
 var reCache sync.Map // pattern → *regexp.Regexp (the detectors' fixed patterns)
 
