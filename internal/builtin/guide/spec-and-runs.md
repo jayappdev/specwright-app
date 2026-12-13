@@ -222,6 +222,16 @@ commands again while the project has not changed since. The run's "Where
 the time went" bar shows the commands the app ran. Without build
 commands, the agent tests each slice itself, as before.
 
+### Slices that go on from the one before
+Within a capability (a "## C…" heading in slices.md), **Next slice**
+continues the agent's conversation from the slice before, so the agent
+does not read the plan, the conventions and the code again for every
+slice. A new capability, a slice that did not pass, another agent or
+model, a pause of a few hours or six slices in one conversation start a
+new one. Each slice's prompt also names the files the plan says it
+changes (its line in slices.md and impact.json), with what the code map
+says of each, so the agent reads them at once instead of searching.
+
 ### Chat about the work afterwards
 When a piece of work is done (or at any time), **Chat about this work**
 on the Change report and on Requirements, and **Chat about the code** on

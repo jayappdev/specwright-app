@@ -86,8 +86,9 @@ func TestVerifySliceWithoutAI(t *testing.T) {
 		t.Fatal("the last slice is the agent's:", string(b3))
 	}
 	// Next slice runs the commands once per slice; Verify slice reuses
-	// that run while the project has not changed (slicetest.go)
-	if len(app) != 10 || !strings.Contains(app[1], "S1 a: the build and the tests pass") || !strings.Contains(app[2], "has not changed since") ||
+	// that run while the project has not changed (slicetest.go); S2
+	// continues S1's conversation, of the same capability (sliceconvo.go)
+	if len(app) != 11 || !strings.Contains(app[4], "S2 continues the agent's conversation from S1") || !strings.Contains(app[1], "S1 a: the build and the tests pass") || !strings.Contains(app[2], "has not changed since") ||
 		!strings.Contains(app[3], "S1 a: VERIFIED by the app") || !strings.Contains(app[3], "2 slices left") {
 		t.Fatalf("%q", app)
 	}
