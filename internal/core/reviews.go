@@ -62,6 +62,17 @@ func (h *Hub) reviewBlocks(step string) error {
 	return nil
 }
 
+// ReviewsRunning tells whether any of the step's latest reviews is still
+// running (an unattended approval waits for them: cmd/headless).
+func (h *Hub) ReviewsRunning(step string) bool {
+	for _, r := range h.stepReviews(step) {
+		if r.State == harness.ReviewRunning {
+			return true
+		}
+	}
+	return false
+}
+
 // onGate starts the reviews when a step's run pauses for approval.
 func (h *Hub) onGate(step, runID string) {
 	h.mu.RLock()

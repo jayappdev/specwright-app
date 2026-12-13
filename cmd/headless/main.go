@@ -287,6 +287,12 @@ func runOne(ctx context.Context, h *core.Hub, id, approve string, stdin *bufio.R
 				if kind == "" {
 					return "paused", nil
 				}
+				if kind == "approve" {
+					if err := waitForReviews(ctx, h, id); err != nil {
+						_ = h.CancelRun(runID)
+						return "cancelled", err
+					}
+				}
 				if err := h.Decide(runID, kind, fb); err != nil {
 					return "", err
 				}
@@ -295,6 +301,25 @@ func runOne(ctx context.Context, h *core.Hub, id, approve string, stdin *bufio.R
 			}
 		}
 	}
+}
+
+// waitForReviews waits while the step's reviews, started when it paused
+// for approval, still run: an approval before they finish is refused.
+func waitForReviews(ctx context.Context, h *core.Hub, step string) error {
+	if !h.ReviewsRunning(step) {
+		return nil
+	}
+	fmt.Fprintf(os.Stderr, "headless: waiting for the reviews of %s\n", step)
+	tick := time.NewTicker(500 * time.Millisecond)
+	defer tick.Stop()
+	for h.ReviewsRunning(step) {
+		select {
+		case <-ctx.Done():
+			return errors.New("interrupted")
+		case <-tick.C:
+		}
+	}
+	return nil
 }
 
 func runPrompt(ctx context.Context, h *core.Hub, prompt, model string, ext bool, parents []string, p *printer) int {
