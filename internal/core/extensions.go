@@ -805,6 +805,7 @@ func (h *Hub) TestExtensionWith(d extension.Extension, question string, files []
 	ctx, cancel := context.WithTimeout(h.ctx, 3*time.Minute)
 	defer cancel()
 
+	t := &toolTest{h: h, d: d, tr: &tr, sp: sp, shown: shown}
 	atts := h.checkAttachments(files)
 	if len(atts) > 0 {
 		var names []string
@@ -814,61 +815,93 @@ func (h *Hub) TestExtensionWith(d extension.Extension, question string, files []
 		tr.Steps = append(tr.Steps, extension.TestStep{K: "attach", V: strings.Join(names, "\n")})
 	}
 	tr.Steps = append(tr.Steps, extension.TestStep{K: "say", V: fmt.Sprintf("Read the tool schema for %s (%d parameter%s).", d.Name, len(d.Params), plural(len(d.Params)))})
-	var picked bool
-	var callArgs map[string]any
-	var agentText strings.Builder
 	start := time.Now()
 	meter := &aiMeter{}
 	res, runErr := drv.Run(ctx, agent.Request{Purpose: "test", Prompt: question + attachmentPrompt(atts) + "\n\nAnswer using the extension_managed tool from the agentbridge MCP server (tool name: " + d.Name + ").",
 		Dir: root, Model: model, Env: h.childEnv(), MCPConfig: mcp, AllowTools: []string{"mcp__agentbridge"},
 		Hints: []agent.ToolHint{{Name: d.Name, Args: d.Call}}}, func(ev agent.Event) {
 		meter.event(ev)
-		switch ev.Type {
-		case "tool.call":
-			if t, _ := ev.Data["tool"].(string); strings.HasSuffix(t, extension.ToolName) {
-				if a, ok := ev.Data["args"].(map[string]any); ok {
-					if n, _ := a["name"].(string); n == d.Name {
-						picked = true
-						callArgs, _ = a["arguments"].(map[string]any)
-						b, _ := json.MarshalIndent(map[string]any{"tool": d.Name, "arguments": callArgs}, "", "  ")
-						tr.Steps = append(tr.Steps, extension.TestStep{K: "call", V: string(b)})
-					}
-				}
-			}
-		case "model.text":
-			if t, _ := ev.Data["text"].(string); t != "" {
-				agentText.WriteString(t + "\n")
-			}
-		}
+		t.event(ev)
 	})
 	elapsed := time.Since(start)
 	h.ledgerAI(root, ledgerTools, "test", firstNonEmpty(res.Model, model), runErr != nil, meter.usage(res, elapsed))
-	// The bridge is the ground truth for what the agent called: CLIs differ
-	// in how (or whether) they report MCP tool calls in their output.
-	var call extension.RunResult
-	got := false
-drain:
+	t.drain(calls)
+	t.showRun(runErr)
+	t.showAnswer(res)
+	t.check(res)
+	t.summarize(question, elapsed, runErr)
+	if saved, err := h.extStore().Get(d.Name); err == nil && saved.Kind == d.Kind {
+		_ = h.extStore().SetTest(d.Name, tr)
+	}
+	return tr, nil
+}
+
+// toolTest is one run of TestExtensionWith: the tool, what the agent did
+// with it, and the result being written.
+type toolTest struct {
+	h         *Hub
+	d         extension.Extension
+	tr        *extension.TestResult
+	sp, shown string // the staged script's temp path, and the path to show instead
+
+	picked    bool           // the agent called the tool
+	callArgs  map[string]any // with these arguments
+	agentText strings.Builder
+	call      extension.RunResult // what the bridge ran
+	got       bool                // the bridge ran it
+}
+
+// event notes the agent's call of the tool and its text.
+func (t *toolTest) event(ev agent.Event) {
+	switch ev.Type {
+	case "tool.call":
+		if tl, _ := ev.Data["tool"].(string); strings.HasSuffix(tl, extension.ToolName) {
+			if a, ok := ev.Data["args"].(map[string]any); ok {
+				if n, _ := a["name"].(string); n == t.d.Name {
+					t.picked = true
+					t.callArgs, _ = a["arguments"].(map[string]any)
+					b, _ := json.MarshalIndent(map[string]any{"tool": t.d.Name, "arguments": t.callArgs}, "", "  ")
+					t.tr.Steps = append(t.tr.Steps, extension.TestStep{K: "call", V: string(b)})
+				}
+			}
+		}
+	case "model.text":
+		if tx, _ := ev.Data["text"].(string); tx != "" {
+			t.agentText.WriteString(tx + "\n")
+		}
+	}
+}
+
+// drain reads what the bridge ran. The bridge is the ground truth for
+// what the agent called: CLIs differ in how (or whether) they report MCP
+// tool calls in their output.
+func (t *toolTest) drain(calls chan testCall) {
 	for {
 		select {
 		case c := <-calls:
-			if c.name != d.Name {
+			if c.name != t.d.Name {
 				continue
 			}
-			call, got = c.res, true
-			if !picked {
-				picked, callArgs = true, c.args
-				b, _ := json.MarshalIndent(map[string]any{"tool": d.Name, "arguments": c.args}, "", "  ")
-				tr.Steps = append(tr.Steps, extension.TestStep{K: "call", V: string(b)})
+			t.call, t.got = c.res, true
+			if !t.picked {
+				t.picked, t.callArgs = true, c.args
+				b, _ := json.MarshalIndent(map[string]any{"tool": t.d.Name, "arguments": c.args}, "", "  ")
+				t.tr.Steps = append(t.tr.Steps, extension.TestStep{K: "call", V: string(b)})
 			}
-			if callArgs == nil {
-				callArgs = c.args
+			if t.callArgs == nil {
+				t.callArgs = c.args
 			}
 		default:
-			break drain
+			return
 		}
 	}
-	if got {
-		// show the workspace path instead of the temp copy, argument by argument
+}
+
+// showRun adds the command the bridge ran and its output (the workspace
+// path instead of the temp copy), or the agent's error.
+func (t *toolTest) showRun(runErr error) {
+	tr, call, sp, shown := t.tr, t.call, t.sp, t.shown
+	if t.got {
 		cmd := call.Command
 		if sp != "" && len(call.Argv) > 0 {
 			argv := make([]string, len(call.Argv))
@@ -890,48 +923,62 @@ drain:
 	} else if runErr != nil {
 		tr.Steps = append(tr.Steps, extension.TestStep{K: "out", V: "error: " + runErr.Error()})
 	}
-	argsOK := picked
+}
+
+// showAnswer adds the agent's own answer (what it concluded, including
+// what it saw in attached images and PDFs), with any secret value masked.
+func (t *toolTest) showAnswer(res agent.Result) {
+	ans := strings.TrimSpace(res.Text)
+	if ans == "" && t.agentText.Len() == 0 {
+		return
+	}
+	if ans == "" {
+		ans = strings.TrimSpace(t.agentText.String())
+	}
+	for _, s := range t.d.Secrets {
+		if v := t.h.sec.resolvedValue(s.Name); v != "" {
+			ans = strings.ReplaceAll(ans, v, "[REDACTED]")
+		}
+	}
+	t.tr.Steps = append(t.tr.Steps, extension.TestStep{K: "answer", V: trunc(ans, 4000)})
+}
+
+// check works out the test's checks.
+func (t *toolTest) check(res agent.Result) {
+	d, tr, call, got := t.d, t.tr, t.call, t.got
+	argsOK := t.picked
 	for _, p := range d.Params {
 		if p.Required {
-			if v, ok := callArgs[p.Name]; !ok || fmt.Sprint(v) == "" {
+			if v, ok := t.callArgs[p.Name]; !ok || fmt.Sprint(v) == "" {
 				argsOK = false
 			}
 		}
 	}
 	leak := false
-	all := agentText.String() + res.Text + tr.Output
+	all := t.agentText.String() + res.Text + tr.Output
 	for _, s := range d.Secrets {
-		v := h.sec.resolvedValue(s.Name)
+		v := t.h.sec.resolvedValue(s.Name)
 		if v != "" && strings.Contains(all, v) {
 			leak = true
 		}
-	}
-	// the agent's own answer (what it concluded, including what it saw in
-	// attached images and PDFs), with any secret value masked
-	if ans := strings.TrimSpace(res.Text); ans != "" || agentText.Len() > 0 {
-		if ans == "" {
-			ans = strings.TrimSpace(agentText.String())
-		}
-		for _, s := range d.Secrets {
-			v := h.sec.resolvedValue(s.Name)
-			if v != "" {
-				ans = strings.ReplaceAll(ans, v, "[REDACTED]")
-			}
-		}
-		tr.Steps = append(tr.Steps, extension.TestStep{K: "answer", V: trunc(ans, 4000)})
 	}
 	tr.Checks = []extension.Check{}
 	if extension.HasDeps(d) {
 		tr.Checks = append(tr.Checks, extension.Check{Label: "Dependencies installed", OK: true})
 	}
 	tr.Checks = append(tr.Checks, []extension.Check{
-		{Label: "Agent picked this tool for the request", OK: picked},
+		{Label: "Agent picked this tool for the request", OK: t.picked},
 		{Label: "Arguments match the parameter schema", OK: argsOK},
 		{Label: "Exit code 0", OK: got && call.OK && call.Error == ""},
 		{Label: "Output answers the request", OK: got && strings.TrimSpace(call.Output) != "" && call.OK},
 		{Label: "No secret values in prompt or output", OK: !leak},
 		{Label: "Finished within 30 s", OK: got && call.DurationMS < 30_000},
 	}...)
+}
+
+// summarize sets whether the test passed and says why not.
+func (t *toolTest) summarize(question string, elapsed time.Duration, runErr error) {
+	tr := t.tr
 	tr.Pass = true
 	var failed []string
 	for _, c := range tr.Checks {
@@ -942,25 +989,21 @@ drain:
 	}
 	if tr.Pass {
 		tr.Summary = fmt.Sprintf("The tool answered “%s” correctly in %s.", strings.TrimSpace(question), elapsed.Round(100*time.Millisecond))
-	} else {
-		var missing []string
-		for _, st := range h.SecretInfo(d.Secrets) {
-			if st.Via == "missing" {
-				missing = append(missing, st.Name)
-			}
-		}
-		tr.Summary = "Failed: " + strings.Join(failed, "; ") + "."
-		if len(missing) > 0 {
-			tr.Summary += " " + strings.Join(missing, ", ") + " has no value: set the environment variable, enter it under Secrets, or switch its source to “Ask me”."
-		}
-		if runErr != nil {
-			tr.Summary += " Agent error: " + trunc(runErr.Error(), 200)
+		return
+	}
+	var missing []string
+	for _, st := range t.h.SecretInfo(t.d.Secrets) {
+		if st.Via == "missing" {
+			missing = append(missing, st.Name)
 		}
 	}
-	if saved, err := h.extStore().Get(d.Name); err == nil && saved.Kind == d.Kind {
-		_ = h.extStore().SetTest(d.Name, tr)
+	tr.Summary = "Failed: " + strings.Join(failed, "; ") + "."
+	if len(missing) > 0 {
+		tr.Summary += " " + strings.Join(missing, ", ") + " has no value: set the environment variable, enter it under Secrets, or switch its source to “Ask me”."
 	}
-	return tr, nil
+	if runErr != nil {
+		tr.Summary += " Agent error: " + trunc(runErr.Error(), 200)
+	}
 }
 
 func plural(n int) string {

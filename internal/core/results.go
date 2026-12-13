@@ -393,29 +393,70 @@ func (rs *resultsService) WriteRunResults(id string) error {
 	}
 	d, _ := rs.Digest(id)
 	evs, _ := rs.store.Events(id)
-	red := rs.store.Redactor()
-	var werr error // the first file that could not be written; the others are still tried
-	write := func(name, content string) {
-		p := filepath.Join(abs, name)
-		err := os.MkdirAll(filepath.Dir(p), 0o755)
-		if err == nil {
-			err = os.WriteFile(p, []byte(red.String(content)), 0o644)
-		}
-		if err != nil && werr == nil {
-			werr = fmt.Errorf("write %s: %w", name, err)
+	w := &resultsWriter{abs: abs, red: rs.store.Redactor().String}
+	events, prompt, calls := readRunEvents(evs)
+	w.write("events.jsonl", events)
+	if prompt == "" {
+		prompt = d.Ask
+	}
+	w.write("prompt.md", prompt+"\n")
+	if strings.TrimSpace(d.Answer) != "" {
+		w.write("answer.md", d.Answer+"\n")
+	}
+	w.toolCalls(calls)
+	w.filesChanged(d.Files)
+	if d.Kind == "flow" {
+		if st, err := rs.ws.FlowRun(id); err == nil {
+			w.flowRun(st)
 		}
 	}
-	// events and the composed prompt
+	// the record, now with its folder
+	r.Results = dir
+	b, _ := json.MarshalIndent(r, "", "  ")
+	w.write("run.json", string(b))
+	w.write("summary.md", rs.summaryMD(r, d, len(calls)))
+	// the run record says where its results are: save it last, so a reader
+	// that sees Results set finds every file written
+	_ = rs.store.SaveRun(r)
+	rs.bus.Publish(bus.Event{Type: "results.saved", RunID: id, Summary: dir, Data: map[string]any{"dir": dir}})
+	return w.err
+}
+
+// resultsWriter writes the files of one results folder, redacted. A file
+// that cannot be written is noted (the first one) and the others are
+// still tried.
+type resultsWriter struct {
+	abs string
+	red func(string) string
+	err error
+}
+
+func (w *resultsWriter) write(name, content string) {
+	p := filepath.Join(w.abs, name)
+	err := os.MkdirAll(filepath.Dir(p), 0o755)
+	if err == nil {
+		err = os.WriteFile(p, []byte(w.red(content)), 0o644)
+	}
+	if err != nil && w.err == nil {
+		w.err = fmt.Errorf("write %s: %w", name, err)
+	}
+}
+
+// resultCall is one tool call of a run, and its result once it came.
+type resultCall struct {
+	tool, args, out string
+	ok              bool
+	ms              int64
+	done            bool
+}
+
+// readRunEvents: the run's events as JSON lines, its composed prompt, and
+// its tool calls with their results.
+func readRunEvents(evs []bus.Event) (string, string, []*resultCall) {
 	var ev strings.Builder
 	var prompt string
-	type call struct {
-		tool, args, out string
-		ok              bool
-		ms              int64
-		done            bool
-	}
-	var calls []*call
-	byID := map[string]*call{}
+	var calls []*resultCall
+	byID := map[string]*resultCall{}
 	for _, e := range evs {
 		b, _ := json.Marshal(e)
 		ev.Write(b)
@@ -426,7 +467,7 @@ func (rs *resultsService) WriteRunResults(id string) error {
 				prompt = p
 			}
 		case "tool.call":
-			c := &call{tool: str(e.Data["tool"])}
+			c := &resultCall{tool: str(e.Data["tool"])}
 			if a, ok := e.Data["args"]; ok {
 				ab, _ := json.Marshal(a)
 				c.args = string(ab)
@@ -450,87 +491,80 @@ func (rs *resultsService) WriteRunResults(id string) error {
 			}
 		}
 	}
-	write("events.jsonl", ev.String())
-	if prompt == "" {
-		prompt = d.Ask
+	return ev.String(), prompt, calls
+}
+
+// toolCalls writes tools.md, and each call's input and output as files:
+// tools/<nn>-<tool>/input.json, output.<ext>.
+func (w *resultsWriter) toolCalls(calls []*resultCall) {
+	if len(calls) == 0 {
+		return
 	}
-	write("prompt.md", prompt+"\n")
-	if strings.TrimSpace(d.Answer) != "" {
-		write("answer.md", d.Answer+"\n")
-	}
-	if len(calls) > 0 {
-		var t strings.Builder
-		fmt.Fprintf(&t, "# Tool calls (%d)\n\n", len(calls))
-		for i, c := range calls {
-			state := "running"
-			if c.done {
-				state = map[bool]string{true: "ok", false: "failed"}[c.ok]
-			}
-			fmt.Fprintf(&t, "## %d. %s · %s", i+1, strings.TrimPrefix(c.tool, "mcp__agentbridge__"), state)
-			if c.ms > 0 {
-				fmt.Fprintf(&t, " · %d ms", c.ms)
-			}
-			t.WriteString("\n\n")
-			if c.args != "" && c.args != "null" && c.args != "{}" {
-				fmt.Fprintf(&t, "Arguments:\n\n```json\n%s\n```\n\n", c.args)
-			}
-			if out := strings.TrimSpace(c.out); out != "" {
-				if len(out) > 4000 {
-					out = bigout.SafeCut(out, 4000) + fmt.Sprintf("\n…(%s in all; the whole output is in this call's output file)", bigout.Human(len(out)))
-				}
-				fmt.Fprintf(&t, "Result:\n\n```\n%s\n```\n\n", out)
-			}
+	var t strings.Builder
+	fmt.Fprintf(&t, "# Tool calls (%d)\n\n", len(calls))
+	for i, c := range calls {
+		state := "running"
+		if c.done {
+			state = map[bool]string{true: "ok", false: "failed"}[c.ok]
 		}
-		write("tools.md", t.String())
-		// each call's input and output as files: tools/<nn>-<tool>/input.json, output.<ext>
-		for i, c := range calls {
-			dir := fmt.Sprintf("tools/%02d-%s", i+1, strings.Trim(unsafeFile.ReplaceAllString(strings.TrimPrefix(strings.TrimPrefix(c.tool, "mcp__agentbridge__"), "agentbridge-"), "_"), "_"))
-			if c.args != "" && c.args != "null" {
-				var v any
-				if json.Unmarshal([]byte(c.args), &v) == nil {
-					b, _ := json.MarshalIndent(v, "", "  ")
-					write(dir+"/input.json", string(b)+"\n")
-				}
+		fmt.Fprintf(&t, "## %d. %s · %s", i+1, strings.TrimPrefix(c.tool, "mcp__agentbridge__"), state)
+		if c.ms > 0 {
+			fmt.Fprintf(&t, " · %d ms", c.ms)
+		}
+		t.WriteString("\n\n")
+		if c.args != "" && c.args != "null" && c.args != "{}" {
+			fmt.Fprintf(&t, "Arguments:\n\n```json\n%s\n```\n\n", c.args)
+		}
+		if out := strings.TrimSpace(c.out); out != "" {
+			if len(out) > 4000 {
+				out = bigout.SafeCut(out, 4000) + fmt.Sprintf("\n…(%s in all; the whole output is in this call's output file)", bigout.Human(len(out)))
 			}
-			if c.done {
-				write(dir+"/output."+contentExt(c.out), c.out)
-			}
+			fmt.Fprintf(&t, "Result:\n\n```\n%s\n```\n\n", out)
 		}
 	}
-	if len(d.Files) > 0 {
-		var f strings.Builder
-		f.WriteString("# Files changed\n\n")
-		for _, p := range d.Files {
-			fmt.Fprintf(&f, "- %s\n", p)
-		}
-		write("files.md", f.String())
-	}
-	// flows: the final state, every step's output and each output
-	if d.Kind == "flow" {
-		if st, err := rs.ws.FlowRun(id); err == nil {
-			b, _ := json.MarshalIndent(st, "", "  ")
-			write("state.json", string(b))
-			for _, s := range st.Steps {
-				if s.Output != "" {
-					write("steps/"+unsafeFile.ReplaceAllString(s.ID, "_")+"/output."+contentExt(s.Output), s.Output)
-				}
-			}
-			for i, o := range st.Outputs {
-				name := fmt.Sprintf("outputs/%02d-%s.%s", i+1, strings.Trim(unsafeFile.ReplaceAllString(strings.ToLower(o.Title), "-"), "-"), firstNonEmpty(o.Format, "txt"))
-				write(name, o.Content)
+	w.write("tools.md", t.String())
+	for i, c := range calls {
+		dir := fmt.Sprintf("tools/%02d-%s", i+1, strings.Trim(unsafeFile.ReplaceAllString(strings.TrimPrefix(strings.TrimPrefix(c.tool, "mcp__agentbridge__"), "agentbridge-"), "_"), "_"))
+		if c.args != "" && c.args != "null" {
+			var v any
+			if json.Unmarshal([]byte(c.args), &v) == nil {
+				b, _ := json.MarshalIndent(v, "", "  ")
+				w.write(dir+"/input.json", string(b)+"\n")
 			}
 		}
+		if c.done {
+			w.write(dir+"/output."+contentExt(c.out), c.out)
+		}
 	}
-	// the record, now with its folder
-	r.Results = dir
-	b, _ := json.MarshalIndent(r, "", "  ")
-	write("run.json", string(b))
-	write("summary.md", rs.summaryMD(r, d, len(calls)))
-	// the run record says where its results are: save it last, so a reader
-	// that sees Results set finds every file written
-	_ = rs.store.SaveRun(r)
-	rs.bus.Publish(bus.Event{Type: "results.saved", RunID: id, Summary: dir, Data: map[string]any{"dir": dir}})
-	return werr
+}
+
+// filesChanged writes files.md.
+func (w *resultsWriter) filesChanged(files []string) {
+	if len(files) == 0 {
+		return
+	}
+	var f strings.Builder
+	f.WriteString("# Files changed\n\n")
+	for _, p := range files {
+		fmt.Fprintf(&f, "- %s\n", p)
+	}
+	w.write("files.md", f.String())
+}
+
+// flowRun writes a flow's final state, every step's output and each
+// output.
+func (w *resultsWriter) flowRun(st FlowRunState) {
+	b, _ := json.MarshalIndent(st, "", "  ")
+	w.write("state.json", string(b))
+	for _, s := range st.Steps {
+		if s.Output != "" {
+			w.write("steps/"+unsafeFile.ReplaceAllString(s.ID, "_")+"/output."+contentExt(s.Output), s.Output)
+		}
+	}
+	for i, o := range st.Outputs {
+		name := fmt.Sprintf("outputs/%02d-%s.%s", i+1, strings.Trim(unsafeFile.ReplaceAllString(strings.ToLower(o.Title), "-"), "-"), firstNonEmpty(o.Format, "txt"))
+		w.write(name, o.Content)
+	}
 }
 
 func str(v any) string {
