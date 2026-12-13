@@ -235,12 +235,41 @@ func kbRel(root, p string) (string, error) {
 	}
 	abs := filepath.Join(root, filepath.FromSlash(p))
 	if real, err := filepath.EvalSymlinks(abs); err == nil {
-		rr, _ := filepath.EvalSymlinks(root)
-		if rel, err := filepath.Rel(rr, real); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		inside := false
+		for _, base := range kbRealBases(root, p) {
+			if within(base, real) {
+				inside = true
+				break
+			}
+		}
+		if !inside {
 			return "", errors.New("it leads outside the project")
 		}
 	}
 	return filepath.FromSlash(p), nil
+}
+
+// kbRealBases: the real folders a project path may lead into. The project
+// itself; and for the app's own folder, where it really is: .codegen is a
+// link into the app's home and its knowledge folder one into the shared
+// library, so notes and copies kept there are the project's own.
+func kbRealBases(root, p string) []string {
+	var out []string
+	for _, d := range []string{"", ".codegen", kbDir} {
+		if d != "" && p != d && !strings.HasPrefix(p, d+"/") {
+			continue
+		}
+		if real, err := filepath.EvalSymlinks(filepath.Join(root, filepath.FromSlash(d))); err == nil {
+			out = append(out, real)
+		}
+	}
+	return out
+}
+
+// within reports whether p is base or inside it.
+func within(base, p string) bool {
+	rel, err := filepath.Rel(base, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // kbSourcePath is where a folder or file source is: a path in the project,
