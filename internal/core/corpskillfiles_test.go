@@ -55,7 +55,7 @@ func TestCorporateSkillFiles(t *testing.T) {
 		t.Fatal("extra file in a managed copy must go")
 	}
 	// tampering with a file in the catalog breaks the signature
-	cat := h.libs.Path()
+	cat := h.lib.catalog.Path()
 	b, _ := os.ReadFile(cat)
 	var f struct {
 		Version   int                        `json:"version"`
@@ -70,7 +70,7 @@ func TestCorporateSkillFiles(t *testing.T) {
 			t.Fatal("a changed file must fail verification")
 		}
 	}
-	h.libs = extension.NewLibraryStore(cat)
+	h.lib.catalog = extension.NewLibraryStore(cat)
 	_ = os.Remove(cat) // start clean for the rest
 	if _, err := h.SaveManagedLibrary("keel", "Keel", "# Keel\n"); err != nil {
 		t.Fatal(err)

@@ -42,10 +42,8 @@ type SkillVersionList struct {
 }
 
 // projectSkill finds a project skill by name.
-func (h *Hub) projectSkill(root, name string) (workflow.Library, error) {
-	h.mu.RLock()
-	p := h.profile
-	h.mu.RUnlock()
+func (ls *librariesService) projectSkill(root, name string) (workflow.Library, error) {
+	_, p := ls.ws.openProject()
 	for _, l := range workflow.Libraries(root, p) {
 		if l.Kind == "skill" && l.Scope == "project" && l.Name == name {
 			return l, nil
@@ -68,12 +66,12 @@ func writeSkillMeta(root, name string, m workflow.SkillVersionMeta) error {
 }
 
 // SkillVersions lists a project skill's saved versions.
-func (h *Hub) SkillVersions(name string) (SkillVersionList, error) {
-	root, err := h.need()
+func (ls *librariesService) SkillVersions(name string) (SkillVersionList, error) {
+	root, err := ls.ws.need()
 	if err != nil {
 		return SkillVersionList{}, err
 	}
-	l, err := h.projectSkill(root, name)
+	l, err := ls.projectSkill(root, name)
 	if err != nil {
 		return SkillVersionList{}, err
 	}
@@ -100,12 +98,12 @@ func skillVersionList(root string, l workflow.Library) SkillVersionList {
 
 // SaveSkillVersion saves a project skill's folder as a version: version
 // names it ("" = the next v<N>), note says what changed.
-func (h *Hub) SaveSkillVersion(name, version, note string) (SkillVersionList, error) {
-	root, err := h.need()
+func (ls *librariesService) SaveSkillVersion(name, version, note string) (SkillVersionList, error) {
+	root, err := ls.ws.need()
 	if err != nil {
 		return SkillVersionList{}, err
 	}
-	l, err := h.projectSkill(root, name)
+	l, err := ls.projectSkill(root, name)
 	if err != nil {
 		return SkillVersionList{}, err
 	}
@@ -199,12 +197,12 @@ func copySkillFile(from, to string) error {
 // UseSkillVersion puts a saved version in the skill's folder, so everything
 // that uses the skill unpinned gets it. Changes no version holds are saved
 // as a version first.
-func (h *Hub) UseSkillVersion(name, version string) (SkillVersionList, error) {
-	root, err := h.need()
+func (ls *librariesService) UseSkillVersion(name, version string) (SkillVersionList, error) {
+	root, err := ls.ws.need()
 	if err != nil {
 		return SkillVersionList{}, err
 	}
-	l, err := h.projectSkill(root, name)
+	l, err := ls.projectSkill(root, name)
 	if err != nil {
 		return SkillVersionList{}, err
 	}
@@ -242,7 +240,7 @@ func (h *Hub) UseSkillVersion(name, version string) (SkillVersionList, error) {
 		}
 		removeEmptyDirs(dir)
 	}
-	if l, err = h.projectSkill(root, name); err != nil {
+	if l, err = ls.projectSkill(root, name); err != nil {
 		return SkillVersionList{}, err
 	}
 	m = workflow.ReadSkillMeta(root, name)
@@ -267,12 +265,12 @@ func removeEmptyDirs(dir string) {
 
 // DeleteSkillVersion moves a saved version to FlowWright's trash. The one
 // the skill's folder holds now stays.
-func (h *Hub) DeleteSkillVersion(name, version string) (SkillVersionList, error) {
-	root, err := h.need()
+func (ls *librariesService) DeleteSkillVersion(name, version string) (SkillVersionList, error) {
+	root, err := ls.ws.need()
 	if err != nil {
 		return SkillVersionList{}, err
 	}
-	l, err := h.projectSkill(root, name)
+	l, err := ls.projectSkill(root, name)
 	if err != nil {
 		return SkillVersionList{}, err
 	}
@@ -293,7 +291,7 @@ func (h *Hub) DeleteSkillVersion(name, version string) (SkillVersionList, error)
 	if !found || !skillVersionRE.MatchString(version) {
 		return SkillVersionList{}, fmt.Errorf("%s has no version %s", name, version)
 	}
-	if err := h.toTrash(filepath.Join(root, filepath.FromSlash(workflow.SkillVersionDir(name, version)))); err != nil && !os.IsNotExist(err) {
+	if err := ls.toTrash(filepath.Join(root, filepath.FromSlash(workflow.SkillVersionDir(name, version)))); err != nil && !os.IsNotExist(err) {
 		return SkillVersionList{}, err
 	}
 	m.Versions = keep
@@ -305,8 +303,8 @@ func (h *Hub) DeleteSkillVersion(name, version string) (SkillVersionList, error)
 
 // recordSkillVersion saves a project skill's new content as a version after
 // an import or an edit (no error when it cannot: the skill itself is saved).
-func (h *Hub) recordSkillVersion(root, name, version, source string) {
-	if l, err := h.projectSkill(root, name); err == nil {
+func (ls *librariesService) recordSkillVersion(root, name, version, source string) {
+	if l, err := ls.projectSkill(root, name); err == nil {
 		if version != "" && !skillVersionRE.MatchString(version) {
 			version = strings.Trim(nonNameRE.ReplaceAllString(strings.ToLower(version), "-"), "-._")
 			if !skillVersionRE.MatchString(version) {
