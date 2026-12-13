@@ -149,6 +149,11 @@ type Workflow struct {
 	// without a gate, one after the other, slice after slice, until every
 	// slice passed its check (core/sliceloop.go)
 	SliceLoop bool `json:"sliceLoop,omitempty"`
+	// SliceCommands: while Run all slices is on, its steps may run the
+	// build check's own commands and read-only git commands without
+	// asking; anything else still asks. Off unless the person turns it on
+	// (core/slicecommands.go)
+	SliceCommands bool `json:"sliceCommands,omitempty"`
 	// ReadModel: the model for the steps that only read the code and write
 	// documents (ReadOnlyCmd: Discover, Root cause, Inventory, Map), often
 	// a cheaper one; "" = Model

@@ -227,16 +227,24 @@ Append to slices-log.md: the slice, what changed (files), the tests' results. Wh
 	sliceSelfRuns = quickRuns + `Build only the modules the slice touched and those they need, where the build tool can (e.g. mvn -pl <modules> -am), and run the tests of the code the slice changes and the pinning tests, not the whole suite: Verify slice runs that.`
 	fixSelfTicked = `It is ticked ("- [x]") once it builds and its tests and the pinning tests pass; append to slices-log.md what you fixed.`
 
-	sliceAppTested = `Do it as the slice says, following conventions.md, and compile what it touched (the code and its tests) until it compiles. Do not run the tests, and do not tick the slice: when you stop, the app builds the project and runs the tests itself, without AI, and when something fails it gives you the failing command and its last lines here, in this conversation, to fix. It ticks the slice once they pass.
-Append to slices-log.md: the slice and what changed (files). When you cannot make it compile, append to slices-log.md the slice, "NOT DONE" and the compile error, and stop: never start another slice. `
-	sliceAppRuns = `Keep compiles short: no clean build unless the slice changed the build files; offline and in parallel where it can (e.g. mvn -B -o -T 1C) unless the slice changed dependencies; quiet output (e.g. mvn -q). Compile only the modules the slice touched and those they need, where the build tool can (e.g. mvn -B -o -q -pl <modules> -am test-compile).`
-	fixAppTicked = `Compile it; the app runs the tests when you stop and ticks it once they pass. Append to slices-log.md what you fixed.`
+	sliceAppTested = `Do it as the slice says, following conventions.md. Do not build, compile or run the tests yourself, and do not tick the slice: when you stop, the app builds the project (which compiles the code and its tests) and runs the tests, without AI, and when the build or a test fails it gives you the failing command and its last lines here, in this conversation, to fix. It ticks the slice once they pass.
+Append to slices-log.md: the slice and what changed (files). When you cannot do the slice at all, append to slices-log.md the slice, "NOT DONE" and why, and stop: never start another slice. `
+	sliceAppRuns = `Leave the build and the tests to the app: run no build, compile or test command. Run a command only to learn something the code does not tell you (e.g. git log), and keep it short.`
+	fixAppTicked = `Do not build or run the tests: the app does when you stop, and ticks it once they pass. Append to slices-log.md what you fixed.`
+)
+
+// Next slice of a Modernize work changes the build files first. By
+// itself the agent builds then; app-tested, the app's build shows what
+// still breaks.
+const (
+	sliceBuildFirstSelf = `When the slice changes the build files, make that change first and build before touching the code; then fix only what the slice's upgrade breaks, building and running the tests until they pass. Use an automated recipe (e.g. OpenRewrite) for a mechanical rewrite when inventory.md names one, and review what it changed.`
+	sliceBuildFirstApp  = `When the slice changes the build files, make that change first; then change only what the slice's upgrade breaks (what inventory.md says it forces), and the app's build shows what still breaks. Use an automated recipe (e.g. OpenRewrite) for a mechanical rewrite when inventory.md names one, and review what it changed.`
 )
 
 // appTested swaps a Next slice prompt's self-testing passages for the
 // app-tested ones.
 func appTested(prompt string) string {
-	return strings.NewReplacer(sliceSelfTested, sliceAppTested, sliceSelfRuns, sliceAppRuns, fixSelfTicked, fixAppTicked).Replace(prompt)
+	return strings.NewReplacer(sliceSelfTested, sliceAppTested, sliceSelfRuns, sliceAppRuns, fixSelfTicked, fixAppTicked, sliceBuildFirstSelf, sliceBuildFirstApp).Replace(prompt)
 }
 
 // keepChanges: Next slice keeps what it changed, even when it does not
@@ -259,7 +267,7 @@ var buildFirst = map[string]string{
 - Then one framework or library upgrade per slice, each with the code changes it forces in the same slice so the build stays green (e.g. Spring Boot 3 with javax to jakarta), the parent build file before the modules, and modules in dependency order (those others depend on first).
 - Last, modernizing the code itself on the upgraded build (new language features, UI or framework migrations a screen or component at a time): never before the build it needs is green.
 Never put a version bump in one slice and the fixes it forces in a later one.`,
-	workflow.SliceCmd: `When the slice changes the build files, make that change first and build before touching the code; then fix only what the slice's upgrade breaks, building and running the tests until they pass. Use an automated recipe (e.g. OpenRewrite) for a mechanical rewrite when inventory.md names one, and review what it changed.`,
+	workflow.SliceCmd: sliceBuildFirstSelf,
 }
 
 // findUnits: the steps after Discover find code through its index of the

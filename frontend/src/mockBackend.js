@@ -5735,6 +5735,12 @@ export function createMockBackend(methods) {
     async SetSliceAside() {
       return { slices: [], done: 0, passed: 0, left: 0 };
     },
+    async SetSliceCommands(on) {
+      db.wf.sliceCommands = !!on;
+      persist();
+      emit({ type: "workflow.changed" });
+      return clone(db.wf);
+    },
     async StopSliceLoop() {
       db.wf.sliceLoop = false;
       persist();

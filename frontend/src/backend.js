@@ -57,6 +57,7 @@ const METHODS = [
   "SliceProgress",
   "RunAllSlices",
   "StopSliceLoop",
+  "SetSliceCommands",
   "SetSliceAside",
   "SteerRun",
   "Live",

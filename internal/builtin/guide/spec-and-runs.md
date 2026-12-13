@@ -209,10 +209,14 @@ result (and your reason), and a later passing check clears the skip.
 
 ### Slices tested by the app
 With build and test commands in the build check, **Next slice** does not
-leave the testing to the agent. The agent makes the slice's change and
-compiles it; then the app runs the build and test commands itself,
+leave the building or the testing to the agent. The agent only makes the
+slice's change; then the app runs the build and test commands itself,
 without AI. When one fails, the agent gets the failing command and its
-last lines in the same conversation and fixes it, up to 3 times. While
+last lines in the same conversation and fixes it: up to 3 times for the
+build and 3 times for the tests. When it still fails, the agent's most
+capable model (Opus, for Claude Code) gets one more go before the slice
+is left NOT DONE, so **Next slice** can run on a faster model (pick it
+in the step's model picker) without losing slices to it. While
 it fixes failing tests, the app reruns the build and just those tests
 (Maven, Gradle, go test, pytest, Jest and Vitest, when the test command
 is a single command), and the whole suite once they pass. A slice
@@ -221,6 +225,14 @@ NOT DONE, its changes kept. **Verify slice** does not run the same
 commands again while the project has not changed since. The run's "Where
 the time went" bar shows the commands the app ran. Without build
 commands, the agent tests each slice itself, as before.
+
+### Commands without asking during Run all slices
+Next to **Run all slices**, **Run the build check's commands and
+read-only git without asking** is off unless you turn it on. While the
+loop runs, its steps (Next slice and its check) then run the build
+check's own commands, exactly as written there, and git commands that
+only read (status, log, diff, show, blame, grep…) without asking you.
+Any other command, and every command outside the loop, still asks.
 
 ### Slices that go on from the one before
 Within a capability (a "## C…" heading in slices.md), **Next slice**
