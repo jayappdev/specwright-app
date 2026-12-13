@@ -3,7 +3,7 @@
 // agent's reading and editing, and waiting for a person, from the run's
 // events. A command's time is its tool call's (duration_ms, else until
 // its result); the AI's is the rest of the work. Commands the app ran
-// itself, without AI (Verify slice's check), are counted as theirs and
+// itself, without AI (Next slice's tests, Verify slice's check), are counted as theirs and
 // noted.
 import { stepOf } from "./activity.js";
 import { cached, resultsOf } from "./evCache.js";

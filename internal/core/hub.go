@@ -64,19 +64,22 @@ type Hub struct {
 	stopWatch  context.CancelFunc
 	agentName  string
 	model      string
-	token      string              // session-only credential, never persisted
-	runnerFlow string              // Options.Runner
-	win        windowState         // this window among the others (windows.go)
-	folderLock string              // the claim on the open folder (windows.go)
-	chats      chatState           // live chat sessions (chatflow.go)
-	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
-	qs         questionsState      // ask_user questions waiting for a person (questions.go)
-	sliceFails int                 // Run all slices: slices failed in a row (sliceloop.go)
-	sliceLast  int                 // Run all slices: the slice its last Next slice worked on
-	sliceAgain bool                // Run all slices: the slices set aside are being solved at the end
-	flowRuns   map[string]*flowRun // live flow runs
-	resultsWG  sync.WaitGroup      // results folders being written
-	closing    bool                // Close has started: no new results writes
+	token      string          // session-only credential, never persisted
+	runnerFlow string          // Options.Runner
+	win        windowState     // this window among the others (windows.go)
+	folderLock string          // the claim on the open folder (windows.go)
+	chats      chatState       // live chat sessions (chatflow.go)
+	sec        *secretsService // session secrets, pending prompts, resolved values (secrets.go)
+	qs         questionsState  // ask_user questions waiting for a person (questions.go)
+	sliceFails int             // Run all slices: slices failed in a row (sliceloop.go)
+	sliceLast  int             // Run all slices: the slice its last Next slice worked on
+	// sliceTested: Next slice's last passing run of the app's commands,
+	// per work folder, for Verify slice (slicetest.go)
+	sliceTested map[string]sliceTested
+	sliceAgain  bool                // Run all slices: the slices set aside are being solved at the end
+	flowRuns    map[string]*flowRun // live flow runs
+	resultsWG   sync.WaitGroup      // results folders being written
+	closing     bool                // Close has started: no new results writes
 	// Clipboard copies text for a flow output's "copy" action (set by the
 	// desktop app; nil in headless runs).
 	Clipboard func(string) error
@@ -1214,6 +1217,17 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	}
 	if checksItself(st.Cmd) {
 		o.Wrap = h.appCheckFor() // the build and the tests without AI first (appcheck.go)
+	}
+	if st.Cmd == workflow.SliceCmd {
+		// the agent edits and compiles; the app runs the tests (slicetest.go)
+		if w := h.sliceTestFor(); w != nil {
+			o.Wrap = w
+			o.Prompt = appTested(o.Prompt)
+			o.Recompose = func(fb string) string {
+				p, _ := h.composeWith(stepID, fb, extra)
+				return appTested(p)
+			}
+		}
 	}
 	var kept func()
 	if st.Cmd == workflow.SliceCmd {

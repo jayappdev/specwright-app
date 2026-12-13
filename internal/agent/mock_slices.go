@@ -19,6 +19,7 @@ import (
 var (
 	mockWorkFolder = regexp.MustCompile(`The work's folder is ([^\s:]+?)/[:\s]`)
 	mockThisRun    = regexp.MustCompile(`This run: (?:fix )?S(\d+) `)
+	mockLogSlice   = regexp.MustCompile(`(?m)^\W*(S\d+)\b.*$`)
 	mockLessonTo   = regexp.MustCompile(`add what you learned to (\S+) \(`)
 )
 
@@ -66,7 +67,14 @@ func mockSliceStep(dir, prompt string) (string, bool) {
 		return "Did S" + r[1] + " and ticked it.", true
 	}
 	lb, _ := os.ReadFile(logPath)
-	logged := strings.Fields(string(lb))
+	// each entry starts with its slice, as the app reads it (core/appcheck.go);
+	// the app's own lines after a passing run count as the same try
+	var logged []string
+	for _, m := range mockLogSlice.FindAllStringSubmatch(string(lb), -1) {
+		if n := len(logged); n == 0 || logged[n-1] != m[1] || !strings.Contains(m[0], "run by the app") {
+			logged = append(logged, m[1])
+		}
+	}
 	if len(logged) == 0 {
 		return "no slice done yet", true
 	}
@@ -82,7 +90,7 @@ func mockSliceStep(dir, prompt string) (string, bool) {
 		if !strings.Contains(l, " "+last+" ") {
 			continue
 		}
-		if strings.Contains(l, "[mock:failcheck]") && tries < 2 || strings.Contains(l, "[mock:nocompile]") {
+		if strings.Contains(l, "[mock:failcheck]") && tries < 2 || strings.Contains(l, "[mock:nocompile]") || strings.HasPrefix(l, "- [ ] ") && !strings.Contains(l, "[mock:wrongcheck]") {
 			verdict = "NOT VERIFIED"
 		}
 		if strings.Contains(l, "[mock:wrongcheck]") { // checks the last slice ticked

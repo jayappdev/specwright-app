@@ -210,11 +210,33 @@ func sliceThisRun(dir, lessons string) string {
 	name := fmt.Sprintf("S%d %s", w.N, w.Name)
 	switch why {
 	case "fix":
-		return fmt.Sprintf("This run: fix %s. Its check failed (%s): read what failed there and in slices-log.md, and fix that, this slice only, on top of the changes already made (never roll them back). It is ticked (\"- [x]\") once it builds and its tests and the pinning tests pass; append to slices-log.md what you fixed. Do not start the next slice. %s", name, w.Check, writeLesson(lessons))
+		return fmt.Sprintf("This run: fix %s. Its check failed (%s): read what failed there and in slices-log.md, and fix that, this slice only, on top of the changes already made (never roll them back). %s Do not start the next slice. %s", name, w.Check, fixSelfTicked, writeLesson(lessons))
 	case "finish":
 		return fmt.Sprintf("This run: %s again. It is ticked but not checked yet, so this is a rerun of it: read slices-log.md for what was done, then finish or correct it (with the notes and feedback given), this slice only. Do not start the next slice.", name)
 	}
 	return "This run: " + name + ", the first slice not ticked."
+}
+
+// How Next slice is tested. By itself, the agent runs the slice's tests
+// as it goes and ticks it. When the project has build commands, the app
+// runs them instead (slicetest.go): the agent edits and compiles, and the
+// app swaps these passages for the app-tested ones.
+const (
+	sliceSelfTested = `Do it as the slice says, following conventions.md, running the related tests as you go. When its tests and the pinning tests (characterize.md) pass, tick it ("- [x]").
+Append to slices-log.md: the slice, what changed (files), the tests' results. When you cannot make it build and pass, leave it unticked, append to slices-log.md the slice, "NOT DONE" and what fails (the command and the error), and stop: never start another slice. `
+	sliceSelfRuns = quickRuns + `Build only the modules the slice touched and those they need, where the build tool can (e.g. mvn -pl <modules> -am), and run the tests of the code the slice changes and the pinning tests, not the whole suite: Verify slice runs that.`
+	fixSelfTicked = `It is ticked ("- [x]") once it builds and its tests and the pinning tests pass; append to slices-log.md what you fixed.`
+
+	sliceAppTested = `Do it as the slice says, following conventions.md, and compile what it touched (the code and its tests) until it compiles. Do not run the tests, and do not tick the slice: when you stop, the app builds the project and runs the tests itself, without AI, and when something fails it gives you the failing command and its last lines here, in this conversation, to fix. It ticks the slice once they pass.
+Append to slices-log.md: the slice and what changed (files). When you cannot make it compile, append to slices-log.md the slice, "NOT DONE" and the compile error, and stop: never start another slice. `
+	sliceAppRuns = `Keep compiles short: no clean build unless the slice changed the build files; offline and in parallel where it can (e.g. mvn -B -o -T 1C) unless the slice changed dependencies; quiet output (e.g. mvn -q). Compile only the modules the slice touched and those they need, where the build tool can (e.g. mvn -B -o -q -pl <modules> -am test-compile).`
+	fixAppTicked = `Compile it; the app runs the tests when you stop and ticks it once they pass. Append to slices-log.md what you fixed.`
+)
+
+// appTested swaps a Next slice prompt's self-testing passages for the
+// app-tested ones.
+func appTested(prompt string) string {
+	return strings.NewReplacer(sliceSelfTested, sliceAppTested, sliceSelfRuns, sliceAppRuns, fixSelfTicked, fixAppTicked).Replace(prompt)
 }
 
 // keepChanges: Next slice keeps what it changed, even when it does not
@@ -357,9 +379,8 @@ The pinning tests are already written and passing (characterize.md): no slice on
 kind is KEEP for each requirement of characterize.md (with its pinning tests), CHANGE only where behaviour changes on purpose; files are every file a slice changes, with the slice in why; risk is low, medium or high.
 3. When mapping.md exists, also write cutover.md: the switch-over steps in order, how to roll back at each, the data to move and how to check it, and who confirms.`,
 		workflow.SliceCmd: `Read slices.md, then inventory.md or mapping.md. Work on the slice named under "This run" below, and only that one (without it: the first slice not ticked).
-Do it as the slice says, following conventions.md, running the related tests as you go. When its tests and the pinning tests (characterize.md) pass, tick it ("- [x]").
-Append to slices-log.md: the slice, what changed (files), the tests' results. When you cannot make it build and pass, leave it unticked, append to slices-log.md the slice, "NOT DONE" and what fails (the command and the error), and stop: never start another slice. ` + keepChanges + ` Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.
-` + quickRuns + `Build only the modules the slice touched and those they need, where the build tool can (e.g. mvn -pl <modules> -am), and run the tests of the code the slice changes and the pinning tests, not the whole suite: Verify slice runs that.`,
+` + sliceSelfTested + keepChanges + ` Do not commit: the check commits each capability when its last slice passes. When every slice is ticked already, say so and change nothing.
+` + sliceSelfRuns,
 		workflow.SliceCheckCmd: `Read slices.md and slices-log.md. Check the slice of the last entry in slices-log.md, ticked or not (one Next slice could not finish is not ticked: it is NOT VERIFIED).
 1. Run the build and the whole test suite once; every pinning test (characterize.md) must pass. ` + freshTests + quickRuns + `When something fails, rerun only what failed to confirm it, not the whole suite.
    Check the slice's changes as they are in the working tree; never roll them back, even when they fail.

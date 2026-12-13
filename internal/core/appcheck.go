@@ -34,6 +34,9 @@ type appCheck struct {
 	redact func(string) string
 	failed string // what failed, for the agent (and its retries)
 	ran    bool
+	// reuse: Next slice's passing run of the same commands, when the
+	// project has not changed since (nil: run them)
+	reuse func() ([]CheckResult, time.Time)
 }
 
 // "S3", "## S3 Orders module", "- S3: …": the slice a slices-log.md entry
@@ -85,22 +88,15 @@ func (h *Hub) appCheckFor() func(agent.Driver) agent.Driver {
 	if last {
 		return nil
 	}
-	c, err := h.BuildCheck()
-	if err != nil || !c.Ready {
-		return nil
-	}
-	var cmds []CheckCommand
-	for _, cmd := range c.Commands {
-		if cmd.ID != "deps" { // installed by the build check; a new dependency comes with the build
-			cmds = append(cmds, cmd)
-		}
-	}
+	cmds := h.appCommands() // slicetest.go
 	if len(cmds) == 0 {
 		return nil
 	}
 	redact := h.Store.Redactor().String
+	n2 := s.N
+	reuse := func() ([]CheckResult, time.Time) { return h.testedUnchanged(folder, dir, n2, cmds) }
 	return func(d agent.Driver) agent.Driver {
-		return &appCheck{Driver: d, dir: dir, folder: folder, slice: *s, all: p.Slices, cmds: cmds, redact: redact}
+		return &appCheck{Driver: d, dir: dir, folder: folder, slice: *s, all: p.Slices, cmds: cmds, redact: redact, reuse: reuse}
 	}
 }
 
@@ -109,25 +105,26 @@ func (c *appCheck) Run(ctx context.Context, req agent.Request, emit func(agent.E
 		return c.agent(ctx, req, emit)
 	}
 	c.ran = true
-	emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("The app checks S%d itself first, without AI: it builds and runs the tests; the agent is asked only if something fails", c.slice.N)})
 	var done []CheckResult
-	for i, cmd := range c.cmds {
-		id := fmt.Sprintf("app-check-%d", i)
-		emit(agent.Event{Type: "tool.call", Summary: "run_command " + cmd.Command,
-			Data: map[string]any{"tool": "run_command", "id": id, "args": map[string]any{"command": cmd.Command}, "by": "app"}})
-		r := runCheckCommand(ctx, c.dir, cmd, c.redact)
-		state := map[bool]string{true: "ok", false: "failed"}[r.OK]
-		emit(agent.Event{Type: "tool.result", Summary: fmt.Sprintf("run_command %s · %dms", state, int(r.Seconds*1000)),
-			Data: map[string]any{"tool": "run_command", "id": id, "ok": r.OK, "duration_ms": int(r.Seconds * 1000), "output": r.Output, "by": "app"}})
-		done = append(done, r)
+	if c.reuse != nil {
+		if rs, at := c.reuse(); rs != nil {
+			done = rs
+			emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("S%d passed the build and the tests when Next slice ended (%s), and the project has not changed since: the app does not run them again", c.slice.N, at.Format("15:04"))})
+		}
+	}
+	if done == nil {
+		emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("The app checks S%d itself first, without AI: it builds and runs the tests; the agent is asked only if something fails", c.slice.N)})
+		rs, ok := runAppCommands(ctx, c.dir, c.cmds, c.redact, emit, "app-check")
 		if ctx.Err() != nil {
 			return agent.Result{}, ctx.Err()
 		}
-		if !r.OK {
-			c.failed = failedNote(done)
-			emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("%s failed (exit %d): the agent checks S%d, starting from that failure", cmd.Label, r.Exit, c.slice.N)})
+		if !ok {
+			bad := rs[len(rs)-1]
+			c.failed = failedNote(rs)
+			emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("%s failed (exit %d): the agent checks S%d, starting from that failure", c.cmds[len(rs)-1].Label, bad.Exit, c.slice.N)})
 			return c.agent(ctx, req, emit)
 		}
+		done = rs
 	}
 	text, err := c.verified(done)
 	if err != nil {
