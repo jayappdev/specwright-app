@@ -495,23 +495,70 @@ func Vars(s string) []string {
 // Validate checks a flow against the available tools. Errors stop a run;
 // warnings are advice.
 func Validate(f *Flow, tools []ToolInfo) []Issue {
-	var is []Issue
-	add := func(node, level, format string, a ...any) {
-		is = append(is, Issue{Node: node, Level: level, Message: fmt.Sprintf(format, a...)})
+	c := &validator{f: f, tools: tools}
+	c.add = func(node, level, format string, a ...any) {
+		c.is = append(c.is, Issue{Node: node, Level: level, Message: fmt.Sprintf(format, a...)})
 	}
-	f.checkTriggers(add)
+	f.checkTriggers(c.add)
 	if strings.TrimSpace(f.Name) == "" {
-		add("", "error", "Give the flow a name.")
+		c.add("", "error", "Give the flow a name.")
 	}
-	inputs := map[string]bool{}
+	c.checkInputs()
+	c.chatFilled = map[string]bool{} // steps after a Chat step: the chat's AI fills their empty fields
+	if ch := f.ChatNode(); ch != nil {
+		c.chatFilled = f.descendants(ch.ID)
+	}
+	c.toolByName = map[string]ToolInfo{}
+	for _, t := range tools {
+		c.toolByName[t.Name] = t
+	}
+	c.checkSteps()
+	f.checkChat(c.add)
+	c.checkEdges()
+	if _, err := f.Order(); err != nil {
+		c.add("", "error", "%s. Remove one of its connections.", strings.ToUpper(err.Error()[:1])+err.Error()[1:])
+	}
+	var loopIssues []Issue
+	c.loops, loopIssues = f.Loops()
+	c.is = append(c.is, loopIssues...)
+	// templates may only use inputs, context, skills and upstream steps
+	c.names, _ = f.StepNames()
+	c.checkShapes()
+	for _, n := range f.Nodes {
+		c.checkNode(n)
+	}
+	c.is = append(c.is, secretIssues(f)...)
+	return c.is
+}
+
+// validator is one run of Validate: the flow, what it found so far, and
+// what the checks of each step look up.
+type validator struct {
+	f          *Flow
+	tools      []ToolInfo
+	is         []Issue
+	add        func(node, level, format string, a ...any)
+	inputs     map[string]bool     // the flow's input names
+	ids        map[string]bool     // its step ids
+	chatFilled map[string]bool     // steps whose empty fields a Chat step's AI fills
+	toolByName map[string]ToolInfo // the tools available
+	loops      LoopInfo            // the loops each step runs inside
+	names      map[string]string   // step titles and tool names → ids
+}
+
+// checkInputs: the Inputs step's fields: names, types, choices, dates and
+// secrets.
+func (c *validator) checkInputs() {
+	f, add := c.f, c.add
+	c.inputs = map[string]bool{}
 	for _, in := range f.Inputs {
 		switch {
 		case !InputRE.MatchString(in.Name):
 			add("start", "error", "Input %q: use letters, digits and _ (it becomes {{inputs.name}}).", in.Name)
-		case inputs[in.Name]:
+		case c.inputs[in.Name]:
 			add("start", "error", "Two inputs are called %q.", in.Name)
 		}
-		inputs[in.Name] = true
+		c.inputs[in.Name] = true
 		if !contains(InputTypes, in.Type) {
 			add("start", "error", "Input %q has an unknown type %q.", in.Name, in.Type)
 		}
@@ -539,24 +586,21 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 			}
 		}
 	}
-	chatFilled := map[string]bool{} // steps after a Chat step: the chat's AI fills their empty fields
-	if c := f.ChatNode(); c != nil {
-		chatFilled = f.descendants(c.ID)
-	}
-	toolByName := map[string]ToolInfo{}
-	for _, t := range tools {
-		toolByName[t.Name] = t
-	}
-	ids := map[string]bool{}
+}
+
+// checkSteps: step ids and types, one Inputs step, and an output.
+func (c *validator) checkSteps() {
+	f, add := c.f, c.add
+	c.ids = map[string]bool{}
 	starts, outputs := 0, 0
 	for _, n := range f.Nodes {
 		if !nodeRE.MatchString(n.ID) {
 			add(n.ID, "error", "Step id %q is not valid.", n.ID)
 		}
-		if ids[n.ID] {
+		if c.ids[n.ID] {
 			add(n.ID, "error", "Two steps have the id %q.", n.ID)
 		}
-		ids[n.ID] = true
+		c.ids[n.ID] = true
 		switch n.Type {
 		case "start":
 			starts++
@@ -573,9 +617,13 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 	if outputs == 0 && !f.IsChatflow() { // a Chatflow's answers are its output
 		add("", "warning", "Add an output so the flow produces something.")
 	}
-	f.checkChat(add)
+}
+
+// checkEdges: connections between steps that exist, in the right direction.
+func (c *validator) checkEdges() {
+	f, add := c.f, c.add
 	for _, e := range f.Edges {
-		if !ids[e.From] || !ids[e.To] {
+		if !c.ids[e.From] || !c.ids[e.To] {
 			add("", "error", "A connection points at a step that no longer exists (%s → %s).", e.From, e.To)
 		}
 		if e.From == e.To {
@@ -588,95 +636,12 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 			add(e.From, "error", "An output is the end of a path; it cannot feed another step.")
 		}
 	}
-	if _, err := f.Order(); err != nil {
-		add("", "error", "%s. Remove one of its connections.", strings.ToUpper(err.Error()[:1])+err.Error()[1:])
-	}
-	loopInfo, loopIssues := f.Loops()
-	is = append(is, loopIssues...)
-	// templates may only use inputs, context, skills and upstream steps
-	names, _ := f.StepNames()
-	// steps are referred to by id; say which id a title or tool name means
-	byID := func(head string) string {
-		if id := names[head]; id != "" {
-			return fmt.Sprintf(" Steps are referred to by their id: use %q (the id of %s).", id, label(*f.Node(id)))
-		}
-		return ""
-	}
-	checkVars := func(n Node, what, tpl string) {
-		anc := f.Ancestors(n.ID)
-		for _, v := range Vars(tpl) {
-			head, rest, _ := strings.Cut(v, ".")
-			if e, ok := strings.CutPrefix(v, "#each "); ok { // {{#each this.lines}}: check its list
-				v = strings.TrimSpace(e)
-				head, rest, _ = strings.Cut(v, ".")
-			}
-			if store, ok := refHead(head); ok {
-				switch {
-				case !RefNameRE.MatchString(rest):
-					add(n.ID, "error", "%s uses {{%s}}: name the %s after the dot (letters, digits, _ . -).", what, v, map[bool]string{true: "variable", false: "secret"}[store == RefEnv])
-				case store == RefEnv && !f.hasVar(rest):
-					add(n.ID, "warning", "%s uses {{%s}}, which is not one of this flow's variables: it is read from the environment the app runs in (empty when it is not set).", what, v)
-				}
-				continue
-			}
-			switch head {
-			case "inputs":
-				name, _, _ := strings.Cut(rest, ".")
-				if !inputs[name] {
-					add(n.ID, "error", "%s uses {{%s}}, but there is no input called %q.", what, v, name)
-				}
-			case "steps":
-				sid, _, _ := strings.Cut(rest, ".")
-				if !ids[sid] {
-					add(n.ID, "error", "%s uses {{%s}}, but there is no step %q.", what, v, sid)
-				} else if !anc[sid] {
-					add(n.ID, "error", "%s uses {{%s}}, but %q does not run before this step. Connect it first.", what, v, sid)
-				}
-			case "context", "skills", "input", "input_file", "output", "flow", "date", "now":
-			case "chat": // a Chatflow's tool: what the chat passes on, and its last query's rows
-				if rest != "message" && rest != "result" {
-					add(n.ID, "warning", "%s uses {{%s}}: a chat gives {{chat.message}} and {{chat.result}}.", what, v)
-				}
-			case "this", "this_index", "parent", "root":
-				if head == "this" && (n.Type == "decision" || n.Type == "filter" || n.Type == "aggregate") {
-					break // {{this.<path>}}: the data being compared
-				}
-				if n.Type != "transform" || n.Op != "json-template" {
-					add(n.ID, "warning", "%s uses {{%s}}, which only means something in a JSON → JSON (template) step.", what, v)
-				}
-			case "item", "item_index", "item_count":
-				if len(loopInfo.Stack[n.ID]) == 0 && n.Type != "loop" && n.Type != "gather" {
-					add(n.ID, "warning", "%s uses {{%s}}, but it is not inside a loop.", what, v)
-				}
-			default:
-				if IsLoopField(rest) { // {{<loop id>.item}}: a loop this step runs inside
-					ln := f.Node(head)
-					switch {
-					case ln == nil:
-						add(n.ID, "error", "%s uses {{%s}}, but there is no step with the id %q.%s", what, v, head, byID(head))
-					case ln.Type != "loop":
-						add(n.ID, "error", "%s uses {{%s}}, but %s is not a Loop step.", what, v, label(*ln))
-					case !contains(loopInfo.Stack[n.ID], head):
-						add(n.ID, "error", "%s uses {{%s}}, but it does not run inside the loop %s (only the steps between it and its Gather do).", what, v, label(*ln))
-					}
-					break
-				}
-				if !IsStepField(rest) {
-					add(n.ID, "warning", "%s uses {{%s}}, which is not a known variable.", what, v)
-					break
-				}
-				switch {
-				case !ids[head]:
-					add(n.ID, "error", "%s uses {{%s}}, but there is no step with the id %q.%s", what, v, head, byID(head))
-				case head == n.ID:
-					add(n.ID, "error", "%s uses {{%s}}: a step cannot read its own output.", what, v)
-				case !anc[head]:
-					add(n.ID, "error", "%s uses {{%s}}, but %q does not run before this step. Connect it first.", what, v, head)
-				}
-			}
-		}
-	}
-	// the fields the flow uses, against the shapes worked out for it
+}
+
+// checkShapes: the fields the flow uses, against the shapes worked out
+// for it.
+func (c *validator) checkShapes() {
+	f, tools := c.f, c.tools
 	toolOut, toolsBy := map[string]*Schema{}, map[string]map[string]map[string]*Schema{}
 	for _, t := range tools {
 		if t.Output != nil {
@@ -686,215 +651,362 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 			toolsBy[t.Name] = t.OutputBy
 		}
 	}
-	is = append(is, f.checkPaths(f.Shapes(ShapeHints{Tools: toolOut, ToolsBy: toolsBy}))...)
-	for _, n := range f.Nodes {
-		parents := f.Parents(n.ID)
-		if n.Type != "start" && len(parents) == 0 {
-			add(n.ID, "warning", "%s is not connected to anything before it.", label(n))
+	c.is = append(c.is, f.checkPaths(f.Shapes(ShapeHints{Tools: toolOut, ToolsBy: toolsBy}))...)
+}
+
+// byID: steps are referred to by id; which id a title or tool name means.
+func (c *validator) byID(head string) string {
+	if id := c.names[head]; id != "" {
+		return fmt.Sprintf(" Steps are referred to by their id: use %q (the id of %s).", id, label(*c.f.Node(id)))
+	}
+	return ""
+}
+
+// checkVars: a template uses only what the step can see: inputs, context,
+// skills, the steps before it, and in loops and JSON templates what those
+// give.
+func (c *validator) checkVars(n Node, what, tpl string) {
+	f, add := c.f, c.add
+	anc := f.Ancestors(n.ID)
+	for _, v := range Vars(tpl) {
+		head, rest, _ := strings.Cut(v, ".")
+		if e, ok := strings.CutPrefix(v, "#each "); ok { // {{#each this.lines}}: check its list
+			v = strings.TrimSpace(e)
+			head, rest, _ = strings.Cut(v, ".")
 		}
-		switch n.Type {
-		case "tool":
-			t, ok := toolByName[n.Tool]
-			if n.Tool == "" {
-				add(n.ID, "error", "Choose a tool for %s.", label(n))
-			} else if !ok {
-				add(n.ID, "error", "The tool %q is not available in this project.", n.Tool)
-			} else if strings.TrimSpace(n.Instruction) == "" {
-				for _, p := range t.Params {
-					// in a Chatflow's tools, the chat's AI fills the fields left empty
-					if p.Required && strings.TrimSpace(n.Args[p.Name]) == "" && !chatFilled[n.ID] {
-						add(n.ID, "error", "%s: the required parameter %q is empty (fill it in, or describe the step and let AI build it).", label(n), p.Name)
-					}
-					// only an optional input with no default fills it: empty when the input is left empty
-					if m := onlyInputRE.FindStringSubmatch(n.Args[p.Name]); p.Required && m != nil {
-						for _, in := range f.Inputs {
-							if in.Name == m[1] && !in.Required && strings.TrimSpace(in.Default) == "" && len(in.Files) == 0 && in.Type != "secret" {
-								add(n.ID, "warning", "%s: the required parameter %q comes from the input %q, which is optional and has no default, so the step fails when it is left empty. Give the input a default or make it required.", label(n), p.Name, in.Name)
-							}
-						}
-					}
-				}
+		if store, ok := refHead(head); ok {
+			switch {
+			case !RefNameRE.MatchString(rest):
+				add(n.ID, "error", "%s uses {{%s}}: name the %s after the dot (letters, digits, _ . -).", what, v, map[bool]string{true: "variable", false: "secret"}[store == RefEnv])
+			case store == RefEnv && !f.hasVar(rest):
+				add(n.ID, "warning", "%s uses {{%s}}, which is not one of this flow's variables: it is read from the environment the app runs in (empty when it is not set).", what, v)
 			}
-			checkVars(n, label(n)+" › request", n.Instruction)
-			for k, v := range n.Args {
-				checkVars(n, label(n)+" › "+k, v)
+			continue
+		}
+		switch head {
+		case "inputs":
+			name, _, _ := strings.Cut(rest, ".")
+			if !c.inputs[name] {
+				add(n.ID, "error", "%s uses {{%s}}, but there is no input called %q.", what, v, name)
 			}
-			// (a step after the Chat step gets the chat's message: it need not use it)
-			if work := nonStart(f, parents); len(work) > 0 && strings.TrimSpace(n.Instruction) == "" && !UsesUpstream(n, f) && !fedByChat(f, parents) {
-				first := titles(f, work[:1])[0]
-				add(n.ID, "warning", "None of %s's fields use the result of %s. It is still piped in, which only helps tools that read piped data. To use it in a field, click “← %s” next to that field, or describe the step and let AI fill the fields.",
-					label(n), strings.Join(titles(f, work), " and "), first)
+		case "steps":
+			sid, _, _ := strings.Cut(rest, ".")
+			if !c.ids[sid] {
+				add(n.ID, "error", "%s uses {{%s}}, but there is no step %q.", what, v, sid)
+			} else if !anc[sid] {
+				add(n.ID, "error", "%s uses {{%s}}, but %q does not run before this step. Connect it first.", what, v, sid)
 			}
-		case "ai":
-			if strings.TrimSpace(n.Prompt) == "" {
-				add(n.ID, "error", "%s needs a prompt.", label(n))
+		case "context", "skills", "input", "input_file", "output", "flow", "date", "now":
+		case "chat": // a Chatflow's tool: what the chat passes on, and its last query's rows
+			if rest != "message" && rest != "result" {
+				add(n.ID, "warning", "%s uses {{%s}}: a chat gives {{chat.message}} and {{chat.result}}.", what, v)
 			}
-			checkVars(n, label(n), n.Prompt)
-		case "improve":
-			f.checkImprove(n, add)
-			checkVars(n, label(n), n.Prompt)
-			checkVars(n, label(n)+" › done when", n.Goal)
-		case "context":
-			f.checkContext(n, parents, add)
-			checkVars(n, label(n)+" › purpose", n.Goal)
-			for _, s := range n.Sources {
-				checkVars(n, label(n)+" › "+CtxLabel(s), strings.Join(s.Paths, " ")+" "+s.Text+" "+s.Query+" "+s.URL)
+		case "this", "this_index", "parent", "root":
+			if head == "this" && (n.Type == "decision" || n.Type == "filter" || n.Type == "aggregate") {
+				break // {{this.<path>}}: the data being compared
 			}
-		case "merge":
-			if !contains(MergeModes, n.Mode) {
-				add(n.ID, "error", "%s: choose how to merge.", label(n))
+			if n.Type != "transform" || n.Op != "json-template" {
+				add(n.ID, "warning", "%s uses {{%s}}, which only means something in a JSON → JSON (template) step.", what, v)
 			}
-			if len(parents) < 2 {
-				add(n.ID, "warning", "%s merges fewer than two steps.", label(n))
+		case "item", "item_index", "item_count":
+			if len(c.loops.Stack[n.ID]) == 0 && n.Type != "loop" && n.Type != "gather" {
+				add(n.ID, "warning", "%s uses {{%s}}, but it is not inside a loop.", what, v)
 			}
-			checkVars(n, label(n), n.Template)
-		case "transform":
-			op, ok := Ops[n.Op]
-			if !ok {
-				add(n.ID, "error", "%s: choose a transformation.", label(n))
-			} else if op.check == nil {
-			} else if err := op.check(n); err != nil {
-				add(n.ID, "error", "%s: %v", label(n), err)
-			}
-			if tpl := n.Template; op.Data { // a query is not a template: {{…}} in it is text
-				checkVars(n, label(n), n.Source+" "+n.Expr)
-			} else {
-				checkVars(n, label(n), n.Source+" "+tpl+" "+n.Expr)
-			}
-		case "loop":
-			if !contains(SplitModes, firstNonEmptyStr(n.Split, "auto")) {
-				add(n.ID, "error", "%s: choose how to split the list.", label(n))
-			}
-			if n.Split == "regex" {
-				if _, err := regexp.Compile(n.Expr); err != nil || n.Expr == "" {
-					add(n.ID, "error", "%s: the pattern is not a valid regular expression.", label(n))
-				}
-			}
-			if n.Filter != "" {
-				if _, err := regexp.Compile(n.Filter); err != nil {
-					add(n.ID, "error", "%s: the filter is not a valid regular expression.", label(n))
-				}
-			}
-			if len(parents) == 0 && strings.TrimSpace(n.Source) == "" {
-				add(n.ID, "error", "%s: connect the step whose output is the list, or set the list.", label(n))
-			}
-			checkVars(n, label(n), n.Source)
-		case "gather":
-			if !contains(GatherModes, firstNonEmptyStr(n.Mode, "concat")) {
-				add(n.ID, "error", "%s: choose how to gather.", label(n))
-			}
-			if n.Mode == "template" && strings.TrimSpace(n.Template) == "" {
-				add(n.ID, "error", "%s: write the template for each item.", label(n))
-			}
-			checkVars(n, label(n), n.Template)
-		case "decision":
-			if !contains(DecisionModes, firstNonEmptyStr(n.Mode, "first")) {
-				add(n.ID, "error", "%s: choose whether to take the first matching path or every one.", label(n))
-			}
-			if len(n.Branches) == 0 {
-				add(n.ID, "error", "%s: add a path (a condition and where it leads).", label(n))
-			}
-			bids := map[string]bool{ElseBranch: true}
-			for _, b := range n.Branches {
-				name := firstNonEmptyStr(b.Label, b.ID)
+		default:
+			if IsLoopField(rest) { // {{<loop id>.item}}: a loop this step runs inside
+				ln := f.Node(head)
 				switch {
-				case b.ID == "" || b.ID == ElseBranch:
-					add(n.ID, "error", "%s: the path %q needs an id other than %q.", label(n), name, ElseBranch)
-				case bids[b.ID]:
-					add(n.ID, "error", "%s: two paths have the id %q.", label(n), b.ID)
+				case ln == nil:
+					add(n.ID, "error", "%s uses {{%s}}, but there is no step with the id %q.%s", what, v, head, c.byID(head))
+				case ln.Type != "loop":
+					add(n.ID, "error", "%s uses {{%s}}, but %s is not a Loop step.", what, v, label(*ln))
+				case !contains(c.loops.Stack[n.ID], head):
+					add(n.ID, "error", "%s uses {{%s}}, but it does not run inside the loop %s (only the steps between it and its Gather do).", what, v, label(*ln))
 				}
-				bids[b.ID] = true
-				if AIDecides(n) { // the AI chooses: no conditions
-					continue
-				}
-				if err := b.When.Check(); err != nil {
-					add(n.ID, "error", "%s › %s: %v", label(n), name, err)
-				}
-				for _, t := range b.When.Templates() {
-					checkVars(n, label(n)+" › "+name, t)
-				}
+				break
 			}
-			used := map[string]bool{}
-			for _, e := range f.Edges {
-				if e.From != n.ID {
-					continue
-				}
-				switch {
-				case e.Branch == "":
-					add(n.ID, "warning", "%s: the connection to %s is not on a path, so it always runs. Click it to choose its path.", label(n), titles(f, []string{e.To})[0])
-				case !bids[e.Branch]:
-					add(n.ID, "error", "%s: the connection to %s is on a path that no longer exists (%s). Click it to choose a path.", label(n), titles(f, []string{e.To})[0], e.Branch)
-				}
-				used[e.Branch] = true
+			if !IsStepField(rest) {
+				add(n.ID, "warning", "%s uses {{%s}}, which is not a known variable.", what, v)
+				break
 			}
-			for _, b := range n.Branches {
-				if b.ID != "" && !used[b.ID] {
-					add(n.ID, "warning", "%s: nothing is connected to the path %q, so nothing runs when it is taken.", label(n), firstNonEmptyStr(b.Label, b.ID))
-				}
+			switch {
+			case !c.ids[head]:
+				add(n.ID, "error", "%s uses {{%s}}, but there is no step with the id %q.%s", what, v, head, c.byID(head))
+			case head == n.ID:
+				add(n.ID, "error", "%s uses {{%s}}: a step cannot read its own output.", what, v)
+			case !anc[head]:
+				add(n.ID, "error", "%s uses {{%s}}, but %q does not run before this step. Connect it first.", what, v, head)
 			}
-			checkVars(n, label(n), n.Source)
-			if AIDecides(n) {
-				f.checkAIDecision(n, add)
-				checkVars(n, label(n)+" › question", n.Prompt)
+		}
+	}
+}
+
+// checkNode: one step's own checks, by its type.
+func (c *validator) checkNode(n Node) {
+	f, add := c.f, c.add
+	parents := f.Parents(n.ID)
+	if n.Type != "start" && len(parents) == 0 {
+		add(n.ID, "warning", "%s is not connected to anything before it.", label(n))
+	}
+	switch n.Type {
+	case "tool":
+		c.checkToolStep(n, parents)
+	case "ai":
+		if strings.TrimSpace(n.Prompt) == "" {
+			add(n.ID, "error", "%s needs a prompt.", label(n))
+		}
+		c.checkVars(n, label(n), n.Prompt)
+	case "improve":
+		f.checkImprove(n, add)
+		c.checkVars(n, label(n), n.Prompt)
+		c.checkVars(n, label(n)+" › done when", n.Goal)
+	case "context":
+		c.checkContextStep(n, parents)
+	case "merge":
+		c.checkMergeStep(n, parents)
+	case "transform":
+		c.checkTransformStep(n, parents)
+	case "loop":
+		c.checkLoopStep(n, parents)
+	case "gather":
+		c.checkGatherStep(n, parents)
+	case "decision":
+		c.checkDecisionStep(n, parents)
+	case "filter":
+		c.checkFilterStep(n, parents)
+	case "aggregate":
+		c.checkAggregateStep(n, parents)
+	case "output":
+		c.checkOutputStep(n, parents)
+	}
+}
+
+// checkToolStep: a Tool step: its tool, its required parameters, and that it uses what comes before it.
+func (c *validator) checkToolStep(n Node, parents []string) {
+	f, add := c.f, c.add
+	t, ok := c.toolByName[n.Tool]
+	if n.Tool == "" {
+		add(n.ID, "error", "Choose a tool for %s.", label(n))
+	} else if !ok {
+		add(n.ID, "error", "The tool %q is not available in this project.", n.Tool)
+	} else if strings.TrimSpace(n.Instruction) == "" {
+		for _, p := range t.Params {
+			// in a Chatflow's tools, the chat's AI fills the fields left empty
+			if p.Required && strings.TrimSpace(n.Args[p.Name]) == "" && !c.chatFilled[n.ID] {
+				add(n.ID, "error", "%s: the required parameter %q is empty (fill it in, or describe the step and let AI build it).", label(n), p.Name)
 			}
-		case "filter":
-			if !contains(FilterModes, firstNonEmptyStr(n.Mode, "keep")) {
-				add(n.ID, "error", "%s: choose whether to keep or drop the matching rows.", label(n))
-			}
-			if !contains(RowFormats, firstNonEmptyStr(n.Split, "auto")) {
-				add(n.ID, "error", "%s: unknown row format %q.", label(n), n.Split)
-			}
-			if err := n.Cond.Check(); err != nil {
-				add(n.ID, "error", "%s: %v", label(n), err)
-			}
-			for _, t := range append(n.Cond.Templates(), n.Source) {
-				checkVars(n, label(n), t)
-			}
-		case "aggregate":
-			if err := CheckAggregate(n); err != nil {
-				add(n.ID, "error", "%s: %v", label(n), err)
-			}
-			if !contains(RowFormats, firstNonEmptyStr(n.Split, "auto")) {
-				add(n.ID, "error", "%s: unknown row format %q.", label(n), n.Split)
-			}
-			if n.Mode == "window" {
-				for _, m := range n.Measures {
-					if (m.Fn == "rank" || m.Fn == "dense_rank" || m.Fn == "lag" || m.Fn == "lead" || strings.HasPrefix(m.Fn, "running_")) && len(n.OrderBy) == 0 {
-						add(n.ID, "warning", "%s: %s follows the rows' order; set “Order by” to choose it.", label(n), measureName(m))
+			// only an optional input with no default fills it: empty when the input is left empty
+			if m := onlyInputRE.FindStringSubmatch(n.Args[p.Name]); p.Required && m != nil {
+				for _, in := range f.Inputs {
+					if in.Name == m[1] && !in.Required && strings.TrimSpace(in.Default) == "" && len(in.Files) == 0 && in.Type != "secret" {
+						add(n.ID, "warning", "%s: the required parameter %q comes from the input %q, which is optional and has no default, so the step fails when it is left empty. Give the input a default or make it required.", label(n), p.Name, in.Name)
 					}
-				}
-			}
-			checkVars(n, label(n), n.Source)
-		case "output":
-			if !contains(Formats, n.Format) {
-				add(n.ID, "error", "%s: choose a format (md, txt, html, csv or json).", label(n))
-			}
-			checkVars(n, label(n), n.Template)
-			for _, a := range n.Actions {
-				switch a.Type {
-				case "save":
-					if strings.TrimSpace(a.Path) == "" {
-						add(n.ID, "error", "%s: the save action needs a file path.", label(n))
-					} else if p := a.Path; filepath.IsAbs(p) || strings.Contains(p, "..") {
-						add(n.ID, "error", "%s: save inside the project (a relative path without ..).", label(n))
-					}
-					checkVars(n, label(n)+" › save", a.Path)
-				case "tool":
-					if _, ok := toolByName[a.Tool]; !ok {
-						add(n.ID, "error", "%s: the tool %q is not available.", label(n), a.Tool)
-					}
-					for k, v := range a.Args {
-						checkVars(n, label(n)+" › "+a.Tool+" › "+k, v)
-					}
-				case "clipboard", "show":
-				default:
-					add(n.ID, "error", "%s: unknown action %q.", label(n), a.Type)
 				}
 			}
 		}
 	}
-	is = append(is, secretIssues(f)...)
-	return is
+	c.checkVars(n, label(n)+" › request", n.Instruction)
+	for k, v := range n.Args {
+		c.checkVars(n, label(n)+" › "+k, v)
+	}
+	// (a step after the Chat step gets the chat's message: it need not use it)
+	if work := nonStart(f, parents); len(work) > 0 && strings.TrimSpace(n.Instruction) == "" && !UsesUpstream(n, f) && !fedByChat(f, parents) {
+		first := titles(f, work[:1])[0]
+		add(n.ID, "warning", "None of %s's fields use the result of %s. It is still piped in, which only helps tools that read piped data. To use it in a field, click “← %s” next to that field, or describe the step and let AI fill the fields.",
+			label(n), strings.Join(titles(f, work), " and "), first)
+	}
+}
+
+// checkContextStep: a Context step: its sources and purpose.
+func (c *validator) checkContextStep(n Node, parents []string) {
+	c.f.checkContext(n, parents, c.add)
+	c.checkVars(n, label(n)+" › purpose", n.Goal)
+	for _, s := range n.Sources {
+		c.checkVars(n, label(n)+" › "+CtxLabel(s), strings.Join(s.Paths, " ")+" "+s.Text+" "+s.Query+" "+s.URL)
+	}
+}
+
+// checkMergeStep: a Merge step: how it merges, and what.
+func (c *validator) checkMergeStep(n Node, parents []string) {
+	add := c.add
+	if !contains(MergeModes, n.Mode) {
+		add(n.ID, "error", "%s: choose how to merge.", label(n))
+	}
+	if len(parents) < 2 {
+		add(n.ID, "warning", "%s merges fewer than two steps.", label(n))
+	}
+	c.checkVars(n, label(n), n.Template)
+}
+
+// checkTransformStep: a transformation step: its operation and its fields.
+func (c *validator) checkTransformStep(n Node, parents []string) {
+	add := c.add
+	op, ok := Ops[n.Op]
+	if !ok {
+		add(n.ID, "error", "%s: choose a transformation.", label(n))
+	} else if op.check == nil {
+	} else if err := op.check(n); err != nil {
+		add(n.ID, "error", "%s: %v", label(n), err)
+	}
+	if tpl := n.Template; op.Data { // a query is not a template: {{…}} in it is text
+		c.checkVars(n, label(n), n.Source+" "+n.Expr)
+	} else {
+		c.checkVars(n, label(n), n.Source+" "+tpl+" "+n.Expr)
+	}
+}
+
+// checkLoopStep: a Loop step: how it splits its list, and where the list comes from.
+func (c *validator) checkLoopStep(n Node, parents []string) {
+	add := c.add
+	if !contains(SplitModes, firstNonEmptyStr(n.Split, "auto")) {
+		add(n.ID, "error", "%s: choose how to split the list.", label(n))
+	}
+	if n.Split == "regex" {
+		if _, err := regexp.Compile(n.Expr); err != nil || n.Expr == "" {
+			add(n.ID, "error", "%s: the pattern is not a valid regular expression.", label(n))
+		}
+	}
+	if n.Filter != "" {
+		if _, err := regexp.Compile(n.Filter); err != nil {
+			add(n.ID, "error", "%s: the filter is not a valid regular expression.", label(n))
+		}
+	}
+	if len(parents) == 0 && strings.TrimSpace(n.Source) == "" {
+		add(n.ID, "error", "%s: connect the step whose output is the list, or set the list.", label(n))
+	}
+	c.checkVars(n, label(n), n.Source)
+}
+
+// checkGatherStep: a Gather step: how it gathers the loop's items.
+func (c *validator) checkGatherStep(n Node, parents []string) {
+	add := c.add
+	if !contains(GatherModes, firstNonEmptyStr(n.Mode, "concat")) {
+		add(n.ID, "error", "%s: choose how to gather.", label(n))
+	}
+	if n.Mode == "template" && strings.TrimSpace(n.Template) == "" {
+		add(n.ID, "error", "%s: write the template for each item.", label(n))
+	}
+	c.checkVars(n, label(n), n.Template)
+}
+
+// checkDecisionStep: a Decision step: its paths, their conditions and connections.
+func (c *validator) checkDecisionStep(n Node, parents []string) {
+	f, add := c.f, c.add
+	if !contains(DecisionModes, firstNonEmptyStr(n.Mode, "first")) {
+		add(n.ID, "error", "%s: choose whether to take the first matching path or every one.", label(n))
+	}
+	if len(n.Branches) == 0 {
+		add(n.ID, "error", "%s: add a path (a condition and where it leads).", label(n))
+	}
+	bids := map[string]bool{ElseBranch: true}
+	for _, b := range n.Branches {
+		name := firstNonEmptyStr(b.Label, b.ID)
+		switch {
+		case b.ID == "" || b.ID == ElseBranch:
+			add(n.ID, "error", "%s: the path %q needs an id other than %q.", label(n), name, ElseBranch)
+		case bids[b.ID]:
+			add(n.ID, "error", "%s: two paths have the id %q.", label(n), b.ID)
+		}
+		bids[b.ID] = true
+		if AIDecides(n) { // the AI chooses: no conditions
+			continue
+		}
+		if err := b.When.Check(); err != nil {
+			add(n.ID, "error", "%s › %s: %v", label(n), name, err)
+		}
+		for _, t := range b.When.Templates() {
+			c.checkVars(n, label(n)+" › "+name, t)
+		}
+	}
+	used := map[string]bool{}
+	for _, e := range f.Edges {
+		if e.From != n.ID {
+			continue
+		}
+		switch {
+		case e.Branch == "":
+			add(n.ID, "warning", "%s: the connection to %s is not on a path, so it always runs. Click it to choose its path.", label(n), titles(f, []string{e.To})[0])
+		case !bids[e.Branch]:
+			add(n.ID, "error", "%s: the connection to %s is on a path that no longer exists (%s). Click it to choose a path.", label(n), titles(f, []string{e.To})[0], e.Branch)
+		}
+		used[e.Branch] = true
+	}
+	for _, b := range n.Branches {
+		if b.ID != "" && !used[b.ID] {
+			add(n.ID, "warning", "%s: nothing is connected to the path %q, so nothing runs when it is taken.", label(n), firstNonEmptyStr(b.Label, b.ID))
+		}
+	}
+	c.checkVars(n, label(n), n.Source)
+	if AIDecides(n) {
+		f.checkAIDecision(n, add)
+		c.checkVars(n, label(n)+" › question", n.Prompt)
+	}
+}
+
+// checkFilterStep: a Filter step: keep or drop, the row format and the condition.
+func (c *validator) checkFilterStep(n Node, parents []string) {
+	add := c.add
+	if !contains(FilterModes, firstNonEmptyStr(n.Mode, "keep")) {
+		add(n.ID, "error", "%s: choose whether to keep or drop the matching rows.", label(n))
+	}
+	if !contains(RowFormats, firstNonEmptyStr(n.Split, "auto")) {
+		add(n.ID, "error", "%s: unknown row format %q.", label(n), n.Split)
+	}
+	if err := n.Cond.Check(); err != nil {
+		add(n.ID, "error", "%s: %v", label(n), err)
+	}
+	for _, t := range append(n.Cond.Templates(), n.Source) {
+		c.checkVars(n, label(n), t)
+	}
+}
+
+// checkAggregateStep: an Aggregate step: its measures and the row format.
+func (c *validator) checkAggregateStep(n Node, parents []string) {
+	add := c.add
+	if err := CheckAggregate(n); err != nil {
+		add(n.ID, "error", "%s: %v", label(n), err)
+	}
+	if !contains(RowFormats, firstNonEmptyStr(n.Split, "auto")) {
+		add(n.ID, "error", "%s: unknown row format %q.", label(n), n.Split)
+	}
+	if n.Mode == "window" {
+		for _, m := range n.Measures {
+			if (m.Fn == "rank" || m.Fn == "dense_rank" || m.Fn == "lag" || m.Fn == "lead" || strings.HasPrefix(m.Fn, "running_")) && len(n.OrderBy) == 0 {
+				add(n.ID, "warning", "%s: %s follows the rows' order; set “Order by” to choose it.", label(n), measureName(m))
+			}
+		}
+	}
+	c.checkVars(n, label(n), n.Source)
+}
+
+// checkOutputStep: an Output step: its format and its actions.
+func (c *validator) checkOutputStep(n Node, parents []string) {
+	add := c.add
+	if !contains(Formats, n.Format) {
+		add(n.ID, "error", "%s: choose a format (md, txt, html, csv or json).", label(n))
+	}
+	c.checkVars(n, label(n), n.Template)
+	for _, a := range n.Actions {
+		switch a.Type {
+		case "save":
+			if strings.TrimSpace(a.Path) == "" {
+				add(n.ID, "error", "%s: the save action needs a file path.", label(n))
+			} else if p := a.Path; filepath.IsAbs(p) || strings.Contains(p, "..") {
+				add(n.ID, "error", "%s: save inside the project (a relative path without ..).", label(n))
+			}
+			c.checkVars(n, label(n)+" › save", a.Path)
+		case "tool":
+			if _, ok := c.toolByName[a.Tool]; !ok {
+				add(n.ID, "error", "%s: the tool %q is not available.", label(n), a.Tool)
+			}
+			for k, v := range a.Args {
+				c.checkVars(n, label(n)+" › "+a.Tool+" › "+k, v)
+			}
+		case "clipboard", "show":
+		default:
+			add(n.ID, "error", "%s: unknown action %q.", label(n), a.Type)
+		}
+	}
 }
 
 // secretIssues warns where a secret could leak: into an AI prompt (it is
