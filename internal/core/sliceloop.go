@@ -73,7 +73,7 @@ func (h *Hub) RunAllSlices() (*workflow.Workflow, error) {
 		first = h.wf.Steps[check].ID
 	}
 	h.wf.SliceLoop = true
-	h.sliceFails, h.sliceLast, h.sliceAgain = 0, 0, again
+	h.slices.start(again)
 	err = workflow.Save(root, h.wf)
 	h.mu.Unlock()
 	if err != nil {
@@ -165,9 +165,7 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 	}
 	// the same slice again, not ticked, with no failed check (its check
 	// looked at another slice): it is failed, not next
-	h.mu.RLock()
-	last := h.sliceLast
-	h.mu.RUnlock()
+	last := h.slices.lastRun()
 	if p.Why == "next" && last != 0 && p.Work.N == last {
 		if err := h.failUnfinished(p, last); err != nil {
 			h.stopSliceLoop(stepID, err.Error())
@@ -179,14 +177,7 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 		}
 	}
 	// the slice just checked failed: set aside to revisit, and on
-	h.mu.Lock()
-	if p.Why == "fix" {
-		h.sliceFails++
-	} else {
-		h.sliceFails = 0
-	}
-	fails := h.sliceFails
-	h.mu.Unlock()
+	fails := h.slices.checked(p.Why == "fix")
 	if p.Why == "fix" {
 		failed := *p.Work
 		if p, err = h.SetSliceAside(failed.N, true); err != nil {
@@ -208,9 +199,7 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 		for _, s := range p.Aside {
 			names = append(names, fmt.Sprintf("S%d %s", s.N, s.Name))
 		}
-		h.mu.Lock()
-		h.sliceAgain, h.sliceFails = true, 0
-		h.mu.Unlock()
+		h.slices.solveAgain()
 		if _, err := h.SetSliceAside(0, false); err != nil {
 			h.stopSliceLoop(stepID, err.Error())
 			return true
@@ -243,9 +232,7 @@ func (h *Hub) sliceLoopNext(stepID string) bool {
 
 // solvingAgain: the loop is solving the slices set aside, at the end.
 func (h *Hub) solvingAgain() bool {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	return h.sliceAgain
+	return h.slices.solvingAgain()
 }
 
 // nextSliceRun puts Next slice and Verify slice back to pending and starts
@@ -266,9 +253,7 @@ func (h *Hub) noteSliceRun() {
 	if p, err := h.SliceProgress(); err == nil && p.Work != nil {
 		n = p.Work.N
 	}
-	h.mu.Lock()
-	h.sliceLast = n
-	h.mu.Unlock()
+	h.slices.ran(n)
 }
 
 // failUnfinished records slice n as failed when Next slice left it

@@ -241,6 +241,6 @@ func (h *Hub) sliceWarmFor() func(agent.Driver) agent.Driver {
 	folder := filepath.Join(dir, filepath.FromSlash(p.Folder))
 	s := *p.Work
 	return func(d agent.Driver) agent.Driver {
-		return &sliceWarm{Driver: d, convos: h.sliceConvos, folder: folder, slice: s, now: time.Now}
+		return &sliceWarm{Driver: d, convos: h.slices.convos, folder: folder, slice: s, now: time.Now}
 	}
 }

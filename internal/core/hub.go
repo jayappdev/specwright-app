@@ -64,21 +64,15 @@ type Hub struct {
 	stopWatch  context.CancelFunc
 	agentName  string
 	model      string
-	token      string          // session-only credential, never persisted
-	runnerFlow string          // Options.Runner
-	win        windowState     // this window among the others (windows.go)
-	folderLock string          // the claim on the open folder (windows.go)
-	chats      chatState       // live chat sessions (chatflow.go)
-	sec        *secretsService // session secrets, pending prompts, resolved values (secrets.go)
-	qs         questionsState  // ask_user questions waiting for a person (questions.go)
-	sliceFails int             // Run all slices: slices failed in a row (sliceloop.go)
-	sliceLast  int             // Run all slices: the slice its last Next slice worked on
-	// sliceTested: Next slice's last passing run of the app's commands,
-	// per work folder, for Verify slice (slicetest.go)
-	sliceTested map[string]sliceTested
-	sliceConvos *sliceConvos        // the conversations Next slice continues (sliceconvo.go)
-	sliceAgain  bool                // Run all slices: the slices set aside are being solved at the end
-	flowRuns    map[string]*flowRun // live flow runs
+	token      string              // session-only credential, never persisted
+	runnerFlow string              // Options.Runner
+	win        windowState         // this window among the others (windows.go)
+	folderLock string              // the claim on the open folder (windows.go)
+	chats      chatState           // live chat sessions (chatflow.go)
+	sec        *secretsService     // session secrets, pending prompts, resolved values (secrets.go)
+	qs         questionsState      // ask_user questions waiting for a person (questions.go)
+	slices     *sliceRuns          // what Next slice and Run all slices keep between runs (sliceruns.go)
+	flowRuns   map[string]*flowRun // live flow runs
 	// Clipboard copies text for a flow output's "copy" action (set by the
 	// desktop app; nil in headless runs).
 	Clipboard func(string) error
@@ -169,7 +163,7 @@ func New(o Options) (*Hub, error) {
 	h.lib = newLibrariesService(st.Dir(), h.admin, h)
 	h.flows = &flowsService{ws: h, tools: h, runs: h, ctx: func() context.Context { return h.ctx }}
 	h.results = &resultsService{store: st, bus: h.Bus, ws: h}
-	h.sliceConvos = newSliceConvos()
+	h.slices = newSliceRuns()
 	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()
 	if o.AIShimExe != "" {
@@ -1254,7 +1248,7 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 			return shape(p)
 		}
 		o.Wrap = func(d agent.Driver) agent.Driver {
-			d = &ownUsage{Driver: d, convos: h.sliceConvos}
+			d = &ownUsage{Driver: d, convos: h.slices.convos}
 			if test != nil {
 				d = test(d)
 			}

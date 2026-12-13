@@ -110,7 +110,7 @@ func (h *Hub) approveCopilotExt(root, name string) ([]extension.Extension, error
 	}
 	rel := filepath.ToSlash(filepath.Join(extension.ProjectCopilotExtDir, name))
 	taken := map[string]bool{}
-	all, _ := h.exts.List()
+	all, _ := h.extStore().List()
 	for _, e := range all {
 		if !(e.Kind == extension.KindCopilot && e.Dir == rel) {
 			taken[e.Name] = true
@@ -120,7 +120,7 @@ func (h *Hub) approveCopilotExt(root, name string) ([]extension.Extension, error
 		taken[e.Name] = true
 	}
 	tools := extension.CopilotToolExtensions(root, *x, defs, hooks, taken)
-	if err := h.exts.PutCopilotTools(rel, tools); err != nil {
+	if err := h.extStore().PutCopilotTools(rel, tools); err != nil {
 		return nil, err
 	}
 	var names []string

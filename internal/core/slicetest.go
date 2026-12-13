@@ -289,12 +289,7 @@ func (t *sliceTest) passed(rs []CheckResult) string {
 	}
 	appendLog(t.folder, b.String())
 	if tree := treeState(t.dir, t.folder); tree != "" {
-		t.h.mu.Lock()
-		if t.h.sliceTested == nil {
-			t.h.sliceTested = map[string]sliceTested{}
-		}
-		t.h.sliceTested[t.folder] = sliceTested{N: s.N, Tree: tree, Results: rs, At: time.Now()}
-		t.h.mu.Unlock()
+		t.h.slices.passed(t.folder, sliceTested{N: s.N, Tree: tree, Results: rs, At: time.Now()})
 	}
 	return fmt.Sprintf("S%d %s: the build and the tests pass (run by the app, without AI). Ticked; Verify slice checks it next.", s.N, s.Name)
 }
@@ -379,9 +374,7 @@ func treeState(dir, folder string) string {
 // testedUnchanged: the results of Next slice's passing run of cmds on
 // slice n, when the project has not changed since; nil otherwise.
 func (h *Hub) testedUnchanged(folder, dir string, n int, cmds []CheckCommand) ([]CheckResult, time.Time) {
-	h.mu.RLock()
-	t, ok := h.sliceTested[folder]
-	h.mu.RUnlock()
+	t, ok := h.slices.lastPassed(folder)
 	if !ok || t.N != n || len(t.Results) != len(cmds) {
 		return nil, time.Time{}
 	}

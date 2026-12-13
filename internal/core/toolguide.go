@@ -27,7 +27,7 @@ func (h *Hub) SaveToolGuide(name string, g *extension.ToolGuide) (extension.Exte
 	if _, err := h.need(); err != nil {
 		return extension.Extension{}, err
 	}
-	return h.exts.UpdateGuide(name, g)
+	return h.extStore().UpdateGuide(name, g)
 }
 
 // ToolGuideDraft is what GenerateToolGuide proposes.

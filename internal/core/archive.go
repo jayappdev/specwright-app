@@ -38,7 +38,7 @@ func (h *Hub) ArchiveTool(name string) (ArchiveResult, error) {
 	if h.isManagedName(name) {
 		return ArchiveResult{}, managedRefusal(name)
 	}
-	e, err := h.exts.Get(name)
+	e, err := h.extStore().Get(name)
 	if err != nil {
 		return ArchiveResult{}, err
 	}
@@ -85,7 +85,7 @@ func (h *Hub) ArchiveTool(name string) (ArchiveResult, error) {
 	if err := writeArchiveRecord(filepath.Join(dir, "tools", name, "tool.json"), []extension.Extension{e}); err != nil {
 		return res, err
 	}
-	if err := h.exts.Delete(name); err != nil {
+	if err := h.extStore().Delete(name); err != nil {
 		return res, err
 	}
 	writeArchiveNote(dir, res, fmt.Sprintf("the project tool **%s**", name),
@@ -107,7 +107,7 @@ func (h *Hub) archiveCopilotExt(root, name string) (ArchiveResult, error) {
 		return ArchiveResult{}, fmt.Errorf("%s is not in this project", extRel)
 	}
 	var records []extension.Extension
-	all, _ := h.exts.List()
+	all, _ := h.extStore().List()
 	for _, e := range all {
 		if e.Kind == extension.KindCopilot && e.Dir == extRel {
 			records = append(records, e)
@@ -130,7 +130,7 @@ func (h *Hub) archiveCopilotExt(root, name string) (ArchiveResult, error) {
 	if err := writeArchiveRecord(filepath.Join(dir, "copilot-extensions", name+".tools.json"), records); err != nil {
 		return res, err
 	}
-	if err := h.exts.PutCopilotTools(extRel, nil); err != nil {
+	if err := h.extStore().PutCopilotTools(extRel, nil); err != nil {
 		return res, err
 	}
 	what := fmt.Sprintf("the Copilot extension **%s**", name)
