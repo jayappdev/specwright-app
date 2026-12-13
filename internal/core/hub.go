@@ -1064,6 +1064,10 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	if bb := buildBrief(root, docProject, step.Cmd); bb != "" { // buildcheck.go
 		brief = strings.TrimSpace(brief + "\n\n" + bb)
 	}
+	var files []string // a slice's files: its prompt gives only the rules for them (workflow/rules.go)
+	if step.Cmd == workflow.SliceCmd {
+		files = h.sliceFileList()
+	}
 	if isDoc {
 		docDir := root
 		if docProject != "" {
@@ -1105,6 +1109,7 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
 	}
+	w.Steps[i].Files = files
 	libs, prof := rebased(project, h.libsFor(root, h.profile), h.profile)
 	return workflow.Compose(&w, i, prof, libs, h.toolRefs(), feedback), nil
 }

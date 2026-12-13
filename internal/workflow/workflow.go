@@ -79,6 +79,10 @@ type Step struct {
 	// Guide is how to run the step in this project (the Spec Kit skill to
 	// follow and its scope), set by the app when the prompt is composed.
 	Guide string `json:"-"`
+	// Files are the files this run changes, when the app knows them (a
+	// slice's, project-relative); nil = not known. A rule that names files
+	// is given only when one of them matches (rules.go).
+	Files []string `json:"-"`
 }
 
 // Queue is how a tracked step (Clarify, Plan, Tasks, Implement) runs its
@@ -458,6 +462,9 @@ func Save(root string, w *Workflow) error {
 type Rule struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
+	// Files limits the rule to files matching these patterns (rules.go):
+	// "**/*.java", "db/**", "*.sql". None = every step.
+	Files []string `json:"files,omitempty"`
 }
 
 // RulesMarkdown renders rules as one document: a "## <id>" section per
@@ -470,7 +477,7 @@ func RulesMarkdown(rules []Rule) string {
 		if t == "" {
 			t = "_(empty)_"
 		}
-		fmt.Fprintf(&b, "\n## %s\n\n%s\n", r.ID, t)
+		fmt.Fprintf(&b, "\n## %s\n\n%s%s\n", r.ID, filesLine(r.Files), t)
 	}
 	return b.String()
 }
@@ -924,20 +931,8 @@ func Compose(w *Workflow, i int, p *Profile, libs []Library, tools []ToolRef, fe
 	if t := strings.TrimSpace(s.Instructions); t != "" {
 		fmt.Fprintf(&b, "\n## Instructions\n%s\n", t)
 	}
-	var rules []Rule
-	for _, r := range p.Rules {
-		if chosen(w.Context.Rules, r.ID) {
-			rules = append(rules, r)
-		}
-	}
-	if s.Options.Rules && len(rules) > 0 {
-		b.WriteString("\n## Rules\n")
-		for _, r := range rules {
-			if t := strings.TrimSpace(r.Text); t != "" {
-				// a rule may be multi-line Markdown: indent it under its bullet
-				fmt.Fprintf(&b, "- %s: %s\n", r.ID, strings.ReplaceAll(t, "\n", "\n  "))
-			}
-		}
+	if s.Options.Rules {
+		b.WriteString(rulesBlock(w, p, s.Files))
 	}
 	sel := func(scope string, ids []string) []Library {
 		var out []Library
@@ -1046,18 +1041,7 @@ func ContextDoc(w *Workflow, p *Profile, libs []Library, tools []ToolRef) string
 	b.WriteString("## Project context (from FlowWright)\n\n")
 	b.WriteString("This project follows spec-driven development with GitHub Spec Kit (`.specify/`). Run one `speckit-*` step at a time and keep to its scope; the constitution is `.specify/memory/constitution.md` and feature specs live in `specs/`.\n")
 	fmt.Fprintf(&b, "\nLanguage: %s · build: %s\n", p.Lang, p.Build)
-	var rules []Rule
-	for _, r := range p.Rules {
-		if chosen(w.Context.Rules, r.ID) && strings.TrimSpace(r.Text) != "" {
-			rules = append(rules, r)
-		}
-	}
-	if len(rules) > 0 {
-		b.WriteString("\n### Rules\n")
-		for _, r := range rules {
-			fmt.Fprintf(&b, "- %s: %s\n", r.ID, strings.ReplaceAll(strings.TrimSpace(r.Text), "\n", "\n  "))
-		}
-	}
+	b.WriteString(contextRules(w, p))
 	pick := func(scope string, ids []string) []Library {
 		var out []Library
 		for _, l := range libs {

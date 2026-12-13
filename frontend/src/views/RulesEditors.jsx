@@ -7,7 +7,7 @@ import { confirmDialog } from "../Dialog.jsx";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg, saveProfile } from "../store.js";
 import { RichEditor } from "../RichEditor.jsx";
-import { rulesToMd, mdToRules, rulesToHtmlDoc, nextRuleId } from "../richtext.js";
+import { rulesToMd, mdToRules, rulesToHtmlDoc, nextRuleId, parseFilePatterns } from "../richtext.js";
 import { Icon } from "../ui.jsx";
 
 const ui = () => (S.rulesUi ||= { drawer: null, bulk: null });
@@ -17,8 +17,8 @@ export function openRuleDrawer(index) {
   const rules = profile().rules;
   const r = index != null ? rules[index] : null;
   ui().drawer = r
-    ? { mode: "edit", index, id: r.id, text: r.text, added: [] }
-    : { mode: "add", id: nextRuleId(rules), text: "", added: [] };
+    ? { mode: "edit", index, id: r.id, text: r.text, files: (r.files || []).join(", "), added: [] }
+    : { mode: "add", id: nextRuleId(rules), text: "", files: "", added: [] };
   update();
 }
 
@@ -50,23 +50,26 @@ function RuleDrawer() {
   const idTaken = rules.some((r, k) => r.id === d.id.trim() && k !== d.index);
   const save = (again) => {
     const id = d.id.trim(),
-      text = d.text.trim();
+      text = d.text.trim(),
+      files = parseFilePatterns(d.files),
+      rule = files.length ? { id, text, files } : { id, text };
     if (!id) return toast("Give the rule an id, e.g. R-020.");
     if (idTaken) return toast(`${id} is already used by another rule.`);
     if (!text) return toast("Write the rule first.");
     if (d.mode === "edit") {
       const next = rules.slice();
-      next[d.index] = { id, text };
+      next[d.index] = rule;
       commitRules(next);
       toast(`${id} updated.`);
       return close("drawer");
     }
-    const next = [...rules, { id, text }];
+    const next = [...rules, rule];
     commitRules(next);
     d.added.push(id);
     if (again) {
       d.id = nextRuleId(next);
       d.text = "";
+      d.files = "";
       d.key = (d.key || 0) + 1;
       update();
     } else {
@@ -107,6 +110,22 @@ function RuleDrawer() {
             aria-invalid={idTaken}
           />
           {idTaken && <small className="err-text">Already used</small>}
+        </label>
+        <label className="field u-mt8">
+          <span className="muted">Only for files (optional)</span>
+          <input
+            value={d.files}
+            onChange={(e) => {
+              d.files = e.target.value;
+              update();
+            }}
+            placeholder="e.g. **/*.java, db/**, *.sql"
+            style={{ fontFamily: "var(--font-mono)" }}
+          />
+          <small className="muted">
+            Empty: every step gets this rule. With patterns, a slice gets it only when it changes a matching
+            file, which keeps prompts short.
+          </small>
         </label>
         <div className="field u-mt8">
           <span className="muted">Rule</span>
@@ -150,7 +169,11 @@ function BulkEditor() {
   const added = parsed.filter((r) => !before.some((o) => o.id === r.id)).length;
   const removed = before.filter((o) => !parsed.some((r) => r.id === o.id)).length;
   const changed = parsed.filter((r) =>
-    before.some((o) => o.id === r.id && o.text.trim() !== r.text.trim()),
+    before.some(
+      (o) =>
+        o.id === r.id &&
+        (o.text.trim() !== r.text.trim() || (o.files || []).join() !== (r.files || []).join()),
+    ),
   ).length;
   const dirty = b.md !== b.original;
   const cancel = async () => {

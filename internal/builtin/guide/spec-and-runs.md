@@ -6,6 +6,17 @@ constitution → specify → clarify → plan → tasks → implement, each step
 by the AI with an approval gate after it. Tabs: Setup (the development
 wizard: language, libraries, rules), Input (the spec), Run, Requirements.
 
+### Rules for some files
+
+A functionality rule can name the files it is for (**Only for files** in
+its panel; in the bulk editor, a first line such as
+``Files: `**/*.java`, `db/**` ``). A pattern without a folder (`*.sql`)
+matches a file's name anywhere; `**` stands for any number of folders.
+A slice gets such a rule only when it changes a matching file; a step whose
+files are not known gets it marked with its files; the agent's instruction
+file (CLAUDE.md, copilot-instructions) only lists it. Rules naming no files
+go to every step, as before.
+
 ### Requirements in EARS
 
 Specify writes each functional requirement in **EARS** form, with the

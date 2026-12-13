@@ -237,3 +237,45 @@ func TestRunAllSlicesUnfinishedSlice(t *testing.T) {
 		})
 	}
 }
+
+// A slice's prompt gives only the rules for the files it changes; a step
+// whose files are not known gives every rule, each with its files.
+func TestSlicePromptScopedRules(t *testing.T) {
+	h, dir := startSliced(t, "## C1 Web\n- [ ] S1 Orders API: change src/main/java/shop/web/OrderController.java\n")
+	src := filepath.Join(filepath.Dir(filepath.Dir(dir)), "src/main/java/shop/web/OrderController.java") // the slice's file, in the project
+	_ = os.MkdirAll(filepath.Dir(src), 0o755)
+	_ = os.WriteFile(src, []byte("class OrderController {}"), 0o644)
+	h.mu.RLock()
+	p := *h.profile
+	h.mu.RUnlock()
+	p.Rules = []workflow.Rule{
+		{ID: "R1", Text: "money is BigDecimal"},
+		{ID: "R2", Text: "migrations are append-only", Files: []string{"db/**"}},
+		{ID: "R3", Text: "controllers return DTOs", Files: []string{"**/web/*.java"}},
+	}
+	if err := h.SaveProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	out, err := h.Compose("slice", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "money is BigDecimal") || !strings.Contains(out, "controllers return DTOs") || strings.Contains(out, "append-only") {
+		t.Fatal("the slice changes a controller: R1 and R3, not R2:\n", out)
+	}
+	h.mu.RLock()
+	other := ""
+	for _, s := range h.wf.Steps {
+		if s.ID != "slice" && s.Options.Rules {
+			other = s.ID
+			break
+		}
+	}
+	h.mu.RUnlock()
+	if other == "" {
+		t.Skip("no other step with rules")
+	}
+	if out, _ = h.Compose(other, ""); !strings.Contains(out, "append-only") || !strings.Contains(out, "Rules for some files") {
+		t.Fatalf("%s (files not known): every rule:\n%s", other, out)
+	}
+}
