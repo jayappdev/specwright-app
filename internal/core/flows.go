@@ -1,7 +1,7 @@
 package core
 
 import (
-	"codegen/internal/builtin"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,17 +11,52 @@ import (
 	"strings"
 	"time"
 
+	"codegen/internal/builtin"
 	"codegen/internal/extension"
 	"codegen/internal/flow"
+	"codegen/internal/store"
 )
 
 // Flow designer: flows are pipelines of tools, AI prompts, merges and
 // transforms with inputs, context, skills and outputs. They are stored in
 // the workspace (.codegen/flows/). Running them comes with the executor.
 
+// flowsService is the flow designer's side of the app: listing, loading,
+// saving, importing and exporting flows, checking them and previewing a
+// step on sample data. It keeps no state of its own: flows are files in
+// the open project, and what it needs of the rest of the app comes through
+// three small views.
+type flowsService struct {
+	ws    flowWorkspace
+	tools flowTooling
+	runs  flowRunHistory
+	ctx   func() context.Context // the app's context (an SQL preview stops with it)
+}
+
+// flowWorkspace is the open project, as the flow designer sees it.
+type flowWorkspace interface {
+	need() (string, error)    // its root, or an error when none is open
+	kickTriggers(root string) // a saved flow's triggers may watch new folders
+}
+
+// flowTooling is what the designer needs to know of the tools a flow can call.
+type flowTooling interface {
+	Extensions() ([]extension.Extension, error)
+	FlowBuiltinTools() []extension.Extension
+	flowBuiltin(name string) (*extension.Extension, error)
+	withFlowTools(f *flow.Flow, data []byte) ([]byte, error) // an export carries the project tools it uses
+	importFlowTools(data string) []string                    // and an import brings them in
+}
+
+// flowRunHistory is the past flow runs (the designer learns step shapes from them).
+type flowRunHistory interface {
+	FlowRuns(limit int) ([]store.Run, error)
+	FlowRun(id string) (FlowRunState, error)
+}
+
 // Flows lists the workspace's flows.
-func (h *Hub) Flows() ([]flow.Summary, error) {
-	root, err := h.need()
+func (fs *flowsService) Flows() ([]flow.Summary, error) {
+	root, err := fs.ws.need()
 	if err != nil {
 		return nil, err
 	}
@@ -33,8 +68,8 @@ func (h *Hub) Flows() ([]flow.Summary, error) {
 // repaired: the file as it was is kept in .codegen/flows/.backup/, the
 // repaired flow is saved in its place (same id: runs and links keep
 // working), and Repairs says what changed.
-func (h *Hub) LoadFlow(id string) (*flow.Flow, error) {
-	root, err := h.need()
+func (fs *flowsService) LoadFlow(id string) (*flow.Flow, error) {
+	root, err := fs.ws.need()
 	if err != nil {
 		return nil, err
 	}
@@ -59,8 +94,8 @@ func (h *Hub) LoadFlow(id string) (*flow.Flow, error) {
 }
 
 // NewFlow creates and saves an empty flow with a free id.
-func (h *Hub) NewFlow(name string) (*flow.Flow, error) {
-	root, err := h.need()
+func (fs *flowsService) NewFlow(name string) (*flow.Flow, error) {
+	root, err := fs.ws.need()
 	if err != nil {
 		return nil, err
 	}
@@ -72,8 +107,8 @@ func (h *Hub) NewFlow(name string) (*flow.Flow, error) {
 }
 
 // SaveFlow stores a flow and returns it with its check results.
-func (h *Hub) SaveFlow(f flow.Flow) (FlowState, error) {
-	root, err := h.need()
+func (fs *flowsService) SaveFlow(f flow.Flow) (FlowState, error) {
+	root, err := fs.ws.need()
 	if err != nil {
 		return FlowState{}, err
 	}
@@ -91,9 +126,9 @@ func (h *Hub) SaveFlow(f flow.Flow) (FlowState, error) {
 		return FlowState{}, err
 	}
 	if len(f.Triggers) > 0 {
-		h.kickTriggers(root) // a files trigger may name a folder outside the project
+		fs.ws.kickTriggers(root) // a files trigger may name a folder outside the project
 	}
-	return FlowState{Flow: &f, Issues: flow.Validate(&f, h.flowTools())}, nil
+	return FlowState{Flow: &f, Issues: flow.Validate(&f, fs.flowTools())}, nil
 }
 
 // ErrFlowChanged starts the error of a save refused because the flow's file
@@ -109,8 +144,8 @@ type FlowState struct {
 
 // SetFlowTags replaces a flow's tags (tidied as saving does) without
 // touching the rest of it, and returns them.
-func (h *Hub) SetFlowTags(id string, tags []string) ([]string, error) {
-	root, err := h.need()
+func (fs *flowsService) SetFlowTags(id string, tags []string) ([]string, error) {
+	root, err := fs.ws.need()
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +164,8 @@ func (h *Hub) SetFlowTags(id string, tags []string) ([]string, error) {
 }
 
 // DeleteFlow removes a flow.
-func (h *Hub) DeleteFlow(id string) error {
-	root, err := h.need()
+func (fs *flowsService) DeleteFlow(id string) error {
+	root, err := fs.ws.need()
 	if err != nil {
 		return err
 	}
@@ -138,10 +173,10 @@ func (h *Hub) DeleteFlow(id string) error {
 }
 
 // ValidateFlow checks a flow (saved or not) against the project's tools.
-func (h *Hub) ValidateFlow(f flow.Flow) []flow.Issue {
-	issues := flow.Validate(&f, h.flowTools())
+func (fs *flowsService) ValidateFlow(f flow.Flow) []flow.Issue {
+	issues := flow.Validate(&f, fs.flowTools())
 	// tools that exist but are not approved cannot run yet
-	exts, _ := h.Extensions()
+	exts, _ := fs.tools.Extensions()
 	for _, n := range f.Nodes {
 		if n.Type != "tool" {
 			continue
@@ -157,8 +192,8 @@ func (h *Hub) ValidateFlow(f flow.Flow) []flow.Issue {
 
 // flowTools are the tools a flow can call: approved project and global
 // tools, ext:* scripts and verified managed tools.
-func (h *Hub) flowTools() []flow.ToolInfo {
-	exts, err := h.Extensions()
+func (fs *flowsService) flowTools() []flow.ToolInfo {
+	exts, err := fs.tools.Extensions()
 	if err != nil {
 		return nil
 	}
@@ -173,7 +208,7 @@ func (h *Hub) flowTools() []flow.ToolInfo {
 		}
 		out = append(out, t)
 	}
-	for _, e := range h.FlowBuiltinTools() {
+	for _, e := range fs.tools.FlowBuiltinTools() {
 		t := flow.ToolInfo{Name: e.Name, Output: e.Output, OutputBy: e.OutputBy}
 		for _, p := range e.Params {
 			t.Params = append(t.Params, flow.ToolParam{Name: p.Name, Required: p.Required})
@@ -186,8 +221,8 @@ func (h *Hub) flowTools() []flow.ToolInfo {
 
 // ExportFlow returns a flow as a portable JSON file with its skill,
 // context and default input files embedded.
-func (h *Hub) ExportFlow(id string) (string, error) {
-	root, err := h.need()
+func (fs *flowsService) ExportFlow(id string) (string, error) {
+	root, err := fs.ws.need()
 	if err != nil {
 		return "", err
 	}
@@ -200,13 +235,13 @@ func (h *Hub) ExportFlow(id string) (string, error) {
 		return "", err
 	}
 	// the project tools it uses travel with it (imported as needing approval)
-	b, err = h.withFlowTools(f, b)
+	b, err = fs.tools.withFlowTools(f, b)
 	return string(b), err
 }
 
 // ImportFlow adds an exported flow (or a bare flow JSON) to the project.
-func (h *Hub) ImportFlow(data string) (FlowState, error) {
-	root, err := h.need()
+func (fs *flowsService) ImportFlow(data string) (FlowState, error) {
+	root, err := fs.ws.need()
 	if err != nil {
 		return FlowState{}, err
 	}
@@ -217,8 +252,8 @@ func (h *Hub) ImportFlow(data string) (FlowState, error) {
 	if err != nil {
 		return FlowState{}, err
 	}
-	notes = append(notes, h.importFlowTools(data)...)
-	issues := h.ValidateFlow(*f)
+	notes = append(notes, fs.tools.importFlowTools(data)...)
+	issues := fs.ValidateFlow(*f)
 	for _, is := range issues {
 		if strings.Contains(is.Message, "is not available") {
 			notes = append(notes, "this project is missing a tool the flow uses: "+is.Message)
@@ -235,7 +270,7 @@ type FlowPreview struct {
 
 // PreviewFlowStep runs a merge, transform or output step on sample data
 // (no tools or AI are called), so the designer can show what it produces.
-func (h *Hub) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.Data) FlowPreview {
+func (fs *flowsService) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.Data) FlowPreview {
 	n := f.Node(nodeID)
 	if n == nil {
 		return FlowPreview{Error: "no step " + nodeID}
@@ -338,7 +373,7 @@ func (h *Hub) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.Data) Flow
 		if preview == nil {
 			return FlowPreview{Error: "tools and AI steps run when the flow runs; enter sample output for this step instead"}
 		}
-		e, ferr := h.flowBuiltin(n.Tool)
+		e, ferr := fs.tools.flowBuiltin(n.Tool)
 		if ferr != nil {
 			return FlowPreview{Error: ferr.Error()}
 		}
@@ -366,7 +401,7 @@ func (h *Hub) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.Data) Flow
 			in = flow.Render(n.Source, sample)
 		}
 		if n.Op == "sql" { // it only reads: it runs on the sample outputs (flowsql.go)
-			out, err = sqlStep(h.ctx, &f, n, sample)
+			out, err = sqlStep(fs.ctx(), &f, n, sample)
 			break
 		}
 		out, err = flow.Transform(*n, in, sample)
@@ -389,7 +424,7 @@ func (h *Hub) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.Data) Flow
 
 // FlowOps describes the transformations, merge modes, formats and input
 // types the designer offers.
-func (h *Hub) FlowOps() map[string]any {
+func (fs *flowsService) FlowOps() map[string]any {
 	ops := map[string]flow.Op{}
 	for k, v := range flow.Ops {
 		ops[k] = v
@@ -403,10 +438,10 @@ func (h *Hub) FlowOps() map[string]any {
 // follow from their input, and samples — the designer's sample data, then
 // the outputs of the flow's last run. It is metadata for the designer and
 // is not sent to the AI.
-func (h *Hub) FlowShapes(f flow.Flow, samples map[string]string) map[string]flow.StepShape {
+func (fs *flowsService) FlowShapes(f flow.Flow, samples map[string]string) map[string]flow.StepShape {
 	hints := flow.ShapeHints{Tools: map[string]*flow.Schema{}, ToolsBy: map[string]map[string]map[string]*flow.Schema{}, Samples: map[string]string{}}
-	exts, _ := h.Extensions()
-	for _, e := range append(exts, h.FlowBuiltinTools()...) {
+	exts, _ := fs.tools.Extensions()
+	for _, e := range append(exts, fs.tools.FlowBuiltinTools()...) {
 		if e.Output != nil {
 			hints.Tools[e.Name] = e.Output
 		}
@@ -414,7 +449,7 @@ func (h *Hub) FlowShapes(f flow.Flow, samples map[string]string) map[string]flow
 			hints.ToolsBy[e.Name] = e.OutputBy
 		}
 	}
-	for id, s := range h.lastFlowOutputs(f.ID) {
+	for id, s := range fs.lastFlowOutputs(f.ID) {
 		hints.Samples[id] = s
 	}
 	for id, s := range samples {
@@ -427,12 +462,12 @@ func (h *Hub) FlowShapes(f flow.Flow, samples map[string]string) map[string]flow
 
 // lastFlowOutputs: the step outputs of the flow's latest run (complete
 // ones only), to learn shapes from.
-func (h *Hub) lastFlowOutputs(flowID string) map[string]string {
+func (fs *flowsService) lastFlowOutputs(flowID string) map[string]string {
 	out := map[string]string{}
 	if flowID == "" {
 		return out
 	}
-	runs, err := h.FlowRuns(40)
+	runs, err := fs.runs.FlowRuns(40)
 	if err != nil {
 		return out
 	}
@@ -440,7 +475,7 @@ func (h *Hub) lastFlowOutputs(flowID string) map[string]string {
 		if r.Workflow != flowID {
 			continue
 		}
-		st, err := h.FlowRun(r.ID)
+		st, err := fs.runs.FlowRun(r.ID)
 		if err != nil {
 			continue
 		}
