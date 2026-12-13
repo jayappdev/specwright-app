@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -111,12 +112,18 @@ func TestToolsFromFlowWrightsHomeWorkOutside(t *testing.T) {
 	case <-time.After(2 * time.Minute):
 		t.Fatal("the tools did not answer")
 	}
-	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != len(in) {
-		t.Fatalf("%d answers to %d calls:\n%s", len(lines), len(in), out.String())
+	// answers by id: read-only calls (read_file) may answer out of order
+	byID := map[int]string{}
+	for _, l := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var a struct{ ID int }
+		_ = json.Unmarshal([]byte(l), &a)
+		byID[a.ID] = l
+	}
+	if len(byID) != len(in) {
+		t.Fatalf("%d answers to %d calls:\n%s", len(byID), len(in), out.String())
 	}
 	for i := 0; i < 2*len(names); i++ {
-		l, n := lines[i], names[i%len(names)]
+		l, n := byID[i+1], names[i%len(names)]
 		for _, want := range []string{"dir=" + realCode, "version=7.1", "self=" + realHome} {
 			if !strings.Contains(l, want) {
 				t.Fatalf("%s does not show %q:\n%s", n, want, l)
@@ -126,10 +133,10 @@ func TestToolsFromFlowWrightsHomeWorkOutside(t *testing.T) {
 			t.Fatalf("%s failed: %s", n, l)
 		}
 	}
-	if l := lines[len(lines)-2]; !strings.Contains(l, "7.1") || strings.Contains(l, `"isError":true`) {
+	if l := byID[id]; !strings.Contains(l, "7.1") || strings.Contains(l, `"isError":true`) {
 		t.Fatalf("read_file of the code: %s", l)
 	}
-	if l := lines[len(lines)-1]; !strings.Contains(l, "pwd -P") || strings.Contains(l, `"isError":true`) {
+	if l := byID[id+1]; !strings.Contains(l, "pwd -P") || strings.Contains(l, `"isError":true`) {
 		t.Fatalf("read_file of a tool kept in ~/.flowwright: %s", l)
 	}
 	t.Logf("checked %v", names)
