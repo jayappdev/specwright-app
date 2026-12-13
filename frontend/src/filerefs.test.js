@@ -29,4 +29,19 @@ describe("findFileRefs", () => {
   it("finds a quoted path with spaces", () =>
     expect(findFileRefs("open `My Project/a b.txt` please")[0]?.path).toBe("My Project/a b.txt"));
   it("skips URLs", () => expect(findFileRefs("go to https://example.com/x/y.html")).toEqual([]));
+  // A quoted command full of slashes that is not one path once backtracked
+  // exponentially: a verify-S6.md like this froze the file preview.
+  it("stays fast on a quoted command with many slashes", () => {
+    const dirs = Array.from({ length: 60 }, (_, i) => "m" + i).join("/");
+    const text =
+      "Ran `mvn -q -pl " + dirs + " test` and `git diff src/main/java/com/acme/A.java " + dirs + "`\n";
+    const start = performance.now();
+    const refs = findFileRefs(text);
+    expect(performance.now() - start).toBeLessThan(200);
+    expect(refs.map((r) => r.path)).toEqual(["src/main/java/com/acme/A.java"]);
+  });
+  it("still finds a quoted path with spaces in its folders", () =>
+    expect(findFileRefs('see "~/Library/Application Support/FlowWright/x.json"')[0]?.path).toBe(
+      "~/Library/Application Support/FlowWright/x.json",
+    ));
 });

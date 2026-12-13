@@ -26,9 +26,11 @@ const PATH_IN_TEXT = new RegExp(
   `(^|[\\s(\\[{<'"\`=,;:|>])(${PATH_SRC})(?=$|[\\s)\\]}>'"\`,;:!?|]|\\.(?:\\s|$))`,
   "gi",
 );
-// a whole string that is one path (spaces allowed inside, e.g. "Application Support")
+// a whole string that is one path (spaces allowed inside, e.g. "Application Support").
+// A folder name never holds "/": with it, a long quoted command full of
+// slashes that is not a path backtracked exponentially and froze the page.
 const WHOLE_PATH = new RegExp(
-  `^(?:~\\/|\\.{1,2}\\/|\\/)?(?:[^\\n\`'"<>|*?]+\\/)*(?:[^\\s/\`'"<>|*?][^/\`'"<>|*?\\n]*\\.(?:${EXT_RE})|(?:${SPECIAL}))(?::(\\d+)(?::\\d+)?|#L(\\d+))?$`,
+  `^(?:~\\/|\\.{1,2}\\/|\\/)?(?:[^\\n\`'"<>|*?/]+\\/)*(?:[^\\s/\`'"<>|*?][^/\`'"<>|*?\\n]*\\.(?:${EXT_RE})|(?:${SPECIAL}))(?::(\\d+)(?::\\d+)?|#L(\\d+))?$`,
   "i",
 );
 
@@ -64,11 +66,12 @@ export function findFileRefs(text) {
     const ref = /\s/.test(m[2]) ? wholeFileRef(m[2]) : null;
     if (ref) out.push({ index: m.index + 1, length: m[2].length, raw: m[2], ...ref });
   }
+  const quotedRefs = out.slice(); // only these can overlap what follows
   PATH_IN_TEXT.lastIndex = 0;
   while ((m = PATH_IN_TEXT.exec(text))) {
     const raw = m[2],
       index = m.index + m[1].length;
-    if (out.some((o) => index < o.index + o.length && index + raw.length > o.index)) continue;
+    if (quotedRefs.some((o) => index < o.index + o.length && index + raw.length > o.index)) continue;
     const before = text.slice(Math.max(0, index - 8), index);
     if (/:\/\/[^\s]*$/.test(before) || (/[\w.-]$/.test(before) && !/[\s([{<'"`=,;:|>]$/.test(before)))
       continue; // inside a URL or word
