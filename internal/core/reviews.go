@@ -143,10 +143,8 @@ func (h *Hub) startReviews(step, run string, again bool) ([]string, error) {
 	if len(todo) == 0 {
 		return nil, errNoReviewers
 	}
-	path := h.reviewsPath(step)
-	if _, err := harness.UpdateReviews(path, func(rs []harness.Review) ([]harness.Review, error) { return append(rs, todo...), nil }); err != nil {
-		return nil, err
-	}
+	// held before they are saved as running: a reader in between would
+	// take a running review nobody holds for an interrupted one
 	var ids []string
 	h.mu.Lock()
 	if h.reviewing == nil {
@@ -157,6 +155,15 @@ func (h *Hub) startReviews(step, run string, again bool) ([]string, error) {
 		ids = append(ids, r.ID)
 	}
 	h.mu.Unlock()
+	path := h.reviewsPath(step)
+	if _, err := harness.UpdateReviews(path, func(rs []harness.Review) ([]harness.Review, error) { return append(rs, todo...), nil }); err != nil {
+		h.mu.Lock()
+		for _, id := range ids {
+			delete(h.reviewing, id)
+		}
+		h.mu.Unlock()
+		return nil, err
+	}
 	h.Bus.Publish(bus.Event{Type: "harness.changed", Step: step, Summary: fmt.Sprintf("%d review(s) of %s started", len(todo), h.stepTitle(step))})
 	// at once: each is a read-only run of its own, and the approver waits
 	// for the slowest instead of the sum (saving them is locked)
