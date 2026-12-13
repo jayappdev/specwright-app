@@ -35,13 +35,11 @@ func cleanSkillPath(p string) (string, error) { return extension.CleanSkillPath(
 
 // skillDir finds a project skill's folder, turning a single-file skill
 // (<name>.md) into a folder (<name>/SKILL.md) so it can hold more files.
-func (h *Hub) skillDir(root, name string) (rel string, err error) {
+func (ls *librariesService) skillDir(root, name string) (rel string, err error) {
 	if !extension.LibraryNameRE.MatchString(name) {
 		return "", fmt.Errorf("%q is not a skill name", name)
 	}
-	h.mu.RLock()
-	p := h.profile
-	h.mu.RUnlock()
+	_, p := ls.ws.openProject()
 	base := p.LibraryDir(workflow.ProjectSkillsDir)
 	rel = base + "/" + name
 	abs := filepath.Join(root, filepath.FromSlash(rel))
@@ -111,8 +109,8 @@ func skillFilesNote(dir string, files []string) string {
 }
 
 // SaveSkillFile creates, updates or renames a file in a project skill.
-func (h *Hub) SaveSkillFile(r SkillFileSave) ([]workflow.Library, error) {
-	root, err := h.need()
+func (ls *librariesService) SaveSkillFile(r SkillFileSave) ([]workflow.Library, error) {
+	root, err := ls.ws.need()
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +127,7 @@ func (h *Hub) SaveSkillFile(r SkillFileSave) ([]workflow.Library, error) {
 	if strings.TrimSpace(r.Content) == "" {
 		return nil, errors.New("the file is empty")
 	}
-	dir, err := h.skillDir(root, strings.TrimSpace(r.Skill))
+	dir, err := ls.skillDir(root, strings.TrimSpace(r.Skill))
 	if err != nil {
 		return nil, err
 	}
@@ -155,12 +153,12 @@ func (h *Hub) SaveSkillFile(r SkillFileSave) ([]workflow.Library, error) {
 		_ = os.Remove(oldAbs)
 		pruneEmptyDirs(filepath.Dir(oldAbs), filepath.Join(root, filepath.FromSlash(dir)))
 	}
-	return h.Libraries()
+	return ls.Libraries()
 }
 
 // DeleteSkillFile moves a file of a project skill to FlowWright's trash.
-func (h *Hub) DeleteSkillFile(skill, file string) ([]workflow.Library, error) {
-	root, err := h.need()
+func (ls *librariesService) DeleteSkillFile(skill, file string) ([]workflow.Library, error) {
+	root, err := ls.ws.need()
 	if err != nil {
 		return nil, err
 	}
@@ -168,16 +166,16 @@ func (h *Hub) DeleteSkillFile(skill, file string) ([]workflow.Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	dir, err := h.skillDir(root, strings.TrimSpace(skill))
+	dir, err := ls.skillDir(root, strings.TrimSpace(skill))
 	if err != nil {
 		return nil, err
 	}
 	abs := filepath.Join(root, filepath.FromSlash(dir), filepath.FromSlash(rel))
-	if err := h.toTrash(abs); err != nil {
+	if err := ls.toTrash(abs); err != nil {
 		return nil, fmt.Errorf("%s: %v", path.Join(dir, rel), err)
 	}
 	pruneEmptyDirs(filepath.Dir(abs), filepath.Join(root, filepath.FromSlash(dir)))
-	return h.Libraries()
+	return ls.Libraries()
 }
 
 // pruneEmptyDirs removes empty folders from dir up to (not including) stop.
