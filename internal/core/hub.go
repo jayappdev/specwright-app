@@ -88,6 +88,7 @@ type Hub struct {
 	admin     *adminService
 	secretKey []byte            // the passphrase-protected secrets key, unlocked (secretkey.go)
 	lib       *librariesService // corporate libraries, project skills and scripts (libraries.go)
+	flows     *flowsService     // the flow designer (flows.go)
 	tools     *builtin.Box      // built-in agent tools (read_file, edit_file, …)
 	aiShimDir string            // claude/copilot launchers put first on tools' PATH ("" = off)
 	// Chatflow memory: the open project's .codegen/memory.db (chatmemory.go)
@@ -166,6 +167,7 @@ func New(o Options) (*Hub, error) {
 	h.admin = newAdminService(st.Dir(), extension.NewManagedStore(filepath.Join(st.Dir(), "managed-tools.json")))
 	_, _ = store.Claim(h.appClaim()) // this window uses the data folder: no move while it runs (apphome.go)
 	h.lib = newLibrariesService(st.Dir(), h.admin, h)
+	h.flows = &flowsService{ws: h, tools: h, runs: h, ctx: func() context.Context { return h.ctx }}
 	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()
 	if o.AIShimExe != "" {

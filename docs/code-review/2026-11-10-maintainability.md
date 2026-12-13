@@ -62,7 +62,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
   - [x] `SecretsService` (session values, environment, keychain, asking, redaction registration) (2026-12-11: `secretsService` in `secrets.go`, own lock; depends on the redactor, the bus, a `projectSecretSource` and a run-of-context func; the Hub's secret methods delegate)
   - [x] `AdminService` (key, unlock, trust, managed tool catalog) (2026-12-11: `adminService` in `admin.go`, own lock; depends on the store folder and the managed-tools catalog; the Hub's admin methods delegate)
   - [x] `Libraries` (corporate catalog + sync, project skills/scripts) (2026-12-13: `librariesService` in `libraries.go`, `skillfiles.go` and `skillversions.go`; it reads the open project through a small `libraryWorkspace` view instead of `h.mu`. GitHub import, library zips and script generation stay on `Hub` and call it)
-  - [ ] `Flows` (designer CRUD, import/export, validation, preview)
+  - [x] `Flows` (designer CRUD, import/export, validation, preview) (2026-12-13: `flowsService` in `flows.go`, stateless; it sees the rest of the app through `flowWorkspace`, `flowTooling` and `flowRunHistory`. The AI designer and wizard stay on `Hub`)
   - [ ] `Results` (run results folders, digests, threads, continuation)
   - [ ] `Hub` keeps the workspace and wiring; the app layer (`app.go`) stays a thin binding layer.
 
@@ -160,7 +160,7 @@ cases were done on 2026-12-11.
    - [x] P6: batch re-renders, save prefs only on change, evict old events
 3. **Then**
    - [x] P4: extract `internal/flowrun` behind interfaces
-   - [ ] P3: split `Hub` into services, one area at a time (partly: `SecretsService` and `AdminService` on 2026-12-11, `Libraries` on 2026-12-13; `Flows` and `Results` remain, and they share `h.mu` with the workspace and profile)
+   - [ ] P3: split `Hub` into services, one area at a time (partly: `SecretsService` and `AdminService` on 2026-12-11, `Libraries` and `Flows` on 2026-12-13; `Results` remains, and they share `h.mu` with the workspace and profile)
 4. **Ongoing**
    - [ ] Split large React views and the CSS by feature
    - [ ] Unify naming
