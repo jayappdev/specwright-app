@@ -207,6 +207,18 @@ install. The steps wait until a check passes, or until you choose **Go
 ahead without a working build** and say why. The agent is told the
 result (and your reason), and a later passing check clears the skip.
 
+### Slices tested by the app
+With build and test commands in the build check, **Next slice** does not
+leave the testing to the agent. The agent makes the slice's change and
+compiles it; then the app runs the build and test commands itself,
+without AI. When one fails, the agent gets the failing command and its
+last lines in the same conversation and fixes it, up to 3 times. A slice
+that passes is ticked and logged by the app; one that still fails is left
+NOT DONE, its changes kept. **Verify slice** does not run the same
+commands again while the project has not changed since. The run's "Where
+the time went" bar shows the commands the app ran. Without build
+commands, the agent tests each slice itself, as before.
+
 ### Chat about the work afterwards
 When a piece of work is done (or at any time), **Chat about this work**
 on the Change report and on Requirements, and **Chat about the code** on

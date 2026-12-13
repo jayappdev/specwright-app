@@ -85,26 +85,30 @@ func TestVerifySliceWithoutAI(t *testing.T) {
 	if strings.Contains(string(b3), "Checked by the app") {
 		t.Fatal("the last slice is the agent's:", string(b3))
 	}
-	if len(app) != 4 || !strings.Contains(app[1], "S1 a: VERIFIED by the app") || !strings.Contains(app[1], "2 slices left") {
+	// Next slice runs the commands once per slice; Verify slice reuses
+	// that run while the project has not changed (slicetest.go)
+	if len(app) != 10 || !strings.Contains(app[1], "S1 a: the build and the tests pass") || !strings.Contains(app[2], "has not changed since") ||
+		!strings.Contains(app[3], "S1 a: VERIFIED by the app") || !strings.Contains(app[3], "2 slices left") {
 		t.Fatalf("%q", app)
 	}
 }
 
-// When the build or the tests fail, the agent checks the slice, told what
-// failed; a slice Next slice could not finish is the agent's.
+// When the build or the tests fail at Verify slice, the agent checks the
+// slice, told what failed; a slice Next slice could not finish is the
+// agent's.
 func TestVerifySliceAgentWhenItFails(t *testing.T) {
 	h, dir := startSliced(t, "## C1 Build\n- [ ] S1 a: a\n- [ ] S2 b: b\n")
-	if _, err := h.SaveBuildCommands([]CheckCommand{{ID: "build", Label: "Build", Command: "echo compiling"}, {ID: "test", Label: "Test", Command: "echo 'OrderTest failed' && exit 3"}}); err != nil {
+	// the tests pass once (at the end of Next slice S1), then fail
+	runs := filepath.Join(t.TempDir(), "runs")
+	test := `if [ -f '` + runs + `' ]; then echo 'OrderTest failed'; exit 3; fi; touch '` + runs + `'`
+	if _, err := h.SaveBuildCommands([]CheckCommand{{ID: "build", Label: "Build", Command: "echo compiling"}, {ID: "test", Label: "Test", Command: test}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.SkipBuildCheck("the commands are the test's"); err != nil {
 		t.Fatal(err)
 	}
-	msg, app := runSlices(t, h)
-	if !strings.Contains(msg, "All 2 slices") {
-		t.Fatal(msg)
-	}
-	if len(app) != 2 || !strings.Contains(app[1], "Test failed (exit 3): the agent checks S1") {
+	_, app := runSlices(t, h)
+	if len(app) < 4 || !strings.Contains(app[1], "S1 a: the build and the tests pass") || !strings.Contains(app[3], "Test failed (exit 3): the agent checks S1") {
 		t.Fatalf("%q", app)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "verify-S1.md"))

@@ -112,11 +112,12 @@ func (h *Hub) trackPersonaPrompt(root, stepID string) (string, *harness.Persona,
 		return "", nil, nil
 	}
 	var b strings.Builder
-	note := trackPersonaNote
+	note, body := trackPersonaNote, p.Body
 	if slices.Contains(sliceLoop, h.stepCmd(stepID)) {
 		note += " " + sliceScope
+		body = personaCore(body)
 	}
-	fmt.Fprintf(&b, "## Persona: %s\nYou do this step as the %s. %s\n\n%s\n", p.Name, p.Name, note, p.Body)
+	fmt.Fprintf(&b, "## Persona: %s\nYou do this step as the %s. %s\n\n%s\n", p.Name, p.Name, note, body)
 	var queries []string
 	h.mu.RLock()
 	if i := h.wf.Index(stepID); i >= 0 {
@@ -174,4 +175,19 @@ func (h *Hub) TrackLeads() (map[string]StepLead, error) {
 		}
 	}
 	return out, nil
+}
+
+// personaCore: a persona for a slice, which is small and repeated many
+// times: who it is (the text before its first section) and what it never
+// does. Its duties are written for a whole feature (tasks, design
+// patterns, reviewing the branch's diff), which a slice skips anyway.
+func personaCore(body string) string {
+	parts := strings.Split(body, "\n## ")
+	out := []string{strings.TrimSpace(parts[0])}
+	for _, sec := range parts[1:] {
+		if strings.HasPrefix(strings.ToLower(sec), "you never") {
+			out = append(out, "## "+strings.TrimSpace(sec))
+		}
+	}
+	return strings.Join(out, "\n\n")
 }
