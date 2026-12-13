@@ -605,6 +605,9 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 }
 
 func checkLoop(d *loop.Detector, ev agent.Event) *loop.Verdict {
+	if part, _ := ev.Data["part"].(string); part != "" {
+		return nil // a part of a split step, run beside others: it has a loop check of its own
+	}
 	if by, _ := ev.Data["by"].(string); by == "app" {
 		// the app's own commands (a slice's build and tests) are not the
 		// agent repeating itself, and what the agent does after them

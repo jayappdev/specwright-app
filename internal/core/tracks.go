@@ -125,6 +125,18 @@ func short(c string) string {
 	return c
 }
 
+// unitPages: what a module's page in code-units/ holds (Discover, and
+// its parts when it is split by module: discoversplit.go).
+const unitPages = `every code unit in it (a class, a struct or type with its methods, a file of functions, a UI component, a job, a command or endpoint handler), each under its own heading "### <unit id>" (its qualified name, e.g. orders.OrderPricing, kept the same across updates) with:
+  - Where: path:line, and its kind.
+  - What it does: its behaviour, inputs and outputs, in a few lines.
+  - Purpose: why it exists, the use case it serves, and its requirements (EX-…).
+  - Special: what a change to it must know: side effects (database, files, network, messages), state, caching, concurrency, transactions and retries, security checks, configuration and feature flags, reflection, generated code or framework magic, workarounds and TODOs, performance traps. "Nothing special" when there is none.
+  - Uses / used by: the units it calls and those that call it, as links to their headings.
+  - Tests: the tests that cover it, or "no test".
+  Data holders, constants and generated code get one line each under "Minor units", not a section.
+`
+
 // trackGuide is how to run a track step in this project.
 func trackGuide(dir, project, track, cmd string) string {
 	t := workflow.TrackByID(track)
@@ -167,15 +179,7 @@ func trackGuide(dir, project, track, cmd string) string {
 - current-state.md: what the system does (for whom, its main use cases), its modules and what each is for, its entry points (APIs, screens, jobs, commands), data stores and their main tables, integrations, how to build, test and run it (the exact commands, and whether they work now: run the build and the tests once and record the results: which pass, which fail), and its risky areas (no tests, complex, changed often: git log helps).
 - requirements.md: what it does today, as EARS requirements grouped by module, each with an id (EX-001, EX-002…), the code that does it (file) and the tests that cover it, or "no test". Only behaviour the code or the tests show; mark a guess [UNSURE].
 - conventions.md: the project's principles as its code shows them: language and framework versions, layout and layering, naming, error handling, logging, configuration, the test framework and style. Every change follows them.
-- code-units/<module>.md, one page per module: every code unit in it (a class, a struct or type with its methods, a file of functions, a UI component, a job, a command or endpoint handler), each under its own heading "### <unit id>" (its qualified name, e.g. orders.OrderPricing, kept the same across updates) with:
-  - Where: path:line, and its kind.
-  - What it does: its behaviour, inputs and outputs, in a few lines.
-  - Purpose: why it exists, the use case it serves, and its requirements (EX-…).
-  - Special: what a change to it must know: side effects (database, files, network, messages), state, caching, concurrency, transactions and retries, security checks, configuration and feature flags, reflection, generated code or framework magic, workarounds and TODOs, performance traps. "Nothing special" when there is none.
-  - Uses / used by: the units it calls and those that call it, as links to their headings.
-  - Tests: the tests that cover it, or "no test".
-  Data holders, constants and generated code get one line each under "Minor units", not a section.
-- index.md: the global index of the code. A table per module (module, path, what it is for, its page), then a table of every code unit: id (a link to its section in code-units/), kind, where (path:line), what it does in one line, its requirements (EX-…) and its tests. Every unit in code-units/ is in it, and every link resolves. End with "Coverage": the modules documented, and those not yet (with why); when the code is too large for one run, document first what the input asks for, then the entry points and the risky areas, and leave the rest listed there for the next Discover.
+- code-units/<module>.md, one page per module: ` + unitPages + `- index.md: the global index of the code. A table per module (module, path, what it is for, its page), then a table of every code unit: id (a link to its section in code-units/), kind, where (path:line), what it does in one line, its requirements (EX-…) and its tests. Every unit in code-units/ is in it, and every link resolves. End with "Coverage": the modules documented, and those not yet (with why); when the code is too large for one run, document first what the input asks for, then the entry points and the risky areas, and leave the rest listed there for the next Discover.
 - glossary.md: the domain's words as the users and the code use them, in one table: term, what it means, its other names (synonyms, abbreviations, its names in the code), the code units that hold it (links to their sections in code-units/) and its requirements (EX-…). Every term a requirement or a unit page uses that a newcomer would not know.
 - commit.txt: the commit you documented (git rev-parse HEAD), or "none" outside git.
 

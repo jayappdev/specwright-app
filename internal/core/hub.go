@@ -1222,6 +1222,18 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	if checksItself(st.Cmd) {
 		o.Wrap = h.appCheckFor() // the build and the tests without AI first (appcheck.go)
 	}
+	if st.Cmd == workflow.DiscoverCmd {
+		// several modules, no baseline yet: their pages in parallel runs
+		// first (discoversplit.go)
+		pdir, project := h.trackProjectDir(h.Root())
+		base := baselineDir + "/"
+		if project != "" {
+			base = project + "/" + base
+		}
+		if split := h.discoverSplitFor(pdir, base, st.Input); split != nil {
+			o.Wrap = split
+		}
+	}
 	if st.Cmd == workflow.SliceCmd {
 		// the agent edits and compiles; the app runs the tests (slicetest.go);
 		// the slice's files are named (slicefiles.go), and the conversation

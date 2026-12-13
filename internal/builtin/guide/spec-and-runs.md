@@ -185,6 +185,18 @@ Steps read them through the `spec_index` tool:
 The Requirements tab shows each document's size and what the last step
 runs read against the whole. Each run's history records it too.
 
+### Discover in parts
+On a project with several modules (Maven modules, Gradle subprojects, npm
+workspaces, or a Go project's packages) and no baseline yet, **Discover**
+writes the module pages in `code-units/` in parts: up to six runs, three
+at a time, each in a conversation of its own. Then the step's own run
+writes the rest of the baseline (current-state, requirements,
+conventions, the index and the glossary) from those pages, and writes any
+page a part did not. Small projects (under about 80 source files), a
+single module, and updating an existing baseline keep one run. Each part
+is a run of the agent: with Copilot, each costs premium requests, and the
+step's budget covers them all.
+
 ### Build check (existing projects)
 Before a step that changes or tests code (Reproduce, Characterize, Fix,
 Implement, a slice), the project must build. The **Build check** card on
