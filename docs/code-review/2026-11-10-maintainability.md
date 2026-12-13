@@ -63,8 +63,9 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
   - [x] `AdminService` (key, unlock, trust, managed tool catalog) (2026-12-11: `adminService` in `admin.go`, own lock; depends on the store folder and the managed-tools catalog; the Hub's admin methods delegate)
   - [x] `Libraries` (corporate catalog + sync, project skills/scripts) (2026-12-13: `librariesService` in `libraries.go`, `skillfiles.go` and `skillversions.go`; it reads the open project through a small `libraryWorkspace` view instead of `h.mu`. GitHub import, library zips and script generation stay on `Hub` and call it)
   - [x] `Flows` (designer CRUD, import/export, validation, preview) (2026-12-13: `flowsService` in `flows.go`, stateless; it sees the rest of the app through `flowWorkspace`, `flowTooling` and `flowRunHistory`. The AI designer and wizard stay on `Hub`)
-  - [ ] `Results` (run results folders, digests, threads, continuation)
+  - [x] `Results` (run results folders, digests, threads, continuation) (2026-12-13: `resultsService` in `results.go`; it owns the closing flag and the wait for folders being written, under its own lock instead of `h.mu`, and sees the app through `resultsWorkspace`. `RevealPath` moved to `preview.go`, since it is not about results)
   - [ ] `Hub` keeps the workspace and wiring; the app layer (`app.go`) stays a thin binding layer.
+    Not yet (2026-12-13): the five areas above are services, but `Hub` still holds workflow runs, the playground, extensions, flow runs, metrics, chats and more, with 814 methods counting the façades.
 
 ### P4. The flow executor is one 1,456-line file
 - **Evidence:** `internal/core/flowrun.go` holds the run API, scheduling, items/repeat, step execution, reviews and iteration, tool calls, agent calls, shell commands, input/output files and keychain-free credential plumbing. Functions: `execStep` 153 lines, `execFlow` 97, `reviewStep` 96, `flowTool` 93, `flowAgent` 85.
@@ -160,7 +161,7 @@ cases were done on 2026-12-11.
    - [x] P6: batch re-renders, save prefs only on change, evict old events
 3. **Then**
    - [x] P4: extract `internal/flowrun` behind interfaces
-   - [ ] P3: split `Hub` into services, one area at a time (partly: `SecretsService` and `AdminService` on 2026-12-11, `Libraries` and `Flows` on 2026-12-13; `Results` remains, and they share `h.mu` with the workspace and profile)
+   - [ ] P3: split `Hub` into services, one area at a time (partly: `SecretsService` and `AdminService` on 2026-12-11, `Libraries`, `Flows` and `Results` on 2026-12-13; the five areas this review named are done, and the rest of `Hub` (runs, extensions, flow runs, chats) is still one type, and they share `h.mu` with the workspace and profile)
 4. **Ongoing**
    - [ ] Split large React views and the CSS by feature
    - [ ] Unify naming
