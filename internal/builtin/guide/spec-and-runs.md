@@ -185,6 +185,18 @@ Steps read them through the `spec_index` tool:
 The Requirements tab shows each document's size and what the last step
 runs read against the whole. Each run's history records it too.
 
+### Discover in parts
+On a project with several modules (Maven modules, Gradle subprojects, npm
+workspaces, or a Go project's packages) and no baseline yet, **Discover**
+writes the module pages in `code-units/` in parts: up to six runs, three
+at a time, each in a conversation of its own. Then the step's own run
+writes the rest of the baseline (current-state, requirements,
+conventions, the index and the glossary) from those pages, and writes any
+page a part did not. Small projects (under about 80 source files), a
+single module, and updating an existing baseline keep one run. Each part
+is a run of the agent: with Copilot, each costs premium requests, and the
+step's budget covers them all.
+
 ### Build check (existing projects)
 Before a step that changes or tests code (Reproduce, Characterize, Fix,
 Implement, a slice), the project must build. The **Build check** card on
@@ -199,9 +211,13 @@ those steps (and on Discover) shows:
   FlowWright does not install software itself;
 - the commands that install the dependencies, build and test (Python in
   a `.venv`). **Change** replaces them with your own.
+- a **Format a slice's files** command, when the project has a formatter:
+  gofmt, or Prettier, Ruff or Black, Spotless (Maven) and `dotnet format`
+  when the project uses them. `{files:.java}` in it names the files a
+  slice changed, `{regex:.java}` lists them as regexes (Spotless).
 
 **Run the build check** runs them in the project folder, one after
-another; the first that fails stops it and shows its last lines. **Ask AI
+another (all but the format command); the first that fails stops it and shows its last lines. **Ask AI
 for help** opens Ask AI with the failure, to explain it and what to
 install. The steps wait until a check passes, or until you choose **Go
 ahead without a working build** and say why. The agent is told the
@@ -210,8 +226,9 @@ result (and your reason), and a later passing check clears the skip.
 ### Slices tested by the app
 With build and test commands in the build check, **Next slice** does not
 leave the building or the testing to the agent. The agent only makes the
-slice's change; then the app runs the build and test commands itself,
-without AI. When one fails, the agent gets the failing command and its
+slice's change; then the app formats the files the slice changed (when
+the build check has a format command) and runs the build and test
+commands itself, without AI. When one fails, the agent gets the failing command and its
 last lines in the same conversation and fixes it: up to 3 times for the
 build and 3 times for the tests. When it still fails, the agent's most
 capable model (Opus, for Claude Code) gets one more go before the slice

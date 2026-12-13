@@ -12,6 +12,16 @@ import { askText } from "../Dialog.jsx";
 import { CopyButton } from "../CopyButton.jsx";
 
 // the track steps that wait for a passing check (core needsBuild)
+// the build check's commands, in the order they run (core/buildcheck.go);
+// format runs only on a slice's files (core/formatslice.go)
+const CHECK_IDS = ["deps", "build", "test", "format"];
+const CHECK_LABELS = {
+  deps: "Install dependencies",
+  build: "Build",
+  test: "Test",
+  format: "Format a slice's files",
+};
+
 export const NEEDS_BUILD = new Set([
   "/flowwright.reproduce",
   "/flowwright.characterize",
@@ -194,27 +204,27 @@ export function BuildCheckCard({ st }) {
         </div>
         {edit ? (
           <>
-            {["deps", "build", "test"].map((id) => {
+            {CHECK_IDS.map((id) => {
               const x = edit.find((e) => e.id === id);
               return (
-                <label key={id} className="bc-edit">
-                  <span>{{ deps: "Install dependencies", build: "Build", test: "Test" }[id]}</span>
+                <label
+                  key={id}
+                  className="bc-edit"
+                  title={
+                    id === "format"
+                      ? "Run by Next slice on the files the slice changed, before the build; never by the build check. {files:.java} names those files, {regex:.java} lists them as regexes (Spotless)."
+                      : undefined
+                  }
+                >
+                  <span>{CHECK_LABELS[id]}</span>
                   <input
                     value={x?.command || ""}
-                    placeholder="(none)"
+                    placeholder={id === "format" ? "(none) e.g. gofmt -w {files:.go}" : "(none)"}
                     onChange={(e) => {
                       const v = e.target.value;
                       if (x) x.command = v;
-                      else
-                        edit.push({
-                          id,
-                          label: { deps: "Install dependencies", build: "Build", test: "Test" }[id],
-                          command: v,
-                        });
-                      edit.sort(
-                        (a, b) =>
-                          ["deps", "build", "test"].indexOf(a.id) - ["deps", "build", "test"].indexOf(b.id),
-                      );
+                      else edit.push({ id, label: CHECK_LABELS[id], command: v });
+                      edit.sort((a, b) => CHECK_IDS.indexOf(a.id) - CHECK_IDS.indexOf(b.id));
                       setEdit([...edit]);
                     }}
                   />
@@ -248,6 +258,12 @@ export function BuildCheckCard({ st }) {
               return (
                 <li key={x.id}>
                   <span className="bc-label">{x.label}</span> <code>{x.command}</code>
+                  {x.id === "format" && (
+                    <small className="muted">
+                      {" "}
+                      · run by Next slice on the files it changed, not by this check
+                    </small>
+                  )}
                   {c.running === x.label && <span className="bc-chip run">running…</span>}
                   {!c.running && r && (
                     <span className={"bc-chip " + (r.ok ? "ok" : "bad")}>
