@@ -75,6 +75,9 @@ type CheckResult struct {
 	Seconds float64 `json:"seconds"`
 	Output  string  `json:"output"` // its last lines
 	OK      bool    `json:"ok"`
+	// failing: the tests a failed test command's whole output names
+	// (focusedtests.go), for a rerun of just those
+	failing []string
 }
 
 // BuildRun is one run of the check.
@@ -265,6 +268,7 @@ func runCheckCommand(ctx context.Context, dir string, c CheckCommand, redact fun
 	out, err := cmd.CombinedOutput()
 	r := CheckResult{ID: c.ID, Command: c.Command, Seconds: time.Since(start).Seconds(), Output: tailLines(redact(string(out)), 60, 8000)}
 	if err != nil {
+		_, r.failing = failingTests(c.Command, string(out))
 		r.Exit = -1
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
