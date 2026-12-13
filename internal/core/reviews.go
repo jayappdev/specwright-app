@@ -147,11 +147,11 @@ func (h *Hub) startReviews(step, run string, again bool) ([]string, error) {
 	}
 	h.mu.Unlock()
 	h.Bus.Publish(bus.Event{Type: "harness.changed", Step: step, Summary: fmt.Sprintf("%d review(s) of %s started", len(todo), h.stepTitle(step))})
-	go func() {
-		for i, r := range todo {
-			h.runReview(path, r, personas[i])
-		}
-	}()
+	// at once: each is a read-only run of its own, and the approver waits
+	// for the slowest instead of the sum (saving them is locked)
+	for i, r := range todo {
+		go h.runReview(path, r, personas[i])
+	}
 	return ids, nil
 }
 

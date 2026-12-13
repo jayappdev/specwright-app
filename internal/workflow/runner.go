@@ -605,6 +605,13 @@ func (rn *Runner) once(parent context.Context, run *Run, drv agent.Driver, o Sta
 }
 
 func checkLoop(d *loop.Detector, ev agent.Event) *loop.Verdict {
+	if by, _ := ev.Data["by"].(string); by == "app" {
+		// the app's own commands (a slice's build and tests) are not the
+		// agent repeating itself, and what the agent does after them
+		// answers something new: a fresh start
+		d.Reset()
+		return nil
+	}
 	switch ev.Type {
 	case "tool.call":
 		name, _ := ev.Data["tool"].(string)

@@ -139,7 +139,7 @@ func (h *Hub) decidePolicy(ctx context.Context, req extension.PermissionRequest)
 			}
 		}
 	}
-	if h.projectAllows(req.Tool, req.Input) {
+	if h.projectAllows(req.Tool, req.Input) || kind == "command" && h.sliceLoopAllows(ctx, req.Input) {
 		return extension.PermissionAnswer{Allow: true}, true
 	}
 	return extension.PermissionAnswer{}, false

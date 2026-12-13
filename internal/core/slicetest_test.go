@@ -1,9 +1,11 @@
 package core
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +79,9 @@ func TestSliceNotDoneWhenTestsKeepFailing(t *testing.T) {
 	h, dir := startSliced(t, "## C1 Build\n- [ ] S1 a: a\n- [ ] S2 b: b\n")
 	testCommands(t, h, "echo 'OrderTest failed' && exit 3")
 	app := sliceOnce(t, h)
-	if len(app) != 8 || !strings.Contains(app[5], "(3 of 3)") || !strings.Contains(app[7], "S1 a: NOT DONE: Test still fails after 3 fixes (exit 3)") {
+	// three fixes, then one more by the most capable model, then NOT DONE
+	if len(app) != 10 || !strings.Contains(app[5], "(3 of 3)") || !strings.Contains(app[7], "one more fix by Mock best, the most capable model") ||
+		!strings.Contains(app[9], "S1 a: NOT DONE: Test still fails after 4 fixes (exit 3)") {
 		t.Fatalf("%q", app)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "slices.md"))
@@ -85,8 +89,34 @@ func TestSliceNotDoneWhenTestsKeepFailing(t *testing.T) {
 		t.Fatal("not ticked:", string(b))
 	}
 	log, _ := os.ReadFile(filepath.Join(dir, "slices-log.md"))
-	if !strings.Contains(string(log), "S1 a: NOT DONE. After 3 fixes, `echo 'OrderTest failed' && exit 3` still fails (exit 3): OrderTest failed") {
+	if !strings.Contains(string(log), "S1 a: NOT DONE. After 4 fixes, `echo 'OrderTest failed' && exit 3` still fails (exit 3): OrderTest failed") {
 		t.Fatal(string(log))
+	}
+}
+
+// The agent no longer compiles: a failing build has fixes of its own, so
+// a slice whose build fails twice and then its tests three times passes.
+func TestSliceBuildFailuresHaveTheirOwnFixes(t *testing.T) {
+	h, dir := startSliced(t, "## C1 Build\n- [ ] S1 a: a\n- [ ] S2 b: b\n")
+	n := filepath.Join(t.TempDir(), "n")
+	// each command counts its runs in a file: the build fails twice, the tests three times
+	count := func(f string, fails int, what string) string {
+		return `c=$(cat '` + f + `' 2>/dev/null || echo 0); c=$((c+1)); echo $c > '` + f + `'; if [ $c -le ` + strconv.Itoa(fails) + ` ]; then echo '` + what + ` failed'; exit 2; fi; echo ok`
+	}
+	if _, err := h.SaveBuildCommands([]CheckCommand{{ID: "build", Label: "Build", Command: count(n+"b", 2, "compile")}, {ID: "test", Label: "Test", Command: count(n+"t", 3, "OrderTest")}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SkipBuildCheck("the commands are the test's"); err != nil {
+		t.Fatal(err)
+	}
+	app := sliceOnce(t, h)
+	joined := strings.Join(app, "\n")
+	if !strings.Contains(joined, "Build failed (exit 2): the agent fixes it (2 of 3)") || !strings.Contains(joined, "Test failed (exit 2): the agent fixes it (3 of 3)") ||
+		!strings.Contains(app[len(app)-1], "S1 a: the build and the tests pass") {
+		t.Fatalf("%q", app)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "slices.md")); !strings.Contains(string(b), "- [x] S1 a") {
+		t.Fatal(string(b))
 	}
 }
 
@@ -105,6 +135,12 @@ func TestSlicePromptAppTested(t *testing.T) {
 	a := appTested(p)
 	if strings.Contains(a, sliceSelfTested) || !strings.Contains(a, sliceAppTested) || !strings.Contains(a, sliceAppRuns) || strings.Contains(a, "running the related tests") {
 		t.Fatal("the app tests it:", a)
+	}
+	// app-tested, the agent neither builds nor compiles: the app's build
+	// does (Modernize's build-first passage too)
+	if !strings.Contains(p, sliceBuildFirstSelf) || strings.Contains(a, sliceBuildFirstSelf) || !strings.Contains(a, sliceBuildFirstApp) ||
+		strings.Contains(a, "compile what it touched") || !strings.Contains(a, "Do not build, compile or run the tests yourself") {
+		t.Fatal("the app builds it:", a)
 	}
 	if h.sliceTestFor() != nil {
 		t.Fatal("no build commands: the agent tests it")
@@ -168,5 +204,26 @@ func TestTestedUnchanged(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dir, "Main.java"), []byte("class Main { int y; }\n"), 0o644)
 	if got, _ := h.testedUnchanged(folder, dir, 2, cmds); got != nil {
 		t.Fatal("the code changed: run again")
+	}
+}
+
+// The last fix's model: the agent's most capable one, unless the step
+// runs on it already.
+func TestSliceStrongerModel(t *testing.T) {
+	h, _ := newHub(t)
+	drv, err := h.Agents.Get("mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &sliceTest{Driver: drv, h: h}
+	ctx := context.Background()
+	if m, label := st.strongerModel(ctx, "mock-fast"); m != "mock-best" || label != "Mock best" {
+		t.Fatal(m, label)
+	}
+	if m, _ := st.strongerModel(ctx, ""); m != "mock-best" {
+		t.Fatal("the agent's default:", m)
+	}
+	if m, _ := st.strongerModel(ctx, "mock-best"); m != "" {
+		t.Fatal("already the most capable:", m)
 	}
 }

@@ -266,6 +266,17 @@ function SliceLoopControl({ p }) {
           <span className="muted">without stopping for approval</span>
         </>
       )}
+      <label
+        className="muted"
+        title="Off unless you turn it on. While Run all slices runs, its steps run the build check's own commands and read-only git commands (status, log, diff, show…) without asking you. Any other command still asks."
+      >
+        <input
+          type="checkbox"
+          checked={!!wf.sliceCommands}
+          onChange={(e) => set(() => backend.SetSliceCommands(e.target.checked))}
+        />{" "}
+        Run the build check's commands and read-only git without asking
+      </label>
     </div>
   );
 }

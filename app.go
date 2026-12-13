@@ -1607,6 +1607,12 @@ func (a *App) MarkObsolete(feature, item, supersededBy, reason, by string) (core
 // without stopping for approval, until every slice passed its check.
 func (a *App) RunAllSlices() (*workflow.Workflow, error) { return ok(a.hub.RunAllSlices()) }
 
+// SetSliceCommands: while Run all slices is on, its steps run the build
+// check's commands and read-only git commands without asking.
+func (a *App) SetSliceCommands(on bool) (*workflow.Workflow, error) {
+	return ok(a.hub.SetSliceCommands(on))
+}
+
 // StopSliceLoop stops Run all slices after the step under way.
 func (a *App) StopSliceLoop() (*workflow.Workflow, error) { return ok(a.hub.StopSliceLoop()) }
 

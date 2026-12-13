@@ -25,7 +25,8 @@ import (
 )
 
 // sliceFixRounds: how many times the agent is given a failure to fix in
-// one run of Next slice before the slice is left NOT DONE.
+// one run of Next slice before the slice is left NOT DONE: as many for the
+// build (the agent does not compile itself) as for the tests.
 const sliceFixRounds = 3
 
 // sliceTested is a run of the app's commands that passed at the end of
@@ -95,7 +96,10 @@ func (t *sliceTest) Run(ctx context.Context, req agent.Request, emit func(agent.
 	if sid == "" {
 		sid = req.SessionID
 	}
-	var failing []string // the tests the last run named as failing
+	var failing []string      // the tests the last run named as failing
+	fixes := map[string]int{} // fixes so far, by what failed: the build, or the tests
+	model := req.Model        // a last fix may be the most capable model's
+	stronger := true          // that last fix is still to come
 	for round := 1; ; round++ {
 		rs, ok := t.test(ctx, emit, round, failing)
 		if ctx.Err() != nil {
@@ -109,14 +113,39 @@ func (t *sliceTest) Run(ctx context.Context, req agent.Request, emit func(agent.
 		}
 		bad := rs[len(rs)-1]
 		failing = bad.failing
-		if round > sliceFixRounds {
-			text := t.notDone(bad, t.cmds[len(rs)-1].Label)
+		// a build that fails is the agent's compile: it no longer compiles
+		// itself, so build failures have fixes of their own
+		kind := "tests"
+		if t.cmds[len(rs)-1].ID == "build" {
+			kind = "build"
+		}
+		fixes[kind]++
+		if fixes[kind] > sliceFixRounds && stronger {
+			// before NOT DONE: one more fix by the most capable model, in
+			// the same conversation, when the step's model is not it
+			stronger = false
+			if best, label := t.strongerModel(ctx, model); best != "" {
+				model = best
+				emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("%s still fails after %d fixes: one more fix by %s, the most capable model, before the slice is left NOT DONE", t.cmds[len(rs)-1].Label, sliceFixRounds, label),
+					Data: map[string]any{"model": best}})
+				fixes[kind] = sliceFixRounds
+			}
+		}
+		if fixes[kind] > sliceFixRounds {
+			fixed := sliceFixRounds
+			if model != req.Model { // and the most capable model's
+				fixed++
+			}
+			text := t.notDone(bad, t.cmds[len(rs)-1].Label, fixed)
 			emit(agent.Event{Type: "app.check", Summary: text})
 			res.Text = strings.TrimSpace(res.Text + "\n\n" + text)
 			return res, nil
 		}
-		emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("%s failed (exit %d): the agent fixes it (%d of %d)", t.cmds[len(rs)-1].Label, bad.Exit, round, sliceFixRounds)})
+		if model == req.Model {
+			emit(agent.Event{Type: "app.check", Summary: fmt.Sprintf("%s failed (exit %d): the agent fixes it (%d of %d)", t.cmds[len(rs)-1].Label, bad.Exit, fixes[kind], sliceFixRounds)})
+		}
 		fix := req
+		fix.Model = model
 		fix.Prompt = slicesFixNote(rs)
 		if sid != "" { // the same conversation: it knows what it changed
 			fix.SessionID, fix.Resume = sid, true
@@ -132,6 +161,34 @@ func (t *sliceTest) Run(ctx context.Context, req agent.Request, emit func(agent.
 			sid = r2.SessionID
 		}
 	}
+}
+
+// strongerModel: the agent's most capable model ("best" tier, an alias
+// that follows the latest version first) and its label, or "" when the
+// agent lists no models or model is already one of the best.
+func (t *sliceTest) strongerModel(ctx context.Context, model string) (string, string) {
+	drv, err := t.h.Agents.Get(t.Name())
+	if err != nil {
+		return "", ""
+	}
+	ml, ok := drv.(agent.ModelLister)
+	if !ok {
+		return "", ""
+	}
+	var best *agent.ModelInfo
+	ms := ml.Models(ctx)
+	for i, m := range ms {
+		if m.ID == model && m.Tier == "best" {
+			return "", ""
+		}
+		if m.Tier == "best" && (best == nil || m.Alias && !best.Alias) {
+			best = &ms[i]
+		}
+	}
+	if best == nil || best.ID == model {
+		return "", ""
+	}
+	return best.ID, best.Label
 }
 
 // test runs the app's commands for one round. After a failure that named
@@ -179,7 +236,7 @@ func slicesFixNote(rs []CheckResult) string {
 			fmt.Fprintf(&b, "- `%s` FAILED (exit %d) after %.0fs; its last lines:\n```\n%s\n```\n", r.Command, r.Exit, r.Seconds, r.Output)
 		}
 	}
-	b.WriteString("Fix that failure, this slice only, on top of your changes (never roll them back), and compile what you changed. Do not run the whole suite: rerun only the failing test when you need to see it, and stop when it compiles: the app runs the tests again. Append to slices-log.md what you fixed.")
+	b.WriteString("Fix that failure, this slice only, on top of your changes (never roll them back). Do not build or run the tests yourself: stop when it is fixed, and the app builds the project and runs the tests again. Append to slices-log.md what you fixed.")
 	return b.String()
 }
 
@@ -226,7 +283,7 @@ func (t *sliceTest) passed(rs []CheckResult) string {
 }
 
 // notDone leaves the slice unticked and logs what still fails.
-func (t *sliceTest) notDone(bad CheckResult, label string) string {
+func (t *sliceTest) notDone(bad CheckResult, label string, fixed int) string {
 	s := t.slice
 	_ = setTick(filepath.Join(t.folder, "slices.md"), s.N, false)
 	last := ""
@@ -235,8 +292,8 @@ func (t *sliceTest) notDone(bad CheckResult, label string) string {
 			last = l
 		}
 	}
-	appendLog(t.folder, fmt.Sprintf("\nS%d %s: NOT DONE. After %d fixes, `%s` still fails (exit %d): %s\n", s.N, s.Name, sliceFixRounds, bad.Command, bad.Exit, oneLine(last, 300)))
-	return fmt.Sprintf("S%d %s: NOT DONE: %s still fails after %d fixes (exit %d). Its changes are kept; the run shows the failure.", s.N, s.Name, label, sliceFixRounds, bad.Exit)
+	appendLog(t.folder, fmt.Sprintf("\nS%d %s: NOT DONE. After %d fixes, `%s` still fails (exit %d): %s\n", s.N, s.Name, fixed, bad.Command, bad.Exit, oneLine(last, 300)))
+	return fmt.Sprintf("S%d %s: NOT DONE: %s still fails after %d fixes (exit %d). Its changes are kept; the run shows the failure.", s.N, s.Name, label, fixed, bad.Exit)
 }
 
 // oneLine: s on one line, at most n characters.
