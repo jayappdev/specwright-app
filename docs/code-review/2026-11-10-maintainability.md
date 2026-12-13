@@ -119,6 +119,7 @@ A whole-codebase review of SpecWright, recorded as a backlog to work through. Ti
 ## Frontend details
 
 - [ ] **Declare all state in one place.** Slices created on the fly: `S.fl`, `S.frun`, `S.pg`, `S.fa`, `S.rulesUi`, and also `S.preview`, `S.dialog`, `S.libEdit`, `S.pgPicker`, `S.recentRuns`, `S.bt`, `S.tb`. Declare them in `store.js` with their shape; move feature actions into feature modules (e.g. `flows/store.js`, `flowrun/store.js`).
+  2026-12-14: declared. The slices named here already were; 75 more used on the fly (`S.kn`, `S.wiz`, `S.mx`, `S.harness`, …) are now listed in `S`, grouped by feature, each `undefined` until first use (as before: `S.connectors` is fetched while undefined). A check finds no `S.*` used and not declared. Still open: moving feature actions into feature modules.
 - [x] **Split large views into folders:**
   - [x] `views/Flows.jsx` → `flows/Canvas.jsx`, `Palette.jsx`, `Inspector.jsx`, `InputsEditor.jsx`, `ArgsEditor.jsx`, `Preview.jsx`, `graph.js`
   - [x] `views/FlowRun.jsx` → `flowrun/Setup.jsx`, `Review.jsx`, `Steps.jsx`, `Outputs.jsx`, `Sidebar.jsx`
