@@ -1,19 +1,19 @@
 package core
 
 import (
-	"codegen/internal/bigout"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
+	"codegen/internal/bigout"
 	"codegen/internal/builtin"
 	"codegen/internal/bus"
 	"codegen/internal/store"
@@ -44,6 +44,46 @@ var (
 // ResultsDir is where run results live in a workspace.
 const ResultsDir = ".codegen/runs"
 
+// resultsService writes and reads run results folders: it writes one when
+// a run ends, and gives a run's digest, its thread, its results and the
+// context a continuation starts from. It keeps only what Close needs to
+// wait for: the folders still being written.
+type resultsService struct {
+	store *store.Store
+	bus   *bus.Bus
+	ws    resultsWorkspace
+
+	mu      sync.Mutex
+	closing bool           // Close has started: no new results writes
+	wg      sync.WaitGroup // results folders being written
+}
+
+// resultsWorkspace is what the results service needs of the rest of the app.
+type resultsWorkspace interface {
+	need() (string, error)                   // the open project's root, or an error
+	Root() string                            // the open project's root ("" when none)
+	FlowRun(id string) (FlowRunState, error) // a flow run's steps, for its results
+}
+
+// begin counts a results folder being written, unless Close has started.
+func (rs *resultsService) begin() bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	if rs.closing {
+		return false
+	}
+	rs.wg.Add(1)
+	return true
+}
+
+// stop refuses new results writes; wait waits for the ones under way.
+func (rs *resultsService) stop() {
+	rs.mu.Lock()
+	rs.closing = true
+	rs.mu.Unlock()
+}
+func (rs *resultsService) wait() { rs.wg.Wait() }
+
 // runResultsDir is the workspace-relative folder of a run.
 func runResultsDir(id string, started time.Time) string {
 	day := started.Format("2006-01-02")
@@ -53,9 +93,10 @@ func runResultsDir(id string, started time.Time) string {
 	return ResultsDir + "/" + day + "/" + id
 }
 
-// watchRunEnds writes results whenever a run ends (started from New).
-func (h *Hub) watchRunEnds() {
-	ch, unsub := h.Bus.Subscribe(256, func(e bus.Event) bool { return e.Type == "run.end" })
+// watchRunEnds writes results whenever a run ends, until ctx is done
+// (started from New).
+func (rs *resultsService) watchRunEnds(ctx context.Context) {
+	ch, unsub := rs.bus.Subscribe(256, func(e bus.Event) bool { return e.Type == "run.end" })
 	go func() {
 		defer unsub()
 		for {
@@ -65,21 +106,17 @@ func (h *Hub) watchRunEnds() {
 					return
 				}
 				id := e.RunID
-				h.mu.Lock()
-				if h.closing {
-					h.mu.Unlock()
+				if !rs.begin() {
 					continue
 				}
-				h.resultsWG.Add(1)
-				h.mu.Unlock()
 				go func() {
-					defer h.resultsWG.Done()
+					defer rs.wg.Done()
 					time.Sleep(150 * time.Millisecond) // let the run record its final state
-					if err := h.WriteRunResults(id); err != nil {
-						h.Bus.Publish(bus.Event{Type: "results.error", RunID: id, Summary: "could not save the run's results: " + err.Error()})
+					if err := rs.WriteRunResults(id); err != nil {
+						rs.bus.Publish(bus.Event{Type: "results.error", RunID: id, Summary: "could not save the run's results: " + err.Error()})
 					}
 				}()
-			case <-h.ctx.Done():
+			case <-ctx.Done():
 				return
 			}
 		}
@@ -120,14 +157,14 @@ func kindOf(r store.Run) string {
 }
 
 // Digest summarizes one run from its record and events.
-func (h *Hub) Digest(id string) (RunDigest, error) {
-	r, err := h.Store.GetRun(id)
+func (rs *resultsService) Digest(id string) (RunDigest, error) {
+	r, err := rs.store.GetRun(id)
 	if err != nil {
 		return RunDigest{ID: id, Missing: true}, fmt.Errorf("no run %s", id)
 	}
 	d := RunDigest{ID: id, Kind: kindOf(r), Title: r.Title, Ask: r.Ask, State: r.State, Started: r.Started, Ended: r.Ended, Agent: r.Agent, Model: r.Model,
 		Usage: r.Usage, Parents: r.Parents, Results: r.Results, Workflow: r.Workflow}
-	evs, _ := h.Store.Events(id)
+	evs, _ := rs.store.Events(id)
 	var texts []string
 	seen := map[string]bool{}
 	for _, e := range evs {
@@ -187,7 +224,7 @@ func firstLine(s string) string {
 
 // Thread returns the runs id continues from, oldest first, ending with id
 // itself (at most 12 runs).
-func (h *Hub) Thread(id string) ([]RunDigest, error) {
+func (rs *resultsService) Thread(id string) ([]RunDigest, error) {
 	var out []RunDigest
 	seen := map[string]bool{}
 	var walk func(string, int)
@@ -196,7 +233,7 @@ func (h *Hub) Thread(id string) ([]RunDigest, error) {
 			return
 		}
 		seen[rid] = true
-		d, err := h.Digest(rid)
+		d, err := rs.Digest(rid)
 		if err != nil {
 			d.Title = "A run that is no longer recorded"
 		}
@@ -215,14 +252,14 @@ func (h *Hub) Thread(id string) ([]RunDigest, error) {
 // continuationContext is the context a new prompt gets from the runs it
 // continues: each run's question and answer (shortened) and its results
 // folder, oldest first.
-func (h *Hub) continuationContext(parents []string) (string, error) {
+func (rs *resultsService) continuationContext(parents []string) (string, error) {
 	var all []RunDigest
 	seen := map[string]bool{}
 	for _, p := range parents {
-		if _, err := h.Store.GetRun(p); err != nil {
+		if _, err := rs.store.GetRun(p); err != nil {
 			return "", fmt.Errorf("the earlier run %s is no longer recorded", p)
 		}
-		th, err := h.Thread(p)
+		th, err := rs.Thread(p)
 		if err != nil {
 			return "", err
 		}
@@ -277,7 +314,7 @@ func (h *Hub) continuationContext(parents []string) (string, error) {
 		if d.Kind != "flow" {
 			continue
 		}
-		if r, err := h.Store.GetRun(d.ID); err == nil && r.Workflow != "" && !seenFlow[r.Workflow] && !strings.HasPrefix(r.Workflow, "draft-") {
+		if r, err := rs.store.GetRun(d.ID); err == nil && r.Workflow != "" && !seenFlow[r.Workflow] && !strings.HasPrefix(r.Workflow, "draft-") {
 			seenFlow[r.Workflow] = true
 			flows = append(flows, fmt.Sprintf("- %s: .codegen/flows/%s.json (id %s)", firstNonEmpty(d.Title, r.Workflow), r.Workflow, r.Workflow))
 		}
@@ -304,19 +341,19 @@ type RunResults struct {
 
 // Results returns where a run's results are (writing them first if the
 // run ended and they are missing).
-func (h *Hub) Results(id string) (RunResults, error) {
-	r, err := h.Store.GetRun(id)
+func (rs *resultsService) Results(id string) (RunResults, error) {
+	r, err := rs.store.GetRun(id)
 	if err != nil {
 		return RunResults{}, fmt.Errorf("no run %s", id)
 	}
 	root := r.Workspace
 	if root == "" {
-		root = h.Root()
+		root = rs.ws.Root()
 	}
 	dir := firstNonEmpty(r.Results, runResultsDir(id, r.Started))
 	abs := filepath.Join(root, filepath.FromSlash(dir))
 	if _, err := os.Stat(abs); err != nil && !r.Ended.IsZero() {
-		if err := h.WriteRunResults(id); err != nil {
+		if err := rs.WriteRunResults(id); err != nil {
 			return RunResults{}, err
 		}
 	}
@@ -335,12 +372,12 @@ func (h *Hub) Results(id string) (RunResults, error) {
 var unsafeFile = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
 // WriteRunResults writes (or rewrites) a run's results folder.
-func (h *Hub) WriteRunResults(id string) error {
-	r, err := h.Store.GetRun(id)
+func (rs *resultsService) WriteRunResults(id string) error {
+	r, err := rs.store.GetRun(id)
 	if err != nil {
 		return err
 	}
-	root := firstNonEmpty(r.Workspace, h.Root())
+	root := firstNonEmpty(r.Workspace, rs.ws.Root())
 	if root == "" {
 		return errors.New("no workspace")
 	}
@@ -354,9 +391,9 @@ func (h *Hub) WriteRunResults(id string) error {
 	if _, err := os.Stat(gi); err != nil {
 		_ = os.WriteFile(gi, []byte("# FlowWright run results (prompts, answers, outputs); delete freely\n*\n"), 0o644)
 	}
-	d, _ := h.Digest(id)
-	evs, _ := h.Store.Events(id)
-	red := h.Store.Redactor()
+	d, _ := rs.Digest(id)
+	evs, _ := rs.store.Events(id)
+	red := rs.store.Redactor()
 	var werr error // the first file that could not be written; the others are still tried
 	write := func(name, content string) {
 		p := filepath.Join(abs, name)
@@ -470,7 +507,7 @@ func (h *Hub) WriteRunResults(id string) error {
 	}
 	// flows: the final state, every step's output and each output
 	if d.Kind == "flow" {
-		if st, err := h.FlowRun(id); err == nil {
+		if st, err := rs.ws.FlowRun(id); err == nil {
 			b, _ := json.MarshalIndent(st, "", "  ")
 			write("state.json", string(b))
 			for _, s := range st.Steps {
@@ -488,11 +525,11 @@ func (h *Hub) WriteRunResults(id string) error {
 	r.Results = dir
 	b, _ := json.MarshalIndent(r, "", "  ")
 	write("run.json", string(b))
-	write("summary.md", h.summaryMD(r, d, len(calls)))
+	write("summary.md", rs.summaryMD(r, d, len(calls)))
 	// the run record says where its results are: save it last, so a reader
 	// that sees Results set finds every file written
-	_ = h.Store.SaveRun(r)
-	h.Bus.Publish(bus.Event{Type: "results.saved", RunID: id, Summary: dir, Data: map[string]any{"dir": dir}})
+	_ = rs.store.SaveRun(r)
+	rs.bus.Publish(bus.Event{Type: "results.saved", RunID: id, Summary: dir, Data: map[string]any{"dir": dir}})
 	return werr
 }
 
@@ -501,7 +538,7 @@ func str(v any) string {
 	return s
 }
 
-func (h *Hub) summaryMD(r store.Run, d RunDigest, calls int) string {
+func (rs *resultsService) summaryMD(r store.Run, d RunDigest, calls int) string {
 	var b strings.Builder
 	kind := map[string]string{"playground": "Ask AI question", "workflow": "Workflow step", "flow": "Flow run"}[d.Kind]
 	fmt.Fprintf(&b, "# %s: %s\n\n", firstNonEmpty(kind, "Run"), d.Title)
@@ -550,40 +587,14 @@ func (h *Hub) summaryMD(r store.Run, d RunDigest, calls int) string {
 	return b.String()
 }
 
-// RevealPath shows a workspace path in Finder / Explorer / the file manager.
-func (h *Hub) RevealPath(rel string) error {
-	root, err := h.need()
-	if err != nil {
-		return err
-	}
-	clean := filepath.Clean(filepath.FromSlash(rel))
-	if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
-		return errors.New("only paths inside the project can be shown")
-	}
-	abs := filepath.Join(root, clean)
-	if _, err := os.Stat(abs); err != nil {
-		return err
-	}
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", "-R", abs)
-	case "windows":
-		cmd = exec.Command("explorer", "/select,", abs)
-	default:
-		cmd = exec.Command("xdg-open", filepath.Dir(abs))
-	}
-	return cmd.Start()
-}
-
 // RecentRuns lists runs of every kind in this workspace for "continue
 // from", newest first.
-func (h *Hub) RecentRuns(limit int) ([]RunDigest, error) {
-	root, err := h.need()
+func (rs *resultsService) RecentRuns(limit int) ([]RunDigest, error) {
+	root, err := rs.ws.need()
 	if err != nil {
 		return nil, err
 	}
-	runs, err := h.Store.Runs(root, max(limit, 1))
+	runs, err := rs.store.Runs(root, max(limit, 1))
 	if err != nil {
 		return nil, err
 	}
@@ -646,8 +657,8 @@ func stepFilesDir(runID, step string) string {
 
 // writeRunFile writes one file into a run's results folder and returns its
 // workspace-relative path.
-func (h *Hub) writeRunFile(rel, content string) (string, error) {
-	root := h.Root()
+func (rs *resultsService) writeRunFile(rel, content string) (string, error) {
+	root := rs.ws.Root()
 	if root == "" {
 		return "", errors.New("no workspace")
 	}
@@ -655,5 +666,5 @@ func (h *Hub) writeRunFile(rel, content string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return "", err
 	}
-	return rel, os.WriteFile(abs, []byte(h.Store.Redactor().String(content)), 0o644)
+	return rel, os.WriteFile(abs, []byte(rs.store.Redactor().String(content)), 0o644)
 }

@@ -78,8 +78,6 @@ type Hub struct {
 	sliceTested map[string]sliceTested
 	sliceAgain  bool                // Run all slices: the slices set aside are being solved at the end
 	flowRuns    map[string]*flowRun // live flow runs
-	resultsWG   sync.WaitGroup      // results folders being written
-	closing     bool                // Close has started: no new results writes
 	// Clipboard copies text for a flow output's "copy" action (set by the
 	// desktop app; nil in headless runs).
 	Clipboard func(string) error
@@ -89,6 +87,7 @@ type Hub struct {
 	secretKey []byte            // the passphrase-protected secrets key, unlocked (secretkey.go)
 	lib       *librariesService // corporate libraries, project skills and scripts (libraries.go)
 	flows     *flowsService     // the flow designer (flows.go)
+	results   *resultsService   // run results folders, digests, threads (results.go)
 	tools     *builtin.Box      // built-in agent tools (read_file, edit_file, …)
 	aiShimDir string            // claude/copilot launchers put first on tools' PATH ("" = off)
 	// Chatflow memory: the open project's .codegen/memory.db (chatmemory.go)
@@ -168,6 +167,7 @@ func New(o Options) (*Hub, error) {
 	_, _ = store.Claim(h.appClaim()) // this window uses the data folder: no move while it runs (apphome.go)
 	h.lib = newLibrariesService(st.Dir(), h.admin, h)
 	h.flows = &flowsService{ws: h, tools: h, runs: h, ctx: func() context.Context { return h.ctx }}
+	h.results = &resultsService{store: st, bus: h.Bus, ws: h}
 	h.Browser = browser.New(filepath.Join(st.Dir(), "browser")) // the app's data, never a project
 	h.tools = h.newToolbox()
 	if o.AIShimExe != "" {
@@ -179,7 +179,7 @@ func New(o Options) (*Hub, error) {
 			h.aiShimDir = dir
 		}
 	}
-	h.watchRunEnds()
+	h.results.watchRunEnds(h.ctx)
 	h.reportStoreErrors()
 	h.applyTimezone() // {{date}} and {{now}} in the person's timezone (preferences.go)
 	h.win = windowState{start: o.StartFolder, newWindow: o.NewWindow}
@@ -203,8 +203,8 @@ func (h *Hub) Close() {
 	defer h.releaseClaims()
 	h.tools.Close()
 	h.closeMemory()
+	h.results.stop() // no new results folders
 	h.mu.Lock()
-	h.closing = true
 	if h.stopWatch != nil {
 		h.stopWatch()
 	}
@@ -245,7 +245,7 @@ func (h *Hub) Close() {
 	if h.Bridge != nil {
 		_ = h.Bridge.Close()
 	}
-	h.resultsWG.Wait() // finish writing results folders
+	h.results.wait() // finish writing results folders
 }
 
 // Info is the startup snapshot for the UI.

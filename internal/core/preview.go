@@ -8,7 +8,9 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -243,4 +245,30 @@ func (h *Hub) ExistingFiles(paths []string) []string {
 		}
 	}
 	return out
+}
+
+// RevealPath shows a workspace path in Finder / Explorer / the file manager.
+func (h *Hub) RevealPath(rel string) error {
+	root, err := h.need()
+	if err != nil {
+		return err
+	}
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
+		return errors.New("only paths inside the project can be shown")
+	}
+	abs := filepath.Join(root, clean)
+	if _, err := os.Stat(abs); err != nil {
+		return err
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", "-R", abs)
+	case "windows":
+		cmd = exec.Command("explorer", "/select,", abs)
+	default:
+		cmd = exec.Command("xdg-open", filepath.Dir(abs))
+	}
+	return cmd.Start()
 }
