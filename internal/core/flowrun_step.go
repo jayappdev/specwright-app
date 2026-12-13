@@ -4,14 +4,14 @@ package core
 // What each step type does is in internal/flowrun (exec.go).
 
 import (
-	"codegen/internal/bigout"
 	"encoding/json"
+	"flowwright/internal/bigout"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 func (h *Hub) flowSkills(f *flow.Flow) string { return h.skillPaths(f.Skills) } // skilluse.go

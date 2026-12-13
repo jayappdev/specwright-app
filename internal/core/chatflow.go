@@ -35,12 +35,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"codegen/internal/agent"
-	"codegen/internal/bus"
-	"codegen/internal/chat"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/workflow"
+	"flowwright/internal/agent"
+	"flowwright/internal/bus"
+	"flowwright/internal/chat"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/workflow"
 )
 
 // chatState: what the app holds for live sessions (memory only).

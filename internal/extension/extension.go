@@ -7,12 +7,12 @@ package extension
 
 import (
 	"bytes"
-	"codegen/internal/flow"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"os/exec"
@@ -26,8 +26,8 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/aishim"
-	"codegen/internal/safeenv"
+	"flowwright/internal/aishim"
+	"flowwright/internal/safeenv"
 )
 
 // Param is one argument the agent fills in.

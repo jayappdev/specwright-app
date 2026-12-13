@@ -24,8 +24,8 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // RerunRequest asks to run a finished run again from one step.

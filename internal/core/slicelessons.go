@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 const (

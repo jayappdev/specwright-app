@@ -24,9 +24,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // ToolInspect is what InspectTool found.

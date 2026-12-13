@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
 )
 
 // skills in a flow step's or a chat's prompt: read first or on demand, at

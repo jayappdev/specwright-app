@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codegen/internal/apphome"
-	"codegen/internal/library"
-	"codegen/internal/storage"
-	"codegen/internal/workflow"
+	"flowwright/internal/apphome"
+	"flowwright/internal/library"
+	"flowwright/internal/storage"
+	"flowwright/internal/workflow"
 )
 
 // keepChoices: a project's own choices (its Spec workflow's skills,

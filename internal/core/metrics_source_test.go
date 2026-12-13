@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // Every use of the AI counts, each under its own source; only spec

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 // The baseline as a knowledge base: once Discover (or a verified change)

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // A failed step is fixed by the AI, tried on a copy (the steps before it

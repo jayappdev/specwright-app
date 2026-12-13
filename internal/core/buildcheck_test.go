@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {

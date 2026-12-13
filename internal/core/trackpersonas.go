@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"codegen/internal/harness"
-	"codegen/internal/workflow"
+	"flowwright/internal/harness"
+	"flowwright/internal/workflow"
 )
 
 // trackLeads: the lead persona of each track step, by its command.

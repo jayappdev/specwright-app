@@ -1,11 +1,11 @@
 package builtin
 
 import (
-	"codegen/internal/bigout"
-	"codegen/internal/flow"
 	"context"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/bigout"
+	"flowwright/internal/flow"
 	"fmt"
 	"strings"
 	"time"

@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/store"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/store"
 )
 
 // Secret sources (extension.Secret.Source):

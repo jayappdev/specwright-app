@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // a DB_* secret family: ${DB_SALES} in the arguments is resolved (asked

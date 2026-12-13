@@ -12,7 +12,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 
-	"codegen/internal/watch"
+	"flowwright/internal/watch"
 )
 
 func scansNS(root string) string { return "filescans:" + workspaceKey(root) }

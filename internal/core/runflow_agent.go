@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // RunFlowTool is the built-in agents start flows with.

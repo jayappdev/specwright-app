@@ -10,8 +10,8 @@ package core
 
 import (
 	"bufio"
-	"codegen/internal/harness"
 	"errors"
+	"flowwright/internal/harness"
 	"fmt"
 	"os"
 	"path"

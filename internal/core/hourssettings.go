@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // Hours saved that people set rather than the product: the spec workflow's

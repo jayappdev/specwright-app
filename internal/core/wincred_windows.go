@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 var (

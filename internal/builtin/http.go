@@ -27,7 +27,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // SendsOut says whether a call of a built-in tool sends data out of the

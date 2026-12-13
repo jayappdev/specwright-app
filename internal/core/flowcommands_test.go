@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // A flow with a command step does not run until that command is approved

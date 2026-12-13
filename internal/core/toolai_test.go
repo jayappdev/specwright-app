@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/aishim"
+	"flowwright/internal/aishim"
 )
 
 func TestToolAIUsage(t *testing.T) {

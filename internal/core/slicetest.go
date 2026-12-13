@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/agent"
+	"flowwright/internal/agent"
 )
 
 // sliceFixRounds: how many times the agent is given a failure to fix in

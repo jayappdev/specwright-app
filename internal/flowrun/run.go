@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // Run is one flow run in progress: its state (St, guarded by Mu), the flow

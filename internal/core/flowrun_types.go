@@ -1,6 +1,6 @@
 package core
 
-import "codegen/internal/flowrun"
+import "flowwright/internal/flowrun"
 
 // The run's state and the run itself live in internal/flowrun; these names
 // keep the rest of core (and the app's API) unchanged.

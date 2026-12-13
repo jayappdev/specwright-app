@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // Runner runs flows with the app's services. It is the walk's Host.

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/apphome"
-	"codegen/internal/store"
+	"flowwright/internal/apphome"
+	"flowwright/internal/store"
 )
 
 // HomeStatus is FlowWright's home as the Admin screen shows it.

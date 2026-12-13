@@ -9,16 +9,16 @@ package core
 // Autopilot does not go past a step that has any.
 
 import (
-	"codegen/internal/harness"
 	"errors"
+	"flowwright/internal/harness"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 // questionDocs: the document of a step that can leave open questions.

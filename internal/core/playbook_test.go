@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 func TestSuggestTrack(t *testing.T) {

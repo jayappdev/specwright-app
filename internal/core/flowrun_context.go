@@ -14,10 +14,10 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/store"
-	"codegen/internal/watch"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
+	"flowwright/internal/watch"
 )
 
 const (

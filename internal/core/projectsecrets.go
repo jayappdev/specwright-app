@@ -8,7 +8,7 @@ package core
 // of git too. Values never go back to the UI: names, descriptions and when
 // they were set only.
 //
-// {{keychain.NAME}} reads the system keychain directly (SpecWright's
+// {{keychain.NAME}} reads the system keychain directly (FlowWright's
 // entries), and {{env.NAME}} the flow's variables, then the environment.
 
 import (
@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // ProjectSecretsDir holds the encrypted file, relative to the project.

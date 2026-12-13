@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/library"
-	"codegen/internal/storage"
-	"codegen/internal/store"
+	"flowwright/internal/extension"
+	"flowwright/internal/library"
+	"flowwright/internal/storage"
+	"flowwright/internal/store"
 )
 
 // Knowledge bases, connectors, tools and skills made with one folder open

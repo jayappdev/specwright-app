@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"codegen/internal/agent"
+	"flowwright/internal/agent"
 )
 
 // AgentModels is the model list of one agent CLI, for the model pickers.

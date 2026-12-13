@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/storage"
+	"flowwright/internal/storage"
 )
 
 // Change is one file created, modified or deleted.

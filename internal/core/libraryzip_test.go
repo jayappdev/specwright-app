@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // Knowledge bases (with their files and condensed copies), connectors

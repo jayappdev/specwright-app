@@ -1,9 +1,9 @@
 package core
 
 import (
-	"codegen/internal/builtin"
 	"context"
 	"errors"
+	"flowwright/internal/builtin"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/speckit"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/speckit"
+	"flowwright/internal/workflow"
 )
 
 // Spec Kit setup. FlowWright carries Spec Kit's project template

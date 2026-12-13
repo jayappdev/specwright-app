@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/memory"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
 )
 
 func TestPreferenceClashes(t *testing.T) {

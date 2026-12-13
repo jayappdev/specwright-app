@@ -22,9 +22,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
-	"codegen/internal/workflow"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
+	"flowwright/internal/workflow"
 )
 
 const (

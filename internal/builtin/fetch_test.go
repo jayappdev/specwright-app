@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 func TestFetchWebpageFormats(t *testing.T) {

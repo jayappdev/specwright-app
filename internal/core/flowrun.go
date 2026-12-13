@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/flowrun"
-	"codegen/internal/store"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/flowrun"
+	"flowwright/internal/store"
+	"flowwright/internal/workflow"
 )
 
 // Flow executor: runs a designed flow step by step.

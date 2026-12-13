@@ -12,7 +12,7 @@ import (
 	"os"
 	"strings"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 const jsonataMaxFile = 20 << 20

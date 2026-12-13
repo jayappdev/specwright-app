@@ -2,12 +2,12 @@ package extension
 
 import (
 	"bufio"
-	"codegen/internal/safeenv"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/safeenv"
 	"fmt"
 	"os"
 	"os/exec"

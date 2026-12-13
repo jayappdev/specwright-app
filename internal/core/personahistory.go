@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/harness"
-	"codegen/internal/trace"
+	"flowwright/internal/harness"
+	"flowwright/internal/trace"
 )
 
 // PersonaVersion is one version of a persona in its history.

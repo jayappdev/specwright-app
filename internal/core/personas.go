@@ -13,10 +13,10 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/bus"
-	"codegen/internal/chat"
-	"codegen/internal/harness"
-	"codegen/internal/trace"
+	"flowwright/internal/bus"
+	"flowwright/internal/chat"
+	"flowwright/internal/harness"
+	"flowwright/internal/trace"
 )
 
 // standardsSteps: the steps whose lead's standards are searched and given.

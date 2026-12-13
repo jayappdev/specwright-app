@@ -22,12 +22,12 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/aishim"
-	"codegen/internal/browser"
-	"codegen/internal/bus"
-	"codegen/internal/core"
-	"codegen/internal/extension"
-	"codegen/internal/workflow"
+	"flowwright/internal/aishim"
+	"flowwright/internal/browser"
+	"flowwright/internal/bus"
+	"flowwright/internal/core"
+	"flowwright/internal/extension"
+	"flowwright/internal/workflow"
 )
 
 type multi []string

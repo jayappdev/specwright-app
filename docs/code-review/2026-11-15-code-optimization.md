@@ -9,7 +9,7 @@ Analysis only: no code was changed for this report. It follows up [2026-11-10-ma
 | C1 | Done: UI work committed on its own branch; the build keeps `dist/.gitkeep`. | `d555633`, `77d2bde`, `1b152fa` |
 | C2 | Done: command steps need approval per project (stored in the app data folder, by command hash); Run flows lists and approves them; test added. | `ab37489` |
 | C3 | Done: store write failures go to a hook, logged and shown as `store.error`; results files report the first failed write; test added. | `bc19172` |
-| H1 | Done (first half): `SpecWright devserver` serves the real backend to the browser preview (`?devbackend=…&token=…`). The mock still exists; cutting it down to fixtures is open. | `1c5a42e` |
+| H1 | Done (first half): `FlowWright devserver` serves the real backend to the browser preview (`?devbackend=…&token=…`). The mock still exists; cutting it down to fixtures is open. | `1c5a42e` |
 | H2 | Partly done: permission prompts, the Spec Kit download and secrets have their own types and locks (secrets lookups no longer hold the hub lock). Admin, libraries, flows and results are open. | `21d2d64`, `4f9d373` |
 | H3 | Partly done. Files: `flowrun.go` split into six files by concern (`c7cefce`). Package (2026-12-02): `internal/flowrun` holds the run and its state (core keeps the old names as aliases), and the walk over a flow's steps (`Walk`, loops, decisions, reuse, skip, stop after, reviews) behind a `Host` interface, with unit tests using a fake host. Open: each step type's execution (`execStep`, tools, AI, Improve, Context, Decision, review) is still on the Hub; next is to put it behind `ToolRunner` / `AgentRunner` / `SecretResolver` and move it. | `c7cefce`, `6e630a1`, `2467c77` |
 | H4 | Mostly done: Prettier pass (lines over 200 characters 979 → 71); `Flows.jsx` 5,134 → 1,255 lines (`views/flows/`: Canvas, Palette, Inspector, Conditions, Fields, AIDesigner); `FlowRun.jsx` 1,889 → 463 (`views/flowrun/`); `Tools.jsx` 1,782 → 1,221 (`views/tools/`); `Workflow.jsx` 1,800 → 906 (`components/RunPanel`, `RunSettings`). `Tools()` split by stage on 2026-12-02: `Tools.jsx` 1,111 → 225 lines (`views/tools/`: DescribeStage, ReviewStage, TestStage, SaveStage). | `8c99aaa`, `03ab88e`, `71f7bcd`, `4d5394c`, `7bd3bbe` |
@@ -211,7 +211,7 @@ Priorities:
 - **Fix:** an index file (id, time, kind, state, usage) updated on save; extend housekeeping to delete results folders of archived runs after N days.
 
 ### L8. Mixed names
-- **Status:** open since 11-10: module and folders `codegen` vs product SpecWright; `workflow` vs `flow`; UI "Tools" vs code `Extension`; this week the view id `appearance` now shows as "Settings".
+- **Status:** open since 11-10: module and folders `codegen` vs product FlowWright; `workflow` vs `flow`; UI "Tools" vs code `Extension`; this week the view id `appearance` now shows as "Settings".
 - **Fix:** pick one vocabulary, rename gradually in code, migrate on-disk names with a fallback read of the old ones.
 
 ### L9. Stray files and a React warning

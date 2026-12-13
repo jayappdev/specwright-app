@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 // SetSliceCommands turns on or off, for the open work, that Run all

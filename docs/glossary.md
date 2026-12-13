@@ -1,0 +1,69 @@
+# Glossary: the app's words and the code's
+
+The app is **FlowWright** (it was called SpecWright). The code and the files
+it keeps on disk still use some older or different names. This page maps
+each word the app shows to where it lives in the code, so either one leads
+to the other. When you write new code, use the name in the *Code* column
+that is already there. Don't rename something on disk: existing projects
+and settings must keep working.
+
+## Names kept on disk
+
+| Name | Where | Why it stays |
+|---|---|---|
+| `.codegen/` | a project's working data, and the tool files under `~/.flowwright/projects` | existing projects keep their data |
+| `codegen.prefs.v1` | the window's saved preferences (`frontend/src/store.js`) | the app keeps people's layout and settings |
+| `<user config>/codegen` | where data lived before `~/.flowwright` (`internal/apphome`, `internal/store`) | moving out of it is an admin action |
+| keychain service `SpecWright` | FlowWright's own secrets (`flow.DefaultKeychainService`) | saved secrets are found under it |
+| `/Library/Application Support/SpecWright/policy.json` (Windows: `%ProgramData%\SpecWright\policy.json`) | the admin policy (`internal/core/admin.go`) | IT deploys it there |
+| `extensions.json` | the tools of a project or the library | existing tools load |
+| `CODEGEN_*` environment variables | e.g. `CODEGEN_AGENT_TOKEN` for `cmd/headless`, `CODEGEN_BRIDGE_*` for the agent bridge | scripts and CI set them |
+
+The Go module is `flowwright` (it was `codegen` until 2026-12-13).
+
+## The two kinds of workflow
+
+| In the app | Code | What it is |
+|---|---|---|
+| **Spec workflow** (and its kinds of work: Feature, Bugfix, Change, Refactor, Modernize, Migrate) | `internal/workflow` (`Workflow`, `Step`, `TrackDef` / `Tracks`), run by `core` and `internal/session` | fixed steps with approval gates, built on GitHub Spec Kit (`internal/speckit`) |
+| step of the Spec workflow | `workflow.Step` | Constitution, Specify, Plan, Tasks, Implement, … |
+| **slice** | `core/slice*.go`, `sliceRuns` | one part of Implement, built and tested on its own |
+| **Flow** | `internal/flow` (`Flow`, `Node`, `Edge`), run by `internal/flowrun` | a pipeline the person designs from tools, AI steps, decisions and loops |
+| step of a flow | `flow.Node` | a box on the designer's canvas |
+| **Chatflow** | a `flow.Flow` whose `IsChatflow()` is true; sessions in `internal/chat`, what it remembers in `internal/memory` | a flow you talk to |
+| **Run** | `store.Run` | one execution of a Spec step, a flow, a chat turn or a playground prompt |
+
+"Workflow" alone in the code means the Spec workflow; "flow" means a
+designed flow.
+
+## Tools and the rest of the library
+
+| In the app | Code | What it is |
+|---|---|---|
+| **Tool** | `extension.Extension` (`internal/extension`), saved in `extensions.json` | a command or script the AI can call, with parameters and secrets |
+| tool test | `extension.TestResult`, `Hub.TestExtensionWith` | asking the agent something that should make it call the tool |
+| **Built-in tools** | `internal/builtin` | file, search, edit, command and web tools that FlowWright gives the agent |
+| agent bridge | `extension.ServeMCP`, `agentbridge` | the MCP server through which the agent calls the tools |
+| **Copilot extension** | `core/copilotext.go` | a tool offered to GitHub Copilot |
+| **Library** | `internal/library`, `~/.flowwright/library` | flows, knowledge bases, tools, skills and scripts shared by every project |
+| skill, script | `workflow.Library` (`Kind`: `skill` or `script`) | files given to the AI as instructions or helpers |
+| **Knowledge base** | `core/knowledge*.go` | documents the AI reads from, condensed and searchable |
+
+## People and approvals
+
+| In the app | Code | What it is |
+|---|---|---|
+| **Persona** (Product Owner, Architect, Developer, …) | `harness` persona ids | a role that leads a step or reviews it |
+| **Harness** | `internal/harness` | who is responsible for each Spec step, who approves it, reviews, document versions |
+| review, finding | `harness.Review`, `harness.Finding` | a persona's read of a step's work; a CRITICAL finding blocks approval |
+| approval gate | `gate.wait` events, `Hub.Decide` | where a Spec step stops for a person |
+
+## Other words
+
+| In the app | Code | What it is |
+|---|---|---|
+| **Playground** | `Hub.RunPrompt`, `PromptOptions` | one free-form prompt with the tools |
+| **Agent** | `internal/agent` (`Driver`: `claude`, `copilot`, `mock`) | the AI command-line tool that does the work |
+| **Metrics**, hours saved | `core/system.go` (`Metrics`, `MetricsIn`), the ledger in `internal/store` | usage, cost and time saved |
+| results folder | `core/results.go` (`WriteRunResults`) | a run's prompt, answer, tool calls and outputs as files |
+| **Runner window** | `Hub.OpenRunnerWindow`, `RunnerFlow` | a window that runs a single flow |

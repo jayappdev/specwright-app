@@ -15,8 +15,8 @@ import (
 	"fmt"
 	"strings"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 func (h *Hub) aiDecision(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, in string) ([]string, store.Usage, error) {

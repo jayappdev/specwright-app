@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // KnowledgeNotes is a conversation condensed into a Markdown file (the

@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"codegen/internal/flow"
-	"codegen/internal/memory"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
 )
 
 // prefsMax: how long the person's (or a project's) preferences may be

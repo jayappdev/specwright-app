@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/memory"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
 )
 
 // WizIntent is how the person wants the work to run.

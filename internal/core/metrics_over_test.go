@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 func TestMetricsOverTime(t *testing.T) {

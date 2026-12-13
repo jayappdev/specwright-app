@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // secretInput gets a secret input's value: what was typed in the run form

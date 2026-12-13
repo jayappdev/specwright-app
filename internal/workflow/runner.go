@@ -11,12 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/bus"
-	"codegen/internal/loop"
-	"codegen/internal/session"
-	"codegen/internal/store"
-	"codegen/internal/watch"
+	"flowwright/internal/agent"
+	"flowwright/internal/bus"
+	"flowwright/internal/loop"
+	"flowwright/internal/session"
+	"flowwright/internal/store"
+	"flowwright/internal/watch"
 )
 
 // Runner executes workflow steps. One step runs at a time per runner.

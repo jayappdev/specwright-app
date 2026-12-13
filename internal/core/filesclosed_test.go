@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/flow"
+	"flowwright/internal/agent"
+	"flowwright/internal/flow"
 )
 
 // a file changed while the project was closed starts the triggers that ask

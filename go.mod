@@ -1,4 +1,4 @@
-module codegen
+module flowwright
 
 go 1.26.0
 

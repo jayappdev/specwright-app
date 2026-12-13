@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"codegen/internal/agent"
+	"flowwright/internal/agent"
 )
 
 // A build check's "format" command formats the files a slice changed: the

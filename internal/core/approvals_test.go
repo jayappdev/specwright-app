@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // asks: whether the request reached the person (nobody answers here)

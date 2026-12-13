@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/store"
-	"codegen/internal/workflow"
+	"flowwright/internal/store"
+	"flowwright/internal/workflow"
 )
 
 func TestFeedbackProposeAndApply(t *testing.T) {

@@ -22,10 +22,10 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/harness"
-	"codegen/internal/trace"
-	"codegen/internal/workflow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/harness"
+	"flowwright/internal/trace"
+	"flowwright/internal/workflow"
 )
 
 // workForTools answers the work tools (builtin work.go).

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // A library zip carries knowledge bases, connectors and skills to another

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 func findLib(libs []workflow.Library, id string) *workflow.Library {

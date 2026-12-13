@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/extension"
+	"flowwright/internal/builtin"
+	"flowwright/internal/extension"
 )
 
 // Built-in tools as flow steps. A tool step (or an output's "call a tool"

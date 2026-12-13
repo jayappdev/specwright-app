@@ -12,10 +12,10 @@
 package builtin
 
 import (
-	"codegen/internal/flow"
 	"context"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/storage"
+	"flowwright/internal/storage"
 )
 
 // Tool is one built-in tool.

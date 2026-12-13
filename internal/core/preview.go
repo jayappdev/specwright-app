@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"codegen/internal/watch"
+	"flowwright/internal/watch"
 )
 
 // FilePreview is what the quick-preview panel shows for a file path found

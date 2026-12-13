@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // recordToolCall keeps one call (best effort: history never stops a run).

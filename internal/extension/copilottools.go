@@ -2,13 +2,13 @@ package extension
 
 import (
 	"bytes"
-	"codegen/internal/safeenv"
 	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/safeenv"
 	"fmt"
 	"os"
 	"os/exec"

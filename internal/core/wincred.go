@@ -5,11 +5,11 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // Windows Credential Manager (the Windows counterpart of the Keychain):
-// SpecWright keeps generic credentials named "<service>/<account>", e.g.
+// FlowWright keeps generic credentials named "<service>/<account>", e.g.
 // "SpecWright/github-token", with the account as the user name. To read a
 // credential another program saved (git, an installer, cmdkey), give its
 // "Internet or network address" as the service: an entry with exactly that

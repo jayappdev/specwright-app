@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/bigout"
-	"codegen/internal/builtin"
-	"codegen/internal/bus"
-	"codegen/internal/store"
+	"flowwright/internal/bigout"
+	"flowwright/internal/builtin"
+	"flowwright/internal/bus"
+	"flowwright/internal/store"
 )
 
 // patterns compiled once (not on every call)

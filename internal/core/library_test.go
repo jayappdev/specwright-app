@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/library"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/library"
 )
 
 // Flows, knowledge bases and tools made with one folder open are there

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/core"
-	"codegen/internal/crashlog"
+	"flowwright/internal/core"
+	"flowwright/internal/crashlog"
 )
 
 func newTestApp(t *testing.T) *App {

@@ -5,7 +5,7 @@ package core
 import (
 	"errors"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // Windows Credential Manager exists only on Windows.

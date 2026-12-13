@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/storage"
+	"flowwright/internal/storage"
 )
 
 // The move to ~/.flowwright is an admin's to ask for; each window claims

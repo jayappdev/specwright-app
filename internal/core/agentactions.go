@@ -16,8 +16,8 @@ import (
 	"net/url"
 	"strings"
 
-	"codegen/internal/builtin"
-	"codegen/internal/extension"
+	"flowwright/internal/builtin"
+	"flowwright/internal/extension"
 )
 
 // askBefore: the built-ins an agent needs a person's yes for, and what

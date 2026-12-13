@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/workflow"
+	"flowwright/internal/extension"
+	"flowwright/internal/workflow"
 )
 
 // Development wizard libraries.

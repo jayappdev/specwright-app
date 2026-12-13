@@ -1,17 +1,17 @@
 package core
 
 import (
-	"codegen/internal/bigout"
 	"context"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/bigout"
 	"fmt"
 	"sort"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // A tool step can be given a free-form request instead of (or as well as)

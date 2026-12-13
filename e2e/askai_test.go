@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/core"
+	"flowwright/internal/core"
 )
 
 // An Ask AI turn runs on the CLI, and the run is recorded: in the run

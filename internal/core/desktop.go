@@ -11,8 +11,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
 )
 
 // secretByName finds a secret's value as a project tool would (session,

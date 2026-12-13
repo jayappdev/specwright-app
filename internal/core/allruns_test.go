@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // Activity › History lists the runs of every folder: opening another

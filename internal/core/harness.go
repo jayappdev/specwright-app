@@ -18,12 +18,12 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/bus"
-	"codegen/internal/harness"
-	"codegen/internal/session"
-	"codegen/internal/trace"
-	"codegen/internal/workflow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/bus"
+	"flowwright/internal/harness"
+	"flowwright/internal/session"
+	"flowwright/internal/trace"
+	"flowwright/internal/workflow"
 )
 
 // HarnessStep is one step as the harness sees it.

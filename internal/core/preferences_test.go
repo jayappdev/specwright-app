@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/memory"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
 )
 
 // The person's preferences: stored with the app, given to flows' AI steps,

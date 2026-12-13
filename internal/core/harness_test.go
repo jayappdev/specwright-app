@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/harness"
-	"codegen/internal/trace"
+	"flowwright/internal/harness"
+	"flowwright/internal/trace"
 )
 
 func stubGitUser(t *testing.T, name string) {

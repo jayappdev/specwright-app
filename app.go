@@ -1,9 +1,9 @@
 package main
 
 import (
-	"codegen/internal/builtin"
-	"codegen/internal/crashlog"
 	"context"
+	"flowwright/internal/builtin"
+	"flowwright/internal/crashlog"
 	"fmt"
 	"net/url"
 	"os"
@@ -14,19 +14,19 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"codegen/internal/agent"
-	"codegen/internal/browser"
-	"codegen/internal/bus"
-	"codegen/internal/chat"
-	"codegen/internal/core"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/harness"
-	"codegen/internal/library"
-	"codegen/internal/memory"
-	"codegen/internal/speckit"
-	"codegen/internal/store"
-	"codegen/internal/workflow"
+	"flowwright/internal/agent"
+	"flowwright/internal/browser"
+	"flowwright/internal/bus"
+	"flowwright/internal/chat"
+	"flowwright/internal/core"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/harness"
+	"flowwright/internal/library"
+	"flowwright/internal/memory"
+	"flowwright/internal/speckit"
+	"flowwright/internal/store"
+	"flowwright/internal/workflow"
 )
 
 // App exposes core.Hub to the UI. Wails binds every exported method; the

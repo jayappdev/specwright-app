@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
 )
 
 // Permission prompts: when an agent wants a tool it has no standing

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/storage"
+	"flowwright/internal/storage"
 )
 
 // PermissionHook answers one Copilot CLI "permissionRequest" hook.

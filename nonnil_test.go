@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"testing"
 
-	"codegen/internal/core"
-	"codegen/internal/flow"
+	"flowwright/internal/core"
+	"flowwright/internal/flow"
 )
 
 // A brand-new machine: an empty app store and an empty project. Nothing

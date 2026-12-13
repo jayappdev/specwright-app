@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // Each flow run's hours can be traced: where its minutes came from and what

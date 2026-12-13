@@ -18,8 +18,8 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // SaveToolGuide saves a tool's usage guide (nil removes it).

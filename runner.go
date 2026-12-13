@@ -14,8 +14,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
-	"codegen/internal/core"
-	"codegen/internal/flow"
+	"flowwright/internal/core"
+	"flowwright/internal/flow"
 )
 
 func runnerMain(args []string) error {

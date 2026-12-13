@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
 )
 
 // Large setup data goes to the AI as a catalog; it queries the tables and

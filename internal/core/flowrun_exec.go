@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/flowrun"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/flowrun"
+	"flowwright/internal/store"
 )
 
 var (

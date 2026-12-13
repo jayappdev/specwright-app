@@ -20,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/chat"
-	"codegen/internal/flow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
 )
 
 // KnowledgeBase is a named, indexed set of sources.

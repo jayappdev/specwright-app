@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // An agent's run_command (and flow and tool changes) wait for a person's

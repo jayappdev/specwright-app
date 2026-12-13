@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/bus"
-	"codegen/internal/harness"
-	"codegen/internal/store"
-	"codegen/internal/trace"
+	"flowwright/internal/agent"
+	"flowwright/internal/bus"
+	"flowwright/internal/harness"
+	"flowwright/internal/store"
+	"flowwright/internal/trace"
 )
 
 const (

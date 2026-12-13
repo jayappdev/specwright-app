@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/browser"
+	"flowwright/internal/browser"
 )
 
 // Test read says why a read stopped, without Chrome for these cases.

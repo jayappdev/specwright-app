@@ -9237,7 +9237,7 @@ export function createMockBackend(methods) {
     async KeychainAvailable() {
       return true;
     },
-    // keychain items: SpecWright's own (service "SpecWright", by name) live in kcStore
+    // keychain items: FlowWright's own (service "SpecWright", by name) live in kcStore
     async CheckKeychain(ref) {
       const r = kcNorm(ref);
       return { available: true, found: !!kcGetRef(r), where: kcWhere(r) };
@@ -10249,7 +10249,7 @@ export function createMockBackend(methods) {
         at: new Date(Date.now() - 90e3).toISOString(),
         kind: "app",
         path: "~/Library/Application Support/codegen/crashes/crash-2026-12-08-141502-app.log",
-        text: "panic: assignment to entry in nil map\n\ngoroutine 81 [running]:\ncodegen/internal/core.(*Hub).example(...)\n",
+        text: "panic: assignment to entry in nil map\n\ngoroutine 81 [running]:\nflowwright/internal/core.(*Hub).example(...)\n",
       };
     },
     // a clicked link, read for the panel: a signed-in site as the person

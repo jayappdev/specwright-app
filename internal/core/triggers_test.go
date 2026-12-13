@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/agent"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 func TestScheduleTrigger(t *testing.T) {

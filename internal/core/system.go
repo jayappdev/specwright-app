@@ -2,9 +2,9 @@ package core
 
 import (
 	"bufio"
-	"codegen/internal/flow"
 	"context"
 	"errors"
+	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/safeenv"
-	"codegen/internal/store"
+	"flowwright/internal/bus"
+	"flowwright/internal/safeenv"
+	"flowwright/internal/store"
 )
 
 // CredentialSource is one place an agent CLI can find credentials. Only

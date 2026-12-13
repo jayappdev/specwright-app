@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/extension"
-	"codegen/internal/storage"
+	"flowwright/internal/agent"
+	"flowwright/internal/extension"
+	"flowwright/internal/storage"
 )
 
 // Every kind of tool whose files are kept in ~/.flowwright works on a

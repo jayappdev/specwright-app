@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // D1: a reviewer's Refine feedback becomes a lesson for the step, and
