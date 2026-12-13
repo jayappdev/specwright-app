@@ -54,7 +54,18 @@ func TestOpenURLGuards(t *testing.T) {
 
 // shutdown works before startup (no subscription yet).
 func TestShutdownBeforeStartup(t *testing.T) {
-	a := newTestApp(t)
+	// not t.TempDir: the new hub's background writes may still land in the
+	// store as it closes, and TempDir's cleanup fails on a folder not empty
+	dir, err := os.MkdirTemp("", "shutdown")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { time.Sleep(100 * time.Millisecond); _ = os.RemoveAll(dir) })
+	h, err := core.New(core.Options{StoreDir: filepath.Join(dir, "store"), Agent: "mock"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{hub: h}
 	a.shutdown(nil)
 }
 
