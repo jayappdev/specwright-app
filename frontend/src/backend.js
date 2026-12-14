@@ -1,6 +1,5 @@
 // The UI talks to core.Hub through app.go (Wails bindings) when running in
 // the desktop shell, and to mockBackend.js in a plain browser.
-import { createMockBackend } from "./mockBackend.js";
 
 const METHODS = [
   "Info",
@@ -470,5 +469,11 @@ function devBackend({ url, token }) {
 
 export const isDesktop = typeof window !== "undefined" && !!window.go?.main?.App;
 const dev = !isDesktop && devConfig();
-// desktop app: Wails bindings; browser preview: the dev server if given, else the mock
-export const backend = isDesktop ? wailsBackend() : dev ? devBackend(dev) : createMockBackend(METHODS);
+// desktop app: Wails bindings; browser preview: the dev server if given, else
+// the mock. The mock (10k lines) is its own chunk, loaded only in a plain
+// browser, so the desktop app does not parse it at start (P3).
+export const backend = isDesktop
+  ? wailsBackend()
+  : dev
+    ? devBackend(dev)
+    : (await import("./mockBackend.js")).createMockBackend(METHODS);
