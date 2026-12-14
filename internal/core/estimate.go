@@ -8,7 +8,8 @@ package core
 // rounds and its last fix by the most capable model, Auto models' one
 // more pass. The cost of a run: what this model's runs cost before (the
 // usage history, once there are enough), else the multiplier set in
-// Settings, else 1. For Claude, dollars, from the history only.
+// Settings, else the one Copilot recorded for it (its session store,
+// agent/copilotusage.go), else 1. For Claude, dollars, from the history only.
 
 import (
 	"encoding/json"
@@ -20,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"flowwright/internal/agent"
 	"flowwright/internal/harness"
 	"flowwright/internal/workflow"
 )
@@ -63,6 +65,9 @@ func (h *Hub) costOf(agentName, model string, hist map[string][]float64, mult ma
 		}
 		if m, ok := mult[model]; ok && model != "" {
 			return runCost{"premium", m, fmt.Sprintf("%s's multiplier in Settings (%g×)", model, m)}
+		}
+		if m, ok := h.copilotMult()[model]; ok && model != "" {
+			return runCost{"premium", m, fmt.Sprintf("%s's multiplier, as Copilot recorded it for your last run of it (%g×)", model, m)}
 		}
 		return runCost{"premium", 1, "1 premium request a run: " + firstNonEmpty(model, "this model") + " has too few runs yet, and no multiplier in Settings"}
 	case "claude":
@@ -205,11 +210,13 @@ func (h *Hub) EstimateWorkflow() (WorkflowEstimate, error) {
 			e.Low, e.High = e.Low*float64(left), e.High*float64(left)
 			e.Runs = append(e.Runs, fmt.Sprintf("for each of the %d slices left", left))
 		}
-		w.Steps = append(w.Steps, round(e))
+		e = round(e)
+		w.Steps = append(w.Steps, e)
 		if e.Unit == "" {
 			known = false
 			continue
 		}
+		// the sum of the rows as shown, so the total is what they add up to
 		w.Unit = e.Unit
 		w.Low += e.Low
 		w.High += e.High
@@ -276,4 +283,43 @@ func (h *Hub) SaveModelMultipliers(m map[string]float64) error {
 	multMu.Lock()
 	defer multMu.Unlock()
 	return os.WriteFile(h.multipliersPath(), b, 0o644)
+}
+
+// copilotMultipliers: the multipliers Copilot recorded for its models (a
+// variable, for the tests: the real one reads the person's Copilot store).
+var copilotMultipliers = agent.CopilotMultipliers
+
+func (h *Hub) copilotMult() map[string]float64 { return copilotMultipliers() }
+
+// WorkflowSpend is what the open workflow's runs spent, every run of
+// every step (reruns, rejected and failed runs, open items, reviews), since
+// it was last started over.
+type WorkflowSpend struct {
+	Runs            int     `json:"runs"`
+	PremiumRequests int     `json:"premiumRequests"`
+	CostUSD         float64 `json:"costUSD"`
+}
+
+func (h *Hub) WorkflowSpend() (WorkflowSpend, error) {
+	h.mu.RLock()
+	if h.wf == nil {
+		h.mu.RUnlock()
+		return WorkflowSpend{}, fmt.Errorf("no workflow")
+	}
+	id, since, root := h.wf.ID, h.wf.Since, h.root
+	h.mu.RUnlock()
+	runs, err := h.Store.Runs(root, 0)
+	if err != nil {
+		return WorkflowSpend{}, err
+	}
+	var s WorkflowSpend
+	for _, r := range runs {
+		if r.Workflow != id || r.Started.Before(since) {
+			continue
+		}
+		s.Runs++
+		s.PremiumRequests += r.Usage.PremiumRequests
+		s.CostUSD += r.Usage.CostUSD
+	}
+	return s, nil
 }

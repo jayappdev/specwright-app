@@ -14,6 +14,8 @@ import (
 // asker (SetPermissionAsker).
 func TestMain(m *testing.M) {
 	AskPermissionTimeout = 3 * time.Second
+	// not the person's own Copilot store
+	copilotMultipliers = func() map[string]float64 { return nil }
 	os.Exit(m.Run())
 }
 

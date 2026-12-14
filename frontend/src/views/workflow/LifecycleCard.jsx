@@ -1,10 +1,33 @@
-import { isCopilot, fmtK } from "../../store.js";
+import { useEffect, useState } from "react";
+import { backend } from "../../backend.js";
+import { S, isCopilot, fmtK } from "../../store.js";
 import { STATE_LABEL, stepState } from "./steps.jsx";
 import { Lifecycle, LifecycleStrip } from "./Lifecycle.jsx";
 import { NextActions } from "./notes.jsx";
 import { WorkflowEstimate } from "./Estimate.jsx";
 
 // the lifecycle card: the diagram (or its one-line strip), totals and what comes next
+// Spend: what every run of the workflow spent (reruns, rejected and
+// failed runs too: core.WorkflowSpend), not only each step's latest run.
+function Spend({ t, version }) {
+  const [s, setS] = useState(null);
+  useEffect(() => {
+    let live = true;
+    backend
+      .WorkflowSpend()
+      .then((x) => live && setS(x))
+      .catch(() => live && setS(null));
+    return () => (live = false);
+  }, [version]);
+  const premium = s ? s.premiumRequests : t.premium,
+    usd = s ? s.costUSD : t.usd;
+  return (
+    <span className="badge" title={s ? `All ${s.runs} runs of this workflow` : undefined}>
+      {isCopilot() ? premium + " premium req" : "$" + usd.toFixed(3)}
+    </span>
+  );
+}
+
 export function LifecycleCard({ allDone, cur, keep, lcFull, t, wf }) {
   return (
     <div className={"card lc-card" + (lcFull ? "" : " is-collapsed")}>
@@ -29,7 +52,7 @@ export function LifecycleCard({ allDone, cur, keep, lcFull, t, wf }) {
         {t.in > 0 && (
           <>
             <span className="badge">{fmtK(t.in + t.out)} tokens</span>
-            <span className="badge">{isCopilot() ? t.premium + " premium req" : "$" + t.usd.toFixed(3)}</span>
+            <Spend t={t} version={wf.steps.map((s) => s.status + s.lastRun).join()} />
             <span className="badge">{t.tools} tool calls</span>
             <span className="badge">{t.files} files</span>
           </>
@@ -75,7 +98,12 @@ export function LifecycleCard({ allDone, cur, keep, lcFull, t, wf }) {
       )}
       {!allDone && (
         <WorkflowEstimate
-          version={wf.steps.map((s) => s.status).join() + (wf.autoModels ? "auto" : wf.model) + t.premium}
+          version={
+            wf.steps.map((s) => s.status).join() +
+            (wf.autoModels ? "auto" : wf.model) +
+            t.premium +
+            (S.wfSaved || 0)
+          }
         />
       )}
     </div>

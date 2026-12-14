@@ -50,7 +50,10 @@ export function StepHeader({ i, st, state, wf }) {
           }}
         />
       </span>
-      <StepEstimate step={st.id} model={(S.wf.autoModels ? "auto" : S.wf.model) + S.setup.provider} />
+      <StepEstimate
+        step={st.id}
+        model={(S.wf.autoModels ? "auto" : S.wf.model) + S.setup.provider + (S.wfSaved || 0)}
+      />
     </header>
   );
 }
