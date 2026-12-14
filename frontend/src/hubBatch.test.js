@@ -19,3 +19,20 @@ describe("backend events", () => {
     }
   });
 });
+
+describe("flow.state events", () => {
+  it("keep only the newest state of a run", async () => {
+    vi.useFakeTimers();
+    try {
+      queueHubEvent({ run_id: "r2", seq: 1, type: "run.start" });
+      for (let i = 2; i <= 6; i++)
+        queueHubEvent({ run_id: "r2", seq: i, type: "flow.state", state: { id: "r2", status: "running" } });
+      queueHubEvent({ run_id: "r2", seq: 7, type: "model.text" });
+      await vi.advanceTimersByTimeAsync(120);
+      const evs = S.events.r2;
+      expect(evs.map((e) => e.seq)).toEqual([1, 6, 7]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

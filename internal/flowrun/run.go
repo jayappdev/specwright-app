@@ -21,6 +21,10 @@ type Run struct {
 	Done     chan struct{}
 	Seq      int
 	T0       time.Time
+	// SavedKey and SavedAt: the last "flow.state" written to the run's
+	// history (core.flowState saves only checkpoints)
+	SavedKey string
+	SavedAt  time.Time
 	NoReview bool
 	// refSecrets: {{project_secret.X}} and {{keychain.X}}, looked up at
 	// the start (memory only)

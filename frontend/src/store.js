@@ -620,6 +620,13 @@ export function onHubEvent(e) {
     if (!S.events[e.run_id]) pruneEvents();
     touchRun(e.run_id);
     const arr = (S.events[e.run_id] ||= []);
+    // each "flow.state" carries the whole run, every step's output included:
+    // only the newest is kept, or memory grew with the square of the steps (P5)
+    if (e.type === "flow.state") {
+      let i = arr.length - 1;
+      while (i >= 0 && arr[i].type !== "flow.state") i--;
+      if (i >= 0 && !(arr[i].seq > e.seq)) arr.splice(i, 1);
+    }
     // an event without a number (a permission or secret request) is never a repeat
     if (!e.seq || !arr.length || arr[arr.length - 1].seq < e.seq) arr.push(e);
     else if (!arr.some((x) => x.seq === e.seq)) {

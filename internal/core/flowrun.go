@@ -350,6 +350,11 @@ func (h *Hub) FlowCredentials(id string) ([]FlowCredential, error) {
 // --- running ---------------------------------------------------------------------
 
 func (h *Hub) flowPublish(fr *flowRun, typ, summary string, data map[string]any) {
+	h.flowPublishSave(fr, typ, summary, data, true)
+}
+
+// flowPublishSave publishes; save says whether it also goes to the run's history.
+func (h *Hub) flowPublishSave(fr *flowRun, typ, summary string, data map[string]any, save bool) {
 	fr.Mu.Lock()
 	fr.Seq++
 	seq := fr.Seq
@@ -361,12 +366,37 @@ func (h *Hub) flowPublish(fr *flowRun, typ, summary string, data map[string]any)
 	step, _ := data["_step"].(string)
 	delete(data, "_step")
 	e := h.Bus.Publish(bus.Event{Seq: seq, RunID: fr.St.ID, Step: step, Type: typ, Summary: summary, Data: data})
-	_ = h.Store.Append(e)
+	if save {
+		_ = h.Store.Append(e)
+	}
 }
 
+// stateSaveEvery: while nothing else changes, a running flow's state is
+// written to its history at most this often.
+const stateSaveEvery = 2 * time.Second
+
+// flowState publishes the run's whole state. Each one carries every step's
+// output, so writing each to the history grew with the square of the steps
+// (P5). While the run is running the history gets checkpoints only: when a
+// step finishes, and otherwise at most every stateSaveEvery. Every state of
+// a run that is not running (waiting for a review, finished) is written, so
+// the last one, which FlowRun and the results read back, always is.
 func (h *Hub) flowState(fr *flowRun) {
 	st := fr.Snapshot()
-	h.flowPublish(fr, "flow.state", st.Status, map[string]any{"state": st, "flow": st.FlowID})
+	var key strings.Builder
+	key.WriteString(st.Status)
+	for _, s := range st.Steps {
+		if s.Status != "pending" && s.Status != "running" {
+			key.WriteString("|" + s.ID + "=" + s.Status)
+		}
+	}
+	fr.Mu.Lock()
+	save := st.Status != "running" || key.String() != fr.SavedKey || time.Since(fr.SavedAt) >= stateSaveEvery
+	if save {
+		fr.SavedKey, fr.SavedAt = key.String(), time.Now()
+	}
+	fr.Mu.Unlock()
+	h.flowPublishSave(fr, "flow.state", st.Status, map[string]any{"state": st, "flow": st.FlowID}, save)
 }
 
 // minutesFrom says where a flow's minutes saved come from (Metrics).
