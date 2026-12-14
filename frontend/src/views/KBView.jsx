@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { backend } from "../backend.js";
 import { S, update, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Tabs } from "../ui.jsx";
 import { mdRender } from "../markdown.js";
 import { ago } from "../time.js";
 import { FileLink } from "../FileLinks.jsx";
@@ -332,24 +332,23 @@ function VersionBar({ v, kb }) {
   return (
     <div className="kbv-ver">
       <div className="kbv-ver-top">
-        <div className="seg kc-tabs" role="tablist" aria-label="Which version">
-          {[
-            ["", "Original"],
-            ["condensed", "Condensed copy"],
-          ].map(([m, l]) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={v.mode === m}
-              className={v.mode === m ? "on" : ""}
-              disabled={m === "condensed" && !c}
-              title={m === "condensed" && !c ? "Not condensed yet" : undefined}
-              onClick={() => v.mode !== m && openDoc(v.open, "", m)}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          className="seg kc-tabs"
+          tabClass=""
+          onClass="on"
+          label="Which version"
+          items={[
+            { id: "", label: "Original" },
+            {
+              id: "condensed",
+              label: "Condensed copy",
+              disabled: !c,
+              title: c ? undefined : "Not condensed yet",
+            },
+          ]}
+          value={v.mode || ""}
+          onChange={(m) => openDoc(v.open, "", m)}
+        />
         {c && <span className={"kbv-ctag-text r-" + (c.review || "todo")}>{REVIEW[c.review || ""]}</span>}
         <span className={"kbv-reads-tag " + reads}>The AI reads {READS[reads]}</span>
       </div>

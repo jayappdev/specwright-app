@@ -3,7 +3,8 @@
   background: transparent;
   border-right: 0;
 }
-:root[data-skin="paper"] .main > .view {
+:root[data-skin="paper"] .main > .view,
+:root[data-skin="paper"] .section-panel > .view {
   max-width: 980px;
   width: 100%;
   margin: 0 auto;

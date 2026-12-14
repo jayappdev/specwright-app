@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ContentView } from "../../ContentView.jsx";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, fmtMs } from "../../store.js";
-import { Icon, Pill, Crumbs } from "../../ui.jsx";
+import { Icon, Pill, Crumbs, Tabs } from "../../ui.jsx";
 import { StepIcon } from "../flows/model.jsx";
 import { RunPanel } from "../../components/RunPanel.jsx";
 import { continueInPlayground } from "../Playground.jsx";
@@ -274,20 +274,21 @@ function ReviewStep({ st }) {
           <Icon.x /> Stop the flow
         </button>
       </div>
-      <div className="tabs u-mt12" role="tablist">
-        {[
-          ["refine", "Refine with AI"],
-          ["command", "Run a command"],
-          ["edit", "Edit the result"],
-          ["retry", "Change settings and run again"],
-        ].map(([k, l]) => (
-          <button key={k} role="tab" className="tab" aria-selected={tab === k} onClick={() => go(k)}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="tabs u-mt12"
+        label="What to do with the result"
+        idBase="fr-iter"
+        items={[
+          { id: "refine", label: "Refine with AI" },
+          { id: "command", label: "Run a command" },
+          { id: "edit", label: "Edit the result" },
+          { id: "retry", label: "Change settings and run again" },
+        ]}
+        value={tab}
+        onChange={go}
+      />
       <p className="muted fr-tab-hint">{REVIEW_HINT[tab]}</p>
-      <div className="fr-iter">
+      <div className="fr-iter" id="fr-iter-panel" role="tabpanel" aria-labelledby={"fr-iter-" + tab}>
         {tab === "refine" && (
           <>
             <textarea

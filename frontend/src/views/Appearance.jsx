@@ -2,6 +2,7 @@ import { useState } from "react";
 import { backend } from "../backend.js";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { S, update } from "../store.js";
+import { Tabs } from "../ui.jsx";
 import { resolveTheme, applyAppearance, ALL_THEMES, ALL_SKINS } from "../theme.js";
 import { FAMILIES, ANDROID_SEEDS, UI_FONTS, CODE_FONTS } from "../palettes.js";
 import { agentLabel } from "./Setup.jsx";
@@ -87,36 +88,17 @@ export function Appearance() {
       <header className="view-head">
         <h1>Settings</h1>
       </header>
-      <div className="tabs settings-tabs" role="tablist" aria-label="Settings">
-        {TABS.map(([id, l]) => (
-          <button
-            key={id}
-            id={"st-" + id}
-            role="tab"
-            className="tab"
-            aria-selected={tab === id}
-            aria-controls="st-panel"
-            tabIndex={tab === id ? 0 : -1}
-            onClick={() => {
-              S.settingsTab = id;
-              update();
-            }}
-            onKeyDown={(e) => {
-              const k = TABS.findIndex(([x]) => x === tab),
-                d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-              if (d) {
-                e.preventDefault();
-                const n = TABS[(k + d + TABS.length) % TABS.length][0];
-                S.settingsTab = n;
-                update();
-                setTimeout(() => document.getElementById("st-" + n)?.focus(), 0);
-              }
-            }}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="tabs settings-tabs"
+        label="Settings"
+        idBase="st"
+        items={TABS.map(([id, label]) => ({ id, label }))}
+        value={tab}
+        onChange={(id) => {
+          S.settingsTab = id;
+          update();
+        }}
+      />
       <div id="st-panel" role="tabpanel" aria-labelledby={"st-" + tab} className="settings-panel">
         {tab === "appearance" && (
           <>
@@ -135,22 +117,16 @@ export function Appearance() {
                 />{" "}
                 Match system (now {cur.name})
               </label>
-              <div className="tabs u-mt10" role="tablist" aria-label="Theme family">
-                {FAMILIES.map((f) => (
-                  <button
-                    key={f.id}
-                    role="tab"
-                    className="tab"
-                    aria-selected={fam === f.id}
-                    onClick={() => {
-                      S.themeFamily = f.id;
-                      update();
-                    }}
-                  >
-                    {f.name}
-                  </button>
-                ))}
-              </div>
+              <Tabs
+                className="tabs u-mt10"
+                label="Theme family"
+                items={FAMILIES.map((f) => ({ id: f.id, label: f.name }))}
+                value={fam}
+                onChange={(id) => {
+                  S.themeFamily = id;
+                  update();
+                }}
+              />
               <p className="muted" style={{ margin: "10px 0 0" }}>
                 {FAMILIES.find((f) => f.id === fam)?.note}
               </p>

@@ -4,6 +4,16 @@
   min-height: 0;
   height: auto;
 }
+/* the tab panel (App.jsx) holds the view: it sizes it as main did */
+.section-panel {
+  display: flex;
+  flex-direction: column;
+}
+.section-panel > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
 /* the kind-of-work wizard (views/WorkKind.jsx) keeps its own height */
 .main.has-tabs > .wk {
   flex: none;

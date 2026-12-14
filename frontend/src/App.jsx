@@ -26,7 +26,7 @@ import {
   toastAct,
 } from "./store.js";
 import { applyAppearance, onSystemThemeChange, resolveTheme } from "./theme.js";
-import { Icon, Pill } from "./ui.jsx";
+import { Icon, Pill, Tabs, TabPanel } from "./ui.jsx";
 import { Logo } from "./Logo.jsx";
 import { go as navGo, canBack, canForward, peek } from "./navigation.js";
 import { register } from "./shortcuts.js";
@@ -551,9 +551,18 @@ export function App() {
             <SectionTabs sec={tabs} wf={wf} cur={cur} allDone={allDone} gate={gate} flowWait={flowWait} />
           )}
           {tabs === SECTIONS.spec && <WorkKindWizard />}
-          <ErrorBoundary name={placeLabel(view.id) || "This view"} resetKey={S.view}>
-            <view.C />
-          </ErrorBoundary>
+          {tabs ? (
+            // the selected section tab's panel (SectionTabs idBase "sec")
+            <TabPanel idBase="sec" value={UNDER[S.view] || S.view} className="section-panel">
+              <ErrorBoundary name={placeLabel(view.id) || "This view"} resetKey={S.view}>
+                <view.C />
+              </ErrorBoundary>
+            </TabPanel>
+          ) : (
+            <ErrorBoundary name={placeLabel(view.id) || "This view"} resetKey={S.view}>
+              <view.C />
+            </ErrorBoundary>
+          )}
         </main>
         <footer className="statusbar">
           <span className="status-item status-brand">
@@ -762,43 +771,43 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
   return (
     <nav className="section-tabs" aria-label={sec.label}>
       <span className="section-tabs-title">{sec.label}</span>
-      <div className="section-tabs-list" role="tablist">
-        {sec.views.map((id, i) => {
-          const v = viewOf(id),
-            on = (UNDER[S.view] || S.view) === id;
+      <Tabs
+        className="section-tabs-list"
+        tabClass="section-tab"
+        onClass="on"
+        label={sec.label}
+        idBase="sec"
+        items={sec.views.map((id, i) => {
           const step = sec.steps && i < sec.steps;
-          return (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={on}
-              className={
-                "section-tab" +
-                (on ? " on" : "") +
-                (sec.steps && !step ? " section-tab-after" : "") +
-                (sec.steps && i === sec.steps ? " section-tab-first-after" : "")
-              }
-              onClick={() => {
-                S.view = id;
-                update();
-              }}
-            >
-              {step && <span className="section-tab-num">{i + 1}</span>}
-              {v.label}
-              {id === "inputs" && S.ws?.speckit?.initialized && <Icon.check />}
-              {id === "workflow" && wf?.steps?.length > 0 && !allDone && (
-                <span className="section-tab-meta">
-                  step {cur + 1}/{wf.steps.length}
-                </span>
-              )}
-              {id === "workflow" && gate && <span className="badge badge-warn">approval</span>}
-              {id === "flowrun" && flowWait.length > 0 && (
-                <span className="badge badge-warn">{flowWait.length} waiting</span>
-              )}
-            </button>
-          );
+          return {
+            id,
+            className:
+              (sec.steps && !step ? "section-tab-after" : "") +
+              (sec.steps && i === sec.steps ? " section-tab-first-after" : ""),
+            label: (
+              <>
+                {step && <span className="section-tab-num">{i + 1}</span>}
+                {viewOf(id).label}
+                {id === "inputs" && S.ws?.speckit?.initialized && <Icon.check />}
+                {id === "workflow" && wf?.steps?.length > 0 && !allDone && (
+                  <span className="section-tab-meta">
+                    step {cur + 1}/{wf.steps.length}
+                  </span>
+                )}
+                {id === "workflow" && gate && <span className="badge badge-warn">approval</span>}
+                {id === "flowrun" && flowWait.length > 0 && (
+                  <span className="badge badge-warn">{flowWait.length} waiting</span>
+                )}
+              </>
+            ),
+          };
         })}
-      </div>
+        value={UNDER[S.view] || S.view}
+        onChange={(id) => {
+          S.view = id;
+          update();
+        }}
+      />
       {sec === SECTIONS.spec && <WorkKindChip />}
     </nav>
   );

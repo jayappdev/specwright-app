@@ -488,6 +488,82 @@ export function PaneHandle({
   );
 }
 
+// Tabs: a row of tabs with the keys people expect (WAI-ARIA tabs): only the
+// selected tab is in the Tab order; ← → move to the previous or next tab and
+// select it, Home and End to the first and last (disabled ones are skipped).
+//   items: [{ id, label, title, disabled, className }] (label may be JSX)
+//   value, onChange(id): the selected tab
+//   idBase: each tab gets the id `${idBase}-${id}` and controls the panel
+//     `${idBase}-panel` (TabPanel with the same idBase)
+//   className: the list's classes; tabClass: each tab's; onClass: the class
+//     the selected tab adds ("on", "active"; none when aria-selected styles it)
+export function Tabs({
+  items,
+  value,
+  onChange,
+  label,
+  idBase,
+  className = "tabs",
+  tabClass = "tab",
+  onClass = "",
+}) {
+  const list = useRef(null);
+  const live = items.filter((t) => !t.disabled);
+  const key = (e) => {
+    const k = live.findIndex((t) => t.id === value);
+    const to =
+      e.key === "ArrowRight"
+        ? live[(k + 1) % live.length]
+        : e.key === "ArrowLeft"
+          ? live[(k - 1 + live.length) % live.length]
+          : e.key === "Home"
+            ? live[0]
+            : e.key === "End"
+              ? live[live.length - 1]
+              : null;
+    if (!to) return;
+    e.preventDefault();
+    if (to.id !== value) onChange(to.id);
+    const i = items.indexOf(to);
+    setTimeout(() => list.current?.querySelectorAll('[role="tab"]')[i]?.focus(), 0);
+  };
+  // when nothing selected is in the list (a view outside it), the first tab takes Tab
+  const tabbable = items.some((t) => t.id === value && !t.disabled) ? value : live[0]?.id;
+  return (
+    <div className={className} role="tablist" aria-label={label} ref={list} onKeyDown={key}>
+      {items.map((t) => {
+        const on = t.id === value;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={idBase ? `${idBase}-${t.id}` : undefined}
+            aria-selected={on}
+            aria-controls={idBase ? `${idBase}-panel` : undefined}
+            tabIndex={t.id === tabbable ? 0 : -1}
+            className={[tabClass, on && onClass, t.className].filter(Boolean).join(" ")}
+            disabled={t.disabled}
+            title={t.title}
+            onClick={() => !on && onChange(t.id)}
+          >
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// TabPanel: what the selected tab of <Tabs idBase> shows
+export function TabPanel({ idBase, value, className, children }) {
+  return (
+    <div id={`${idBase}-panel`} role="tabpanel" aria-labelledby={`${idBase}-${value}`} className={className}>
+      {children}
+    </div>
+  );
+}
+
 // usePopover: open state for a button + popover that closes on Esc (focus back
 // on the button) and on a click outside the wrapper.
 export function usePopover() {

@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Tabs, TabPanel } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { Editor as KBEditor } from "./Knowledge.jsx";
@@ -213,46 +213,52 @@ export function Personas() {
               </div>
             ) : (
               <>
-                <div className="pe-tabs" role="tablist">
-                  {TABS.map(([id, label]) => (
-                    <button
-                      key={id}
-                      role="tab"
-                      aria-selected={tab === id}
-                      className={"pe-tab" + (tab === id ? " active" : "")}
-                      onClick={() => ((p.tab = id), update())}
-                    >
-                      {label}
-                      {id === "edit" && dirty ? " •" : ""}
-                      {id === "knowledge"
+                <Tabs
+                  className="pe-tabs"
+                  tabClass="pe-tab"
+                  onClass="active"
+                  label={cur.name}
+                  idBase="pe"
+                  items={TABS.map(([id, label]) => ({
+                    id,
+                    label:
+                      label +
+                      (id === "edit" && dirty ? " •" : "") +
+                      (id === "knowledge"
                         ? ` (${(cur.knowledge?.length || 0) + (cur.standards?.length || 0)})`
-                        : ""}
-                    </button>
-                  ))}
-                </div>
-                {tab === "overview" && <PersonaOverview key={cur.name} cur={cur} text={text} dirty={dirty} />}
-                {tab === "knowledge" && <PersonaKnowledge cur={cur} dirty={dirty} />}
-                {tab === "history" && <PersonaHistory cur={cur} />}
-                {tab === "edit" && (
-                  <>
-                    <textarea
-                      className="pe-text"
-                      aria-label={`${cur.name} persona`}
-                      spellCheck
-                      value={text}
-                      onChange={(e) => ((p.draft = e.target.value), update())}
-                    />
-                    <div className="pe-help muted">
-                      <p>
-                        <b>Settings</b> between the <code>---</code> lines: <code>id</code>, <code>name</code>
-                        , <code>version</code> (raise it with every change), <code>knowledge: [ids]</code>{" "}
-                        (searched as context) and <code>standards: [ids]</code> (enterprise standards: always
-                        searched in Constitution and Plan, and Plan cannot be approved without its Standards
-                        compliance table). The rest is Markdown: the Overview tab shows it as the AI reads it.
-                      </p>
-                    </div>
-                  </>
-                )}
+                        : ""),
+                  }))}
+                  value={tab}
+                  onChange={(id) => ((p.tab = id), update())}
+                />
+                <TabPanel idBase="pe" value={tab} className="pe-panel">
+                  {tab === "overview" && (
+                    <PersonaOverview key={cur.name} cur={cur} text={text} dirty={dirty} />
+                  )}
+                  {tab === "knowledge" && <PersonaKnowledge cur={cur} dirty={dirty} />}
+                  {tab === "history" && <PersonaHistory cur={cur} />}
+                  {tab === "edit" && (
+                    <>
+                      <textarea
+                        className="pe-text"
+                        aria-label={`${cur.name} persona`}
+                        spellCheck
+                        value={text}
+                        onChange={(e) => ((p.draft = e.target.value), update())}
+                      />
+                      <div className="pe-help muted">
+                        <p>
+                          <b>Settings</b> between the <code>---</code> lines: <code>id</code>,{" "}
+                          <code>name</code>, <code>version</code> (raise it with every change),{" "}
+                          <code>knowledge: [ids]</code> (searched as context) and{" "}
+                          <code>standards: [ids]</code> (enterprise standards: always searched in Constitution
+                          and Plan, and Plan cannot be approved without its Standards compliance table). The
+                          rest is Markdown: the Overview tab shows it as the AI reads it.
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </TabPanel>
               </>
             )}
           </div>

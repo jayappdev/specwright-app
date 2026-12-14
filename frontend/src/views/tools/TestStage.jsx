@@ -4,7 +4,7 @@ import { DecisionLog, openToolInPlayground } from "./DecisionLog.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { ContentView } from "../../ContentView.jsx";
 import { S, update } from "../../store.js";
-import { Icon, Pill } from "../../ui.jsx";
+import { Icon, Pill, Tabs } from "../../ui.jsx";
 import { AttachBar, AttachmentChips, DropZone, onPasteAttach } from "../../Attachments.jsx";
 import { Linkify } from "../../FileLinks.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
@@ -13,26 +13,19 @@ import { testAndMaybeFix, MAX_FIX, fromPaths, TEST_PHASES, refineAndTest, autoFi
 export function TestTabs({ tb }) {
   const tab = tb.testTab || "args";
   return (
-    <div className="tabs" role="tablist" aria-label="How to test">
-      {[
-        ["args", "Run with arguments"],
-        ["ai", "Test with AI"],
-        ["guide", "Guide & examples"],
-      ].map(([k, l]) => (
-        <button
-          key={k}
-          role="tab"
-          className="tab"
-          aria-selected={tab === k}
-          onClick={() => {
-            tb.testTab = k;
-            update();
-          }}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
+    <Tabs
+      label="How to test"
+      items={[
+        { id: "args", label: "Run with arguments" },
+        { id: "ai", label: "Test with AI" },
+        { id: "guide", label: "Guide & examples" },
+      ]}
+      value={tab}
+      onChange={(k) => {
+        tb.testTab = k;
+        update();
+      }}
+    />
   );
 }
 
