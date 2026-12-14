@@ -165,11 +165,9 @@ func (h *Hub) knownFolders(open string) []string {
 	for d := filepath.Dir(open); home != "" && strings.HasPrefix(d, home+string(filepath.Separator)); d = filepath.Dir(d) {
 		add(d)
 	}
-	if runs, err := h.Store.Runs("", 0); err == nil {
-		for _, r := range runs {
-			if r.Workspace != "" {
-				add(r.Workspace)
-			}
+	if ws, err := h.Store.Workspaces(); err == nil {
+		for _, w := range ws {
+			add(w)
 		}
 	}
 	return out

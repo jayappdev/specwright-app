@@ -361,6 +361,39 @@ func (s *Store) Events(runID string) ([]bus.Event, error) {
 	return out, sc.Err()
 }
 
+// Workspaces lists the folders runs were made in, the most recently used
+// first, without reading the runs themselves (P14).
+func (s *Store) Workspaces() ([]string, error) {
+	if s.db != nil {
+		rows, err := s.db.Query(`SELECT workspace FROM runs WHERE workspace <> '' GROUP BY workspace ORDER BY MAX(started) DESC`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var w string
+			if rows.Scan(&w) == nil {
+				out = append(out, w)
+			}
+		}
+		return out, rows.Err()
+	}
+	runs, err := s.Runs("", 0)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, r := range runs {
+		if r.Workspace != "" && !seen[r.Workspace] {
+			seen[r.Workspace] = true
+			out = append(out, r.Workspace)
+		}
+	}
+	return out, nil
+}
+
 // Runs lists recorded runs, newest first, optionally for one workspace.
 func (s *Store) Runs(workspace string, limit int) ([]Run, error) {
 	if s.db != nil {
