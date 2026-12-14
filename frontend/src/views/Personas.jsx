@@ -18,6 +18,27 @@ import { mdRender } from "../markdown.js";
 const ps = () =>
   (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "", tab: "overview" });
 
+// the command palette: open Personas on one
+export async function openPersona(id) {
+  const p = ps(),
+    cur = (p.list || []).find((x) => x.id === p.sel);
+  S.view = "personas";
+  update();
+  if (p.sel === id) return;
+  if (
+    p.draft != null &&
+    p.draft !== cur?.text &&
+    !(await confirmDialog("Your changes to this persona are not saved.", {
+      title: "Leave without saving?",
+      ok: "Leave",
+      danger: true,
+    }))
+  )
+    return;
+  Object.assign(p, { sel: id, tab: "overview", draft: null });
+  update();
+}
+
 async function load() {
   const p = ps();
   try {

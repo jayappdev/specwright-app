@@ -506,8 +506,8 @@ export function App() {
             </button>
             <button
               className="activity-btn"
-              title="Search views, flows, chats and actions (⌘K / Ctrl+K)"
-              aria-label="Search views, flows, chats and actions"
+              title="Search views, flows, chats, tools, runs, files and actions (⌘K / Ctrl+K)"
+              aria-label="Search views, flows, chats, tools, runs, files and actions"
               onClick={openPalette}
             >
               <Icon.search />
