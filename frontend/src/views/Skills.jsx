@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, EmptyState } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
 import { openGitHubImport } from "../components/GitHubImport.jsx";
@@ -146,18 +146,21 @@ export function Skills() {
             <h2>
               <Icon.spark /> Project skills
             </h2>
-            <span className="kn-head-actions">
-              <button
-                className="btn secondary"
-                title="Copy skills from a GitHub repository into the project"
-                onClick={() => openGitHubImport()}
-              >
-                <Icon.repo /> Import from GitHub…
-              </button>
-              <button className="btn" onClick={() => openLibraryEditor("project", "skill", null)}>
-                <Icon.plus /> New skill
-              </button>
-            </span>
+            {/* none yet: the empty state below has these buttons */}
+            {(project.length > 0 || tag) && (
+              <span className="kn-head-actions">
+                <button
+                  className="btn secondary"
+                  title="Copy skills from a GitHub repository into the project"
+                  onClick={() => openGitHubImport()}
+                >
+                  <Icon.repo /> Import from GitHub…
+                </button>
+                <button className="btn" onClick={() => openLibraryEditor("project", "skill", null)}>
+                  <Icon.plus /> New skill
+                </button>
+              </span>
+            )}
           </div>
           {project.length ? (
             <div className="sk-list">
@@ -166,13 +169,21 @@ export function Skills() {
               ))}
             </div>
           ) : tag ? (
-            <p className="muted">No project skills tagged #{tag}.</p>
+            <EmptyState compact title={`No project skills tagged #${tag}`} />
           ) : (
-            <p className="muted">
-              No project skills yet. Press <b>New skill</b>, or <b>Import from GitHub</b>: each becomes a
-              folder (<code className="inline-code">.codegen/skills/project/&lt;name&gt;/</code>) with its
-              SKILL.md, docs and scripts.
-            </p>
+            <EmptyState
+              compact
+              icon={<Icon.repo />}
+              title="No project skills yet"
+              actions={[
+                ["New skill", () => openLibraryEditor("project", "skill", null), true],
+                ["Import from GitHub…", () => openGitHubImport()],
+              ]}
+            >
+              Each skill is a folder (
+              <code className="inline-code">.codegen/skills/project/&lt;name&gt;/</code>) with its SKILL.md,
+              docs and scripts.
+            </EmptyState>
           )}
         </FileDrop>
 
@@ -226,9 +237,11 @@ export function Skills() {
               ))}
             </div>
           ) : tag ? (
-            <p className="muted">No organisation skills tagged #{tag}.</p>
+            <EmptyState compact title={`No organisation skills tagged #${tag}`} />
           ) : (
-            <p className="muted">Your admin has not published any organisation skills yet.</p>
+            <EmptyState compact title="No organisation skills yet">
+              Your admin has not published any.
+            </EmptyState>
           )}
         </section>
       </div>

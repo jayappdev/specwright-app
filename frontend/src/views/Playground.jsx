@@ -17,7 +17,7 @@ import { RunListBar, RunGroup, PickBox, visibleRuns, hk } from "../RunHousekeepi
 import { useEffect, useRef, useState } from "react";
 import { ContentView } from "../ContentView.jsx";
 import { backend } from "../backend.js";
-import { EmptyState, RefreshButton, usePoll, ListHead, Modal } from "../ui.jsx";
+import { EmptyState, RefreshButton, usePoll, ListHead, Modal, Skeleton } from "../ui.jsx";
 import { Pane } from "../Pane.jsx";
 import {
   S,
@@ -951,7 +951,7 @@ export function FilePicker() {
         onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), close())}
       />
       <div className="pg-filepick-list" role="listbox" aria-label="Files and folders">
-        {k.files === null && <p className="muted">Loading…</p>}
+        {k.files === null && <Skeleton rows={4} />}
         {k.files !== null && !hits.length && <p className="muted">Nothing matches.</p>}
         {hits.map(([kind, f]) => (
           <button

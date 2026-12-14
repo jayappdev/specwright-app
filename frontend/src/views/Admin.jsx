@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { confirmDialog, askText } from "../Dialog.jsx";
 import { backend } from "../backend.js";
-import { EmptyState, LearnMore } from "../ui.jsx";
+import { EmptyState, LearnMore, Skeleton } from "../ui.jsx";
 import { S, update, toast, errMsg, refreshAdmin, refreshExtensions, saveText } from "../store.js";
 import { Icon, Card } from "../ui.jsx";
 import { openTool, newManagedTool } from "./tools/model.jsx";
@@ -626,7 +626,7 @@ export function Admin() {
     return (
       <section className="view">
         <h1>Admin</h1>
-        <p className="muted">Loading…</p>
+        <Skeleton rows={4} kind="card" />
       </section>
     );
   return (

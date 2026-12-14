@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, putFlowRun } from "../../store.js";
-import { Icon, Modal } from "../../ui.jsx";
+import { Icon, Modal, Skeleton } from "../../ui.jsx";
 import { LIVE, frs, openRun, showFlowRun } from "./model.jsx";
 
 export const canRerun = (st, s) => !LIVE.includes(st.status) && s.type !== "start";
@@ -83,7 +83,7 @@ export function RerunPanel() {
   };
   return (
     <div className="fr-fix fr-rerun" role="region" aria-label={"Run again from " + (p?.title || "this step")}>
-      {!p && !x.error && <p className="muted">Loading…</p>}
+      {!p && !x.error && <Skeleton rows={2} />}
       {p && (
         <>
           <p className="muted fl-help">
@@ -422,7 +422,7 @@ export function TryVersionDialog() {
         It runs with that run's inputs. Steps this version did not change keep that run's results; the changed
         steps and the ones after them run again. Then compare the two runs.
       </p>
-      {k.runs === null && !k.error && <p className="muted">Loading…</p>}
+      {k.runs === null && !k.error && <Skeleton rows={3} />}
       {k.runs?.length === 0 && (
         <p className="muted">No finished runs of the earlier versions yet: run one of them first.</p>
       )}

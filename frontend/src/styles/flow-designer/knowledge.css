@@ -139,8 +139,7 @@
   gap: 12px;
 }
 .kn-card,
-.kn-editor,
-.kn-empty {
+.kn-editor {
   border: 1px solid var(--border);
   border-radius: var(--fi-radius);
   background: var(--surface);
@@ -177,20 +176,6 @@
 .kn .btn-sm {
   padding: 3px 10px;
   font-size: 12px;
-}
-.kn-empty {
-  align-items: center;
-  text-align: center;
-  padding: 28px;
-  color: var(--muted);
-}
-.kn-empty svg {
-  width: 26px;
-  height: 26px;
-}
-.kn-empty p {
-  margin: 0;
-  max-width: 460px;
 }
 .kn-editor {
   border-color: color-mix(in srgb, var(--focus) 55%, var(--border));

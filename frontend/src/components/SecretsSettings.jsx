@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Skeleton } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
 
@@ -88,7 +88,7 @@ function ProjectSecrets({ uses, reloadUses }) {
         The value is hidden in results, history and the chat, and never shown again here.
       </p>
       {list === null ? (
-        <p className="muted">Loading…</p>
+        <Skeleton rows={2} />
       ) : list.length ? (
         <table className="secret-table">
           <thead>

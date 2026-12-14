@@ -4,6 +4,7 @@
 // - The project's "always allow" rules (.codegen/permissions.json), saved
 //   from a permission prompt; removed here.
 import { useEffect, useState } from "react";
+import { Skeleton, EmptyState } from "../ui.jsx";
 import { backend } from "../backend.js";
 import { toast, errMsg } from "../store.js";
 import { PERM_MODES } from "./PermMode.jsx";
@@ -36,9 +37,11 @@ export function ApprovalsSettings() {
           <code>.codegen/permissions.json</code>.
         </p>
         {rules === null ? (
-          <p className="muted">Loading…</p>
+          <Skeleton rows={2} />
         ) : !rules.length ? (
-          <p className="muted">Nothing yet: the AI asks before tools without standing permission.</p>
+          <EmptyState compact title="No standing permissions yet">
+            The AI asks before using a tool that has none.
+          </EmptyState>
         ) : (
           <ul className="appr-rules">
             {rules.map((r) => (

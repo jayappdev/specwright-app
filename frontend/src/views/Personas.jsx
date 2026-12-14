@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, Tabs, TabPanel } from "../ui.jsx";
+import { Icon, Tabs, TabPanel, EmptyState, Skeleton } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { Editor as KBEditor } from "./Knowledge.jsx";
@@ -65,7 +65,7 @@ export function Personas() {
   const [busy, setBusy] = useState(false);
   if (!S.ws) return <NeedWorkspace what="personas" />;
   const p = ps();
-  if (!p.list) return <p className="muted pad">{p.error || "Loading…"}</p>;
+  if (!p.list) return p.error ? <div className="banner error pad">{p.error}</div> : <Skeleton rows={5} />;
   const cur = p.list.find((x) => x.id === p.sel);
   const text = p.draft ?? cur?.text ?? "";
   const dirty = p.draft != null && p.draft !== cur?.text;
@@ -740,7 +740,9 @@ function PersonaKnowledge({ cur, dirty }) {
           </div>
           {hits === "busy" && <p className="muted">Searching…</p>}
           {Array.isArray(hits) && !hits.length && (
-            <p className="muted">Nothing found in the indexed knowledge bases.</p>
+            <EmptyState compact title="Nothing found">
+              None of the indexed knowledge bases has it.
+            </EmptyState>
           )}
           {Array.isArray(hits) &&
             hits.slice(0, 12).map((h, i) =>
@@ -828,7 +830,7 @@ function PersonaHistory({ cur }) {
     return () => (live = false);
   }, [cur.id, cur.version, cur.source]);
   if (err) return <p className="req-f req-f-error">{err}</p>;
-  if (!vs) return <p className="muted">Loading…</p>;
+  if (!vs) return <Skeleton rows={2} />;
   const v = vs[sel];
   const prev = vs[sel + 1];
   const rows = v?.diff?.length ? sideBySide(v.diff) : [];
