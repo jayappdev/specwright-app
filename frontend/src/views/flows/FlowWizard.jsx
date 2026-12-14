@@ -163,6 +163,7 @@ export function FlowWizard() {
         aria-label="Flow wizard"
         onKeyDown={(e) => {
           if (e.key === "Escape" && !w.busy) {
+            e.preventDefault();
             e.stopPropagation();
             close();
           }

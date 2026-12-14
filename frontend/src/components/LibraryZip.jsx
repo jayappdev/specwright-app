@@ -5,6 +5,7 @@
 //   openLibraryExport({ kbs: [id], connectors: [id], skills: [name] }) — ticked
 //   openLibraryImport(onDone) — onDone: reload what was imported
 import { useEffect, useState } from "react";
+import { useLayer } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
@@ -71,18 +72,12 @@ export function LibraryZipDialog() {
       );
     }
   }, [k?.key]);
-  useEffect(() => {
-    if (!k) return;
-    const key = (e) => {
-      if (e.key === "Escape" && !busy) {
-        e.preventDefault();
-        e.stopPropagation();
-        close();
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [k?.key, busy]);
+  // Esc closes, but not while it works
+  useLayer(k, () => {
+    if (busy) return false;
+    S.libZip = null;
+    update();
+  });
   if (!k) return null;
   const close = () => {
     S.libZip = null;

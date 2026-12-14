@@ -3,6 +3,7 @@
 // with zoom). Esc or the × closes it; "Open in Files" jumps to Utils ›
 // Project files, which shows the file the same way.
 import { useEffect } from "react";
+import { useLayer } from "./shortcuts.js";
 import { S, update, toast } from "./store.js";
 import { Icon } from "./ui.jsx";
 import { fmtSize } from "./Attachments.jsx";
@@ -30,14 +31,7 @@ export function FilePreview() {
   useEffect(() => {
     if (p && !p.data && !p.loading && !p.err) return loadFileInto(p, p.path);
   }, [p]);
-  useEffect(() => {
-    if (!p) return;
-    const onKey = (e) => {
-      if (e.key === "Escape" && !document.querySelector(".modal-backdrop")) close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [!!p]);
+  useLayer(p, close);
   if (!p) return null;
   const d = p.data,
     inWs = d?.rel && S.ws;

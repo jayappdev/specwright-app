@@ -304,6 +304,7 @@ export function App() {
       register({
         id: "keys",
         keys: ["shift+?", "?", "shift+/"],
+        overDialogs: true,
         help: [["?", "Keyboard shortcuts"]],
         run: (e) => {
           e.preventDefault();

@@ -2,6 +2,7 @@
 // results are previewed live and that open in the Flow designer.
 import { HtmlFrame, MdView } from "../Diagrams.jsx";
 import { useEffect, useRef, useState } from "react";
+import { useLayer } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg } from "../store.js";
@@ -475,17 +476,10 @@ export function FlowGuide() {
 // about (or the one selected in the designer); Esc closes it.
 export function HelpPanel() {
   const h = S.help;
-  useEffect(() => {
-    if (!h) return;
-    const key = (e) => {
-      if (e.key === "Escape" && !S.dialog) {
-        S.help = null;
-        update();
-      }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [!!h]);
+  useLayer(h, () => {
+    S.help = null;
+    update();
+  });
   if (!h) return null;
   const all = [...GUIDE, ...toolSections()];
   const g = h.page ? null : all.find((x) => x.type === h.type);

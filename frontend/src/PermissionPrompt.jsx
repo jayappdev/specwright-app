@@ -68,7 +68,7 @@ export function PermissionPrompt() {
     <div
       className="modal-scrim"
       role="presentation"
-      onKeyDown={(e) => e.key === "Escape" && !busy && answer("deny")}
+      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), !busy && answer("deny"))}
     >
       <div
         className={"card modal perm-modal perm-" + tone}

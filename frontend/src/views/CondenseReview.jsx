@@ -5,6 +5,7 @@
 // it, or several at once (core kbcondense.go ReviewCondensed). A rejected
 // one is read from its original, and condensing again redoes it.
 import { useEffect } from "react";
+import { register } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
@@ -88,20 +89,28 @@ export function CondenseReview() {
   // keyboard: A approves, R rejects, ↑ ↓ move (not while typing)
   useEffect(() => {
     const on = (e) => {
-      if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
       const r = rv();
-      if (!r?.sel) return;
+      if (!r?.sel) return false;
       const list = (condensedOf(r.id)?.docs || []).filter((d) => d.file && matches(d, r.filter));
       const i = list.findIndex((d) => d.name === r.sel);
       if (e.key === "a") decide([r.sel], "approved");
       else if (e.key === "r") decide([r.sel], "rejected");
       else if (e.key === "ArrowDown" && list[i + 1]) pick(list[i + 1].name);
       else if (e.key === "ArrowUp" && i > 0) pick(list[i - 1].name);
-      else return;
+      else return false;
       e.preventDefault();
     };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
+    return register({
+      id: "condense-review",
+      scope: "knowledge",
+      keys: ["a", "r", "arrowdown", "arrowup"],
+      help: [
+        ["a", "Approve the condensed version"],
+        ["r", "Reject it (search reads the original)"],
+        ["arrowdown", "Next or previous document (↑ ↓)"],
+      ],
+      run: on,
+    });
   }, []);
   const all = (st?.docs || []).filter((d) => d.file || d.error);
   const count = (f) => all.filter((d) => matches(d, f)).length;

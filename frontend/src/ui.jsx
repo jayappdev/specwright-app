@@ -1,5 +1,6 @@
 // Shared icons and small components.
 import { useEffect, useRef, useState } from "react";
+import { openLayer } from "./shortcuts.js";
 import { STEP_STATUS_LABEL } from "./labels.js";
 export { STEP_STATUS_LABEL as STATUS_LABEL };
 const svgProps = {
@@ -498,18 +499,14 @@ export function usePopover() {
     const down = (e) => {
       if (!wrap.current?.contains(e.target)) setOpen(false);
     };
-    const key = (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-        btn.current?.focus();
-      }
-    };
     window.addEventListener("mousedown", down);
-    window.addEventListener("keydown", key, true);
+    const off = openLayer(() => {
+      setOpen(false);
+      btn.current?.focus();
+    });
     return () => {
       window.removeEventListener("mousedown", down);
-      window.removeEventListener("keydown", key, true);
+      off();
     };
   }, [open]);
   return { open, setOpen, wrap, btn };

@@ -3,7 +3,7 @@
 // Built from the shortcut registry (shortcuts.js), so it is never out of date.
 import { useEffect, useRef } from "react";
 import { S, update } from "./store.js";
-import { listShortcuts } from "./shortcuts.js";
+import { listShortcuts, openLayer } from "./shortcuts.js";
 import { Icon } from "./ui.jsx";
 
 export function openKeysSheet() {
@@ -27,15 +27,7 @@ export function KeysSheet({ viewLabel }) {
   useEffect(() => {
     if (!S.keysSheet) return undefined;
     setTimeout(() => box.current?.querySelector("button")?.focus(), 0);
-    const key = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        close();
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
+    return openLayer(close);
   }, [S.keysSheet]);
   if (!S.keysSheet) return null;
   const all = listShortcuts().filter((s) => !/^Shortcut/.test(s.label));

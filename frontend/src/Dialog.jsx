@@ -4,6 +4,7 @@
 //   if (await confirmDialog("Delete x?", { ok: "Delete", danger: true })) …
 //   const name = await askText("Name of the new flow", { value: "New flow" });  // null = cancelled
 import { useEffect, useRef } from "react";
+import { openLayer } from "./shortcuts.js";
 import { S, update } from "./store.js";
 
 let resolver = null;
@@ -45,15 +46,8 @@ export function DialogHost() {
         field.current.select();
       } else okBtn.current?.focus();
     }, 20);
-    const key = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        finish(d.input ? null : false);
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
+    // Esc cancels: the dialog is the top layer (shortcuts.js)
+    return openLayer(() => finish(d.input ? null : false));
   }, [d]);
   if (!d) return null;
   const ok = () => finish(d.input ? field.current.value : true);

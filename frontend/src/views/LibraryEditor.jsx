@@ -2,7 +2,7 @@
 //   Corporate libraries (global): admin mode only; saving signs and publishes
 //   the skill for every project in the app.
 //   Project skills and scripts: anyone; saved as files in the project.
-import { useEffect } from "react";
+import { useLayer } from "../shortcuts.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
@@ -388,18 +388,18 @@ function ScriptAI() {
 
 export function LibraryEditor() {
   const e = ed();
-  useEffect(() => {
-    if (!e) return;
-    const onKey = (k) => {
-      if (k.key === "Escape" && !ed()?.ai?.busy) close();
-      if ((k.metaKey || k.ctrlKey) && k.key.toLowerCase() === "s") {
+  // Esc closes (not while the AI writes); ⌘S saves, also while typing
+  useLayer(e, () => (ed()?.ai?.busy ? false : close()), [
+    {
+      keys: ["mod+s"],
+      label: "Save the skill or library",
+      inFields: true,
+      run: (k) => {
         k.preventDefault();
         save();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [!!e]);
+      },
+    },
+  ]);
   if (!e) return null;
   const g = e.scope === "global",
     script = e.kind === "script",

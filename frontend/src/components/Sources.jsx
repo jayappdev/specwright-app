@@ -3,6 +3,7 @@
 // knowledge bases, connectors and skills, its switches, and the chips for
 // what is connected. intro.js sourcesBlock tells the AI about them.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayer } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import { S, update, toast, refreshExtensions } from "../store.js";
 import { Icon } from "../ui.jsx";
@@ -150,17 +151,12 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
       .catch(() => {});
   }, [open]);
   // closes on a click outside, or Escape
+  useLayer(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
-    const close = (e) => {
-      if (e.type === "keydown" ? e.key === "Escape" : !wrap.current?.contains(e.target)) setOpen(false);
-    };
+    const close = (e) => !wrap.current?.contains(e.target) && setOpen(false);
     document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
+    return () => document.removeEventListener("mousedown", close);
   }, [open]);
   // open where there is room: right or left, below or above, and no
   // taller than the space it has (it scrolls)

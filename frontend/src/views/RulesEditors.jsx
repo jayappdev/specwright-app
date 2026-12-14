@@ -2,7 +2,8 @@
 //   incremental → a side panel that adds rules one at a time (or edits one)
 //   bulk        → one document with every rule, edited as rich text or
 //                 Markdown and saved as .md or as rich text (.html)
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLayer } from "../shortcuts.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg, saveProfile } from "../store.js";
@@ -41,11 +42,7 @@ function commitRules(rules) {
 
 function RuleDrawer() {
   const d = ui().drawer;
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && close("drawer");
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useLayer(true, () => close("drawer"));
   const rules = profile().rules;
   const idTaken = rules.some((r, k) => r.id === d.id.trim() && k !== d.index);
   const save = (again) => {
@@ -198,7 +195,11 @@ function BulkEditor() {
     setBusy(false);
   };
   return (
-    <div className="modal-scrim" role="presentation" onKeyDown={(e) => e.key === "Escape" && cancel()}>
+    <div
+      className="modal-scrim"
+      role="presentation"
+      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), cancel())}
+    >
       <div className="card modal bulk-modal" role="dialog" aria-modal="true" aria-labelledby="be-title">
         <div className="card-head">
           <h3 id="be-title">Edit all rules</h3>

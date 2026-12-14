@@ -98,7 +98,11 @@ function ShareDialog() {
     update();
   };
   return (
-    <div className="modal-scrim" role="presentation" onKeyDown={(e) => e.key === "Escape" && close()}>
+    <div
+      className="modal-scrim"
+      role="presentation"
+      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), close())}
+    >
       <div className="card modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title">
         {s.mode === "export" ? <ExportBody close={close} /> : <ImportBody close={close} />}
       </div>

@@ -1,5 +1,6 @@
 import { DateTimeField } from "../DateTimeField.jsx";
 import { useEffect, useRef } from "react";
+import { useLayer } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import {
   Frame,
@@ -296,19 +297,14 @@ function FilterBar({ rows }) {
         update();
       }
     };
-    const key = (e) => {
-      if (e.key === "Escape") {
-        x.open = "";
-        update();
-      }
-    };
     document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", key);
-    };
+    return () => document.removeEventListener("mousedown", close);
   }, [x.open]);
+  // Esc closes an open checklist
+  useLayer(x.open, () => {
+    x.open = "";
+    update();
+  });
   const toggle = (d, v) => {
     const cur = x.filters[d] || [];
     x.filters = { ...x.filters, [d]: cur.includes(v) ? cur.filter((y) => y !== v) : [...cur, v] };

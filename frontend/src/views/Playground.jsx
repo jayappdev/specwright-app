@@ -950,7 +950,7 @@ export function FilePicker() {
             k.q = e.target.value;
             update();
           }}
-          onKeyDown={(e) => e.key === "Escape" && close()}
+          onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), close())}
         />
         <div className="pg-filepick-list" role="listbox" aria-label="Files and folders">
           {k.files === null && <p className="muted">Loading…</p>}

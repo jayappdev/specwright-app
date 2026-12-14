@@ -80,7 +80,10 @@ export function TagRow({ tagKey, label }) {
           if (e.key === "Enter" || e.key === ",") {
             e.preventDefault();
             add();
-          } else if (e.key === "Escape") setText("");
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            setText("");
+          }
         }}
         onBlur={add}
       />

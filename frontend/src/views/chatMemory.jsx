@@ -317,7 +317,7 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
           autoFocus
           onFocus={(e) => e.target.select()}
           onChange={(e) => setEdit(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && setEdit(null)}
+          onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), setEdit(null))}
         />
         <button className="link" type="submit">
           Save

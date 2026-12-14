@@ -2,7 +2,8 @@
 // calls (chat.Usage on the Go side: per answer on each message, totals on
 // the session, the setup apart). An ⓘ on each answer and one in the chat's
 // header show it on hover; the header's opens the whole picture in a dialog.
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLayer } from "../shortcuts.js";
 import { Icon } from "../ui.jsx";
 import { toast } from "../store.js";
 
@@ -208,17 +209,7 @@ function Card({ label, value, sub }) {
 }
 
 export function UsageDialog({ s, msgs, onClose }) {
-  useEffect(() => {
-    const key = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [onClose]);
+  useLayer(true, onClose);
   const q = s.usage || {},
     su = s.setupUsage || {},
     all = sessionTotals(s);
