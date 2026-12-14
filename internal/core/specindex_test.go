@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/speckit"
-	"codegen/internal/workflow"
+	"flowwright/internal/speckit"
+	"flowwright/internal/workflow"
 )
 
 func TestSpecIndex(t *testing.T) {

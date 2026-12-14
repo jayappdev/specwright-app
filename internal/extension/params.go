@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // ParamTypes and ParamFormats are the types and formats a parameter can have.

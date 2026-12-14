@@ -1,6 +1,6 @@
 # Security review: action items (2026-11-26)
 
-A review of where SpecWright can be abused: secrets, communication, command
+A review of where FlowWright (then SpecWright) can be abused: secrets, communication, command
 execution, and AI-driven actions. Findings were checked in the code (branch
 `feature/ui-refresh`); the review is partial: the last section lists what was
 not reviewed.

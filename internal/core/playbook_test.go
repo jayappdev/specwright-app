@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 func TestSuggestTrack(t *testing.T) {
@@ -86,18 +86,18 @@ func TestSlicesAndPlaybook(t *testing.T) {
 	}
 }
 
-// The reading steps' own model is kept with the workflow.
-func TestReadModel(t *testing.T) {
+// Auto models is kept with the workflow.
+func TestAutoModelsSaved(t *testing.T) {
 	h, ws := newHub(t)
 	if _, err := h.SwitchTrack(workflow.TrackChange); err != nil {
 		t.Fatal(err)
 	}
 	wf, _ := h.Workflow()
-	wf.ReadModel = " cheap-model "
+	wf.AutoModels = true
 	if err := h.SaveWorkflow(*wf); err != nil {
 		t.Fatal(err)
 	}
-	if w, _ := workflow.Load(ws, "change"); w.ReadModel != "cheap-model" {
-		t.Fatal(w.ReadModel)
+	if w, _ := workflow.Load(ws, "change"); !w.AutoModels {
+		t.Fatal("not saved")
 	}
 }

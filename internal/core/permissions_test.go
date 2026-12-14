@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
 )
 
 // answerPerm answers the next permission.request on the bus.

@@ -2,10 +2,10 @@ package core
 
 import (
 	"bytes"
-	"codegen/internal/speckit"
-	"codegen/internal/workflow"
 	"context"
 	"encoding/json"
+	"flowwright/internal/speckit"
+	"flowwright/internal/workflow"
 	"net/http"
 	"os"
 	"os/exec"
@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/bus"
-	"codegen/internal/extension"
+	"flowwright/internal/agent"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
 )
 
 // nastyName has spaces, both quote kinds, $, &, #, parentheses and unicode.

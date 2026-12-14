@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"strings"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // SaveToolTool is the built-in agents propose tool revisions with.

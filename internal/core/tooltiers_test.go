@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // toolBudgetTokens caps what agentbridge's tools/list sends: the tool

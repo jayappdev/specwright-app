@@ -26,10 +26,10 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/bus"
-	"codegen/internal/safeenv"
-	"codegen/internal/workflow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/bus"
+	"flowwright/internal/safeenv"
+	"flowwright/internal/workflow"
 )
 
 // BuildStack is a build system found in the project.

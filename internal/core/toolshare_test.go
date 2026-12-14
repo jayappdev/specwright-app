@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 func TestToolExportImport(t *testing.T) {

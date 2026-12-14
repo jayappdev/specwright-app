@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 type windowState struct {

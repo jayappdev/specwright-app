@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // A version (saved by the AI with save_flow, which seldom repeats them)

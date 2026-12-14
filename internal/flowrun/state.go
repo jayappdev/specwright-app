@@ -4,8 +4,8 @@ package flowrun
 import (
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // RunTrigger says what started a run.

@@ -2,9 +2,9 @@ package extension
 
 import (
 	"bytes"
-	"codegen/internal/flow"
 	"context"
 	"encoding/json"
+	"flowwright/internal/flow"
 	"os"
 	"path/filepath"
 	"strings"

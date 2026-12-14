@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/chat"
+	"flowwright/internal/chat"
 )
 
 // Viewing a knowledge base (the Knowledge screen's View): what its index

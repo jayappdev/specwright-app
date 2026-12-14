@@ -34,8 +34,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/apphome"
-	"codegen/internal/extension"
+	"flowwright/internal/apphome"
+	"flowwright/internal/extension"
 )
 
 // Shared are the folders the library holds, as named in .codegen.

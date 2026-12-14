@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // waitFlow polls a run until pred holds (or fails the test).

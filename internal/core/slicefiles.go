@@ -136,15 +136,26 @@ func sliceFilesNote(files []string, units []CodeUnit, projectRel string) string 
 
 // sliceFilesFor: the note naming this run's slice's files ("" when none).
 func (h *Hub) sliceFilesFor() string {
-	p, err := h.SliceProgress()
-	if err != nil || p.Folder == "" || p.Work == nil {
-		return ""
-	}
-	root := h.Root()
-	dir, project := h.trackProjectDir(root)
-	files := sliceFiles(dir, filepath.Join(dir, filepath.FromSlash(p.Folder)), *p.Work)
+	files := h.sliceFileList()
 	if len(files) == 0 {
 		return ""
 	}
+	root := h.Root()
+	_, project := h.trackProjectDir(root)
 	return sliceFilesNote(files, readCodeMap(root, project).Units, filepath.ToSlash(project))
+}
+
+// sliceFileList: the files this run's slice names, project-relative (nil
+// when there is no slice under way or it names none).
+func (h *Hub) sliceFileList() []string {
+	p, err := h.SliceProgress()
+	if err != nil || p.Folder == "" || p.Work == nil {
+		return nil
+	}
+	dir, _ := h.trackProjectDir(h.Root())
+	files := sliceFiles(dir, filepath.Join(dir, filepath.FromSlash(p.Folder)), *p.Work)
+	if len(files) == 0 {
+		return nil
+	}
+	return files
 }

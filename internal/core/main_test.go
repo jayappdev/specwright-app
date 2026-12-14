@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // A permission prompt nobody answers in a test fails it in seconds rather

@@ -22,12 +22,12 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/aishim"
-	"codegen/internal/browser"
-	"codegen/internal/bus"
-	"codegen/internal/core"
-	"codegen/internal/extension"
-	"codegen/internal/workflow"
+	"flowwright/internal/aishim"
+	"flowwright/internal/browser"
+	"flowwright/internal/bus"
+	"flowwright/internal/core"
+	"flowwright/internal/extension"
+	"flowwright/internal/workflow"
 )
 
 type multi []string
@@ -49,159 +49,101 @@ func main() {
 		}
 		return
 	}
-	os.Exit(run())
+	os.Exit(run(os.Args[1:]))
 }
 
-func run() int {
-	var (
-		ws        = flag.String("workspace", ".", "project folder")
-		wfFile    = flag.String("workflow", "", "workflow JSON file (default: the workspace's Spec Kit workflow)")
-		agentN    = flag.String("agent", "claude", "agent: claude | copilot | mock")
-		model     = flag.String("model", "", "model override passed to the agent CLI")
-		steps     = flag.String("steps", "", "comma-separated step ids to run (default: from the current step to the end)")
-		approve   = flag.String("approve", "prompt", "at approval gates: auto | prompt | stop")
-		perms     = flag.String("permissions", "ask", "when the agent asks to use a tool: ask (on the terminal) | allow | deny")
-		asJSON    = flag.Bool("json", false, "print events as JSONL instead of text")
-		listRuns  = flag.Bool("runs", false, "list recorded runs and exit")
-		replay    = flag.String("replay", "", "replay a recorded run by id")
-		prompt    = flag.String("prompt", "", "run one free-form prompt (like the Playground) and exit")
-		noExt     = flag.Bool("no-project-tools", false, "with -prompt: do not offer project/admin tools (built-ins stay)")
-		cont      = flag.String("continue", "", "with -prompt: continue from earlier runs (comma-separated run ids); their questions, answers and results folders become context")
-		speed     = flag.Float64("speed", 4, "replay speed multiplier (0 = instant)")
-		storeDir  = flag.String("store", "", "history directory (default: user config dir)")
-		reset     = flag.Bool("reset", false, "set every step back to pending before running")
-		skInit    = flag.String("init", "", "set the project up with the bundled Spec Kit template first: claude | copilot (like specify init <project> --integration …)")
-		skProject = flag.String("project", "", "the Spec Kit project folder in the workspace to work on (with -init: to create)")
-		track     = flag.String("track", "", "the kind of work: feature (the Spec workflow) | bugfix | change | refactor | modernize | migrate")
-		inputs    multi
-	)
-	flag.Var(&inputs, "input", "step input as id=text (repeatable)")
-	flag.Parse()
+// options are the command line's flags.
+type options struct {
+	ws, wfFile, agent, model, steps, approve, perms string
+	asJSON, listRuns, noExt, reset                  bool
+	replay, prompt, cont, storeDir                  string
+	speed                                           float64
+	skInit, skProject, track                        string
+	inputs                                          multi
+}
 
-	exe, _ := os.Executable()
-	if *storeDir != "" { // the agent runs in the project's folder: every path it is given must be absolute
-		if abs, err := filepath.Abs(*storeDir); err == nil {
-			*storeDir = abs
+// parseOptions reads the flags in args (without the program's name).
+func parseOptions(args []string) (*options, error) {
+	o := &options{}
+	fs := flag.NewFlagSet("headless", flag.ContinueOnError)
+	fs.StringVar(&o.ws, "workspace", ".", "project folder")
+	fs.StringVar(&o.wfFile, "workflow", "", "workflow JSON file (default: the workspace's Spec Kit workflow)")
+	fs.StringVar(&o.agent, "agent", "claude", "agent: claude | copilot | mock")
+	fs.StringVar(&o.model, "model", "", "model override passed to the agent CLI")
+	fs.StringVar(&o.steps, "steps", "", "comma-separated step ids to run (default: from the current step to the end)")
+	fs.StringVar(&o.approve, "approve", "prompt", "at approval gates: auto | prompt | stop")
+	fs.StringVar(&o.perms, "permissions", "ask", "when the agent asks to use a tool: ask (on the terminal) | allow | deny")
+	fs.BoolVar(&o.asJSON, "json", false, "print events as JSONL instead of text")
+	fs.BoolVar(&o.listRuns, "runs", false, "list recorded runs and exit")
+	fs.StringVar(&o.replay, "replay", "", "replay a recorded run by id")
+	fs.StringVar(&o.prompt, "prompt", "", "run one free-form prompt (like the Playground) and exit")
+	fs.BoolVar(&o.noExt, "no-project-tools", false, "with -prompt: do not offer project/admin tools (built-ins stay)")
+	fs.StringVar(&o.cont, "continue", "", "with -prompt: continue from earlier runs (comma-separated run ids); their questions, answers and results folders become context")
+	fs.Float64Var(&o.speed, "speed", 4, "replay speed multiplier (0 = instant)")
+	fs.StringVar(&o.storeDir, "store", "", "history directory (default: user config dir)")
+	fs.BoolVar(&o.reset, "reset", false, "set every step back to pending before running")
+	fs.StringVar(&o.skInit, "init", "", "set the project up with the bundled Spec Kit template first: claude | copilot (like specify init <project> --integration …)")
+	fs.StringVar(&o.skProject, "project", "", "the Spec Kit project folder in the workspace to work on (with -init: to create)")
+	fs.StringVar(&o.track, "track", "", "the kind of work: feature (the Spec workflow) | bugfix | change | refactor | modernize | migrate")
+	fs.Var(&o.inputs, "input", "step input as id=text (repeatable)")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if o.storeDir != "" { // the agent runs in the project's folder: every path it is given must be absolute
+		if abs, err := filepath.Abs(o.storeDir); err == nil {
+			o.storeDir = abs
 		}
 	}
-	h, err := core.New(core.Options{StoreDir: *storeDir, Agent: *agentN, AIShimExe: exe})
+	return o, nil
+}
+
+func run(args []string) int {
+	o, err := parseOptions(args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	exe, _ := os.Executable()
+	h, err := core.New(core.Options{StoreDir: o.storeDir, Agent: o.agent, AIShimExe: exe})
 	if err != nil {
 		return fail(err)
 	}
 	defer h.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	printer := newPrinter(*asJSON)
+	printer := newPrinter(o.asJSON)
 
-	if *listRuns {
-		runs, err := h.Store.Runs("", 50)
-		if err != nil {
-			return fail(err)
-		}
-		for _, r := range runs {
-			fmt.Printf("%s  %-12s %-10s %-11s %6d tok  $%.3f  %s\n", r.ID, r.Step, r.Agent, r.State, r.Usage.InputTokens+r.Usage.OutputTokens, r.Usage.CostUSD, r.Workspace)
-		}
-		return 0
+	if o.listRuns {
+		return listRuns(h)
 	}
-	if *replay != "" {
-		if err := h.Store.Replay(ctx, *replay, *speed, printer.print); err != nil {
+	if o.replay != "" {
+		if err := h.Store.Replay(ctx, o.replay, o.speed, printer.print); err != nil {
 			return fail(err)
 		}
 		return 0
 	}
-
-	// no window to ask in: secrets come from the environment, or are typed
-	// (hidden) on the terminal when a tool's source is "ask"
-	h.SetSecretAsker(core.TerminalAsker)
-	switch *perms {
-	case "allow":
-		h.SetPermissionAsker(func(context.Context, extension.PermissionRequest) extension.PermissionAnswer {
-			return extension.PermissionAnswer{Allow: true}
-		})
-	case "deny":
-		h.SetPermissionAsker(func(_ context.Context, r extension.PermissionRequest) extension.PermissionAnswer {
-			return extension.PermissionAnswer{Message: r.Tool + " is not allowed in this unattended run."}
-		})
-	default:
-		h.SetPermissionAsker(core.TerminalPermissionAsker(h))
-	}
-	if err := h.SetAgent(*agentN, os.Getenv("CODEGEN_AGENT_TOKEN"), *model); err != nil {
+	if err := setUp(h, o); err != nil {
 		return fail(err)
 	}
-	if _, err := h.OpenWorkspace(*ws); err != nil {
-		return fail(err)
-	}
-	if *skInit != "" {
-		res, err := h.InitSpecKit(*skProject, *skInit)
-		if err != nil {
-			return fail(err)
-		}
-		fmt.Fprintf(os.Stderr, "Spec Kit %s for %s: %d files created, %d updated, %d kept; context in %s\n", res.Version, res.Integration,
-			len(res.Created), len(res.Updated), len(res.Kept), strings.Join(res.Context, ", "))
-	}
-	if *skProject != "" && *skInit == "" { // another project of the workspace
-		if _, err := h.SwitchSpecProject(*skProject); err != nil {
-			return fail(err)
-		}
-	}
-	if *prompt != "" {
+	if o.prompt != "" {
 		var parents []string
-		for _, p := range strings.Split(*cont, ",") {
+		for _, p := range strings.Split(o.cont, ",") {
 			if p = strings.TrimSpace(p); p != "" {
 				parents = append(parents, p)
 			}
 		}
-		return runPrompt(ctx, h, *prompt, *model, !*noExt, parents, printer)
+		return runPrompt(ctx, h, o.prompt, o.model, !o.noExt, parents, printer)
 	}
-	if *track != "" {
-		if _, err := h.SwitchTrack(*track); err != nil {
-			return fail(err)
-		}
-	}
-	if *wfFile != "" {
-		w, err := workflow.LoadFile(*wfFile)
-		if err != nil {
-			return fail(err)
-		}
-		if err := h.UseWorkflow(w); err != nil {
-			return fail(err)
-		}
-	}
-	if *reset {
-		if err := h.ResetWorkflow(); err != nil {
-			return fail(err)
-		}
-	}
-	wf, err := h.Workflow()
+	todo, err := prepareWorkflow(h, o)
 	if err != nil {
 		return fail(err)
-	}
-	for _, in := range inputs {
-		id, text, ok := strings.Cut(in, "=")
-		i := wf.Index(id)
-		if !ok || i < 0 {
-			return fail(fmt.Errorf("-input %q: want <step id>=<text> with a step of %s", in, wf.ID))
-		}
-		wf.Steps[i].Input = text
-	}
-	if err := h.SaveWorkflow(*wf); err != nil {
-		return fail(err)
-	}
-
-	var todo []string
-	if *steps != "" {
-		todo = strings.Split(*steps, ",")
-	} else {
-		for _, s := range wf.Steps[wf.Current():] {
-			if s.Status != "done" {
-				todo = append(todo, s.ID)
-			}
-		}
 	}
 	stdin := bufio.NewReader(os.Stdin)
 	for _, id := range todo {
 		id = strings.TrimSpace(id)
-		state, err := runOne(ctx, h, id, *approve, stdin, printer)
+		state, err := runOne(ctx, h, id, o.approve, stdin, printer)
 		if err != nil {
 			return fail(err)
 		}
@@ -211,6 +153,112 @@ func run() int {
 		}
 	}
 	return 0
+}
+
+// listRuns prints the recorded runs.
+func listRuns(h *core.Hub) int {
+	runs, err := h.Store.Runs("", 50)
+	if err != nil {
+		return fail(err)
+	}
+	for _, r := range runs {
+		fmt.Printf("%s  %-12s %-10s %-11s %6d tok  $%.3f  %s\n", r.ID, r.Step, r.Agent, r.State, r.Usage.InputTokens+r.Usage.OutputTokens, r.Usage.CostUSD, r.Workspace)
+	}
+	return 0
+}
+
+// setUp answers what a window would ask, picks the agent, and opens the
+// project (setting Spec Kit up first with -init).
+func setUp(h *core.Hub, o *options) error {
+	// no window to ask in: secrets come from the environment, or are typed
+	// (hidden) on the terminal when a tool's source is "ask"
+	h.SetSecretAsker(core.TerminalAsker)
+	h.SetPermissionAsker(permissionAsker(h, o.perms))
+	if err := h.SetAgent(o.agent, os.Getenv("CODEGEN_AGENT_TOKEN"), o.model); err != nil {
+		return err
+	}
+	if _, err := h.OpenWorkspace(o.ws); err != nil {
+		return err
+	}
+	if o.skInit != "" {
+		res, err := h.InitSpecKit(o.skProject, o.skInit)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "Spec Kit %s for %s: %d files created, %d updated, %d kept; context in %s\n", res.Version, res.Integration,
+			len(res.Created), len(res.Updated), len(res.Kept), strings.Join(res.Context, ", "))
+	}
+	if o.skProject != "" && o.skInit == "" { // another project of the workspace
+		if _, err := h.SwitchSpecProject(o.skProject); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// permissionAsker answers the agent's permission requests: allow, deny,
+// or ask on the terminal.
+func permissionAsker(h *core.Hub, mode string) func(context.Context, extension.PermissionRequest) extension.PermissionAnswer {
+	switch mode {
+	case "allow":
+		return func(context.Context, extension.PermissionRequest) extension.PermissionAnswer {
+			return extension.PermissionAnswer{Allow: true}
+		}
+	case "deny":
+		return func(_ context.Context, r extension.PermissionRequest) extension.PermissionAnswer {
+			return extension.PermissionAnswer{Message: r.Tool + " is not allowed in this unattended run."}
+		}
+	}
+	return core.TerminalPermissionAsker(h)
+}
+
+// prepareWorkflow picks the kind of work or the workflow file, resets it
+// when asked, sets the steps' inputs, and returns the steps to run.
+func prepareWorkflow(h *core.Hub, o *options) ([]string, error) {
+	if o.track != "" {
+		if _, err := h.SwitchTrack(o.track); err != nil {
+			return nil, err
+		}
+	}
+	if o.wfFile != "" {
+		w, err := workflow.LoadFile(o.wfFile)
+		if err != nil {
+			return nil, err
+		}
+		if err := h.UseWorkflow(w); err != nil {
+			return nil, err
+		}
+	}
+	if o.reset {
+		if err := h.ResetWorkflow(); err != nil {
+			return nil, err
+		}
+	}
+	wf, err := h.Workflow()
+	if err != nil {
+		return nil, err
+	}
+	for _, in := range o.inputs {
+		id, text, ok := strings.Cut(in, "=")
+		i := wf.Index(id)
+		if !ok || i < 0 {
+			return nil, fmt.Errorf("-input %q: want <step id>=<text> with a step of %s", in, wf.ID)
+		}
+		wf.Steps[i].Input = text
+	}
+	if err := h.SaveWorkflow(*wf); err != nil {
+		return nil, err
+	}
+	if o.steps != "" {
+		return strings.Split(o.steps, ","), nil
+	}
+	var todo []string
+	for _, s := range wf.Steps[wf.Current():] {
+		if s.Status != "done" {
+			todo = append(todo, s.ID)
+		}
+	}
+	return todo, nil
 }
 
 func runOne(ctx context.Context, h *core.Hub, id, approve string, stdin *bufio.Reader, p *printer) (string, error) {
@@ -239,6 +287,12 @@ func runOne(ctx context.Context, h *core.Hub, id, approve string, stdin *bufio.R
 				if kind == "" {
 					return "paused", nil
 				}
+				if kind == "approve" {
+					if err := waitForReviews(ctx, h, id); err != nil {
+						_ = h.CancelRun(runID)
+						return "cancelled", err
+					}
+				}
 				if err := h.Decide(runID, kind, fb); err != nil {
 					return "", err
 				}
@@ -247,6 +301,25 @@ func runOne(ctx context.Context, h *core.Hub, id, approve string, stdin *bufio.R
 			}
 		}
 	}
+}
+
+// waitForReviews waits while the step's reviews, started when it paused
+// for approval, still run: an approval before they finish is refused.
+func waitForReviews(ctx context.Context, h *core.Hub, step string) error {
+	if !h.ReviewsRunning(step) {
+		return nil
+	}
+	fmt.Fprintf(os.Stderr, "headless: waiting for the reviews of %s\n", step)
+	tick := time.NewTicker(500 * time.Millisecond)
+	defer tick.Stop()
+	for h.ReviewsRunning(step) {
+		select {
+		case <-ctx.Done():
+			return errors.New("interrupted")
+		case <-tick.C:
+		}
+	}
+	return nil
 }
 
 func runPrompt(ctx context.Context, h *core.Hub, prompt, model string, ext bool, parents []string, p *printer) int {

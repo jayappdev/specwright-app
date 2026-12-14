@@ -1,15 +1,15 @@
 package core
 
 import (
-	"codegen/internal/bus"
+	"flowwright/internal/bus"
 	"strings"
 	"testing"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/memory"
-	"codegen/internal/store"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
+	"flowwright/internal/store"
 )
 
 // a draft that uses an ai step: wrong when it must run without AI

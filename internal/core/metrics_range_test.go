@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 func TestMetricsInTimeRange(t *testing.T) {

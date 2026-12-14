@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/harness"
-	"codegen/internal/workflow"
+	"flowwright/internal/harness"
+	"flowwright/internal/workflow"
 )
 
 // Every step of every existing-project track has a lead persona.

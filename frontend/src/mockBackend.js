@@ -4816,8 +4816,6 @@ export function createMockBackend(methods) {
       }
       db.wf.budget = w.budget;
       db.wf.model = (w.model || "").trim();
-      db.wf.readModel = (w.readModel || "").trim();
-      db.wf.sliceModel = (w.sliceModel || "").trim();
       db.wf.autoModels = !!w.autoModels;
       db.wf.context = w.context || {};
       persist();
@@ -4914,6 +4912,21 @@ export function createMockBackend(methods) {
         step,
       };
     },
+    async KBAddons() {
+      // the demo's migration found a step its guide did not have
+      return [
+        {
+          kb: "oracle-guide",
+          name: "Oracle to PostgreSQL guide",
+          path: "lessons/addons/oracle-guide.md",
+          added: !!db.addonAdded,
+        },
+      ];
+    },
+    async AddKBAddon() {
+      db.addonAdded = true;
+      persist();
+    },
     async SavePlaybook(folder, name) {
       const slug = name
         .toLowerCase()
@@ -4938,6 +4951,85 @@ export function createMockBackend(methods) {
       return clone(db.wf);
     },
     // a sample record (core/changereport.go): the work under way, or a bug
+    async TrackRequirements(folder) {
+      // the demo's baseline, with what its newest piece of work does to it
+      const w = await api.TrackWork(folder);
+      const req = (id, module, text, units, tests, kind) => ({
+        id,
+        module,
+        text,
+        units,
+        tests,
+        kind,
+        inBaseline: true,
+      });
+      return {
+        track: w.track,
+        work: w.name,
+        folder: w.folder,
+        all: w.all,
+        source: "src/orders-service/baseline/requirements.md",
+        baseline: w.baseline,
+        reqs: [
+          req(
+            "EX-001",
+            "Orders",
+            "When an order is placed, the system shall price it with the customer's discounts.",
+            ["orders.OrderPricing"],
+            ["PricingTest.pricesAnOrder"],
+            "KEEP",
+          ),
+          req(
+            "EX-002",
+            "Orders",
+            "When an order is paid, the system shall send a receipt.",
+            ["orders.Receipts"],
+            [],
+            "KEEP",
+          ),
+          req(
+            "EX-003",
+            "Checkout",
+            "When a customer pays, the system shall charge the payment method on file.",
+            ["checkout.Pay"],
+            ["PayTest.chargesCard"],
+            "CHANGE",
+          ),
+          req(
+            "EX-004",
+            "Checkout",
+            "When a gift card is used, the system shall reject it.",
+            ["checkout.Pay"],
+            ["PayTest.giftCard"],
+            "REMOVE",
+          ),
+          req(
+            "EX-005",
+            "Billing",
+            "The system shall keep invoices for seven years.",
+            ["billing.Archive"],
+            [],
+            "",
+          ),
+          req(
+            "EX-006",
+            "Billing",
+            "When an invoice is due, the system shall email it to the customer.",
+            ["billing.Mailer"],
+            ["MailerTest.sendsDueInvoice"],
+            "",
+          ),
+          {
+            id: "EX-007",
+            text: "When a customer has store credit, the system shall use it before the payment method.",
+            units: ["wallet.Credit"],
+            tests: ["PayTest.usesCreditFirst"],
+            kind: "ADD",
+            inBaseline: false,
+          },
+        ],
+      };
+    },
     async TrackWork(folder) {
       if (!MOCK_TRACKS[db.wf.id])
         throw new Error("the Spec workflow has no work folders: pick a kind of work for an existing project");
@@ -5149,6 +5241,10 @@ export function createMockBackend(methods) {
           { path: "README.md", status: "modified", added: 1, removed: 1, before: true },
         ],
       };
+    },
+    async FileChanges(path) {
+      // the demo has no git: the Change report's sample file, before and after
+      return { ...(await api.FileCompare("", path)), path };
     },
     async FileCompare(folder, path) {
       const before = [
@@ -9258,7 +9354,7 @@ export function createMockBackend(methods) {
     async KeychainAvailable() {
       return true;
     },
-    // keychain items: SpecWright's own (service "SpecWright", by name) live in kcStore
+    // keychain items: FlowWright's own (service "SpecWright", by name) live in kcStore
     async CheckKeychain(ref) {
       const r = kcNorm(ref);
       return { available: true, found: !!kcGetRef(r), where: kcWhere(r) };
@@ -10222,6 +10318,42 @@ export function createMockBackend(methods) {
     // sign-in (a sign-in host or not); signed in → the page
     // a crash report waiting (set localStorage "codegen.mock.crash" to see one)
     // how Metrics works out hours saved (core.HoursSavedRules)
+    // what a step will cost: its runs (the step, its reviews) × a run's
+    // cost (core/estimate.go). The mock is Copilot with 1× models unless a
+    // multiplier is set.
+    async StepEstimate(step) {
+      const w = await api.Workflow();
+      const s = w.steps.find((x) => x.id === step);
+      if (!s) throw new Error(`no step "${step}"`);
+      const reviews =
+        { constitution: 1, clarify: 2, plan: 1, tasks: 3, implement: 2, document: 1 }[step] || 0;
+      const slice = s.cmd === "/flowwright.slice";
+      const model = w.model || "gpt-5.6-luna";
+      const m = (db.multipliers || {})[model] || 1;
+      const runs = ["1 run"];
+      if (reviews) runs.push(`${reviews} review${reviews > 1 ? "s" : ""} at its gate`);
+      if (slice) runs.push("up to 6 fix rounds, and a last fix by the most capable model");
+      const low = (1 + reviews) * m;
+      const high = (slice ? 8 + reviews : 1 + reviews) * m;
+      const basis = (db.multipliers || {})[model]
+        ? `${model}'s multiplier in Settings (${m}×)`
+        : `the average of your last 6 runs of ${model}`;
+      return { step, title: s.title, unit: "premium", low, high, model, runs, basis };
+    },
+    async EstimateWorkflow() {
+      const w = await api.Workflow();
+      const steps = [];
+      for (const s of w.steps) if (s.status !== "done") steps.push(await api.StepEstimate(s.id));
+      const sum = (k) => steps.reduce((a, e) => a + e[k], 0);
+      return { unit: "premium", low: sum("low"), high: sum("high"), steps };
+    },
+    async ModelMultipliers() {
+      return { ...(db.multipliers || {}) };
+    },
+    async SaveModelMultipliers(m) {
+      db.multipliers = Object.fromEntries(Object.entries(m || {}).filter(([k, v]) => k.trim() && v > 0));
+      persist();
+    },
     async SaveStepHours(hours) {
       if (!hours || !Object.keys(hours).length) delete db.stepHours;
       else {
@@ -10270,7 +10402,7 @@ export function createMockBackend(methods) {
         at: new Date(Date.now() - 90e3).toISOString(),
         kind: "app",
         path: "~/Library/Application Support/codegen/crashes/crash-2026-12-08-141502-app.log",
-        text: "panic: assignment to entry in nil map\n\ngoroutine 81 [running]:\ncodegen/internal/core.(*Hub).example(...)\n",
+        text: "panic: assignment to entry in nil map\n\ngoroutine 81 [running]:\nflowwright/internal/core.(*Hub).example(...)\n",
       };
     },
     // a clicked link, read for the panel: a signed-in site as the person

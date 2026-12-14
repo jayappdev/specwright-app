@@ -33,10 +33,10 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // WizardDir is where wizard sessions are saved, in the workspace.

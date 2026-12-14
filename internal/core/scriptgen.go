@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/bus"
+	"flowwright/internal/agent"
+	"flowwright/internal/bus"
 )
 
 // Project scripts (.codegen/scripts/) can be written by the AI from a plain

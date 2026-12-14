@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 func TestRunnerWindowCommand(t *testing.T) {

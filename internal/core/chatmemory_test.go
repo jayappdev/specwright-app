@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/memory"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
 )
 
 // Two sessions with a Chatflow: their arguments, questions, a clicked

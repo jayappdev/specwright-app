@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/safeenv"
+	"flowwright/internal/safeenv"
 )
 
 const maxPlantUML = 200 << 10

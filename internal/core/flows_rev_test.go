@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // An agent (or another window) changes the flow's file while it is open in

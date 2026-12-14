@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // Two connectors of one tool (two Postgres databases) keep their own

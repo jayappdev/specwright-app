@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
+	"flowwright/internal/agent"
 )
 
 // recorder is an agent that keeps the requests it gets.

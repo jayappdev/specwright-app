@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // What running a flow needs from the app, in small pieces. Core provides

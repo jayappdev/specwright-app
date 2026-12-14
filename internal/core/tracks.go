@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/workflow"
+	"flowwright/internal/bus"
+	"flowwright/internal/workflow"
 )
 
 // The tracks for an existing project (workflow/tracks.go). Two kinds of
@@ -339,7 +339,8 @@ Change no production code in this step. If you cannot reproduce it, say so plain
 		workflow.BugCheckCmd: `Read report.md, repro.md, cause.md and fix.md first.
 1. Run the reproduction test, then the whole test suite (and the build and lint when the project has them). ` + freshTests + `
 2. Compare with the tests that passed before the change (repro.md): a test that passed before and fails now is a regression; name it.
-3. Write verify.md: each command and its result, any regression, then the verdict on its own line, FIXED or NOT FIXED. FIXED only when the reproduction test and the whole suite pass. End with a one-line release note for users ("Fixed: …").`,
+3. Write verify.md: each command and its result, any regression, then the verdict on its own line, FIXED or NOT FIXED. FIXED only when the reproduction test and the whole suite pass. End with a one-line release note for users ("Fixed: …").
+4. When FIXED and the project has a baseline (` + base + `requirements.md), bring it up to date, briefly: add the bug to ` + base + `current-state.md under "## Known pitfalls" (the symptom, the cause, where the fix is, the reproduction test); in requirements.md add the expected behaviour as a requirement when none said it, with its test; bring code-units/ up to date for the units the fix changed; add a rule to conventions.md only when the fix shows one the code should follow everywhere. Set commit.txt to the current commit when the fix is committed.`,
 		workflow.ChangeSpecCmd: `Read the baseline first (` + base + `current-state.md, requirements.md, conventions.md, glossary.md: write the change in its terms). No code in this step.
 Write change.md:
 1. The change as asked (keep the person's words), and why.

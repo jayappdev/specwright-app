@@ -47,10 +47,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/flow"
-	"codegen/internal/store"
-	"codegen/internal/watch"
+	"flowwright/internal/bus"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
+	"flowwright/internal/watch"
 )
 
 // maxTriggeredRuns is how many runs triggers may have going at once in a

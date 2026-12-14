@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // RenameFlow gives a flow a new name and, with it, a new id (its file name

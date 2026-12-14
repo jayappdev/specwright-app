@@ -9,8 +9,8 @@ import (
 	"path"
 	"strings"
 
-	"codegen/internal/harness"
-	"codegen/internal/trace"
+	"flowwright/internal/harness"
+	"flowwright/internal/trace"
 )
 
 // docsSet are the pages of a feature's docs set, after its home page.

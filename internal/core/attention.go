@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/bus"
+	"flowwright/internal/bus"
 )
 
 // NotifySettings: which waits notify, and from how long a run counts as

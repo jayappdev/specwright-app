@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // Admin mode

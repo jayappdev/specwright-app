@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 func decisionFlow(t *testing.T, h *Hub) {

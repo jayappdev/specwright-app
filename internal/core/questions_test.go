@@ -3,12 +3,12 @@ package core
 import (
 	"time"
 
-	"codegen/internal/flow"
 	"context"
+	"flowwright/internal/flow"
 	"strings"
 	"testing"
 
-	"codegen/internal/builtin"
+	"flowwright/internal/builtin"
 )
 
 // ask_user from an agent or a flow: the questions reach the app, the

@@ -6,10 +6,10 @@ package core
 // tool can change it. See internal/browser.
 
 import (
-	"codegen/internal/browser"
-	"codegen/internal/builtin"
 	"context"
 	"errors"
+	"flowwright/internal/browser"
+	"flowwright/internal/builtin"
 	"fmt"
 	"net/url"
 	"strings"

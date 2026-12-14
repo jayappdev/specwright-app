@@ -3,9 +3,9 @@
 package core
 
 import (
-	"codegen/internal/builtin"
 	"context"
 	"errors"
+	"flowwright/internal/builtin"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,20 +17,20 @@ import (
 	"sync"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/aishim"
-	"codegen/internal/apphome"
-	"codegen/internal/browser"
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/library"
-	"codegen/internal/memory"
-	"codegen/internal/safeenv"
-	"codegen/internal/speckit"
-	"codegen/internal/storage"
-	"codegen/internal/store"
-	"codegen/internal/watch"
-	"codegen/internal/workflow"
+	"flowwright/internal/agent"
+	"flowwright/internal/aishim"
+	"flowwright/internal/apphome"
+	"flowwright/internal/browser"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/library"
+	"flowwright/internal/memory"
+	"flowwright/internal/safeenv"
+	"flowwright/internal/speckit"
+	"flowwright/internal/storage"
+	"flowwright/internal/store"
+	"flowwright/internal/watch"
+	"flowwright/internal/workflow"
 )
 
 // Version of the app.
@@ -933,8 +933,6 @@ func (h *Hub) SaveWorkflow(in workflow.Workflow) error {
 	}
 	h.wf.Budget = in.Budget
 	h.wf.Model = strings.TrimSpace(in.Model) // "" = the app-wide model
-	h.wf.ReadModel = strings.TrimSpace(in.ReadModel)
-	h.wf.SliceModel = strings.TrimSpace(in.SliceModel)
 	h.wf.AutoModels = in.AutoModels
 	h.wf.Context = in.Context
 
@@ -1066,6 +1064,11 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	if bb := buildBrief(root, docProject, step.Cmd); bb != "" { // buildcheck.go
 		brief = strings.TrimSpace(brief + "\n\n" + bb)
 	}
+	lessons := h.workLessonsFor(root, docProject, step, stepID) // the work's last check (worklessons.go)
+	var files []string                                          // a slice's files: its prompt gives only the rules for them (workflow/rules.go)
+	if step.Cmd == workflow.SliceCmd {
+		files = h.sliceFileList()
+	}
 	if isDoc {
 		docDir := root
 		if docProject != "" {
@@ -1103,10 +1106,20 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 		// the Spec workflow's own steps work in parallel too (track
 		// steps have it in their guide: runCmds)
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + inParallel)
+		if brief != "" { // the lessons, for Plan, Tasks and Implement
+			w.Steps[i].Guide += "\n\n" + brief
+		}
+	}
+	if lessons != "" {
+		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + lessons)
+	}
+	if ps := h.perspectivesFor(root, stepID); ps != "" { // every later persona's questions (perspectives.go)
+		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + ps)
 	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
 	}
+	w.Steps[i].Files = files
 	libs, prof := rebased(project, h.libsFor(root, h.profile), h.profile)
 	return workflow.Compose(&w, i, prof, libs, h.toolRefs(), feedback), nil
 }
@@ -1178,7 +1191,8 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	st := h.wf.Steps[i]
 	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: h.wf.Budget, Retries: st.Retries, Gate: st.Gate,
 		Title: st.Title, Ask: strings.TrimSpace(st.Input)}
-	o.Model = h.stepModel(st.Cmd, o.Model) // a reading or slice step's own model (automodels.go)
+	o.Model = h.stepModel(st.Cmd, o.Model)       // Auto models: the step's tier (automodels.go)
+	autoCheck := h.autoCheckFor(st.Cmd, o.Model) // and the check of a step that changes code (autocheck.go)
 	if h.wf.Autopilot && workflow.ReadOnlyCmd(st.Cmd) {
 		o.Gate = false // Autopilot: a step that only reads and writes documents does not stop (autopilot.go)
 	}
@@ -1214,6 +1228,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	o.Recompose = func(fb string) string {
 		p, _ := h.composeWith(stepID, fb, extra)
 		return p
+	}
+	if autoCheck != nil {
+		o.Wrap = autoCheck
 	}
 	if checksItself(st.Cmd) {
 		o.Wrap = h.appCheckFor() // the build and the tests without AI first (appcheck.go)
@@ -1290,8 +1307,8 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 		if writesBaseline(st.Cmd) {
 			h.indexBaseline() // the baseline as a knowledge base (baselinekb.go)
 		}
-		if learnsLessons(st.Cmd) {
-			h.indexLessons() // a lesson the run wrote (slicelessons.go)
+		if writesLessons(st.Cmd) {
+			h.indexLessons() // a lesson the run wrote (slicelessons.go, worklessons.go)
 		}
 		recordStart(dir, kind, start)
 		if kept != nil {

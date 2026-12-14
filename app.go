@@ -1,9 +1,9 @@
 package main
 
 import (
-	"codegen/internal/builtin"
-	"codegen/internal/crashlog"
 	"context"
+	"flowwright/internal/builtin"
+	"flowwright/internal/crashlog"
 	"fmt"
 	"net/url"
 	"os"
@@ -14,19 +14,19 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"codegen/internal/agent"
-	"codegen/internal/browser"
-	"codegen/internal/bus"
-	"codegen/internal/chat"
-	"codegen/internal/core"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
-	"codegen/internal/harness"
-	"codegen/internal/library"
-	"codegen/internal/memory"
-	"codegen/internal/speckit"
-	"codegen/internal/store"
-	"codegen/internal/workflow"
+	"flowwright/internal/agent"
+	"flowwright/internal/browser"
+	"flowwright/internal/bus"
+	"flowwright/internal/chat"
+	"flowwright/internal/core"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
+	"flowwright/internal/harness"
+	"flowwright/internal/library"
+	"flowwright/internal/memory"
+	"flowwright/internal/speckit"
+	"flowwright/internal/store"
+	"flowwright/internal/workflow"
 )
 
 // App exposes core.Hub to the UI. Wails binds every exported method; the
@@ -274,6 +274,25 @@ func (a *App) RunHoursSaved(runID string) (core.RunHours, error) {
 // defaults again).
 func (a *App) SaveStepHours(hours map[string]float64) (core.HoursRules, error) {
 	return ok(a.hub.SaveStepHours(hours))
+}
+
+// StepEstimate is what a step of the open workflow will cost (Copilot
+// premium requests, or dollars from the history).
+func (a *App) StepEstimate(step string) (core.Estimate, error) {
+	return ok(a.hub.StepEstimate(step))
+}
+
+// EstimateWorkflow is what the steps not approved yet will cost.
+func (a *App) EstimateWorkflow() (core.WorkflowEstimate, error) {
+	return ok(a.hub.EstimateWorkflow())
+}
+
+// ModelMultipliers are the Copilot model multipliers set in Settings.
+func (a *App) ModelMultipliers() map[string]float64 { return a.hub.ModelMultipliers() }
+
+// SaveModelMultipliers sets them (0 or less removes a model).
+func (a *App) SaveModelMultipliers(m map[string]float64) error {
+	return a.hub.SaveModelMultipliers(m)
 }
 
 // ReportTimeSaved records the minutes an Ask AI answer saved, as its asker
@@ -1180,6 +1199,12 @@ func (a *App) SetAutopilot(on bool) (*workflow.Workflow, error) { return a.hub.S
 // verdict and the baseline ("" is the work under way).
 func (a *App) TrackWork(folder string) (core.TrackWork, error) { return a.hub.TrackWorkOf(folder) }
 
+// TrackRequirements is the baseline's requirements, with what a piece of
+// work (its folder's name; "" = the current one) does to each.
+func (a *App) TrackRequirements(folder string) (core.TrackReqs, error) {
+	return a.hub.TrackRequirements(folder)
+}
+
 // ExportChangeReport writes a piece of work's change report (md, docx, pdf or html)
 // into its folder and returns its path.
 func (a *App) ExportChangeReport(folder, to string) (string, error) {
@@ -1192,6 +1217,10 @@ func (a *App) CodeChanges(folder, commit string) (core.CodeChanges, error) {
 	return a.hub.CodeChanges(folder, commit)
 }
 
+// FileChanges is a workspace file's uncommitted changes, before and
+// after (the file preview's Changes tab).
+func (a *App) FileChanges(path string) (core.FileDiff, error) { return a.hub.FileChanges(path) }
+
 // FileCompare is one file of a piece of work, before and after.
 func (a *App) FileCompare(folder, path, commit string) (core.FileDiff, error) {
 	return a.hub.FileCompare(folder, path, commit)
@@ -1199,6 +1228,13 @@ func (a *App) FileCompare(folder, path, commit string) (core.FileDiff, error) {
 
 // SuggestTrack picks the kind of work a sentence describes.
 func (a *App) SuggestTrack(text string) core.TrackSuggestion { return core.SuggestTrack(text) }
+
+// KBAddons lists the add-on pages a piece of work wrote for the knowledge
+// bases it drew on (what it found missing in them).
+func (a *App) KBAddons() ([]core.KBAddon, error) { return a.hub.KBAddons() }
+
+// AddKBAddon adds a knowledge base's add-on page to it as one more source.
+func (a *App) AddKBAddon(kb string) error { return a.hub.AddKBAddon(kb) }
 
 // SavePlaybook saves a finished piece of work as a project skill.
 func (a *App) SavePlaybook(folder, name string) (string, error) {

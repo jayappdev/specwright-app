@@ -54,207 +54,231 @@ var mockScript = map[string][]mockAct{
 
 // Run implements Driver.
 func (m *Mock) Run(ctx context.Context, req Request, emit func(Event)) (Result, error) {
-	r := rand.New(rand.NewPCG(uint64(len(req.Prompt)), 7))
-	ctxTok := 2400 + len(req.Prompt)/4
-	var res Result
-	res.Model = "mock-sonnet"
-	sleep := func() error {
-		d := m.Delay + time.Duration(r.IntN(int(m.Delay/time.Millisecond)+1))*time.Millisecond
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(d):
-			return nil
-		}
-	}
-	request := func() {
-		emit(Event{Type: "model.request", Summary: "Request → mock-sonnet", Data: map[string]any{"input_tokens": ctxTok, "cached_tokens": ctxTok * 8 / 10, "model": res.Model}})
-	}
-	respond := func(out int, stop string, text string) {
-		d := map[string]any{"output_tokens": out, "stop_reason": stop, "latency_ms": 700 + r.IntN(1400)}
-		emit(Event{Type: "model.response", Summary: "Response · " + stop, Data: d})
-		if text != "" {
-			emit(Event{Type: "model.text", Summary: short(text, 160), Data: map[string]any{"text": text}})
-		}
-		ctxTok += out
-	}
-	res.SessionID = req.SessionID
+	run := &mockRun{m: m, ctx: ctx, req: req, emit: emit, r: rand.New(rand.NewPCG(uint64(len(req.Prompt)), 7)), ctxTok: 2400 + len(req.Prompt)/4}
+	run.res.Model = "mock-sonnet"
+	run.res.SessionID = req.SessionID
 	if req.Resume && req.SessionID != "" {
 		emit(Event{Type: "agent.log", Summary: "Continuing conversation " + req.SessionID, Data: map[string]any{"line": "resume " + req.SessionID}})
 	}
-	finish := func() (Result, error) {
-		res.CostUSD = float64(ctxTok) * 3 / 1e6
-		d := map[string]any{"cost_usd": res.CostUSD}
-		if strings.Contains(req.Prompt, "[mock:lateusage]") { // totals only at the end, as Copilot reports them
-			d["input_tokens"], d["cached_tokens"], d["output_tokens"] = 7_000_000, 6_500_000, 240_000
-		}
-		emit(Event{Type: "run.usage", Summary: fmt.Sprintf("Mock: $%.4f", res.CostUSD), Data: d})
-		return res, nil
-	}
-
 	switch req.Purpose {
 	case "flow":
-		request()
-		if err := sleep(); err != nil {
-			return res, err
-		}
-		res.Text = mockFlowAnswer(req.Prompt)
-		respond(200, "end_turn", res.Text)
-		return finish()
+		return run.answer(200, "end_turn", true, mockFlowAnswer)
 	case "generate":
-		request()
-		if err := sleep(); err != nil {
-			return res, err
-		}
-		res.Text = MockDraft(req.Prompt)
-		respond(600, "end_turn", "")
-		return finish()
+		return run.answer(600, "end_turn", false, MockDraft)
 	case "review":
-		request()
-		if err := sleep(); err != nil {
-			return res, err
-		}
-		res.Text = mockReview(req.Prompt)
-		respond(300, "end_turn", res.Text)
-		return finish()
+		return run.answer(300, "end_turn", true, mockReview)
 	case "script":
-		request()
-		if err := sleep(); err != nil {
-			return res, err
-		}
-		res.Text = MockScript(req.Prompt)
-		respond(400, "end_turn", "")
-		return finish()
+		return run.answer(400, "end_turn", false, MockScript)
 	case "test":
-		for _, h := range req.Hints {
-			request()
-			if err := sleep(); err != nil {
-				return res, err
-			}
-			respond(90, "tool_use", "")
-			args := map[string]any{"name": h.Name, "arguments": h.Args}
-			emit(Event{Type: "tool.call", Summary: "extension_managed " + h.Name, Data: map[string]any{"tool": "mcp__agentbridge__extension_managed", "args": args, "id": "mock-1"}})
-			start := time.Now()
-			out, ok := callBridge(req.Env, h.Name, h.Args)
-			emit(Event{Type: "tool.result", Summary: fmt.Sprintf("extension_managed %s", map[bool]string{true: "ok", false: "failed"}[ok]),
-				Data: map[string]any{"tool": "mcp__agentbridge__extension_managed", "id": "mock-1", "ok": ok, "output": out, "duration_ms": time.Since(start).Milliseconds()}})
-			res.Text = "The tool returned:\n" + out
-			request()
-			respond(120, "end_turn", res.Text)
-		}
-		return finish()
+		return run.hints()
 	}
-
 	if out, ok := mockSliceStep(req.Dir, req.Prompt); ok { // the slice loop (mock_slices.go)
-		request()
-		if err := sleep(); err != nil {
-			return res, err
-		}
-		res.Text = out
-		respond(120, "end_turn", out)
-		return finish()
+		return run.answer(120, "end_turn", true, func(string) string { return out })
 	}
-	if strings.Contains(req.Prompt, "[mock:fail]") {
-		request()
-		_ = sleep()
-		return res, fmt.Errorf("mock agent failed on purpose ([mock:fail] in prompt)")
+	switch {
+	case strings.Contains(req.Prompt, "[mock:fail]"):
+		run.request()
+		_ = run.sleep()
+		return run.res, fmt.Errorf("mock agent failed on purpose ([mock:fail] in prompt)")
+	case strings.Contains(req.Prompt, "[mock:slow]"):
+		return run.forever(func(i int) (string, string) { return fmt.Sprintf("slow-%d", i), fmt.Sprintf("src/module%d.go", i) }, func(i int) string { return "package m" + fmt.Sprint(i) })
+	case strings.Contains(req.Prompt, "[mock:loop]"):
+		return run.forever(func(i int) (string, string) { return fmt.Sprintf("loop-%d", i), "specs/001-feature/spec.md" }, func(int) string { return "# Feature spec" })
 	}
-	if strings.Contains(req.Prompt, "[mock:slow]") {
-		for i := 0; ; i++ {
-			request()
-			if err := sleep(); err != nil {
-				return res, err
-			}
-			respond(60, "tool_use", "")
-			id, f := fmt.Sprintf("slow-%d", i), fmt.Sprintf("src/module%d.go", i)
-			emit(Event{Type: "tool.call", Summary: "Read " + f, Data: map[string]any{"tool": "Read", "id": id, "args": map[string]any{"file_path": f}}})
-			emit(Event{Type: "tool.result", Summary: "Read ok", Data: map[string]any{"tool": "Read", "id": id, "ok": true, "duration_ms": 12, "output": "package m" + fmt.Sprint(i)}})
-		}
-	}
-	if strings.Contains(req.Prompt, "[mock:loop]") {
-		for i := 0; ; i++ {
-			request()
-			if err := sleep(); err != nil {
-				return res, err
-			}
-			respond(60, "tool_use", "")
-			id := fmt.Sprintf("loop-%d", i)
-			emit(Event{Type: "tool.call", Summary: "Read specs/001-feature/spec.md", Data: map[string]any{"tool": "Read", "id": id, "args": map[string]any{"file_path": "specs/001-feature/spec.md"}}})
-			emit(Event{Type: "tool.result", Summary: "Read ok", Data: map[string]any{"tool": "Read", "id": id, "ok": true, "duration_ms": 12, "output": "# Feature spec"}})
-		}
-	}
+	return run.script()
+}
 
-	input := firstArg(req.Prompt)
-	acts := mockScript[req.Step]
+// mockRun is one run of the mock agent: what it was asked, the events it
+// sends, its conversation's size so far, and its seeded randomness (the
+// same prompt gives the same run).
+type mockRun struct {
+	m      *Mock
+	ctx    context.Context
+	req    Request
+	emit   func(Event)
+	r      *rand.Rand
+	ctxTok int
+	res    Result
+}
+
+// sleep waits about Delay, or until the run is cancelled.
+func (run *mockRun) sleep() error {
+	d := run.m.Delay + time.Duration(run.r.IntN(int(run.m.Delay/time.Millisecond)+1))*time.Millisecond
+	select {
+	case <-run.ctx.Done():
+		return run.ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+func (run *mockRun) request() {
+	run.emit(Event{Type: "model.request", Summary: "Request → mock-sonnet", Data: map[string]any{"input_tokens": run.ctxTok, "cached_tokens": run.ctxTok * 8 / 10, "model": run.res.Model}})
+}
+
+func (run *mockRun) respond(out int, stop string, text string) {
+	d := map[string]any{"output_tokens": out, "stop_reason": stop, "latency_ms": 700 + run.r.IntN(1400)}
+	run.emit(Event{Type: "model.response", Summary: "Response · " + stop, Data: d})
+	if text != "" {
+		run.emit(Event{Type: "model.text", Summary: short(text, 160), Data: map[string]any{"text": text}})
+	}
+	run.ctxTok += out
+}
+
+// finish reports the run's usage and ends it.
+func (run *mockRun) finish() (Result, error) {
+	run.res.CostUSD = float64(run.ctxTok) * 3 / 1e6
+	d := map[string]any{"cost_usd": run.res.CostUSD}
+	if strings.Contains(run.req.Prompt, "[mock:lateusage]") { // totals only at the end, as Copilot reports them
+		d["input_tokens"], d["cached_tokens"], d["output_tokens"] = 7_000_000, 6_500_000, 240_000
+	}
+	run.emit(Event{Type: "run.usage", Summary: fmt.Sprintf("Mock: $%.4f", run.res.CostUSD), Data: d})
+	return run.res, nil
+}
+
+// answer: one request, one reply made from the prompt (shown as the
+// model's text when show is set).
+func (run *mockRun) answer(out int, stop string, show bool, reply func(prompt string) string) (Result, error) {
+	run.request()
+	if err := run.sleep(); err != nil {
+		return run.res, err
+	}
+	run.res.Text = reply(run.req.Prompt)
+	text := ""
+	if show {
+		text = run.res.Text
+	}
+	run.respond(out, stop, text)
+	return run.finish()
+}
+
+// hints: a tool test: calls each tool the test names through agentbridge.
+func (run *mockRun) hints() (Result, error) {
+	for _, h := range run.req.Hints {
+		run.request()
+		if err := run.sleep(); err != nil {
+			return run.res, err
+		}
+		run.respond(90, "tool_use", "")
+		args := map[string]any{"name": h.Name, "arguments": h.Args}
+		run.emit(Event{Type: "tool.call", Summary: "extension_managed " + h.Name, Data: map[string]any{"tool": "mcp__agentbridge__extension_managed", "args": args, "id": "mock-1"}})
+		start := time.Now()
+		out, ok := callBridge(run.req.Env, h.Name, h.Args)
+		run.emit(Event{Type: "tool.result", Summary: fmt.Sprintf("extension_managed %s", map[bool]string{true: "ok", false: "failed"}[ok]),
+			Data: map[string]any{"tool": "mcp__agentbridge__extension_managed", "id": "mock-1", "ok": ok, "output": out, "duration_ms": time.Since(start).Milliseconds()}})
+		run.res.Text = "The tool returned:\n" + out
+		run.request()
+		run.respond(120, "end_turn", run.res.Text)
+	}
+	return run.finish()
+}
+
+// forever reads a file each turn until the run is stopped ([mock:slow]
+// reads new ones, [mock:loop] the same one).
+func (run *mockRun) forever(call func(i int) (id, file string), output func(i int) string) (Result, error) {
+	for i := 0; ; i++ {
+		run.request()
+		if err := run.sleep(); err != nil {
+			return run.res, err
+		}
+		run.respond(60, "tool_use", "")
+		id, f := call(i)
+		run.emit(Event{Type: "tool.call", Summary: "Read " + f, Data: map[string]any{"tool": "Read", "id": id, "args": map[string]any{"file_path": f}}})
+		run.emit(Event{Type: "tool.result", Summary: "Read ok", Data: map[string]any{"tool": "Read", "id": id, "ok": true, "duration_ms": 12, "output": output(i)}})
+	}
+}
+
+// script plays the step's scripted acts (mockScript), or says it is done.
+func (run *mockRun) script() (Result, error) {
+	input := firstArg(run.req.Prompt)
+	acts := mockScript[run.req.Step]
 	if acts == nil {
-		acts = []mockAct{{"say", "Done: " + short(req.Prompt, 120), ""}}
+		acts = []mockAct{{"say", "Done: " + short(run.req.Prompt, 120), ""}}
 	}
 	for i, a := range acts {
-		request()
-		if err := sleep(); err != nil {
-			return res, err
+		run.request()
+		if err := run.sleep(); err != nil {
+			return run.res, err
 		}
-		if a.kind == "say" {
-			text := strings.ReplaceAll(a.arg, "{{input}}", short(input, 120))
-			respond(120+r.IntN(260), "end_turn", text)
-			res.Text = text
-			continue
-		}
-		if a.kind == "builtin" { // call a FlowWright built-in tool through agentbridge, like a real CLI
-			respond(60+r.IntN(120), "tool_use", "")
-			var targs map[string]any
-			_ = json.Unmarshal([]byte(a.body), &targs)
-			id := fmt.Sprintf("mock-%d", i)
-			tool := "mcp__agentbridge__" + a.arg
-			emit(Event{Type: "tool.call", Summary: tool, Data: map[string]any{"tool": tool, "args": targs, "id": id}})
-			start := time.Now()
-			out, ok := callBuiltin(req.Env, a.arg, targs)
-			emit(Event{Type: "tool.result", Summary: fmt.Sprintf("%s %s", a.arg, map[bool]string{true: "ok", false: "failed"}[ok]),
-				Data: map[string]any{"tool": tool, "id": id, "ok": ok, "output": short(out, 2000), "duration_ms": time.Since(start).Milliseconds()}})
-			ctxTok += len(out) / 4
-			continue
-		}
-		tool := map[string]string{"read": "Read", "write": "Write", "edit": "Edit"}[a.kind]
-		respond(80+r.IntN(400), "tool_use", "")
-		id := fmt.Sprintf("mock-%d", i)
-		emit(Event{Type: "tool.call", Summary: tool + " " + a.arg, Data: map[string]any{"tool": tool, "args": map[string]any{"file_path": a.arg}, "id": id}})
-		if err := sleep(); err != nil {
-			return res, err
-		}
-		ok, out := true, ""
-		path := filepath.Join(req.Dir, filepath.FromSlash(a.arg))
-		body := strings.ReplaceAll(a.body, "{{input}}", input)
+		var err error
 		switch a.kind {
-		case "read":
-			b, err := os.ReadFile(path)
-			if err != nil {
-				out = "file does not exist yet"
-			} else {
-				out = short(string(b), 400)
-			}
-		case "write":
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err == nil {
-				if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-					ok, out = false, err.Error()
-				} else {
-					out = fmt.Sprintf("wrote %d bytes", len(body))
-				}
-			}
-		case "edit":
-			f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-			if err != nil {
-				ok, out = false, err.Error()
-			} else {
-				_, _ = f.WriteString(body)
-				_ = f.Close()
-				out = "edited"
-			}
+		case "say":
+			text := strings.ReplaceAll(a.arg, "{{input}}", short(input, 120))
+			run.respond(120+run.r.IntN(260), "end_turn", text)
+			run.res.Text = text
+		case "builtin":
+			run.builtin(i, a)
+		default:
+			err = run.fileAct(i, a, input)
 		}
-		emit(Event{Type: "tool.result", Summary: fmt.Sprintf("%s %s", tool, map[bool]string{true: "ok", false: "failed"}[ok]),
-			Data: map[string]any{"tool": tool, "id": id, "ok": ok, "output": out, "duration_ms": 40 + r.IntN(300), "bytes": len(out)}})
-		ctxTok += len(out) / 4
+		if err != nil {
+			return run.res, err
+		}
 	}
-	return finish()
+	return run.finish()
+}
+
+// builtin calls a FlowWright built-in tool through agentbridge, like a
+// real CLI.
+func (run *mockRun) builtin(i int, a mockAct) {
+	run.respond(60+run.r.IntN(120), "tool_use", "")
+	var targs map[string]any
+	_ = json.Unmarshal([]byte(a.body), &targs)
+	id := fmt.Sprintf("mock-%d", i)
+	tool := "mcp__agentbridge__" + a.arg
+	run.emit(Event{Type: "tool.call", Summary: tool, Data: map[string]any{"tool": tool, "args": targs, "id": id}})
+	start := time.Now()
+	out, ok := callBuiltin(run.req.Env, a.arg, targs)
+	run.emit(Event{Type: "tool.result", Summary: fmt.Sprintf("%s %s", a.arg, map[bool]string{true: "ok", false: "failed"}[ok]),
+		Data: map[string]any{"tool": tool, "id": id, "ok": ok, "output": short(out, 2000), "duration_ms": time.Since(start).Milliseconds()}})
+	run.ctxTok += len(out) / 4
+}
+
+// fileAct reads, writes or appends to a file in the run's folder.
+func (run *mockRun) fileAct(i int, a mockAct, input string) error {
+	tool := map[string]string{"read": "Read", "write": "Write", "edit": "Edit"}[a.kind]
+	run.respond(80+run.r.IntN(400), "tool_use", "")
+	id := fmt.Sprintf("mock-%d", i)
+	run.emit(Event{Type: "tool.call", Summary: tool + " " + a.arg, Data: map[string]any{"tool": tool, "args": map[string]any{"file_path": a.arg}, "id": id}})
+	if err := run.sleep(); err != nil {
+		return err
+	}
+	path := filepath.Join(run.req.Dir, filepath.FromSlash(a.arg))
+	ok, out := mockFileOp(a.kind, path, strings.ReplaceAll(a.body, "{{input}}", input))
+	run.emit(Event{Type: "tool.result", Summary: fmt.Sprintf("%s %s", tool, map[bool]string{true: "ok", false: "failed"}[ok]),
+		Data: map[string]any{"tool": tool, "id": id, "ok": ok, "output": out, "duration_ms": 40 + run.r.IntN(300), "bytes": len(out)}})
+	run.ctxTok += len(out) / 4
+	return nil
+}
+
+// mockFileOp does a scripted act on path: read it, write body, or append
+// body.
+func mockFileOp(kind, path, body string) (bool, string) {
+	switch kind {
+	case "read":
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return true, "file does not exist yet"
+		}
+		return true, short(string(b), 400)
+	case "write":
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err == nil {
+			if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+				return false, err.Error()
+			}
+			return true, fmt.Sprintf("wrote %d bytes", len(body))
+		}
+		return true, ""
+	case "edit":
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err != nil {
+			return false, err.Error()
+		}
+		_, _ = f.WriteString(body)
+		_ = f.Close()
+		return true, "edited"
+	}
+	return true, ""
 }
 
 // firstArg returns the slash-command argument on the first prompt line.

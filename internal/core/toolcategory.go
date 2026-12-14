@@ -21,8 +21,8 @@ import (
 	"slices"
 	"strings"
 
-	"codegen/internal/builtin"
-	"codegen/internal/extension"
+	"flowwright/internal/builtin"
+	"flowwright/internal/extension"
 )
 
 // The categories, in the order screens show them.

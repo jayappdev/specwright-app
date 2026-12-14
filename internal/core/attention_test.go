@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/bus"
+	"flowwright/internal/bus"
 )
 
 // recordNotify replaces osNotify for one test; the channel gets "title|message".

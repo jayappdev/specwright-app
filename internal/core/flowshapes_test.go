@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // Shapes are designer metadata: the AI gets a compact shape only for an AI

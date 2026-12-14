@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/bus"
-	"codegen/internal/speckit"
-	"codegen/internal/trace"
+	"flowwright/internal/builtin"
+	"flowwright/internal/bus"
+	"flowwright/internal/speckit"
+	"flowwright/internal/trace"
 )
 
 // SpecReport is a feature's requirements and documents, for the

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/bus"
+	"flowwright/internal/bus"
 )
 
 func TestRedactAndReplay(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"codegen/internal/builtin"
+	"flowwright/internal/builtin"
 )
 
 // saveKnowledgeForTool runs one save_knowledge call.

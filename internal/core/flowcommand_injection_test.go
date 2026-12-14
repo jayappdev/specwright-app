@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 // An approved command step cannot be turned into another command by what

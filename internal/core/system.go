@@ -2,9 +2,9 @@ package core
 
 import (
 	"bufio"
-	"codegen/internal/flow"
 	"context"
 	"errors"
+	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/safeenv"
-	"codegen/internal/store"
+	"flowwright/internal/bus"
+	"flowwright/internal/safeenv"
+	"flowwright/internal/store"
 )
 
 // CredentialSource is one place an agent CLI can find credentials. Only
@@ -303,127 +303,170 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 	if root != "" {
 		m.Project.Files = len(mustList(h.ListFiles()))
 	}
-	type key struct{ ws, wf string }
-	groups := map[key]*RecentRun{}
-	approved := map[key]map[string]bool{}
-	flowTop := map[string]*FlowTotals{}
-	selfSeen := map[string]bool{}
-	bySrc := map[string]*SourceTotals{}
+	t := newMetricsTally(&m, root, cfg)
+	for _, e := range ents {
+		t.add(e)
+	}
+	t.finish()
+	m.Over, m.OverUnit = overTime(ents, from, to, time.Now(), cfg)
+	return m, nil
+}
+
+// metricsTally adds the ledger's entries up into Metrics: by source, flow
+// runs and their top flows, other AI use, and each workspace's workflow.
+type metricsTally struct {
+	m        *Metrics
+	root     string // the open project
+	cfg      hoursCfg
+	groups   map[runKey]*RecentRun      // a workspace's workflow
+	approved map[runKey]map[string]bool // its steps approved so far
+	flowTop  map[string]*FlowTotals
+	selfSeen map[string]bool
+	bySrc    map[string]*SourceTotals
+}
+
+// runKey: one workspace's workflow.
+type runKey struct{ ws, wf string }
+
+func newMetricsTally(m *Metrics, root string, cfg hoursCfg) *metricsTally {
+	t := &metricsTally{m: m, root: root, cfg: cfg, groups: map[runKey]*RecentRun{}, approved: map[runKey]map[string]bool{},
+		flowTop: map[string]*FlowTotals{}, selfSeen: map[string]bool{}, bySrc: map[string]*SourceTotals{}}
 	for _, k := range sourceOrder {
-		bySrc[k] = &SourceTotals{Source: k, Label: SourceLabels[k]}
+		t.bySrc[k] = &SourceTotals{Source: k, Label: SourceLabels[k]}
 		m.BySource = append(m.BySource, SourceTotals{})
 	}
-	for _, e := range ents {
-		m.AllTime.Usage.Add(e.Usage)
-		src := sourceOf(e)
-		st := bySrc[src]
-		st.Uses++
-		if e.State != "done" && e.State != "" {
-			st.Failed++
-		}
-		st.Usage.Add(e.Usage)
-		if e.Workspace == root {
-			st.Project.Add(e.Usage)
-		}
-		if id, ok := strings.CutPrefix(e.Workflow, "flow:"); ok {
-			fm := &m.Flows
-			fm.Executed++
-			switch e.State {
-			case "done":
-				fm.Completed++
-			case "stopped":
-				fm.Stopped++
-			default:
-				fm.Failed++
-			}
-			fm.ToolExecutions += e.ToolCalls
-			fm.AICalls += e.ModelCalls
-			hours := float64(e.MinutesSaved) / 60
-			fm.HoursSaved += hours
-			fm.HoursReview += float64(e.ReviewMinutes) / 60
-			switch e.MinutesFrom {
-			case "owner":
-				fm.HoursOwnerSet += hours
-			case "estimate":
-				fm.HoursEstimated += hours
-			}
-			m.AllTime.HoursSaved += hours
-			fm.Usage.Add(e.Usage)
-			if e.Workspace == root {
-				fm.ProjectRuns++
-				fm.ProjectHours += hours
-				m.Project.Usage.Add(e.Usage)
-				m.Project.HoursSaved += hours
-			}
-			t := flowTop[id]
-			if t == nil {
-				t = &FlowTotals{Flow: id}
-				flowTop[id] = t
-			}
-			t.Runs++
-			if e.State == "done" {
-				t.Completed++
-			}
-			t.Tools += e.ToolCalls
-			t.HoursSaved += hours
-			t.CostUSD += e.CostUSD
-			t.Premium += e.PremiumRequests
-			if e.At.After(t.Last) {
-				t.Last = e.At
-				if e.MinutesFrom != "" {
-					t.MinutesFrom, t.MinutesEach = e.MinutesFrom, e.MinutesEach
-				}
-			}
-			continue
-		}
-		if src != srcWorkflow { // Ask AI, chats, the designer, memory, tools: usage, not workflow progress
-			self := cfg.selfHours(e, selfSeen) // an Ask AI answer its asker said saved time
-			m.AllTime.HoursSaved += self
-			m.HoursSelf += self
-			if e.Workspace == root {
-				m.Project.Usage.Add(e.Usage)
-				m.Project.HoursSaved += self
-			}
-			continue
-		}
-		k := key{e.Workspace, e.Workflow}
-		g := groups[k]
-		if g == nil {
-			g = &RecentRun{Name: filepath.Base(e.Workspace), Steps: 6}
-			groups[k] = g
-			approved[k] = map[string]bool{}
-		}
-		if e.At.After(g.At) {
-			g.At = e.At
-			g.Status = e.State
-		}
-		g.Files += e.FilesCreated
-		if e.State == "done" && !approved[k][e.Step] {
-			approved[k][e.Step] = true
-			g.Approved++
-			g.Hours += cfg.step[e.Step]
-			m.AllTime.HoursSaved += cfg.step[e.Step]
-			if e.Step == "implement" {
-				m.AllTime.TimesUsed++
-			}
-		}
-		if e.Workspace == root {
+	return t
+}
+
+func (t *metricsTally) add(e store.LedgerEntry) {
+	m := t.m
+	m.AllTime.Usage.Add(e.Usage)
+	src := sourceOf(e)
+	st := t.bySrc[src]
+	st.Uses++
+	if e.State != "done" && e.State != "" {
+		st.Failed++
+	}
+	st.Usage.Add(e.Usage)
+	if e.Workspace == t.root {
+		st.Project.Add(e.Usage)
+	}
+	switch id, isFlow := strings.CutPrefix(e.Workflow, "flow:"); {
+	case isFlow:
+		t.flowRun(e, id)
+	case src != srcWorkflow: // Ask AI, chats, the designer, memory, tools: usage, not workflow progress
+		self := t.cfg.selfHours(e, t.selfSeen) // an Ask AI answer its asker said saved time
+		m.AllTime.HoursSaved += self
+		m.HoursSelf += self
+		if e.Workspace == t.root {
 			m.Project.Usage.Add(e.Usage)
-			m.Project.FilesCreated += e.FilesCreated
+			m.Project.HoursSaved += self
+		}
+	default:
+		t.workflowStep(e)
+	}
+}
+
+// flowRun adds a flow run to the flows' totals and to its flow's.
+func (t *metricsTally) flowRun(e store.LedgerEntry, id string) {
+	m := t.m
+	fm := &m.Flows
+	fm.Executed++
+	switch e.State {
+	case "done":
+		fm.Completed++
+	case "stopped":
+		fm.Stopped++
+	default:
+		fm.Failed++
+	}
+	fm.ToolExecutions += e.ToolCalls
+	fm.AICalls += e.ModelCalls
+	hours := float64(e.MinutesSaved) / 60
+	fm.HoursSaved += hours
+	fm.HoursReview += float64(e.ReviewMinutes) / 60
+	switch e.MinutesFrom {
+	case "owner":
+		fm.HoursOwnerSet += hours
+	case "estimate":
+		fm.HoursEstimated += hours
+	}
+	m.AllTime.HoursSaved += hours
+	fm.Usage.Add(e.Usage)
+	if e.Workspace == t.root {
+		fm.ProjectRuns++
+		fm.ProjectHours += hours
+		m.Project.Usage.Add(e.Usage)
+		m.Project.HoursSaved += hours
+	}
+	ft := t.flowTop[id]
+	if ft == nil {
+		ft = &FlowTotals{Flow: id}
+		t.flowTop[id] = ft
+	}
+	ft.Runs++
+	if e.State == "done" {
+		ft.Completed++
+	}
+	ft.Tools += e.ToolCalls
+	ft.HoursSaved += hours
+	ft.CostUSD += e.CostUSD
+	ft.Premium += e.PremiumRequests
+	if e.At.After(ft.Last) {
+		ft.Last = e.At
+		if e.MinutesFrom != "" {
+			ft.MinutesFrom, ft.MinutesEach = e.MinutesFrom, e.MinutesEach
 		}
 	}
-	for i, k := range sourceOrder {
-		m.BySource[i] = *bySrc[k]
+}
+
+// workflowStep adds a workflow step's run to its workspace's workflow: a
+// step approved for the first time counts its hours.
+func (t *metricsTally) workflowStep(e store.LedgerEntry) {
+	m := t.m
+	k := runKey{e.Workspace, e.Workflow}
+	g := t.groups[k]
+	if g == nil {
+		g = &RecentRun{Name: filepath.Base(e.Workspace), Steps: 6}
+		t.groups[k] = g
+		t.approved[k] = map[string]bool{}
 	}
-	for _, t := range flowTop {
-		m.Flows.Top = append(m.Flows.Top, *t)
+	if e.At.After(g.At) {
+		g.At = e.At
+		g.Status = e.State
+	}
+	g.Files += e.FilesCreated
+	if e.State == "done" && !t.approved[k][e.Step] {
+		t.approved[k][e.Step] = true
+		g.Approved++
+		g.Hours += t.cfg.step[e.Step]
+		m.AllTime.HoursSaved += t.cfg.step[e.Step]
+		if e.Step == "implement" {
+			m.AllTime.TimesUsed++
+		}
+	}
+	if e.Workspace == t.root {
+		m.Project.Usage.Add(e.Usage)
+		m.Project.FilesCreated += e.FilesCreated
+	}
+}
+
+// finish: the sources in order, the top flows, the recent workflows and
+// the hours per step.
+func (t *metricsTally) finish() {
+	m := t.m
+	for i, k := range sourceOrder {
+		m.BySource[i] = *t.bySrc[k]
+	}
+	for _, ft := range t.flowTop {
+		m.Flows.Top = append(m.Flows.Top, *ft)
 	}
 	sort.Slice(m.Flows.Top, func(i, j int) bool { return m.Flows.Top[i].Runs > m.Flows.Top[j].Runs })
 	if len(m.Flows.Top) > 8 {
 		m.Flows.Top = m.Flows.Top[:8]
 	}
-	for k, g := range groups {
-		if k.ws == root {
+	for k, g := range t.groups {
+		if k.ws == t.root {
 			m.Project.HoursSaved += g.Hours
 		}
 		if g.Approved == g.Steps {
@@ -438,10 +481,8 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 		m.Recent = m.Recent[:10]
 	}
 	for _, s := range stepOrder {
-		m.PerStep = append(m.PerStep, StepHours{Step: s, Hours: cfg.step[s]})
+		m.PerStep = append(m.PerStep, StepHours{Step: s, Hours: t.cfg.step[s]})
 	}
-	m.Over, m.OverUnit = overTime(ents, from, to, time.Now(), cfg)
-	return m, nil
 }
 
 // overTime buckets ledger entries by local day (by week, Monday first, past

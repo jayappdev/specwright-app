@@ -34,8 +34,8 @@ import (
 	"time"
 	"unicode"
 
-	"codegen/internal/bus"
-	"codegen/internal/sqlitex"
+	"flowwright/internal/bus"
+	"flowwright/internal/sqlitex"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver
 )

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // Results folders older than the setting go, unless a run in them is still

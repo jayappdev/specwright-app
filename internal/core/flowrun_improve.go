@@ -21,9 +21,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"codegen/internal/bigout"
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/bigout"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 // How much of each text goes into a round's prompt (bytes).

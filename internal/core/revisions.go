@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/harness"
+	"flowwright/internal/bus"
+	"flowwright/internal/harness"
 )
 
 const revisionsDir = ".codegen/revisions"

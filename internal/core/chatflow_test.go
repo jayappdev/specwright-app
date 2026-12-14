@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/chat"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/chat"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // A Chatflow runs only its setup, as a flow run linked to a chat session:

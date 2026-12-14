@@ -40,12 +40,17 @@ export const modelsFor = (agent = agentName()) =>
   (S.models || []).find((m) => m.agent === agent)?.models || [];
 const find = (id) => modelsFor().find((m) => m.id === id);
 
+// AUTO: the value of a picker's Auto row (see auto below)
+export const AUTO = "auto:steps";
+
 /**
- * value: the chosen model id, "" to inherit.
+ * value: the chosen model id, "" to inherit, AUTO for the app's pick.
  * inherit: what "" means here, shown as the default row (e.g. the flow's model).
  * compact: pill only (for toolbars).
+ * auto: offer Auto first: { note, model } — what it does, and the model it
+ *   picks here (a model row, or null).
  */
-export function ModelPicker({ value = "", onChange, inherit, label = "Model", compact, disabled }) {
+export function ModelPicker({ value = "", onChange, inherit, label = "Model", compact, disabled, auto }) {
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState("left");
   const [q, setQ] = useState("");
@@ -77,6 +82,8 @@ export function ModelPicker({ value = "", onChange, inherit, label = "Model", co
     const t = q.trim().toLowerCase();
     const hit = (m) => !t || (m.id + " " + m.label + " " + (m.note || "")).toLowerCase().includes(t);
     const out = [];
+    if (auto && (!t || "auto".includes(t)))
+      out.push({ id: AUTO, label: "Auto", note: auto.note, tier: "", glyph: "✦" });
     if (!t || "default inherit".includes(t))
       out.push({
         id: "",
@@ -95,15 +102,20 @@ export function ModelPicker({ value = "", onChange, inherit, label = "Model", co
         custom: true,
       });
     return out;
-  }, [q, models.length, fallback]);
+  }, [q, models.length, fallback, auto?.note]);
 
   const pick = (id) => {
     onChange(id);
     setOpen(false);
   };
-  const cur = value ? find(value) : null;
-  const shown = value ? cur?.label || value : defLabel;
-  const tier = (value ? cur?.tier : find(fallback)?.tier) || "";
+  const isAuto = value === AUTO;
+  const cur = value && !isAuto ? find(value) : null;
+  const picked = auto?.model;
+  const shown = isAuto ? "Auto" : value ? cur?.label || value : defLabel;
+  const tier = (isAuto ? picked?.tier : value ? cur?.tier : find(fallback)?.tier) || "";
+  const tip = isAuto
+    ? label + ": Auto" + (picked ? ", " + (picked.label || picked.id) + " for this step" : "")
+    : label + ": " + (value || (fallback ? fallback + " (default)" : "the CLI's default"));
   const onKey = (e) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -133,7 +145,7 @@ export function ModelPicker({ value = "", onChange, inherit, label = "Model", co
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={label + ": " + (value || (fallback ? fallback + " (default)" : "the CLI's default"))}
+        title={tip}
         onClick={() => setOpen(!open)}
       >
         <span className={"mp-glyph mp-t-" + (tier || "none")} aria-hidden="true">
@@ -141,6 +153,7 @@ export function ModelPicker({ value = "", onChange, inherit, label = "Model", co
         </span>
         {!compact && <span className="mp-label">{label}</span>}
         <span className="mp-value">{shown}</span>
+        {isAuto && picked && <span className="mp-def">{picked.label || picked.id}</span>}
         {!value && <span className="mp-def">default</span>}
         <svg className="mp-caret" viewBox="0 0 16 16" aria-hidden="true">
           <path
@@ -196,14 +209,14 @@ export function ModelPicker({ value = "", onChange, inherit, label = "Model", co
                   }}
                 >
                   <span className={"mp-glyph mp-t-" + (t || "none")} aria-hidden="true">
-                    {m.custom ? "＋" : TIER[t]?.g || "↺"}
+                    {m.custom ? "＋" : m.glyph || TIER[t]?.g || "↺"}
                   </span>
                   <span className="mp-row-text">
                     <b>{m.label}</b>
                     {m.alias && <span className="mp-latest">latest</span>}
                     {m.note && <small>{m.note}</small>}
                   </span>
-                  {m.id && !m.custom && <code className="mp-id">{m.id}</code>}
+                  {m.id && !m.custom && m.id !== AUTO && <code className="mp-id">{m.id}</code>}
                   {m.id === value && (
                     <span className="mp-check" aria-hidden="true">
                       ✓

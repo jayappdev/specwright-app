@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"os"
 
-	"codegen/internal/builtin"
+	"flowwright/internal/builtin"
 )
 
 func main() {

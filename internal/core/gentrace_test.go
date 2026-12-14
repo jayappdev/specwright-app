@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 func TestFixRequestCarriesInstructionsAndHistory(t *testing.T) {

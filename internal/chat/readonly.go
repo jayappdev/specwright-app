@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"codegen/internal/sqlitex"
+	"flowwright/internal/sqlitex"
 )
 
 // OpenReadOnly opens an SQLite database file for reading only (the

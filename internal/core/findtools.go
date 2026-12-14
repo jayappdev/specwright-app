@@ -1,8 +1,8 @@
 package core
 
 import (
-	"codegen/internal/builtin"
-	"codegen/internal/extension"
+	"flowwright/internal/builtin"
+	"flowwright/internal/extension"
 )
 
 // toolCatalog is every tool an agent can call here, for find_tools: the

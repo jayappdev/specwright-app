@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // a flow step that sends data out (POST) needs its approval, like a command

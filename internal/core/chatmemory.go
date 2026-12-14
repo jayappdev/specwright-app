@@ -25,9 +25,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/chat"
-	"codegen/internal/flow"
-	"codegen/internal/memory"
+	"flowwright/internal/chat"
+	"flowwright/internal/flow"
+	"flowwright/internal/memory"
 )
 
 // memoryDB: the open project's memory (opened the first time it is needed;

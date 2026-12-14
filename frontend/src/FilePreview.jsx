@@ -4,11 +4,13 @@
 // Project files, which shows the file the same way.
 import { useEffect } from "react";
 import { useLayer } from "./shortcuts.js";
-import { S, update, toast } from "./store.js";
-import { Icon } from "./ui.jsx";
+import { S, update, toast, errMsg } from "./store.js";
+import { backend } from "./backend.js";
+import { Icon, Tabs } from "./ui.jsx";
 import { fmtSize } from "./Attachments.jsx";
 import { Linkify, openPreview } from "./FileLinks.jsx";
 import { FileView, loadFileInto, releaseFile } from "./FileView.jsx";
+import { DiffView } from "./views/CodeChanges.jsx";
 
 const close = () => {
   releaseFile(S.preview);
@@ -25,6 +27,16 @@ function back() {
   update();
 }
 
+// loadChanges: the Changes tab's diff, against git's last commit
+function loadChanges(p) {
+  const path = p.data.path;
+  p.diff = { loading: true };
+  backend.FileChanges(path).then(
+    (d) => S.preview === p && ((p.diff = d), update()),
+    (e) => S.preview === p && ((p.diff = { path, note: errMsg(e) }), update()),
+  );
+}
+
 export function FilePreview() {
   const p = S.preview;
   // load whenever the panel opens on a (new) path
@@ -32,9 +44,18 @@ export function FilePreview() {
     if (p && !p.data && !p.loading && !p.err) return loadFileInto(p, p.path);
   }, [p]);
   useLayer(p, close);
+  const d = p?.data,
+    inWs = d?.rel && S.ws,
+    canDiff = !!(inWs && !p.inline && d.kind === "text"),
+    tab = canDiff && p.tab === "changes" ? "changes" : "file";
+  useEffect(() => {
+    if (tab === "changes" && !p.diff) loadChanges(p);
+  }, [tab, d]);
   if (!p) return null;
-  const d = p.data,
-    inWs = d?.rel && S.ws;
+  const show = (t) => {
+    p.tab = t;
+    update();
+  };
   const openInFiles = () => {
     S.files.sel = d.rel;
     S.files.line = p.line || 0;
@@ -91,8 +112,32 @@ export function FilePreview() {
           <Icon.x />
         </button>
       </header>
-      <div className="fp-body">
-        <FileView slot={p} line={p.line} label={"Preview of " + p.path} />
+      {canDiff && (
+        <div className="fp-tabs">
+          <Tabs
+            className="seg"
+            tabClass=""
+            label="Show"
+            idBase="fp"
+            items={[
+              { id: "file", label: "File" },
+              { id: "changes", label: "Changes" },
+            ]}
+            value={tab}
+            onChange={show}
+          />
+          {tab === "changes" && <small className="muted">Since the last commit</small>}
+        </div>
+      )}
+      <div
+        className="fp-body"
+        {...(canDiff ? { id: "fp-panel", role: "tabpanel", "aria-labelledby": "fp-" + tab } : {})}
+      >
+        {tab === "changes" ? (
+          <DiffView diff={p.diff?.loading ? null : p.diff} />
+        ) : (
+          <FileView slot={p} line={p.line} label={"Preview of " + p.path} />
+        )}
       </div>
     </aside>
   );

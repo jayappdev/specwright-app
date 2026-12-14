@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/builtin"
-	"codegen/internal/bus"
-	"codegen/internal/extension"
-	"codegen/internal/trace"
+	"flowwright/internal/agent"
+	"flowwright/internal/builtin"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
+	"flowwright/internal/trace"
 )
 
 // waitType waits for an event of a type (any run).

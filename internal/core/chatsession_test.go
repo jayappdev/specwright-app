@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/chat"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/agent"
+	"flowwright/internal/chat"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // chatRec is the mock agent, remembering each request

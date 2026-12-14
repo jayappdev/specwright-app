@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/workflow"
+	"flowwright/internal/extension"
+	"flowwright/internal/workflow"
 )
 
 func TestSeveralSpecProjects(t *testing.T) {

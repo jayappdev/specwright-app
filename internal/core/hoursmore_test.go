@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // Review time is taken off for the net figure; the team's hours per step

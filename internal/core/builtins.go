@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/builtin"
-	"codegen/internal/bus"
-	"codegen/internal/extension"
+	"flowwright/internal/builtin"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
 )
 
 // Built-in tools are compiled into FlowWright: nobody can change them, and

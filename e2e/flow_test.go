@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/core"
-	"codegen/internal/flow"
+	"flowwright/internal/core"
+	"flowwright/internal/flow"
 )
 
 // Create a simple flow (input → AI step → saved output), run it on the

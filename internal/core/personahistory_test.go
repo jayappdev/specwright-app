@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/harness"
+	"flowwright/internal/harness"
 )
 
 func TestPersonaHistoryAndWarnings(t *testing.T) {

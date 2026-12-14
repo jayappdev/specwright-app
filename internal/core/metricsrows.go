@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // MetricsRow is one use of the AI (a ledger entry), its dimensions and

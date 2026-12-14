@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 // The Bugfix track: the project's second workflow, beside the Spec

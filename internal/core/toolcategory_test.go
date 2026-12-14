@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 func TestGuessCategory(t *testing.T) {

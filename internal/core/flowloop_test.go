@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
+	"flowwright/internal/flow"
 )
 
 func TestFlowLoopRunsToolsAndAIPerItem(t *testing.T) {

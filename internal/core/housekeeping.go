@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/store"
+	"flowwright/internal/store"
 )
 
 // Housekeeping: runs can be archived (hidden from the Playground and

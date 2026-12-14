@@ -6,9 +6,9 @@ import (
 	"sync"
 	"testing"
 
-	"codegen/internal/agent"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/agent"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // scripted answers prompts in order and keeps them.

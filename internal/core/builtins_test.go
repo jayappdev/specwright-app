@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 func TestBuiltinsOverMCP(t *testing.T) {

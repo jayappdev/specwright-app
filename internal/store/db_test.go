@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/bus"
+	"flowwright/internal/bus"
 )
 
 // history written by an older build (files only) moves into the database

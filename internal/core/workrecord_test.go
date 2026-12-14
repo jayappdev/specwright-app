@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/builtin"
-	"codegen/internal/harness"
-	"codegen/internal/workflow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/harness"
+	"flowwright/internal/workflow"
 )
 
 // A project after some Spec workflow work: a baseline with its code map, a

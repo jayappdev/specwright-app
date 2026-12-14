@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // ToolConnection is a tool's saved parameters for the project.

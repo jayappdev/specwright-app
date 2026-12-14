@@ -93,6 +93,61 @@ async function savePlaybook(w) {
   }
 }
 
+// KBAddons: what the work found missing in the knowledge bases it drew
+// on, as an add-on page per knowledge base (core/worklessons.go). Nothing
+// changes in a knowledge base until the person adds its page.
+function KBAddons() {
+  const d = (S.kbAddons ||= { list: null, busy: "" });
+  useEffect(() => {
+    backend.KBAddons?.().then(
+      (l) => ((d.list = l || []), update()),
+      () => ((d.list = []), update()),
+    );
+  }, []);
+  const open = (d.list || []).filter((a) => !a.added);
+  if (!open.length) return null;
+  const add = async (a) => {
+    d.busy = a.kb;
+    update();
+    try {
+      await backend.AddKBAddon(a.kb);
+      a.added = true;
+      toast(`Added to the knowledge base ${a.name}`, "ok");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      d.busy = "";
+      update();
+    }
+  };
+  return (
+    <section className="dz-section kb-addons" aria-label="Knowledge base add-ons">
+      <h2>
+        Knowledge base add-ons <span className="badge">{open.length}</span>
+      </h2>
+      <p className="muted">
+        The work needed steps these knowledge bases do not have. Each add-on is a page of its own: adding it
+        makes it part of the knowledge base, and its own documents stay as they are.
+      </p>
+      {open.map((a) => (
+        <div key={a.kb} className="kb-addon">
+          <Icon.book />
+          <div className="kb-addon-text">
+            <b>{a.name}</b>
+            <code className="muted">{a.path}</code>
+          </div>
+          <button className="btn secondary" onClick={() => openPreview(a.path)}>
+            Review
+          </button>
+          <button className="btn" disabled={d.busy === a.kb} onClick={() => add(a)}>
+            {d.busy === a.kb ? "Adding…" : "Add to knowledge base"}
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // the slice board: Modernize and Migrate go a slice at a time
 function sliceState(s) {
   if (s.verdict)
@@ -446,6 +501,7 @@ export function ChangeReport() {
       </header>
       <Tiles w={w} />
       <PendingRevisions work={w.folder} />
+      <KBAddons />
       {w.untested > 0 && (
         <div className="banner warn dz-banner">
           <Icon.warn />{" "}

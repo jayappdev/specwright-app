@@ -650,6 +650,11 @@ export function Wizard() {
               {p.rules.map((r, i) => (
                 <li key={r.id + i}>
                   <code className="inline-code">{r.id}</code>
+                  {r.files?.length > 0 && (
+                    <span className="badge" title="Given only to slices that change a matching file">
+                      {r.files.join(", ")}
+                    </span>
+                  )}
                   {r.text.trim() ? (
                     <RichText md={r.text} className="grow rule-text" />
                   ) : (

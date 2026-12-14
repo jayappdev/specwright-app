@@ -232,9 +232,32 @@ export const sanitizeHtml = (html) => mdToHtml(htmlToMd(html));
 export function rulesToMd(rules) {
   return (
     "# Functionality rules\n\n" +
-    rules.map((r) => `## ${r.id}\n\n${(r.text || "").trim() || "_(empty)_"}`).join("\n\n") +
+    rules
+      .map((r) => `## ${r.id}\n\n${rulesFilesLine(r.files)}${(r.text || "").trim() || "_(empty)_"}`)
+      .join("\n\n") +
     "\n"
   );
+}
+
+// A rule limited to some files starts its body with
+// "Files: `db/**`, `*.sql`" (the Go side writes the same: workflow/rules.go).
+export function rulesFilesLine(files) {
+  return files?.length ? "Files: " + files.map((f) => "`" + f + "`").join(", ") + "\n\n" : "";
+}
+
+// Patterns typed or read as "a, b" or "`a`, `b`".
+export function parseFilePatterns(s) {
+  return String(s || "")
+    .split(/[,\n]/)
+    .map((x) => x.trim().replace(/^`|`$/g, "").trim())
+    .filter(Boolean);
+}
+
+// Takes a leading "Files: …" line off a rule's body.
+function splitFilesLine(body) {
+  const m = body.match(/^Files:[ \t]*(.*)(?:\n+|$)/);
+  if (!m) return [[], body];
+  return [parseFilePatterns(m[1]), body.slice(m[0].length)];
 }
 
 export function mdToRules(md) {
@@ -253,13 +276,11 @@ export function mdToRules(md) {
     if (cur) cur.body.push(l);
   }
   if (rules.length)
-    return rules.map((r) => ({
-      id: r.id,
-      text: r.body
-        .join("\n")
-        .trim()
-        .replace(/^_\(empty\)_$/, ""),
-    }));
+    return rules.map((r) => {
+      const [files, body] = splitFilesLine(r.body.join("\n").trim());
+      const rule = { id: r.id, text: body.trim().replace(/^_\(empty\)_$/, "") };
+      return files.length ? { ...rule, files } : rule;
+    });
   // older export: "- **R-001** text"
   return lines
     .filter((l) => /^\s*-/.test(l))
@@ -279,7 +300,7 @@ h2{font-size:1.05em;margin:28px 0 6px;padding-top:12px;border-top:1px solid #d0d
 code,pre{font-family:ui-monospace,Menlo,monospace;background:#f6f8fa;border-radius:4px}code{padding:1px 4px}pre{padding:10px;overflow:auto}
 blockquote{margin:0;padding-left:12px;border-left:3px solid #d0d7de;color:#59636e}</style></head>
 <body><h1>${esc(title)}</h1>
-${rules.map((r) => `<section id="${esc(r.id)}"><h2>${esc(r.id)}</h2>${mdToHtml(r.text || "")}</section>`).join("\n")}
+${rules.map((r) => `<section id="${esc(r.id)}"><h2>${esc(r.id)}</h2>${r.files?.length ? `<p><em>Files:</em> ${r.files.map((f) => `<code>${esc(f)}</code>`).join(", ")}</p>` : ""}${mdToHtml(r.text || "")}</section>`).join("\n")}
 </body></html>
 `;
 }

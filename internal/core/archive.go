@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
 )
 
 // Deleting a tool from the project archives it: its files and its record

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
+	"flowwright/internal/extension"
 )
 
 // The library's tool files (library/tools/*.tools.json) are what admins

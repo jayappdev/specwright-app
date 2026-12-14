@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"codegen/internal/agent"
+	"flowwright/internal/agent"
 )
 
 func TestSetCopilotWeb(t *testing.T) {

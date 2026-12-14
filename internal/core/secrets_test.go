@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
 )
 
 func greet(secrets ...extension.Secret) extension.Extension {

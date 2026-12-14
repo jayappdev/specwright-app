@@ -9,12 +9,12 @@
 package main
 
 import (
-	"codegen/internal/browser"
-	"codegen/internal/core"
-	"codegen/internal/crashlog"
-	"codegen/internal/store"
 	"embed"
 	"flag"
+	"flowwright/internal/browser"
+	"flowwright/internal/core"
+	"flowwright/internal/crashlog"
+	"flowwright/internal/store"
 	"fmt"
 	"os"
 
@@ -23,8 +23,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
-	"codegen/internal/aishim"
-	"codegen/internal/extension"
+	"flowwright/internal/aishim"
+	"flowwright/internal/extension"
 )
 
 //go:embed all:frontend/dist
@@ -83,7 +83,7 @@ func main() {
 	crashlog.Start(store.DefaultDir(), "app")
 	app, err := newAppWith(o)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "codegen:", err)
+		fmt.Fprintln(os.Stderr, "FlowWright:", err)
 		os.Exit(1)
 	}
 	if token := os.Getenv(core.RunnerTokenEnv); o.NewWindow && token != "" && agentName != "" {
@@ -110,7 +110,7 @@ func main() {
 		},
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "codegen:", err)
+		fmt.Fprintln(os.Stderr, "FlowWright:", err)
 		os.Exit(1)
 	}
 }

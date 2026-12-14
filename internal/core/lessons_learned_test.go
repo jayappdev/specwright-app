@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/flow"
-	"codegen/internal/store"
+	"flowwright/internal/flow"
+	"flowwright/internal/store"
 )
 
 func TestEditLesson(t *testing.T) {

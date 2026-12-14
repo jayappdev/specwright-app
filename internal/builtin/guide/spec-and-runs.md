@@ -6,6 +6,17 @@ constitution → specify → clarify → plan → tasks → implement, each step
 by the AI with an approval gate after it. Tabs: Setup (the development
 wizard: language, libraries, rules), Input (the spec), Run, Requirements.
 
+### Rules for some files
+
+A functionality rule can name the files it is for (**Only for files** in
+its panel; in the bulk editor, a first line such as
+``Files: `**/*.java`, `db/**` ``). A pattern without a folder (`*.sql`)
+matches a file's name anywhere; `**` stands for any number of folders.
+A slice gets such a rule only when it changes a matching file; a step whose
+files are not known gets it marked with its files; the agent's instruction
+file (CLAUDE.md, copilot-instructions) only lists it. Rules naming no files
+go to every step, as before.
+
 ### Requirements in EARS
 
 Specify writes each functional requirement in **EARS** form, with the
@@ -24,8 +35,17 @@ The EARS template is a Spec Kit project override
 template the first time a step runs. An override the project wrote itself
 is kept.
 
-The **Requirements** tab lists a feature's requirements with what the EARS
-check found:
+On the other kinds of work (Bugfix, Change, Refactor, Modernize,
+Migrate), the **Requirements** tab lists the project's baseline
+requirements, from `baseline/requirements.md`, grouped by module. Each
+shows its code and its tests, and what the piece of work does to it:
+**Added**, **Changed**, **Removed** or **Kept**, from the work's
+`impact.json`. **No test** marks one that nothing would catch breaking.
+The filters show only what the work touched, or only what has no test.
+Without a baseline yet, the tab says to run Discover.
+
+On the New feature track, the **Requirements** tab lists a feature's
+requirements with what the EARS check found:
 - no `SHALL`, or more than one;
 - no pattern, or clauses out of order;
 - `IF` without `THEN`;
@@ -146,6 +166,34 @@ The exports include the code too.
 - **Home:** under **needs you**, Home lists the tracked steps with items to
   review or that failed.
 
+### Clarifying from every perspective
+Clarify, and on the other tracks the steps that ask you questions
+(Specify the change, Inventory, Map data and contracts, Reproduce), is
+run by one persona, but the personas of the steps after it each need
+things settled first. The step is told who they are and what each one
+needs: the Architect the design's constraints, the Developer edge cases
+and errors, QA how it is verified, DevOps how it runs, the Tech
+Documentor who reads about it. It asks their questions too, settles what
+the documents and the code can settle, and writes a **Clarifications by
+perspective** table: each persona, each question, and how it was
+settled. A question nobody answered stays as `[NEEDS CLARIFICATION]`,
+which holds the approval. The Architect and QA Engineer also review
+Clarify at its gate.
+
+### What a step will cost
+Each step's header shows the premium requests it is likely to use with
+GitHub Copilot, e.g. **≈ 3 premium requests**. Hover over it to see why.
+Copilot counts about one premium request per prompt, times the model's
+multiplier; the agent's tool calls are free. So a step costs its runs:
+the step itself, one per persona review at its gate, Discover's parts,
+and Next slice's fix rounds (shown as a range). The Lifecycle card shows
+**Steps left** with the total, and each step's share.
+
+What one run costs comes from your own history once a model has 3 runs.
+Before that, it comes from the multiplier set in **Settings › Agent and
+model › Premium request multipliers**, or 1×. With Claude Code the
+estimate is in dollars, from the history only.
+
 ### A Spec Kit preset
 
 **Spec Kit preset** (Requirements › Traceability) writes FlowWright's
@@ -243,15 +291,27 @@ commands again while the project has not changed since. The run's "Where
 the time went" bar shows the commands the app ran. Without build
 commands, the agent tests each slice itself, as before.
 
-### Models per kind of step
-A step's header has the workflow's model and, for existing projects, a
-model for the **Reading steps** (Discover, Root cause, Inventory, Map)
-and, for work done in slices, for the **Slice steps** (Next slice and its
-check). Left empty, they use the workflow's model. **Auto models**, off
-unless you turn it on, runs the reading and slice steps that have no model
-of their own on the agent's everyday model (Sonnet for Claude Code), and
-keeps the workflow's model for planning and the other steps. With
-Copilot's own **Auto** as the workflow's model, Copilot keeps choosing.
+### Models per step
+Each step's header has one **Model** picker, for the whole workflow.
+Pick a model and every step runs on it, or pick **Auto** and the app
+chooses per step. The pill shows the model the open step will use, e.g.
+**Auto · Opus** on Specify and **Auto · Sonnet** on Implement.
+
+Auto runs these steps on the agent's most capable model (Opus for Claude
+Code), because the steps after them build on their reasoning: Specify
+and Plan; Root cause; Specify the change and Plan; Inventory; Map data
+and contracts; Plan slices. Every other step runs on its everyday model
+(Sonnet), and so do persona reviews.
+
+For the steps that change code on the everyday model (Implement, Fix,
+Reproduce, Pin behaviour), the app builds the project and runs the tests
+when the agent is done (only the build for Reproduce, whose new test
+fails on purpose). If they fail, the most capable model makes one more
+pass in the same conversation, told what failed. This needs the build
+check's commands; without them, the step runs as before. Next slice has
+its own fix rounds, with the most capable model making the last one.
+
+With Copilot's own **Auto** as the model, Copilot keeps choosing.
 
 ### Commands without asking during Run all slices
 Next to **Run all slices**, **Run the build check's commands and
@@ -270,6 +330,36 @@ model, a pause of a few hours or six slices in one conversation start a
 new one. Each slice's prompt also names the files the plan says it
 changes (its line in slices.md and impact.json), with what the code map
 says of each, so the agent reads them at once instead of searching.
+
+### What a piece of work teaches the next one
+When the work's last check passes (Verify, Verify change, the last Verify
+slice or Compare, or Feature's Verify), the AI compares what was planned
+with what the work actually took. It adds to the project's
+`lessons/lessons.md` what the next piece of the same kind should know
+from the start:
+- what the plan missed;
+- what it took;
+- what to check next time.
+
+When the work went as planned, it adds nothing. The app indexes the file
+as the **Lessons learned** knowledge base. The next work's planning steps
+(Plan, Plan slices, Inventory, Map, Root cause, Specify the change), and
+the steps that change code, get the lessons a search for their work finds.
+
+When the work drew on a knowledge base of yours, such as a migration
+guide, and needed steps the guide doesn't have, the AI writes an add-on
+page for that knowledge base in `lessons/addons/`. It shows on the Change
+report under **Knowledge base add-ons**: **Review** opens it, and **Add to
+knowledge base** adds it as one more source of that knowledge base. The
+knowledge base's own documents are never changed.
+
+The last check also brings the baseline up to date, when the project has
+one:
+- **Bugfix:** a "Known pitfalls" entry, and the expected behaviour as a
+  requirement when none said it.
+- **Feature:** its requirements, code units and terms.
+
+The baseline's knowledge base is indexed again after every last check.
 
 ### Chat about the work afterwards
 When a piece of work is done (or at any time), **Chat about this work**

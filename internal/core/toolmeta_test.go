@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 func TestToolMetaInspectRunAndTestCases(t *testing.T) {

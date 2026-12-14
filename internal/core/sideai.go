@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/store"
-	"codegen/internal/workflow"
+	"flowwright/internal/store"
+	"flowwright/internal/workflow"
 )
 
 // sideTimeout: a call that takes longer is stopped (a variable for tests)

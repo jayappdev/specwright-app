@@ -3,7 +3,7 @@ package harness
 import (
 	"fmt"
 
-	"codegen/internal/trace"
+	"flowwright/internal/trace"
 )
 
 // ItemChanges are the record entries for what changed between two

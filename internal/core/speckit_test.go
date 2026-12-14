@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"codegen/internal/extension"
-	"codegen/internal/workflow"
+	"flowwright/internal/extension"
+	"flowwright/internal/workflow"
 )
 
 func TestInitSpecKitAndSteps(t *testing.T) {

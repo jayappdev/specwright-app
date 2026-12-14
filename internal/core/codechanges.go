@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/workflow"
+	"flowwright/internal/workflow"
 )
 
 // Code changes (the Change report): the code as it was when a piece of

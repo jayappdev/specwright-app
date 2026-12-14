@@ -18,9 +18,9 @@ import (
 	"fmt"
 	"strings"
 
-	"codegen/internal/builtin"
-	"codegen/internal/extension"
-	"codegen/internal/flow"
+	"flowwright/internal/builtin"
+	"flowwright/internal/extension"
+	"flowwright/internal/flow"
 )
 
 // outwardTool says a built-in can send data out (some calls of it).

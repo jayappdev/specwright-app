@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/agent"
-	"codegen/internal/bus"
-	"codegen/internal/harness"
-	"codegen/internal/store"
-	"codegen/internal/trace"
+	"flowwright/internal/agent"
+	"flowwright/internal/bus"
+	"flowwright/internal/harness"
+	"flowwright/internal/store"
+	"flowwright/internal/trace"
 )
 
 const (
@@ -60,6 +60,17 @@ func (h *Hub) reviewBlocks(step string) error {
 		return errors.New(h.stepTitle(step) + " cannot be approved yet: " + strings.Join(ps, "; "))
 	}
 	return nil
+}
+
+// ReviewsRunning tells whether any of the step's latest reviews is still
+// running (an unattended approval waits for them: cmd/headless).
+func (h *Hub) ReviewsRunning(step string) bool {
+	for _, r := range h.stepReviews(step) {
+		if r.State == harness.ReviewRunning {
+			return true
+		}
+	}
+	return false
 }
 
 // onGate starts the reviews when a step's run pauses for approval.
@@ -132,10 +143,8 @@ func (h *Hub) startReviews(step, run string, again bool) ([]string, error) {
 	if len(todo) == 0 {
 		return nil, errNoReviewers
 	}
-	path := h.reviewsPath(step)
-	if _, err := harness.UpdateReviews(path, func(rs []harness.Review) ([]harness.Review, error) { return append(rs, todo...), nil }); err != nil {
-		return nil, err
-	}
+	// held before they are saved as running: a reader in between would
+	// take a running review nobody holds for an interrupted one
 	var ids []string
 	h.mu.Lock()
 	if h.reviewing == nil {
@@ -146,6 +155,15 @@ func (h *Hub) startReviews(step, run string, again bool) ([]string, error) {
 		ids = append(ids, r.ID)
 	}
 	h.mu.Unlock()
+	path := h.reviewsPath(step)
+	if _, err := harness.UpdateReviews(path, func(rs []harness.Review) ([]harness.Review, error) { return append(rs, todo...), nil }); err != nil {
+		h.mu.Lock()
+		for _, id := range ids {
+			delete(h.reviewing, id)
+		}
+		h.mu.Unlock()
+		return nil, err
+	}
 	h.Bus.Publish(bus.Event{Type: "harness.changed", Step: step, Summary: fmt.Sprintf("%d review(s) of %s started", len(todo), h.stepTitle(step))})
 	// at once: each is a read-only run of its own, and the approver waits
 	// for the slowest instead of the sum (saving them is locked)
@@ -295,7 +313,7 @@ func (h *Hub) reviewAgent(step, prompt string) (string, error) {
 	h.mu.RLock()
 	name, model, wfID := h.agentName, h.model, ""
 	if h.wf != nil {
-		model, wfID = firstNonEmpty(h.wf.Model, h.model), h.wf.ID
+		model, wfID = h.reviewModel(firstNonEmpty(h.wf.Model, h.model)), h.wf.ID
 	}
 	h.mu.RUnlock()
 	drv, err := h.Agents.Get(name)

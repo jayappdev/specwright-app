@@ -1,11 +1,14 @@
 package extension
 
 import (
+	"sync"
+
 	"bufio"
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"flowwright/internal/builtin"
 	"fmt"
 	"io"
 	"net/http"
@@ -30,6 +33,20 @@ func ServeMCP(in io.Reader, out io.Writer) error {
 	// long enough for the user to type a secret the tool asks for
 	c := &bridgeClient{url: url, tok: tok, hc: &http.Client{Timeout: 15 * time.Minute}, agent: agentID()}
 	enc := json.NewEncoder(out)
+	var (
+		outMu sync.Mutex     // one answer written at a time
+		werr  error          // the first answer that could not be written
+		wg    sync.WaitGroup // the read-only calls still running
+		slots = make(chan struct{}, maxParallelCalls)
+	)
+	answer := func(req rpcReq) {
+		res, rerr := handleMCP(c, req)
+		outMu.Lock()
+		defer outMu.Unlock()
+		if err := enc.Encode(rpcResp{JSONRPC: "2.0", ID: req.ID, Result: res, Error: rerr}); err != nil && werr == nil {
+			werr = err
+		}
+	}
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
 	for sc.Scan() {
@@ -39,19 +56,63 @@ func ServeMCP(in io.Reader, out io.Writer) error {
 		}
 		var req rpcReq
 		if err := json.Unmarshal(line, &req); err != nil {
+			outMu.Lock()
 			_ = enc.Encode(rpcResp{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcErr{Code: -32700, Message: "parse error"}})
+			outMu.Unlock()
 			continue
 		}
 		if len(req.ID) == 0 { // notification
 			continue
 		}
-		res, rerr := handleMCP(c, req)
-		resp := rpcResp{JSONRPC: "2.0", ID: req.ID, Result: res, Error: rerr}
-		if err := enc.Encode(resp); err != nil {
+		switch {
+		case req.Method == "tools/call" && parallelCall(req.Params):
+			// tool calls the AI makes at once run at once: the CLI sends
+			// them together and waits for every answer (matched by id)
+			slots <- struct{}{}
+			wg.Add(1)
+			go func() {
+				defer func() { <-slots; wg.Done() }()
+				answer(req)
+			}()
+		case req.Method == "tools/call":
+			// one that may change something runs alone and in order, as
+			// before: after the read-only calls still running
+			wg.Wait()
+			answer(req)
+		default:
+			answer(req)
+		}
+		outMu.Lock()
+		err := werr
+		outMu.Unlock()
+		if err != nil {
+			wg.Wait()
 			return err
 		}
 	}
+	wg.Wait()
+	if werr != nil {
+		return werr
+	}
 	return sc.Err()
+}
+
+// maxParallelCalls: tool calls answered at once at most.
+const maxParallelCalls = 8
+
+// parallelCall tells whether a tools/call may run alongside others: a
+// read-only built-in tool (reading files, searching, a connector's query).
+// spec_report records the work, and the project's tools (extension_managed)
+// and permission questions may do anything: they run alone.
+func parallelCall(params json.RawMessage) bool {
+	var head struct {
+		Name string `json:"name"`
+	}
+	if json.Unmarshal(params, &head) != nil || head.Name == ToolName || head.Name == PermissionTool || head.Name == "spec_report" {
+		return false
+	}
+	t, ok := builtin.Find(head.Name)
+	return ok && t.ReadOnly
 }
 
 type rpcReq struct {

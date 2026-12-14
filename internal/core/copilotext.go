@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"codegen/internal/bus"
-	"codegen/internal/extension"
+	"flowwright/internal/bus"
+	"flowwright/internal/extension"
 )
 
 // CopilotExtensions lists your Copilot CLI extensions

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"codegen/internal/extension"
-	"codegen/internal/store"
+	"flowwright/internal/extension"
+	"flowwright/internal/store"
 )
 
 // SearchHistory finds runs of the open project (all projects when none is
