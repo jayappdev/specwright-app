@@ -66,7 +66,9 @@ export function ReadyCard({ canRun, checks, editable, opts, st, state }) {
           aria-describedby={!canRun && editable ? "wf-why" : undefined}
           onClick={() => runStep(st)}
         >
-          {["done", "failed", "cancelled", "interrupted"].includes(state) ? "Run again" : "Run " + st.cmd}
+          {["done", "failed", "error", "cancelled", "interrupted"].includes(state)
+            ? "Run again"
+            : "Run " + st.cmd}
         </button>
         {!canRun && editable && (
           <span id="wf-why" className="muted run-why">

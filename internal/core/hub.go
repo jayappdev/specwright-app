@@ -951,7 +951,8 @@ func (h *Hub) ResetWorkflow() error {
 	for i := range h.wf.Steps {
 		h.wf.Steps[i].Status = "pending"
 	}
-	h.resetTrackLocked() // a track's next bug or change: its folder closed, inputs back to their defaults
+	h.wf.Since = time.Now() // what it spends counts again from here
+	h.resetTrackLocked()    // a track's next bug or change: its folder closed, inputs back to their defaults
 	h.Bus.Publish(bus.Event{Type: "workflow.changed"})
 	return workflow.Save(root, h.wf)
 }
@@ -968,10 +969,16 @@ func (h *Hub) onStepStatus(stepID, status, runID string) {
 		h.Bus.Publish(bus.Event{Type: "playground.changed", RunID: runID, Step: stepID, Summary: status, Data: map[string]any{"status": status}})
 		return
 	}
+	rejected := false
+	if status == "failed" {
+		r, err := h.Store.GetRun(runID) // saved just before this call
+		rejected = err == nil && r.Reason == "rejected"
+	}
 	h.mu.Lock()
 	root := h.root
 	if i := h.wf.Index(stepID); i >= 0 {
 		h.wf.Steps[i].Status = status
+		h.wf.Steps[i].Rejected = rejected
 		h.wf.Steps[i].LastRun = runID
 		h.saveWorkflowNoted(root, h.wf)
 	}
@@ -1274,6 +1281,16 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 			}
 			return d
 		}
+	}
+	// innermost: a model the account cannot use is remembered, and on
+	// Auto models the run goes on with the next one (modelfallback.go)
+	fallback, outer := h.modelFallbackFor(st.Cmd), o.Wrap
+	o.Wrap = func(d agent.Driver) agent.Driver {
+		d = fallback(d)
+		if outer != nil {
+			d = outer(d)
+		}
+		return d
 	}
 	var kept func()
 	if st.Cmd == workflow.SliceCmd {

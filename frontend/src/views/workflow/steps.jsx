@@ -9,6 +9,7 @@ export const STATE_LABEL = {
   paused: "Awaiting approval",
   done: "Approved",
   failed: "Rejected",
+  error: "Failed",
   cancelled: "Cancelled",
   interrupted: "Interrupted",
 };
@@ -20,6 +21,7 @@ const STATE_PILL = {
   paused: "paused",
   done: "done",
   failed: "failed",
+  error: "failed",
   cancelled: "cancelled",
   interrupted: "interrupted",
 };
@@ -32,6 +34,8 @@ export const PHASES = [
 
 export function stepState(wf, k) {
   const raw = wf.steps[k].status;
+  // failed: rejected by a person; error: its run failed (the agent, the model)
+  if (raw === "failed" && !wf.steps[k].rejected) return "error";
   if (raw !== "pending") return raw;
   if (k > 0 && wf.steps[k - 1].status !== "done") return "locked";
   return wf.steps[k].input.trim() ? "ready" : "collecting";

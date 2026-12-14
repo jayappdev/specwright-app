@@ -55,6 +55,7 @@ export function Lifecycle({ wf }) {
     running: "--info",
     paused: "--warn",
     failed: "--error",
+    error: "--error",
     cancelled: "--muted",
     interrupted: "--error",
     ready: "--focus",

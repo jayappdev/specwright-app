@@ -116,3 +116,17 @@ func tierOf(id string) string {
 func (m *Mock) Models(context.Context) []ModelInfo {
 	return []ModelInfo{{ID: "mock-fast", Label: "Mock fast", Tier: "fast"}, {ID: "mock-best", Label: "Mock best", Tier: "best"}}
 }
+
+// ModelUnavailableError: the agent refused the model, because the account
+// cannot use it (a model its CLI knows but the plan or the organization
+// does not offer). Nothing was spent.
+type ModelUnavailableError struct {
+	Model string
+	Err   error
+}
+
+func (e *ModelUnavailableError) Error() string { return e.Err.Error() }
+func (e *ModelUnavailableError) Unwrap() error { return e.Err }
+
+// cpUnavailableRE: Copilot's words for it.
+var cpUnavailableRE = regexp.MustCompile(`Model "([^"]+)" is not available`)
