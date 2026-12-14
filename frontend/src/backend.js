@@ -285,6 +285,7 @@ const METHODS = [
   "SaveStepHours",
   "StepEstimate",
   "EstimateWorkflow",
+  "WorkflowSpend",
   "ModelMultipliers",
   "SaveModelMultipliers",
   "ReportTimeSaved",

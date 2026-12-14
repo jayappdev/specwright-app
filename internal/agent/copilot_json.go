@@ -40,6 +40,12 @@ func (c *Copilot) runJSON(ctx context.Context, bin string, req Request, emit fun
 	if c.hasFlag(ctx, bin, "--session-id") {
 		p.res.SessionID = req.SessionID
 	}
+	if err != nil && p.errMsg != "" && !strings.Contains(err.Error(), p.errMsg) {
+		err = fmt.Errorf("%w: %s", err, p.errMsg) // Copilot says why on stdout, not stderr
+		if m := cpUnavailableRE.FindStringSubmatch(p.errMsg); m != nil {
+			err = &ModelUnavailableError{Model: m[1], Err: err}
+		}
+	}
 	return p.res, err
 }
 
@@ -50,6 +56,7 @@ type copilotJSON struct {
 	model   string
 	res     Result
 	lastTxt string
+	errMsg  string // Copilot's own error (session.error), for the run's error
 }
 
 type cpEvent struct {
@@ -84,6 +91,15 @@ func (p *copilotJSON) line(l string) {
 		return
 	}
 	switch e.Type {
+	case "session.error":
+		var d struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(e.Data, &d)
+		if m := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d.Message), "Execution failed:")); m != "" {
+			p.errMsg = m
+			p.emit(Event{Type: "agent.log", Summary: short("Copilot: "+m, 200), Data: map[string]any{"line": m, "stream": "stderr"}})
+		}
 	case "model.call_start":
 		var d struct {
 			Model string `json:"model"`

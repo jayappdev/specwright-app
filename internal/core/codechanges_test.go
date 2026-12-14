@@ -66,6 +66,21 @@ func TestCodeChanges(t *testing.T) {
 	write("pricing/rules_test.go", "package pricing\n\n// a test\n")
 	write("baseline/conventions.md", "money is Money\n")
 
+	// the file preview compares with the work's start too: the committed
+	// change still shows (with HEAD, only the uncommitted line would)
+	fd, err := h.FileChanges("pricing/pricing.go")
+	if err != nil || fd.Since != "this work started" {
+		t.Fatal(err, fd)
+	}
+	adds := 0
+	for _, r := range fd.Rows {
+		if r.Op == "add" || r.Op == "chg" {
+			adds++
+		}
+	}
+	if adds < 3 {
+		t.Fatalf("since the start: %+v", fd.Rows)
+	}
 	c, err := h.CodeChanges("", "")
 	if err != nil || !c.Git || c.Since != "start" || c.From != start.Commit {
 		t.Fatal(err, c)

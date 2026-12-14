@@ -349,8 +349,20 @@ export const saveProfile = () =>
     350,
     () => S.ws && backend.SaveProfile(S.ws.profile).catch((e) => toast(errMsg(e), "error")),
   );
+// S.wfSaved counts the saves that landed: what reads the saved workflow
+// back (the cost estimates) keys on it, not on the edit, which is saved
+// a moment later.
 export const saveWorkflow = () =>
-  debounce("workflow", 350, () => S.wf && backend.SaveWorkflow(S.wf).catch((e) => toast(errMsg(e), "error")));
+  debounce(
+    "workflow",
+    350,
+    () =>
+      S.wf &&
+      backend.SaveWorkflow(S.wf).then(
+        () => ((S.wfSaved = (S.wfSaved || 0) + 1), update()),
+        (e) => toast(errMsg(e), "error"),
+      ),
+  );
 
 export async function openWorkspace(path, viaPicker) {
   try {

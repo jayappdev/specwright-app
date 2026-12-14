@@ -323,6 +323,45 @@ func (h *Hub) writeAgentContext() ([]string, error) {
 	return written, errors.Join(errs...)
 }
 
+// ctxBeginPrefix: the start of the begin marker, whatever its words (they
+// named SpecWright before the rename): a block is found by it.
+const ctxBeginPrefix = "<!-- SPECWRIGHT:BEGIN"
+
+// replaceBlocks puts block in place of the first FlowWright block of s and
+// drops any others (a file the old marker's words left with two).
+func replaceBlocks(s, block string) (string, bool) {
+	var b strings.Builder
+	found := false
+	for {
+		i := strings.Index(s, ctxBeginPrefix)
+		if i < 0 {
+			break
+		}
+		j := strings.Index(s[i:], ctxEnd)
+		if j < 0 {
+			break
+		}
+		end := i + j + len(ctxEnd)
+		if end < len(s) && s[end] == '\n' {
+			end++
+		}
+		head := s[:i]
+		if found { // a second block: dropped, with the blank lines before it
+			if head = strings.TrimRight(head, "\n"); head != "" {
+				head += "\n"
+			}
+		}
+		b.WriteString(head)
+		if !found {
+			b.WriteString(block)
+			found = true
+		}
+		s = s[end:]
+	}
+	b.WriteString(s)
+	return b.String(), found
+}
+
 // upsertBlock puts body between the FlowWright markers of file, keeping
 // everything else; it reports whether the file changed.
 func upsertBlock(file, body string) (bool, error) {
@@ -332,17 +371,8 @@ func upsertBlock(file, body string) (bool, error) {
 		return false, err
 	}
 	s := string(cur)
-	var next string
-	if i := strings.Index(s, ctxBegin); i >= 0 {
-		if j := strings.Index(s[i:], ctxEnd); j >= 0 {
-			end := i + j + len(ctxEnd)
-			if end < len(s) && s[end] == '\n' {
-				end++
-			}
-			next = s[:i] + block + s[end:]
-		}
-	}
-	if next == "" {
+	next, found := replaceBlocks(s, block)
+	if !found {
 		switch {
 		case s == "":
 			next = block

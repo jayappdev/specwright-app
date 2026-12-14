@@ -114,7 +114,17 @@ type StepQueueView struct {
 	Error      string          `json:"error,omitempty"`
 }
 
-func isTracked(step string) bool { return slices.Contains(trace.Tracked, step) }
+// isTracked: a step that tracks a feature's items (requirements, tasks).
+// Only New feature's steps do: the other tracks reuse ids such as plan,
+// implement and verify for their own work, which has no feature items.
+func (h *Hub) isTracked(step string) bool {
+	if !slices.Contains(trace.Tracked, step) {
+		return false
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.wf == nil || workflow.TrackOf(h.wf.ID) == workflow.TrackFeature
+}
 
 // reports: the steps whose runs report their items (spec_report); the
 // others are decided by checks on the documents.
@@ -216,7 +226,7 @@ func applyChecks(t *trace.File, now []trace.Item, has map[string]bool, at time.T
 // StepQueue is a step's items and where each stands.
 func (h *Hub) StepQueue(stepID string) (StepQueueView, error) {
 	q := h.queueSettings(stepID)
-	v := StepQueueView{Step: stepID, Items: []StepQueueItem{}, Tracked: isTracked(stepID), Runs: q.Runs, Auto: q.Auto || stepID == "verify", Kind: "requirement",
+	v := StepQueueView{Step: stepID, Items: []StepQueueItem{}, Tracked: h.isTracked(stepID), Runs: q.Runs, Auto: q.Auto || stepID == "verify", Kind: "requirement",
 		Reports: reports(stepID), ItemUSD: q.ItemUSD, ItemTokens: q.ItemTokens, Parallel: max(1, q.Parallel)}
 	if stepID == "implement" {
 		v.Kind = "task"
@@ -253,7 +263,7 @@ func (h *Hub) StepQueue(stepID string) (StepQueueView, error) {
 // phaseOpen is how many items of a tracked step are still open: its
 // approval waits for them. A step with no items (yet) is not held.
 func (h *Hub) phaseOpen(stepID string) int {
-	if !isTracked(stepID) {
+	if !h.isTracked(stepID) {
 		return 0
 	}
 	v, err := h.StepQueue(stepID)
@@ -274,7 +284,7 @@ func openError(stepID string, n int) error {
 // SetStepQueue sets how a tracked step's open items run, and whether
 // verified tasks are accepted without review.
 func (h *Hub) SetStepQueue(stepID, runs string, auto bool) (StepQueueView, error) {
-	if !isTracked(stepID) {
+	if !h.isTracked(stepID) {
 		return StepQueueView{}, fmt.Errorf("%s does not track items", stepID)
 	}
 	if runs == "" {
@@ -306,7 +316,7 @@ func (h *Hub) SetStepQueue(stepID, runs string, auto bool) (StepQueueView, error
 // SetItemBudget caps what a run of a tracked step's open items may spend per
 // item (0: no cap but the step's budget).
 func (h *Hub) SetItemBudget(stepID string, usd float64, tokens int) (StepQueueView, error) {
-	if !isTracked(stepID) {
+	if !h.isTracked(stepID) {
 		return StepQueueView{}, fmt.Errorf("%s does not track items", stepID)
 	}
 	if usd < 0 || tokens < 0 {
@@ -369,7 +379,7 @@ func (h *Hub) RunQueue(stepID string) error {
 	if _, err := h.need(); err != nil {
 		return err
 	}
-	if !isTracked(stepID) {
+	if !h.isTracked(stepID) {
 		return fmt.Errorf("%s does not track items", stepID)
 	}
 	if a := h.activeRun(); a != nil { // (it takes the hub's lock itself)
@@ -1060,7 +1070,7 @@ func (h *Hub) queueRunStatus(stepID, status, runID string) bool {
 // phaseRunStatus follows a tracked step's own run: its open items are
 // running, then settled when it stops working.
 func (h *Hub) phaseRunStatus(stepID, status, runID string) {
-	if !isTracked(stepID) || runID == "" {
+	if !h.isTracked(stepID) || runID == "" {
 		return
 	}
 	h.mu.RLock()
@@ -1196,6 +1206,9 @@ func (h *Hub) SpecAttention() []SpecWaiting {
 		return out
 	}
 	for _, step := range trace.Tracked {
+		if !h.isTracked(step) {
+			continue // another track: no feature items
+		}
 		v, err := h.StepQueue(step)
 		if err != nil || v.Error != "" || v.Approved {
 			continue
