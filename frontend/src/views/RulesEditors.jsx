@@ -51,9 +51,13 @@ function RuleDrawer() {
   const save = (again) => {
     const id = d.id.trim(),
       text = d.text.trim();
-    if (!id) return toast("Give the rule an id, e.g. R-020.");
-    if (idTaken) return toast(`${id} is already used by another rule.`);
-    if (!text) return toast("Write the rule first.");
+    // what is missing shows by its field (d.err), not in a toast
+    d.err = { id: !id ? "Give the rule an id, e.g. R-020." : "", text: !text ? "Write the rule first." : "" };
+    if (d.err.id || d.err.text || idTaken) {
+      update();
+      document.querySelector(d.err.id || idTaken ? "#rd-id" : "#rd-text [contenteditable]")?.focus();
+      return;
+    }
     if (d.mode === "edit") {
       const next = rules.slice();
       next[d.index] = { id, text };
@@ -98,29 +102,42 @@ function RuleDrawer() {
         <label className="field">
           <span className="muted">Rule id</span>
           <input
+            id="rd-id"
             value={d.id}
             onChange={(e) => {
               d.id = e.target.value;
+              if (d.err) d.err.id = "";
               update();
             }}
             style={{ fontFamily: "var(--font-mono)", width: 160 }}
-            aria-invalid={idTaken}
+            aria-invalid={idTaken || !!d.err?.id}
+            aria-describedby={idTaken || d.err?.id ? "rd-id-err" : undefined}
           />
-          {idTaken && <small className="err-text">Already used</small>}
+          {(idTaken || d.err?.id) && (
+            <small className="err-text" id="rd-id-err">
+              {idTaken ? `Already used by another rule` : d.err.id}
+            </small>
+          )}
         </label>
-        <div className="field u-mt8">
+        <div className="field u-mt8" id="rd-text">
           <span className="muted">Rule</span>
           <RichEditor
             key={d.key || 0}
             value={d.text}
             onChange={(md) => {
               d.text = md;
+              if (d.err) d.err.text = "";
               update();
             }}
             autoFocus
             minHeight={220}
             placeholder="e.g. Monetary values use BigDecimal, never double. Round half-even to 2 decimals."
           />
+          {d.err?.text && (
+            <small className="err-text" role="alert">
+              {d.err.text}
+            </small>
+          )}
         </div>
         <div className="row-actions drawer-actions">
           {d.mode === "add" && (

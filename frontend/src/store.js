@@ -106,6 +106,7 @@ export const S = {
   wizSection: "w-lang",
   toast: "",
   toastKind: "", // "info" | "error"
+  toastAction: null, // { label, run }: a button on the toast (toast())
   notices: [], // the last 20 toasts { msg, kind, at }, newest first (Notices.jsx)
   noticesUnread: 0,
 
@@ -283,26 +284,42 @@ export function useApp() {
   );
 }
 
-// toast(msg, kind): kind "error" stays 8 s (and can be closed), the rest 3.2 s;
-// pointer over the toast holds it (toastHold/toastRelease).
+// toast(msg, kind, action): kind "error" stays 8 s (and can be closed), the
+// rest 3.2 s; pointer over the toast holds it (toastHold/toastRelease).
+// action, optional: { label, run } shown as a button on the toast (Undo,
+// Open…, Show in folder); a toast with one stays 8 s, and its button closes
+// it. Checks of what someone typed belong by the field, not here.
 let toastTimer;
 const TOAST_MS = { error: 8000, warn: 8000 };
 export function hideToast() {
   clearTimeout(toastTimer);
   S.toast = "";
   S.toastKind = "";
+  S.toastAction = null;
   update();
 }
 export function toastRelease() {
   clearTimeout(toastTimer);
-  if (S.toast) toastTimer = setTimeout(hideToast, TOAST_MS[S.toastKind] || 3200);
+  if (S.toast) toastTimer = setTimeout(hideToast, S.toastAction ? 8000 : TOAST_MS[S.toastKind] || 3200);
+}
+// runs the toast's action and closes it
+export function toastAct() {
+  const a = S.toastAction;
+  hideToast();
+  try {
+    const r = a?.run?.();
+    r?.catch?.((e) => toast(errMsg(e), "error"));
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
 }
 export function toastHold() {
   clearTimeout(toastTimer);
 }
-export function toast(msg, kind = "info") {
+export function toast(msg, kind = "info", action = null) {
   S.toast = String(msg);
   S.toastKind = kind;
+  S.toastAction = action?.label && action?.run ? action : null;
   // the message list on the status bar keeps them after the toast is gone
   S.notices = [{ msg: S.toast, kind, at: Date.now() }, ...(S.notices || [])].slice(0, 20);
   S.noticesUnread = (S.noticesUnread || 0) + 1;

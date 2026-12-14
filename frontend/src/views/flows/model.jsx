@@ -303,13 +303,17 @@ export async function loadList() {
 }
 
 // Open a flow in the designer from another screen.
-export function openFlowInDesigner(id, sel) {
+// o.settings: open on Flow settings instead of the canvas's selection
+export function openFlowInDesigner(id, sel, o = {}) {
   fl().id = "";
   fl().flow = null;
   S.view = "flows";
   openFlow(id).then(() => {
     if (sel && nodeOf(sel)) {
       fl().sel = sel;
+      update();
+    } else if (o.settings && fl().flow) {
+      Object.assign(fl(), { sel: null, selEdge: null, showSettings: true });
       update();
     }
   });

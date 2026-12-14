@@ -122,7 +122,7 @@ async function renameSession(x) {
 async function exportSession(x) {
   try {
     const p = await backend.ExportChatSession(x.flow, x.id);
-    toast("Saved as " + p);
+    toast("Saved as " + p, "info", { label: "Show in folder", run: () => backend.RevealPath(p) });
   } catch (e) {
     toast(errMsg(e), "error");
   }

@@ -3,7 +3,7 @@
 // flows), and the questions asked most, offered as starters.
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
-import { toast, saveText } from "../store.js";
+import { S, update, toast, saveText } from "../store.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
 
@@ -399,7 +399,14 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
                     backend
                       .MoveToUserPreferences(flowId, m.id)
                       .then(() => {
-                        toast("Moved to Your preferences (Settings).");
+                        toast("Moved to Your preferences (Settings).", "info", {
+                          label: "Open",
+                          run: () => {
+                            S.settingsTab = "you";
+                            S.view = "appearance";
+                            update();
+                          },
+                        });
                         onChange?.();
                       })
                       .catch((e) => toast(String(e?.message || e), "error"))

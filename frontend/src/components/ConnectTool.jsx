@@ -41,7 +41,7 @@ function Field({ p, value, onChange }) {
   const enumv = p.enum || [];
   const input =
     enumv.length > 0 ? (
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} required={p.required} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{p.required ? "Choose…" : "(not set)"}</option>
         {enumv.map((v) => (
           <option key={v} value={v}>
@@ -50,7 +50,7 @@ function Field({ p, value, onChange }) {
         ))}
       </select>
     ) : p.type === "boolean" ? (
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} required={p.required} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">(not set)</option>
         <option value="true">Yes</option>
         <option value="false">No</option>
@@ -58,6 +58,7 @@ function Field({ p, value, onChange }) {
     ) : ["json", "object", "array"].includes(p.type) ? (
       <textarea
         id={id}
+        required={p.required}
         rows={3}
         value={value}
         placeholder={p.example || p.default || ""}
@@ -66,6 +67,7 @@ function Field({ p, value, onChange }) {
     ) : (
       <input
         id={id}
+        required={p.required}
         value={value}
         placeholder={p.default || p.example || ""}
         onChange={(e) => onChange(e.target.value)}
@@ -405,7 +407,16 @@ export function ConnectToolDialog() {
           <button className="btn secondary" disabled={busy} onClick={close}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || missingReq.length > 0} onClick={submit}>
+          <button
+            className="btn primary"
+            disabled={busy || missingReq.length > 0}
+            title={
+              missingReq.length
+                ? "Fill in " + missingReq.map((p) => p.name).join(", ") + " first (marked *)"
+                : undefined
+            }
+            onClick={submit}
+          >
             {busy ? (
               <>
                 <span className="spinner" /> {fetch && k.mode === "chat" ? "Fetching…" : "Saving…"}

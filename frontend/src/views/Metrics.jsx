@@ -1095,8 +1095,8 @@ function MinutesCell({ t }) {
           className="link"
           title="Open the flow to set the manual work one run replaces"
           onClick={() => {
-            openFlowInDesigner(t.flow);
-            toast("Set “Manual work one run replaces” in the flow's settings (nothing selected).");
+            openFlowInDesigner(t.flow, "", { settings: true });
+            toast("Set “Manual work one run replaces” in Flow settings.");
           }}
         >
           Set

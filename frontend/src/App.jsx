@@ -23,6 +23,7 @@ import {
   errMsg,
   toastHold,
   toastRelease,
+  toastAct,
 } from "./store.js";
 import { applyAppearance, onSystemThemeChange, resolveTheme } from "./theme.js";
 import { Icon, Pill } from "./ui.jsx";
@@ -381,20 +382,7 @@ export function App() {
           <FilePreview />
           <DialogHost />
         </ErrorBoundary>
-        <div className="toast" aria-live="polite">
-          {S.toast && S.toastKind !== "error" && <div className="banner">{S.toast}</div>}
-        </div>
-        <div className="toast" role="alert">
-          {S.toast && S.toastKind === "error" && (
-            <div className="banner error toast-error">
-              <Icon.warn />
-              <span>{S.toast}</span>
-              <button className="icon-btn" aria-label="Close message" title="Close" onClick={hideToast}>
-                <Icon.x />
-              </button>
-            </div>
-          )}
-        </div>
+        <Toasts />
       </div>
     );
   }
@@ -721,14 +709,35 @@ export function App() {
       <ErrorBoundary floating name="Keyboard shortcuts">
         <KeysSheet viewLabel={placeLabel(S.view)} />
       </ErrorBoundary>
+      <Toasts />
+    </>
+  );
+}
+
+// Toasts: the message of the moment, polite or (errors) an alert, with its
+// action's button when it has one (store.js toast)
+function Toasts() {
+  const act = S.toastAction && (
+    <button className="btn secondary toast-act" onClick={toastAct}>
+      {S.toastAction.label}
+    </button>
+  );
+  return (
+    <>
       <div className="toast" aria-live="polite" onMouseEnter={toastHold} onMouseLeave={toastRelease}>
-        {S.toast && S.toastKind !== "error" && <div className="banner">{S.toast}</div>}
+        {S.toast && S.toastKind !== "error" && (
+          <div className={"banner" + (act ? " toast-with-act" : "")}>
+            <span>{S.toast}</span>
+            {act}
+          </div>
+        )}
       </div>
       <div className="toast" role="alert" onMouseEnter={toastHold} onMouseLeave={toastRelease}>
         {S.toast && S.toastKind === "error" && (
           <div className="banner error toast-error">
             <Icon.warn />
             <span>{S.toast}</span>
+            {act}
             <button className="icon-btn" aria-label="Close message" title="Close" onClick={hideToast}>
               <Icon.x />
             </button>

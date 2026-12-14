@@ -46,7 +46,11 @@ async function act(area, runs, kind, ids) {
     if (kind === "archive" || kind === "restore") {
       const n = await backend.ArchiveRuns(ids, kind === "archive");
       for (const r of runs) if (ids.includes(r.id)) r.archived = kind === "archive";
-      toast(`${kind === "archive" ? "Archived" : "Restored"} ${n} run${n === 1 ? "" : "s"}.`);
+      const back = kind === "archive" ? "restore" : "archive";
+      toast(`${kind === "archive" ? "Archived" : "Restored"} ${n} run${n === 1 ? "" : "s"}.`, "info", {
+        label: "Undo",
+        run: () => act(area, runs, back, ids),
+      });
     } else {
       const known = [...new Set(runs.map((r) => r.group).filter(Boolean))];
       const name = await askText("Group", {

@@ -326,7 +326,7 @@ function Credentials() {
   if (!r.creds.length) return null;
   const save = async (c, where) => {
     const v = r.secretVals[c.name];
-    if (!v) return toast("Type the value first.");
+    if (!v) return; // the buttons wait for a value
     try {
       if (where === "keychain") await backend.SaveSecretToKeychain(c.name, v);
       else await backend.SetSecret(c.name, v);
@@ -354,6 +354,7 @@ function Credentials() {
         <input
           type="password"
           autoComplete="off"
+          aria-label={"Value of " + c.name}
           placeholder={c.via === "ask" || c.via === "missing" ? "Enter a value" : "Replace the value"}
           value={r.secretVals[c.name] || ""}
           onChange={(e) => {
@@ -361,13 +362,23 @@ function Credentials() {
             update();
           }}
         />
-        <button className="btn secondary" onClick={() => save(c, "session")}>
+        <button
+          className="btn secondary"
+          disabled={!r.secretVals[c.name]}
+          title={r.secretVals[c.name] ? undefined : "Type the value first"}
+          onClick={() => save(c, "session")}
+        >
           Use this session
         </button>
         {r.keychain && (
           <button
             className="btn secondary"
-            title="Kept by the operating system; found next time without asking"
+            title={
+              r.secretVals[c.name]
+                ? "Kept by the operating system; found next time without asking"
+                : "Type the value first"
+            }
+            disabled={!r.secretVals[c.name]}
             onClick={() => save(c, "keychain")}
           >
             <Icon.lock /> Save in keychain

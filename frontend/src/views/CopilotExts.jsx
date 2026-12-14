@@ -235,7 +235,10 @@ async function remove(x) {
     return;
   try {
     const r = await backend.RemoveCopilotExtension(x.name);
-    toast(`Deleted ${x.name} from the project. Archived in ${r.path}.`);
+    toast(`Deleted ${x.name} from the project. Archived in ${r.path}.`, "info", {
+      label: "Show in folder",
+      run: () => backend.RevealPath(r.path),
+    });
     const c = cx();
     c.sel = "";
     refreshExtensions();
