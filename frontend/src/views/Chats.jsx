@@ -30,7 +30,7 @@ import {
   ContextMeter,
   PanelToggle,
   contextShown,
-  setPanelOpen,
+  showContext,
 } from "../components/ContextPanel.jsx";
 import { contextWindow } from "./askai.js";
 import {
@@ -877,7 +877,7 @@ function SessionChips({ s }) {
   if (!data.length) return null;
   const shown = data.slice(0, 3);
   const open = () => {
-    setPanelOpen(true);
+    showContext(true);
     setTimeout(() => document.querySelector(".ctx-panel")?.scrollTo({ top: 0, behavior: "smooth" }), 0);
   };
   return (

@@ -44,7 +44,7 @@ export function ContextPanel({ label, sections }) {
           className="icon-btn ctx-close"
           aria-label="Hide the Context panel"
           title="Hide the Context panel"
-          onClick={() => setPanelOpen(false)}
+          onClick={() => showContext(false)}
         >
           <Icon.x />
         </button>
@@ -134,17 +134,20 @@ export function contextShown() {
   return narrowWindow() ? !!S.ctxPanelNarrow : panelOpen();
 }
 
+// show or hide it: in a narrow window for now only, else as the kept choice
+export function showContext(on) {
+  if (narrowWindow()) {
+    S.ctxPanelNarrow = on;
+    update();
+  } else setPanelOpen(on);
+}
+
 // PanelToggle: shows or hides the panel on the right (Context in Chats and
 // Ask AI, Progress in Runs); closed until someone opens it
 export function PanelToggle({ label = "Context" }) {
   const ctx = label === "Context";
   const on = ctx ? contextShown() : panelOpen();
-  const set = (v) => {
-    if (ctx && narrowWindow()) {
-      S.ctxPanelNarrow = v;
-      update();
-    } else setPanelOpen(v);
-  };
+  const set = ctx ? showContext : setPanelOpen;
   return (
     <button
       className={"panel-toggle" + (on ? " on" : "")}

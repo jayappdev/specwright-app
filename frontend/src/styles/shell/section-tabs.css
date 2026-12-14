@@ -99,3 +99,27 @@
 .main.has-tabs .files.chats {
   height: auto;
 }
+/* a narrow window: one line of tabs. The sidebar already names the section,
+   so its title goes; gaps tighten, and the tabs scroll sideways if a long
+   kind of work still leaves too little room */
+@media (max-width: 1099px) {
+  .section-tabs {
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .section-tabs-title {
+    display: none;
+  }
+  .section-tabs-list {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .section-tab {
+    padding: 0 9px;
+    white-space: nowrap;
+  }
+  .section-tabs > :last-child {
+    white-space: nowrap;
+  }
+}
