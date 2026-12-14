@@ -62,7 +62,7 @@ import { FlowStart } from "./views/flows/FlowIntro.jsx";
 import { FlowRun } from "./views/FlowRun.jsx";
 import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
 import { Chats } from "./views/Chats.jsx";
-import { FlowGuide, HelpPanel, openFlowGuide, GUIDE_TYPES } from "./views/FlowGuide.jsx";
+import { FlowGuide, HelpPanel, openFlowGuide, openHelpFor, GUIDE_TYPES } from "./views/FlowGuide.jsx";
 import { HoursGuide } from "./views/HoursGuide.jsx";
 import { FilePreview } from "./FilePreview.jsx";
 import { LibraryEditor } from "./views/LibraryEditor.jsx";
@@ -195,15 +195,20 @@ const NAV = [
   })),
 ].filter((x, i, all) => all.findIndex((y) => y.id === x.id && y.label === x.label) === i);
 
-// Help opens at the step selected in the designer (else the introduction)
+// Help: the guide for the screen in view (in the designer, the step guide)
 const toggleHelp = () => {
   if (S.help) {
     S.help = null;
     update();
     return;
   }
-  const n = S.view === "flows" && S.fl?.flow?.nodes?.find((x) => x.id === S.fl.sel);
-  openFlowGuide(n && GUIDE_TYPES.has(n.type) ? n.type : "");
+  // the designer: the step guide at the selected step; elsewhere the guide's
+  // section for this screen (guidePages.js)
+  if (S.view === "flows" || S.view === "flowguide") {
+    const n = S.view === "flows" && S.fl?.flow?.nodes?.find((x) => x.id === S.fl.sel);
+    return openFlowGuide(n && GUIDE_TYPES.has(n.type) ? n.type : "");
+  }
+  openHelpFor(S.view);
 };
 
 // the tab a section opens on: the one you were on last
@@ -309,7 +314,7 @@ export function App() {
         id: "help",
         keys: ["f1"],
         inFields: true,
-        help: [["f1", "Help: how each flow step works"]],
+        help: [["f1", "Help for this screen"]],
         run: (e) => {
           e.preventDefault();
           toggleHelp();
@@ -496,7 +501,7 @@ export function App() {
           <div className="activity-tools">
             <button
               className={"activity-btn" + (S.help ? " active" : "")}
-              title="Help: how each flow step works, with examples (F1)"
+              title="Help for this screen (F1)"
               aria-label="Help"
               aria-expanded={!!S.help}
               onClick={toggleHelp}

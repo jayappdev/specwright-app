@@ -25,7 +25,8 @@ const opts = {
   chunkNames: "chunks/[name]-[hash]",
   target: ["safari15", "chrome110"],
   jsx: "automatic",
-  loader: { ".css": "css", ".svg": "dataurl", ".woff2": "file" },
+  // .md: the app's guide pages (src/guidePages.js), as text
+  loader: { ".css": "css", ".svg": "dataurl", ".woff2": "file", ".md": "text" },
   assetNames: "fonts/[name]-[hash]",
   minify: !serve,
   sourcemap: serve ? "inline" : false,

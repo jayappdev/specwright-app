@@ -1,7 +1,7 @@
 // Flow step guide: how to use each kind of flow step, with examples whose
 // results are previewed live and that open in the Flow designer.
-import { HtmlFrame } from "../Diagrams.jsx";
-import { useEffect, useState } from "react";
+import { HtmlFrame, MdView } from "../Diagrams.jsx";
+import { useEffect, useRef, useState } from "react";
 import { backend } from "../backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg } from "../store.js";
@@ -9,6 +9,7 @@ import { GUIDE, exampleFlow, hasToolGuide, toolGuideSection } from "./flowGuide.
 import { StepIcon, openFlowInDesigner } from "./flows/model.jsx";
 import { RenderPreview, chartOf } from "../ContentView.jsx";
 import { Icon, ListHead, LearnMore } from "../ui.jsx";
+import { PAGES, helpFor, pageText } from "../guidePages.js";
 
 // the guides of the workspace's tools (project, global, managed, Copilot)
 const toolSections = () => (S.ws?.extensions || []).filter(hasToolGuide).map(toolGuideSection);
@@ -18,6 +19,43 @@ const toolSections = () => (S.ws?.extensions || []).filter(hasToolGuide).map(too
 export function openFlowGuide(type) {
   S.help = { type: type || "" };
   update();
+}
+
+// opens the Help panel at the guide's section for a screen (guidePages.js)
+export function openHelpFor(view) {
+  S.help = helpFor(view);
+  update();
+}
+
+// a page of the guide, scrolled to its section
+function GuidePage({ page, heading }) {
+  const [text, setText] = useState(null);
+  const [err, setErr] = useState("");
+  const box = useRef(null);
+  useEffect(() => {
+    let live = true;
+    setText(null);
+    setErr("");
+    pageText(page)
+      .then((t) => live && setText(t))
+      .catch((e) => live && setErr(errMsg(e)));
+    return () => {
+      live = false;
+    };
+  }, [page]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || text == null) return;
+    const h = heading && [...el.querySelectorAll("h2, h3")].find((x) => x.textContent.trim() === heading);
+    (h || el).scrollIntoView({ block: "start" });
+  }, [text, heading]);
+  if (err) return <div className="banner error">{err}</div>;
+  if (text == null) return <p className="muted">Loading…</p>;
+  return (
+    <div ref={box}>
+      <MdView className="rich md help-md" text={text} />
+    </div>
+  );
 }
 
 // the whole guide, as a screen (every step and example in one page)
@@ -450,18 +488,30 @@ export function HelpPanel() {
   }, [!!h]);
   if (!h) return null;
   const all = [...GUIDE, ...toolSections()];
-  const g = all.find((x) => x.type === h.type);
-  const set = (type) => {
-    S.help = { type };
+  const g = h.page ? null : all.find((x) => x.type === h.type);
+  // a guide page ("page:<name>") or a step type ("" for how flows work)
+  const set = (v) => {
+    S.help = v.startsWith("page:") ? { page: v.slice(5), heading: "" } : { type: v };
     update();
   };
   return (
     <aside className="help-panel" aria-label="Help">
       <header className="help-head">
         <h2>Help</h2>
-        <select aria-label="What to read about" value={g ? g.type : ""} onChange={(e) => set(e.target.value)}>
-          <option value="">How flows work</option>
-          <optgroup label="Steps">
+        <select
+          aria-label="What to read about"
+          value={h.page ? "page:" + h.page : g ? g.type : ""}
+          onChange={(e) => set(e.target.value)}
+        >
+          <optgroup label="Guide">
+            {PAGES.map(([name, title]) => (
+              <option key={name} value={"page:" + name}>
+                {title}
+              </option>
+            ))}
+          </optgroup>
+          <option value="">How flow steps work</option>
+          <optgroup label="Flow steps">
             {GUIDE.map((x) => (
               <option key={x.type} value={x.type}>
                 {x.name}
@@ -478,9 +528,11 @@ export function HelpPanel() {
             </optgroup>
           )}
         </select>
-        <button className="link" onClick={() => openFullGuide(h.type)}>
-          Open the full guide
-        </button>
+        {!h.page && (
+          <button className="link" onClick={() => openFullGuide(h.type)}>
+            Open the full step guide
+          </button>
+        )}
         <button
           className="icon-btn"
           aria-label="Close help"
@@ -493,7 +545,9 @@ export function HelpPanel() {
           <Icon.x />
         </button>
       </header>
-      <div className="help-body">{g ? <Section g={g} /> : <GuideIntro />}</div>
+      <div className="help-body">
+        {h.page ? <GuidePage page={h.page} heading={h.heading} /> : g ? <Section g={g} /> : <GuideIntro />}
+      </div>
     </aside>
   );
 }
