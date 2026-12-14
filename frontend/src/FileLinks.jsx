@@ -74,12 +74,14 @@ export function FileLink({ path, line, children }) {
 
 // --- preview state ---------------------------------------------------------------
 
-export function openPreview(path, line) {
+// tab: "changes" opens on the file's changes since the last commit
+export function openPreview(path, line, tab) {
   if (!path) return;
   if (S.preview?.url) URL.revokeObjectURL(S.preview.url);
   S.preview = {
     path,
     line: line || 0,
+    tab: tab || "file",
     history: [
       ...(S.preview?.history || []),
       ...(S.preview?.path ? [{ path: S.preview.path, line: S.preview.line }] : []),

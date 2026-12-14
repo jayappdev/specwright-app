@@ -3,11 +3,13 @@
 // with zoom). Esc or the × closes it; "Open in Files" jumps to Utils ›
 // Project files, which shows the file the same way.
 import { useEffect } from "react";
-import { S, update, toast } from "./store.js";
+import { S, update, toast, errMsg } from "./store.js";
+import { backend } from "./backend.js";
 import { Icon } from "./ui.jsx";
 import { fmtSize } from "./Attachments.jsx";
 import { Linkify, openPreview } from "./FileLinks.jsx";
 import { FileView, loadFileInto, releaseFile } from "./FileView.jsx";
+import { DiffView } from "./views/CodeChanges.jsx";
 
 const close = () => {
   releaseFile(S.preview);
@@ -24,6 +26,16 @@ function back() {
   update();
 }
 
+// loadChanges: the Changes tab's diff, against git's last commit
+function loadChanges(p) {
+  const path = p.data.path;
+  p.diff = { loading: true };
+  backend.FileChanges(path).then(
+    (d) => S.preview === p && ((p.diff = d), update()),
+    (e) => S.preview === p && ((p.diff = { path, note: errMsg(e) }), update()),
+  );
+}
+
 export function FilePreview() {
   const p = S.preview;
   // load whenever the panel opens on a (new) path
@@ -38,9 +50,18 @@ export function FilePreview() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [!!p]);
+  const d = p?.data,
+    inWs = d?.rel && S.ws,
+    canDiff = !!(inWs && !p.inline && d.kind === "text"),
+    tab = canDiff && p.tab === "changes" ? "changes" : "file";
+  useEffect(() => {
+    if (tab === "changes" && !p.diff) loadChanges(p);
+  }, [tab, d]);
   if (!p) return null;
-  const d = p.data,
-    inWs = d?.rel && S.ws;
+  const show = (t) => {
+    p.tab = t;
+    update();
+  };
   const openInFiles = () => {
     S.files.sel = d.rel;
     S.files.line = p.line || 0;
@@ -97,8 +118,27 @@ export function FilePreview() {
           <Icon.x />
         </button>
       </header>
+      {canDiff && (
+        <div className="fp-tabs">
+          <div className="seg" role="tablist" aria-label="Show">
+            {[
+              ["file", "File"],
+              ["changes", "Changes"],
+            ].map(([t, l]) => (
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => tab !== t && show(t)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {tab === "changes" && <small className="muted">Since the last commit</small>}
+        </div>
+      )}
       <div className="fp-body">
-        <FileView slot={p} line={p.line} label={"Preview of " + p.path} />
+        {tab === "changes" ? (
+          <DiffView diff={p.diff?.loading ? null : p.diff} />
+        ) : (
+          <FileView slot={p} line={p.line} label={"Preview of " + p.path} />
+        )}
       </div>
     </aside>
   );

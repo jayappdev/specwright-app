@@ -161,7 +161,7 @@ export function CodeChanges({ w }) {
                         )}
                       </span>
                     </button>
-                    {c.file === f.path && <FileView diff={c.diff} />}
+                    {c.file === f.path && <DiffView diff={c.diff} />}
                   </li>
                 );
               })}
@@ -237,7 +237,9 @@ function Fold({ rows }) {
   );
 }
 
-function FileView({ diff }) {
+// DiffView: one file before and after, side by side (also the file
+// preview's Changes tab).
+export function DiffView({ diff }) {
   if (!diff) return <p className="muted cc-loading">Comparing…</p>;
   if (!diff.rows?.length) return <p className="muted cc-loading">{diff.note || "Nothing to show."}</p>;
   return (
