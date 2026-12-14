@@ -14,6 +14,8 @@ import { openPreview } from "../FileLinks.jsx";
 import { Proposals, MarkObsolete, ItemStatus, Record } from "../components/Harness.jsx";
 import { loadHarness } from "../store.js";
 import { ChatAboutWork, PendingRevisions } from "../components/WorkChat.jsx";
+import { TrackRequirements } from "./TrackRequirements.jsx";
+import { trackOf } from "./workflow/tracks.jsx";
 
 const rq = () =>
   (S.req ||= { feature: "", report: null, error: "", filter: "", mode: "requirements", gapFilter: "" });
@@ -303,12 +305,19 @@ function Item({ it, active }) {
   );
 }
 
+// Requirements: a feature's (Spec Kit) on the Feature track; on the
+// others, the baseline's with what the piece of work does to them
 export function Requirements() {
+  if (!S.ws) return <NeedWorkspace what="requirements" />;
+  if (S.wf && trackOf(S.wf).id !== "feature") return <TrackRequirements />;
+  return <FeatureRequirements />;
+}
+
+function FeatureRequirements() {
   const r = rq();
   useEffect(() => {
     if (S.ws) loadRequirements();
   }, [S.ws?.root, S.revisedAt]);
-  if (!S.ws) return <NeedWorkspace what="requirements" />;
   const rep = r.report;
   if (!rep) {
     return (

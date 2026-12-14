@@ -241,6 +241,7 @@ const METHODS = [
   "NextSlice",
   "SetAutopilot",
   "TrackWork",
+  "TrackRequirements",
   "ExportChangeReport",
   "CodeChanges",
   "FileCompare",
