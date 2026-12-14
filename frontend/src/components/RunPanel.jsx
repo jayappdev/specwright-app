@@ -2,7 +2,7 @@
 // timeline rows (ActivityRow). Used by the workflow, History, Playground and Run flows.
 import { RunNow } from "./RunNow.jsx";
 import { LoopWhy } from "../views/workflow/GateCard.jsx";
-import { Linkify } from "../FileLinks.jsx";
+import { Linkify, openPreview } from "../FileLinks.jsx";
 import { AiProgress } from "../AiProgress.jsx";
 import { EventIcon } from "../EventIcon.jsx";
 import { ResultsLink } from "../RunResults.jsx";
@@ -107,17 +107,33 @@ function ActivityRow({ e, evs }) {
       return (
         <Act e={e} kind="act-fs">
           <Linkify text={e.summary} />{" "}
-          {e.added != null && (
-            <span className="diffstat">
-              <b className="add">+{e.added}</b>
-              {e.removed ? (
-                <>
-                  {" "}
-                  <b className="del">−{e.removed}</b>
-                </>
-              ) : null}
-            </span>
-          )}
+          {e.added != null &&
+            (e.type !== "fs.delete" && e.path ? (
+              <button
+                type="button"
+                className="diffstat diffstat-btn"
+                title="Show the changes"
+                onClick={() => openPreview(e.path, 0, "changes")}
+              >
+                <b className="add">+{e.added}</b>
+                {e.removed ? (
+                  <>
+                    {" "}
+                    <b className="del">−{e.removed}</b>
+                  </>
+                ) : null}
+              </button>
+            ) : (
+              <span className="diffstat">
+                <b className="add">+{e.added}</b>
+                {e.removed ? (
+                  <>
+                    {" "}
+                    <b className="del">−{e.removed}</b>
+                  </>
+                ) : null}
+              </span>
+            ))}
         </Act>
       );
     case "model.text":

@@ -1180,6 +1180,10 @@ func (a *App) CodeChanges(folder, commit string) (core.CodeChanges, error) {
 	return a.hub.CodeChanges(folder, commit)
 }
 
+// FileChanges is a workspace file's uncommitted changes, before and
+// after (the file preview's Changes tab).
+func (a *App) FileChanges(path string) (core.FileDiff, error) { return a.hub.FileChanges(path) }
+
 // FileCompare is one file of a piece of work, before and after.
 func (a *App) FileCompare(folder, path, commit string) (core.FileDiff, error) {
 	return a.hub.FileCompare(folder, path, commit)

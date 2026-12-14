@@ -266,3 +266,34 @@ pre .file-link,
 .fp-matches {
   font-size: 0.9em;
 }
+.fp-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.fp-tabs .seg button {
+  padding: 3px 12px;
+  font-size: 0.9em;
+}
+.fp-tabs .seg button[aria-selected="true"] {
+  background: var(--select-bg);
+  color: var(--select-fg);
+  font-weight: 600;
+}
+.fp-body .cc-diff {
+  margin: 0;
+}
+.diffstat-btn {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.diffstat-btn:hover,
+.diffstat-btn:focus-visible {
+  background: var(--select-bg);
+}

@@ -244,6 +244,7 @@ const METHODS = [
   "ExportChangeReport",
   "CodeChanges",
   "FileCompare",
+  "FileChanges",
   "SuggestTrack",
   "SavePlaybook",
   "PickLibraryZip",

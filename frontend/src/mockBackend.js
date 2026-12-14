@@ -5146,6 +5146,10 @@ export function createMockBackend(methods) {
         ],
       };
     },
+    async FileChanges(path) {
+      // the demo has no git: the Change report's sample file, before and after
+      return { ...(await api.FileCompare("", path)), path };
+    },
     async FileCompare(folder, path) {
       const before = [
         "package checkout",
