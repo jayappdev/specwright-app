@@ -28,6 +28,7 @@ const savePrefs = () => {
     panes: S.panes,
     layout: S.layout,
     rail: S.rail,
+    inspOpen: S.inspOpen,
   });
   if (text === savedPrefs) return;
   try {
@@ -224,7 +225,7 @@ export const S = {
   wizProgress: undefined, // the wizard's progress ({ id, phase, msg, at }) (FlowWizard.jsx)
   wizSessFilter: undefined, // { q, phase } (WizardSessions.jsx)
   flIntro: undefined, // the flows' intro card (FlowIntro.jsx)
-  inspOpen: undefined, // inspector: section → open (Inspector.jsx)
+  inspOpen: p.inspOpen || undefined, // inspector: section → open (Inspector.jsx), kept between sessions
   compare: undefined, // two runs compared ({ a, b }) (flowrun/Rerun.jsx)
   tryVersion: undefined, // trying another version of a flow (flowrun/Rerun.jsx)
   // Metrics

@@ -72,7 +72,10 @@ export function Canvas() {
     box = useRef(null),
     [drag, setDrag] = useState(null),
     [link, setLink] = useState(null),
-    [band, setBand] = useState(null);
+    [band, setBand] = useState(null),
+    // moving around: hold Space (or the middle button) and drag
+    [spaceDown, setSpaceDown] = useState(false),
+    [pan, setPan] = useState(null);
   const sel = new Set(selectedIds());
   const ts = tools();
   const z = f.zoom;
@@ -149,6 +152,44 @@ export function Canvas() {
       window.removeEventListener("mouseup", up);
     };
   }, [drag, link, band]);
+  // Space held: the canvas moves with the mouse instead of selecting
+  useEffect(() => {
+    const off = register({
+      id: "flow-pan",
+      scope: "flows",
+      keys: [" "],
+      help: [[" ", "Hold Space and drag to move around the canvas (or drag with the middle button)"]],
+      run: (e) => {
+        // a focused button keeps its own Space
+        if (!fl().flow || e.target.closest?.("button, [role=button], a, summary")) return false;
+        e.preventDefault();
+        if (!e.repeat) setSpaceDown(true);
+      },
+    });
+    const up = (e) => e.key === " " && setSpaceDown(false);
+    const blur = () => setSpaceDown(false);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      off();
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
+  useEffect(() => {
+    if (!pan) return;
+    const move = (e) => {
+      box.current.scrollLeft = pan.sl - (e.clientX - pan.x);
+      box.current.scrollTop = pan.st - (e.clientY - pan.y);
+    };
+    const up = () => setPan(null);
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+    return () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+    };
+  }, [pan]);
   useEffect(() => {
     const busy = (e) =>
       e.target?.closest?.("input, textarea, select, [contenteditable=true]") ||
@@ -325,7 +366,14 @@ export function Canvas() {
     .filter(Boolean);
   return (
     <div
-      className="fl-canvas"
+      className={"fl-canvas" + (pan ? " is-panning" : spaceDown ? " can-pan" : "")}
+      onMouseDownCapture={(e) => {
+        // Space + drag or the middle button: move around (no step is picked up)
+        if (!(e.button === 1 || (e.button === 0 && spaceDown))) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setPan({ x: e.clientX, y: e.clientY, sl: box.current.scrollLeft, st: box.current.scrollTop });
+      }}
       ref={(el) => {
         box.current = el;
         canvasEl = el;

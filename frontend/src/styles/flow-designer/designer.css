@@ -159,6 +159,16 @@
       20px,
     var(--bg);
 }
+/* Space held or the middle button: the canvas moves with the mouse (Canvas.jsx) */
+.fl-canvas.can-pan,
+.fl-canvas.can-pan * {
+  cursor: grab !important;
+}
+.fl-canvas.is-panning,
+.fl-canvas.is-panning * {
+  cursor: grabbing !important;
+  user-select: none;
+}
 .fl-plane {
   position: relative;
   transform-origin: 0 0;
