@@ -5,6 +5,7 @@ import { statePill } from "./steps.jsx";
 import { trackOf } from "./tracks.jsx";
 import { AutopilotSwitch } from "./notes.jsx";
 import { autoModelFor } from "./models.js";
+import { StepEstimate } from "./Estimate.jsx";
 
 const AUTO_NOTE = "The most capable model for specs and plans, an everyday one for the rest";
 
@@ -49,6 +50,7 @@ export function StepHeader({ i, st, state, wf }) {
           }}
         />
       </span>
+      <StepEstimate step={st.id} model={(S.wf.autoModels ? "auto" : S.wf.model) + S.setup.provider} />
     </header>
   );
 }

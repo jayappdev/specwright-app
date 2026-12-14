@@ -11,7 +11,7 @@ func TestPersonas(t *testing.T) {
 	root := t.TempDir()
 	ps, err := LoadPersonas(root)
 	if err != nil || len(ps) < 2 || ps[0].ID != ProductOwner || ps[1].ID != Architect || ps[1].Source != BuiltIn ||
-		strings.Join(ps[0].Leads, ",") != "specify,clarify" || strings.Join(ps[1].Supports, ",") != "" {
+		strings.Join(ps[0].Leads, ",") != "specify,clarify" || strings.Join(ps[1].Supports, ",") != "clarify" {
 		t.Fatalf("%+v %v", ps, err)
 	}
 	if !strings.Contains(ps[0].Body, "[NEEDS CLARIFICATION") || ps[0].Version != 2 {
@@ -37,7 +37,7 @@ func TestPersonas(t *testing.T) {
 		t.Fatalf("%+v", ps[5])
 	}
 	if ps[6].ID != QAEngineer || ps[6].Source != BuiltIn || strings.Join(ps[6].Leads, ",") != "verify" ||
-		strings.Join(ps[6].Supports, ",") != "tasks" || !strings.Contains(ps[6].Body, "flaky") || !strings.Contains(ps[6].Body, "When you review Tasks") {
+		strings.Join(ps[6].Supports, ",") != "clarify,tasks" || !strings.Contains(ps[6].Body, "flaky") || !strings.Contains(ps[6].Body, "When you review Tasks") {
 		t.Fatalf("%+v", ps[6])
 	}
 	for _, bad := range []string{

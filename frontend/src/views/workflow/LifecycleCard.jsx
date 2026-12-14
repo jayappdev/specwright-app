@@ -2,6 +2,7 @@ import { isCopilot, fmtK } from "../../store.js";
 import { STATE_LABEL, stepState } from "./steps.jsx";
 import { Lifecycle, LifecycleStrip } from "./Lifecycle.jsx";
 import { NextActions } from "./notes.jsx";
+import { WorkflowEstimate } from "./Estimate.jsx";
 
 // the lifecycle card: the diagram (or its one-line strip), totals and what comes next
 export function LifecycleCard({ allDone, cur, keep, lcFull, t, wf }) {
@@ -71,6 +72,11 @@ export function LifecycleCard({ allDone, cur, keep, lcFull, t, wf }) {
         <div className="row-actions">
           <NextActions wf={wf} />
         </div>
+      )}
+      {!allDone && (
+        <WorkflowEstimate
+          version={wf.steps.map((s) => s.status).join() + (wf.autoModels ? "auto" : wf.model) + t.premium}
+        />
       )}
     </div>
   );

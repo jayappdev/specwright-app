@@ -81,7 +81,9 @@ type StepRule struct {
 var Rules = []StepRule{
 	{Step: "constitution", Lead: Architect, Support: []string{Reviewer}, Responsible: []string{Architect}, Doc: ConstitutionDoc},
 	{Step: "specify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
-	{Step: "clarify", Lead: ProductOwner, Responsible: []string{ProductOwner}, Doc: "spec.md"},
+	// Clarify: the Architect and QA review it, so what the design and the
+	// tests need settled is asked before the spec is approved
+	{Step: "clarify", Lead: ProductOwner, Support: []string{Architect, QAEngineer}, Responsible: []string{ProductOwner}, Doc: "spec.md"},
 	{Step: "plan", Lead: Architect, Support: []string{Developer}, Responsible: []string{Architect, Developer}, Doc: "plan.md"},
 	{Step: "tasks", Lead: Developer, Support: []string{DevOps, TechDocumentor, QAEngineer}, Responsible: []string{Developer}, Doc: "tasks.md"},
 	{Step: "analyze", Lead: Reviewer, Responsible: []string{Reviewer}},
