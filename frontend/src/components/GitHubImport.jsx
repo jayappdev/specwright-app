@@ -3,10 +3,9 @@
 // copied into the project's skills (.codegen/skills/project/<name>/).
 //   openGitHubImport({ onDone: (libs) => … })
 import { useEffect, useRef, useState } from "react";
-import { useLayer } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Modal } from "../ui.jsx";
 import { parseGitHub, GITHUB_HINT } from "../github.js";
 
 export function openGitHubImport(o = {}) {
@@ -32,12 +31,6 @@ export function GitHubImportDialog() {
     setErr("");
     setTimeout(() => field.current?.focus(), 20);
   }, [k?.key]);
-  // Esc closes, but not while it works
-  useLayer(k, () => {
-    if (busy) return false;
-    S.ghImport = null;
-    update();
-  });
   if (!k) return null;
   const close = () => {
     S.ghImport = null;
@@ -99,154 +92,143 @@ export function GitHubImportDialog() {
   };
   const label = list && parseGitHub(list.source)?.label;
   return (
-    <div
-      className="modal-backdrop dlg-backdrop"
-      onMouseDown={(x) => x.target === x.currentTarget && !busy && close()}
+    <Modal
+      title="Import skills from GitHub"
+      icon={<Icon.repo />}
+      sub={
+        <p>
+          A repository or a folder in it. Each folder with a <code className="inline-code">SKILL.md</code>{" "}
+          becomes a project skill. A private repository uses your own git sign-in.
+        </p>
+      }
+      onClose={close}
+      busy={!!busy}
+      className="ct-dlg ghi-dlg"
     >
-      <div
-        className="dlg ct-dlg ghi-dlg"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Import skills from GitHub"
+      <form
+        className="ghi-find"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) find();
+        }}
       >
-        <header className="ct-head">
-          <span className="ct-icon" aria-hidden="true">
-            <Icon.repo />
-          </span>
-          <div>
-            <h3>Import skills from GitHub</h3>
-            <p className="muted">
-              A repository or a folder in it. Each folder with a <code className="inline-code">SKILL.md</code>{" "}
-              becomes a project skill. A private repository uses your own git sign-in.
-            </p>
-          </div>
-        </header>
+        <input
+          ref={field}
+          value={link}
+          aria-label="GitHub link"
+          placeholder="https://github.com/owner/repo/tree/main/skills"
+          onChange={(e) => (setLink(e.target.value), setErr(""))}
+          disabled={!!busy}
+        />
+        <button className="btn secondary" type="submit" disabled={!!busy || !link.trim()}>
+          {busy === "find" ? (
+            <>
+              <span className="spinner" aria-hidden="true" /> Fetching…
+            </>
+          ) : (
+            <>
+              <Icon.search /> Find skills
+            </>
+          )}
+        </button>
+      </form>
+      {err && (
+        <p className="ghi-err" role="alert">
+          {err}
+        </p>
+      )}
 
-        <form
-          className="ghi-find"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!busy) find();
-          }}
-        >
-          <input
-            ref={field}
-            value={link}
-            aria-label="GitHub link"
-            placeholder="https://github.com/owner/repo/tree/main/skills"
-            onChange={(e) => (setLink(e.target.value), setErr(""))}
-            disabled={!!busy}
-          />
-          <button className="btn secondary" type="submit" disabled={!!busy || !link.trim()}>
-            {busy === "find" ? (
-              <>
-                <span className="spinner" aria-hidden="true" /> Fetching…
-              </>
-            ) : (
-              <>
-                <Icon.search /> Find skills
-              </>
-            )}
-          </button>
-        </form>
-        {err && (
-          <p className="ghi-err" role="alert">
-            {err}
-          </p>
-        )}
-
-        {list && (
-          <section className="ct-sec">
-            <div className="ct-sec-head">
-              <h4>
-                {skills.length} skill{skills.length === 1 ? "" : "s"} in {label}
-                {list.commit && <span className="muted ghi-commit"> @ {list.commit.slice(0, 7)}</span>}
-              </h4>
-              {usable.length > 1 && (
-                <label className="ghi-all">
-                  <input
-                    type="checkbox"
-                    checked={all}
-                    onChange={() => setChosen(all ? new Set() : new Set(usable.map((x) => x.name)))}
-                  />
-                  All
-                </label>
-              )}
-            </div>
-            <ul className="ghi-list">
-              {skills.map((x) => (
-                <li key={x.name} className={x.problem ? "off" : ""}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      disabled={!!x.problem || !!busy}
-                      checked={chosen.has(x.name)}
-                      onChange={() => toggle(x.name)}
-                    />
-                    <span className="ghi-main">
-                      <span className="ghi-name">
-                        <b>{x.name}</b>
-                        {x.exists && (
-                          <span
-                            className="badge badge-warn"
-                            title="The project already has a skill with this name"
-                          >
-                            in the project
-                          </span>
-                        )}
-                        {x.scripts > 0 && (
-                          <span className="badge" title="Review scripts before an AI runs them">
-                            {x.scripts} script{x.scripts === 1 ? "" : "s"}
-                          </span>
-                        )}
-                      </span>
-                      {x.desc && <span className="ghi-desc">{x.desc}</span>}
-                      <span className="ghi-meta muted">
-                        {x.path || "(the root)"} · {x.files?.length || 0} file
-                        {x.files?.length === 1 ? "" : "s"}
-                      </span>
-                      {x.problem && <span className="ghi-err">{x.problem}</span>}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            {clash.length > 0 && (
-              <label className="ghi-replace">
-                <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-                <span>
-                  Replace {clash.map((x) => x.name).join(", ")} (the project's{" "}
-                  {clash.length === 1 ? "copy goes" : "copies go"} to the trash)
-                </span>
+      {list && (
+        <section className="ct-sec">
+          <div className="ct-sec-head">
+            <h4>
+              {skills.length} skill{skills.length === 1 ? "" : "s"} in {label}
+              {list.commit && <span className="muted ghi-commit"> @ {list.commit.slice(0, 7)}</span>}
+            </h4>
+            {usable.length > 1 && (
+              <label className="ghi-all">
+                <input
+                  type="checkbox"
+                  checked={all}
+                  onChange={() => setChosen(all ? new Set() : new Set(usable.map((x) => x.name)))}
+                />
+                All
               </label>
             )}
-            {scripts > 0 && (
-              <p className="ghi-warn">
-                <Icon.warn /> {scripts} script{scripts === 1 ? "" : "s"} come{scripts === 1 ? "s" : ""} with{" "}
-                {picked.length === 1 ? "this skill" : "these skills"}: read {scripts === 1 ? "it" : "them"}{" "}
-                before an AI runs {scripts === 1 ? "it" : "them"}.
-              </p>
-            )}
-          </section>
-        )}
+          </div>
+          <ul className="ghi-list">
+            {skills.map((x) => (
+              <li key={x.name} className={x.problem ? "off" : ""}>
+                <label>
+                  <input
+                    type="checkbox"
+                    disabled={!!x.problem || !!busy}
+                    checked={chosen.has(x.name)}
+                    onChange={() => toggle(x.name)}
+                  />
+                  <span className="ghi-main">
+                    <span className="ghi-name">
+                      <b>{x.name}</b>
+                      {x.exists && (
+                        <span
+                          className="badge badge-warn"
+                          title="The project already has a skill with this name"
+                        >
+                          in the project
+                        </span>
+                      )}
+                      {x.scripts > 0 && (
+                        <span className="badge" title="Review scripts before an AI runs them">
+                          {x.scripts} script{x.scripts === 1 ? "" : "s"}
+                        </span>
+                      )}
+                    </span>
+                    {x.desc && <span className="ghi-desc">{x.desc}</span>}
+                    <span className="ghi-meta muted">
+                      {x.path || "(the root)"} · {x.files?.length || 0} file
+                      {x.files?.length === 1 ? "" : "s"}
+                    </span>
+                    {x.problem && <span className="ghi-err">{x.problem}</span>}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {clash.length > 0 && (
+            <label className="ghi-replace">
+              <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+              <span>
+                Replace {clash.map((x) => x.name).join(", ")} (the project's{" "}
+                {clash.length === 1 ? "copy goes" : "copies go"} to the trash)
+              </span>
+            </label>
+          )}
+          {scripts > 0 && (
+            <p className="ghi-warn">
+              <Icon.warn /> {scripts} script{scripts === 1 ? "" : "s"} come{scripts === 1 ? "s" : ""} with{" "}
+              {picked.length === 1 ? "this skill" : "these skills"}: read {scripts === 1 ? "it" : "them"}{" "}
+              before an AI runs {scripts === 1 ? "it" : "them"}.
+            </p>
+          )}
+        </section>
+      )}
 
-        <div className="row-actions dlg-actions">
-          <button className="btn secondary" onClick={close} disabled={!!busy}>
-            Cancel
-          </button>
-          <button className="btn primary" onClick={doImport} disabled={!!busy || !picked.length}>
-            {busy === "import" ? (
-              <>
-                <span className="spinner" aria-hidden="true" /> Importing…
-              </>
-            ) : (
-              <>
-                <Icon.download /> Import{picked.length ? ` ${picked.length}` : ""}
-              </>
-            )}
-          </button>
-        </div>
+      <div className="row-actions dlg-actions">
+        <button className="btn secondary" onClick={close} disabled={!!busy}>
+          Cancel
+        </button>
+        <button className="btn primary" onClick={doImport} disabled={!!busy || !picked.length}>
+          {busy === "import" ? (
+            <>
+              <span className="spinner" aria-hidden="true" /> Importing…
+            </>
+          ) : (
+            <>
+              <Icon.download /> Import{picked.length ? ` ${picked.length}` : ""}
+            </>
+          )}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

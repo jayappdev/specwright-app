@@ -4,14 +4,6 @@
   max-height: calc(100vh - 64px);
   overflow: auto;
 }
-.keys-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.keys-head h3 {
-  margin: 0;
-}
 .keys-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));

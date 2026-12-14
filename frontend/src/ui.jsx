@@ -1,6 +1,6 @@
 // Shared icons and small components.
-import { useEffect, useRef, useState } from "react";
-import { openLayer } from "./shortcuts.js";
+import { useEffect, useId, useRef, useState } from "react";
+import { openLayer, useLayer } from "./shortcuts.js";
 import { STEP_STATUS_LABEL } from "./labels.js";
 export { STEP_STATUS_LABEL as STATUS_LABEL };
 const svgProps = {
@@ -485,6 +485,78 @@ export function PaneHandle({
       onDoubleClick={reset}
       onKeyDown={key}
     />
+  );
+}
+
+// Modal: a dialog over the screen. A dimmed backdrop and a box with a header
+// (title; optionally an icon, a line under it and a close ×). Esc, a click on
+// the backdrop or × closes it, but not while `busy`. It is a layer
+// (shortcuts.js), so Esc closes it and nothing under it; a11y.js keeps Tab
+// inside it and gives focus back when it closes. Render it only while open.
+//   title, sub, icon, closeButton: the header (no title: pass `label`)
+//   className: the box's own classes (its width, its layout)
+//   as="form" with onSubmit: a box that is a form (Enter submits)
+//   footer: buttons, in a row at the bottom right
+export function Modal({
+  title,
+  sub,
+  icon,
+  label,
+  onClose,
+  busy = false,
+  closeButton = false,
+  className = "",
+  as: Box = "div",
+  onSubmit,
+  boxRef,
+  footer,
+  children,
+}) {
+  const id = useId();
+  const close = () => {
+    if (busy) return false;
+    onClose();
+  };
+  useLayer(true, close);
+  return (
+    <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <Box
+        className={("dlg " + className).trim()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? id : undefined}
+        aria-label={title ? undefined : label}
+        ref={boxRef}
+        onSubmit={onSubmit}
+      >
+        {(title || closeButton) && (
+          <header className="dlg-head">
+            {icon && (
+              <span className="ct-icon" aria-hidden="true">
+                {icon}
+              </span>
+            )}
+            <div className="dlg-head-text">
+              {title && <h3 id={id}>{title}</h3>}
+              {sub && <div className="dlg-sub muted">{sub}</div>}
+            </div>
+            {closeButton && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close"
+                title="Close (Esc)"
+                onClick={close}
+              >
+                <Icon.x />
+              </button>
+            )}
+          </header>
+        )}
+        {children}
+        {footer && <div className="row-actions dlg-actions">{footer}</div>}
+      </Box>
+    </div>
   );
 }
 

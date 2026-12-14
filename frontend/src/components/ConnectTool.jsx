@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Modal } from "../ui.jsx";
 
 // openConnectTool(name, { mode: "chat" | "kb" | "connector", args, connector, onDone })
 //   connector: a connector (Knowledge › Connectors): its name, what it
@@ -143,19 +143,13 @@ export function ConnectToolDialog() {
   };
   if (!e)
     return (
-      <div
-        className="modal-backdrop dlg-backdrop"
-        onMouseDown={(x) => x.target === x.currentTarget && close()}
-      >
-        <div className="dlg" role="dialog" aria-modal="true">
-          <h3>No tool {k.name}</h3>
-          <div className="row-actions">
-            <button className="btn secondary" onClick={close}>
-              Close
-            </button>
-          </div>
+      <Modal title={"No tool " + k.name} onClose={close}>
+        <div className="row-actions">
+          <button className="btn secondary" onClick={close}>
+            Close
+          </button>
         </div>
-      </div>
+      </Modal>
     );
   const params = e.params || [];
   const conn = k.mode === "connector";
@@ -213,226 +207,205 @@ export function ConnectToolDialog() {
     }
   };
   return (
-    <div
-      className="modal-backdrop dlg-backdrop"
-      onMouseDown={(x) => x.target === x.currentTarget && !busy && close()}
+    <Modal
+      title={
+        conn
+          ? k.connector
+            ? "Edit the connector " + k.connector.name
+            : "New connector"
+          : "Connect " + k.name
+      }
+      icon={<Icon.tool />}
+      sub={
+        e.desc && (
+          <p>
+            {conn ? k.name + ": " : ""}
+            {e.desc}
+          </p>
+        )
+      }
+      onClose={close}
+      busy={busy}
+      className="ct-dlg"
     >
-      <div className="dlg ct-dlg" role="dialog" aria-modal="true" aria-label={"Connect " + k.name}>
-        <header className="ct-head">
-          <span className="ct-icon" aria-hidden="true">
-            <Icon.tool />
-          </span>
-          <div>
-            <h3>
-              {conn
-                ? k.connector
-                  ? "Edit the connector " + k.connector.name
-                  : "New connector"
-                : "Connect " + k.name}
-            </h3>
-            {e.desc && (
-              <p className="muted">
-                {conn ? k.name + ": " : ""}
-                {e.desc}
-              </p>
-            )}
-          </div>
-        </header>
+      {conn && (
+        <section className="ct-sec">
+          <label className="ct-field">
+            <span className="ct-label">Name</span>
+            <input value={cname} placeholder="Sales database" onChange={(x) => setCname(x.target.value)} />
+          </label>
+          <label className="ct-field">
+            <span className="ct-label">What it reaches</span>
+            <input
+              value={cdesc}
+              placeholder="Orders, customers and invoices (Postgres, read-only)"
+              onChange={(x) => setCdesc(x.target.value)}
+            />
+            <small className="muted">The AI reads this to decide when to use it.</small>
+          </label>
+        </section>
+      )}
 
-        {conn && (
-          <section className="ct-sec">
-            <label className="ct-field">
-              <span className="ct-label">Name</span>
-              <input value={cname} placeholder="Sales database" onChange={(x) => setCname(x.target.value)} />
-            </label>
-            <label className="ct-field">
-              <span className="ct-label">What it reaches</span>
-              <input
-                value={cdesc}
-                placeholder="Orders, customers and invoices (Postgres, read-only)"
-                onChange={(x) => setCdesc(x.target.value)}
-              />
-              <small className="muted">The AI reads this to decide when to use it.</small>
-            </label>
-          </section>
-        )}
-
-        {params.length > 0 && (
-          <section className="ct-sec">
-            <div className="ct-sec-head">
-              <h4>{conn ? "Configuration and queries" : "Parameters"}</h4>
-              {k.mode === "chat" && (
-                <div className="seg" role="group" aria-label="Keep the parameters">
-                  {[
-                    ["session", "This conversation"],
-                    ["project", "Save for the project"],
-                  ].map(([v, l]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      aria-pressed={argScope === v}
-                      onClick={() => setArgScope(v)}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="ct-fields">
-              {params.map((p) => (
-                <div key={p.name} className={"ct-param" + (isDyn(p.name) ? " is-dyn" : "")}>
-                  {conn && (
-                    <label
-                      className="ct-dyn"
-                      title="Each call sets it: the AI decides (the query, the link…)"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isDyn(p.name)}
-                        onChange={(x) =>
-                          setDyn(x.target.checked ? [...dyn, p.name] : dyn.filter((n) => n !== p.name))
-                        }
-                      />{" "}
-                      AI decides
-                    </label>
-                  )}
-                  {isDyn(p.name) ? (
-                    <div className="ct-field">
-                      <span className="ct-label">
-                        {p.name}
-                        <span className="ct-state ok">Decided by the AI each call</span>
-                      </span>
-                      {p.desc && <small className="muted">{p.desc}</small>}
-                    </div>
-                  ) : (
-                    <Field
-                      p={p}
-                      value={args[p.name] ?? ""}
-                      onChange={(v) => setArgs({ ...args, [p.name]: v })}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-            {conn && (
-              <small className="muted">
-                The configuration stays the same for every call; only what the AI decides changes. A call
-                cannot change the configuration or the credentials.
-              </small>
-            )}
-            {kb && (
-              <small className="muted">Kept with the knowledge base; used each time it is indexed.</small>
-            )}
-          </section>
-        )}
-
-        {info.length > 0 && (
-          <section className="ct-sec">
-            <div className="ct-sec-head">
-              <h4>Credentials</h4>
-              <div className="seg" role="group" aria-label="Keep the credentials">
+      {params.length > 0 && (
+        <section className="ct-sec">
+          <div className="ct-sec-head">
+            <h4>{conn ? "Configuration and queries" : "Parameters"}</h4>
+            {k.mode === "chat" && (
+              <div className="seg" role="group" aria-label="Keep the parameters">
                 {[
-                  ["session", "This session"],
+                  ["session", "This conversation"],
                   ["project", "Save for the project"],
                 ].map(([v, l]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={credScope === v}
-                    onClick={() => setCredScope(v)}
-                  >
+                  <button key={v} type="button" aria-pressed={argScope === v} onClick={() => setArgScope(v)}>
                     {l}
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="ct-fields">
-              {info.map((s) => {
-                const [tone, base] = VIA[s.via] || ["", s.via];
-                // a connector's credential: its own, or its tool's (shared)
-                const label = !conn
-                  ? base
-                  : s.own
-                    ? base + " · this connector's own"
-                    : tone === "ok"
-                      ? base + " · the tool's, shared"
-                      : base;
-                return (
-                  <label key={s.name} className="ct-field" htmlFor={"ct-s-" + s.name}>
-                    <span className="ct-label">
-                      {s.name}
-                      <span className={"ct-state " + tone}>{label}</span>
-                    </span>
+            )}
+          </div>
+          <div className="ct-fields">
+            {params.map((p) => (
+              <div key={p.name} className={"ct-param" + (isDyn(p.name) ? " is-dyn" : "")}>
+                {conn && (
+                  <label className="ct-dyn" title="Each call sets it: the AI decides (the query, the link…)">
                     <input
-                      id={"ct-s-" + s.name}
-                      type="password"
-                      autoComplete="off"
-                      value={creds[s.name] || ""}
-                      placeholder={tone === "ok" ? "Leave empty to keep it" : "Enter a value"}
-                      onChange={(x) => setCreds({ ...creds, [s.name]: x.target.value })}
-                    />
+                      type="checkbox"
+                      checked={isDyn(p.name)}
+                      onChange={(x) =>
+                        setDyn(x.target.checked ? [...dyn, p.name] : dyn.filter((n) => n !== p.name))
+                      }
+                    />{" "}
+                    AI decides
                   </label>
-                );
-              })}
-            </div>
-            {conn && (
-              <small className="muted">
-                This connector's own: another connector of {k.name} can reach a different database with its
-                own. Left empty, the tool's credential is used.
-              </small>
-            )}
+                )}
+                {isDyn(p.name) ? (
+                  <div className="ct-field">
+                    <span className="ct-label">
+                      {p.name}
+                      <span className="ct-state ok">Decided by the AI each call</span>
+                    </span>
+                    {p.desc && <small className="muted">{p.desc}</small>}
+                  </div>
+                ) : (
+                  <Field
+                    p={p}
+                    value={args[p.name] ?? ""}
+                    onChange={(v) => setArgs({ ...args, [p.name]: v })}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+          {conn && (
             <small className="muted">
-              {credScope === "project"
-                ? "Saved encrypted in the project (Settings › Secrets), so it runs behind the scenes; never shown to the AI."
-                : "Kept in memory until the app closes; never saved, never shown to the AI."}
+              The configuration stays the same for every call; only what the AI decides changes. A call cannot
+              change the configuration or the credentials.
             </small>
-          </section>
-        )}
+          )}
+          {kb && <small className="muted">Kept with the knowledge base; used each time it is indexed.</small>}
+        </section>
+      )}
 
-        {k.mode === "chat" && (
-          <label className="check ct-fetch">
-            <input type="checkbox" checked={fetch} onChange={(x) => setFetch(x.target.checked)} /> Fetch its
-            data now and add it to this conversation
-          </label>
-        )}
-        {unset.length > 0 && (
-          <p className="ct-warn">
-            {unset.map((s) => s.name).join(", ")} {unset.length === 1 ? "is" : "are"} not set: it{" "}
-            {kb ? "will not index" : conn ? "will ask when it is used" : "will ask when it runs"} unless you
-            enter {unset.length === 1 ? "it" : "them"}.
-          </p>
-        )}
-        <div className="row-actions dlg-actions">
-          <button className="btn secondary" disabled={busy} onClick={close}>
-            Cancel
-          </button>
-          <button
-            className="btn primary"
-            disabled={busy || missingReq.length > 0}
-            title={
-              missingReq.length
-                ? "Fill in " + missingReq.map((p) => p.name).join(", ") + " first (marked *)"
-                : undefined
-            }
-            onClick={submit}
-          >
-            {busy ? (
-              <>
-                <span className="spinner" /> {fetch && k.mode === "chat" ? "Fetching…" : "Saving…"}
-              </>
-            ) : conn ? (
-              "Save connector"
-            ) : kb ? (
-              "Add as a source"
-            ) : fetch ? (
-              "Connect and fetch"
-            ) : (
-              "Connect"
-            )}
-          </button>
-        </div>
+      {info.length > 0 && (
+        <section className="ct-sec">
+          <div className="ct-sec-head">
+            <h4>Credentials</h4>
+            <div className="seg" role="group" aria-label="Keep the credentials">
+              {[
+                ["session", "This session"],
+                ["project", "Save for the project"],
+              ].map(([v, l]) => (
+                <button key={v} type="button" aria-pressed={credScope === v} onClick={() => setCredScope(v)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="ct-fields">
+            {info.map((s) => {
+              const [tone, base] = VIA[s.via] || ["", s.via];
+              // a connector's credential: its own, or its tool's (shared)
+              const label = !conn
+                ? base
+                : s.own
+                  ? base + " · this connector's own"
+                  : tone === "ok"
+                    ? base + " · the tool's, shared"
+                    : base;
+              return (
+                <label key={s.name} className="ct-field" htmlFor={"ct-s-" + s.name}>
+                  <span className="ct-label">
+                    {s.name}
+                    <span className={"ct-state " + tone}>{label}</span>
+                  </span>
+                  <input
+                    id={"ct-s-" + s.name}
+                    type="password"
+                    autoComplete="off"
+                    value={creds[s.name] || ""}
+                    placeholder={tone === "ok" ? "Leave empty to keep it" : "Enter a value"}
+                    onChange={(x) => setCreds({ ...creds, [s.name]: x.target.value })}
+                  />
+                </label>
+              );
+            })}
+          </div>
+          {conn && (
+            <small className="muted">
+              This connector's own: another connector of {k.name} can reach a different database with its own.
+              Left empty, the tool's credential is used.
+            </small>
+          )}
+          <small className="muted">
+            {credScope === "project"
+              ? "Saved encrypted in the project (Settings › Secrets), so it runs behind the scenes; never shown to the AI."
+              : "Kept in memory until the app closes; never saved, never shown to the AI."}
+          </small>
+        </section>
+      )}
+
+      {k.mode === "chat" && (
+        <label className="check ct-fetch">
+          <input type="checkbox" checked={fetch} onChange={(x) => setFetch(x.target.checked)} /> Fetch its
+          data now and add it to this conversation
+        </label>
+      )}
+      {unset.length > 0 && (
+        <p className="ct-warn">
+          {unset.map((s) => s.name).join(", ")} {unset.length === 1 ? "is" : "are"} not set: it{" "}
+          {kb ? "will not index" : conn ? "will ask when it is used" : "will ask when it runs"} unless you
+          enter {unset.length === 1 ? "it" : "them"}.
+        </p>
+      )}
+      <div className="row-actions dlg-actions">
+        <button className="btn secondary" disabled={busy} onClick={close}>
+          Cancel
+        </button>
+        <button
+          className="btn primary"
+          disabled={busy || missingReq.length > 0}
+          title={
+            missingReq.length
+              ? "Fill in " + missingReq.map((p) => p.name).join(", ") + " first (marked *)"
+              : undefined
+          }
+          onClick={submit}
+        >
+          {busy ? (
+            <>
+              <span className="spinner" /> {fetch && k.mode === "chat" ? "Fetching…" : "Saving…"}
+            </>
+          ) : conn ? (
+            "Save connector"
+          ) : kb ? (
+            "Add as a source"
+          ) : fetch ? (
+            "Connect and fetch"
+          ) : (
+            "Connect"
+          )}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

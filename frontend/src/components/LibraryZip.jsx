@@ -5,10 +5,9 @@
 //   openLibraryExport({ kbs: [id], connectors: [id], skills: [name] }) — ticked
 //   openLibraryImport(onDone) — onDone: reload what was imported
 import { useEffect, useState } from "react";
-import { useLayer } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Modal } from "../ui.jsx";
 
 export function openLibraryExport(pick = null) {
   S.libZip = { mode: "export", pick, key: Date.now() };
@@ -72,12 +71,6 @@ export function LibraryZipDialog() {
       );
     }
   }, [k?.key]);
-  // Esc closes, but not while it works
-  useLayer(k, () => {
-    if (busy) return false;
-    S.libZip = null;
-    update();
-  });
   if (!k) return null;
   const close = () => {
     S.libZip = null;
@@ -143,117 +136,106 @@ export function LibraryZipDialog() {
     .filter(([, l]) => l.length);
   const all = items.length > 0 && items.every((x) => chosen.has(keyOf(x)));
   return (
-    <div
-      className="modal-backdrop dlg-backdrop"
-      onMouseDown={(x) => x.target === x.currentTarget && !busy && close()}
+    <Modal
+      title={exporting ? "Export as a zip" : "Import a zip"}
+      icon={exporting ? <Icon.upload /> : <Icon.download />}
+      sub={
+        <p>
+          {exporting
+            ? "One zip to take to another project or share with a colleague: a knowledge base's files and condensed copies, a connector's settings and the tool it runs, a skill's folder. Credentials never go in it, and indexes are rebuilt on import."
+            : `Exported ${k.preview.exported ? new Date(k.preview.exported).toLocaleString() : ""}. Knowledge bases are indexed as they come in; tools need your approval on the Tools screen, and connectors their credentials.`}
+        </p>
+      }
+      onClose={close}
+      busy={!!busy}
+      className="ct-dlg ghi-dlg"
     >
-      <div
-        className="dlg ct-dlg ghi-dlg"
-        role="dialog"
-        aria-modal="true"
-        aria-label={exporting ? "Export as a zip" : "Import a zip"}
-      >
-        <header className="ct-head">
-          <span className="ct-icon" aria-hidden="true">
-            {exporting ? <Icon.upload /> : <Icon.download />}
-          </span>
-          <div>
-            <h3>{exporting ? "Export as a zip" : "Import a zip"}</h3>
-            <p className="muted">
-              {exporting
-                ? "One zip to take to another project or share with a colleague: a knowledge base's files and condensed copies, a connector's settings and the tool it runs, a skill's folder. Credentials never go in it, and indexes are rebuilt on import."
-                : `Exported ${k.preview.exported ? new Date(k.preview.exported).toLocaleString() : ""}. Knowledge bases are indexed as they come in; tools need your approval on the Tools screen, and connectors their credentials.`}
-            </p>
-          </div>
-        </header>
-
-        <section className="ct-sec">
-          {exporting && items.length > 1 && (
-            <div className="ct-sec-head">
-              <h4>Choose what goes in it</h4>
-              <label className="ghi-all">
-                <input
-                  type="checkbox"
-                  checked={all}
-                  onChange={() => setChosen(all ? new Set() : new Set(items.map(keyOf)))}
-                />
-                All
-              </label>
-            </div>
-          )}
-          {!items.length && <p className="muted">Nothing to export yet.</p>}
-          {groups.map(([kind, list]) => {
-            const [title, I] = KIND[kind];
-            return (
-              <div key={kind} className="lz-group">
-                <h5 className="lz-group-head">
-                  <I /> {title}
-                </h5>
-                <ul className="ghi-list">
-                  {list.map((x) => (
-                    <li key={keyOf(x)}>
-                      <label>
-                        {exporting && (
-                          <input
-                            type="checkbox"
-                            disabled={busy}
-                            checked={chosen.has(keyOf(x))}
-                            onChange={() => toggle(x)}
-                          />
-                        )}
-                        <span className="ghi-main">
-                          <span className="ghi-name">
-                            <b>{x.name}</b>
-                            {x.exists && (
-                              <span className="badge badge-warn" title="The project has one by this name">
-                                in the project
-                              </span>
-                            )}
-                          </span>
-                          {x.desc && <span className="ghi-desc">{x.desc}</span>}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-          {!exporting && clash.length > 0 && (
-            <label className="ghi-replace">
-              <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-              <span>
-                Replace what the project has ({clash.map((x) => x.name).join(", ")}). Without it, the
-                project's are kept. A project file that differs is never overwritten.
-              </span>
+      <section className="ct-sec">
+        {exporting && items.length > 1 && (
+          <div className="ct-sec-head">
+            <h4>Choose what goes in it</h4>
+            <label className="ghi-all">
+              <input
+                type="checkbox"
+                checked={all}
+                onChange={() => setChosen(all ? new Set() : new Set(items.map(keyOf)))}
+              />
+              All
             </label>
-          )}
-        </section>
+          </div>
+        )}
+        {!items.length && <p className="muted">Nothing to export yet.</p>}
+        {groups.map(([kind, list]) => {
+          const [title, I] = KIND[kind];
+          return (
+            <div key={kind} className="lz-group">
+              <h5 className="lz-group-head">
+                <I /> {title}
+              </h5>
+              <ul className="ghi-list">
+                {list.map((x) => (
+                  <li key={keyOf(x)}>
+                    <label>
+                      {exporting && (
+                        <input
+                          type="checkbox"
+                          disabled={busy}
+                          checked={chosen.has(keyOf(x))}
+                          onChange={() => toggle(x)}
+                        />
+                      )}
+                      <span className="ghi-main">
+                        <span className="ghi-name">
+                          <b>{x.name}</b>
+                          {x.exists && (
+                            <span className="badge badge-warn" title="The project has one by this name">
+                              in the project
+                            </span>
+                          )}
+                        </span>
+                        {x.desc && <span className="ghi-desc">{x.desc}</span>}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+        {!exporting && clash.length > 0 && (
+          <label className="ghi-replace">
+            <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+            <span>
+              Replace what the project has ({clash.map((x) => x.name).join(", ")}). Without it, the project's
+              are kept. A project file that differs is never overwritten.
+            </span>
+          </label>
+        )}
+      </section>
 
-        <div className="row-actions dlg-actions">
-          <button className="btn secondary" onClick={close} disabled={busy}>
-            Cancel
+      <div className="row-actions dlg-actions">
+        <button className="btn secondary" onClick={close} disabled={busy}>
+          Cancel
+        </button>
+        {exporting ? (
+          <button className="btn primary" onClick={doExport} disabled={busy || !picked.length}>
+            {busy ? <span className="spinner" aria-hidden="true" /> : <Icon.upload />} Export
+            {picked.length ? ` ${picked.length}` : ""}…
           </button>
-          {exporting ? (
-            <button className="btn primary" onClick={doExport} disabled={busy || !picked.length}>
-              {busy ? <span className="spinner" aria-hidden="true" /> : <Icon.upload />} Export
-              {picked.length ? ` ${picked.length}` : ""}…
-            </button>
-          ) : (
-            <button className="btn primary" onClick={doImport} disabled={busy || !items.length}>
-              {busy ? (
-                <>
-                  <span className="spinner" aria-hidden="true" /> Importing…
-                </>
-              ) : (
-                <>
-                  <Icon.download /> Import
-                </>
-              )}
-            </button>
-          )}
-        </div>
+        ) : (
+          <button className="btn primary" onClick={doImport} disabled={busy || !items.length}>
+            {busy ? (
+              <>
+                <span className="spinner" aria-hidden="true" /> Importing…
+              </>
+            ) : (
+              <>
+                <Icon.download /> Import
+              </>
+            )}
+          </button>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

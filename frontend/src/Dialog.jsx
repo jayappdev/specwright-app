@@ -4,8 +4,8 @@
 //   if (await confirmDialog("Delete x?", { ok: "Delete", danger: true })) …
 //   const name = await askText("Name of the new flow", { value: "New flow" });  // null = cancelled
 import { useEffect, useRef } from "react";
-import { openLayer } from "./shortcuts.js";
 import { S, update } from "./store.js";
+import { Modal } from "./ui.jsx";
 
 let resolver = null;
 function open(d) {
@@ -46,43 +46,34 @@ export function DialogHost() {
         field.current.select();
       } else okBtn.current?.focus();
     }, 20);
-    // Esc cancels: the dialog is the top layer (shortcuts.js)
-    return openLayer(() => finish(d.input ? null : false));
   }, [d]);
   if (!d) return null;
   const ok = () => finish(d.input ? field.current.value : true);
   return (
-    <div
-      className="modal-backdrop dlg-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && finish(d.input ? null : false)}
+    <Modal
+      title={d.title}
+      as="form"
+      onClose={() => finish(d.input ? null : false)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        ok();
+      }}
     >
-      <form
-        className="dlg"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dlg-title"
-        onSubmit={(e) => {
-          e.preventDefault();
-          ok();
-        }}
-      >
-        <h3 id="dlg-title">{d.title}</h3>
-        {d.message && <p className="dlg-msg">{d.message}</p>}
-        {d.input && (
-          <label className="field">
-            {d.input.label && <span className="muted">{d.input.label}</span>}
-            <input ref={field} defaultValue={d.input.value} placeholder={d.input.placeholder} />
-          </label>
-        )}
-        <div className="row-actions dlg-actions">
-          <button type="button" className="btn secondary" onClick={() => finish(d.input ? null : false)}>
-            Cancel
-          </button>
-          <button ref={okBtn} type="submit" className={"btn primary" + (d.danger ? " danger" : "")}>
-            {d.ok}
-          </button>
-        </div>
-      </form>
-    </div>
+      {d.message && <p className="dlg-msg">{d.message}</p>}
+      {d.input && (
+        <label className="field">
+          {d.input.label && <span className="muted">{d.input.label}</span>}
+          <input ref={field} defaultValue={d.input.value} placeholder={d.input.placeholder} />
+        </label>
+      )}
+      <div className="row-actions dlg-actions">
+        <button type="button" className="btn secondary" onClick={() => finish(d.input ? null : false)}>
+          Cancel
+        </button>
+        <button ref={okBtn} type="submit" className={"btn primary" + (d.danger ? " danger" : "")}>
+          {d.ok}
+        </button>
+      </div>
+    </Modal>
   );
 }
