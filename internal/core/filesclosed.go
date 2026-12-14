@@ -11,6 +11,7 @@ package core
 import (
 	"encoding/json"
 	"path/filepath"
+	"time"
 
 	"flowwright/internal/watch"
 )
@@ -80,6 +81,11 @@ func (h *Hub) catchUpFiles(root string) {
 		}
 		w := scanWatcher(ts, root, dir)
 		if w == nil {
+			continue
+		}
+		select { // the project's first scan runs in the background
+		case <-w.Ready():
+		case <-time.After(2 * time.Minute):
 			continue
 		}
 		cur := w.Stamps()

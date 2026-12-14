@@ -1,9 +1,11 @@
 package watch
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -89,5 +91,41 @@ func TestLenCountsTheLastScan(t *testing.T) {
 	w.Poll()
 	if n := w.Len(); n != 2 {
 		t.Fatalf("Len = %d, want 2", n)
+	}
+}
+
+func TestRunScansLessOftenWhileIdle(t *testing.T) {
+	dir := t.TempDir()
+	w := New(dir, 20*time.Millisecond)
+	busy := false
+	var mu sync.Mutex
+	w.SetIdle(400*time.Millisecond, func() bool { mu.Lock(); defer mu.Unlock(); return busy })
+	got := make(chan time.Time, 10)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.Run(ctx, func([]Change) { got <- time.Now() })
+	<-w.Ready()
+	start := time.Now()
+	_ = os.WriteFile(filepath.Join(dir, "a.txt"), []byte("x\n"), 0o644)
+	select {
+	case at := <-got:
+		if at.Sub(start) < 250*time.Millisecond {
+			t.Fatalf("idle: change seen after %v, want the slower pace", at.Sub(start))
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("idle: change never seen")
+	}
+	mu.Lock()
+	busy = true
+	mu.Unlock()
+	start = time.Now()
+	_ = os.WriteFile(filepath.Join(dir, "b.txt"), []byte("y\n"), 0o644)
+	select {
+	case at := <-got:
+		if at.Sub(start) > 200*time.Millisecond {
+			t.Fatalf("busy: change seen after %v", at.Sub(start))
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("busy: change never seen")
 	}
 }

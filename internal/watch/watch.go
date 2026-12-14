@@ -7,6 +7,7 @@ package watch
 import (
 	"bytes"
 	"context"
+	"hash/fnv"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -35,9 +36,11 @@ var Skip = map[string]bool{
 const maxTrack = 1 << 20 // files above 1 MiB are tracked by size only
 
 type entry struct {
-	mod   time.Time
-	size  int64
-	lines map[string]int
+	mod  time.Time
+	size int64
+	// lines: how often each line occurs, by a 64-bit hash of the line (the
+	// lines themselves were a copy of every text file in memory, P6)
+	lines map[uint64]int
 }
 
 // Watcher snapshots a tree and reports differences.
@@ -46,6 +49,13 @@ type Watcher struct {
 	interval time.Duration
 	mu       sync.Mutex
 	snap     map[string]entry
+	ready    chan struct{} // closed after the first scan
+	once     sync.Once
+
+	// idle: while busy() is false, Run scans every idleEvery instead of
+	// every interval (SetIdle)
+	idleEvery time.Duration
+	busy      func() bool
 }
 
 // New creates a watcher for root.
@@ -53,7 +63,22 @@ func New(root string, interval time.Duration) *Watcher {
 	if interval <= 0 {
 		interval = time.Second
 	}
-	return &Watcher{root: root, interval: interval}
+	return &Watcher{root: root, interval: interval, ready: make(chan struct{})}
+}
+
+// SetIdle makes Run scan only every idleEvery while busy() is false (no run
+// is changing files); call before Run. Polls asked for with Poll are not
+// affected.
+func (w *Watcher) SetIdle(idleEvery time.Duration, busy func() bool) {
+	w.idleEvery, w.busy = idleEvery, busy
+}
+
+// Ready is closed once the first scan is done.
+func (w *Watcher) Ready() <-chan struct{} { return w.ready }
+
+func (w *Watcher) baseline() {
+	w.snap = w.scan(nil)
+	w.once.Do(func() { close(w.ready) })
 }
 
 // Root returns the watched directory.
@@ -63,16 +88,21 @@ func (w *Watcher) Root() string { return w.root }
 func (w *Watcher) Run(ctx context.Context, emit func([]Change)) {
 	w.mu.Lock()
 	if w.snap == nil {
-		w.snap = w.scan(nil)
+		w.baseline()
 	}
 	w.mu.Unlock()
 	t := time.NewTicker(w.interval)
 	defer t.Stop()
+	last := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case now := <-t.C:
+			if w.busy != nil && w.idleEvery > w.interval && !w.busy() && now.Sub(last) < w.idleEvery {
+				continue
+			}
+			last = now
 			if ch := w.Poll(); len(ch) > 0 {
 				emit(ch)
 			}
@@ -85,7 +115,7 @@ func (w *Watcher) Poll() []Change {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.snap == nil {
-		w.snap = w.scan(nil)
+		w.baseline()
 		return nil
 	}
 	next := w.scan(w.snap)
@@ -195,18 +225,21 @@ func (w *Watcher) scan(prev map[string]entry) map[string]entry {
 	return out
 }
 
-func lineSet(b []byte) map[string]int {
-	m := map[string]int{}
-	for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
-		m[l]++
-	}
+func lineSet(b []byte) map[uint64]int {
+	m := map[uint64]int{}
 	if len(b) == 0 {
-		return map[string]int{}
+		return m
+	}
+	h := fnv.New64a()
+	for _, l := range bytes.Split(bytes.TrimRight(b, "\n"), []byte{'\n'}) {
+		h.Reset()
+		_, _ = h.Write(l)
+		m[h.Sum64()]++
 	}
 	return m
 }
 
-func total(m map[string]int) int {
+func total(m map[uint64]int) int {
 	n := 0
 	for _, c := range m {
 		n += c
@@ -214,7 +247,7 @@ func total(m map[string]int) int {
 	return n
 }
 
-func diff(a, b map[string]int) (added, removed int) {
+func diff(a, b map[uint64]int) (added, removed int) {
 	for l, c := range b {
 		if d := c - a[l]; d > 0 {
 			added += d

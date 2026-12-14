@@ -633,6 +633,7 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 		OnStatus: rn.OnStatus, ToolsReached: rn.ToolsReached, AskPermission: rn.AskPermission, AutoAllow: rn.AutoAllow, AskUser: rn.AskUser}
 	h.tools.SetRoot(abs)
 	h.watcher = watch.New(abs, time.Second)
+	h.watcher.SetIdle(idleScanEvery, h.filesBusy)
 	w0 := h.watcher
 	h.runner.Flush = func() {
 		if ch := w0.Poll(); len(ch) > 0 {
@@ -644,7 +645,9 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	h.stopWatch = stop
 	w := h.watcher
 	h.mu.Unlock()
-	w.Poll() // take the baseline snapshot now
+	// the baseline scan of a large project took seconds before the folder
+	// opened: it is taken in the background (Run starts with it); what
+	// needs it waits for w.Ready() (P6)
 	go w.Run(wctx, h.onFiles)
 	ts := h.triggers(abs)
 	ts.mu.Lock()
@@ -721,6 +724,21 @@ func (h *Hub) Workspace() (WorkspaceState, error) {
 	return WorkspaceState{Root: root, Name: filepath.Base(root), Profile: prof, Libraries: h.libsFor(root, prof), Workflow: wf,
 		Extensions: exts, FileCount: h.fileCount(root), SpecKit: sk.Initialized, SpecKitSet: sk, Projects: h.projectsOrNil(),
 		Storage: storage.Mode(root), DataDir: storage.Target(root)}, nil
+}
+
+// idleScanEvery: how often the project is scanned while nothing runs (every
+// second while something does).
+const idleScanEvery = 4 * time.Second
+
+// filesBusy says whether a run (the spec workflow's or a flow's) is going,
+// which the watcher scans for every second.
+func (h *Hub) filesBusy() bool {
+	if h.activeRun() != nil {
+		return true
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.flowRuns) > 0
 }
 
 // fileCount is the number of files in the project: the watcher's last scan
