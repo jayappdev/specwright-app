@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/bus"
 	"flowwright/internal/extension"
 	"flowwright/internal/store"
@@ -244,13 +246,52 @@ func lookupEnv(name string) (string, bool) {
 	return v, ok && v != ""
 }
 
+// loginPathFile keeps the login shell's PATH from the last start, so the
+// next start can use it at once instead of waiting for the shell (test hook).
+var loginPathFile = func() string { return filepath.Join(apphome.DataDir(), "login-path") }
+
+// loginShellPath is the login shell's PATH (test hook).
+var loginShellPath = func() string { return loginShellEnv()["PATH"] }
+
 // UseLoginShellPath adds the login shell's PATH entries to this process,
 // so a Finder-launched app finds claude, copilot, node, go and mvn.
-func UseLoginShellPath() {
-	sp := loginShellEnv()["PATH"]
-	if sp == "" {
-		return
+//
+// Starting the login shell can take seconds (slow rc files), and this runs
+// before the window opens. So the PATH from the last start, kept on disk, is
+// used at once and the shell is read in the background; its PATH is added
+// and kept when it differs. Only the first start, with nothing kept, waits.
+// It returns a channel that is closed when the shell's PATH has been applied.
+func UseLoginShellPath() <-chan struct{} {
+	done := make(chan struct{})
+	file := loginPathFile()
+	kept, _ := os.ReadFile(file)
+	refresh := func() {
+		defer close(done)
+		sp := loginShellPath()
+		if sp == "" {
+			return
+		}
+		addToPath(sp)
+		if sp != string(kept) {
+			_ = os.MkdirAll(filepath.Dir(file), 0o700)
+			if os.WriteFile(file+".tmp", []byte(sp), 0o600) == nil {
+				_ = os.Rename(file+".tmp", file)
+			}
+		}
 	}
+	if len(kept) == 0 {
+		refresh()
+		return done
+	}
+	addToPath(string(kept))
+	go refresh()
+	return done
+}
+
+// addToPath puts the entries of sp that PATH lacks in front of it.
+func addToPath(sp string) {
+	pathMu.Lock()
+	defer pathMu.Unlock()
 	have := map[string]bool{}
 	cur := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
 	for _, p := range cur {
@@ -267,6 +308,8 @@ func UseLoginShellPath() {
 		_ = os.Setenv("PATH", strings.Join(append(add, cur...), string(os.PathListSeparator)))
 	}
 }
+
+var pathMu sync.Mutex
 
 // --- state for the UI ----------------------------------------------------
 

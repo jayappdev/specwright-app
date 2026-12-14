@@ -11,6 +11,18 @@ Findings from a read-only review of the whole project on 2026-12-14, in five are
 - **Order:** work the areas in the order of "Suggested order" at the end. Inside an area, High before Medium, S before M. One reviewable batch per branch and pull request.
 - **Checks before a batch is done:** `make check` (what CI runs). For UI changes also look at them in the browser preview (`make dev`, mock backend), at the 900 px minimum window width and in one light and one dark theme.
 
+## Constraint: the office laptop has no MCP
+
+On the owner's office laptop the agent CLIs do not load MCP servers (company policy), so nothing here may depend on MCP to work. FlowWright already has a path for that: the agent runs `"$CODEGEN_TOOL" tool <name> '<arguments JSON>'` in its own shell (`internal/extension/toolcli.go`, `main.go`), which goes to the app over the same loopback bridge and gets the same checks, policy and approvals; Copilot also gets FlowWright's own extension (`internal/agent/copilot.go`, `internal/core/extensions.go`).
+
+What that means for the items below:
+
+- **Every new tool (section N) and capability must work through the tool CLI,** not only through the agentbridge MCP server. A tool is done when `"$CODEGEN_TOOL" tool list` shows it and a run with MCP unavailable can call it. Add or extend a test next to `internal/core/toolcli_test.go`.
+- **Each tool call is a process start there,** not a message on an open connection. Tools that replace several calls with one are worth more on that laptop: N1, N2, N16, C12. P16 is new for the same reason.
+- **Nothing may be offered only as an MCP server.** C7 is changed accordingly.
+- **FlowWright itself may run MCP server programs** (confirmed by the owner on 2026-12-14); only the agent CLIs cannot load them. C6 is kept in that form.
+- **The office laptop gets changes only when it is rebuilt from `main`,** so "works without MCP" has to be checked here before merging: there is no second chance to notice it there.
+
 ## Do not redo (already good)
 
 - **Navigation and keys:** grouped resizable sidebar, Back/Forward, section tabs with badges, Home checklist, command palette (⌘K), ⌘1–9, `?` shortcut sheet, central `shortcuts.js`.
@@ -49,7 +61,7 @@ Not verified: whether error toasts offer a way to recover (only 6 "Retry / Try a
 
 | Id | Priority | Effort | Problem | Evidence | Fix |
 |---|---|---|---|---|---|
-| P1 | High | S | **The login shell runs before the window exists:** `zsh -ilc`, synchronously, 4 s timeout, ahead of `wails.Run`. Slow shell start-up files delay every launch. | `app.go` `newAppWith` (`core.UseLoginShellPath()`), `internal/core/secrets.go:208-236` | Keep the last PATH on disk, use it at once, refresh it in a goroutine and apply it when it differs. |
+| P1 | High | S | **The login shell runs before the window exists:** `zsh -ilc`, synchronously, 4 s timeout, ahead of `wails.Run`. Slow shell start-up files delay every launch. | `app.go` `newAppWith` (`core.UseLoginShellPath()`), `internal/core/secrets.go:208-236` | Keep the last PATH on disk, use it at once, refresh it in a goroutine and apply it when it differs. **Done** (branch `release/ui-ref6oy`): `UseLoginShellPath` keeps the shell's PATH in `<data>/login-path`, adds it at once on the next start and reads the shell in the background; only the first start, with nothing kept, still waits. The PATH is kept, not the whole environment, so no secrets go to disk. `lookupEnv` still waits for the shell the first time it needs a variable. Test: `internal/core/loginpath_test.go`. |
 | P2 | High | S | **`Info()` blocks first paint.** It runs `claude --version`, `copilot --version` and `java -version` one after another, uncached, and `boot()` awaits it before opening the workspace. | `internal/core/hub.go` `Info`, `internal/agent/agent.go:164`, `internal/core/extensions.go:461-470`, `frontend/src/App.jsx:228` | Probe in parallel; cache by binary path and mtime; return at once and send versions as a later event. |
 | P3 | High | S | **The mock backend ships in the production bundle** (10k lines, about 22% of the start-up JavaScript). | `frontend/src/backend.js:3` (static import); marker `codegen.mock.admin.v1` in a 446 KB start-up chunk of `frontend/dist` | `await import("./mockBackend.js")` only outside the desktop shell, or drop it with an esbuild `define`. Keep `dynamic-imports.mjs` passing. |
 | P4 | High | M | **Every backend event renders the whole app.** `useApp()` is used once, at the root; no `React.memo` anywhere; each Wails event is its own task, so the microtask batch in `update()` gives one full render per event. View chunks are stubs because views are also imported statically (H5, part open). | `frontend/src/App.jsx:266`, `frontend/src/store.js:265` | Batch hub events per `requestAnimationFrame`. Memoise the heavy views (Canvas, RunPanel, Metrics) or give them selector subscriptions. Load views with `React.lazy`. |
@@ -64,10 +76,11 @@ Not verified: whether error toasts offer a way to recover (only 6 "Retry / Try a
 | P13 | Low | S–M | **Long lists are not virtualised.** RunPanel caps at 300 rows; History and chat transcripts do not. | no hits for windowing or `content-visibility` | `content-visibility: auto` first; windowing if that is not enough. |
 | P14 | Low | S | **Opening a workspace loads every run** to find known folders. | `internal/core/libraryjoin.go:168` (`Store.Runs("", 0)`) | `SELECT DISTINCT workspace FROM runs`. |
 | P15 | Low | M | **`app.css` is 309 KB with every skin; five font families are bundled** (380 KB). | `frontend/dist` | Load the CSS and fonts of the active skin only. |
+| P16 | Medium | S–M | **Without MCP every tool call starts the app's binary** (`FlowWright tool …`, about 51 MB) and makes one HTTP call to the bridge; the agent also learns the tools from `tool list` instead of from MCP's tool descriptions. Not measured. | `internal/extension/toolcli.go`, `main.go` (the `tool` branch), `internal/extension/bridge.go` | Measure the time of one `tool` call first. Then: make sure the `tool` branch in `main.go` runs before anything else is set up; keep `tool list` short (names and one line each) with `tool help <name>` for one tool's arguments, so the list costs few tokens; let one call carry several tool calls where N2 does not cover it. |
 
 Smaller: `focusLoop` wakes every 700 ms (`internal/core/windows.go:87`); a few `regexp.MustCompile` calls remain inside functions on cold paths (`internal/core/codemap.go:454`, `builtins.go:255`).
 
-Not checked: the per-call cost of starting the agent CLIs and the MCP agentbridge; re-condensing in `kbcondense.go`; goroutine leaks.
+Not checked: the per-call cost of starting the agent CLIs, the MCP agentbridge and the tool CLI used where MCP is not available (P16); re-condensing in `kbcondense.go`; goroutine leaks.
 
 Measure first where the estimate matters: time from launch to first paint before and after P1–P3; render count and CPU during a 50-step flow before and after P4–P5; idle CPU on a large repository before and after P6.
 
@@ -122,8 +135,8 @@ Who the product seems to be for: developers and analysts in locked-down companie
 | C3 | High | M | **Parallel loop items and parallel branches.** | Loops run serially; AI-per-item loops are the slowest path. Spec tasks already run 4 at once. | `internal/flowrun/walk.go`, `internal/flow/loop.go`, per-run bridge tokens |
 | C4 | High | S–M | **Step-level retry, backoff and error paths.** | Only loop "keep going" exists; retries exist for triggered runs only (D3). One flaky HTTP call fails the run. | `internal/flowrun/walk.go`, Decision paths, tool reliability figures (D2) to suggest retries |
 | C5 | High | M | **Saved flow tests and AI-step evaluations:** fixtures and expectations stored with the flow; run on save, on a model change, and in CI. | `DryTest` exists but only the AI designer uses it and it is not kept. Regression safety when prompts, models or tools change. | `internal/flow/dryrun.go`, `TryVersionOnRun`, C1 |
-| C6 | Medium | M | **Import existing MCP servers as tools.** | Tool kinds are script, npm and Copilot only; the wider ecosystem needs a wrapper each. | `internal/extension` (approval by hash, the `copilottools.go` pattern), `mcp.go` |
-| C7 | Medium | M | **A flow as a step (sub-flow), and a flow published as an MCP tool.** | Reuse today is only "after another flow" or the agent's `run_flow`. Publishing lets Claude Code and Copilot outside the app call approved flows. | `internal/core/runflow_agent.go`, `internal/extension/mcp.go`, Flow settings › Interface |
+| C6 | Medium | M | **Import existing MCP servers as tools.** The agent CLIs on the office laptop do not load MCP servers, so FlowWright itself starts the server and talks to it, and offers its tools as project tools through the bridge and the tool CLI; the agent CLI never loads an MCP server. The owner confirmed on 2026-12-14 that FlowWright may run MCP server programs there. Each server is approved like a tool (by hash of its command and files) and gets the proxy and registries from Packages & proxy. | Tool kinds are script, npm and Copilot only; the wider ecosystem needs a wrapper each. Where MCP is not allowed, connectors (`use_connector`, `http_request`) and Copilot extensions already cover the same ground. | `internal/extension` (approval by hash, the `copilottools.go` pattern of listing an extension's tools into `extensions.json`) |
+| C7 | Medium | M | **A flow as a step (sub-flow), and a flow that agents outside the app can call.** Publish without MCP: as a command (`headless -flow <id>`, C1) with the flow's interface as its arguments, plus a generated skill or Copilot extension that tells Claude Code or Copilot how to call it. An MCP tool may be added as a second way for machines that allow MCP, never the only one. | Reuse today is only "after another flow" or the agent's `run_flow`. | `internal/core/runflow_agent.go`, Flow settings › Interface (the JSON Schema is already produced), C1, the Copilot extension writer in `internal/core/extensions.go` |
 | C8 | Medium | S–M | **Cost budgets and alerts for flow runs** (D7, raise its priority). | Budgets exist for workflow steps, chats and spec items, not for flow runs. Unattended AI loops are the cost risk. | `internal/workflow` budgets, `internal/core/ailedger.go`, `notify` |
 | C9 | Medium | M | **"New item" and "watched value" triggers** (T3 with D4, T4; T2 git events next). | Covers Jira, pull requests and CI with no inbound networking. | `internal/flow/trigger.go`, connectors, the trigger queue, N11 |
 | C10 | Medium | S–M | **An exportable record of approvals and admin actions** (D6). | The Spec side has `record.jsonl`; flows have no single trail. | `internal/store/db.go`, `approvals.go`, `internal/harness/record.go` |
@@ -138,6 +151,8 @@ Considered and left out: inbound webhooks (T9; reachability and security cost on
 ## N: New tools
 
 There are 41 built-in tools today (`internal/builtin/registry.go`). Tool names and descriptions were read, not every argument, so check that a tool does not partly exist before building it (`edit_file` may already take several edits; `read_file` may already take a line range). After changing the registry, run `go run ./scripts/gen-builtins`.
+
+Every tool here must also work where MCP is not available (see "Constraint: the office laptop has no MCP"): reachable as `"$CODEGEN_TOOL" tool <name>`, with arguments and results that fit a shell call (JSON in, text or JSON out, large results to a file with its path returned). N9 `page_screenshot` returns a picture: without MCP it has to save the file and return its path.
 
 ### For the Spec workflow (the coding agent)
 
@@ -175,7 +190,7 @@ There are 41 built-in tools today (`internal/builtin/registry.go`). Tool names a
 1. **UI quick wins:** U1–U6, one batch. Then U7, then U8–U15 one or two per batch.
 2. **Start-up and run speed:** P1, P2, P3, P12, P8, P7, P14 (all small). Then P4, P5, P6, each on its own with a measurement before and after.
 3. **Housekeeping and contract:** M1 (ask first), M2, M4, M3. Then M6, M7, M12.
-4. **Capabilities and tools that open the most:** C1, then N1 and N11, C4, C12, C3, C2, C5.
+4. **Capabilities and tools that open the most:** C1, then N1, N2 and N11, C4, C12, C3, C2, C5. P16 before the first new tool, so its cost on the office laptop is known.
 5. **Structure:** M5 with M9, M10 with M11, then M8 step by step.
 
 The rest when their area is touched.
