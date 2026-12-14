@@ -90,8 +90,11 @@ func TestRunAllSlices(t *testing.T) {
 	if b := h.lessonsBrief(ws, "", st); !strings.Contains(b, "jakarta") {
 		t.Fatal("a later step gets the lesson:", b)
 	}
-	if b := h.lessonsBrief(ws, "", workflow.Step{Cmd: workflow.InventoryCmd, Input: "javax"}); b != "" {
-		t.Fatal("only the steps that change code:", b)
+	if b := h.lessonsBrief(ws, "", workflow.Step{Cmd: workflow.InventoryCmd, Input: "javax"}); !strings.Contains(b, "jakarta") {
+		t.Fatal("the planning steps get it too:", b)
+	}
+	if b := h.lessonsBrief(ws, "", workflow.Step{Cmd: workflow.DiscoverCmd, Input: "javax"}); b != "" {
+		t.Fatal("not Discover, which documents the code as it is:", b)
 	}
 }
 

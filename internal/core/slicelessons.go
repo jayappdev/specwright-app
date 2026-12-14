@@ -1,12 +1,13 @@
 package core
 
-// Lessons learned (Modernize, Migrate): when a slice that failed its check
-// is fixed (Next slice, "fix"), the agent writes what it learned as a
-// generic lesson in <project>/lessons/lessons.md: the symptom, the cause
-// and the fix, in steps that apply to other projects too. The app indexes
-// the folder as the knowledge base "Lessons learned", and the steps that
-// change code (Next slice, Fix, Implement) get the lessons a search for
-// their work finds, so a fix found once is not searched for again.
+// Lessons learned: when a slice that failed its check is fixed (Next
+// slice, "fix"), the agent writes what it learned as a generic lesson in
+// <project>/lessons/lessons.md: the symptom, the cause and the fix, in
+// steps that apply to other projects too; a piece of work's last check
+// adds what its plan missed (worklessons.go). The app indexes the folder
+// as the knowledge base "Lessons learned", and the planning steps and the
+// steps that change code (readsLessons) get the lessons a search for
+// their work finds, so what was found once is not searched for again.
 
 import (
 	"path/filepath"
@@ -70,7 +71,7 @@ func (h *Hub) indexLessons() {
 	if id == "" {
 		kb, err := h.SaveKnowledgeBase(KnowledgeBase{
 			Name:    lessonsKBName(project),
-			Desc:    "What earlier fixes taught: each lesson's symptom (the build or test error), its cause and the steps that fixed it, for the stack it applies to. Written when a slice that failed its check was fixed; the steps that change code search it first.",
+			Desc:    "What earlier work taught: fixes (a symptom, its cause and the steps that fixed it) and what plans missed (the steps a piece of work needed that were not planned, and what to check next time), for the stack each applies to. Written when a failed slice is fixed and when a piece of work passes its last check; the planning steps and the steps that change code search it first.",
 			Sources: []KBSource{{Kind: "folder", Value: filepath.ToSlash(filepath.Join(project, lessonsDir))}},
 		})
 		if err != nil {
@@ -81,17 +82,12 @@ func (h *Hub) indexLessons() {
 	_, _ = h.IndexKnowledgeBase(id)
 }
 
-// learnsLessons: the steps after which the lessons are indexed again, and
-// that get them in their prompt.
-func learnsLessons(cmd string) bool {
-	return cmd == workflow.SliceCmd || cmd == workflow.FixCmd || cmd == workflow.ChangeDoCmd
-}
-
 // lessonsBrief is what the lessons say about a step's work, for its
 // prompt: for Next slice the slice it works on, for the others their
-// input ("" when there is nothing to say).
+// input and the kind of work ("" when there is nothing to say). Which
+// steps get them: readsLessons (worklessons.go).
 func (h *Hub) lessonsBrief(root, project string, st workflow.Step) string {
-	if !learnsLessons(st.Cmd) {
+	if !readsLessons(st.Cmd) {
 		return ""
 	}
 	id := h.lessonsKB(root, project)
@@ -107,9 +103,14 @@ func (h *Hub) lessonsBrief(root, project string, st workflow.Step) string {
 	if q == "" {
 		q = st.Title
 	}
+	h.mu.RLock()
+	if h.wf != nil {
+		q += " " + h.workKind() // worklessons.go
+	}
+	h.mu.RUnlock()
 	b, err := h.KnowledgeBrief([]string{id}, q)
 	if err != nil || strings.TrimSpace(b) == "" {
 		return ""
 	}
-	return "Lessons learned in earlier slices and changes that may apply (found by searching " + lessonsPath(project) + "; use the fix when the symptom matches):\n" + b
+	return "Lessons learned in earlier work that may apply (found by searching " + lessonsPath(project) + "): a step an earlier plan missed belongs in this plan from the start; use a fix when its symptom matches:\n" + b
 }

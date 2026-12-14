@@ -1064,7 +1064,8 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	if bb := buildBrief(root, docProject, step.Cmd); bb != "" { // buildcheck.go
 		brief = strings.TrimSpace(brief + "\n\n" + bb)
 	}
-	var files []string // a slice's files: its prompt gives only the rules for them (workflow/rules.go)
+	lessons := h.workLessonsFor(root, docProject, step, stepID) // the work's last check (worklessons.go)
+	var files []string                                          // a slice's files: its prompt gives only the rules for them (workflow/rules.go)
 	if step.Cmd == workflow.SliceCmd {
 		files = h.sliceFileList()
 	}
@@ -1105,6 +1106,12 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 		// the Spec workflow's own steps work in parallel too (track
 		// steps have it in their guide: runCmds)
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + inParallel)
+		if brief != "" { // the lessons, for Plan, Tasks and Implement
+			w.Steps[i].Guide += "\n\n" + brief
+		}
+	}
+	if lessons != "" {
+		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + lessons)
 	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
@@ -1293,8 +1300,8 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 		if writesBaseline(st.Cmd) {
 			h.indexBaseline() // the baseline as a knowledge base (baselinekb.go)
 		}
-		if learnsLessons(st.Cmd) {
-			h.indexLessons() // a lesson the run wrote (slicelessons.go)
+		if writesLessons(st.Cmd) {
+			h.indexLessons() // a lesson the run wrote (slicelessons.go, worklessons.go)
 		}
 		recordStart(dir, kind, start)
 		if kept != nil {

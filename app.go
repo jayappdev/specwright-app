@@ -1188,6 +1188,13 @@ func (a *App) FileCompare(folder, path, commit string) (core.FileDiff, error) {
 // SuggestTrack picks the kind of work a sentence describes.
 func (a *App) SuggestTrack(text string) core.TrackSuggestion { return core.SuggestTrack(text) }
 
+// KBAddons lists the add-on pages a piece of work wrote for the knowledge
+// bases it drew on (what it found missing in them).
+func (a *App) KBAddons() ([]core.KBAddon, error) { return a.hub.KBAddons() }
+
+// AddKBAddon adds a knowledge base's add-on page to it as one more source.
+func (a *App) AddKBAddon(kb string) error { return a.hub.AddKBAddon(kb) }
+
 // SavePlaybook saves a finished piece of work as a project skill.
 func (a *App) SavePlaybook(folder, name string) (string, error) {
 	return a.hub.SavePlaybook(folder, name)
