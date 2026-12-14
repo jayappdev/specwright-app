@@ -14,6 +14,7 @@ import (
 // asker (SetPermissionAsker).
 func TestMain(m *testing.M) {
 	AskPermissionTimeout = 3 * time.Second
+	osNotify = func(string, string) {} // no OS notifications from the tests (attention_test.go records them)
 	os.Exit(m.Run())
 }
 

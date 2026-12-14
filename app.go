@@ -704,6 +704,18 @@ func (a *App) GroupRuns(ids []string, group string) error { return a.hub.GroupRu
 // RunGroups lists the groups runs use.
 func (a *App) RunGroups() []string { return val(a.hub.RunGroups()) }
 
+// NotifySettings returns which waits send an OS notification.
+func (a *App) NotifySettings() core.NotifySettings { return a.hub.NotifySettings() }
+
+// SaveNotifySettings stores which waits send an OS notification.
+func (a *App) SaveNotifySettings(s core.NotifySettings) (core.NotifySettings, error) {
+	return ok(a.hub.SaveNotifySettings(s))
+}
+
+// SetWindowFocused: the UI says whether this window has the focus (no OS
+// notifications while it has).
+func (a *App) SetWindowFocused(on bool) { a.hub.SetWindowFocused(on) }
+
 // Housekeeping returns the auto-archive settings.
 func (a *App) Housekeeping() core.HousekeepingSettings { return val(a.hub.Housekeeping()) }
 

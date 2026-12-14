@@ -73,6 +73,7 @@ type Hub struct {
 	qs         questionsState      // ask_user questions waiting for a person (questions.go)
 	slices     *sliceRuns          // what Next slice and Run all slices keep between runs (sliceruns.go)
 	flowRuns   map[string]*flowRun // live flow runs
+	attn       attention           // OS notifications for waits (attention.go)
 	// Clipboard copies text for a flow output's "copy" action (set by the
 	// desktop app; nil in headless runs).
 	Clipboard func(string) error
@@ -179,6 +180,7 @@ func New(o Options) (*Hub, error) {
 	h.reportStoreErrors()
 	h.applyTimezone() // {{date}} and {{now}} in the person's timezone (preferences.go)
 	h.win = windowState{start: o.StartFolder, newWindow: o.NewWindow}
+	go h.attentionLoop() // a runner window notifies for its own run
 	if o.Runner == "" {
 		go h.focusLoop()
 		go h.autoArchiveLoop()

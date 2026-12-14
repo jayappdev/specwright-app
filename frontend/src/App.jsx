@@ -230,11 +230,21 @@ const toggleRail = () => {
   update();
 };
 
+// the backend sends OS notifications only while this window is not in
+// front (core/attention.go): tell it when that changes
+function reportFocus() {
+  const say = () => backend.SetWindowFocused?.(document.hasFocus()).catch(() => {});
+  window.addEventListener("focus", say);
+  window.addEventListener("blur", say);
+  say();
+}
+
 let booted = false;
 async function boot() {
   if (booted) return;
   booted = true;
   backend.on(onHubEvent);
+  reportFocus();
   loadPendingQuestions(); // questions asked before this window opened
   S.info = await backend.Info().catch(() => null);
   // who is signed in to GitHub (else git's user.name), for greetings (not waited for: gh can be slow)

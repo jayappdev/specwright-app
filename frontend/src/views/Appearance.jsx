@@ -6,6 +6,7 @@ import { resolveTheme, applyAppearance, ALL_THEMES, ALL_SKINS } from "../theme.j
 import { FAMILIES, ANDROID_SEEDS, UI_FONTS, CODE_FONTS } from "../palettes.js";
 import { agentLabel } from "./Setup.jsx";
 import { HousekeepingCard, HistoryDBCard } from "../RunHousekeeping.jsx";
+import { NotificationsCard } from "../components/NotificationsCard.jsx";
 import { PackagesCard } from "./Packages.jsx";
 import { RunSettings } from "../components/RunSettings.jsx";
 import { SecretsSettings } from "../components/SecretsSettings.jsx";
@@ -354,6 +355,7 @@ export function Appearance() {
         )}
         {tab === "runs" && (
           <>
+            <NotificationsCard />
             <HousekeepingCard />
             <HistoryDBCard />
             <div className="card">

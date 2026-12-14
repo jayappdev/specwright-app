@@ -1,0 +1,14 @@
+/* Settings › Runs › Notifications (components/NotificationsCard.jsx) */
+.notify-kinds {
+  display: grid;
+  gap: 8px;
+}
+.notify-kinds .check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.notify-mins {
+  width: 4.5em;
+}

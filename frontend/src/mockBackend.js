@@ -5786,6 +5786,25 @@ export function createMockBackend(methods) {
     async RunGroups() {
       return [...new Set(db.runs.map((r) => r.group).filter(Boolean))].sort();
     },
+    async NotifySettings() {
+      return clone({
+        reviews: true,
+        gates: true,
+        permissions: true,
+        longRuns: true,
+        longRunMinutes: 1,
+        whenFocusedToo: false,
+        ...db.notify,
+      });
+    },
+    async SaveNotifySettings(n) {
+      const m = +n.longRunMinutes;
+      if (!(m >= 1 && m <= 240)) throw new Error("a long run is between 1 and 240 minutes");
+      db.notify = { ...n, longRunMinutes: m };
+      persist();
+      return this.NotifySettings();
+    },
+    async SetWindowFocused() {},
     async Housekeeping() {
       return clone((db.housekeeping ||= { playgroundDays: 0, historyDays: 0 }));
     },

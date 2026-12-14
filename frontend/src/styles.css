@@ -55,6 +55,7 @@
 @import "./styles/components/personas-overview.css" layer(components);
 @import "./styles/components/personas-knowledge.css" layer(components);
 @import "./styles/components/signed-in-sites.css" layer(components);
+@import "./styles/components/notifications.css" layer(components);
 @import "./styles/components/personas-motion.css" layer(components);
 @import "./styles/flow-designer/designer.css" layer(flow-designer);
 @import "./styles/flow-designer/flow-library.css" layer(flow-designer);
