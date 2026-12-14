@@ -931,8 +931,6 @@ func (h *Hub) SaveWorkflow(in workflow.Workflow) error {
 	}
 	h.wf.Budget = in.Budget
 	h.wf.Model = strings.TrimSpace(in.Model) // "" = the app-wide model
-	h.wf.ReadModel = strings.TrimSpace(in.ReadModel)
-	h.wf.SliceModel = strings.TrimSpace(in.SliceModel)
 	h.wf.AutoModels = in.AutoModels
 	h.wf.Context = in.Context
 
@@ -1181,7 +1179,8 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	st := h.wf.Steps[i]
 	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: h.wf.Budget, Retries: st.Retries, Gate: st.Gate,
 		Title: st.Title, Ask: strings.TrimSpace(st.Input)}
-	o.Model = h.stepModel(st.Cmd, o.Model) // a reading or slice step's own model (automodels.go)
+	o.Model = h.stepModel(st.Cmd, o.Model)       // Auto models: the step's tier (automodels.go)
+	autoCheck := h.autoCheckFor(st.Cmd, o.Model) // and the check of a step that changes code (autocheck.go)
 	if h.wf.Autopilot && workflow.ReadOnlyCmd(st.Cmd) {
 		o.Gate = false // Autopilot: a step that only reads and writes documents does not stop (autopilot.go)
 	}
@@ -1217,6 +1216,9 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	o.Recompose = func(fb string) string {
 		p, _ := h.composeWith(stepID, fb, extra)
 		return p
+	}
+	if autoCheck != nil {
+		o.Wrap = autoCheck
 	}
 	if checksItself(st.Cmd) {
 		o.Wrap = h.appCheckFor() // the build and the tests without AI first (appcheck.go)
