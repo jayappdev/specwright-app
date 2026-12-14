@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"flowwright/internal/agent"
@@ -448,25 +449,60 @@ Do not create or modify files; only answer.`
 var RuntimePriority = []struct{ Lang, Bin string }{{"Node.js", "node"}, {"Go", "go"}, {"Java", "java"}, {"Bash", "bash"}}
 
 // Runtimes lists the tool languages installed on this machine, in priority order.
-func Runtimes() []string {
+func Runtimes() []string { return runtimes(false) }
+
+// runtimes: with cachedOnly, a check that would start a process (java's)
+// and has not run yet counts as not installed (Hub.Info answers at once
+// and asks again once the checks are done).
+func runtimes(cachedOnly bool) []string {
 	var out []string
 	for _, r := range RuntimePriority {
-		if runtimeInstalled(r.Bin) {
+		if runtimeInstalled(r.Bin, cachedOnly) {
 			out = append(out, r.Lang)
 		}
 	}
 	return out
 }
 
-func runtimeInstalled(bin string) bool {
+// javaChecks caches the `java -version` check by path, size and mtime.
+var javaChecks sync.Map
+
+func javaKey(p string) string {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return p
+	}
+	return fmt.Sprintf("%s|%d|%d", p, fi.Size(), fi.ModTime().UnixNano())
+}
+
+// runtimeNeedsProbe reports whether a runtime check has not run yet.
+func runtimeNeedsProbe() bool {
+	p, err := exec.LookPath("java")
+	if err != nil {
+		return false
+	}
+	_, ok := javaChecks.Load(javaKey(p))
+	return !ok
+}
+
+func runtimeInstalled(bin string, cachedOnly bool) bool {
 	p, err := exec.LookPath(bin)
 	if err != nil {
 		return false
 	}
 	if bin == "java" { // macOS ships a /usr/bin/java stub that fails without a JDK
+		key := javaKey(p)
+		if v, ok := javaChecks.Load(key); ok {
+			return v.(bool)
+		}
+		if cachedOnly {
+			return false
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		return exec.CommandContext(ctx, p, "-version").Run() == nil
+		ok := exec.CommandContext(ctx, p, "-version").Run() == nil
+		javaChecks.Store(key, ok)
+		return ok
 	}
 	return true
 }
@@ -478,7 +514,7 @@ func pickRuntime(runsIn string) (lang, note string) {
 	}
 	var skipped []string
 	for _, r := range RuntimePriority {
-		if runtimeInstalled(r.Bin) {
+		if runtimeInstalled(r.Bin, false) {
 			if len(skipped) > 0 {
 				note = fmt.Sprintf(" (%s not installed on this computer)", strings.Join(skipped, ", "))
 			}

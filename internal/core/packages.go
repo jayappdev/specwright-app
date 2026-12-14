@@ -59,7 +59,7 @@ func (h *Hub) PackageSettings() (PackageView, error) {
 	for _, t := range []string{"npm", "python3", "go", "mvn"} {
 		v.Tools[t] = installedBin(t)
 	}
-	v.Tools["java"] = runtimeInstalled("java")
+	v.Tools["java"] = runtimeInstalled("java", false)
 	_ = root
 	return v, nil
 }

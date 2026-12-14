@@ -623,6 +623,12 @@ export function onHubEvent(e) {
     case "harness.changed":
       loadHarness();
       break;
+    case "info.probed": // the agent CLIs' versions and the installed languages are known now (P2)
+      backend
+        .Info()
+        .then((i) => i && ((S.info = { ...S.info, agents: i.agents, runtimes: i.runtimes }), update()))
+        .catch(() => {});
+      break;
     case "sliceloop.stopped":
     case "autopilot.stopped":
       toast(e.summary, "warn");

@@ -9,10 +9,12 @@ import (
 	"errors"
 	"flowwright/internal/storage"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // Event is a normalized agent event. Types:
@@ -161,15 +163,52 @@ func findBinary(names ...string) (string, error) {
 	return "", ErrNotInstalled
 }
 
+// versions caches `--version` answers by binary path, size and mtime, so
+// asking again (every Info) starts no process until the binary changes.
+var versions sync.Map
+
+type cachedOnlyKey struct{}
+
+// CachedOnly makes Status answer from the version cache only: a binary not
+// asked yet gets no version, and NeedsProbe says so (core.Hub.Info).
+func CachedOnly(ctx context.Context) context.Context {
+	return context.WithValue(ctx, cachedOnlyKey{}, true)
+}
+
+func versionKey(bin string) string {
+	fi, err := os.Stat(bin)
+	if err != nil {
+		return bin
+	}
+	return fmt.Sprintf("%s|%d|%d", bin, fi.Size(), fi.ModTime().UnixNano())
+}
+
+// NeedsProbe reports whether bin's version has not been asked yet.
+func NeedsProbe(bin string) bool {
+	_, ok := versions.Load(versionKey(bin))
+	return !ok
+}
+
 func version(ctx context.Context, bin string) string {
+	key := versionKey(bin)
+	if v, ok := versions.Load(key); ok {
+		return v.(string)
+	}
+	if ctx.Value(cachedOnlyKey{}) != nil {
+		return ""
+	}
 	out, err := exec.CommandContext(ctx, bin, "--version").Output()
 	if err != nil {
+		if ctx.Err() == nil { // a timeout is asked again next time
+			versions.Store(key, "")
+		}
 		return ""
 	}
 	s := strings.TrimSpace(string(out))
 	if i := strings.IndexByte(s, '\n'); i > 0 {
 		s = s[:i]
 	}
+	versions.Store(key, s)
 	return s
 }
 

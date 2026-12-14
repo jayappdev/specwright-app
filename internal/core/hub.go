@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"flowwright/internal/agent"
@@ -38,7 +39,8 @@ const Version = "0.1.0"
 
 // Hub owns the bus, store, agents, extension bridge and the open workspace.
 type Hub struct {
-	dataOutOfProjects bool // Options.DataOutOfProjects
+	probing           atomic.Bool // Info's background version checks are running
+	dataOutOfProjects bool        // Options.DataOutOfProjects
 	Bus               *bus.Bus
 	Store             *store.Store
 	Agents            *agent.Registry
@@ -272,19 +274,69 @@ type Info struct {
 
 // Info reports versions, agents and the open workspace.
 func (h *Hub) Info() Info {
-	ctx, cancel := context.WithTimeout(h.ctx, 4*time.Second)
-	defer cancel()
-	var sts []agent.Status
-	for _, n := range []string{"claude", "copilot", "mock"} {
-		if d, err := h.Agents.Get(n); err == nil {
-			sts = append(sts, d.Status(ctx))
+	// answer from the caches at once: asking each CLI for its version and
+	// checking java start processes, which held up the first paint (P2).
+	// What is not known yet is asked in the background, in parallel, and
+	// "info.probed" tells the UI to ask again.
+	sts := h.agentStatuses(agent.CachedOnly(h.ctx))
+	probe := runtimeNeedsProbe()
+	for _, s := range sts {
+		if s.Available && s.Version == "" && agent.NeedsProbe(s.Path) {
+			probe = true
+		}
+	}
+	if probe {
+		if h.probing.CompareAndSwap(false, true) {
+			go h.probeInfo()
 		}
 	}
 	node, _ := exec.LookPath("node")
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return Info{Version: Version, Runner: h.runnerFlow, StartFolder: h.win.start, NewWindow: h.win.newWindow, Workspace: h.root, Agent: h.agentName, Model: h.model, HasToken: h.token != "", Agents: sts,
-		StoreDir: h.Store.Dir(), Node: node, Languages: workflow.Languages, LangOrder: workflow.LanguageOrder, Runtimes: Runtimes(), OS: runtime.GOOS}
+		StoreDir: h.Store.Dir(), Node: node, Languages: workflow.Languages, LangOrder: workflow.LanguageOrder, Runtimes: runtimes(true), OS: runtime.GOOS}
+}
+
+// agentStatuses asks each agent for its status, in parallel.
+func (h *Hub) agentStatuses(ctx context.Context) []agent.Status {
+	names := []string{"claude", "copilot", "mock"}
+	out := make([]*agent.Status, len(names))
+	var wg sync.WaitGroup
+	for i, n := range names {
+		d, err := h.Agents.Get(n)
+		if err != nil {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s := d.Status(ctx)
+			out[i] = &s
+		}()
+	}
+	wg.Wait()
+	var sts []agent.Status
+	for _, s := range out {
+		if s != nil {
+			sts = append(sts, *s)
+		}
+	}
+	return sts
+}
+
+// probeInfo fills the caches Info answers from, then tells the UI.
+func (h *Hub) probeInfo() {
+	defer h.probing.Store(false) // a CLI installed later is asked at the next Info
+	ctx, cancel := context.WithTimeout(h.ctx, 4*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); h.agentStatuses(ctx) }()
+	go func() { defer wg.Done(); runtimes(false) }()
+	wg.Wait()
+	if h.ctx.Err() == nil {
+		h.Bus.Publish(bus.Event{Type: "info.probed"})
+	}
 }
 
 // SetAgent chooses the agent CLI. A token, if given, is kept in memory for
