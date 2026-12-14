@@ -597,6 +597,24 @@ export function putFlowRun(st, id = st?.id) {
   return S.flowRuns[id];
 }
 
+// backend events come one task each, so each gave a render of the whole
+// app: a running flow sends dozens a second. queueHubEvent handles them
+// together once a frame (P4), or after 100 ms where frames stop (a hidden
+// window): their update() calls then make one render.
+let hubQueue = [];
+function flushHub() {
+  const q = hubQueue;
+  hubQueue = [];
+  for (const e of q) onHubEvent(e);
+}
+export function queueHubEvent(e) {
+  if (hubQueue.push(e) > 1) return;
+  let done = false;
+  const run = () => !done && ((done = true), flushHub());
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+  setTimeout(run, 100);
+}
+
 export function onHubEvent(e) {
   if (e.run_id && e.type !== "workflow.changed") {
     if (!S.events[e.run_id]) pruneEvents();

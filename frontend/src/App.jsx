@@ -11,7 +11,7 @@ import {
   S,
   update,
   useApp,
-  onHubEvent,
+  queueHubEvent,
   openWorkspace,
   refreshAdmin,
   totals,
@@ -249,7 +249,7 @@ let booted = false;
 async function boot() {
   if (booted) return;
   booted = true;
-  backend.on(onHubEvent);
+  backend.on(queueHubEvent);
   reportFocus();
   loadPendingQuestions(); // questions asked before this window opened
   S.info = await backend.Info().catch(() => null);
