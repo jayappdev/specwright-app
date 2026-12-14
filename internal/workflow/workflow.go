@@ -158,17 +158,10 @@ type Workflow struct {
 	// asking; anything else still asks. Off unless the person turns it on
 	// (core/slicecommands.go)
 	SliceCommands bool `json:"sliceCommands,omitempty"`
-	// ReadModel: the model for the steps that only read the code and write
-	// documents (ReadOnlyCmd: Discover, Root cause, Inventory, Map), often
-	// a cheaper one; "" = Model
-	ReadModel string `json:"readModel,omitempty"`
-	// SliceModel: the model for Next slice and its check (the steps Run
-	// all slices repeats); "" = Model. A slice that still fails after its
-	// fixes gets one more by the agent's most capable model.
-	SliceModel string `json:"sliceModel,omitempty"`
-	// AutoModels: the app picks the reading and slice steps' models when
-	// none is chosen for them: the agent's everyday model, not its most
-	// capable one (core/automodels.go)
+	// AutoModels: the app picks each step's model (models.go): the
+	// agent's everyday model for most steps, its most capable one for
+	// requirements, design and the other steps the rest build on. Model
+	// is then unused. Persona reviews run on the everyday model.
 	AutoModels bool `json:"autoModels,omitempty"`
 }
 

@@ -254,15 +254,27 @@ commands again while the project has not changed since. The run's "Where
 the time went" bar shows the commands the app ran. Without build
 commands, the agent tests each slice itself, as before.
 
-### Models per kind of step
-A step's header has the workflow's model and, for existing projects, a
-model for the **Reading steps** (Discover, Root cause, Inventory, Map)
-and, for work done in slices, for the **Slice steps** (Next slice and its
-check). Left empty, they use the workflow's model. **Auto models**, off
-unless you turn it on, runs the reading and slice steps that have no model
-of their own on the agent's everyday model (Sonnet for Claude Code), and
-keeps the workflow's model for planning and the other steps. With
-Copilot's own **Auto** as the workflow's model, Copilot keeps choosing.
+### Models per step
+Each step's header has one **Model** picker, for the whole workflow.
+Pick a model and every step runs on it, or pick **Auto** and the app
+chooses per step. The pill shows the model the open step will use, e.g.
+**Auto · Opus** on Specify and **Auto · Sonnet** on Implement.
+
+Auto runs these steps on the agent's most capable model (Opus for Claude
+Code), because the steps after them build on their reasoning: Specify
+and Plan; Root cause; Specify the change and Plan; Inventory; Map data
+and contracts; Plan slices. Every other step runs on its everyday model
+(Sonnet), and so do persona reviews.
+
+For the steps that change code on the everyday model (Implement, Fix,
+Reproduce, Pin behaviour), the app builds the project and runs the tests
+when the agent is done (only the build for Reproduce, whose new test
+fails on purpose). If they fail, the most capable model makes one more
+pass in the same conversation, told what failed. This needs the build
+check's commands; without them, the step runs as before. Next slice has
+its own fix rounds, with the most capable model making the last one.
+
+With Copilot's own **Auto** as the model, Copilot keeps choosing.
 
 ### Commands without asking during Run all slices
 Next to **Run all slices**, **Run the build check's commands and

@@ -313,7 +313,7 @@ func (h *Hub) reviewAgent(step, prompt string) (string, error) {
 	h.mu.RLock()
 	name, model, wfID := h.agentName, h.model, ""
 	if h.wf != nil {
-		model, wfID = firstNonEmpty(h.wf.Model, h.model), h.wf.ID
+		model, wfID = h.reviewModel(firstNonEmpty(h.wf.Model, h.model)), h.wf.ID
 	}
 	h.mu.RUnlock()
 	drv, err := h.Agents.Get(name)
