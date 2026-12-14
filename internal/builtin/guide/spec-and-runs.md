@@ -294,6 +294,36 @@ new one. Each slice's prompt also names the files the plan says it
 changes (its line in slices.md and impact.json), with what the code map
 says of each, so the agent reads them at once instead of searching.
 
+### What a piece of work teaches the next one
+When the work's last check passes (Verify, Verify change, the last Verify
+slice or Compare, or Feature's Verify), the AI compares what was planned
+with what the work actually took. It adds to the project's
+`lessons/lessons.md` what the next piece of the same kind should know
+from the start:
+- what the plan missed;
+- what it took;
+- what to check next time.
+
+When the work went as planned, it adds nothing. The app indexes the file
+as the **Lessons learned** knowledge base. The next work's planning steps
+(Plan, Plan slices, Inventory, Map, Root cause, Specify the change), and
+the steps that change code, get the lessons a search for their work finds.
+
+When the work drew on a knowledge base of yours, such as a migration
+guide, and needed steps the guide doesn't have, the AI writes an add-on
+page for that knowledge base in `lessons/addons/`. It shows on the Change
+report under **Knowledge base add-ons**: **Review** opens it, and **Add to
+knowledge base** adds it as one more source of that knowledge base. The
+knowledge base's own documents are never changed.
+
+The last check also brings the baseline up to date, when the project has
+one:
+- **Bugfix:** a "Known pitfalls" entry, and the expected behaviour as a
+  requirement when none said it.
+- **Feature:** its requirements, code units and terms.
+
+The baseline's knowledge base is indexed again after every last check.
+
 ### Chat about the work afterwards
 When a piece of work is done (or at any time), **Chat about this work**
 on the Change report and on Requirements, and **Chat about the code** on

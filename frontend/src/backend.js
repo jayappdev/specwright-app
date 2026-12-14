@@ -247,6 +247,8 @@ const METHODS = [
   "FileChanges",
   "SuggestTrack",
   "SavePlaybook",
+  "KBAddons",
+  "AddKBAddon",
   "PickLibraryZip",
   "ImportLibraryZip",
   "CallBuiltin",

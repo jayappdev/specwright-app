@@ -87,7 +87,8 @@ func (h *Hub) baselineBrief(root, project string, st workflow.Step) string {
 	return "What the baseline says about this (found by searching it; read the files for the rest):\n" + b
 }
 
-// writesBaseline: the steps after which the baseline is indexed again.
+// writesBaseline: the steps after which the baseline is indexed again:
+// Discover, and the checks that end a piece of work (worklessons.go).
 func writesBaseline(cmd string) bool {
-	return cmd == workflow.DiscoverCmd || cmd == workflow.ChangeCheckCmd
+	return cmd == workflow.DiscoverCmd || finalCheck(cmd)
 }

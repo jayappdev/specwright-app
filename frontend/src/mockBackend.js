@@ -4910,6 +4910,21 @@ export function createMockBackend(methods) {
         step,
       };
     },
+    async KBAddons() {
+      // the demo's migration found a step its guide did not have
+      return [
+        {
+          kb: "oracle-guide",
+          name: "Oracle to PostgreSQL guide",
+          path: "lessons/addons/oracle-guide.md",
+          added: !!db.addonAdded,
+        },
+      ];
+    },
+    async AddKBAddon() {
+      db.addonAdded = true;
+      persist();
+    },
     async SavePlaybook(folder, name) {
       const slug = name
         .toLowerCase()

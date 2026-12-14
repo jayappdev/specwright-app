@@ -868,6 +868,11 @@ var verifyReportGuide = "For each requirement: run its tests (its test tasks bel
 
 // verifyGuide is the Verify step's guide: every requirement with its test
 // tasks and the code its tasks changed, from the feature's trace.
+// featureBaseline: a feature added to a project that has a baseline
+// (Discover documented it) is added to the baseline once it is verified,
+// so the next change starts from the code as it is.
+const featureBaseline = "This project has a baseline (" + baselineDir + "/, written by Discover). When every requirement is verified, bring it up to date with the feature: add its requirements to " + baselineDir + "/requirements.md as EX- ids, each with the code units that do it and its tests; add its new code units to code-units/ and index.md; add its new terms to glossary.md; describe it in current-state.md; add to conventions.md only a pattern it introduced for the rest of the code to follow. Set commit.txt to the current commit when the feature is committed."
+
 func verifyGuide(dir, project string) string {
 	g := []string{"This is FlowWright's Verify step (after Spec Kit's Implement): it checks that every requirement of the current feature holds.", verifyReportGuide,
 		"Read the feature's documents through `spec_index` (outline, a section, an item), not whole."}
@@ -878,6 +883,9 @@ func verifyGuide(dir, project string) string {
 		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is).")
 	}
 	g = append(g, "You run without a person at the keyboard: where you would ask, make a reasonable assumption and say so.")
+	if fileExists(filepath.Join(dir, baselineDir, "requirements.md")) {
+		g = append(g, featureBaseline)
+	}
 	if f, err := trace.Pick(dir, ""); err == nil {
 		var items []trace.Item
 		has := map[string]bool{}
