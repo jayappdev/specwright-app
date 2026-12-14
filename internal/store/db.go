@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -241,24 +242,51 @@ func (s *Store) dbLedger(e LedgerEntry) error {
 	return err
 }
 
+// ledgerCache keeps the parsed ledger: Metrics, its rows, the estimates and
+// the hours settings each read the whole ledger, and parsing every entry's
+// JSON each time grew with the ledger (P8). Rows are only appended, so a
+// read parses only the rows after the last one it has.
+type ledgerCache struct {
+	mu   sync.Mutex
+	last int64 // the highest n read
+	ents []LedgerEntry
+}
+
 func (s *Store) dbLedgerEntries() ([]LedgerEntry, error) {
-	rows, err := s.db.Query(`SELECT data FROM usage ORDER BY n`)
-	if err != nil {
+	c := &s.ledgerCache
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var max int64
+	if err := s.db.QueryRow(`SELECT IFNULL(MAX(n), 0) FROM usage`).Scan(&max); err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []LedgerEntry
-	for rows.Next() {
-		var data string
-		if rows.Scan(&data) != nil {
-			continue
+	if max < c.last { // the history was replaced (restored from a backup): read it all again
+		c.last, c.ents = 0, nil
+	}
+	if max > c.last {
+		rows, err := s.db.Query(`SELECT n, data FROM usage WHERE n > ? ORDER BY n`, c.last)
+		if err != nil {
+			return nil, err
 		}
-		var e LedgerEntry
-		if json.Unmarshal([]byte(data), &e) == nil {
-			out = append(out, e)
+		defer rows.Close()
+		for rows.Next() {
+			var n int64
+			var data string
+			if rows.Scan(&n, &data) != nil {
+				continue
+			}
+			c.last = n
+			var e LedgerEntry
+			if json.Unmarshal([]byte(data), &e) == nil {
+				c.ents = append(c.ents, e)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
 		}
 	}
-	return out, rows.Err()
+	// a copy: callers may sort or filter what they get
+	return append([]LedgerEntry(nil), c.ents...), nil
 }
 
 // --- named state --------------------------------------------------------------------

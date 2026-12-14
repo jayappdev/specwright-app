@@ -133,9 +133,10 @@ type LedgerEntry struct {
 
 // Store is rooted at a directory (default: the user config dir).
 type Store struct {
-	dir string
-	mu  sync.Mutex
-	red *Redactor
+	ledgerCache ledgerCache // the parsed usage ledger (dbLedgerEntries)
+	dir         string
+	mu          sync.Mutex
+	red         *Redactor
 	// db: the history database (nil when it could not be opened: the
 	// files alone then, as before); dbErr why not
 	db    *sql.DB

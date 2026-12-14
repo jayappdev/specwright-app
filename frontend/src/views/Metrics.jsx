@@ -1,5 +1,5 @@
 import { DateTimeField } from "../DateTimeField.jsx";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useLayer } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import {
@@ -280,6 +280,7 @@ function RangeBar() {
 }
 
 // --- the explorer: what to measure, how to split it, which rows ---------------------------------
+const NO_ROWS = [];
 const mx = () => (S.mx ||= { measure: "uses", split: "source", filters: {}, open: "", sort: "", desc: true });
 
 const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v);
@@ -392,22 +393,31 @@ const measureList = () => [
 
 function Explorer({ all, rows, prevRows }) {
   const x = mx();
+  // pivots, series and heatmaps are worked out once per set of rows, not on
+  // every render (P8): `once` keeps each result until the rows change
+  const memo = useMemo(() => new Map(), [all, rows, prevRows, S.mRange]);
+  const once = (k, f) => {
+    if (!memo.has(k)) memo.set(k, f());
+    return memo.get(k);
+  };
   const f = (v) => fmtValue(x.measure, v);
   const range = S.mRange || {};
   const { from, to } = span(all, range);
   const unit = unitFor(from, to);
   const periods = buckets(from, to, unit);
   const slots = colorSlots(all, x.split, x.measure);
-  const s = series(rows, x.split, x.measure, periods, unit);
+  const s = once(`s|${x.split}|${x.measure}`, () => series(rows, x.split, x.measure, periods, unit));
   const per = { hour: "per hour", day: "per day", week: "per week" }[unit];
-  const pv = pivot(rows, x.split, x.measure);
+  const pv = once(`p|${x.split}|${x.measure}`, () => pivot(rows, x.split, x.measure));
   const pick = (v) => {
     x.filters = { ...x.filters, [x.split]: [v] };
     update();
   };
   // KPIs and their trend, from the same rows
   const trend = (m) =>
-    series(rows, "", m, periods, unit, 1).points.map((p) => Object.values(p.values)[0] || 0);
+    once(`t|${m}`, () =>
+      series(rows, "", m, periods, unit, 1).points.map((p) => Object.values(p.values)[0] || 0),
+    );
   const cmp = (m) => (prevRows ? delta(sum(rows, m), sum(prevRows, m)) : null);
   const money = isCopilot() ? "premium" : "cost";
   const ok = successRate(rows),
@@ -531,9 +541,9 @@ function Explorer({ all, rows, prevRows }) {
           <Frame
             title="When the AI is used"
             sub={`${MEASURES[x.measure].label.toLowerCase()} by weekday and hour, your local time`}
-            table={<HeatTable grid={heat(rows, x.measure)} fmt={f} />}
+            table={<HeatTable grid={once(`h|${x.measure}`, () => heat(rows, x.measure))} fmt={f} />}
           >
-            <Heatmap grid={heat(rows, x.measure)} fmt={f} />
+            <Heatmap grid={once(`h|${x.measure}`, () => heat(rows, x.measure))} fmt={f} />
           </Frame>
         </div>
       </div>
@@ -543,10 +553,12 @@ function Explorer({ all, rows, prevRows }) {
           <Frame
             title="Success rate"
             sub="done of finished, by where the AI was used"
-            table={<PivotTable rows={pivot(rows, "source", "uses")} measure="uses" />}
+            table={
+              <PivotTable rows={once("p|source|uses", () => pivot(rows, "source", "uses"))} measure="uses" />
+            }
           >
             <MeterList
-              rows={pivot(rows, "source", "uses").map((p) => ({
+              rows={once("p|source|uses", () => pivot(rows, "source", "uses")).map((p) => ({
                 key: p.key,
                 ratio: p.rows ? (p.rows - p.failed) / p.rows : 0,
                 text: `${Math.round(p.rows ? ((p.rows - p.failed) / p.rows) * 100 : 0)}% of ${p.rows}`,
@@ -558,10 +570,15 @@ function Explorer({ all, rows, prevRows }) {
           <Frame
             title="Models"
             sub={`${MEASURES[x.measure].label.toLowerCase()} by model · click one to filter`}
-            table={<PivotTable rows={pivot(rows, "model", x.measure)} measure={x.measure} />}
+            table={
+              <PivotTable
+                rows={once(`p|model|${x.measure}`, () => pivot(rows, "model", x.measure))}
+                measure={x.measure}
+              />
+            }
           >
             <RankBars
-              rows={pivot(rows, "model", x.measure)
+              rows={once(`p|model|${x.measure}`, () => pivot(rows, "model", x.measure))
                 .slice(0, 8)
                 .map((p) => ({ key: p.key, value: p[x.measure], share: p.share }))}
               fmt={f}
@@ -653,6 +670,12 @@ export function Metrics() {
     loadMetrics();
   }, []);
   const m = S.metrics;
+  const x = mx();
+  const all = S.mRows || NO_ROWS;
+  // the app renders on every backend event: filter again only when the
+  // rows or the filters change (filters are replaced, never changed in place)
+  const rows = useMemo(() => applyFilters(all, x.filters), [all, x.filters]);
+  const prevRows = useMemo(() => (S.mPrev ? applyFilters(S.mPrev, x.filters) : null), [S.mPrev, x.filters]);
   if (!m)
     return (
       <section className="view mx-view">
@@ -660,10 +683,6 @@ export function Metrics() {
         <Skeleton rows={4} kind="card" />
       </section>
     );
-  const x = mx();
-  const all = S.mRows || [];
-  const rows = applyFilters(all, x.filters);
-  const prevRows = S.mPrev ? applyFilters(S.mPrev, x.filters) : null;
   const max = Math.max(...m.perStep.map((p) => p.hours), 1);
   const csv = async () => {
     const cols = [
