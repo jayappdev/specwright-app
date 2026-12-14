@@ -131,6 +131,14 @@ func (s *Store) dbPutRun(r Run) error {
 	if err != nil {
 		return err
 	}
+	return s.dbPutRunJSON(r, b)
+}
+
+// dbPutRunJSON stores r, already marshalled as b.
+func (s *Store) dbPutRunJSON(r Run, b []byte) error {
+	if s.db == nil {
+		return nil
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err

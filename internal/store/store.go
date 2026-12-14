@@ -244,14 +244,15 @@ func (s *Store) saveRun(r Run) error {
 			r.Group = old.Group
 		}
 	}
-	b, err := json.MarshalIndent(r, "", "  ")
+	// one marshal, unindented, for the file and the database (P10)
+	b, err := json.Marshal(r)
 	if err != nil {
 		return err
 	}
 	if err := writeAtomic(s.metaPath(r.ID), b); err != nil {
 		return err
 	}
-	return s.dbPutRun(r)
+	return s.dbPutRunJSON(r, b)
 }
 
 // SetRunMeta archives or restores a run (archived != nil) and sets its
@@ -271,14 +272,15 @@ func (s *Store) SetRunMeta(id string, archived *bool, group *string) error {
 	if group != nil {
 		r.Group = strings.TrimSpace(*group)
 	}
-	b, err := json.MarshalIndent(r, "", "  ")
+	// one marshal, unindented, for the file and the database (P10)
+	b, err := json.Marshal(r)
 	if err != nil {
 		return err
 	}
 	if err := writeAtomic(s.metaPath(r.ID), b); err != nil {
 		return err
 	}
-	return s.dbPutRun(r)
+	return s.dbPutRunJSON(r, b)
 }
 
 // DeleteRun deletes a run for good: its record, its events and its place
