@@ -836,7 +836,7 @@ export function Metrics() {
         {S2({
           v: m.project.rules,
           l: "Functionality rules",
-          sub: `in .codegen/rules · ${m.project.files} files in the project`,
+          sub: `${m.project.files} files in the project`,
         })}
       </div>
       <div className="mx-grid2">

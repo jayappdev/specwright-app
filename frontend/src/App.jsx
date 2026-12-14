@@ -76,30 +76,32 @@ import { Notices } from "./Notices.jsx";
 import { Pane } from "./Pane.jsx";
 import { openSettings } from "./views/Appearance.jsx";
 
-// Every screen (view), by id. The sidebar shows them by job: some entries
-// are one screen, others a section of screens shown as tabs (SECTIONS).
+// Every screen (view), by id, with its one name. The sidebar shows them by
+// job: some entries are one screen, others a section of screens shown as
+// tabs (SECTIONS). Outside its tabs a section's screen is "Section › Name"
+// (placeLabel), in the palette, Back/Forward and the shortcut sheet.
 const VIEWS = [
   { id: "home", label: "Home", icon: Icon.home, C: Home },
-  { id: "wizard", label: "Development wizard", tab: "Setup", icon: Icon.wizard, C: Wizard },
-  { id: "inputs", label: "Choose input", tab: "Input", icon: Icon.inputs, C: Inputs },
-  { id: "workflow", label: "Run spec workflow", tab: "Run", icon: Icon.workflow, C: Workflow },
-  { id: "requirements", label: "Requirements", tab: "Requirements", icon: Icon.check, C: Requirements },
-  { id: "report", label: "Change report", tab: "Change report", icon: Icon.file, C: ChangeReport },
-  { id: "codemap", label: "Code map", tab: "Code map", icon: Icon.folder, C: CodeMap },
-  { id: "flowstart", label: "What's on your mind", tab: "Start", icon: Icon.spark, C: FlowStart },
-  { id: "flows", label: "Flow designer", tab: "Library", icon: Icon.flow, C: Flows },
-  { id: "flowrun", label: "Run flows", tab: "Runs", icon: Icon.run, C: FlowRun },
-  { id: "chats", label: "Chats", tab: "Chats", icon: Icon.chat, C: Chats },
-  { id: "playground", label: "Ask AI", tab: "Ask AI", icon: Icon.playground, C: Playground },
-  { id: "tools", label: "Tools", tab: "Tools", icon: Icon.tool, C: Tools },
-  { id: "knowledge", label: "Knowledge", tab: "Knowledge", icon: Icon.book, C: Knowledge },
-  { id: "skills", label: "Skills", tab: "Skills", icon: Icon.spark, C: Skills },
-  { id: "personas", label: "Personas", tab: "Personas", icon: Icon.user, C: Personas },
-  { id: "files", label: "Files", tab: "Files", icon: Icon.files, C: Files },
-  { id: "history", label: "History", tab: "History", icon: Icon.history, C: History },
+  { id: "wizard", label: "Setup", icon: Icon.wizard, C: Wizard },
+  { id: "inputs", label: "Input", icon: Icon.inputs, C: Inputs },
+  { id: "workflow", label: "Run", icon: Icon.workflow, C: Workflow },
+  { id: "requirements", label: "Requirements", icon: Icon.check, C: Requirements },
+  { id: "report", label: "Change report", icon: Icon.file, C: ChangeReport },
+  { id: "codemap", label: "Code map", icon: Icon.folder, C: CodeMap },
+  { id: "flowstart", label: "Start", icon: Icon.spark, C: FlowStart },
+  { id: "flows", label: "Designer", icon: Icon.flow, C: Flows },
+  { id: "flowrun", label: "Runs", icon: Icon.run, C: FlowRun },
+  { id: "chats", label: "Chats", icon: Icon.chat, C: Chats },
+  { id: "playground", label: "Ask AI", icon: Icon.playground, C: Playground },
+  { id: "tools", label: "Tools", icon: Icon.tool, C: Tools },
+  { id: "knowledge", label: "Knowledge", icon: Icon.book, C: Knowledge },
+  { id: "skills", label: "Skills", icon: Icon.spark, C: Skills },
+  { id: "personas", label: "Personas", icon: Icon.user, C: Personas },
+  { id: "files", label: "Files", icon: Icon.files, C: Files },
+  { id: "history", label: "History", icon: Icon.history, C: History },
   { id: "flowguide", label: "Flow step guide", icon: Icon.book, C: FlowGuide },
   { id: "hoursguide", label: "How hours saved are worked out", icon: Icon.metrics, C: HoursGuide },
-  { id: "metrics", label: "Metrics", tab: "Metrics", icon: Icon.metrics, C: Metrics },
+  { id: "metrics", label: "Metrics", icon: Icon.metrics, C: Metrics },
   { id: "appearance", label: "Settings", icon: Icon.appearance, C: Appearance },
   { id: "admin", label: "Admin", icon: Icon.shield, C: Admin },
 ];
@@ -111,6 +113,8 @@ export const SECTIONS = {
     label: "Spec workflow",
     icon: Icon.workflow,
     views: ["wizard", "inputs", "workflow", "requirements", "report", "codemap"],
+    // the first three are the workflow's steps, numbered; the rest are what it made
+    steps: 3,
     first: "workflow",
   },
   flowsec: {
@@ -138,6 +142,13 @@ export const SECTIONS = {
 const UNDER = { hoursguide: "metrics" };
 const sectionOf = (view) =>
   Object.keys(SECTIONS).find((k) => SECTIONS[k].views.includes(UNDER[view] || view)) || "";
+// a screen's name where its section's tabs are not beside it: "Flows › Runs"
+export const placeLabel = (view) => {
+  const v = viewOf(view),
+    sec = SECTIONS[sectionOf(view)];
+  if (!v) return view || "";
+  return sec ? sec.label + " › " + v.label : v.label;
+};
 
 // the sidebar: entries (a view id, or a section id) by group
 const GROUPS = [
@@ -178,8 +189,8 @@ const NAV = [
     "hoursguide",
   ].map((id) => ({
     id,
-    label: viewOf(id).label,
-    group: SECTIONS[sectionOf(id)]?.label || "Help",
+    label: placeLabel(id),
+    group: sectionOf(id) ? "Work" : "Help",
   })),
 ].filter((x, i, all) => all.findIndex((y) => y.id === x.id && y.label === x.label) === i);
 
@@ -349,7 +360,7 @@ export function App() {
     return (
       <div className="app runner-mode">
         <main className="main main-full" data-view={S.view}>
-          <ErrorBoundary name={S.runnerChat ? "Chats" : "Run flows"} resetKey="runner">
+          <ErrorBoundary name={S.runnerChat ? "Chats" : "Runs"} resetKey="runner">
             {S.runnerChat ? <Chats /> : <FlowRun />}
           </ErrorBoundary>
         </main>
@@ -536,7 +547,7 @@ export function App() {
             <SectionTabs sec={tabs} wf={wf} cur={cur} allDone={allDone} gate={gate} flowWait={flowWait} />
           )}
           {tabs === SECTIONS.spec && <WorkKindWizard />}
-          <ErrorBoundary name={view.label || "This view"} resetKey={S.view}>
+          <ErrorBoundary name={placeLabel(view.id) || "This view"} resetKey={S.view}>
             <view.C />
           </ErrorBoundary>
         </main>
@@ -616,7 +627,7 @@ export function App() {
           {S.ws && (
             <button
               className="status-item status-btn"
-              title={S.ws.root + " · open Choose input"}
+              title={S.ws.root + " · open Spec workflow › Input"}
               onClick={() => go("inputs")}
             >
               {S.ws.root.split("/").slice(-2).join("/")}
@@ -698,7 +709,7 @@ export function App() {
         <HelpPanel />
       </ErrorBoundary>
       <ErrorBoundary floating name="Keyboard shortcuts">
-        <KeysSheet viewLabel={viewOf(S.view)?.label} />
+        <KeysSheet viewLabel={placeLabel(S.view)} />
       </ErrorBoundary>
       <div className="toast" aria-live="polite" onMouseEnter={toastHold} onMouseLeave={toastRelease}>
         {S.toast && S.toastKind !== "error" && <div className="banner">{S.toast}</div>}
@@ -718,8 +729,10 @@ export function App() {
   );
 }
 
-// SectionTabs: a section's screens as tabs (Spec workflow: Setup · Input ·
-// Run; Flows: Start · Library · Runs · Chats · Ask AI), with what each needs at a glance
+// SectionTabs: a section's screens as tabs (Spec workflow: 1 Setup · 2 Input ·
+// 3 Run | Requirements · Change report · Code map; Flows: Start · Designer ·
+// Runs · Chats · Ask AI), with what each needs at a glance. Only the Spec
+// workflow's steps are numbered; what they made sits after a divider.
 function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
   return (
     <nav className="section-tabs" aria-label={sec.label}>
@@ -728,20 +741,25 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
         {sec.views.map((id, i) => {
           const v = viewOf(id),
             on = (UNDER[S.view] || S.view) === id;
+          const step = sec.steps && i < sec.steps;
           return (
             <button
               key={id}
               role="tab"
               aria-selected={on}
-              className={"section-tab" + (on ? " on" : "")}
-              title={v.label}
+              className={
+                "section-tab" +
+                (on ? " on" : "") +
+                (sec.steps && !step ? " section-tab-after" : "") +
+                (sec.steps && i === sec.steps ? " section-tab-first-after" : "")
+              }
               onClick={() => {
                 S.view = id;
                 update();
               }}
             >
-              {sec === SECTIONS.spec && <span className="section-tab-num">{i + 1}</span>}
-              {v.tab}
+              {step && <span className="section-tab-num">{i + 1}</span>}
+              {v.label}
               {id === "inputs" && S.ws?.speckit?.initialized && <Icon.check />}
               {id === "workflow" && wf?.steps?.length > 0 && !allDone && (
                 <span className="section-tab-meta">
@@ -766,7 +784,9 @@ const placeName = (e) => {
   if (!e) return "";
   const v = VIEWS.find((x) => x.id === e.view);
   const key = String(e.key || "").replace(/^(run|flow):/, "");
-  return (v?.label || e.view) + (key ? " · " + (key.length > 28 ? key.slice(0, 27) + "…" : key) : "");
+  return (
+    (v ? placeLabel(v.id) : e.view) + (key ? " · " + (key.length > 28 ? key.slice(0, 27) + "…" : key) : "")
+  );
 };
 function NavArrows() {
   const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform || navigator.userAgent);

@@ -41,7 +41,7 @@ export function DepsCard({ d, scope }) {
             )}{" "}
             when you test or save, downloaded from{" "}
             <code className="inline-code">{reg || "the default registry"}</code> through the proxy set under
-            Development wizard › Packages & proxy.
+            Spec workflow › Setup › Packages & proxy.
           </p>
           <textarea
             rows={3}
@@ -126,7 +126,10 @@ function SecretBadge({ st }) {
       );
     case "keychain":
       return (
-        <span className="badge badge-ok" title="Stored in the system keychain (service SpecWright)">
+        <span
+          className="badge badge-ok"
+          title="Stored in the system keychain (listed as SpecWright, the app's earlier name)"
+        >
           in the keychain
         </span>
       );

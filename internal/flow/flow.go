@@ -1356,7 +1356,7 @@ func Import(root string, data []byte) (*Flow, []string, error) {
 	if b.Format != bundleFormat || b.Flow == nil {
 		f, err := Parse(data) // a bare flow
 		if err != nil || len(f.Nodes) == 0 || f.Name == "" {
-			return nil, nil, errors.New("not a FlowWright flow (export one from the Flow designer)")
+			return nil, nil, errors.New("not a FlowWright flow (export one from Flows › Designer)")
 		}
 		b = Bundle{Flow: f}
 	}

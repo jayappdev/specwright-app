@@ -475,11 +475,9 @@ export function Wizard() {
   return (
     <section className="view">
       <header className="view-head">
-        <h1>Development wizard</h1>
+        <h1>Setup</h1>
         <div className="head-controls">
-          <span className="muted">
-            Profile saved to <code className="inline-code">.codegen/profile.json</code>
-          </span>
+          <span className="muted">Profile saved with FlowWright&apos;s files for this project</span>
           <button
             className="btn primary"
             onClick={() => {

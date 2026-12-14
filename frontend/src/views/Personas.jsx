@@ -54,7 +54,7 @@ export function Personas() {
     try {
       p.list = await backend.SavePersona(text);
       p.draft = null;
-      toast(`${cur?.name || "Persona"} saved in .codegen/personas/.`);
+      toast(`${cur?.name || "Persona"} saved.`);
     } catch (e) {
       toast(errMsg(e), "error");
     }

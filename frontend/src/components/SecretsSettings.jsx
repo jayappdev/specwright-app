@@ -83,10 +83,9 @@ function ProjectSecrets({ uses, reloadUses }) {
     <div className="card">
       <h3>Project secrets</h3>
       <p className="wf-desc">
-        Kept encrypted in this project (<code className="inline-code">.codegen/secrets</code>, left out of
-        git) with a key that stays on this computer. A step reads one as{" "}
-        <code className="inline-code">{"{{project_secret.NAME}}"}</code>. The value is hidden in results,
-        history and the chat, and never shown again here.
+        Kept encrypted with FlowWright&apos;s files for this project (never in git) with a key that stays on
+        this computer. A step reads one as <code className="inline-code">{"{{project_secret.NAME}}"}</code>.
+        The value is hidden in results, history and the chat, and never shown again here.
       </p>
       {list === null ? (
         <p className="muted">Loading…</p>
@@ -269,9 +268,9 @@ function KeychainSecrets({ uses, reloadUses }) {
       <h3>Keychain</h3>
       <p className="wf-desc">
         Your computer's keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). A step
-        reads FlowWright's entry <i>NAME</i> (keychain service SpecWright) as{" "}
-        <code className="inline-code">{"{{keychain.NAME}}"}</code>. Good for your own passwords: they stay
-        with you, not with the project.
+        reads FlowWright's entry <i>NAME</i> (in Keychain Access it is listed under SpecWright, the app's
+        earlier name) as <code className="inline-code">{"{{keychain.NAME}}"}</code>. Good for your own
+        passwords: they stay with you, not with the project.
       </p>
       {avail === false && <div className="banner warn">This computer has no keychain the app can use.</div>}
       {kcUses.length > 0 && (

@@ -162,6 +162,7 @@ export const S = {
   cmdChats: undefined, // chats the command palette offers (CommandPalette.jsx)
   link: undefined, // the link preview panel ({ url, at, loading }) (LinkPanel.jsx)
   ctxPanel: undefined, // the context panel is open (ContextPanel.jsx)
+  ctxPanelNarrow: false, // opened in a narrow window, until it is resized (ContextPanel.jsx)
   pager: undefined, // list id → { page, size, sig } (Pager.jsx)
   lists: undefined, // list layouts of the open project (listLayout.jsx)
   listHidden: undefined, // list id → hidden (ListPane.jsx)

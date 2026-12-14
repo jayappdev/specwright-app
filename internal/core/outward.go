@@ -82,7 +82,7 @@ func (h *Hub) outwardAllowed(root string, fr *flowRun, step, name string, args m
 			return nil
 		}
 	}
-	return fmt.Errorf("%s would %s, which is not approved for this project: approve the step in Run flows (Commands and messages this flow sends)", bare, desc)
+	return fmt.Errorf("%s would %s, which is not approved for this project: approve the step in Flows › Runs (Commands and messages this flow sends)", bare, desc)
 }
 
 // agentOutwardAllowed asks a person before an agent's built-in call sends

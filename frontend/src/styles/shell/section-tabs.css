@@ -73,6 +73,23 @@
   background: var(--focus);
   color: #fff;
 }
+/* Spec workflow: what the steps made (Requirements, Change report, Code
+   map), set apart from the numbered steps by a divider and a lighter weight */
+.section-tab-after {
+  font-weight: 400;
+}
+.section-tab-first-after {
+  position: relative;
+  margin-left: 13px;
+}
+.section-tab-first-after::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 30%;
+  bottom: 30%;
+  border-left: 1px solid var(--border);
+}
 .section-tab-meta {
   font-size: 11.5px;
   color: var(--muted);

@@ -136,7 +136,7 @@ export function FlowRun() {
       )}
       {!S.runner && !listHidden("runs") && (
         <nav className="ftree" aria-label="Flows and runs">
-          <ListHead title={S.runner ? "Run flows" : "Runs"} count={r.flows?.length}>
+          <ListHead title="Runs" count={r.flows?.length}>
             <HideListButton id="runs" />
             <RefreshButton
               label="Refresh the flows, their runs and schedules"

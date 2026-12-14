@@ -142,6 +142,29 @@
 .files.chats.with-panel:not(.askai) {
   grid-template-columns: var(--pane-l, 260px) minmax(0, 1fr) 280px;
 }
+/* a narrow window: the conversation keeps the room; the panel, when opened
+   with its toggle, lies over the conversation's right side (ContextPanel.jsx
+   narrowWindow; keep the width in step with NARROW there) */
+@media (max-width: 1099px) {
+  .files.chats.with-panel,
+  .files.chats.with-panel:not(.askai),
+  .files.askai.with-panel {
+    grid-template-columns: var(--pane-l, 260px) minmax(0, 1fr);
+  }
+  .files.chats.askai.list-hidden.with-panel {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .files.chats.with-panel > .ctx-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(300px, 80%);
+    z-index: 5;
+    background: var(--surface);
+    box-shadow: -8px 0 24px color-mix(in srgb, #000 18%, transparent);
+  }
+}
 .ctx-instr {
   white-space: pre-wrap;
   font-size: 12.5px;

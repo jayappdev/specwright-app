@@ -85,7 +85,7 @@ const itemState = (x) =>
     : (S.events[x.last.id] || []).length
       ? stateOf(S.events[x.last.id])
       : x.last.state || "done"; // not loaded yet: as the list says
-import { ContextPanel, ContextMeter, Rule, PanelToggle, panelOpen } from "../components/ContextPanel.jsx";
+import { ContextPanel, ContextMeter, Rule, PanelToggle, contextShown } from "../components/ContextPanel.jsx";
 import { openTryVersion } from "./flowrun/Rerun.jsx";
 
 const EXAMPLES = [
@@ -1302,7 +1302,7 @@ export function Playground() {
     <div
       className={
         "files chats askai" +
-        (r?.kind !== "flow" && panelOpen() ? " with-panel" : "") +
+        (r?.kind !== "flow" && contextShown() ? " with-panel" : "") +
         (folded ? " list-hidden" : "")
       }
     >
@@ -1555,7 +1555,7 @@ export function Playground() {
           <AskComposer box={box} last={last} running={running} anyRunning={anyRunning} turns={turns} />
         </section>
       )}
-      {r?.kind !== "flow" && panelOpen() && <AskContext turns={turns} total={total} />}
+      {r?.kind !== "flow" && contextShown() && <AskContext turns={turns} total={total} />}
       {wz().open && <FlowWizard />}
     </div>
   );
@@ -1626,7 +1626,7 @@ function FlowWatch({ r, evs }) {
               }, 0);
             }}
           >
-            {st.status === "review" ? "Review it in Run flows" : "Open in Run flows"}
+            {st.status === "review" ? "Review it in Flows › Runs" : "Open in Flows › Runs"}
           </button>
         </div>
         <div className="pg-flow-steps">

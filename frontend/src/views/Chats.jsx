@@ -29,7 +29,7 @@ import {
   ContextPanel,
   ContextMeter,
   PanelToggle,
-  panelOpen,
+  contextShown,
   setPanelOpen,
 } from "../components/ContextPanel.jsx";
 import { contextWindow } from "./askai.js";
@@ -236,7 +236,7 @@ function StartForm({ f }) {
       <h2>{f.name}</h2>
       {f.desc && <p className="wf-desc">{f.desc}</p>}
       {f.issues?.length > 0 && (
-        <div className="banner error">Fix the Chatflow in the Flow designer first: {f.issues.join(" ")}</div>
+        <div className="banner error">Fix the Chatflow in Flows › Designer first: {f.issues.join(" ")}</div>
       )}
       <RecentArgs
         hints={hints}
@@ -396,7 +396,7 @@ function StepBody({ r, s }) {
       )}
       {r.run && (
         <button className="link chat-chip-run" onClick={() => showFlowRun(r.run)}>
-          View its run in Run flows
+          View its run in Flows › Runs
         </button>
       )}
       {result === null && <p className="muted">Loading…</p>}
@@ -668,7 +668,7 @@ function Conversation({ s, f }) {
             {s.setupRun && (
               <button
                 className="link chat-head-run"
-                title="The run of this session's setup (the steps before the Chat step), in Run flows"
+                title="The run of this session's setup (the steps before the Chat step), in Flows › Runs"
                 onClick={() => showFlowRun(s.setupRun)}
               >
                 Setup run
@@ -709,7 +709,7 @@ function Conversation({ s, f }) {
             </span>
             {s.setupRun && (
               <button className="link" onClick={() => showFlowRun(s.setupRun)}>
-                Follow it in Run flows
+                Follow it in Flows › Runs
               </button>
             )}
           </div>
@@ -1163,7 +1163,7 @@ export function Chats() {
     <div
       className={
         "files chats" +
-        (s && !startF && panelOpen() ? " with-panel" : "") +
+        (s && !startF && contextShown() ? " with-panel" : "") +
         (listHidden("chats") && !S.runner ? " list-hidden" : "")
       }
     >
@@ -1386,7 +1386,7 @@ export function Chats() {
           </div>
         )}
       </section>
-      {s && !startF && panelOpen() && <Panel s={s} f={flows.find((f) => f.id === s.flow)} />}
+      {s && !startF && contextShown() && <Panel s={s} f={flows.find((f) => f.id === s.flow)} />}
       {c.preview && (
         <div
           className="chat-preview"

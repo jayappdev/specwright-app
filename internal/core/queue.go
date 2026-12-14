@@ -392,7 +392,7 @@ func (h *Hub) RunQueue(stepID string) error {
 	h.mu.Unlock()
 	if !speckit.Status(h.specDir()).Initialized {
 		h.endQueue("")
-		return errors.New("this project is not set up for Spec Kit yet: use Set up Spec Kit on Choose input first")
+		return errors.New("this project is not set up for Spec Kit yet: use Set up Spec Kit on Spec workflow › Input first")
 	}
 	h.setStepStatus(stepID, "running", "")
 	go h.queueFill()

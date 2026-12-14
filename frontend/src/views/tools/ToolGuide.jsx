@@ -323,7 +323,7 @@ export function ToolGuideEditor({ tb, d }) {
               </button>
               <button
                 className="btn secondary"
-                title="Saves this example as a flow in the workspace and opens it in the Flow designer"
+                title="Saves this example as a flow in the workspace and opens it in Flows › Designer"
                 onClick={() => {
                   if (!tb.editing) return toast("Save the tool first: the flow's step calls the saved tool.");
                   const s = section();

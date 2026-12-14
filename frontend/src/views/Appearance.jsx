@@ -362,7 +362,7 @@ export function Appearance() {
                 <>
                   <p className="muted" style={{ margin: "0 0 6px" }}>
                     Budgets for {S.ws?.speckit?.project ? <b>{S.ws.speckit.project}</b> : "this project"}'s
-                    workflow. Retries and the approval gate are for the step selected on Run spec workflow.
+                    workflow. Retries and the approval gate are for the step selected on Spec workflow › Run.
                   </p>
                   <RunSettings wf={S.wf} open />
                 </>
@@ -390,8 +390,8 @@ export function Appearance() {
             <div className="card">
               <h3>Packages & proxy</h3>
               <p className="muted">
-                Open a project first: package and proxy settings are saved in its{" "}
-                <code className="inline-code">.codegen/packages.json</code>.
+                Open a project first: package and proxy settings are saved with FlowWright&apos;s files for
+                it.
               </p>
             </div>
           ))}

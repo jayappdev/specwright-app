@@ -328,7 +328,7 @@ function Assistant({ onHide }) {
                 update();
               }}
             >
-              Development wizard › Packages & proxy
+              Spec workflow › Setup › Packages & proxy
             </button>
             .
           </span>

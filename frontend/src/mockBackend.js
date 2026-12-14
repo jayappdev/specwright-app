@@ -4353,7 +4353,9 @@ export function createMockBackend(methods) {
     async SwitchSpecProject(name) {
       name = (name || "").trim();
       if (!Object.keys(db.files).some((f) => f.startsWith((name ? name + "/" : "") + ".specify/")))
-        throw new Error(`${name || "the top folder"} has no Spec Kit project yet: set it up on Choose input`);
+        throw new Error(
+          `${name || "the top folder"} has no Spec Kit project yet: set it up on Spec workflow › Input`,
+        );
       selectProject(name);
       return wsState();
     },
@@ -5480,7 +5482,7 @@ export function createMockBackend(methods) {
         throw new Error(`cannot run ${st.title}: ${db.wf.steps[i - 1].title} is not approved yet`);
       if (st.cmd.startsWith("/speckit") && !skInfo().initialized)
         throw new Error(
-          "this project is not set up for Spec Kit yet: use Set up Spec Kit on Choose input first",
+          "this project is not set up for Spec Kit yet: use Set up Spec Kit on Spec workflow › Input first",
         );
       writeAgentContext();
       if (!st.input.trim()) throw new Error(`cannot run ${st.title}: inputs are missing`);
@@ -8926,7 +8928,7 @@ export function createMockBackend(methods) {
         throw new Error("not a flow file: " + e.message);
       }
       const f = b.format === "specwright-flow" ? b.flow : b;
-      if (!f?.nodes || !f.name) throw new Error("not a FlowWright flow (export one from the Flow designer)");
+      if (!f?.nodes || !f.name) throw new Error("not a FlowWright flow (export one from Flows › Designer)");
       f.id = uniqueFlowId(f.id || slug(f.name));
       f.updated = new Date().toISOString();
       db.flows[f.id] = f;
@@ -9025,7 +9027,7 @@ export function createMockBackend(methods) {
         throw new Error(
           "this flow runs commands that are not approved yet: " +
             todo.map((c) => `${c.title} ($ ${c.command})`).join("; ") +
-            ". Review and approve them in Run flows first",
+            ". Review and approve them in Flows › Runs first",
         );
       const errs = validateFlow(f).filter((i) => i.level === "error");
       if (errs.length) throw new Error("fix the flow first: " + errs.map((i) => i.message).join(" "));

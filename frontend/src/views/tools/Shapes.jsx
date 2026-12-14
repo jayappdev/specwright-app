@@ -52,7 +52,7 @@ export function OutputShapeCard({ d, test }) {
     <div className="card">
       <h3>Output shape</h3>
       <p className="wf-desc">
-        When the tool prints JSON, describe its shape: the Flow designer then shows its fields to the steps
+        When the tool prints JSON, describe its shape: the flow designer then shows its fields to the steps
         after it, suggests them in filters, decisions and aggregates, and checks the paths flows use. It is
         metadata for the designer only and is never sent to the AI.
       </p>

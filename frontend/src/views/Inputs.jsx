@@ -356,8 +356,8 @@ function RunContextCard() {
           <h3>Skills, libraries and rules</h3>
         </div>
         <p className="wf-desc">
-          What the agent reads before each step. Skills and libraries are the same selection as in the
-          Development wizard.
+          What the agent reads before each step. Skills and libraries are the same selection as in Spec
+          workflow › Setup.
         </p>
         {libGroup(
           "global",
@@ -369,13 +369,13 @@ function RunContextCard() {
           "project",
           "project",
           "Project skills and scripts",
-          "No project skills yet. Add them in the Development wizard.",
+          "No project skills yet. Add them in Spec workflow › Setup.",
         )}
         <Group
           title="Rules"
           count={rules.filter((r) => ruleOn(r.id)).length}
           total={rules.length}
-          empty="No rules yet. Write them in the Development wizard."
+          empty="No rules yet. Write them in Spec workflow › Setup."
           all={() => setRules(rules.map((r) => r.id))}
           none={() => setRules([])}
         >
@@ -490,7 +490,7 @@ function RunContextCard() {
       </div>
       <SourcesCard />
       <p className="muted ctx-foot">
-        Rules and skills go to every step whose Rules / Skills option is on (Run spec workflow › step
+        Rules and skills go to every step whose Rules / Skills option is on (Spec workflow › Run › step
         options); they are on by default.
       </p>
     </>
@@ -824,7 +824,7 @@ function SpecKitCard() {
                 );
               }}
             >
-              Development wizard › Packages & proxy
+              Spec workflow › Setup › Packages & proxy
             </button>
             , then{" "}
             <button className="link" onClick={() => downloadSpecKit(true)}>
@@ -848,8 +848,8 @@ function SpecKitCard() {
             </button>
             <LearnMore>
               FlowWright doesn't ship Spec Kit. It downloads the latest release from{" "}
-              <code className="inline-code">github.com/github/spec-kit</code> through the proxy under
-              Development wizard › Packages & proxy, either when you first save the proxy settings or at the
+              <code className="inline-code">github.com/github/spec-kit</code> through the proxy under Spec
+              workflow › Setup › Packages & proxy, either when you first save the proxy settings or at the
               first setup. It runs Spec Kit's own CLI with uv, pipx or Python.
             </LearnMore>
           </>
@@ -1017,7 +1017,7 @@ export function Inputs() {
   return (
     <section className="view">
       <header className="view-head">
-        <h1>Choose input</h1>
+        <h1>Input</h1>
         <div className="head-controls">
           <button
             className="btn primary"

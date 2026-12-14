@@ -65,7 +65,7 @@ export function UseInSpec({ kind, id }) {
   return (
     <label
       className={"ctx-pick use-in-spec" + (on ? " on" : "")}
-      title={WHAT[kind] + ". Choose input lists them all."}
+      title={WHAT[kind] + ". Spec workflow › Input lists them all."}
     >
       <input type="checkbox" checked={on} onChange={(e) => setInSpec(kind, id, e.target.checked)} />
       <span>Use in Spec workflow</span>

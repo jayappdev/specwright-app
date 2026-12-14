@@ -61,13 +61,13 @@ export function useCommandPalette(views, toggleRail) {
       out.push({
         id: "flow:" + f.id,
         label: "Open flow: " + f.name,
-        hint: "Flow designer",
+        hint: "Flows › Designer",
         run: () => import("./views/Flows.jsx").then((m) => m.openFlowInDesigner(f.id)),
       });
       out.push({
         id: "run:" + f.id,
         label: (f.chat ? "Start chat with: " : "Run flow: ") + f.name,
-        hint: "Run flows",
+        hint: "Flows › Runs",
         run: () => import("./views/FlowRun.jsx").then((m) => m.openFlowRunner(f.id)),
       });
     }

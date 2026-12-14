@@ -11,7 +11,7 @@ import { S, toast, errMsg } from "../store.js";
 export const ABOUT =
   "Your code, the specs, Spec Kit's files and the agent's instructions and skills stay in your project folder. " +
   "FlowWright's own working files for it (workflow progress, run results, tools, knowledge, caches and the archive) " +
-  "are kept on this computer in ~/.flowwright, never in the project: the project has only a .codegen link to them, which git ignores.";
+  "are kept on this computer in ~/.flowwright, never in the project: the project has only a hidden .codegen link to them, which git ignores. Elsewhere the app calls them FlowWright's files for this project.";
 
 // Settings › This folder
 export function FolderSettings() {

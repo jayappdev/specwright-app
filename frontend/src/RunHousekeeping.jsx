@@ -377,7 +377,7 @@ export function HousekeepingCard() {
       </div>
       <label className="field">
         <span className="muted">
-          Delete run results folders (this project&apos;s <code>.codegen/runs/</code>)
+          Delete run results folders (in FlowWright&apos;s files for this project)
         </span>
         <div className="hk-days">
           <input
@@ -409,7 +409,7 @@ export function HousekeepingCard() {
       )}
       {after(
         "archiveFolderDays",
-        "Delete archived tools (this project's .codegen/archive/)",
+        "Delete archived tools (in FlowWright's files for this project)",
         "days after they were archived (0: never), with the packages installed for them.",
       )}
       <SpaceUsed space={space} />

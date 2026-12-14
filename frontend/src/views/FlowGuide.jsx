@@ -65,7 +65,7 @@ function stepSettings(n) {
 export async function tryExample(g, ex) {
   if (!S.ws)
     return toast(
-      "Open a workspace first (Development wizard or Choose input): the example is saved as a flow in it.",
+      "Open a workspace first (Spec workflow › Setup or Input): the example is saved as a flow in it.",
     );
   try {
     // a second copy of the same example gets "(2)", and so on, so the flow list tells them apart
@@ -245,7 +245,7 @@ function Example({ g, ex, k }) {
         <button
           className="btn secondary"
           onClick={() => tryExample(g, ex)}
-          title="Saves this example as a flow in the workspace and opens it in the Flow designer"
+          title="Saves this example as a flow in the workspace and opens it in Flows › Designer"
         >
           Try it in the designer
         </button>
@@ -337,7 +337,7 @@ function GuideIntro() {
         <p className="wf-desc">
           Not sure where to start? <b>✦ New flow with AI</b> (in the Flows list) turns a plain description
           into a few ready-made flows built from your tools, with AI steps only where needed. After a run,{" "}
-          <b>Run flows</b> offers <b>✦ Fix with AI</b> on a failed step and <b>✦ Improve</b> on a finished
+          <b>Flows › Runs</b> offers <b>✦ Fix with AI</b> on a failed step and <b>✦ Improve</b> on a finished
           one: the AI changes only that step, you try the change (the steps before it reuse the run's results)
           and apply it to the flow when the result is right.
         </p>

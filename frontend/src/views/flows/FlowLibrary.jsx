@@ -48,7 +48,9 @@ function FlowCard({ x, list, onOpen, onRun }) {
       <div className="fl-card-acts">
         <button
           className="btn secondary"
-          title={x.chat ? "Run its setup, then chat (Run flows)" : "Open its run form and runs (Run flows)"}
+          title={
+            x.chat ? "Run its setup, then chat (Flows › Runs)" : "Open its run form and runs (Flows › Runs)"
+          }
           onClick={() => onRun(x.id)}
         >
           {x.chat ? (

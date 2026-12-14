@@ -51,7 +51,7 @@ const DBG_FILTERS = [
   ["gate", "Gates"],
   ["flow", "Flow"],
   ["run", "Run"],
-  ["ext", "Extensions"],
+  ["ext", "Project tools"],
 ];
 
 const sec = (ms) =>

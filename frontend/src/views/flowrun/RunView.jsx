@@ -21,6 +21,27 @@ import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../../labels.js";
 import { LIVE, decide, frs, pill } from "./model.jsx";
 import { RunSimple } from "./RunSimple.jsx";
 import { openChatSession } from "../Chats.jsx";
+import { confirmDialog } from "../../Dialog.jsx";
+
+// Stop: asks first once the run has been going a while or has AI steps
+// done, since that work is lost (a run stopped in its first seconds is
+// usually a mistake caught at once, and goes without asking)
+async function stopRun(st) {
+  const ai = (st.steps || []).filter(
+    (s) => (s.type === "ai" || s.type === "improve") && s.status === "done",
+  ).length;
+  const ms = st.started ? Date.now() - new Date(st.started).getTime() : 0;
+  if (
+    (ai > 0 || ms > 5000) &&
+    !(await confirmDialog(
+      (ai ? `${ai} AI step${ai === 1 ? " has" : "s have"} finished. ` : "") +
+        "The steps still to come will not run. You can start it again afterwards, from the beginning or from a step.",
+      { title: `Stop ${st.flowName || "this run"}?`, ok: "Stop the run", danger: true },
+    ))
+  )
+    return;
+  backend.StopFlowRun(st.id).catch((e) => toast(errMsg(e), "error"));
+}
 
 // the details (steps, outputs, the activity log) or the simple view; the
 // choice is remembered (S.layout is saved with the preferences)
@@ -768,10 +789,7 @@ export function RunView({ st }) {
             </button>
           </div>
           {live && (
-            <button
-              className="btn secondary danger-text"
-              onClick={() => backend.StopFlowRun(st.id).catch((e) => toast(errMsg(e), "error"))}
-            >
+            <button className="btn secondary danger-text" onClick={() => stopRun(st)}>
               <Icon.x /> Stop
             </button>
           )}

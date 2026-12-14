@@ -1170,7 +1170,7 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	h.mu.RUnlock()
 	dir := h.specDir()
 	if specRun && !speckit.Status(dir).Initialized {
-		return "", errors.New("this project is not set up for Spec Kit yet: use Set up Spec Kit on Choose input first")
+		return "", errors.New("this project is not set up for Spec Kit yet: use Set up Spec Kit on Spec workflow › Input first")
 	}
 	h.mu.RLock()
 	st := h.wf.Steps[i]
