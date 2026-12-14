@@ -180,6 +180,19 @@ func (x *Index) Unchanged(d Data) (Entry, bool) {
 	return e, true
 }
 
+// Bulk makes the index fast to fill and unsafe to crash in: no syncing to
+// disk and no rollback journal. Only for an index built in a folder that is
+// thrown away if the build does not finish (a knowledge base's ".new"
+// copy, P11). It holds for this open index only.
+func (x *Index) Bulk() error {
+	for _, q := range []string{`PRAGMA synchronous=OFF`, `PRAGMA journal_mode=OFF`} {
+		if _, err := x.db.Exec(q); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // CopyTo writes a consistent copy of the index to path (a new file).
 func (x *Index) CopyTo(path string) error {
 	_, err := x.db.Exec(`VACUUM INTO ?`, path)
