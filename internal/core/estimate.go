@@ -36,7 +36,7 @@ type Estimate struct {
 	Low   float64  `json:"low"`
 	High  float64  `json:"high"`
 	Model string   `json:"model,omitempty"`
-	Runs  []string `json:"runs,omitempty"` // what runs: "1 run", "2 reviews"…
+	Runs  []string `json:"runs,omitempty"`  // what runs: "1 run", "2 reviews"…
 	Basis string   `json:"basis,omitempty"` // where a run's cost comes from
 }
 
