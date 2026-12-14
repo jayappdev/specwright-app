@@ -157,6 +157,34 @@ The exports include the code too.
 - **Home:** under **needs you**, Home lists the tracked steps with items to
   review or that failed.
 
+### Clarifying from every perspective
+Clarify, and on the other tracks the steps that ask you questions
+(Specify the change, Inventory, Map data and contracts, Reproduce), is
+run by one persona, but the personas of the steps after it each need
+things settled first. The step is told who they are and what each one
+needs: the Architect the design's constraints, the Developer edge cases
+and errors, QA how it is verified, DevOps how it runs, the Tech
+Documentor who reads about it. It asks their questions too, settles what
+the documents and the code can settle, and writes a **Clarifications by
+perspective** table: each persona, each question, and how it was
+settled. A question nobody answered stays as `[NEEDS CLARIFICATION]`,
+which holds the approval. The Architect and QA Engineer also review
+Clarify at its gate.
+
+### What a step will cost
+Each step's header shows the premium requests it is likely to use with
+GitHub Copilot, e.g. **≈ 3 premium requests**. Hover over it to see why.
+Copilot counts about one premium request per prompt, times the model's
+multiplier; the agent's tool calls are free. So a step costs its runs:
+the step itself, one per persona review at its gate, Discover's parts,
+and Next slice's fix rounds (shown as a range). The Lifecycle card shows
+**Steps left** with the total, and each step's share.
+
+What one run costs comes from your own history once a model has 3 runs.
+Before that, it comes from the multiplier set in **Settings › Agent and
+model › Premium request multipliers**, or 1×. With Claude Code the
+estimate is in dollars, from the history only.
+
 ### A Spec Kit preset
 
 **Spec Kit preset** (Requirements › Traceability) writes FlowWright's

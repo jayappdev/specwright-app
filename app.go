@@ -276,6 +276,25 @@ func (a *App) SaveStepHours(hours map[string]float64) (core.HoursRules, error) {
 	return ok(a.hub.SaveStepHours(hours))
 }
 
+// StepEstimate is what a step of the open workflow will cost (Copilot
+// premium requests, or dollars from the history).
+func (a *App) StepEstimate(step string) (core.Estimate, error) {
+	return ok(a.hub.StepEstimate(step))
+}
+
+// EstimateWorkflow is what the steps not approved yet will cost.
+func (a *App) EstimateWorkflow() (core.WorkflowEstimate, error) {
+	return ok(a.hub.EstimateWorkflow())
+}
+
+// ModelMultipliers are the Copilot model multipliers set in Settings.
+func (a *App) ModelMultipliers() map[string]float64 { return a.hub.ModelMultipliers() }
+
+// SaveModelMultipliers sets them (0 or less removes a model).
+func (a *App) SaveModelMultipliers(m map[string]float64) error {
+	return a.hub.SaveModelMultipliers(m)
+}
+
 // ReportTimeSaved records the minutes an Ask AI answer saved, as its asker
 // says (0 takes it back).
 func (a *App) ReportTimeSaved(runID string, minutes int) (core.RunHours, error) {

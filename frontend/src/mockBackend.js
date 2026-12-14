@@ -10218,6 +10218,42 @@ export function createMockBackend(methods) {
     // sign-in (a sign-in host or not); signed in → the page
     // a crash report waiting (set localStorage "codegen.mock.crash" to see one)
     // how Metrics works out hours saved (core.HoursSavedRules)
+    // what a step will cost: its runs (the step, its reviews) × a run's
+    // cost (core/estimate.go). The mock is Copilot with 1× models unless a
+    // multiplier is set.
+    async StepEstimate(step) {
+      const w = await api.Workflow();
+      const s = w.steps.find((x) => x.id === step);
+      if (!s) throw new Error(`no step "${step}"`);
+      const reviews =
+        { constitution: 1, clarify: 2, plan: 1, tasks: 3, implement: 2, document: 1 }[step] || 0;
+      const slice = s.cmd === "/flowwright.slice";
+      const model = w.model || "gpt-5.6-luna";
+      const m = (db.multipliers || {})[model] || 1;
+      const runs = ["1 run"];
+      if (reviews) runs.push(`${reviews} review${reviews > 1 ? "s" : ""} at its gate`);
+      if (slice) runs.push("up to 6 fix rounds, and a last fix by the most capable model");
+      const low = (1 + reviews) * m;
+      const high = (slice ? 8 + reviews : 1 + reviews) * m;
+      const basis = (db.multipliers || {})[model]
+        ? `${model}'s multiplier in Settings (${m}×)`
+        : `the average of your last 6 runs of ${model}`;
+      return { step, title: s.title, unit: "premium", low, high, model, runs, basis };
+    },
+    async EstimateWorkflow() {
+      const w = await api.Workflow();
+      const steps = [];
+      for (const s of w.steps) if (s.status !== "done") steps.push(await api.StepEstimate(s.id));
+      const sum = (k) => steps.reduce((a, e) => a + e[k], 0);
+      return { unit: "premium", low: sum("low"), high: sum("high"), steps };
+    },
+    async ModelMultipliers() {
+      return { ...(db.multipliers || {}) };
+    },
+    async SaveModelMultipliers(m) {
+      db.multipliers = Object.fromEntries(Object.entries(m || {}).filter(([k, v]) => k.trim() && v > 0));
+      persist();
+    },
     async SaveStepHours(hours) {
       if (!hours || !Object.keys(hours).length) delete db.stepHours;
       else {

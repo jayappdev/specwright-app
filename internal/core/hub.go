@@ -1111,6 +1111,9 @@ func (h *Hub) composeWith(stepID, feedback, extra string) (string, error) {
 	if lessons != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + lessons)
 	}
+	if ps := h.perspectivesFor(root, stepID); ps != "" { // every later persona's questions (perspectives.go)
+		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + ps)
+	}
 	if extra = strings.TrimSpace(extra); extra != "" {
 		w.Steps[i].Guide = strings.TrimSpace(w.Steps[i].Guide + "\n\n" + extra)
 	}

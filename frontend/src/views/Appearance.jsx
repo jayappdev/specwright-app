@@ -14,6 +14,7 @@ import { ApprovalsSettings } from "../components/ApprovalsSettings.jsx";
 import { ErrorBoundary } from "../ErrorBoundary.jsx";
 import { BrowserSettings } from "../components/BrowserSettings.jsx";
 import { FolderSettings } from "../components/FolderStorage.jsx";
+import { ModelMultipliers } from "../components/ModelMultipliers.jsx";
 
 // Settings: one place for the app's settings, in tabs. The same settings stay
 // where they were used before too (Run settings on the workflow, Packages &
@@ -441,6 +442,7 @@ export function Appearance() {
             </div>
           </div>
         )}
+        {tab === "agent" && S.setup.provider === "copilot" && <ModelMultipliers />}
         {tab === "agent" && <CopilotWeb />}
       </div>
     </section>
