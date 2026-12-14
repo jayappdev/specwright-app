@@ -4949,6 +4949,85 @@ export function createMockBackend(methods) {
       return clone(db.wf);
     },
     // a sample record (core/changereport.go): the work under way, or a bug
+    async TrackRequirements(folder) {
+      // the demo's baseline, with what its newest piece of work does to it
+      const w = await api.TrackWork(folder);
+      const req = (id, module, text, units, tests, kind) => ({
+        id,
+        module,
+        text,
+        units,
+        tests,
+        kind,
+        inBaseline: true,
+      });
+      return {
+        track: w.track,
+        work: w.name,
+        folder: w.folder,
+        all: w.all,
+        source: "src/orders-service/baseline/requirements.md",
+        baseline: w.baseline,
+        reqs: [
+          req(
+            "EX-001",
+            "Orders",
+            "When an order is placed, the system shall price it with the customer's discounts.",
+            ["orders.OrderPricing"],
+            ["PricingTest.pricesAnOrder"],
+            "KEEP",
+          ),
+          req(
+            "EX-002",
+            "Orders",
+            "When an order is paid, the system shall send a receipt.",
+            ["orders.Receipts"],
+            [],
+            "KEEP",
+          ),
+          req(
+            "EX-003",
+            "Checkout",
+            "When a customer pays, the system shall charge the payment method on file.",
+            ["checkout.Pay"],
+            ["PayTest.chargesCard"],
+            "CHANGE",
+          ),
+          req(
+            "EX-004",
+            "Checkout",
+            "When a gift card is used, the system shall reject it.",
+            ["checkout.Pay"],
+            ["PayTest.giftCard"],
+            "REMOVE",
+          ),
+          req(
+            "EX-005",
+            "Billing",
+            "The system shall keep invoices for seven years.",
+            ["billing.Archive"],
+            [],
+            "",
+          ),
+          req(
+            "EX-006",
+            "Billing",
+            "When an invoice is due, the system shall email it to the customer.",
+            ["billing.Mailer"],
+            ["MailerTest.sendsDueInvoice"],
+            "",
+          ),
+          {
+            id: "EX-007",
+            text: "When a customer has store credit, the system shall use it before the payment method.",
+            units: ["wallet.Credit"],
+            tests: ["PayTest.usesCreditFirst"],
+            kind: "ADD",
+            inBaseline: false,
+          },
+        ],
+      };
+    },
     async TrackWork(folder) {
       if (!MOCK_TRACKS[db.wf.id])
         throw new Error("the Spec workflow has no work folders: pick a kind of work for an existing project");

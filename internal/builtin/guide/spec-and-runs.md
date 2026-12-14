@@ -35,8 +35,17 @@ The EARS template is a Spec Kit project override
 template the first time a step runs. An override the project wrote itself
 is kept.
 
-The **Requirements** tab lists a feature's requirements with what the EARS
-check found:
+On the other kinds of work (Bugfix, Change, Refactor, Modernize,
+Migrate), the **Requirements** tab lists the project's baseline
+requirements, from `baseline/requirements.md`, grouped by module. Each
+shows its code and its tests, and what the piece of work does to it:
+**Added**, **Changed**, **Removed** or **Kept**, from the work's
+`impact.json`. **No test** marks one that nothing would catch breaking.
+The filters show only what the work touched, or only what has no test.
+Without a baseline yet, the tab says to run Discover.
+
+On the New feature track, the **Requirements** tab lists a feature's
+requirements with what the EARS check found:
 - no `SHALL`, or more than one;
 - no pattern, or clauses out of order;
 - `IF` without `THEN`;

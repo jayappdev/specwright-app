@@ -1168,6 +1168,12 @@ func (a *App) SetAutopilot(on bool) (*workflow.Workflow, error) { return a.hub.S
 // verdict and the baseline ("" is the work under way).
 func (a *App) TrackWork(folder string) (core.TrackWork, error) { return a.hub.TrackWorkOf(folder) }
 
+// TrackRequirements is the baseline's requirements, with what a piece of
+// work (its folder's name; "" = the current one) does to each.
+func (a *App) TrackRequirements(folder string) (core.TrackReqs, error) {
+	return a.hub.TrackRequirements(folder)
+}
+
 // ExportChangeReport writes a piece of work's change report (md, docx, pdf or html)
 // into its folder and returns its path.
 func (a *App) ExportChangeReport(folder, to string) (string, error) {
