@@ -66,6 +66,25 @@ function fitView() {
   });
 }
 
+// dragging: a step moves to the grid point under the pointer. Most
+// mousemoves land on the same grid point, and the rest come faster than the
+// screen redraws, so the whole app renders at most once a frame, and only
+// when a step really moved (P12)
+let dragFrame = 0;
+function place(n, x, y) {
+  if (!n) return false;
+  const nx = Math.max(0, snap(x)),
+    ny = Math.max(0, snap(y));
+  if (nx === n.x && ny === n.y) return false;
+  n.x = nx;
+  n.y = ny;
+  dragFrame ||= requestAnimationFrame(() => {
+    dragFrame = 0;
+    update();
+  });
+  return true;
+}
+
 export function Canvas() {
   const f = fl(),
     flow = f.flow,
@@ -93,24 +112,13 @@ export function Canvas() {
         const p = toLocal(e),
           dx = p.x - drag.p0.x,
           dy = p.y - drag.p0.y;
-        for (const [id, s0] of Object.entries(drag.group)) {
-          const n = nodeOf(id);
-          if (n) {
-            n.x = Math.max(0, snap(s0.x + dx));
-            n.y = Math.max(0, snap(s0.y + dy));
-          }
-        }
-        drag.moved = true;
-        update();
+        let any = false;
+        for (const [id, s0] of Object.entries(drag.group))
+          any = place(nodeOf(id), s0.x + dx, s0.y + dy) || any;
+        if (any) drag.moved = true;
       } else if (drag) {
         const p = toLocal(e);
-        const n = nodeOf(drag.id);
-        if (n) {
-          n.x = Math.max(0, snap(p.x - drag.dx));
-          n.y = Math.max(0, snap(p.y - drag.dy));
-          drag.moved = true;
-          update();
-        }
+        if (place(nodeOf(drag.id), p.x - drag.dx, p.y - drag.dy)) drag.moved = true;
       }
       if (band) setBand({ ...band, ...toLocal(e), moved: true });
       if (link) setLink({ ...link, ...toLocal(e) });
