@@ -717,9 +717,25 @@ func (h *Hub) Workspace() (WorkspaceState, error) {
 	if err != nil {
 		return WorkspaceState{}, err
 	}
+	sk := h.SpecKitInfo()
 	return WorkspaceState{Root: root, Name: filepath.Base(root), Profile: prof, Libraries: h.libsFor(root, prof), Workflow: wf,
-		Extensions: exts, FileCount: len(watch.ListFiles(root, 20000)), SpecKit: h.SpecKitInfo().Initialized, SpecKitSet: h.SpecKitInfo(), Projects: h.projectsOrNil(),
+		Extensions: exts, FileCount: h.fileCount(root), SpecKit: sk.Initialized, SpecKitSet: sk, Projects: h.projectsOrNil(),
 		Storage: storage.Mode(root), DataDir: storage.Target(root)}, nil
+}
+
+// fileCount is the number of files in the project: the watcher's last scan
+// when it has one (P7: no second walk of the tree), else a walk of up to
+// 20,000 files. The scan leaves out hidden files and the run history.
+func (h *Hub) fileCount(root string) int {
+	h.mu.RLock()
+	w := h.watcher
+	h.mu.RUnlock()
+	if w != nil && w.Root() == root {
+		if n := w.Len(); n >= 0 {
+			return n
+		}
+	}
+	return len(watch.ListFiles(root, 20000))
 }
 
 func (h *Hub) need() (string, error) {

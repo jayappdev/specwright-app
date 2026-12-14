@@ -250,6 +250,16 @@ func ListFiles(root string, limit int) []string {
 	return out
 }
 
+// Len is the number of files in the last scan, or -1 before the first.
+func (w *Watcher) Len() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.snap == nil {
+		return -1
+	}
+	return len(w.snap)
+}
+
 // Stamp is what a scan knows of a file, enough to tell a later scan what
 // changed (kept between app starts: file triggers see changes made while
 // the app was closed).

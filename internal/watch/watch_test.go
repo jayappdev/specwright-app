@@ -74,3 +74,20 @@ func TestCodegenLink(t *testing.T) {
 		t.Fatalf("changes = %+v", ch)
 	}
 }
+
+func TestLenCountsTheLastScan(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"a.txt", "b.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := New(dir, time.Second)
+	if n := w.Len(); n != -1 {
+		t.Fatalf("before a scan Len = %d", n)
+	}
+	w.Poll()
+	if n := w.Len(); n != 2 {
+		t.Fatalf("Len = %d, want 2", n)
+	}
+}

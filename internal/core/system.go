@@ -301,7 +301,7 @@ func (h *Hub) MetricsIn(r MetricsRange) (Metrics, error) {
 	}
 	h.mu.RUnlock()
 	if root != "" {
-		m.Project.Files = len(mustList(h.ListFiles()))
+		m.Project.Files = h.fileCount(root)
 	}
 	t := newMetricsTally(&m, root, cfg)
 	for _, e := range ents {
@@ -577,8 +577,6 @@ func overTime(ents []store.LedgerEntry, from, to, now time.Time, cfg hoursCfg) (
 	}
 	return out, unit
 }
-
-func mustList(s []string, _ error) []string { return s }
 
 // BuildResult is the outcome of Compile.
 type BuildResult struct {
