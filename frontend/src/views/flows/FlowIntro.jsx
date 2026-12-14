@@ -6,7 +6,7 @@
 //                                  (how often, without AI, chat afterwards)
 //                                  that starts the flow wizard with the
 //                                  answers (intro.js routes)
-// It is the Flows section's first tab (Start · Library · Runs).
+// It is the Flows section's first tab (Start · Designer · Runs).
 import {
   Sources as SourcesMenu,
   uploadFiles as uploadFilesTo,

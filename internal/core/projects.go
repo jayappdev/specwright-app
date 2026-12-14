@@ -163,7 +163,7 @@ func (h *Hub) SwitchSpecProject(project string) (WorkspaceState, error) {
 		dir = filepath.Join(root, project)
 	}
 	if !speckit.Status(dir).Initialized {
-		return WorkspaceState{}, fmt.Errorf("%s has no Spec Kit project yet: set it up on Choose input", firstNonEmpty(project, "the top folder"))
+		return WorkspaceState{}, fmt.Errorf("%s has no Spec Kit project yet: set it up on Spec workflow › Input", firstNonEmpty(project, "the top folder"))
 	}
 	if err := h.selectProject(project); err != nil {
 		return WorkspaceState{}, err

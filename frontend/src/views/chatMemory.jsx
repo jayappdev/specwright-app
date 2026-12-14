@@ -2,8 +2,9 @@
 // step 1): arguments used before, offered in the start forms (Chats and Run
 // flows), and the questions asked most, offered as starters.
 import { useEffect, useState } from "react";
+import { Skeleton } from "../ui.jsx";
 import { backend } from "../backend.js";
-import { toast, saveText } from "../store.js";
+import { S, update, toast, saveText } from "../store.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
 
@@ -317,7 +318,7 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
           autoFocus
           onFocus={(e) => e.target.select()}
           onChange={(e) => setEdit(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && setEdit(null)}
+          onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), setEdit(null))}
         />
         <button className="link" type="submit">
           Save
@@ -399,7 +400,14 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
                     backend
                       .MoveToUserPreferences(flowId, m.id)
                       .then(() => {
-                        toast("Moved to Your preferences (Settings).");
+                        toast("Moved to Your preferences (Settings).", "info", {
+                          label: "Open",
+                          run: () => {
+                            S.settingsTab = "you";
+                            S.view = "appearance";
+                            update();
+                          },
+                        });
                         onChange?.();
                       })
                       .catch((e) => toast(String(e?.message || e), "error"))
@@ -514,7 +522,7 @@ export function MemorySection({ flowId, version, used, started, onOpenSession })
         onChange={(e) => setQ(e.target.value)}
       />
       {err && <small className="err-text">{err}</small>}
-      {items === null && <small className="muted">Loading…</small>}
+      {items === null && <Skeleton rows={2} />}
       {items && !live.length && !sums.length && (
         <small className="muted">
           {q ? "Nothing found." : "Nothing yet: it fills as you chat (preferences, recipes, what you run)."}

@@ -46,7 +46,11 @@ async function act(area, runs, kind, ids) {
     if (kind === "archive" || kind === "restore") {
       const n = await backend.ArchiveRuns(ids, kind === "archive");
       for (const r of runs) if (ids.includes(r.id)) r.archived = kind === "archive";
-      toast(`${kind === "archive" ? "Archived" : "Restored"} ${n} run${n === 1 ? "" : "s"}.`);
+      const back = kind === "archive" ? "restore" : "archive";
+      toast(`${kind === "archive" ? "Archived" : "Restored"} ${n} run${n === 1 ? "" : "s"}.`, "info", {
+        label: "Undo",
+        run: () => act(area, runs, back, ids),
+      });
     } else {
       const known = [...new Set(runs.map((r) => r.group).filter(Boolean))];
       const name = await askText("Group", {
@@ -377,7 +381,7 @@ export function HousekeepingCard() {
       </div>
       <label className="field">
         <span className="muted">
-          Delete run results folders (this project&apos;s <code>.codegen/runs/</code>)
+          Delete run results folders (in FlowWright&apos;s files for this project)
         </span>
         <div className="hk-days">
           <input
@@ -409,7 +413,7 @@ export function HousekeepingCard() {
       )}
       {after(
         "archiveFolderDays",
-        "Delete archived tools (this project's .codegen/archive/)",
+        "Delete archived tools (in FlowWright's files for this project)",
         "days after they were archived (0: never), with the packages installed for them.",
       )}
       <SpaceUsed space={space} />

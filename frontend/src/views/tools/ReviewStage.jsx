@@ -4,7 +4,7 @@ import { DecisionLog } from "./DecisionLog.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { HeadingPicker } from "../../listLayout.jsx";
 import { S, update } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Tabs } from "../../ui.jsx";
 import { StatusBadge } from "../Wizard.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
 import { DepsCard, SecretsCard, entryFile } from "./Cards.jsx";
@@ -29,21 +29,21 @@ export function ReviewStage({ tb, d, set, setD }) {
   return (
     <>
       <fieldset className="ro-fieldset" disabled={!!tb.ro}>
-        <div className="tabs tl-rtabs" role="tablist" aria-label="Review the tool">
-          {RT.map(([k, l, n]) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={rt === k}
-              onClick={() => set("rtab", k)}
-            >
-              {l}
-              {n ? <span className="badge">{n}</span> : null}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          className="tabs tl-rtabs"
+          label="Review the tool"
+          items={RT.map(([id, l, n]) => ({
+            id,
+            label: (
+              <>
+                {l}
+                {n ? <span className="badge">{n}</span> : null}
+              </>
+            ),
+          }))}
+          value={rt}
+          onChange={(k) => set("rtab", k)}
+        />
         {rt === "overview" && (
           <>
             <div className="card">

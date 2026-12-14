@@ -4,7 +4,7 @@
 import { useEffect, useRef } from "react";
 import { S, update } from "./store.js";
 import { listShortcuts } from "./shortcuts.js";
-import { Icon } from "./ui.jsx";
+import { Modal } from "./ui.jsx";
 
 export function openKeysSheet() {
   S.keysSheet = true;
@@ -27,15 +27,6 @@ export function KeysSheet({ viewLabel }) {
   useEffect(() => {
     if (!S.keysSheet) return undefined;
     setTimeout(() => box.current?.querySelector("button")?.focus(), 0);
-    const key = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        close();
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
   }, [S.keysSheet]);
   if (!S.keysSheet) return null;
   const all = listShortcuts().filter((s) => !/^Shortcut/.test(s.label));
@@ -52,45 +43,37 @@ export function KeysSheet({ viewLabel }) {
     [viewLabel || "This screen", uniq(all.filter((s) => s.scope !== "global" && s.scope !== "dialog"))],
   ].filter(([, l]) => l.length);
   return (
-    <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="dlg keys-sheet" role="dialog" aria-modal="true" aria-labelledby="keys-title" ref={box}>
-        <header className="keys-head">
-          <h3 id="keys-title">Keyboard shortcuts</h3>
-          <button className="icon-btn" aria-label="Close" onClick={close}>
-            <Icon.x />
-          </button>
-        </header>
-        <div className="keys-cols">
-          {groups.map(([name, list]) => (
-            <section key={name}>
-              <h4>{name}</h4>
-              <dl>
-                {list.map((s) => (
-                  <div key={s.keys + s.label}>
-                    <dt>{s.label}</dt>
-                    <dd>
-                      <kbd>{s.keys}</kbd>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-          <section>
-            <h4>Everywhere</h4>
+    <Modal title="Keyboard shortcuts" closeButton onClose={close} className="keys-sheet" boxRef={box}>
+      <div className="keys-cols">
+        {groups.map(([name, list]) => (
+          <section key={name}>
+            <h4>{name}</h4>
             <dl>
-              {ALWAYS.map(([k, l]) => (
-                <div key={k}>
-                  <dt>{l}</dt>
+              {list.map((s) => (
+                <div key={s.keys + s.label}>
+                  <dt>{s.label}</dt>
                   <dd>
-                    <kbd>{k}</kbd>
+                    <kbd>{s.keys}</kbd>
                   </dd>
                 </div>
               ))}
             </dl>
           </section>
-        </div>
+        ))}
+        <section>
+          <h4>Everywhere</h4>
+          <dl>
+            {ALWAYS.map(([k, l]) => (
+              <div key={k}>
+                <dt>{l}</dt>
+                <dd>
+                  <kbd>{k}</kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </div>
-    </div>
+    </Modal>
   );
 }

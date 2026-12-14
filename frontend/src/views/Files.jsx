@@ -189,6 +189,12 @@ function openPath(path, line) {
   update();
 }
 
+// the command palette: open Files on a project file
+export function openProjectFile(path) {
+  S.view = "files";
+  openPath(path);
+}
+
 function Assistant({ onHide }) {
   const a = fa(),
     box = useRef(null),
@@ -328,7 +334,7 @@ function Assistant({ onHide }) {
                 update();
               }}
             >
-              Development wizard › Packages & proxy
+              Spec workflow › Setup › Packages & proxy
             </button>
             .
           </span>

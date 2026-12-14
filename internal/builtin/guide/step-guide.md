@@ -49,7 +49,7 @@ Result:
 
 ## AI prompt example: Draft from the flow's inputs
 
-Inputs are filled in when the flow runs (Run flows asks for them). Here the ticket text becomes acceptance criteria.
+Inputs are filled in when the flow runs (Flows › Runs asks for them). Here the ticket text becomes acceptance criteria.
 
 Inputs: ticket (multiline)
 
@@ -644,7 +644,7 @@ When to use it:
 How to use it:
 - Add a Tool step and choose duckdb_data_query (an admin publishes it to every project from library/tools; Admin › Import a tool file to publish).
 - sql is the query. Name the inputs: sources ({"orders": "data/orders.csv"}; globs, s3:// paths, and folders ending in / — every data file under it, sub-folders too, as one table with a filename column, year=2026/ folders as columns), connections ([{"name": "pg", "type": "postgres", "dsn": "…"}], read-only unless "read_only": false), and input: {{input_file}} makes the previous step's output the table input.
-- Passwords never go in the flow: give each connection its own as ${DB_<NAME>} ("password": "${DB_SALES}"): FlowWright asks for it once and keeps it as a secret (Run flows lists them, to save in the keychain for scheduled runs). PGPASSWORD and MYSQL_PWD are read by the drivers when a connection gives none. S3 uses AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY when set, otherwise your AWS profile or SSO; AWS_REGION, and AWS_ENDPOINT_URL for S3-compatible storage (MinIO, R2, Ceph).
+- Passwords never go in the flow: give each connection its own as ${DB_<NAME>} ("password": "${DB_SALES}"): FlowWright asks for it once and keeps it as a secret (Flows › Runs lists them, to save in the keychain for scheduled runs). PGPASSWORD and MYSQL_PWD are read by the drivers when a connection gives none. S3 uses AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY when set, otherwise your AWS profile or SSO; AWS_REGION, and AWS_ENDPOINT_URL for S3-compatible storage (MinIO, R2, Ceph).
 - format: json (default; numbers stay numbers), csv or markdown. save_to also writes the whole result to .csv, .json, .jsonl or .parquet, locally or on s3://; save_mode append adds the rows to what the file already holds, so a scheduled flow builds up a history; max_rows (default 1000) caps what the next step gets.
 - Extensions (S3, Postgres, Excel, Oracle…) install the first time they are needed. Where the network blocks them, set DUCKDB_EXTENSION_REPOSITORY (a mirror) or DUCKDB_HTTP_PROXY.
 
@@ -1140,14 +1140,14 @@ The end of a path: formats the result as Markdown, text, HTML, CSV or JSON, then
 When to use it:
 - Save a report into the project (out/report-{{date}}.md).
 - Turn JSON rows into a CSV file, or an HTML or Markdown table.
-- Show the result in Run flows, or copy it to the clipboard.
+- Show the result in Flows › Runs, or copy it to the clipboard.
 
 How to use it:
 - Choose the format. Content is converted: a JSON array becomes a CSV table, Markdown becomes HTML, and so on.
 - A list of records (a JSON array of objects, or an object holding one, like a Gather's {"rows": [...]}) becomes a table in HTML and Markdown, its columns in the order the JSON has them; other JSON stays a code block. To choose or rename the columns, put a Transform › JSON array → HTML table (or → Markdown table) before it.
 - Content (optional) is a template; empty uses the output of the steps connected into it.
 - Actions: Save (a project path; variables allowed), Call a tool with the content ({{output}}), Copy to the clipboard, Show in the run.
-- Each Output appears in Run flows with its saved files; a flow can have several outputs.
+- Each Output appears in Flows › Runs with its saved files; a flow can have several outputs.
 
 Settings:
 - **Format**: md, txt, html, csv or json.

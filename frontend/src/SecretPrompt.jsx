@@ -60,7 +60,11 @@ export function SecretPrompt() {
     done();
   };
   return (
-    <div className="modal-scrim" role="presentation" onKeyDown={(e) => e.key === "Escape" && decline()}>
+    <div
+      className="modal-scrim"
+      role="presentation"
+      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), decline())}
+    >
       <form
         className="card modal secret-modal"
         role="dialog"

@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Tabs, TabPanel, EmptyState, Skeleton } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { Editor as KBEditor } from "./Knowledge.jsx";
@@ -17,6 +17,27 @@ import { mdRender } from "../markdown.js";
 
 const ps = () =>
   (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "", tab: "overview" });
+
+// the command palette: open Personas on one
+export async function openPersona(id) {
+  const p = ps(),
+    cur = (p.list || []).find((x) => x.id === p.sel);
+  S.view = "personas";
+  update();
+  if (p.sel === id) return;
+  if (
+    p.draft != null &&
+    p.draft !== cur?.text &&
+    !(await confirmDialog("Your changes to this persona are not saved.", {
+      title: "Leave without saving?",
+      ok: "Leave",
+      danger: true,
+    }))
+  )
+    return;
+  Object.assign(p, { sel: id, tab: "overview", draft: null });
+  update();
+}
 
 async function load() {
   const p = ps();
@@ -44,7 +65,7 @@ export function Personas() {
   const [busy, setBusy] = useState(false);
   if (!S.ws) return <NeedWorkspace what="personas" />;
   const p = ps();
-  if (!p.list) return <p className="muted pad">{p.error || "Loading…"}</p>;
+  if (!p.list) return p.error ? <div className="banner error pad">{p.error}</div> : <Skeleton rows={5} />;
   const cur = p.list.find((x) => x.id === p.sel);
   const text = p.draft ?? cur?.text ?? "";
   const dirty = p.draft != null && p.draft !== cur?.text;
@@ -54,7 +75,7 @@ export function Personas() {
     try {
       p.list = await backend.SavePersona(text);
       p.draft = null;
-      toast(`${cur?.name || "Persona"} saved in .codegen/personas/.`);
+      toast(`${cur?.name || "Persona"} saved.`);
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -192,46 +213,52 @@ export function Personas() {
               </div>
             ) : (
               <>
-                <div className="pe-tabs" role="tablist">
-                  {TABS.map(([id, label]) => (
-                    <button
-                      key={id}
-                      role="tab"
-                      aria-selected={tab === id}
-                      className={"pe-tab" + (tab === id ? " active" : "")}
-                      onClick={() => ((p.tab = id), update())}
-                    >
-                      {label}
-                      {id === "edit" && dirty ? " •" : ""}
-                      {id === "knowledge"
+                <Tabs
+                  className="pe-tabs"
+                  tabClass="pe-tab"
+                  onClass="active"
+                  label={cur.name}
+                  idBase="pe"
+                  items={TABS.map(([id, label]) => ({
+                    id,
+                    label:
+                      label +
+                      (id === "edit" && dirty ? " •" : "") +
+                      (id === "knowledge"
                         ? ` (${(cur.knowledge?.length || 0) + (cur.standards?.length || 0)})`
-                        : ""}
-                    </button>
-                  ))}
-                </div>
-                {tab === "overview" && <PersonaOverview key={cur.name} cur={cur} text={text} dirty={dirty} />}
-                {tab === "knowledge" && <PersonaKnowledge cur={cur} dirty={dirty} />}
-                {tab === "history" && <PersonaHistory cur={cur} />}
-                {tab === "edit" && (
-                  <>
-                    <textarea
-                      className="pe-text"
-                      aria-label={`${cur.name} persona`}
-                      spellCheck
-                      value={text}
-                      onChange={(e) => ((p.draft = e.target.value), update())}
-                    />
-                    <div className="pe-help muted">
-                      <p>
-                        <b>Settings</b> between the <code>---</code> lines: <code>id</code>, <code>name</code>
-                        , <code>version</code> (raise it with every change), <code>knowledge: [ids]</code>{" "}
-                        (searched as context) and <code>standards: [ids]</code> (enterprise standards: always
-                        searched in Constitution and Plan, and Plan cannot be approved without its Standards
-                        compliance table). The rest is Markdown: the Overview tab shows it as the AI reads it.
-                      </p>
-                    </div>
-                  </>
-                )}
+                        : ""),
+                  }))}
+                  value={tab}
+                  onChange={(id) => ((p.tab = id), update())}
+                />
+                <TabPanel idBase="pe" value={tab} className="pe-panel">
+                  {tab === "overview" && (
+                    <PersonaOverview key={cur.name} cur={cur} text={text} dirty={dirty} />
+                  )}
+                  {tab === "knowledge" && <PersonaKnowledge cur={cur} dirty={dirty} />}
+                  {tab === "history" && <PersonaHistory cur={cur} />}
+                  {tab === "edit" && (
+                    <>
+                      <textarea
+                        className="pe-text"
+                        aria-label={`${cur.name} persona`}
+                        spellCheck
+                        value={text}
+                        onChange={(e) => ((p.draft = e.target.value), update())}
+                      />
+                      <div className="pe-help muted">
+                        <p>
+                          <b>Settings</b> between the <code>---</code> lines: <code>id</code>,{" "}
+                          <code>name</code>, <code>version</code> (raise it with every change),{" "}
+                          <code>knowledge: [ids]</code> (searched as context) and{" "}
+                          <code>standards: [ids]</code> (enterprise standards: always searched in Constitution
+                          and Plan, and Plan cannot be approved without its Standards compliance table). The
+                          rest is Markdown: the Overview tab shows it as the AI reads it.
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </TabPanel>
               </>
             )}
           </div>
@@ -713,7 +740,9 @@ function PersonaKnowledge({ cur, dirty }) {
           </div>
           {hits === "busy" && <p className="muted">Searching…</p>}
           {Array.isArray(hits) && !hits.length && (
-            <p className="muted">Nothing found in the indexed knowledge bases.</p>
+            <EmptyState compact title="Nothing found">
+              None of the indexed knowledge bases has it.
+            </EmptyState>
           )}
           {Array.isArray(hits) &&
             hits.slice(0, 12).map((h, i) =>
@@ -801,7 +830,7 @@ function PersonaHistory({ cur }) {
     return () => (live = false);
   }, [cur.id, cur.version, cur.source]);
   if (err) return <p className="req-f req-f-error">{err}</p>;
-  if (!vs) return <p className="muted">Loading…</p>;
+  if (!vs) return <Skeleton rows={2} />;
   const v = vs[sel];
   const prev = vs[sel + 1];
   const rows = v?.diff?.length ? sideBySide(v.diff) : [];

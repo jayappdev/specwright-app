@@ -34,14 +34,6 @@
   display: flex;
   flex-direction: column;
 }
-.fr-compare-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.fr-compare-head h3 {
-  margin: 0;
-}
 .fr-compare-body {
   overflow: auto;
   min-height: 0;

@@ -62,6 +62,12 @@ async function select(id) {
   update();
 }
 
+// the command palette: open History on a run
+export function openHistoryRun(id) {
+  S.view = "history";
+  select(id);
+}
+
 // run ids are a timestamp plus a UUID: show the start and the end
 const shortId = (id) => (id && id.length > 22 ? id.slice(0, 10) + "…" + id.slice(-6) : id);
 

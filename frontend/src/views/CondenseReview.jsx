@@ -5,9 +5,10 @@
 // it, or several at once (core kbcondense.go ReviewCondensed). A rejected
 // one is read from its original, and condensing again redoes it.
 import { useEffect } from "react";
+import { register } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Tabs } from "../ui.jsx";
 import { mdRender } from "../markdown.js";
 import { FileLink } from "../FileLinks.jsx";
 import { ago } from "../time.js";
@@ -88,20 +89,28 @@ export function CondenseReview() {
   // keyboard: A approves, R rejects, ↑ ↓ move (not while typing)
   useEffect(() => {
     const on = (e) => {
-      if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
       const r = rv();
-      if (!r?.sel) return;
+      if (!r?.sel) return false;
       const list = (condensedOf(r.id)?.docs || []).filter((d) => d.file && matches(d, r.filter));
       const i = list.findIndex((d) => d.name === r.sel);
       if (e.key === "a") decide([r.sel], "approved");
       else if (e.key === "r") decide([r.sel], "rejected");
       else if (e.key === "ArrowDown" && list[i + 1]) pick(list[i + 1].name);
       else if (e.key === "ArrowUp" && i > 0) pick(list[i - 1].name);
-      else return;
+      else return false;
       e.preventDefault();
     };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
+    return register({
+      id: "condense-review",
+      scope: "knowledge",
+      keys: ["a", "r", "arrowdown", "arrowup"],
+      help: [
+        ["a", "Approve the condensed version"],
+        ["r", "Reject it (search reads the original)"],
+        ["arrowdown", "Next or previous document (↑ ↓)"],
+      ],
+      run: on,
+    });
   }, []);
   const all = (st?.docs || []).filter((d) => d.file || d.error);
   const count = (f) => all.filter((d) => matches(d, f)).length;
@@ -168,19 +177,23 @@ export function CondenseReview() {
           <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(st.summary) }} />
         </details>
       )}
-      <div className="cr-stats" role="tablist" aria-label="Show">
-        {FILTERS.map(([f, l]) => (
-          <button
-            key={f || "all"}
-            role="tab"
-            aria-selected={r.filter === f}
-            className={"cr-stat" + (r.filter === f ? " on" : "") + (f ? " s-" + f : "")}
-            onClick={() => ((r.filter = f), (r.picked = []), update())}
-          >
-            <b>{count(f)}</b> {l}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="cr-stats"
+        tabClass="cr-stat"
+        onClass="on"
+        label="Show"
+        items={FILTERS.map(([f, l]) => ({
+          id: f,
+          className: f ? "s-" + f : "",
+          label: (
+            <>
+              <b>{count(f)}</b> {l}
+            </>
+          ),
+        }))}
+        value={r.filter}
+        onChange={(f) => ((r.filter = f), (r.picked = []), update())}
+      />
       <div className="cr-body">
         <nav className="cr-list" aria-label="Condensed documents and sections">
           {picked.length > 0 && (
@@ -285,22 +298,20 @@ export function CondenseReview() {
                   <span className="muted"> Check each: reject it, or approve it if it does not matter.</span>
                 </div>
               )}
-              <div className="cr-views" role="tablist" aria-label="Show">
-                {[
-                  ["side", "Side by side"],
-                  ["condensed", "Condensed"],
-                  ["original", "Original"],
-                ].map(([v, l]) => (
-                  <button
-                    key={v}
-                    role="tab"
-                    aria-selected={r.view === v}
-                    className={r.view === v ? "on" : ""}
-                    onClick={() => ((r.view = v), update())}
-                  >
-                    {l}
-                  </button>
-                ))}
+              <div className="cr-views">
+                <Tabs
+                  className="cr-views-tabs"
+                  tabClass=""
+                  onClass="on"
+                  label="Show"
+                  items={[
+                    { id: "side", label: "Side by side" },
+                    { id: "condensed", label: "Condensed" },
+                    { id: "original", label: "Original" },
+                  ]}
+                  value={r.view}
+                  onChange={(v) => ((r.view = v), update())}
+                />
                 <span className="muted cr-keys">A approve · R reject · ↑ ↓ move</span>
               </div>
               {!d && (

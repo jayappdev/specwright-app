@@ -173,7 +173,9 @@ export function Flows() {
             <button
               className="btn secondary"
               title={
-                (f.dirty ? "Saves the flow, then opens it in Run flows" : "Open this flow in Run flows") +
+                (f.dirty
+                  ? "Saves the flow, then opens it in Flows › Runs"
+                  : "Open this flow in Flows › Runs") +
                 (f.flow.nodes.some((n) => n.type === "chat")
                   ? ": its setup runs there, then the chat opens"
                   : "")

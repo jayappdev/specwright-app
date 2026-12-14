@@ -1,6 +1,9 @@
 // Command palette (⌘K / Ctrl+K): go to any view, open or run a flow, start
-// or open a chat, make something new, open a Settings tab, or toggle the
-// sidebar labels, by typing a few letters. ⌘1…⌘9 go straight to the
+// or open a chat, open a tool, knowledge base, skill, persona, past run or
+// project file, make something new, open a Settings tab, or toggle the
+// sidebar labels, by typing a few letters. What is not already in memory is
+// loaded when the palette opens (openPalette); project files are offered
+// only once two letters are typed, after everything else. ⌘1…⌘9 go straight to the
 // views in sidebar order. Both are ignored while another dialog is open.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { backend } from "./backend.js";
@@ -61,13 +64,13 @@ export function useCommandPalette(views, toggleRail) {
       out.push({
         id: "flow:" + f.id,
         label: "Open flow: " + f.name,
-        hint: "Flow designer",
+        hint: "Flows › Designer",
         run: () => import("./views/Flows.jsx").then((m) => m.openFlowInDesigner(f.id)),
       });
       out.push({
         id: "run:" + f.id,
         label: (f.chat ? "Start chat with: " : "Run flow: ") + f.name,
-        hint: "Run flows",
+        hint: "Flows › Runs",
         run: () => import("./views/FlowRun.jsx").then((m) => m.openFlowRunner(f.id)),
       });
     }
@@ -80,6 +83,50 @@ export function useCommandPalette(views, toggleRail) {
         run: () => import("./views/Chats.jsx").then((m) => m.openChatSession(c.flow, c.id)),
       });
     }
+    // the Library and Activity: what is loaded when the palette opens
+    const more = S.cmdMore || {};
+    for (const t of S.ws?.extensions || [])
+      out.push({
+        id: "tool:" + t.name,
+        label: "Open tool: " + t.name,
+        hint: "Library › Tools",
+        run: () => import("./views/tools/model.jsx").then((m) => m.openTool(t)),
+      });
+    for (const kb of more.kbs || [])
+      out.push({
+        id: "kb:" + kb.id,
+        label: "Open knowledge base: " + (kb.name || kb.id),
+        hint: "Library › Knowledge",
+        run: () => {
+          go("knowledge");
+          import("./views/KBView.jsx").then((m) => m.openKBView(kb.id));
+        },
+      });
+    for (const l of more.skills || [])
+      out.push({
+        id: "skill:" + l.scope + ":" + l.id,
+        label: "Open skill: " + l.name,
+        hint: "Library › Skills" + (l.scope === "global" ? " · corporate" : ""),
+        run: () => {
+          go("skills");
+          if (l.scope === "project")
+            import("./views/LibraryEditor.jsx").then((m) => m.openLibraryEditor("project", "skill", l));
+        },
+      });
+    for (const x of more.personas || [])
+      out.push({
+        id: "persona:" + x.id,
+        label: "Open persona: " + x.name,
+        hint: "Library › Personas",
+        run: () => import("./views/Personas.jsx").then((m) => m.openPersona(x.id)),
+      });
+    for (const r of more.runs || [])
+      out.push({
+        id: "hrun:" + r.id,
+        label: "Open run: " + (r.title || r.ask || r.workflow || r.step || r.id),
+        hint: "Activity › History · " + (r.started ? new Date(r.started).toLocaleDateString() : ""),
+        run: () => import("./views/History.jsx").then((m) => m.openHistoryRun(r.id)),
+      });
     for (const [tab, name] of [
       ["appearance", "Appearance"],
       ["agent", "Agent and model"],
@@ -153,7 +200,7 @@ export function useCommandPalette(views, toggleRail) {
         scope: "global",
         keys: ["mod+k"],
         inFields: true,
-        label: "Search views, flows, chats and actions",
+        label: "Search views, flows, chats, tools, runs, files and actions",
         run: (e) => {
           e.preventDefault();
           openPalette();
@@ -178,6 +225,22 @@ export function useCommandPalette(views, toggleRail) {
   }, [views]);
 }
 
+// project files: matched only once the search has two letters, and listed
+// after everything else
+export function fileCommands(files, q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (q.trim().length < 2) return [];
+  return (files || [])
+    .filter((f) => words.every((w) => f.toLowerCase().includes(w)))
+    .slice(0, 20)
+    .map((f) => ({
+      id: "file:" + f,
+      label: "Open file: " + f.split("/").pop(),
+      hint: "Library › Files · " + f,
+      run: () => import("./views/Files.jsx").then((m) => m.openProjectFile(f)),
+    }));
+}
+
 export function openPalette() {
   S.palette = { q: "" };
   update();
@@ -189,6 +252,25 @@ export function openPalette() {
         update();
       },
     );
+  // the rest, as it comes: each list on its own, so a slow one holds none back
+  const more = (S.cmdMore = { ...S.cmdMore });
+  const load = (k, p) =>
+    p
+      .then((v) => {
+        more[k] = v || [];
+        S.cmdMore = { ...more };
+        update();
+      })
+      .catch(() => {});
+  load("runs", backend.AllRuns(200));
+  if (!S.ws) return;
+  load("kbs", backend.KnowledgeBases());
+  load("personas", backend.Personas());
+  load(
+    "skills",
+    backend.Libraries().then((l) => (l || []).filter((x) => x.kind === "skill")),
+  );
+  load("files", backend.ListFiles());
 }
 
 export function CommandPalette() {
@@ -203,10 +285,11 @@ export function CommandPalette() {
   const items = useMemo(() => {
     if (!p) return [];
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return commands()
+    const found = commands()
       .filter((c) => words.every((w) => (c.label + " " + c.hint).toLowerCase().includes(w)))
       .slice(0, 40);
-  }, [p, q, S.cmdFlows, S.cmdChats]);
+    return [...found, ...fileCommands(S.cmdMore?.files, q)].slice(0, 50);
+  }, [p, q, S.cmdFlows, S.cmdChats, S.cmdMore]);
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [k]);
@@ -248,7 +331,7 @@ export function CommandPalette() {
           aria-expanded="true"
           aria-controls="cmd-list"
           aria-activedescendant={items[k] ? "cmd-" + k : undefined}
-          placeholder="Go anywhere, open a flow or chat, or make something new…"
+          placeholder="Go anywhere, open a flow, chat, tool, run or file, or make something new…"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -271,7 +354,9 @@ export function CommandPalette() {
               }}
             >
               <span>{c.label}</span>
-              <small className="muted">{c.hint}</small>
+              <small className="muted" title={c.hint}>
+                <bdi dir="ltr">{c.hint}</bdi>
+              </small>
             </li>
           ))}
           {!items.length && <li className="muted cmd-empty">Nothing matches “{q}”.</li>}

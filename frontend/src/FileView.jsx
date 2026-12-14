@@ -11,6 +11,7 @@
 // pinch). Zoom is kept per kind (text, image, PDF) for the whole app.
 import { CopyButton } from "./CopyButton.jsx";
 import { useEffect, useRef, useState } from "react";
+import { register } from "./shortcuts.js";
 import { backend } from "./backend.js";
 import { errMsg, update } from "./store.js";
 import { highlight } from "./highlight.js";
@@ -151,24 +152,22 @@ export function FileView({ slot, line = 0, label = "File contents" }) {
         acc = 0;
       }
     };
-    const key = (e) => {
-      if (!(e.metaKey || e.ctrlKey) || !el.matches(":hover, :focus-within")) return;
-      if (e.key === "=" || e.key === "+") {
+    // ⌘= ⌘- ⌘0 zoom the viewer under the pointer (or with focus); others pass on
+    const off = register({
+      id: "file-zoom",
+      keys: ["mod+=", "mod++", "mod+shift++", "mod+-", "mod+_", "mod+shift+_", "mod+0"],
+      inFields: true,
+      help: [["mod+=", "Zoom a file or picture in (⌘- out, ⌘0 back), pointer over it"]],
+      run: (e) => {
+        if (!el.matches(":hover, :focus-within")) return false;
         e.preventDefault();
-        zoom(1);
-      } else if (e.key === "-" || e.key === "_") {
-        e.preventDefault();
-        zoom(-1);
-      } else if (e.key === "0") {
-        e.preventDefault();
-        zoom(0);
-      }
-    };
+        zoom(e.key === "0" ? 0 : e.key === "-" || e.key === "_" ? -1 : 1);
+      },
+    });
     el.addEventListener("wheel", wheel, { passive: false });
-    window.addEventListener("keydown", key);
     return () => {
       el.removeEventListener("wheel", wheel);
-      window.removeEventListener("keydown", key);
+      off();
     };
   });
   useEffect(() => {

@@ -16,6 +16,7 @@ func TestMain(m *testing.M) {
 	AskPermissionTimeout = 3 * time.Second
 	// not the person's own Copilot store
 	copilotMultipliers = func() map[string]float64 { return nil }
+	osNotify = func(string, string) {} // no OS notifications from the tests (attention_test.go records them)
 	os.Exit(m.Run())
 }
 

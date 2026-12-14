@@ -2,7 +2,7 @@ import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, saveWorkflow, approverName } from "../../store.js";
 
 export const OPTS = [
-  ["rules", "Apply functionality rules", () => `${S.ws.profile.rules.length} rules from .codegen/rules`],
+  ["rules", "Apply functionality rules", () => `${S.ws.profile.rules.length} functionality rules`],
   [
     "global",
     "Use corporate skills",

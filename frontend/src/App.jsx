@@ -23,9 +23,10 @@ import {
   errMsg,
   toastHold,
   toastRelease,
+  toastAct,
 } from "./store.js";
 import { applyAppearance, onSystemThemeChange, resolveTheme } from "./theme.js";
-import { Icon, Pill } from "./ui.jsx";
+import { Icon, Pill, Tabs, TabPanel } from "./ui.jsx";
 import { Logo } from "./Logo.jsx";
 import { go as navGo, canBack, canForward, peek } from "./navigation.js";
 import { register } from "./shortcuts.js";
@@ -61,7 +62,7 @@ import { FlowStart } from "./views/flows/FlowIntro.jsx";
 import { FlowRun } from "./views/FlowRun.jsx";
 import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
 import { Chats } from "./views/Chats.jsx";
-import { FlowGuide, HelpPanel, openFlowGuide, GUIDE_TYPES } from "./views/FlowGuide.jsx";
+import { FlowGuide, HelpPanel, openFlowGuide, openHelpFor, GUIDE_TYPES } from "./views/FlowGuide.jsx";
 import { HoursGuide } from "./views/HoursGuide.jsx";
 import { FilePreview } from "./FilePreview.jsx";
 import { LibraryEditor } from "./views/LibraryEditor.jsx";
@@ -76,30 +77,32 @@ import { Notices } from "./Notices.jsx";
 import { Pane } from "./Pane.jsx";
 import { openSettings } from "./views/Appearance.jsx";
 
-// Every screen (view), by id. The sidebar shows them by job: some entries
-// are one screen, others a section of screens shown as tabs (SECTIONS).
+// Every screen (view), by id, with its one name. The sidebar shows them by
+// job: some entries are one screen, others a section of screens shown as
+// tabs (SECTIONS). Outside its tabs a section's screen is "Section › Name"
+// (placeLabel), in the palette, Back/Forward and the shortcut sheet.
 const VIEWS = [
   { id: "home", label: "Home", icon: Icon.home, C: Home },
-  { id: "wizard", label: "Development wizard", tab: "Setup", icon: Icon.wizard, C: Wizard },
-  { id: "inputs", label: "Choose input", tab: "Input", icon: Icon.inputs, C: Inputs },
-  { id: "workflow", label: "Run spec workflow", tab: "Run", icon: Icon.workflow, C: Workflow },
-  { id: "requirements", label: "Requirements", tab: "Requirements", icon: Icon.check, C: Requirements },
-  { id: "report", label: "Change report", tab: "Change report", icon: Icon.file, C: ChangeReport },
-  { id: "codemap", label: "Code map", tab: "Code map", icon: Icon.folder, C: CodeMap },
-  { id: "flowstart", label: "What's on your mind", tab: "Start", icon: Icon.spark, C: FlowStart },
-  { id: "flows", label: "Flow designer", tab: "Library", icon: Icon.flow, C: Flows },
-  { id: "flowrun", label: "Run flows", tab: "Runs", icon: Icon.run, C: FlowRun },
-  { id: "chats", label: "Chats", tab: "Chats", icon: Icon.chat, C: Chats },
-  { id: "playground", label: "Ask AI", tab: "Ask AI", icon: Icon.playground, C: Playground },
-  { id: "tools", label: "Tools", tab: "Tools", icon: Icon.tool, C: Tools },
-  { id: "knowledge", label: "Knowledge", tab: "Knowledge", icon: Icon.book, C: Knowledge },
-  { id: "skills", label: "Skills", tab: "Skills", icon: Icon.spark, C: Skills },
-  { id: "personas", label: "Personas", tab: "Personas", icon: Icon.user, C: Personas },
-  { id: "files", label: "Files", tab: "Files", icon: Icon.files, C: Files },
-  { id: "history", label: "History", tab: "History", icon: Icon.history, C: History },
+  { id: "wizard", label: "Setup", icon: Icon.wizard, C: Wizard },
+  { id: "inputs", label: "Input", icon: Icon.inputs, C: Inputs },
+  { id: "workflow", label: "Run", icon: Icon.workflow, C: Workflow },
+  { id: "requirements", label: "Requirements", icon: Icon.check, C: Requirements },
+  { id: "report", label: "Change report", icon: Icon.file, C: ChangeReport },
+  { id: "codemap", label: "Code map", icon: Icon.folder, C: CodeMap },
+  { id: "flowstart", label: "Start", icon: Icon.spark, C: FlowStart },
+  { id: "flows", label: "Designer", icon: Icon.flow, C: Flows },
+  { id: "flowrun", label: "Runs", icon: Icon.run, C: FlowRun },
+  { id: "chats", label: "Chats", icon: Icon.chat, C: Chats },
+  { id: "playground", label: "Ask AI", icon: Icon.playground, C: Playground },
+  { id: "tools", label: "Tools", icon: Icon.tool, C: Tools },
+  { id: "knowledge", label: "Knowledge", icon: Icon.book, C: Knowledge },
+  { id: "skills", label: "Skills", icon: Icon.spark, C: Skills },
+  { id: "personas", label: "Personas", icon: Icon.user, C: Personas },
+  { id: "files", label: "Files", icon: Icon.files, C: Files },
+  { id: "history", label: "History", icon: Icon.history, C: History },
   { id: "flowguide", label: "Flow step guide", icon: Icon.book, C: FlowGuide },
   { id: "hoursguide", label: "How hours saved are worked out", icon: Icon.metrics, C: HoursGuide },
-  { id: "metrics", label: "Metrics", tab: "Metrics", icon: Icon.metrics, C: Metrics },
+  { id: "metrics", label: "Metrics", icon: Icon.metrics, C: Metrics },
   { id: "appearance", label: "Settings", icon: Icon.appearance, C: Appearance },
   { id: "admin", label: "Admin", icon: Icon.shield, C: Admin },
 ];
@@ -111,6 +114,8 @@ export const SECTIONS = {
     label: "Spec workflow",
     icon: Icon.workflow,
     views: ["wizard", "inputs", "workflow", "requirements", "report", "codemap"],
+    // the first three are the workflow's steps, numbered; the rest are what it made
+    steps: 3,
     first: "workflow",
   },
   flowsec: {
@@ -138,6 +143,13 @@ export const SECTIONS = {
 const UNDER = { hoursguide: "metrics" };
 const sectionOf = (view) =>
   Object.keys(SECTIONS).find((k) => SECTIONS[k].views.includes(UNDER[view] || view)) || "";
+// a screen's name where its section's tabs are not beside it: "Flows › Runs"
+export const placeLabel = (view) => {
+  const v = viewOf(view),
+    sec = SECTIONS[sectionOf(view)];
+  if (!v) return view || "";
+  return sec ? sec.label + " › " + v.label : v.label;
+};
 
 // the sidebar: entries (a view id, or a section id) by group
 const GROUPS = [
@@ -178,20 +190,25 @@ const NAV = [
     "hoursguide",
   ].map((id) => ({
     id,
-    label: viewOf(id).label,
-    group: SECTIONS[sectionOf(id)]?.label || "Help",
+    label: placeLabel(id),
+    group: sectionOf(id) ? "Work" : "Help",
   })),
 ].filter((x, i, all) => all.findIndex((y) => y.id === x.id && y.label === x.label) === i);
 
-// Help opens at the step selected in the designer (else the introduction)
+// Help: the guide for the screen in view (in the designer, the step guide)
 const toggleHelp = () => {
   if (S.help) {
     S.help = null;
     update();
     return;
   }
-  const n = S.view === "flows" && S.fl?.flow?.nodes?.find((x) => x.id === S.fl.sel);
-  openFlowGuide(n && GUIDE_TYPES.has(n.type) ? n.type : "");
+  // the designer: the step guide at the selected step; elsewhere the guide's
+  // section for this screen (guidePages.js)
+  if (S.view === "flows" || S.view === "flowguide") {
+    const n = S.view === "flows" && S.fl?.flow?.nodes?.find((x) => x.id === S.fl.sel);
+    return openFlowGuide(n && GUIDE_TYPES.has(n.type) ? n.type : "");
+  }
+  openHelpFor(S.view);
 };
 
 // the tab a section opens on: the one you were on last
@@ -219,11 +236,21 @@ const toggleRail = () => {
   update();
 };
 
+// the backend sends OS notifications only while this window is not in
+// front (core/attention.go): tell it when that changes
+function reportFocus() {
+  const say = () => backend.SetWindowFocused?.(document.hasFocus()).catch(() => {});
+  window.addEventListener("focus", say);
+  window.addEventListener("blur", say);
+  say();
+}
+
 let booted = false;
 async function boot() {
   if (booted) return;
   booted = true;
   backend.on(onHubEvent);
+  reportFocus();
   loadPendingQuestions(); // questions asked before this window opened
   S.info = await backend.Info().catch(() => null);
   // who is signed in to GitHub (else git's user.name), for greetings (not waited for: gh can be slow)
@@ -277,6 +304,7 @@ export function App() {
       register({
         id: "keys",
         keys: ["shift+?", "?", "shift+/"],
+        overDialogs: true,
         help: [["?", "Keyboard shortcuts"]],
         run: (e) => {
           e.preventDefault();
@@ -287,7 +315,7 @@ export function App() {
         id: "help",
         keys: ["f1"],
         inFields: true,
-        help: [["f1", "Help: how each flow step works"]],
+        help: [["f1", "Help for this screen"]],
         run: (e) => {
           e.preventDefault();
           toggleHelp();
@@ -349,7 +377,7 @@ export function App() {
     return (
       <div className="app runner-mode">
         <main className="main main-full" data-view={S.view}>
-          <ErrorBoundary name={S.runnerChat ? "Chats" : "Run flows"} resetKey="runner">
+          <ErrorBoundary name={S.runnerChat ? "Chats" : "Runs"} resetKey="runner">
             {S.runnerChat ? <Chats /> : <FlowRun />}
           </ErrorBoundary>
         </main>
@@ -360,20 +388,7 @@ export function App() {
           <FilePreview />
           <DialogHost />
         </ErrorBoundary>
-        <div className="toast" aria-live="polite">
-          {S.toast && S.toastKind !== "error" && <div className="banner">{S.toast}</div>}
-        </div>
-        <div className="toast" role="alert">
-          {S.toast && S.toastKind === "error" && (
-            <div className="banner error toast-error">
-              <Icon.warn />
-              <span>{S.toast}</span>
-              <button className="icon-btn" aria-label="Close message" title="Close" onClick={hideToast}>
-                <Icon.x />
-              </button>
-            </div>
-          )}
-        </div>
+        <Toasts />
       </div>
     );
   }
@@ -487,7 +502,7 @@ export function App() {
           <div className="activity-tools">
             <button
               className={"activity-btn" + (S.help ? " active" : "")}
-              title="Help: how each flow step works, with examples (F1)"
+              title="Help for this screen (F1)"
               aria-label="Help"
               aria-expanded={!!S.help}
               onClick={toggleHelp}
@@ -497,8 +512,8 @@ export function App() {
             </button>
             <button
               className="activity-btn"
-              title="Search views, flows, chats and actions (⌘K / Ctrl+K)"
-              aria-label="Search views, flows, chats and actions"
+              title="Search views, flows, chats, tools, runs, files and actions (⌘K / Ctrl+K)"
+              aria-label="Search views, flows, chats, tools, runs, files and actions"
               onClick={openPalette}
             >
               <Icon.search />
@@ -536,9 +551,18 @@ export function App() {
             <SectionTabs sec={tabs} wf={wf} cur={cur} allDone={allDone} gate={gate} flowWait={flowWait} />
           )}
           {tabs === SECTIONS.spec && <WorkKindWizard />}
-          <ErrorBoundary name={view.label || "This view"} resetKey={S.view}>
-            <view.C />
-          </ErrorBoundary>
+          {tabs ? (
+            // the selected section tab's panel (SectionTabs idBase "sec")
+            <TabPanel idBase="sec" value={UNDER[S.view] || S.view} className="section-panel">
+              <ErrorBoundary name={placeLabel(view.id) || "This view"} resetKey={S.view}>
+                <view.C />
+              </ErrorBoundary>
+            </TabPanel>
+          ) : (
+            <ErrorBoundary name={placeLabel(view.id) || "This view"} resetKey={S.view}>
+              <view.C />
+            </ErrorBoundary>
+          )}
         </main>
         <footer className="statusbar">
           <span className="status-item status-brand">
@@ -616,7 +640,7 @@ export function App() {
           {S.ws && (
             <button
               className="status-item status-btn"
-              title={S.ws.root + " · open Choose input"}
+              title={S.ws.root + " · open Spec workflow › Input"}
               onClick={() => go("inputs")}
             >
               {S.ws.root.split("/").slice(-2).join("/")}
@@ -698,16 +722,37 @@ export function App() {
         <HelpPanel />
       </ErrorBoundary>
       <ErrorBoundary floating name="Keyboard shortcuts">
-        <KeysSheet viewLabel={viewOf(S.view)?.label} />
+        <KeysSheet viewLabel={placeLabel(S.view)} />
       </ErrorBoundary>
+      <Toasts />
+    </>
+  );
+}
+
+// Toasts: the message of the moment, polite or (errors) an alert, with its
+// action's button when it has one (store.js toast)
+function Toasts() {
+  const act = S.toastAction && (
+    <button className="btn secondary toast-act" onClick={toastAct}>
+      {S.toastAction.label}
+    </button>
+  );
+  return (
+    <>
       <div className="toast" aria-live="polite" onMouseEnter={toastHold} onMouseLeave={toastRelease}>
-        {S.toast && S.toastKind !== "error" && <div className="banner">{S.toast}</div>}
+        {S.toast && S.toastKind !== "error" && (
+          <div className={"banner" + (act ? " toast-with-act" : "")}>
+            <span>{S.toast}</span>
+            {act}
+          </div>
+        )}
       </div>
       <div className="toast" role="alert" onMouseEnter={toastHold} onMouseLeave={toastRelease}>
         {S.toast && S.toastKind === "error" && (
           <div className="banner error toast-error">
             <Icon.warn />
             <span>{S.toast}</span>
+            {act}
             <button className="icon-btn" aria-label="Close message" title="Close" onClick={hideToast}>
               <Icon.x />
             </button>
@@ -718,44 +763,51 @@ export function App() {
   );
 }
 
-// SectionTabs: a section's screens as tabs (Spec workflow: Setup · Input ·
-// Run; Flows: Start · Library · Runs · Chats · Ask AI), with what each needs at a glance
+// SectionTabs: a section's screens as tabs (Spec workflow: 1 Setup · 2 Input ·
+// 3 Run | Requirements · Change report · Code map; Flows: Start · Designer ·
+// Runs · Chats · Ask AI), with what each needs at a glance. Only the Spec
+// workflow's steps are numbered; what they made sits after a divider.
 function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
   return (
     <nav className="section-tabs" aria-label={sec.label}>
       <span className="section-tabs-title">{sec.label}</span>
-      <div className="section-tabs-list" role="tablist">
-        {sec.views.map((id, i) => {
-          const v = viewOf(id),
-            on = (UNDER[S.view] || S.view) === id;
-          return (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={on}
-              className={"section-tab" + (on ? " on" : "")}
-              title={v.label}
-              onClick={() => {
-                S.view = id;
-                update();
-              }}
-            >
-              {sec === SECTIONS.spec && <span className="section-tab-num">{i + 1}</span>}
-              {v.tab}
-              {id === "inputs" && S.ws?.speckit?.initialized && <Icon.check />}
-              {id === "workflow" && wf?.steps?.length > 0 && !allDone && (
-                <span className="section-tab-meta">
-                  step {cur + 1}/{wf.steps.length}
-                </span>
-              )}
-              {id === "workflow" && gate && <span className="badge badge-warn">approval</span>}
-              {id === "flowrun" && flowWait.length > 0 && (
-                <span className="badge badge-warn">{flowWait.length} waiting</span>
-              )}
-            </button>
-          );
+      <Tabs
+        className="section-tabs-list"
+        tabClass="section-tab"
+        onClass="on"
+        label={sec.label}
+        idBase="sec"
+        items={sec.views.map((id, i) => {
+          const step = sec.steps && i < sec.steps;
+          return {
+            id,
+            className:
+              (sec.steps && !step ? "section-tab-after" : "") +
+              (sec.steps && i === sec.steps ? " section-tab-first-after" : ""),
+            label: (
+              <>
+                {step && <span className="section-tab-num">{i + 1}</span>}
+                {viewOf(id).label}
+                {id === "inputs" && S.ws?.speckit?.initialized && <Icon.check />}
+                {id === "workflow" && wf?.steps?.length > 0 && !allDone && (
+                  <span className="section-tab-meta">
+                    step {cur + 1}/{wf.steps.length}
+                  </span>
+                )}
+                {id === "workflow" && gate && <span className="badge badge-warn">approval</span>}
+                {id === "flowrun" && flowWait.length > 0 && (
+                  <span className="badge badge-warn">{flowWait.length} waiting</span>
+                )}
+              </>
+            ),
+          };
         })}
-      </div>
+        value={UNDER[S.view] || S.view}
+        onChange={(id) => {
+          S.view = id;
+          update();
+        }}
+      />
       {sec === SECTIONS.spec && <WorkKindChip />}
     </nav>
   );
@@ -766,7 +818,9 @@ const placeName = (e) => {
   if (!e) return "";
   const v = VIEWS.find((x) => x.id === e.view);
   const key = String(e.key || "").replace(/^(run|flow):/, "");
-  return (v?.label || e.view) + (key ? " · " + (key.length > 28 ? key.slice(0, 27) + "…" : key) : "");
+  return (
+    (v ? placeLabel(v.id) : e.view) + (key ? " · " + (key.length > 28 ? key.slice(0, 27) + "…" : key) : "")
+  );
 };
 function NavArrows() {
   const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform || navigator.userAgent);

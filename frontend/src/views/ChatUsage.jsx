@@ -2,8 +2,8 @@
 // calls (chat.Usage on the Go side: per answer on each message, totals on
 // the session, the setup apart). An ⓘ on each answer and one in the chat's
 // header show it on hover; the header's opens the whole picture in a dialog.
-import { useEffect, useState } from "react";
-import { Icon } from "../ui.jsx";
+import { useState } from "react";
+import { Icon, Modal } from "../ui.jsx";
 import { toast } from "../store.js";
 
 export const kfmt = (n) =>
@@ -208,17 +208,6 @@ function Card({ label, value, sub }) {
 }
 
 export function UsageDialog({ s, msgs, onClose }) {
-  useEffect(() => {
-    const key = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [onClose]);
   const q = s.usage || {},
     su = s.setupUsage || {},
     all = sessionTotals(s);
@@ -256,193 +245,184 @@ export function UsageDialog({ s, msgs, onClose }) {
       .catch(() => toast("Could not copy.", "error"));
   };
   return (
-    <div
-      className="modal-backdrop dlg-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    <Modal
+      title="Usage"
+      sub={
+        <>
+          {s.title || "New session"} · {s.flowName}
+          {s.agent ? " · " + s.agent : ""}
+          {s.model ? " · " + s.model : ""}
+        </>
+      }
+      closeButton
+      onClose={onClose}
+      className="usage-dlg"
     >
-      <div className="dlg usage-dlg" role="dialog" aria-modal="true" aria-labelledby="usage-title">
-        <header className="usage-head">
-          <div>
-            <h3 id="usage-title">Usage</h3>
-            <small className="muted">
-              {s.title || "New session"} · {s.flowName}
-              {s.agent ? " · " + s.agent : ""}
-              {s.model ? " · " + s.model : ""}
-            </small>
+      <div className="usage-cards">
+        <Card
+          label="Questions"
+          value={qa.length.toLocaleString()}
+          sub={avgMs ? "avg " + secs(Math.round(avgMs)) + " per answer" : "none answered yet"}
+        />
+        <Card
+          label="AI prompts"
+          value={(all.prompts || 0).toLocaleString()}
+          sub={plural(all.modelCalls || 0, "model call")}
+        />
+        <Card
+          label="Premium requests"
+          value={(all.premiumRequests || 0).toLocaleString()}
+          sub={copilot ? "GitHub Copilot" : "only Copilot counts these"}
+        />
+        <Card
+          label="Tokens"
+          value={kfmt(totalTokens)}
+          sub={`${kfmt(all.inputTokens)} in · ${kfmt(all.outputTokens)} out · ${cachedPct}% cached`}
+        />
+        <Card
+          label="Cost"
+          value={usd(all.costUsd)}
+          sub={all.costUsd ? "as the AI reported it" : "not reported (Copilot: see premium requests)"}
+        />
+        <Card
+          label="Tool calls"
+          value={toolsOf(all).toLocaleString()}
+          sub={
+            `${all.toolRuns || 0} Chatflow · ${all.dataRuns || 0} data · ${all.toolErrors || 0} failed` +
+            (all.recipes ? ` · ${all.recipes} from saved queries, no AI` : "")
+          }
+        />
+      </div>
+
+      <section className="usage-sec">
+        <h4>Where it went</h4>
+        <table className="usage-table">
+          <thead>
+            <tr>
+              <th>Part</th>
+              <th className="num">Prompts</th>
+              <th className="num">Tokens</th>
+              <th className="num">Premium</th>
+              <th className="num">Cost</th>
+              <th className="num">Time</th>
+              <th className="usage-bar-col">Share of tokens</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ["Setup (loading the data)", su],
+              ["Questions (the chat and its tools)", q],
+            ].map(([name, u]) => (
+              <tr key={name}>
+                <td>{name}</td>
+                <td className="num">{u.prompts || 0}</td>
+                <td className="num">{kfmt(tokensOf(u))}</td>
+                <td className="num">{u.premiumRequests || 0}</td>
+                <td className="num">{usd(u.costUsd)}</td>
+                <td className="num">{secs(u.durationMs)}</td>
+                <td className="usage-bar-col">
+                  <span className="usage-bar">
+                    <i style={{ width: share(u) + "%" }} />
+                  </span>
+                  <small className="muted">{share(u)}%</small>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="usage-sec">
+        <h4>Per question</h4>
+        {qa.length ? (
+          <div className="usage-scroll">
+            <table className="usage-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Question</th>
+                  <th className="num">Prompts</th>
+                  <th className="num">Tools</th>
+                  <th className="num">Tokens</th>
+                  <th className="num">Premium</th>
+                  <th className="num">Cost</th>
+                  <th className="num">Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {qa.map(({ q: qm, a }, i) => {
+                  const u = a.usage;
+                  return (
+                    <tr key={a.id}>
+                      <td className="muted">{i + 1}</td>
+                      <td className="usage-q" title={qm?.text}>
+                        {qm?.text || "—"}
+                        {a.error && <span className="badge badge-warn">{a.error}</span>}
+                      </td>
+                      <td className="num">{u ? u.prompts || 0 : "—"}</td>
+                      <td className="num">
+                        {u ? toolsOf(u) : "—"}
+                        {u?.toolErrors ? <small className="usage-err"> ({u.toolErrors} failed)</small> : null}
+                      </td>
+                      <td className="num">{u ? kfmt(tokensOf(u)) : "—"}</td>
+                      <td className="num">{u ? u.premiumRequests || 0 : "—"}</td>
+                      <td className="num">{u ? usd(u.costUsd) : "—"}</td>
+                      <td className="num">{u ? secs(u.durationMs) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <button className="icon-btn" aria-label="Close" onClick={onClose}>
-            <Icon.x />
-          </button>
-        </header>
+        ) : (
+          <p className="muted">No questions yet.</p>
+        )}
+        {measured.length < qa.length && (
+          <small className="muted">— : answered before the app measured usage per answer.</small>
+        )}
+      </section>
 
-        <div className="usage-cards">
-          <Card
-            label="Questions"
-            value={qa.length.toLocaleString()}
-            sub={avgMs ? "avg " + secs(Math.round(avgMs)) + " per answer" : "none answered yet"}
-          />
-          <Card
-            label="AI prompts"
-            value={(all.prompts || 0).toLocaleString()}
-            sub={plural(all.modelCalls || 0, "model call")}
-          />
-          <Card
-            label="Premium requests"
-            value={(all.premiumRequests || 0).toLocaleString()}
-            sub={copilot ? "GitHub Copilot" : "only Copilot counts these"}
-          />
-          <Card
-            label="Tokens"
-            value={kfmt(totalTokens)}
-            sub={`${kfmt(all.inputTokens)} in · ${kfmt(all.outputTokens)} out · ${cachedPct}% cached`}
-          />
-          <Card
-            label="Cost"
-            value={usd(all.costUsd)}
-            sub={all.costUsd ? "as the AI reported it" : "not reported (Copilot: see premium requests)"}
-          />
-          <Card
-            label="Tool calls"
-            value={toolsOf(all).toLocaleString()}
-            sub={
-              `${all.toolRuns || 0} Chatflow · ${all.dataRuns || 0} data · ${all.toolErrors || 0} failed` +
-              (all.recipes ? ` · ${all.recipes} from saved queries, no AI` : "")
-            }
-          />
-        </div>
-
+      {tl.length > 0 && (
         <section className="usage-sec">
-          <h4>Where it went</h4>
+          <h4>Tools</h4>
           <table className="usage-table">
             <thead>
               <tr>
-                <th>Part</th>
-                <th className="num">Prompts</th>
-                <th className="num">Tokens</th>
-                <th className="num">Premium</th>
-                <th className="num">Cost</th>
-                <th className="num">Time</th>
-                <th className="usage-bar-col">Share of tokens</th>
+                <th>Tool</th>
+                <th className="num">Calls</th>
+                <th className="num">Failed</th>
+                <th className="num">Avg time</th>
+                <th className="num">AI tokens</th>
               </tr>
             </thead>
             <tbody>
-              {[
-                ["Setup (loading the data)", su],
-                ["Questions (the chat and its tools)", q],
-              ].map(([name, u]) => (
-                <tr key={name}>
-                  <td>{name}</td>
-                  <td className="num">{u.prompts || 0}</td>
-                  <td className="num">{kfmt(tokensOf(u))}</td>
-                  <td className="num">{u.premiumRequests || 0}</td>
-                  <td className="num">{usd(u.costUsd)}</td>
-                  <td className="num">{secs(u.durationMs)}</td>
-                  <td className="usage-bar-col">
-                    <span className="usage-bar">
-                      <i style={{ width: share(u) + "%" }} />
-                    </span>
-                    <small className="muted">{share(u)}%</small>
+              {tl.map((t) => (
+                <tr key={t.title}>
+                  <td>
+                    {t.title} {t.builtin && <span className="badge">built in</span>}
                   </td>
+                  <td className="num">{t.runs}</td>
+                  <td className="num">{t.failed ? <span className="usage-err">{t.failed}</span> : 0}</td>
+                  <td className="num">{secs(Math.round(t.ms / t.runs))}</td>
+                  <td className="num">{t.tokens ? kfmt(t.tokens) : "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </section>
+      )}
 
-        <section className="usage-sec">
-          <h4>Per question</h4>
-          {qa.length ? (
-            <div className="usage-scroll">
-              <table className="usage-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Question</th>
-                    <th className="num">Prompts</th>
-                    <th className="num">Tools</th>
-                    <th className="num">Tokens</th>
-                    <th className="num">Premium</th>
-                    <th className="num">Cost</th>
-                    <th className="num">Time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {qa.map(({ q: qm, a }, i) => {
-                    const u = a.usage;
-                    return (
-                      <tr key={a.id}>
-                        <td className="muted">{i + 1}</td>
-                        <td className="usage-q" title={qm?.text}>
-                          {qm?.text || "—"}
-                          {a.error && <span className="badge badge-warn">{a.error}</span>}
-                        </td>
-                        <td className="num">{u ? u.prompts || 0 : "—"}</td>
-                        <td className="num">
-                          {u ? toolsOf(u) : "—"}
-                          {u?.toolErrors ? (
-                            <small className="usage-err"> ({u.toolErrors} failed)</small>
-                          ) : null}
-                        </td>
-                        <td className="num">{u ? kfmt(tokensOf(u)) : "—"}</td>
-                        <td className="num">{u ? u.premiumRequests || 0 : "—"}</td>
-                        <td className="num">{u ? usd(u.costUsd) : "—"}</td>
-                        <td className="num">{u ? secs(u.durationMs) : "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="muted">No questions yet.</p>
-          )}
-          {measured.length < qa.length && (
-            <small className="muted">— : answered before the app measured usage per answer.</small>
-          )}
-        </section>
-
-        {tl.length > 0 && (
-          <section className="usage-sec">
-            <h4>Tools</h4>
-            <table className="usage-table">
-              <thead>
-                <tr>
-                  <th>Tool</th>
-                  <th className="num">Calls</th>
-                  <th className="num">Failed</th>
-                  <th className="num">Avg time</th>
-                  <th className="num">AI tokens</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tl.map((t) => (
-                  <tr key={t.title}>
-                    <td>
-                      {t.title} {t.builtin && <span className="badge">built in</span>}
-                    </td>
-                    <td className="num">{t.runs}</td>
-                    <td className="num">{t.failed ? <span className="usage-err">{t.failed}</span> : 0}</td>
-                    <td className="num">{secs(Math.round(t.ms / t.runs))}</td>
-                    <td className="num">{t.tokens ? kfmt(t.tokens) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        )}
-
-        <footer className="row-actions dlg-actions">
-          <small className="muted usage-foot">
-            Tokens and cost are what the AI reported; Copilot counts premium requests instead of cost.
-          </small>
-          <button className="btn secondary" onClick={copy}>
-            <Icon.copy /> Copy as Markdown
-          </button>
-          <button className="btn primary" onClick={onClose}>
-            Close
-          </button>
-        </footer>
-      </div>
-    </div>
+      <footer className="row-actions dlg-actions">
+        <small className="muted usage-foot">
+          Tokens and cost are what the AI reported; Copilot counts premium requests instead of cost.
+        </small>
+        <button className="btn secondary" onClick={copy}>
+          <Icon.copy /> Copy as Markdown
+        </button>
+        <button className="btn primary" onClick={onClose}>
+          Close
+        </button>
+      </footer>
+    </Modal>
   );
 }

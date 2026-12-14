@@ -33,7 +33,7 @@ func scheduleFlowInfo() extension.BuiltinInfo {
 			"Input values can use what started the run: {{trigger.flow}} {{trigger.run}} {{trigger.status}} {{trigger.output}} {{trigger.error}} (flow), {{trigger.files}} {{trigger.file}} (files). " +
 			"Times are the computer's local time: dates YYYY-MM-DDTHH:MM, times of day HH:MM. inputs gives values for the flow's non-secret inputs. " +
 			"Secret inputs cannot be given here: tell the user to enter them in the Flow Designer (Inputs step, the schedule's Secrets), where they are saved encrypted. " +
-			"action set with a trigger_id that exists changes only the fields you give; without one it adds a schedule. Runs started by a schedule show as \"scheduled\" in Run flows and Run History.",
+			"action set with a trigger_id that exists changes only the fields you give; without one it adds a schedule. Runs started by a schedule show as \"scheduled\" in Flows › Runs and Activity › History.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

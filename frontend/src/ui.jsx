@@ -1,5 +1,6 @@
 // Shared icons and small components.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { openLayer, useLayer } from "./shortcuts.js";
 import { STEP_STATUS_LABEL } from "./labels.js";
 export { STEP_STATUS_LABEL as STATUS_LABEL };
 const svgProps = {
@@ -487,6 +488,154 @@ export function PaneHandle({
   );
 }
 
+// Modal: a dialog over the screen. A dimmed backdrop and a box with a header
+// (title; optionally an icon, a line under it and a close ×). Esc, a click on
+// the backdrop or × closes it, but not while `busy`. It is a layer
+// (shortcuts.js), so Esc closes it and nothing under it; a11y.js keeps Tab
+// inside it and gives focus back when it closes. Render it only while open.
+//   title, sub, icon, closeButton: the header (no title: pass `label`)
+//   className: the box's own classes (its width, its layout)
+//   as="form" with onSubmit: a box that is a form (Enter submits)
+//   footer: buttons, in a row at the bottom right
+export function Modal({
+  title,
+  sub,
+  icon,
+  label,
+  onClose,
+  busy = false,
+  closeButton = false,
+  className = "",
+  as: Box = "div",
+  onSubmit,
+  boxRef,
+  footer,
+  children,
+}) {
+  const id = useId();
+  const close = () => {
+    if (busy) return false;
+    onClose();
+  };
+  useLayer(true, close);
+  return (
+    <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <Box
+        className={("dlg " + className).trim()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? id : undefined}
+        aria-label={title ? undefined : label}
+        ref={boxRef}
+        onSubmit={onSubmit}
+      >
+        {(title || closeButton) && (
+          <header className="dlg-head">
+            {icon && (
+              <span className="ct-icon" aria-hidden="true">
+                {icon}
+              </span>
+            )}
+            <div className="dlg-head-text">
+              {title && <h3 id={id}>{title}</h3>}
+              {sub && <div className="dlg-sub muted">{sub}</div>}
+            </div>
+            {closeButton && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close"
+                title="Close (Esc)"
+                onClick={close}
+              >
+                <Icon.x />
+              </button>
+            )}
+          </header>
+        )}
+        {children}
+        {footer && <div className="row-actions dlg-actions">{footer}</div>}
+      </Box>
+    </div>
+  );
+}
+
+// Tabs: a row of tabs with the keys people expect (WAI-ARIA tabs): only the
+// selected tab is in the Tab order; ← → move to the previous or next tab and
+// select it, Home and End to the first and last (disabled ones are skipped).
+//   items: [{ id, label, title, disabled, className }] (label may be JSX)
+//   value, onChange(id): the selected tab
+//   idBase: each tab gets the id `${idBase}-${id}` and controls the panel
+//     `${idBase}-panel` (TabPanel with the same idBase)
+//   className: the list's classes; tabClass: each tab's; onClass: the class
+//     the selected tab adds ("on", "active"; none when aria-selected styles it)
+export function Tabs({
+  items,
+  value,
+  onChange,
+  label,
+  idBase,
+  className = "tabs",
+  tabClass = "tab",
+  onClass = "",
+}) {
+  const list = useRef(null);
+  const live = items.filter((t) => !t.disabled);
+  const key = (e) => {
+    const k = live.findIndex((t) => t.id === value);
+    const to =
+      e.key === "ArrowRight"
+        ? live[(k + 1) % live.length]
+        : e.key === "ArrowLeft"
+          ? live[(k - 1 + live.length) % live.length]
+          : e.key === "Home"
+            ? live[0]
+            : e.key === "End"
+              ? live[live.length - 1]
+              : null;
+    if (!to) return;
+    e.preventDefault();
+    if (to.id !== value) onChange(to.id);
+    const i = items.indexOf(to);
+    setTimeout(() => list.current?.querySelectorAll('[role="tab"]')[i]?.focus(), 0);
+  };
+  // when nothing selected is in the list (a view outside it), the first tab takes Tab
+  const tabbable = items.some((t) => t.id === value && !t.disabled) ? value : live[0]?.id;
+  return (
+    <div className={className} role="tablist" aria-label={label} ref={list} onKeyDown={key}>
+      {items.map((t) => {
+        const on = t.id === value;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={idBase ? `${idBase}-${t.id}` : undefined}
+            aria-selected={on}
+            aria-controls={idBase ? `${idBase}-panel` : undefined}
+            tabIndex={t.id === tabbable ? 0 : -1}
+            className={[tabClass, on && onClass, t.className].filter(Boolean).join(" ")}
+            disabled={t.disabled}
+            title={t.title}
+            onClick={() => !on && onChange(t.id)}
+          >
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// TabPanel: what the selected tab of <Tabs idBase> shows
+export function TabPanel({ idBase, value, className, children }) {
+  return (
+    <div id={`${idBase}-panel`} role="tabpanel" aria-labelledby={`${idBase}-${value}`} className={className}>
+      {children}
+    </div>
+  );
+}
+
 // usePopover: open state for a button + popover that closes on Esc (focus back
 // on the button) and on a click outside the wrapper.
 export function usePopover() {
@@ -498,18 +647,14 @@ export function usePopover() {
     const down = (e) => {
       if (!wrap.current?.contains(e.target)) setOpen(false);
     };
-    const key = (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-        btn.current?.focus();
-      }
-    };
     window.addEventListener("mousedown", down);
-    window.addEventListener("keydown", key, true);
+    const off = openLayer(() => {
+      setOpen(false);
+      btn.current?.focus();
+    });
     return () => {
       window.removeEventListener("mousedown", down);
-      window.removeEventListener("keydown", key, true);
+      off();
     };
   }, [open]);
   return { open, setOpen, wrap, btn };

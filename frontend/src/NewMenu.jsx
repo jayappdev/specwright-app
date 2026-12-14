@@ -1,6 +1,7 @@
 // The "+ New" menu: start anything from anywhere (the sidebar's + New, Home,
 // ⌘N). One list, so every screen creates things the same way.
 import { useEffect, useRef, useState } from "react";
+import { openLayer } from "./shortcuts.js";
 import { backend } from "./backend.js";
 import { S, update } from "./store.js";
 import { Icon } from "./ui.jsx";
@@ -35,23 +36,18 @@ export function NewMenuHost() {
     const down = (e) => {
       if (!box.current?.contains(e.target)) close();
     };
-    const key = (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        close();
-      }
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const all = [...box.current.querySelectorAll("button")],
-          k = all.indexOf(document.activeElement);
-        all[(k + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus();
-      }
+    // ↑ ↓ move between the items; Esc closes (the menu is the top layer)
+    const move = (e) => {
+      e.preventDefault();
+      const all = [...box.current.querySelectorAll("button")],
+        k = all.indexOf(document.activeElement);
+      all[(k + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus();
     };
     window.addEventListener("mousedown", down);
-    window.addEventListener("keydown", key, true);
+    const off = openLayer(close, [{ keys: ["arrowdown", "arrowup"], run: move }]);
     return () => {
       window.removeEventListener("mousedown", down);
-      window.removeEventListener("keydown", key, true);
+      off();
     };
   }, [m]);
   if (!m) return null;

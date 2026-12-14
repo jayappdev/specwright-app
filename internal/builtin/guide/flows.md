@@ -6,7 +6,7 @@ with **Inputs** (what you give it each run), does work with **tools**,
 **AI** and data steps, and ends in **outputs** (a report shown, a file
 saved, a tool called).
 
-Flows are made in the **Flow designer** (Flows › Library › open or New),
+Flows are made in the designer (**Flows › Designer** › open or New),
 by describing them to the AI (**Flows › Start**, or **New with AI**), or
 from a chat (a chat's steps can be saved as a flow).
 

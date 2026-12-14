@@ -101,7 +101,7 @@ export function PackagesCard({ index }) {
       await loadPackages();
       const sk = await backend.SpecKitInfo().catch(() => null);
       toast(
-        "Package settings saved to .codegen/packages.json." +
+        "Package settings saved for this project." +
           (sk?.downloading ? " Spec Kit is now being downloaded through this proxy." : ""),
       );
     } catch (e) {

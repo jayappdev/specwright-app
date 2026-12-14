@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, putFlowRun } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Modal, Skeleton } from "../../ui.jsx";
 import { LIVE, frs, openRun, showFlowRun } from "./model.jsx";
 
 export const canRerun = (st, s) => !LIVE.includes(st.status) && s.type !== "start";
@@ -83,7 +83,7 @@ export function RerunPanel() {
   };
   return (
     <div className="fr-fix fr-rerun" role="region" aria-label={"Run again from " + (p?.title || "this step")}>
-      {!p && !x.error && <p className="muted">Loading…</p>}
+      {!p && !x.error && <Skeleton rows={2} />}
       {p && (
         <>
           <p className="muted fl-help">
@@ -307,62 +307,54 @@ export function CompareDialog() {
   const t = now?.trial;
   const label = (st) => `${st.flowName}${st.flowId !== was?.flowId || st === now ? "" : ""}`;
   return (
-    <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="dlg fr-compare" role="dialog" aria-modal="true" aria-label="Compare two runs">
-        <div className="fr-compare-head">
-          <h3>Compare runs</h3>
-          <button className="icon-btn" aria-label="Close" onClick={close}>
-            <Icon.x />
-          </button>
-        </div>
-        {err && <div className="banner error">{err}</div>}
-        {!runs && !err && <p className="muted">Loading…</p>}
-        {runs && (
-          <>
-            <div className="fr-compare-grid fr-compare-cols">
-              <span />
-              <b>
-                Earlier · {label(was)} · {new Date(was.started).toLocaleString()}
-              </b>
-              <b>
-                This run · {label(now)} · {new Date(now.started).toLocaleString()}
-              </b>
-            </div>
-            <div className="fr-compare-body">
-              {ids.map((id) => {
-                const a = was.steps.find((s) => s.id === id),
-                  b = now.steps.find((s) => s.id === id);
-                if ((a || b)?.type === "start") return null;
-                const edited = t?.edited?.includes(id),
-                  reused = t?.reused?.includes(id) && !edited,
-                  changedStep =
-                    t?.changed?.includes(id) || t?.steps?.some((x) => x.id === id) || t?.from === id;
-                const same = a && b && (a.output || "") === (b.output || "") && a.status === b.status;
-                return (
-                  <div key={id} className={"fr-compare-grid fr-compare-row" + (same ? " same" : "")}>
-                    <div className="fr-compare-step">
-                      <b>{(b || a).title}</b>
-                      {changedStep && <span className="badge badge-info">changed</span>}
-                      {edited && <span className="badge badge-info">changed by hand</span>}
-                      {reused && <span className="badge">reused</span>}
-                      {!a && <span className="badge badge-info">new</span>}
-                      {!b && <span className="badge">removed</span>}
-                      {a && b && !reused && !edited && (
-                        <span className={"badge " + (same ? "" : "badge-warn")}>
-                          {same ? "same" : "different"}
-                        </span>
-                      )}
-                    </div>
-                    <StepCell s={a} />
-                    <StepCell s={b} />
+    <Modal title="Compare runs" closeButton onClose={close} className="fr-compare">
+      {err && <div className="banner error">{err}</div>}
+      {!runs && !err && <p className="muted">Loading…</p>}
+      {runs && (
+        <>
+          <div className="fr-compare-grid fr-compare-cols">
+            <span />
+            <b>
+              Earlier · {label(was)} · {new Date(was.started).toLocaleString()}
+            </b>
+            <b>
+              This run · {label(now)} · {new Date(now.started).toLocaleString()}
+            </b>
+          </div>
+          <div className="fr-compare-body">
+            {ids.map((id) => {
+              const a = was.steps.find((s) => s.id === id),
+                b = now.steps.find((s) => s.id === id);
+              if ((a || b)?.type === "start") return null;
+              const edited = t?.edited?.includes(id),
+                reused = t?.reused?.includes(id) && !edited,
+                changedStep =
+                  t?.changed?.includes(id) || t?.steps?.some((x) => x.id === id) || t?.from === id;
+              const same = a && b && (a.output || "") === (b.output || "") && a.status === b.status;
+              return (
+                <div key={id} className={"fr-compare-grid fr-compare-row" + (same ? " same" : "")}>
+                  <div className="fr-compare-step">
+                    <b>{(b || a).title}</b>
+                    {changedStep && <span className="badge badge-info">changed</span>}
+                    {edited && <span className="badge badge-info">changed by hand</span>}
+                    {reused && <span className="badge">reused</span>}
+                    {!a && <span className="badge badge-info">new</span>}
+                    {!b && <span className="badge">removed</span>}
+                    {a && b && !reused && !edited && (
+                      <span className={"badge " + (same ? "" : "badge-warn")}>
+                        {same ? "same" : "different"}
+                      </span>
+                    )}
                   </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+                  <StepCell s={a} />
+                  <StepCell s={b} />
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }
 
@@ -420,48 +412,50 @@ export function TryVersionDialog() {
     }
   };
   return (
-    <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="dlg fr-tryversion" role="dialog" aria-modal="true" aria-label="Try on an earlier run">
-        <h3>Try {k.name} on an earlier run</h3>
-        <p className="dlg-msg">
-          It runs with that run's inputs. Steps this version did not change keep that run's results; the
-          changed steps and the ones after them run again. Then compare the two runs.
-        </p>
-        {k.runs === null && !k.error && <p className="muted">Loading…</p>}
-        {k.runs?.length === 0 && (
-          <p className="muted">No finished runs of the earlier versions yet: run one of them first.</p>
-        )}
-        {k.runs?.length > 0 && (
-          <div className="fr-tryversion-list" role="radiogroup" aria-label="Earlier runs">
-            {k.runs.slice(0, 20).map((x) => (
-              <label key={x.id} className="check">
-                <input
-                  type="radio"
-                  name="tv-run"
-                  checked={k.sel === x.id}
-                  onChange={() => ((k.sel = x.id), update())}
-                />{" "}
-                <span>
-                  <b>{x.title || x.workflow}</b>{" "}
-                  <span className="muted">
-                    · {new Date(x.started).toLocaleString()} · {x.state === "done" ? "finished" : "failed"}
-                  </span>
+    <Modal
+      title={`Try ${k.name} on an earlier run`}
+      onClose={close}
+      busy={!!k.busy}
+      className="fr-tryversion"
+    >
+      <p className="dlg-msg">
+        It runs with that run's inputs. Steps this version did not change keep that run's results; the changed
+        steps and the ones after them run again. Then compare the two runs.
+      </p>
+      {k.runs === null && !k.error && <Skeleton rows={3} />}
+      {k.runs?.length === 0 && (
+        <p className="muted">No finished runs of the earlier versions yet: run one of them first.</p>
+      )}
+      {k.runs?.length > 0 && (
+        <div className="fr-tryversion-list" role="radiogroup" aria-label="Earlier runs">
+          {k.runs.slice(0, 20).map((x) => (
+            <label key={x.id} className="check">
+              <input
+                type="radio"
+                name="tv-run"
+                checked={k.sel === x.id}
+                onChange={() => ((k.sel = x.id), update())}
+              />{" "}
+              <span>
+                <b>{x.title || x.workflow}</b>{" "}
+                <span className="muted">
+                  · {new Date(x.started).toLocaleString()} · {x.state === "done" ? "finished" : "failed"}
                 </span>
-              </label>
-            ))}
-          </div>
-        )}
-        {k.error && <div className="banner error">{k.error}</div>}
-        <div className="row-actions">
-          <button className="btn primary" disabled={!k.sel || k.busy} onClick={go}>
-            <Icon.run /> {k.busy ? "Starting…" : "Try it"}
-          </button>
-          <button className="btn secondary" onClick={close}>
-            Cancel
-          </button>
+              </span>
+            </label>
+          ))}
         </div>
+      )}
+      {k.error && <div className="banner error">{k.error}</div>}
+      <div className="row-actions">
+        <button className="btn primary" disabled={!k.sel || k.busy} onClick={go}>
+          <Icon.run /> {k.busy ? "Starting…" : "Try it"}
+        </button>
+        <button className="btn secondary" onClick={close}>
+          Cancel
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -172,7 +172,10 @@ export async function archiveTool(d) {
     return false;
   try {
     const r = await backend.ArchiveTool(d.name);
-    toast(`Deleted ${(r.tools || [d.name]).join(", ")}. Archived in ${r.path}.`);
+    toast(`Deleted ${(r.tools || [d.name]).join(", ")}. Archived in ${r.path}.`, "info", {
+      label: "Show in folder",
+      run: () => backend.RevealPath(r.path),
+    });
     S.tb = tbDefaults();
     if (S.cx) S.cx.sel = "";
     await refreshExtensions();

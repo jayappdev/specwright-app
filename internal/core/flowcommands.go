@@ -132,7 +132,7 @@ func (h *Hub) checkFlowCommands(root string, f *flow.Flow) error {
 	if len(missing) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %s. Review and approve them in Run flows first", ErrCommandsNotApproved, strings.Join(missing, "; "))
+	return fmt.Errorf("%w: %s. Review and approve them in Flows › Runs first", ErrCommandsNotApproved, strings.Join(missing, "; "))
 }
 
 // FlowCommands lists the command steps of a saved flow and whether each is approved.

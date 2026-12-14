@@ -41,8 +41,23 @@
   background: var(--select-bg, var(--hover));
   color: var(--select-fg, inherit);
 }
-.cmd-list li small {
+/* the name keeps its line; a long hint (a file's folder) is cut at its start,
+   so the end of the path stays in view */
+.cmd-list li > span {
   flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmd-list li small {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: right;
 }
 .cmd-empty {
   cursor: default !important;

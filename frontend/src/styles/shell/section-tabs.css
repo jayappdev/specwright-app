@@ -4,6 +4,16 @@
   min-height: 0;
   height: auto;
 }
+/* the tab panel (App.jsx) holds the view: it sizes it as main did */
+.section-panel {
+  display: flex;
+  flex-direction: column;
+}
+.section-panel > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
 /* the kind-of-work wizard (views/WorkKind.jsx) keeps its own height */
 .main.has-tabs > .wk {
   flex: none;
@@ -73,6 +83,23 @@
   background: var(--focus);
   color: #fff;
 }
+/* Spec workflow: what the steps made (Requirements, Change report, Code
+   map), set apart from the numbered steps by a divider and a lighter weight */
+.section-tab-after {
+  font-weight: 400;
+}
+.section-tab-first-after {
+  position: relative;
+  margin-left: 13px;
+}
+.section-tab-first-after::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 30%;
+  bottom: 30%;
+  border-left: 1px solid var(--border);
+}
 .section-tab-meta {
   font-size: 11.5px;
   color: var(--muted);
@@ -81,4 +108,28 @@
 /* the screens under the tabs fill what is left, not the whole window */
 .main.has-tabs .files.chats {
   height: auto;
+}
+/* a narrow window: one line of tabs. The sidebar already names the section,
+   so its title goes; gaps tighten, and the tabs scroll sideways if a long
+   kind of work still leaves too little room */
+@media (max-width: 1099px) {
+  .section-tabs {
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .section-tabs-title {
+    display: none;
+  }
+  .section-tabs-list {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .section-tab {
+    padding: 0 9px;
+    white-space: nowrap;
+  }
+  .section-tabs > :last-child {
+    white-space: nowrap;
+  }
 }

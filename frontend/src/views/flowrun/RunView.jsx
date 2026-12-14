@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ContentView } from "../../ContentView.jsx";
 import { backend } from "../../backend.js";
 import { S, update, toast, errMsg, fmtMs } from "../../store.js";
-import { Icon, Pill, Crumbs } from "../../ui.jsx";
+import { Icon, Pill, Crumbs, Tabs } from "../../ui.jsx";
 import { StepIcon } from "../flows/model.jsx";
 import { RunPanel } from "../../components/RunPanel.jsx";
 import { continueInPlayground } from "../Playground.jsx";
@@ -21,6 +21,27 @@ import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../../labels.js";
 import { LIVE, decide, frs, pill } from "./model.jsx";
 import { RunSimple } from "./RunSimple.jsx";
 import { openChatSession } from "../Chats.jsx";
+import { confirmDialog } from "../../Dialog.jsx";
+
+// Stop: asks first once the run has been going a while or has AI steps
+// done, since that work is lost (a run stopped in its first seconds is
+// usually a mistake caught at once, and goes without asking)
+async function stopRun(st) {
+  const ai = (st.steps || []).filter(
+    (s) => (s.type === "ai" || s.type === "improve") && s.status === "done",
+  ).length;
+  const ms = st.started ? Date.now() - new Date(st.started).getTime() : 0;
+  if (
+    (ai > 0 || ms > 5000) &&
+    !(await confirmDialog(
+      (ai ? `${ai} AI step${ai === 1 ? " has" : "s have"} finished. ` : "") +
+        "The steps still to come will not run. You can start it again afterwards, from the beginning or from a step.",
+      { title: `Stop ${st.flowName || "this run"}?`, ok: "Stop the run", danger: true },
+    ))
+  )
+    return;
+  backend.StopFlowRun(st.id).catch((e) => toast(errMsg(e), "error"));
+}
 
 // the details (steps, outputs, the activity log) or the simple view; the
 // choice is remembered (S.layout is saved with the preferences)
@@ -253,20 +274,21 @@ function ReviewStep({ st }) {
           <Icon.x /> Stop the flow
         </button>
       </div>
-      <div className="tabs u-mt12" role="tablist">
-        {[
-          ["refine", "Refine with AI"],
-          ["command", "Run a command"],
-          ["edit", "Edit the result"],
-          ["retry", "Change settings and run again"],
-        ].map(([k, l]) => (
-          <button key={k} role="tab" className="tab" aria-selected={tab === k} onClick={() => go(k)}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="tabs u-mt12"
+        label="What to do with the result"
+        idBase="fr-iter"
+        items={[
+          { id: "refine", label: "Refine with AI" },
+          { id: "command", label: "Run a command" },
+          { id: "edit", label: "Edit the result" },
+          { id: "retry", label: "Change settings and run again" },
+        ]}
+        value={tab}
+        onChange={go}
+      />
       <p className="muted fr-tab-hint">{REVIEW_HINT[tab]}</p>
-      <div className="fr-iter">
+      <div className="fr-iter" id="fr-iter-panel" role="tabpanel" aria-labelledby={"fr-iter-" + tab}>
         {tab === "refine" && (
           <>
             <textarea
@@ -768,10 +790,7 @@ export function RunView({ st }) {
             </button>
           </div>
           {live && (
-            <button
-              className="btn secondary danger-text"
-              onClick={() => backend.StopFlowRun(st.id).catch((e) => toast(errMsg(e), "error"))}
-            >
+            <button className="btn secondary danger-text" onClick={() => stopRun(st)}>
               <Icon.x /> Stop
             </button>
           )}

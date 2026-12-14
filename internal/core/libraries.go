@@ -305,7 +305,7 @@ func (ls *librariesService) syncGlobalLibraries(root string, p *workflow.Profile
 	_ = os.WriteFile(filepath.Join(dir, managedMarker), append(b, '\n'), 0o644)
 	// the copies come from the app's catalog; keep them out of git
 	var gi strings.Builder
-	gi.WriteString("# Corporate skills published by a FlowWright admin. They are copied here\n# from the app's catalog and overwritten when they change: edit them on the\n# Development wizard in admin mode, not here.\n" + managedMarker + "\n")
+	gi.WriteString("# Corporate skills published by a FlowWright admin. They are copied here\n# from the app's catalog and overwritten when they change: edit them in\n# Spec workflow › Setup in admin mode, not here.\n" + managedMarker + "\n")
 	for _, n := range names {
 		gi.WriteString("/" + n + "/\n")
 	}

@@ -23,6 +23,29 @@
   margin: 0;
   font-size: 1.1em;
 }
+/* the header of every Modal (ui.jsx): an icon, the title and a line under
+   it, a close × at the right */
+.dlg-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.dlg-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.dlg-head h3 {
+  margin: 0;
+}
+.dlg-head h3 + .dlg-sub {
+  margin-top: 2px;
+}
+.dlg-sub {
+  font-size: 13px;
+}
+.dlg-sub p {
+  margin: 0;
+}
 .dlg-msg {
   margin: 0;
   color: var(--muted);

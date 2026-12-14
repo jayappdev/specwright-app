@@ -274,14 +274,6 @@
   overflow: auto;
   gap: 16px;
 }
-.usage-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-.usage-head h3 {
-  margin: 0 0 2px;
-}
 .usage-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

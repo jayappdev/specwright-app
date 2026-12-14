@@ -3,9 +3,10 @@
 // with zoom). Esc or the × closes it; "Open in Files" jumps to Utils ›
 // Project files, which shows the file the same way.
 import { useEffect } from "react";
+import { useLayer } from "./shortcuts.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { backend } from "./backend.js";
-import { Icon } from "./ui.jsx";
+import { Icon, Tabs } from "./ui.jsx";
 import { fmtSize } from "./Attachments.jsx";
 import { Linkify, openPreview } from "./FileLinks.jsx";
 import { FileView, loadFileInto, releaseFile } from "./FileView.jsx";
@@ -43,14 +44,7 @@ export function FilePreview() {
   useEffect(() => {
     if (p && !p.data && !p.loading && !p.err) return loadFileInto(p, p.path);
   }, [p]);
-  useEffect(() => {
-    if (!p) return;
-    const onKey = (e) => {
-      if (e.key === "Escape" && !document.querySelector(".modal-backdrop")) close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [!!p]);
+  useLayer(p, close);
   const d = p?.data,
     inWs = d?.rel && S.ws,
     canDiff = !!(inWs && !p.inline && d.kind === "text"),
@@ -121,20 +115,25 @@ export function FilePreview() {
       </header>
       {canDiff && (
         <div className="fp-tabs">
-          <div className="seg" role="tablist" aria-label="Show">
-            {[
-              ["file", "File"],
-              ["changes", "Changes"],
-            ].map(([t, l]) => (
-              <button key={t} role="tab" aria-selected={tab === t} onClick={() => tab !== t && show(t)}>
-                {l}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            className="seg"
+            tabClass=""
+            label="Show"
+            idBase="fp"
+            items={[
+              { id: "file", label: "File" },
+              { id: "changes", label: "Changes" },
+            ]}
+            value={tab}
+            onChange={show}
+          />
           {tab === "changes" && <small className="muted">Since {p.diff?.since || "the last commit"}</small>}
         </div>
       )}
-      <div className="fp-body">
+      <div
+        className="fp-body"
+        {...(canDiff ? { id: "fp-panel", role: "tabpanel", "aria-labelledby": "fp-" + tab } : {})}
+      >
         {tab === "changes" ? (
           <DiffView diff={p.diff?.loading ? null : p.diff} />
         ) : (

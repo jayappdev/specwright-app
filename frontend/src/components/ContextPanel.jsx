@@ -44,7 +44,7 @@ export function ContextPanel({ label, sections }) {
           className="icon-btn ctx-close"
           aria-label="Hide the Context panel"
           title="Hide the Context panel"
-          onClick={() => setPanelOpen(false)}
+          onClick={() => showContext(false)}
         >
           <Icon.x />
         </button>
@@ -110,17 +110,51 @@ export function setPanelOpen(on) {
   update();
 }
 
+// In a narrow window (below about 1100 px) the Context panel of Chats and
+// Ask AI folds away, whatever was chosen, so the conversation keeps its
+// room. Its toggle still opens it, over the conversation, until the window
+// is resized past the line; the wide-window choice is kept as it was.
+const NARROW = "(max-width: 1099px)";
+const narrowQuery = () => (typeof window !== "undefined" ? window.matchMedia?.(NARROW) : null);
+let watching = false;
+export function narrowWindow() {
+  const m = narrowQuery();
+  if (m && !watching) {
+    watching = true;
+    m.addEventListener?.("change", () => {
+      S.ctxPanelNarrow = false;
+      update();
+    });
+  }
+  return !!m?.matches;
+}
+
+// whether the Context panel shows in Chats and Ask AI, now
+export function contextShown() {
+  return narrowWindow() ? !!S.ctxPanelNarrow : panelOpen();
+}
+
+// show or hide it: in a narrow window for now only, else as the kept choice
+export function showContext(on) {
+  if (narrowWindow()) {
+    S.ctxPanelNarrow = on;
+    update();
+  } else setPanelOpen(on);
+}
+
 // PanelToggle: shows or hides the panel on the right (Context in Chats and
 // Ask AI, Progress in Runs); closed until someone opens it
 export function PanelToggle({ label = "Context" }) {
-  const on = panelOpen();
+  const ctx = label === "Context";
+  const on = ctx ? contextShown() : panelOpen();
+  const set = ctx ? showContext : setPanelOpen;
   return (
     <button
       className={"panel-toggle" + (on ? " on" : "")}
       title={on ? `Hide the ${label} panel` : `Show the ${label} panel`}
       aria-label={label + " panel"}
       aria-pressed={on}
-      onClick={() => setPanelOpen(!on)}
+      onClick={() => set(!on)}
     >
       <Icon.panelR /> <span>{label}</span>
     </button>

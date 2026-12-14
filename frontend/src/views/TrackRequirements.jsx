@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { backend } from "../backend.js";
 import { S, update, errMsg } from "../store.js";
-import { Icon, EmptyState } from "../ui.jsx";
+import { Icon, EmptyState, Skeleton } from "../ui.jsx";
 import { FilterChips } from "../Pager.jsx";
 import { openPreview } from "../FileLinks.jsx";
 
@@ -101,7 +101,7 @@ export function TrackRequirements() {
         <header className="view-head">
           <h1>Requirements</h1>
         </header>
-        {t.error ? <p className="muted">{t.error}</p> : <p className="muted">Loading…</p>}
+        {t.error ? <div className="banner error">{t.error}</div> : <Skeleton rows={4} />}
       </section>
     );
   if (!d.baseline?.exists && !d.reqs.length)

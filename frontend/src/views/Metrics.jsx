@@ -1,5 +1,6 @@
 import { DateTimeField } from "../DateTimeField.jsx";
 import { useEffect, useRef } from "react";
+import { useLayer } from "../shortcuts.js";
 import { backend } from "../backend.js";
 import {
   Frame,
@@ -296,19 +297,14 @@ function FilterBar({ rows }) {
         update();
       }
     };
-    const key = (e) => {
-      if (e.key === "Escape") {
-        x.open = "";
-        update();
-      }
-    };
     document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", key);
-    };
+    return () => document.removeEventListener("mousedown", close);
   }, [x.open]);
+  // Esc closes an open checklist
+  useLayer(x.open, () => {
+    x.open = "";
+    update();
+  });
   const toggle = (d, v) => {
     const cur = x.filters[d] || [];
     x.filters = { ...x.filters, [d]: cur.includes(v) ? cur.filter((y) => y !== v) : [...cur, v] };
@@ -836,7 +832,7 @@ export function Metrics() {
         {S2({
           v: m.project.rules,
           l: "Functionality rules",
-          sub: `in .codegen/rules · ${m.project.files} files in the project`,
+          sub: `${m.project.files} files in the project`,
         })}
       </div>
       <div className="mx-grid2">
@@ -1095,8 +1091,8 @@ function MinutesCell({ t }) {
           className="link"
           title="Open the flow to set the manual work one run replaces"
           onClick={() => {
-            openFlowInDesigner(t.flow);
-            toast("Set “Manual work one run replaces” in the flow's settings (nothing selected).");
+            openFlowInDesigner(t.flow, "", { settings: true });
+            toast("Set “Manual work one run replaces” in Flow settings.");
           }}
         >
           Set

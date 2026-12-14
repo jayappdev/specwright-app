@@ -787,6 +787,31 @@ function StepInspector({ n }) {
   const issues = f.issues.filter((i) => i.node === n.id);
   const opGroups = Object.entries(ops).reduce((g, [id, o]) => ((g[o.group] ||= []).push([id, o]), g), {});
   const op = ops[n.op] || {};
+  // the form in four sections (InspSection: the open ones are remembered,
+  // the same for every step): what it does, what it gets, what it gives, the rest
+  const sh = f.shapes?.[n.id];
+  const typeName =
+    n.type === "tool" ? n.tool || "Tool" : STEP_TYPES.find((t) => t.type === n.type)?.name || n.type;
+  const previewed =
+    ["merge", "loop", "gather", "output"].includes(n.type) || (n.type === "transform" && !op.ai);
+  const hasInput = !!sh || n.type === "merge" || n.type === "loop" || (n.type === "transform" && !op.data);
+  const hasOutput = (!!sh && n.type !== "output") || n.type === "ai" || n.type === "output" || previewed;
+  const inputSummary = parents.length
+    ? "from " + parents.map((id) => nodeOf(id)?.title || id).join(", ")
+    : "nothing connected";
+  const outputSummary =
+    n.type === "output"
+      ? `${n.format || "md"} · ${(n.actions || []).length} action${(n.actions || []).length === 1 ? "" : "s"}`
+      : sh
+        ? (SHAPE_SOURCE[sh.source] || SHAPE_SOURCE.unknown)[0]
+        : "";
+  const advancedSummary = [
+    n.model && "model " + n.model,
+    n.review && "pauses for review",
+    n.note && "has a note",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <>
       <div className="fl-insp-head">
@@ -850,137 +875,603 @@ function StepInspector({ n }) {
         </>
       ) : (
         <>
-          <div className="fl-row">
-            <Field label="Title">
-              <input value={n.title || ""} onChange={(e) => set("title", e.target.value)} />
-            </Field>
-            <Field
-              label="Step id"
-              hint={`Later steps read it as {{${stepRef(fl().flow, n.id)}.buffer_output}} (text) or {{${stepRef(fl().flow, n.id)}.output_file}} (file)`}
-            >
-              <input
-                defaultValue={n.id}
-                key={n.id}
-                className="u-mono"
-                onBlur={(e) => e.target.value !== n.id && renameNode(n, e.target.value)}
-              />
-            </Field>
-          </div>
-          {n.type === "tool" && (
-            <>
-              <Field label="Tool">
-                <select
-                  value={n.tool || ""}
-                  onChange={(e) => {
-                    n.tool = e.target.value;
-                    n.args = {};
-                    delete n.connector; // a connector belongs to one tool
-                    const t = tools().find((x) => x.name === n.tool);
-                    (t?.params || []).forEach((p) => {
-                      n.args[p.name] = "";
-                    });
-                    changed();
-                  }}
-                >
-                  <option value="">Choose…</option>
-                  <ToolOptions />
-                </select>
+          <InspSection id="step:what" title="What it does" open summary={typeName}>
+            <div className="fl-row">
+              <Field label="Title">
+                <input value={n.title || ""} onChange={(e) => set("title", e.target.value)} />
               </Field>
-              {n.tool && <Reliability name={n.tool} long />}
-              {n.connector && (
-                <p className="fl-help fl-conn-note">
-                  <Icon.tool /> Runs the connector{" "}
-                  <b>{(S.connectors || []).find((c) => c.id === n.connector)?.name || n.connector}</b>: its
-                  configuration and its own credentials are used, whatever the arguments below say.{" "}
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => {
-                      delete n.connector;
+              <Field
+                label="Step id"
+                hint={`Later steps read it as {{${stepRef(fl().flow, n.id)}.buffer_output}} (text) or {{${stepRef(fl().flow, n.id)}.output_file}} (file)`}
+              >
+                <input
+                  defaultValue={n.id}
+                  key={n.id}
+                  className="u-mono"
+                  onBlur={(e) => e.target.value !== n.id && renameNode(n, e.target.value)}
+                />
+              </Field>
+            </div>
+            {n.type === "tool" && (
+              <>
+                <Field label="Tool">
+                  <select
+                    value={n.tool || ""}
+                    onChange={(e) => {
+                      n.tool = e.target.value;
+                      n.args = {};
+                      delete n.connector; // a connector belongs to one tool
+                      const t = tools().find((x) => x.name === n.tool);
+                      (t?.params || []).forEach((p) => {
+                        n.args[p.name] = "";
+                      });
                       changed();
                     }}
                   >
-                    Run the tool on its own
-                  </button>
-                </p>
-              )}
-              {isBuiltin(n.tool) && (
-                <p className="muted fl-builtin-desc">
-                  {(tools().find((x) => x.name === n.tool)?.desc || "").replace(/^[^:]*:\s*/, "")}{" "}
-                  <span>Built into FlowWright; runs in the project without the AI.</span>
-                </p>
-              )}
-              {n.tool &&
-                (() => {
-                  const describe = n.instruction != null || f.describe?.[n.id];
-                  const t = tools().find((x) => x.name === n.tool);
-                  const setMode = (d) => {
-                    (f.describe ||= {})[n.id] = d;
-                    if (!d) delete n.instruction;
-                    else n.instruction ??= "";
-                    changed();
-                  };
-                  return (
-                    <>
-                      <Field label="How to fill in the arguments">
-                        <div className="seg">
-                          <button type="button" aria-pressed={!describe} onClick={() => setMode(false)}>
-                            Exact values
-                          </button>
-                          <button type="button" aria-pressed={describe} onClick={() => setMode(true)}>
-                            <Icon.spark /> Describe it, AI builds them
-                          </button>
-                        </div>
-                      </Field>
-                      {describe && (
+                    <option value="">Choose…</option>
+                    <ToolOptions />
+                  </select>
+                </Field>
+                {n.tool && <Reliability name={n.tool} long />}
+                {n.connector && (
+                  <p className="fl-help fl-conn-note">
+                    <Icon.tool /> Runs the connector{" "}
+                    <b>{(S.connectors || []).find((c) => c.id === n.connector)?.name || n.connector}</b>: its
+                    configuration and its own credentials are used, whatever the arguments below say.{" "}
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        delete n.connector;
+                        changed();
+                      }}
+                    >
+                      Run the tool on its own
+                    </button>
+                  </p>
+                )}
+                {isBuiltin(n.tool) && (
+                  <p className="muted fl-builtin-desc">
+                    {(tools().find((x) => x.name === n.tool)?.desc || "").replace(/^[^:]*:\s*/, "")}{" "}
+                    <span>Built into FlowWright; runs in the project without the AI.</span>
+                  </p>
+                )}
+                {n.tool &&
+                  (() => {
+                    const describe = n.instruction != null || f.describe?.[n.id];
+                    const t = tools().find((x) => x.name === n.tool);
+                    const setMode = (d) => {
+                      (f.describe ||= {})[n.id] = d;
+                      if (!d) delete n.instruction;
+                      else n.instruction ??= "";
+                      changed();
+                    };
+                    return (
+                      <>
+                        <Field label="How to fill in the arguments">
+                          <div className="seg">
+                            <button type="button" aria-pressed={!describe} onClick={() => setMode(false)}>
+                              Exact values
+                            </button>
+                            <button type="button" aria-pressed={describe} onClick={() => setMode(true)}>
+                              <Icon.spark /> Describe it, AI builds them
+                            </button>
+                          </div>
+                        </Field>
+                        {describe && (
+                          <>
+                            <Field
+                              label="What should this step do?"
+                              hint="When the flow runs, the agent investigates first (schema files, migrations, models, docs; it may also call the tool to explore, read-only), works out the arguments, then the tool runs with them. You see the chosen arguments and why."
+                            >
+                              <textarea
+                                rows={4}
+                                value={n.instruction || ""}
+                                placeholder={requestExample(t)}
+                                {...track}
+                                onChange={(e) => {
+                                  n.instruction = e.target.value;
+                                  changed();
+                                }}
+                              />
+                            </Field>
+                            <VarChips node={n} />
+                            <h4>
+                              Fixed values{" "}
+                              <span className="muted u-fw-normal u-case-none">
+                                · optional; AI fills the rest
+                              </span>
+                            </h4>
+                          </>
+                        )}
+                        {!describe && <h4>Arguments</h4>}
+                        <ArgsEditor node={n} args={(n.args ||= {})} toolName={n.tool} aiFills={describe} />
+                      </>
+                    );
+                  })()}
+              </>
+            )}
+            {n.type === "ai" && (
+              <>
+                <Field
+                  label="Prompt"
+                  hint="The flow's context and skills are added automatically, with this step's guidance (below)."
+                >
+                  <textarea
+                    rows={8}
+                    value={n.prompt || ""}
+                    placeholder="e.g. Write a specification for {{inputs.ticket}} from {{steps.jira}}. Follow the skills."
+                    {...track}
+                    onChange={(e) => set("prompt", e.target.value)}
+                  />
+                </Field>
+                <VarChips node={n} />
+              </>
+            )}
+            {n.type === "improve" && <ImproveInspector n={n} set={set} flow={flow} />}
+            {n.type === "decision" && <DecisionInspector n={n} set={set} />}
+            {n.type === "filter" && <FilterInspector n={n} set={set} />}
+            {n.type === "aggregate" && <AggregateInspector n={n} set={set} />}
+            {n.type === "context" && <ContextInspector n={n} set={set} />}
+            {n.type === "chat" && <ChatInspector n={n} set={set} flow={flow} />}
+            {n.type === "merge" && (
+              <>
+                <Field label="How to merge">
+                  <select value={n.mode || "concat"} onChange={(e) => set("mode", e.target.value)}>
+                    {MERGE_MODES.map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {n.mode === "concat" && (
+                  <Field label="Separator" hint="\n is a new line">
+                    <input value={n.separator ?? ""} onChange={(e) => set("separator", e.target.value)} />
+                  </Field>
+                )}
+                {n.mode === "template" && (
+                  <>
+                    <Field label="Template">
+                      <textarea
+                        rows={6}
+                        value={n.template || ""}
+                        {...track}
+                        onChange={(e) => set("template", e.target.value)}
+                      />
+                    </Field>
+                    <VarChips node={n} />
+                  </>
+                )}
+              </>
+            )}
+            {n.type === "loop" &&
+              (() => {
+                const g = loopInfo(fl().flow).gather[n.id];
+                return (
+                  <>
+                    <p className="muted fl-help">
+                      Every step connected after this one runs once per item, up to{" "}
+                      {g ? (
+                        <b>{nodeOf(g)?.title || g}</b>
+                      ) : (
                         <>
-                          <Field
-                            label="What should this step do?"
-                            hint="When the flow runs, the agent investigates first (schema files, migrations, models, docs; it may also call the tool to explore, read-only), works out the arguments, then the tool runs with them. You see the chosen arguments and why."
-                          >
-                            <textarea
-                              rows={4}
-                              value={n.instruction || ""}
-                              placeholder={requestExample(t)}
-                              {...track}
-                              onChange={(e) => {
-                                n.instruction = e.target.value;
-                                changed();
-                              }}
-                            />
-                          </Field>
-                          <VarChips node={n} />
-                          <h4>
-                            Fixed values{" "}
-                            <span className="muted u-fw-normal u-case-none">
-                              · optional; AI fills the rest
-                            </span>
-                          </h4>
+                          a <b>Gather</b> step (add one after the steps to repeat)
                         </>
                       )}
-                      {!describe && <h4>Arguments</h4>}
-                      <ArgsEditor node={n} args={(n.args ||= {})} toolName={n.tool} aiFills={describe} />
-                    </>
-                  );
-                })()}
-            </>
+                      , which collects the results. In those steps use{" "}
+                      <code className="inline-code" data-nofile>
+                        {"{{item}}"}
+                      </code>{" "}
+                      (and{" "}
+                      <code className="inline-code" data-nofile>
+                        {"{{item.json.name}}"}
+                      </code>{" "}
+                      for JSON items),{" "}
+                      <code className="inline-code" data-nofile>
+                        {"{{item_index}}"}
+                      </code>{" "}
+                      and{" "}
+                      <code className="inline-code" data-nofile>
+                        {"{{item_count}}"}
+                      </code>
+                      . A tool or AI prompt connected after the loop gets the current item. With loops inside
+                      loops, use the loop's step id:{" "}
+                      <code
+                        className="inline-code"
+                        data-nofile
+                      >{`{{${stepRef(fl().flow, n.id)}.item}}`}</code>
+                      ,{" "}
+                      <code
+                        className="inline-code"
+                        data-nofile
+                      >{`{{${stepRef(fl().flow, n.id)}.item.json.name}}`}</code>
+                      ,{" "}
+                      <code
+                        className="inline-code"
+                        data-nofile
+                      >{`{{${stepRef(fl().flow, n.id)}.item_index}}`}</code>
+                      .
+                    </p>
+                    <Field label="Split the list into items">
+                      <select value={n.split || "auto"} onChange={(e) => set("split", e.target.value)}>
+                        {SPLIT_MODES.map(([v, l]) => (
+                          <option key={v} value={v}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    {n.split === "regex" && (
+                      <Field
+                        label="Pattern"
+                        hint="Each match is an item (its first group, if it has one), e.g. class (\w+)"
+                      >
+                        <input
+                          value={n.expr || ""}
+                          className="u-mono"
+                          {...track}
+                          onChange={(e) => set("expr", e.target.value)}
+                        />
+                      </Field>
+                    )}
+                    <div className="fl-row">
+                      <Field label="Keep only items matching" hint="A regular expression; empty keeps all">
+                        <input
+                          value={n.filter || ""}
+                          className="u-mono"
+                          placeholder="e.g. ^[A-Z]"
+                          onChange={(e) => set("filter", e.target.value)}
+                        />
+                      </Field>
+                      <Field label="At most" hint="items (up to 1000)">
+                        <input
+                          type="number"
+                          min={1}
+                          max={1000}
+                          value={n.max || ""}
+                          placeholder="1000"
+                          onChange={(e) => set("max", Math.max(0, Math.min(1000, +e.target.value || 0)))}
+                        />
+                      </Field>
+                    </div>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={!!n.unique}
+                        onChange={(e) => set("unique", e.target.checked)}
+                      />{" "}
+                      Skip repeated items
+                    </label>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={!!n.continueOnError}
+                        onChange={(e) => set("continueOnError", e.target.checked)}
+                      />{" "}
+                      Keep going when an item fails (its error is gathered)
+                    </label>
+                  </>
+                );
+              })()}
+            {n.type === "gather" && (
+              <>
+                <p className="muted fl-help">
+                  Ends the loop{" "}
+                  {(() => {
+                    const li = loopInfo(fl().flow),
+                      l = Object.keys(li.gather).find((k) => li.gather[k] === n.id);
+                    return l ? <b>{nodeOf(l)?.title || l}</b> : <i>(connect it after a loop's steps)</i>;
+                  })()}
+                  : for each item it takes the result of the steps connected into it, then gathers them all.
+                  The steps after it run once, with everything.
+                </p>
+                <Field label="Gather as">
+                  <select value={n.mode || "concat"} onChange={(e) => set("mode", e.target.value)}>
+                    {GATHER_MODES.map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {(n.mode || "concat") === "concat" && (
+                  <Field label="Separator" hint="\n is a new line (default: a blank line)">
+                    <input value={n.separator ?? ""} onChange={(e) => set("separator", e.target.value)} />
+                  </Field>
+                )}
+                {n.mode === "template" && (
+                  <>
+                    <Field
+                      label="Template for each item"
+                      hint="{{input}} is the item's result; joined with new lines"
+                    >
+                      <textarea
+                        rows={4}
+                        value={n.template || ""}
+                        placeholder="- **{{item}}**: {{input}}"
+                        {...track}
+                        onChange={(e) => set("template", e.target.value)}
+                      />
+                    </Field>
+                    <VarChips node={n} extra={["input", "item", "item_index", "item_count"]} />
+                  </>
+                )}
+              </>
+            )}
+            {n.type === "transform" && (
+              <>
+                <Field label="Transformation">
+                  <select value={n.op || ""} onChange={(e) => set("op", e.target.value)}>
+                    {Object.entries(opGroups).map(([g, list]) => (
+                      <optgroup key={g} label={g}>
+                        {list.map(([id, o]) => (
+                          <option key={id} value={id}>
+                            {o.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </Field>
+                {op.help && <p className="muted fl-help">{op.help}</p>}
+                {op.expr && (
+                  <Field label={op.expr}>
+                    <input
+                      list={/^json-(path|template|stringify|parse)$/.test(n.op) ? "paths-" + n.id : undefined}
+                      data-path={/^json-(path|template|stringify|parse)$/.test(n.op) ? "1" : undefined}
+                      value={n.expr || ""}
+                      className="u-mono"
+                      {...track}
+                      onChange={(e) => set("expr", e.target.value)}
+                    />
+                  </Field>
+                )}
+                {op.replace && (
+                  <Field label="Replace with">
+                    <input
+                      value={n.replace || ""}
+                      className="u-mono"
+                      onChange={(e) => set("replace", e.target.value)}
+                    />
+                  </Field>
+                )}
+                {op.template && op.data && (
+                  <>
+                    <Field label="SQL query">
+                      <textarea
+                        value={n.template || ""}
+                        placeholder={
+                          "SELECT region, sum(amount) AS total\nFROM sales\nGROUP BY region\nORDER BY total DESC"
+                        }
+                        className="u-mono"
+                        rows={8}
+                        spellCheck={false}
+                        onChange={(e) => set("template", e.target.value)}
+                      />
+                    </Field>
+                    <small className="muted">
+                      Tables:{" "}
+                      {[...ancestors(fl().flow, n.id)]
+                        .filter((id) => id !== "start")
+                        .map((id) => (
+                          <code key={id} className="inline-code">
+                            {tableName(id)}
+                          </code>
+                        ))
+                        .reduce((a, x) => (a.length ? [...a, ", ", x] : [x]), []) ||
+                        "none yet: connect steps before it"}
+                      . Each step before it whose result is a table (CSV, a JSON array, a Markdown table).
+                    </small>
+                  </>
+                )}
+                {op.template && !op.data && (
+                  <>
+                    <Field label={op.ai ? "Instruction for the AI" : "Template"}>
+                      <textarea
+                        value={n.template || ""}
+                        placeholder={
+                          op.ai
+                            ? "e.g. Turn {{input}} into a bulleted list of acceptance criteria."
+                            : n.op === "json-template"
+                              ? '{\n  "customer": "{{this.customer.name}}",\n  "orders": { "{{#each this.orders}}": {\n    "id": "{{this.id}}",\n    "lines": { "{{#each this.lines}}": {\n      "sku": "{{this.sku}}",\n      "order": "{{parent.id}}",\n      "n": "{{this_index}}"\n    } }\n  } }\n}'
+                              : "{{input}}"
+                        }
+                        style={n.op === "json-template" ? { fontFamily: "var(--font-mono)" } : undefined}
+                        rows={n.op === "json-template" ? 12 : 5}
+                        {...track}
+                        onChange={(e) => set("template", e.target.value)}
+                      />
+                    </Field>
+                    <VarChips
+                      node={n}
+                      extra={n.op === "json-template" ? ["this", "this_index", "parent", "root"] : ["input"]}
+                    />
+                  </>
+                )}
+              </>
+            )}
+            {n.type === "output" && (
+              <>
+                <Field label="Format">
+                  <div className="seg">
+                    {FORMATS.map(([v, l]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={n.format === v}
+                        onClick={() => set("format", v)}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+                <Field
+                  label="Content"
+                  hint="Empty: the output of the steps before. JSON, CSV, Markdown and HTML are converted to the format."
+                >
+                  <textarea
+                    rows={4}
+                    value={n.template || ""}
+                    placeholder="{{steps.…}}"
+                    {...track}
+                    onChange={(e) => set("template", e.target.value)}
+                  />
+                </Field>
+                <VarChips node={n} />
+              </>
+            )}
+          </InspSection>
+          {hasInput && (
+            <InspSection id="step:input" title="Input" summary={inputSummary}>
+              {n.type === "merge" && (
+                <p className="muted fl-help">
+                  Merges, in this order:{" "}
+                  {parents.map((p) => nodeOf(p)?.title || p).join(" → ") ||
+                    "nothing yet; connect steps to it"}
+                  .
+                </p>
+              )}
+              {n.type === "loop" && (
+                <>
+                  <LoopListFrom n={n} set={set} />
+                  <Field
+                    label="The list (default: the output of the step before)"
+                    hint="A template, e.g. {{steps.symbols.json.items}} or one name per line"
+                  >
+                    <textarea
+                      rows={3}
+                      value={n.source || ""}
+                      placeholder="{{steps.…}}"
+                      {...track}
+                      onChange={(e) => set("source", e.target.value)}
+                    />
+                  </Field>
+                  <VarChips node={n} />
+                </>
+              )}
+              {n.type === "transform" && !op.data && (
+                <Field
+                  label="Input"
+                  hint="Default: the output of the step before. A template here uses something else."
+                >
+                  <input
+                    value={n.source || ""}
+                    placeholder="{{steps.…}}"
+                    {...track}
+                    onChange={(e) => set("source", e.target.value)}
+                  />
+                </Field>
+              )}
+              <DataPanel n={n} part="in" />
+            </InspSection>
           )}
-          {n.type === "ai" && (
-            <>
-              <Field
-                label="Prompt"
-                hint="The flow's context and skills are added automatically, with this step's guidance (below)."
-              >
-                <textarea
-                  rows={8}
-                  value={n.prompt || ""}
-                  placeholder="e.g. Write a specification for {{inputs.ticket}} from {{steps.jira}}. Follow the skills."
-                  {...track}
-                  onChange={(e) => set("prompt", e.target.value)}
-                />
-              </Field>
-              <VarChips node={n} />
-              <ExpectedReply n={n} set={set} />
+          {hasOutput && (
+            <InspSection id="step:output" title="Output" summary={outputSummary}>
+              {n.type === "ai" && <ExpectedReply n={n} set={set} />}
+              {n.type === "output" && (
+                <>
+                  <h4>Actions</h4>
+                  {(n.actions ||= []).map((a, k) => (
+                    <div key={k} className="fl-action">
+                      <div className="fl-row">
+                        <select
+                          value={a.type}
+                          onChange={(e) => {
+                            a.type = e.target.value;
+                            changed();
+                          }}
+                        >
+                          <option value="save">Save to a file</option>
+                          <option value="tool">Call a tool</option>
+                          <option value="clipboard">Copy to the clipboard</option>
+                          <option value="show">Show the result</option>
+                        </select>
+                        <button
+                          className="icon-btn fl-del"
+                          title="Remove action"
+                          onClick={() => {
+                            n.actions.splice(k, 1);
+                            changed();
+                          }}
+                        >
+                          <Icon.x />
+                        </button>
+                      </div>
+                      {a.type === "save" && (
+                        <Field
+                          label="File (in the project)"
+                          hint={`e.g. out/{{inputs.ticket}}.${n.format || "md"}`}
+                        >
+                          <input
+                            value={a.path || ""}
+                            className="u-mono"
+                            {...track}
+                            onChange={(e) => {
+                              a.path = e.target.value;
+                              changed();
+                            }}
+                          />
+                        </Field>
+                      )}
+                      {a.type === "tool" && (
+                        <>
+                          <Field label="Tool">
+                            <select
+                              value={a.tool || ""}
+                              onChange={(e) => {
+                                a.tool = e.target.value;
+                                a.args = {};
+                                changed();
+                              }}
+                            >
+                              <option value="">Choose…</option>
+                              <ToolOptions />
+                            </select>
+                          </Field>
+                          {a.tool && (
+                            <ArgsEditor
+                              node={n}
+                              args={(a.args ||= {})}
+                              toolName={a.tool}
+                              extraVars={["output"]}
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                  <div className="row-actions">
+                    {[
+                      ["save", "Save"],
+                      ["tool", "Call tool"],
+                      ["clipboard", "Copy"],
+                      ["show", "Show"],
+                    ].map(([t, l]) => (
+                      <button
+                        key={t}
+                        className="btn secondary"
+                        onClick={() => {
+                          n.actions.push({
+                            type: t,
+                            ...(t === "save" ? { path: `out/${flow.id}.${n.format || "md"}` } : {}),
+                          });
+                          changed();
+                        }}
+                      >
+                        <Icon.plus /> {l}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <DataPanel n={n} part="out" />
+              {previewed && <Preview node={n} />}
+            </InspSection>
+          )}
+          <InspSection id="step:advanced" title="Advanced" summary={advancedSummary}>
+            {n.type === "ai" && (
               <div className="field fl-field">
                 <span className="muted">Model</span>
                 <ModelPicker value={n.model || ""} onChange={(v) => set("model", v)} label="Model" />
@@ -988,472 +1479,29 @@ function StepInspector({ n }) {
                   Default: the model chosen when the flow runs, else the app's model.
                 </small>
               </div>
-              <LessonsEditor n={n} />
-            </>
-          )}
-          {n.type === "improve" && (
-            <>
-              <ImproveInspector n={n} set={set} flow={flow} />
-              <LessonsEditor n={n} />
-            </>
-          )}
-          {aiStep(n) && <StepGuidance n={n} set={set} />}
-          <DataPanel n={n} />
-          {n.type === "decision" && <DecisionInspector n={n} set={set} />}
-          {n.type === "filter" && <FilterInspector n={n} set={set} />}
-          {n.type === "aggregate" && <AggregateInspector n={n} set={set} />}
-          {n.type === "context" && <ContextInspector n={n} set={set} />}
-          {n.type === "chat" && <ChatInspector n={n} set={set} flow={flow} />}
-          {n.type === "merge" && (
-            <>
-              <Field label="How to merge">
-                <select value={n.mode || "concat"} onChange={(e) => set("mode", e.target.value)}>
-                  {MERGE_MODES.map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {n.mode === "concat" && (
-                <Field label="Separator" hint="\n is a new line">
-                  <input value={n.separator ?? ""} onChange={(e) => set("separator", e.target.value)} />
-                </Field>
-              )}
-              {n.mode === "template" && (
-                <>
-                  <Field label="Template">
-                    <textarea
-                      rows={6}
-                      value={n.template || ""}
-                      {...track}
-                      onChange={(e) => set("template", e.target.value)}
-                    />
-                  </Field>
-                  <VarChips node={n} />
-                </>
-              )}
-              <p className="muted fl-help">
-                Merges, in this order:{" "}
-                {parents.map((p) => nodeOf(p)?.title || p).join(" → ") || "nothing yet; connect steps to it"}.
-              </p>
-              <Preview node={n} />
-            </>
-          )}
-          {n.type === "loop" &&
-            (() => {
-              const g = loopInfo(fl().flow).gather[n.id];
-              return (
-                <>
-                  <p className="muted fl-help">
-                    Every step connected after this one runs once per item, up to{" "}
-                    {g ? (
-                      <b>{nodeOf(g)?.title || g}</b>
-                    ) : (
-                      <>
-                        a <b>Gather</b> step (add one after the steps to repeat)
-                      </>
-                    )}
-                    , which collects the results. In those steps use{" "}
-                    <code className="inline-code" data-nofile>
-                      {"{{item}}"}
-                    </code>{" "}
-                    (and{" "}
-                    <code className="inline-code" data-nofile>
-                      {"{{item.json.name}}"}
-                    </code>{" "}
-                    for JSON items),{" "}
-                    <code className="inline-code" data-nofile>
-                      {"{{item_index}}"}
-                    </code>{" "}
-                    and{" "}
-                    <code className="inline-code" data-nofile>
-                      {"{{item_count}}"}
-                    </code>
-                    . A tool or AI prompt connected after the loop gets the current item. With loops inside
-                    loops, use the loop's step id:{" "}
-                    <code className="inline-code" data-nofile>{`{{${stepRef(fl().flow, n.id)}.item}}`}</code>,{" "}
-                    <code
-                      className="inline-code"
-                      data-nofile
-                    >{`{{${stepRef(fl().flow, n.id)}.item.json.name}}`}</code>
-                    ,{" "}
-                    <code
-                      className="inline-code"
-                      data-nofile
-                    >{`{{${stepRef(fl().flow, n.id)}.item_index}}`}</code>
-                    .
-                  </p>
-                  <LoopListFrom n={n} set={set} />
-                  <Field label="Split the list into items">
-                    <select value={n.split || "auto"} onChange={(e) => set("split", e.target.value)}>
-                      {SPLIT_MODES.map(([v, l]) => (
-                        <option key={v} value={v}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  {n.split === "regex" && (
-                    <Field
-                      label="Pattern"
-                      hint="Each match is an item (its first group, if it has one), e.g. class (\w+)"
-                    >
-                      <input
-                        value={n.expr || ""}
-                        className="u-mono"
-                        {...track}
-                        onChange={(e) => set("expr", e.target.value)}
-                      />
-                    </Field>
-                  )}
-                  <div className="fl-row">
-                    <Field label="Keep only items matching" hint="A regular expression; empty keeps all">
-                      <input
-                        value={n.filter || ""}
-                        className="u-mono"
-                        placeholder="e.g. ^[A-Z]"
-                        onChange={(e) => set("filter", e.target.value)}
-                      />
-                    </Field>
-                    <Field label="At most" hint="items (up to 1000)">
-                      <input
-                        type="number"
-                        min={1}
-                        max={1000}
-                        value={n.max || ""}
-                        placeholder="1000"
-                        onChange={(e) => set("max", Math.max(0, Math.min(1000, +e.target.value || 0)))}
-                      />
-                    </Field>
-                  </div>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={!!n.unique}
-                      onChange={(e) => set("unique", e.target.checked)}
-                    />{" "}
-                    Skip repeated items
-                  </label>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={!!n.continueOnError}
-                      onChange={(e) => set("continueOnError", e.target.checked)}
-                    />{" "}
-                    Keep going when an item fails (its error is gathered)
-                  </label>
-                  <details>
-                    <summary className="muted">The list (default: the output of the step before)</summary>
-                    <Field
-                      label="Use instead"
-                      hint="A template, e.g. {{steps.symbols.json.items}} or one name per line"
-                    >
-                      <textarea
-                        rows={3}
-                        value={n.source || ""}
-                        placeholder="{{steps.…}}"
-                        {...track}
-                        onChange={(e) => set("source", e.target.value)}
-                      />
-                    </Field>
-                    <VarChips node={n} />
-                  </details>
-                  <Preview node={n} />
-                </>
-              );
-            })()}
-          {n.type === "gather" && (
-            <>
-              <p className="muted fl-help">
-                Ends the loop{" "}
-                {(() => {
-                  const li = loopInfo(fl().flow),
-                    l = Object.keys(li.gather).find((k) => li.gather[k] === n.id);
-                  return l ? <b>{nodeOf(l)?.title || l}</b> : <i>(connect it after a loop's steps)</i>;
-                })()}
-                : for each item it takes the result of the steps connected into it, then gathers them all. The
-                steps after it run once, with everything.
-              </p>
-              <Field label="Gather as">
-                <select value={n.mode || "concat"} onChange={(e) => set("mode", e.target.value)}>
-                  {GATHER_MODES.map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {(n.mode || "concat") === "concat" && (
-                <Field label="Separator" hint="\n is a new line (default: a blank line)">
-                  <input value={n.separator ?? ""} onChange={(e) => set("separator", e.target.value)} />
-                </Field>
-              )}
-              {n.mode === "template" && (
-                <>
-                  <Field
-                    label="Template for each item"
-                    hint="{{input}} is the item's result; joined with new lines"
-                  >
-                    <textarea
-                      rows={4}
-                      value={n.template || ""}
-                      placeholder="- **{{item}}**: {{input}}"
-                      {...track}
-                      onChange={(e) => set("template", e.target.value)}
-                    />
-                  </Field>
-                  <VarChips node={n} extra={["input", "item", "item_index", "item_count"]} />
-                </>
-              )}
-              <Preview node={n} />
-            </>
-          )}
-          {n.type === "transform" && (
-            <>
-              <Field label="Transformation">
-                <select value={n.op || ""} onChange={(e) => set("op", e.target.value)}>
-                  {Object.entries(opGroups).map(([g, list]) => (
-                    <optgroup key={g} label={g}>
-                      {list.map(([id, o]) => (
-                        <option key={id} value={id}>
-                          {o.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </Field>
-              {op.help && <p className="muted fl-help">{op.help}</p>}
-              {op.expr && (
-                <Field label={op.expr}>
-                  <input
-                    list={/^json-(path|template|stringify|parse)$/.test(n.op) ? "paths-" + n.id : undefined}
-                    data-path={/^json-(path|template|stringify|parse)$/.test(n.op) ? "1" : undefined}
-                    value={n.expr || ""}
-                    className="u-mono"
-                    {...track}
-                    onChange={(e) => set("expr", e.target.value)}
-                  />
-                </Field>
-              )}
-              {op.replace && (
-                <Field label="Replace with">
-                  <input
-                    value={n.replace || ""}
-                    className="u-mono"
-                    onChange={(e) => set("replace", e.target.value)}
-                  />
-                </Field>
-              )}
-              {op.template && op.data && (
-                <>
-                  <Field label="SQL query">
-                    <textarea
-                      value={n.template || ""}
-                      placeholder={
-                        "SELECT region, sum(amount) AS total\nFROM sales\nGROUP BY region\nORDER BY total DESC"
-                      }
-                      className="u-mono"
-                      rows={8}
-                      spellCheck={false}
-                      onChange={(e) => set("template", e.target.value)}
-                    />
-                  </Field>
-                  <small className="muted">
-                    Tables:{" "}
-                    {[...ancestors(fl().flow, n.id)]
-                      .filter((id) => id !== "start")
-                      .map((id) => (
-                        <code key={id} className="inline-code">
-                          {tableName(id)}
-                        </code>
-                      ))
-                      .reduce((a, x) => (a.length ? [...a, ", ", x] : [x]), []) ||
-                      "none yet: connect steps before it"}
-                    . Each step before it whose result is a table (CSV, a JSON array, a Markdown table).
-                  </small>
-                </>
-              )}
-              {op.template && !op.data && (
-                <>
-                  <Field label={op.ai ? "Instruction for the AI" : "Template"}>
-                    <textarea
-                      value={n.template || ""}
-                      placeholder={
-                        op.ai
-                          ? "e.g. Turn {{input}} into a bulleted list of acceptance criteria."
-                          : n.op === "json-template"
-                            ? '{\n  "customer": "{{this.customer.name}}",\n  "orders": { "{{#each this.orders}}": {\n    "id": "{{this.id}}",\n    "lines": { "{{#each this.lines}}": {\n      "sku": "{{this.sku}}",\n      "order": "{{parent.id}}",\n      "n": "{{this_index}}"\n    } }\n  } }\n}'
-                            : "{{input}}"
-                      }
-                      style={n.op === "json-template" ? { fontFamily: "var(--font-mono)" } : undefined}
-                      rows={n.op === "json-template" ? 12 : 5}
-                      {...track}
-                      onChange={(e) => set("template", e.target.value)}
-                    />
-                  </Field>
-                  <VarChips
-                    node={n}
-                    extra={n.op === "json-template" ? ["this", "this_index", "parent", "root"] : ["input"]}
-                  />
-                </>
-              )}
-              {!op.data && (
-                <details>
-                  <summary className="muted">Input (default: the output of the step before)</summary>
-                  <Field label="Use instead">
-                    <input
-                      value={n.source || ""}
-                      placeholder="{{steps.…}}"
-                      {...track}
-                      onChange={(e) => set("source", e.target.value)}
-                    />
-                  </Field>
-                </details>
-              )}
-              {!op.ai && <Preview node={n} />}
-            </>
-          )}
-          {n.type === "output" && (
-            <>
-              <Field label="Format">
-                <div className="seg">
-                  {FORMATS.map(([v, l]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      aria-pressed={n.format === v}
-                      onClick={() => set("format", v)}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <Field
-                label="Content"
-                hint="Empty: the output of the steps before. JSON, CSV, Markdown and HTML are converted to the format."
-              >
-                <textarea
-                  rows={4}
-                  value={n.template || ""}
-                  placeholder="{{steps.…}}"
-                  {...track}
-                  onChange={(e) => set("template", e.target.value)}
-                />
-              </Field>
-              <VarChips node={n} />
-              <h4>Actions</h4>
-              {(n.actions ||= []).map((a, k) => (
-                <div key={k} className="fl-action">
-                  <div className="fl-row">
-                    <select
-                      value={a.type}
-                      onChange={(e) => {
-                        a.type = e.target.value;
-                        changed();
-                      }}
-                    >
-                      <option value="save">Save to a file</option>
-                      <option value="tool">Call a tool</option>
-                      <option value="clipboard">Copy to the clipboard</option>
-                      <option value="show">Show the result</option>
-                    </select>
-                    <button
-                      className="icon-btn fl-del"
-                      title="Remove action"
-                      onClick={() => {
-                        n.actions.splice(k, 1);
-                        changed();
-                      }}
-                    >
-                      <Icon.x />
-                    </button>
-                  </div>
-                  {a.type === "save" && (
-                    <Field
-                      label="File (in the project)"
-                      hint={`e.g. out/{{inputs.ticket}}.${n.format || "md"}`}
-                    >
-                      <input
-                        value={a.path || ""}
-                        className="u-mono"
-                        {...track}
-                        onChange={(e) => {
-                          a.path = e.target.value;
-                          changed();
-                        }}
-                      />
-                    </Field>
-                  )}
-                  {a.type === "tool" && (
-                    <>
-                      <Field label="Tool">
-                        <select
-                          value={a.tool || ""}
-                          onChange={(e) => {
-                            a.tool = e.target.value;
-                            a.args = {};
-                            changed();
-                          }}
-                        >
-                          <option value="">Choose…</option>
-                          <ToolOptions />
-                        </select>
-                      </Field>
-                      {a.tool && (
-                        <ArgsEditor
-                          node={n}
-                          args={(a.args ||= {})}
-                          toolName={a.tool}
-                          extraVars={["output"]}
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
-              ))}
-              <div className="row-actions">
-                {[
-                  ["save", "Save"],
-                  ["tool", "Call tool"],
-                  ["clipboard", "Copy"],
-                  ["show", "Show"],
-                ].map(([t, l]) => (
-                  <button
-                    key={t}
-                    className="btn secondary"
-                    onClick={() => {
-                      n.actions.push({
-                        type: t,
-                        ...(t === "save" ? { path: `out/${flow.id}.${n.format || "md"}` } : {}),
-                      });
-                      changed();
-                    }}
-                  >
-                    <Icon.plus /> {l}
-                  </button>
-                ))}
-              </div>
-              <Preview node={n} />
-            </>
-          )}
-          {n.type !== "chat" && (
-            <label className="check fl-review">
-              <input type="checkbox" checked={!!n.review} onChange={(e) => set("review", e.target.checked)} />{" "}
-              Pause for review after this step{" "}
-              <span className="muted">(accept, refine, run a command or stop)</span>
-            </label>
-          )}
-          <Field label="Note">
-            <textarea
-              rows={2}
-              value={n.note || ""}
-              placeholder="Why this step is here"
-              onChange={(e) => set("note", e.target.value)}
-            />
-          </Field>
+            )}
+            {(n.type === "ai" || n.type === "improve") && <LessonsEditor n={n} />}
+            {aiStep(n) && <StepGuidance n={n} set={set} />}
+            {n.type !== "chat" && (
+              <label className="check fl-review">
+                <input
+                  type="checkbox"
+                  checked={!!n.review}
+                  onChange={(e) => set("review", e.target.checked)}
+                />{" "}
+                Pause for review after this step{" "}
+                <span className="muted">(accept, refine, run a command or stop)</span>
+              </label>
+            )}
+            <Field label="Note">
+              <textarea
+                rows={2}
+                value={n.note || ""}
+                placeholder="Why this step is here"
+                onChange={(e) => set("note", e.target.value)}
+              />
+            </Field>
+          </InspSection>
         </>
       )}
     </>
@@ -1745,7 +1793,8 @@ function ShapeTree({ schema, pick, max = 40 }) {
   );
 }
 
-function DataPanel({ n }) {
+// DataPanel: the fields a step gets (part "in") or gives (part "out")
+function DataPanel({ n, part }) {
   const f = fl(),
     flow = f.flow,
     sh = f.shapes?.[n.id];
@@ -1796,11 +1845,9 @@ function DataPanel({ n }) {
     ) : (
       "Connect a step whose output is known."
     );
-  return (
-    <details className="fl-data" open>
-      <summary>
-        <b>Data</b> <span className="muted">the fields this step gets and gives</span>
-      </summary>
+  if (part === "out" && n.type === "output") return null;
+  return part === "in" ? (
+    <div className="fl-data">
       <datalist id={"paths-" + n.id}>
         {(gets ? schemaPaths(gets, 300) : []).map((p) => (
           <option key={p.path} value={p.path}>
@@ -1843,30 +1890,31 @@ function DataPanel({ n }) {
           </p>
         )}
       </div>
-      {n.type !== "output" && (
-        <div className="fl-data-sec">
-          <div className="fl-data-head">
-            Gives{" "}
-            <span className={"badge " + cls} title={why}>
-              {label}
-            </span>
-          </div>
-          {sh.out ? (
-            <>
-              <code className="fl-compact">{compact(sh.out)}</code>
-              <ShapeTree schema={sh.out} pick={pickOut} />
-              <small className="muted">
-                Later steps read a field as{" "}
-                <code className="inline-code" data-nofile>{`{{${n.id}.buffer_output.json.<field>}}`}</code>;
-                click one to copy it.
-              </small>
-            </>
-          ) : (
-            <p className="muted fl-help">{unknownHint}</p>
-          )}
+    </div>
+  ) : (
+    <div className="fl-data">
+      <div className="fl-data-sec">
+        <div className="fl-data-head">
+          Gives{" "}
+          <span className={"badge " + cls} title={why}>
+            {label}
+          </span>
         </div>
-      )}
-    </details>
+        {sh.out ? (
+          <>
+            <code className="fl-compact">{compact(sh.out)}</code>
+            <ShapeTree schema={sh.out} pick={pickOut} />
+            <small className="muted">
+              Later steps read a field as{" "}
+              <code className="inline-code" data-nofile>{`{{${n.id}.buffer_output.json.<field>}}`}</code>;
+              click one to copy it.
+            </small>
+          </>
+        ) : (
+          <p className="muted fl-help">{unknownHint}</p>
+        )}
+      </div>
+    </div>
   );
 }
 

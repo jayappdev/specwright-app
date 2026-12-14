@@ -14,7 +14,7 @@ computer, and the app asks you before anything risky.
 - **Flows**, in tabs:
   - **Start**: "What's on your mind?" Ask a question (answered at once)
     or describe work that repeats (it becomes a flow).
-  - **Library**: the project's flows and samples; open one in the designer.
+  - **Designer**: the project's flows and samples; open one to edit it.
   - **Runs**: run a flow, see its runs and history.
   - **Chats**: conversations with Chatflows.
   - **Ask AI**: free conversations with the AI about the project, with a

@@ -3,7 +3,7 @@
 // site; it opens in the panel on the right (a reader view: the page's title
 // and text, read through the person's sign-in for a signed-in site), or
 // with ⌘ / Ctrl / Shift, or Open in browser, in the person's own browser.
-import { useEffect } from "react";
+import { useLayer } from "./shortcuts.js";
 import { backend } from "./backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Icon } from "./ui.jsx";
@@ -83,12 +83,7 @@ const WHY = {
 
 export function LinkPanel() {
   const l = S.link;
-  useEffect(() => {
-    if (!l) return undefined;
-    const k = (e) => e.key === "Escape" && closeLink();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [!!l]);
+  useLayer(l, closeLink);
   if (!l) return null;
   const p = l.page;
   const url = p?.url || l.url;

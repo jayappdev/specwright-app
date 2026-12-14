@@ -290,6 +290,11 @@
   white-space: nowrap;
   font-size: 0.85em;
 }
+/* in a step's Input or Output section the section is the frame */
+.insp-sec .fl-data {
+  border: 0;
+  padding: 0;
+}
 .fl-data-sec {
   display: grid;
   gap: 4px;

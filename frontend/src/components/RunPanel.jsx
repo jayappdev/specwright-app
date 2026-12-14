@@ -26,7 +26,7 @@ const ACT_SHOWN = 300;
 // placeOf: each event's place in its run
 const placeOf = cached((evs) => new Map(evs.map((e, i) => [e, i])));
 import { timeSplit } from "../timeSplit.js";
-import { Pill, Chip, Stat } from "../ui.jsx";
+import { Pill, Chip, Stat, Tabs, TabPanel } from "../ui.jsx";
 
 const EV_TONE = {
   flow: "--activity-accent",
@@ -51,7 +51,7 @@ const DBG_FILTERS = [
   ["gate", "Gates"],
   ["flow", "Flow"],
   ["run", "Run"],
-  ["ext", "Extensions"],
+  ["ext", "Project tools"],
 ];
 
 const sec = (ms) =>
@@ -643,19 +643,21 @@ export function RunPanel({ st, evs, running }) {
         <TimeSplit evs={evs} />
         <ResultsLink id={st.lastRun} ended={!running && evs.some((e) => e.type === "run.end")} />
       </div>
-      <div className="tabs" role="tablist">
-        {[
-          ["now", "Now"],
-          ["activity", "Activity"],
-          ["files", `Files changed · ${u.files.length}`],
-          ["debug", `Debug · ${evs.length} events`],
-        ].map(([v, l]) => (
-          <button key={v} role="tab" className="tab" aria-selected={tab === v} onClick={() => setTab(v)}>
-            {l}
-          </button>
-        ))}
-      </div>
-      {body}
+      <Tabs
+        label="Run details"
+        idBase="rp"
+        items={[
+          { id: "now", label: "Now" },
+          { id: "activity", label: "Activity" },
+          { id: "files", label: `Files changed · ${u.files.length}` },
+          { id: "debug", label: `Debug · ${evs.length} events` },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      <TabPanel idBase="rp" value={tab}>
+        {body}
+      </TabPanel>
     </>
   );
 }

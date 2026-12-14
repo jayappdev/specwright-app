@@ -7,18 +7,6 @@
   flex-direction: column;
   gap: 14px;
 }
-.ct-head {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-.ct-head h3 {
-  margin: 0 0 2px;
-}
-.ct-head p {
-  margin: 0;
-  font-size: 13px;
-}
 .ct-icon {
   flex: none;
   display: grid;

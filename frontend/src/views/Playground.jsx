@@ -17,7 +17,7 @@ import { RunListBar, RunGroup, PickBox, visibleRuns, hk } from "../RunHousekeepi
 import { useEffect, useRef, useState } from "react";
 import { ContentView } from "../ContentView.jsx";
 import { backend } from "../backend.js";
-import { EmptyState, RefreshButton, usePoll, ListHead } from "../ui.jsx";
+import { EmptyState, RefreshButton, usePoll, ListHead, Modal, Skeleton } from "../ui.jsx";
 import { Pane } from "../Pane.jsx";
 import {
   S,
@@ -85,7 +85,7 @@ const itemState = (x) =>
     : (S.events[x.last.id] || []).length
       ? stateOf(S.events[x.last.id])
       : x.last.state || "done"; // not loaded yet: as the list says
-import { ContextPanel, ContextMeter, Rule, PanelToggle, panelOpen } from "../components/ContextPanel.jsx";
+import { ContextPanel, ContextMeter, Rule, PanelToggle, contextShown } from "../components/ContextPanel.jsx";
 import { openTryVersion } from "./flowrun/Rerun.jsx";
 
 const EXAMPLES = [
@@ -935,49 +935,46 @@ export function FilePicker() {
     ...all.filter((f) => !q || f.toLowerCase().includes(q)).map((f) => ["file", f]),
   ].slice(0, 60);
   return (
-    <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="dlg pg-filepick" role="dialog" aria-modal="true" aria-label="Add a file or folder">
-        <h3>{k.title || "Add a file or folder"}</h3>
-        <p className="dlg-msg">
-          {k.message || "The AI reads it before answering, for the rest of this conversation."}
-        </p>
-        <input
-          autoFocus
-          value={k.q}
-          placeholder="Search the project…"
-          aria-label="Search the project's files"
-          onChange={(e) => {
-            k.q = e.target.value;
-            update();
-          }}
-          onKeyDown={(e) => e.key === "Escape" && close()}
-        />
-        <div className="pg-filepick-list" role="listbox" aria-label="Files and folders">
-          {k.files === null && <p className="muted">Loading…</p>}
-          {k.files !== null && !hits.length && <p className="muted">Nothing matches.</p>}
-          {hits.map(([kind, f]) => (
-            <button
-              key={kind + f}
-              role="option"
-              aria-selected="false"
-              onClick={() => {
-                if (k.onPick) k.onPick(kind, f);
-                else addCtx(kind, f);
-                close();
-              }}
-            >
-              {ctxIcon(kind)} <span>{f}</span>
-              {kind === "folder" && <small className="muted">folder</small>}
-            </button>
-          ))}
-        </div>
-        <div className="row-actions">
-          <button className="btn secondary" onClick={close}>
-            Cancel
+    <Modal title={k.title || "Add a file or folder"} onClose={close} className="pg-filepick">
+      <p className="dlg-msg">
+        {k.message || "The AI reads it before answering, for the rest of this conversation."}
+      </p>
+      <input
+        autoFocus
+        value={k.q}
+        placeholder="Search the project…"
+        aria-label="Search the project's files"
+        onChange={(e) => {
+          k.q = e.target.value;
+          update();
+        }}
+        onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), close())}
+      />
+      <div className="pg-filepick-list" role="listbox" aria-label="Files and folders">
+        {k.files === null && <Skeleton rows={4} />}
+        {k.files !== null && !hits.length && <p className="muted">Nothing matches.</p>}
+        {hits.map(([kind, f]) => (
+          <button
+            key={kind + f}
+            role="option"
+            aria-selected="false"
+            onClick={() => {
+              if (k.onPick) k.onPick(kind, f);
+              else addCtx(kind, f);
+              close();
+            }}
+          >
+            {ctxIcon(kind)} <span>{f}</span>
+            {kind === "folder" && <small className="muted">folder</small>}
           </button>
-        </div>
+        ))}
       </div>
-    </div>
+      <div className="row-actions">
+        <button className="btn secondary" onClick={close}>
+          Cancel
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -1302,7 +1299,7 @@ export function Playground() {
     <div
       className={
         "files chats askai" +
-        (r?.kind !== "flow" && panelOpen() ? " with-panel" : "") +
+        (r?.kind !== "flow" && contextShown() ? " with-panel" : "") +
         (folded ? " list-hidden" : "")
       }
     >
@@ -1555,7 +1552,7 @@ export function Playground() {
           <AskComposer box={box} last={last} running={running} anyRunning={anyRunning} turns={turns} />
         </section>
       )}
-      {r?.kind !== "flow" && panelOpen() && <AskContext turns={turns} total={total} />}
+      {r?.kind !== "flow" && contextShown() && <AskContext turns={turns} total={total} />}
       {wz().open && <FlowWizard />}
     </div>
   );
@@ -1626,7 +1623,7 @@ function FlowWatch({ r, evs }) {
               }, 0);
             }}
           >
-            {st.status === "review" ? "Review it in Run flows" : "Open in Run flows"}
+            {st.status === "review" ? "Review it in Flows › Runs" : "Open in Flows › Runs"}
           </button>
         </div>
         <div className="pg-flow-steps">
@@ -1734,86 +1731,83 @@ export function RunPicker() {
     update();
   };
   return (
-    <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="dlg pg-picker" role="dialog" aria-modal="true" aria-label="Refer to earlier runs">
-        <h3>Refer to earlier runs</h3>
-        <p className="dlg-msg">
-          Their questions, answers and results folders become the context of your next prompt, so you can keep
-          the conversation going.
-        </p>
-        <div className="pg-picker-bar">
-          <input
-            placeholder="Search"
-            value={k.q}
-            autoFocus
-            onChange={(e) => {
-              k.q = e.target.value;
-              update();
-            }}
-          />
-          <div className="seg">
-            {[
-              ["", "All"],
-              ["playground", "Prompts"],
-              ["workflow", "Workflow"],
-              ["flow", "Flows"],
-            ].map(([v, l]) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={k.kind === v}
-                onClick={() => {
-                  k.kind = v;
-                  update();
-                }}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-        </div>
-        <ul className="pg-picker-list">
-          {list.map((d) => (
-            <li key={d.id}>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={k.sel.includes(d.id)}
-                  onChange={(e) => {
-                    k.sel = e.target.checked ? [...k.sel, d.id] : k.sel.filter((x) => x !== d.id);
-                    update();
-                  }}
-                />
-                <span className="pg-turn-kind">{RUN_KIND_LONG[d.kind] || "Run"}</span>
-                <span className="pg-picker-title">
-                  <b>{d.title}</b>
-                  <small className="muted">
-                    {new Date(d.started).toLocaleString()} · {d.state}
-                    {d.parents?.length ? " · continues " + d.parents.length : ""}
-                  </small>
-                </span>
-              </label>
-            </li>
+    <Modal title="Refer to earlier runs" onClose={close} className="pg-picker">
+      <p className="dlg-msg">
+        Their questions, answers and results folders become the context of your next prompt, so you can keep
+        the conversation going.
+      </p>
+      <div className="pg-picker-bar">
+        <input
+          placeholder="Search"
+          value={k.q}
+          autoFocus
+          onChange={(e) => {
+            k.q = e.target.value;
+            update();
+          }}
+        />
+        <div className="seg">
+          {[
+            ["", "All"],
+            ["playground", "Prompts"],
+            ["workflow", "Workflow"],
+            ["flow", "Flows"],
+          ].map(([v, l]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={k.kind === v}
+              onClick={() => {
+                k.kind = v;
+                update();
+              }}
+            >
+              {l}
+            </button>
           ))}
-          {!list.length && <li className="muted">No runs yet.</li>}
-        </ul>
-        <div className="row-actions dlg-actions">
-          <button className="btn secondary" onClick={close}>
-            Cancel
-          </button>
-          <button
-            className="btn primary"
-            onClick={() => {
-              pg().parents = k.sel;
-              close();
-              setTimeout(() => document.querySelector(".pg-composer textarea")?.focus(), 30);
-            }}
-          >
-            Continue from {k.sel.length || "no"} run{k.sel.length === 1 ? "" : "s"}
-          </button>
         </div>
       </div>
-    </div>
+      <ul className="pg-picker-list">
+        {list.map((d) => (
+          <li key={d.id}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={k.sel.includes(d.id)}
+                onChange={(e) => {
+                  k.sel = e.target.checked ? [...k.sel, d.id] : k.sel.filter((x) => x !== d.id);
+                  update();
+                }}
+              />
+              <span className="pg-turn-kind">{RUN_KIND_LONG[d.kind] || "Run"}</span>
+              <span className="pg-picker-title">
+                <b>{d.title}</b>
+                <small className="muted">
+                  {new Date(d.started).toLocaleString()} · {d.state}
+                  {d.parents?.length ? " · continues " + d.parents.length : ""}
+                </small>
+              </span>
+            </label>
+          </li>
+        ))}
+        {!list.length && <li className="muted">No runs yet.</li>}
+      </ul>
+      <div className="row-actions dlg-actions">
+        <button className="btn secondary" onClick={close}>
+          Cancel
+        </button>
+        <button
+          className="btn primary"
+          onClick={() => {
+            pg().parents = k.sel;
+            close();
+            setTimeout(() => document.querySelector(".pg-composer textarea")?.focus(), 30);
+          }}
+        >
+          Continue from {k.sel.length || "no"} run{k.sel.length === 1 ? "" : "s"}
+        </button>
+      </div>
+    </Modal>
   );
 }
 

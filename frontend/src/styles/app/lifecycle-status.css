@@ -335,6 +335,24 @@
   flex: none;
   margin: -2px -4px 0 0;
 }
+/* a toast's action (Undo, Open…): a small button at its end */
+.toast-with-act {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.toast-with-act > span {
+  flex: 1;
+}
+.toast-act {
+  flex: none;
+  padding: 2px 10px;
+  font-size: 12.5px;
+  min-height: 0;
+}
+.toast-error .toast-act {
+  margin-top: -2px;
+}
 .btn,
 .skin-card {
   position: relative;

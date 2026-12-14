@@ -1,4 +1,4 @@
-// Pages and filters for the app's lists (Tools, Flows › Library, Runs,
+// Pages and filters for the app's lists (Tools, Flows › Designer, Runs,
 // Chats, Ask AI, History).
 //   paginate(id, items, sig)    one page of a flat list
 //   pageGroups(id, groups, sig) one page of a grouped list ([key, items, …]):

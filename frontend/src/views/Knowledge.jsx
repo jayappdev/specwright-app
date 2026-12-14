@@ -13,7 +13,7 @@ import { openConnectTool } from "../components/ConnectTool.jsx";
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, EmptyState, Skeleton } from "../ui.jsx";
 import { askText, confirmDialog } from "../Dialog.jsx";
 import { ago } from "../time.js";
 import { parseGitHub, GITHUB_HINT } from "../github.js";
@@ -286,7 +286,8 @@ export function Knowledge() {
                   <span className="kn-count">{k.list.length}</span>
                 ))}
             </FoldTitle>
-            {!k.edit && (
+            {/* empty and open: the empty state below has the button */}
+            {!k.edit && !(kbOpen && k.list && !k.list.length) && (
               <button
                 className="btn primary"
                 onClick={() => ((k.edit = { name: "", desc: "", sources: [] }), update())}
@@ -305,7 +306,7 @@ export function Knowledge() {
           )}
           {k.edit && <Editor />}
           {!kbOpen ? null : k.list === null ? (
-            <p className="muted">Loading…</p>
+            <Skeleton rows={3} />
           ) : k.list.length && !kbs.length ? (
             <NoMatch q={k.q} tag={k.tag} what="knowledge bases" />
           ) : k.list.length ? (
@@ -447,16 +448,21 @@ export function Knowledge() {
             </>
           ) : (
             !k.edit && (
-              <div
-                className="kn-empty slim"
-                title="Project folders and files, web pages, or what a connector tool exports (Confluence, SharePoint, a database), indexed so the AI can search them. Kept in .codegen/knowledge."
+              <EmptyState
+                compact
+                icon={<Icon.book />}
+                title="No knowledge bases yet"
+                actions={[
+                  [
+                    "New knowledge base",
+                    () => ((k.edit = { name: "", desc: "", sources: [] }), update()),
+                    true,
+                  ],
+                ]}
               >
-                <Icon.book />
-                <p>
-                  No knowledge bases yet. Make one from your docs folder, a wiki export or a few web pages,
-                  and the AI can answer from them.
-                </p>
-              </div>
+                Make one from your docs folder, a wiki export or a few web pages, and the AI can answer from
+                them.
+              </EmptyState>
             )
           )}
         </FileDrop>
@@ -515,7 +521,14 @@ export function Knowledge() {
               <KnPager pg={skPg} noun="skills" />
             </>
           ) : (
-            <p className="muted">No skills yet. Add one under Manage skills, or import them from GitHub.</p>
+            <EmptyState
+              compact
+              title="No skills yet"
+              actions={[
+                ["Manage skills", () => ((S.view = "skills"), update()), true],
+                ["Import from GitHub…", () => openGitHubImport()],
+              ]}
+            />
           )}
         </section>
       </div>
@@ -547,7 +560,13 @@ function ToolPick({ intro, onPick }) {
           </button>
         ))
       ) : (
-        <p className="muted">No approved tools yet: make a connector on the Tools screen.</p>
+        <EmptyState
+          compact
+          title="No approved tools yet"
+          actions={[["Open Tools", () => ((S.view = "tools"), update()), true]]}
+        >
+          A connector runs one of the project's approved tools.
+        </EmptyState>
       )}
     </div>
   );
@@ -575,9 +594,11 @@ function Connectors({ q, finding }) {
           {list &&
             (open ? countOf(shown.length, list.length) : <span className="kn-count">{list.length}</span>)}
         </FoldTitle>
-        <button className="btn primary" onClick={() => setPick(!pick)}>
-          <Icon.plus /> New connector
-        </button>
+        {!(open && list && !list.length && !pick) && (
+          <button className="btn primary" onClick={() => setPick(!pick)}>
+            <Icon.plus /> New connector
+          </button>
+        )}
       </div>
       {open && !(list && !list.length) && (
         <p className="muted kn-section-desc">
@@ -596,7 +617,7 @@ function Connectors({ q, finding }) {
         />
       )}
       {!open ? null : list === undefined ? (
-        <p className="muted">Loading…</p>
+        <Skeleton rows={2} />
       ) : list.length && !shown.length ? (
         <NoMatch q={q} what="connectors" />
       ) : list.length ? (
@@ -666,15 +687,14 @@ function Connectors({ q, finding }) {
         </>
       ) : (
         !pick && (
-          <div
-            className="kn-empty slim"
-            title="A live data source: a database, a web page, an API. Its configuration and credentials are set once; the AI decides only the query. Kept in .codegen/connectors.json."
+          <EmptyState
+            compact
+            icon={<Icon.tool />}
+            title="No connectors yet"
+            actions={[["New connector", () => setPick(true), true]]}
           >
-            <Icon.tool />
-            <p>
-              No connectors yet. Make one from a database or web tool, and a conversation can query it live.
-            </p>
-          </div>
+            Make one from a database or web tool, and a conversation can query it live.
+          </EmptyState>
         )
       )}
     </section>

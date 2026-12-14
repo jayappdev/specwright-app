@@ -356,6 +356,7 @@ export function AIDesigner({ inline }) {
       aria-label="AI designer"
       onKeyDown={(e) => {
         if (e.key === "Escape" && !inline) {
+          e.preventDefault();
           e.stopPropagation();
           set("open", false);
         }

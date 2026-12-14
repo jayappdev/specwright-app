@@ -2,7 +2,8 @@
 //   incremental → a side panel that adds rules one at a time (or edits one)
 //   bulk        → one document with every rule, edited as rich text or
 //                 Markdown and saved as .md or as rich text (.html)
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLayer } from "../shortcuts.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg, saveProfile } from "../store.js";
@@ -41,11 +42,7 @@ function commitRules(rules) {
 
 function RuleDrawer() {
   const d = ui().drawer;
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && close("drawer");
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useLayer(true, () => close("drawer"));
   const rules = profile().rules;
   const idTaken = rules.some((r, k) => r.id === d.id.trim() && k !== d.index);
   const save = (again) => {
@@ -53,9 +50,13 @@ function RuleDrawer() {
       text = d.text.trim(),
       files = parseFilePatterns(d.files),
       rule = files.length ? { id, text, files } : { id, text };
-    if (!id) return toast("Give the rule an id, e.g. R-020.");
-    if (idTaken) return toast(`${id} is already used by another rule.`);
-    if (!text) return toast("Write the rule first.");
+    // what is missing shows by its field (d.err), not in a toast
+    d.err = { id: !id ? "Give the rule an id, e.g. R-020." : "", text: !text ? "Write the rule first." : "" };
+    if (d.err.id || d.err.text || idTaken) {
+      update();
+      document.querySelector(d.err.id || idTaken ? "#rd-id" : "#rd-text [contenteditable]")?.focus();
+      return;
+    }
     if (d.mode === "edit") {
       const next = rules.slice();
       next[d.index] = rule;
@@ -101,15 +102,22 @@ function RuleDrawer() {
         <label className="field">
           <span className="muted">Rule id</span>
           <input
+            id="rd-id"
             value={d.id}
             onChange={(e) => {
               d.id = e.target.value;
+              if (d.err) d.err.id = "";
               update();
             }}
             style={{ fontFamily: "var(--font-mono)", width: 160 }}
-            aria-invalid={idTaken}
+            aria-invalid={idTaken || !!d.err?.id}
+            aria-describedby={idTaken || d.err?.id ? "rd-id-err" : undefined}
           />
-          {idTaken && <small className="err-text">Already used</small>}
+          {(idTaken || d.err?.id) && (
+            <small className="err-text" id="rd-id-err">
+              {idTaken ? `Already used by another rule` : d.err.id}
+            </small>
+          )}
         </label>
         <label className="field u-mt8">
           <span className="muted">Only for files (optional)</span>
@@ -127,19 +135,25 @@ function RuleDrawer() {
             file, which keeps prompts short.
           </small>
         </label>
-        <div className="field u-mt8">
+        <div className="field u-mt8" id="rd-text">
           <span className="muted">Rule</span>
           <RichEditor
             key={d.key || 0}
             value={d.text}
             onChange={(md) => {
               d.text = md;
+              if (d.err) d.err.text = "";
               update();
             }}
             autoFocus
             minHeight={220}
             placeholder="e.g. Monetary values use BigDecimal, never double. Round half-even to 2 decimals."
           />
+          {d.err?.text && (
+            <small className="err-text" role="alert">
+              {d.err.text}
+            </small>
+          )}
         </div>
         <div className="row-actions drawer-actions">
           {d.mode === "add" && (
@@ -204,7 +218,11 @@ function BulkEditor() {
     setBusy(false);
   };
   return (
-    <div className="modal-scrim" role="presentation" onKeyDown={(e) => e.key === "Escape" && cancel()}>
+    <div
+      className="modal-scrim"
+      role="presentation"
+      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), cancel())}
+    >
       <div className="card modal bulk-modal" role="dialog" aria-modal="true" aria-labelledby="be-title">
         <div className="card-head">
           <h3 id="be-title">Edit all rules</h3>

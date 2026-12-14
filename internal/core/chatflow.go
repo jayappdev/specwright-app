@@ -519,7 +519,7 @@ func (h *Hub) chatSetupWait(root string, sess chat.Session, runID string, first 
 	}
 	res, err := h.FlowRun(runID)
 	if err == nil && res.Status != "done" {
-		err = fmt.Errorf("the setup did not finish (%s): %s", res.Status, firstNonEmpty(res.Error, "see the run in Run flows"))
+		err = fmt.Errorf("the setup did not finish (%s): %s", res.Status, firstNonEmpty(res.Error, "see the run in Flows › Runs"))
 	}
 	if err != nil {
 		h.chatSetupFailed(st, sess, runID, err, first)

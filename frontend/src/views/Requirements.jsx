@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { backend } from "../backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, EmptyState } from "../ui.jsx";
+import { Icon, EmptyState, Skeleton } from "../ui.jsx";
 import { FilterChips } from "../Pager.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { ago } from "../time.js";
@@ -335,7 +335,7 @@ function FeatureRequirements() {
             EARS check found.
           </EmptyState>
         ) : (
-          <p className="muted">Loading…</p>
+          <Skeleton rows={4} />
         )}
       </section>
     );

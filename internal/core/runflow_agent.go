@@ -136,7 +136,7 @@ func flowRunAnswer(st FlowRunState) string {
 		fmt.Fprintf(&b, " (%s)", clipText(st.Error, 400))
 	}
 	if st.Status == "review" {
-		b.WriteString(". It waits for a person's review in Run flows.")
+		b.WriteString(". It waits for a person's review in Flows › Runs.")
 	}
 	used := 0
 	for _, o := range st.Outputs {

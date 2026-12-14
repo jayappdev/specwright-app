@@ -279,7 +279,7 @@ function TriggerCard({ t, v, remove, reload }) {
             try {
               const r = await backend.RunTriggerNow(flow.id, t.id);
               toast(
-                `Started a run (${r.id.slice(0, 15)}…), tagged “${TAG[t.kind] || t.kind}”. See it in Run flows.`,
+                `Started a run (${r.id.slice(0, 15)}…), tagged “${TAG[t.kind] || t.kind}”. See it in Flows › Runs.`,
               );
               reload();
             } catch (e) {

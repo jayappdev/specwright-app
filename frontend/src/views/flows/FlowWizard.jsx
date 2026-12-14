@@ -163,6 +163,7 @@ export function FlowWizard() {
         aria-label="Flow wizard"
         onKeyDown={(e) => {
           if (e.key === "Escape" && !w.busy) {
+            e.preventDefault();
             e.stopPropagation();
             close();
           }
@@ -1089,7 +1090,7 @@ function DraftCard({ s, d }) {
             </div>
           )}
           <small className="muted">
-            It is added to your flows and opens in the Flow designer; the clarified requirements become its
+            It is added to your flows and opens in Flows › Designer; the clarified requirements become its
             custom context. The wizard session stays, so you can come back and apply another draft.
           </small>
           <div className="row-actions">
@@ -1265,7 +1266,7 @@ function Applied({ s }) {
                     and the Chatflow{" "}
                     <button
                       className="link"
-                      title="Start a chat about its results (Run flows)"
+                      title="Start a chat about its results (Flows › Runs)"
                       onClick={() => {
                         wz().open = false;
                         openFlowRunner(a.chat);
