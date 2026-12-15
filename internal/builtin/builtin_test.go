@@ -5,9 +5,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+// awkwardDir is a folder name with quotes (only the single kind on
+// Windows, which forbids ").
+var awkwardDir = func() string {
+	if runtime.GOOS == "windows" {
+		return "docs/it's 'here'"
+	}
+	return `docs/it's "here"`
+}()
 
 func box(t *testing.T) (*Box, string) {
 	t.Helper()
@@ -15,14 +25,14 @@ func box(t *testing.T) (*Box, string) {
 	files := map[string]string{
 		"src/main/java/com/acme/Order.java":             "package com.acme;\n\npublic final class Order {\n    // TODO validate lines\n    public Order place() { return this; }\n}\n",
 		"src/main/java/com/acme/PlaceOrderService.java": "package com.acme;\n\nclass PlaceOrderService {\n    Order run(Order o) { return o.place(); }\n}\n",
-		"web/app.ts":                 "export function placeOrder(id: string) {\n  return fetch(`/orders/${id}`)\n}\n",
-		"README.md":                  "# Orders\n\nTODO: write docs\n",
-		"node_modules/x/index.js":    "TODO should not be found\n",
-		"generated/out.txt":          "TODO ignored by gitignore\n",
-		".gitignore":                 "generated/\n*.log\n",
-		"debug.log":                  "TODO in a log\n",
-		"bin.dat":                    "\x00\x01TODO\x00",
-		"docs/it's \"here\"/a b.txt": "hello TODO world\n",
+		"web/app.ts":              "export function placeOrder(id: string) {\n  return fetch(`/orders/${id}`)\n}\n",
+		"README.md":               "# Orders\n\nTODO: write docs\n",
+		"node_modules/x/index.js": "TODO should not be found\n",
+		"generated/out.txt":       "TODO ignored by gitignore\n",
+		".gitignore":              "generated/\n*.log\n",
+		"debug.log":               "TODO in a log\n",
+		"bin.dat":                 "\x00\x01TODO\x00",
+		awkwardDir + "/a b.txt":   "hello TODO world\n",
 	}
 	for p, c := range files {
 		abs := filepath.Join(root, filepath.FromSlash(p))
@@ -104,7 +114,7 @@ func TestListAndFind(t *testing.T) {
 		t.Fatal(out)
 	}
 	out = call(t, b, "file_search", map[string]any{"pattern": "a b.txt"})
-	if !strings.Contains(out, `docs/it's "here"/a b.txt`) {
+	if !strings.Contains(out, awkwardDir+"/a b.txt") {
 		t.Fatal(out)
 	}
 }

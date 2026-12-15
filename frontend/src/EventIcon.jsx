@@ -196,7 +196,7 @@ export function toolGlyph(tool = "") {
   if (/extension_managed$/.test(t)) return "pkg";
   if (/^(read_file|Read|view|NotebookRead)$/i.test(t)) return "read";
   if (
-    /^(edit_file|Edit|MultiEdit|Write|create_file|create_directory|move_path|str_replace|NotebookEdit)$/i.test(
+    /^(edit_file|apply_edits|Edit|MultiEdit|Write|create_file|create_directory|move_path|str_replace|NotebookEdit)$/i.test(
       t,
     )
   )

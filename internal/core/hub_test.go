@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +21,13 @@ import (
 )
 
 // nastyName has spaces, both quote kinds, $, &, #, parentheses and unicode.
-const nastyName = `Application Support (v2) & O'Brien's "draft" $HOME #1 ünï`
+// Windows forbids " in file names, so there it has only the single quote.
+var nastyName = func() string {
+	if runtime.GOOS == "windows" {
+		return `Application Support (v2) & O'Brien's 'draft' $HOME #1 ünï`
+	}
+	return `Application Support (v2) & O'Brien's "draft" $HOME #1 ünï`
+}()
 
 func newHub(t *testing.T) (*Hub, string) {
 	t.Helper()

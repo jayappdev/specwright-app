@@ -40,9 +40,10 @@ or its approval.
   approval. **Test with AI** checks it; **Fix with AI** repairs a failing
   test.
 - **Built-in tools** (compiled into the app, read-only to change):
-  read and search files (`read_file`, `list_directory`, `file_search`,
-  `text_search`, `find_usages`, `git`), edit (`create_file`,
-  `edit_file`, `move_path`, `delete_path`), run (`run_command`,
+  read and search files (`read_file`, `read_outline`, `read_symbol`,
+  `list_directory`, `file_search`, `text_search`, `find_usages`, `git`),
+  edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
+  `delete_path`), remember between runs (`state_store`), run (`run_command`,
   `test_runner`), web (`fetch_webpage`, `http_request`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
   `json_report`, `export_doc`), `notify`, `ask_user`, `app_guide`,
@@ -211,3 +212,44 @@ through the corporate proxy. GET and HEAD run at once; other methods
 Example: `{"url": "https://jira.example.com/rest/api/2/search", "query":
 {"jql": "project = OPS AND status = Open"}, "auth_secret": "JIRA_TOKEN",
 "format": "json"}`.
+
+## Built-in tool: read_outline and read_symbol
+
+`read_outline` lists a file's definitions (classes, functions, methods,
+types; headings in Markdown) with their line ranges, nested, so the AI
+can read only what it needs from a long file. `read_symbol` then reads
+one of them by name (`OrderStore.save`, or `save`), with the comment
+above it. They work for Go, Java, Kotlin, C#, JavaScript, TypeScript,
+C and C++, Rust, Swift, PHP, Scala, Dart, Python, Ruby and Markdown,
+from the text: no compiler or language server is needed, and unusual
+code can be missed, so `read_file` remains the fallback.
+
+Example: `{"path": "src/orders/store.py"}`, then `{"path":
+"src/orders/store.py", "symbol": "OrderStore.save"}`.
+
+## Built-in tool: apply_edits
+
+Changes several files in one call, all or nothing. Each entry of
+`changes` edits a file (`edits`, as in `edit_file`), creates one
+(`content`), replaces one (`content` and `overwrite`) or deletes one
+(`delete`, to FlowWright's trash). Every change is checked first; if one
+does not apply, no file is written, and if a write fails part way the
+files already written are put back. `dry_run` shows the diffs only.
+
+## Built-in tool: state_store
+
+A small store of keys and values kept between runs, for a flow that
+runs on a schedule and must handle only what is new. `store` names it
+(the flow's id is a good name); it is kept in the project's
+`.codegen/state/<store>.json`.
+
+- `get`, `set` (`value`: any JSON), `delete`, `list`, `clear`
+  (`confirm`: true). A key that was never set reads as `null`.
+- `seen` with `items` (ids) answers `{"new": [...], "seen_before": n}`
+  and remembers the new ones, so the next run skips them; `check_only`
+  looks without remembering.
+
+In a flow, a Tool step `state_store` with store `ticket-triage`, action
+`seen` and items `{{steps.tickets}}` (a JSON list, one id per line, or
+ids separated by commas) answers which tickets are new; a Loop over its
+`new` list handles only those.

@@ -1,3 +1,7 @@
+# Text files are checked out with LF on every system: the generated files
+# and the guide are compared byte for byte with what the generators write.
+* text=auto eol=lf
+
 # Windows batch files need CRLF line endings to run reliably
 *.cmd text eol=crlf
 *.bat text eol=crlf

@@ -15,7 +15,7 @@ import { CopyButton } from "./CopyButton.jsx";
 const KIND = [
   [/^(Bash|run_command|.*shell.*|powershell)$/i, "run a command", "warn"],
   [
-    /^(Write|Edit|MultiEdit|NotebookEdit|create_file|edit_file|delete_path|move_path|write|create|edit)$/i,
+    /^(Write|Edit|MultiEdit|NotebookEdit|create_file|edit_file|apply_edits|delete_path|move_path|write|create|edit)$/i,
     "change files",
     "warn",
   ],

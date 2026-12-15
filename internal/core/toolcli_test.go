@@ -3,6 +3,8 @@ package core
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +50,48 @@ func TestToolCommandWithoutMCP(t *testing.T) {
 	}
 	if code, _, _ := run("no_such_tool", "{}"); code == 0 {
 		t.Fatal("an unknown tool should fail")
+	}
+}
+
+// The coding tools added for the office laptop (backlog N1, N2, N11) work
+// through the tool command, with no MCP: one process start each.
+func TestNewToolsThroughTheToolCommand(t *testing.T) {
+	h, ws := flowHub(t)
+	for _, kv := range h.Bridge.Env() {
+		k, v, _ := strings.Cut(kv, "=")
+		t.Setenv(k, v)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "shop.py"), []byte("class Cart:\n    def add(self, x):\n        return x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) (int, string, string) {
+		var out, errb bytes.Buffer
+		code := extension.RunToolCLI(args, strings.NewReader(""), &out, &errb)
+		return code, out.String(), errb.String()
+	}
+	code, out, _ := run("list")
+	for _, want := range []string{"read_outline\t", "read_symbol\t", "apply_edits\t", "state_store\t"} {
+		if code != 0 || !strings.Contains(out, want) {
+			t.Fatalf("list lacks %q:\n%s", want, out)
+		}
+	}
+	if code, out, e := run("read_outline", `{"path":"shop.py"}`); code != 0 || !strings.Contains(out, "method  def add(self, x):") {
+		t.Fatalf("read_outline: %d %s %s", code, out, e)
+	}
+	if code, out, e := run("read_symbol", `{"path":"shop.py","symbol":"Cart.add"}`); code != 0 || !strings.Contains(out, "3 |         return x") {
+		t.Fatalf("read_symbol: %d %s %s", code, out, e)
+	}
+	if code, out, e := run("apply_edits", `{"changes":[{"path":"shop.py","edits":[{"old_text":"return x","new_text":"return x * 2"}]},{"path":"notes.md","content":"# Notes\n"}]}`); code != 0 || !strings.Contains(out, "Changed 2 files.") {
+		t.Fatalf("apply_edits: %d %s %s", code, out, e)
+	}
+	if b, _ := os.ReadFile(filepath.Join(ws, "shop.py")); !strings.Contains(string(b), "x * 2") {
+		t.Fatal("apply_edits did not write")
+	}
+	if code, out, e := run("state_store", `{"store":"triage","action":"seen","items":["A-1"]}`); code != 0 || !strings.Contains(out, `"new":["A-1"]`) {
+		t.Fatalf("state_store: %d %s %s", code, out, e)
+	}
+	if code, out, _ := run("state_store", `{"store":"triage","action":"seen","items":["A-1"]}`); code != 0 || !strings.Contains(out, `"new":[]`) {
+		t.Fatalf("state_store second run: %d %s", code, out)
 	}
 }
 

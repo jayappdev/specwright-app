@@ -112,7 +112,7 @@ func (c *bridgeClient) toolsList() []any {
 // arguments. names are the project's tools, then FlowWright's others.
 func indexManagedDesc(tools []ToolInfo, err error, later []string) (string, []string) {
 	var b strings.Builder
-	b.WriteString("Run a tool by name with its arguments (an object): one of the project's tools (the user approved them) or one of FlowWright's tools that is not listed on its own (charts, tables, reports, git, tests, HTTP, web pages, data, notifications, flows…). Call find_tools with names for its arguments, or a query to find one for a job.")
+	b.WriteString("Run a tool by name with its arguments (an object): one of the project's tools (the user approved them) or of FlowWright's tools not listed on their own (charts, reports, git, tests, HTTP, web pages, data, flows…). find_tools with names gives its arguments; with a query, it finds one for a job.")
 	var names []string
 	if err != nil {
 		b.WriteString(" (The project's tools are unavailable: " + err.Error() + ")")

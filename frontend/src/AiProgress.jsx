@@ -24,7 +24,7 @@ export function toolPhrase(e) {
   if (/extension_managed$/.test(t)) return "Using " + short(a.name || "a project tool");
   if (/^(read_file|Read|view|NotebookRead)$/i.test(t))
     return file ? "Reading " + short(file) : "Reading files";
-  if (/^(edit_file|Edit|MultiEdit|Write|create_file|str_replace|write|NotebookEdit)$/i.test(t))
+  if (/^(edit_file|apply_edits|Edit|MultiEdit|Write|create_file|str_replace|write|NotebookEdit)$/i.test(t))
     return file ? "Editing " + short(file) : "Editing files";
   if (/^(text_search|Grep|grep|find_usages)$/i.test(t))
     return a.query || a.pattern || a.symbol

@@ -4,7 +4,7 @@ export const BUILTINS = [
     "name": "read_file",
     "title": "Read file",
     "group": "read",
-    "description": "Read one or more text files from the workspace with line numbers (`  12 | code`). Use start_line/end_line for large files; the result says how to continue when it is cut off. Prefer this over shell `cat`.",
+    "description": "Read one or more text files from the workspace with line numbers (`  12 | code`). Use start_line/end_line for large files; the result says how to continue when it is cut off. One function of a long file: read_outline, read_symbol. Prefer this over shell `cat`.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -29,6 +29,66 @@ export const BUILTINS = [
           "type": "integer"
         }
       },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "read_outline",
+    "title": "Read outline",
+    "group": "read",
+    "description": "List a file's definitions (classes, functions, methods, types; headings in Markdown) with their line ranges, nested, without reading the file. Use it on a long file before reading or changing part of it, then read_symbol for the one you need. Works for Go, Java, Kotlin, C#, JavaScript, TypeScript, C/C++, Rust, Swift, PHP, Scala, Dart, Python, Ruby and Markdown, from the text (no compiler).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_depth": {
+          "description": "Only show definitions this many levels deep (1: top level only; default: all)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "File path relative to the workspace root",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Several files to outline in one call",
+          "items": {
+            "description": "file path",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "read_symbol",
+    "title": "Read symbol",
+    "group": "read",
+    "description": "Read one definition (a function, method, class or Markdown section) from a file, with line numbers and the comment above it, instead of the whole file. `symbol` is its name or qualified name as read_outline shows it (OrderStore.save, or save). The line numbers fit edit_file's start_line/end_line.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "include_docs": {
+          "description": "Include the comment and annotations right above it (default true)",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "File path relative to the workspace root",
+          "type": "string"
+        },
+        "symbol": {
+          "description": "The definition's name, e.g. PlaceOrder, OrderStore.save or a Markdown heading",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "symbol"
+      ],
       "type": "object"
     },
     "readOnly": true,
@@ -146,7 +206,7 @@ export const BUILTINS = [
     "name": "find_tools",
     "title": "Find tools",
     "group": "read",
-    "description": "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
+    "description": "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, reports, git, tests, HTTP, web pages, data, outlines…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -576,7 +636,7 @@ export const BUILTINS = [
     "name": "text_search",
     "title": "Search text",
     "group": "search",
-    "description": "Search file contents across the workspace, fast and in parallel (like ripgrep). Literal by default; set is_regex for RE2 regular expressions. Smart case: case-insensitive unless the query has capitals. Results are grouped by file as `line: text`, optionally with context lines.",
+    "description": "Search file contents across the workspace, fast (like ripgrep). Literal unless is_regex (RE2). Smart case: case-insensitive unless the query has capitals. Results are grouped by file as `line: text`, with context lines if asked.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -759,7 +819,7 @@ export const BUILTINS = [
     "name": "edit_file",
     "title": "Edit file",
     "group": "edit",
-    "description": "Change part of an existing file by exact text replacement: old_text must match the file exactly (including whitespace) and once, unless replace_all is true. Send several changes at once with `edits` (applied in order, all or nothing). Alternatively replace a line range with start_line/end_line + new_text. Returns a diff of the change; on a mismatch it says where similar text is.",
+    "description": "Change part of an existing file by exact text replacement: old_text must match the file exactly (including whitespace) and once, unless replace_all is true. Send several changes at once with `edits` (applied in order, all or nothing). Alternatively replace a line range with start_line/end_line + new_text. Returns a diff of the change; on a mismatch it says where similar text is. Several files at once: apply_edits.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -773,7 +833,7 @@ export const BUILTINS = [
             "additionalProperties": false,
             "properties": {
               "end_line": {
-                "description": "Line range mode end",
+                "description": "Range end",
                 "type": "integer"
               },
               "new_text": {
@@ -789,7 +849,7 @@ export const BUILTINS = [
                 "type": "boolean"
               },
               "start_line": {
-                "description": "Line range mode start",
+                "description": "Range start",
                 "type": "integer"
               }
             },
@@ -798,7 +858,7 @@ export const BUILTINS = [
           "type": "array"
         },
         "end_line": {
-          "description": "Line range mode: last line to replace (inclusive)",
+          "description": "Range mode: last line (inclusive)",
           "type": "integer"
         },
         "new_text": {
@@ -818,12 +878,92 @@ export const BUILTINS = [
           "type": "boolean"
         },
         "start_line": {
-          "description": "Line range mode: first line to replace",
+          "description": "Range mode: first line to replace",
           "type": "integer"
         }
       },
       "required": [
         "path"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
+    "name": "apply_edits",
+    "title": "Apply edits",
+    "group": "edit",
+    "description": "Change several files in one call, all or nothing: each change edits a file (`edits`, as in edit_file: exact old_text/new_text, or start_line/end_line), creates one (`content`), replaces one (`content` with overwrite=true) or deletes one (`delete`: to the trash). Every change is checked before anything is written; if one does not apply, no file changes. Prefer it to several edit_file calls for a change that spans files. Returns a diff per file.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "description": "One entry per file, at most 50",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "description": "The whole content of a new file (or of an existing one, with overwrite)",
+                "type": "string"
+              },
+              "delete": {
+                "description": "Delete this file (moved to FlowWright's trash)",
+                "type": "boolean"
+              },
+              "edits": {
+                "description": "Edits to this file, applied in order",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "end_line": {
+                      "description": "Line range mode end",
+                      "type": "integer"
+                    },
+                    "new_text": {
+                      "description": "Replacement",
+                      "type": "string"
+                    },
+                    "old_text": {
+                      "description": "Exact text to replace",
+                      "type": "string"
+                    },
+                    "replace_all": {
+                      "description": "All occurrences",
+                      "type": "boolean"
+                    },
+                    "start_line": {
+                      "description": "Line range mode start",
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "overwrite": {
+                "description": "With content: replace an existing file",
+                "type": "boolean"
+              },
+              "path": {
+                "description": "File path relative to the workspace root",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "dry_run": {
+          "description": "Check every change and show the diffs without writing",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "changes"
       ],
       "type": "object"
     },
@@ -1882,6 +2022,70 @@ export const BUILTINS = [
       "type": "object"
     },
     "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "state_store",
+    "title": "Remember between runs",
+    "group": "plan",
+    "description": "A small key-value store kept between runs, for a scheduled or repeated flow to remember what it already did. `store` names it (use the flow's id). Actions: get (`key` or `keys`; a missing key is null), set (`key`, `value`: any JSON), delete, list, seen (`items`: ids; answers which are new and remembers them, so a run handles only new items; check_only=true to look without remembering) and clear (confirm=true). For ids, dates and counts, not for data.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "What to do (default get)",
+          "enum": [
+            "get",
+            "set",
+            "delete",
+            "list",
+            "seen",
+            "clear"
+          ],
+          "type": "string"
+        },
+        "check_only": {
+          "description": "With seen: answer which are new without remembering them",
+          "type": "boolean"
+        },
+        "confirm": {
+          "description": "With clear: yes, forget everything in this store",
+          "type": "boolean"
+        },
+        "items": {
+          "description": "With seen: the items to check, e.g. ticket ids",
+          "items": {
+            "description": "an item's id",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "description": "The key to get, set or delete",
+          "type": "string"
+        },
+        "keys": {
+          "description": "Several keys to get or delete",
+          "items": {
+            "description": "key",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "store": {
+          "description": "The store's name: lower-case letters, digits, - and _ (e.g. the flow's id)",
+          "type": "string"
+        },
+        "value": {
+          "description": "With set: the value, any JSON (text, number, list, object)"
+        }
+      },
+      "required": [
+        "store"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
     "enabled": true
   },
   {

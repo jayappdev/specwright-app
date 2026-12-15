@@ -19,6 +19,8 @@ const GROUPS = [
 ];
 const EXAMPLES = {
   read_file: { path: "README.md", start_line: 1, end_line: 40 },
+  read_outline: { path: "README.md" },
+  read_symbol: { path: "README.md", symbol: "Install" },
   list_directory: { path: ".", depth: 2 },
   file_search: { pattern: "**/*.java" },
   text_search: { query: "TODO", include: ["**/*.java", "**/*.md"], context_lines: 1 },
@@ -27,6 +29,13 @@ const EXAMPLES = {
   create_file: { path: "notes/scratch.md", content: "# Scratch\n" },
   create_directory: { path: "notes" },
   edit_file: { path: "notes/scratch.md", old_text: "# Scratch", new_text: "# Scratch pad", dry_run: true },
+  apply_edits: {
+    dry_run: true,
+    changes: [
+      { path: "notes/scratch.md", edits: [{ old_text: "# Scratch", new_text: "# Scratch pad" }] },
+      { path: "notes/todo.md", content: "# To do\n" },
+    ],
+  },
   move_path: { from: "notes/scratch.md", to: "notes/pad.md" },
   delete_path: { path: "notes/pad.md" },
   run_command: { command: "git log --oneline -5", timeout_seconds: 30 },
@@ -39,6 +48,7 @@ const EXAMPLES = {
   export_doc: { path: "README.md", to: "html", out: "exports/readme.html" },
   http_request: { url: "https://example.com", format: "json" },
   notify: { title: "Hello from FlowWright", message: "Built-in notify works" },
+  state_store: { store: "example", action: "list" },
   todo_list: {
     items: [
       { title: "Read the spec", status: "done" },

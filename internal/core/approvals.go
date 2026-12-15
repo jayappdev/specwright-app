@@ -49,8 +49,8 @@ type convPolicy struct {
 
 var (
 	webToolRE  = regexp.MustCompile(`(?i)^(WebFetch|WebSearch|fetch_webpage|web_fetch|web_search|url)$`)
-	readToolRE = regexp.MustCompile(`(?i)^(Read|Glob|Grep|LS|NotebookRead|TodoWrite|TodoRead|view|read|read_file|glob|grep|ls|list_directory|file_search|text_search|search|find)$`)
-	editToolRE = regexp.MustCompile(`(?i)^(Write|Edit|MultiEdit|NotebookEdit|create_file|edit_file|delete_path|move_path|write|create|edit|str_replace_editor)$`)
+	readToolRE = regexp.MustCompile(`(?i)^(Read|Glob|Grep|LS|NotebookRead|TodoWrite|TodoRead|view|read|read_file|glob|grep|ls|list_directory|file_search|text_search|read_outline|read_symbol|search|find)$`)
+	editToolRE = regexp.MustCompile(`(?i)^(Write|Edit|MultiEdit|NotebookEdit|create_file|edit_file|apply_edits|delete_path|move_path|write|create|edit|str_replace_editor)$`)
 	cmdToolRE  = regexp.MustCompile(`(?i)^(Bash|run_command|shell|powershell|.*_shell)$`)
 )
 
