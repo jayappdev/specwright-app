@@ -1560,6 +1560,70 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "template_render",
+    "title": "Fill a template",
+    "group": "edit",
+    "description": "Fill a Markdown, HTML, text or Word (.docx) template with data, for reports and letters with a fixed layout. Tags: {{name}}, {{this.a.b}}, {{#each rows}}…{{else}}…{{/each}} ({{this_index}}, {{parent.x}}, {{root.x}}), {{#if x}}…{{else}}…{{/if}}, {{#unless x}}, {{{raw}}}; HTML and Word values are escaped. Data: JSON in data, and/or a .json, .jsonl or .csv file (a list is given as rows). Without out, text comes back; Word templates and to (html, docx or pdf from Markdown) write a file. Names missing from the data are listed (strict: an error).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "description": "The data: a JSON object",
+          "type": "object"
+        },
+        "data_path": {
+          "description": "Or also: a .json, .jsonl or .csv file in the workspace",
+          "type": "string"
+        },
+        "format": {
+          "description": "The template text's format (default: from the file name, else markdown)",
+          "enum": [
+            "markdown",
+            "html",
+            "text"
+          ],
+          "type": "string"
+        },
+        "out": {
+          "description": "Where to write the result, relative to the workspace",
+          "type": "string"
+        },
+        "overwrite": {
+          "description": "Replace the file if it exists",
+          "type": "boolean"
+        },
+        "strict": {
+          "description": "Fail when the template names something the data does not have",
+          "type": "boolean"
+        },
+        "template": {
+          "description": "The template text",
+          "type": "string"
+        },
+        "template_path": {
+          "description": "Or: a .md, .html, .txt or .docx template in the workspace",
+          "type": "string"
+        },
+        "title": {
+          "description": "The document's title, with to (default: its first heading)",
+          "type": "string"
+        },
+        "to": {
+          "description": "Turn a filled Markdown template into this file type",
+          "enum": [
+            "html",
+            "docx",
+            "pdf"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "http_request",
     "title": "HTTP request",
     "group": "web",

@@ -16,7 +16,7 @@ designer's palette and the Start page's + menu group tools by them.
 - **Data transformers** turn data into another form: a diagram into text
   or text into a diagram, Markdown into HTML, rows into a table, chart or
   document. Built in: `chart`, `table`, `dashboard`, `json_report`,
-  `export_doc`, `file_compare`, `jsonata` (a JSONata expression on JSON:
+  `export_doc`, `template_render`, `file_compare`, `jsonata` (a JSONata expression on JSON:
   exact totals, lists and shapes — the AI uses it in chats on large tool
   results; flows have Transform › JSONata).
 - **Knowledge** finds and reads what the project knows: files, docs,
@@ -47,7 +47,7 @@ or its approval.
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
   `test_runner`), web (`fetch_webpage`, `html_extract`, `http_request`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
-  `json_report`, `export_doc`), `notify`, `ask_user`, `app_guide`,
+  `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
   `find_tools` (the index of every tool the AI can call).
 - **Managed tools**: published by an admin for everyone; read-only.
 - **Copilot CLI extensions** loaded into a project become project tools.
@@ -231,6 +231,45 @@ Example: `{"url": "https://shop.example/orders", "items":
 "td:nth-child(2)", "total": ".total", "link": "a @href"}}` gives
 `[{"id": "1001", "customer": "Ann Lee", "total": "40.00", "link":
 "https://shop.example/o/1001"}, …]`.
+
+## Built-in tool: template_render
+
+Fills a template with data, for a report, letter or summary whose layout
+is fixed: the same every run and without an AI step. Use it in a flow
+after the step that gathers the data (a query, `html_extract`, a JSONata
+transform).
+
+- The template is `template` (text; `format` markdown, html or text) or
+  `template_path`: a `.md`, `.html`, `.txt` or Word `.docx` file in the
+  workspace.
+- The data is `data` (a JSON object) and/or `data_path`: a `.json`,
+  `.jsonl` or `.csv` file. A list (a JSON array, JSON Lines or the CSV's
+  rows) is given to the template as `rows`; with both, `data`'s keys are
+  added over the file's.
+- Tags: `{{name}}` or `{{this.order.total}}` for a value; `{{{notes}}}`
+  for a value as it is. `{{#each rows}}…{{/each}}` repeats for each item,
+  with `{{this_index}}` (1, 2, …), `{{parent.x}}` and `{{root.x}}` for the
+  levels above; `{{#if paid}}…{{else}}…{{/if}}` and `{{#unless …}}` show a
+  part or not (absent, empty, 0 and false are false); `{{! a note }}` is
+  left out. These are the tags flow templates use.
+- A block tag alone on its line takes the line with it, so a Markdown
+  template keeps its layout.
+- HTML templates escape values (`<` becomes `&lt;`); `{{{…}}}` does not.
+- Word templates: type the tags in Word. Put `{{#each rows}}` and
+  `{{/each}}` in table rows of their own, above and below the row to
+  repeat, or in paragraphs of their own around the paragraphs to repeat.
+  Values keep the tag's formatting; line breaks in a value become line
+  breaks.
+- Without `out` the filled text comes back. `to` (html, docx or pdf)
+  turns a filled Markdown template into that file, as `export_doc` does;
+  a Word template always makes a Word file. Files go to `out` (default
+  `exports/<template name>`); `overwrite` replaces one.
+- Names the data does not have are left empty and listed; `strict` makes
+  that an error.
+
+Example: `{"template_path": "templates/weekly.md", "data_path":
+"out/orders.csv", "data": {"week": "12"}, "to": "docx", "out":
+"reports/week-12.docx"}`.
 
 ## Built-in tool: http_request
 

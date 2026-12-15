@@ -69,6 +69,7 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 | `sqlitex` | Safe SQLite file names. |
 | `storage` | Where a folder's `.codegen` files live (in `~/.flowwright/projects`, linked from the folder). |
 | `store` | Run history (JSONL and SQLite), the usage ledger, search, replay. Everything written is redacted. |
+| `texttpl` | The template language `template_render` fills: flow-style `{{…}}` tags with `#each`, `#if`, `#unless` and `else`. |
 | `textutil` | String helpers shared by every package (`Clip`, `ClipLine`, `FirstLine`, `ContentExt`, …). Look here before writing another. |
 | `trace` | Indexes a Spec Kit feature's documents by section and keeps its items (requirements, design, tasks) with their checks. |
 | `watch` | Polls the workspace for file changes and attributes them to the running step. |

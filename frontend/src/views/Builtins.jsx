@@ -48,6 +48,10 @@ const EXAMPLES = {
   file_compare: { a: "README.md", b: "README.md" },
   test_runner: { format: "text" },
   export_doc: { path: "README.md", to: "html", out: "exports/readme.html" },
+  template_render: {
+    template: "# Hello {{name}}\n\n{{#each rows}}\n- {{item}}\n{{/each}}",
+    data: { name: "Ada", rows: [{ item: "Tea" }, { item: "Cake" }] },
+  },
   http_request: { url: "https://example.com", format: "json" },
   notify: { title: "Hello from FlowWright", message: "Built-in notify works" },
   state_store: { store: "example", action: "list" },

@@ -63,20 +63,57 @@ func exportDoc(_ context.Context, b *Box, a args) (string, error) {
 		}
 		src, from = string(raw), rel
 	}
-	to := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(a.str("to")), "."))
-	if to == "" {
-		to = "html"
+	to, err := exportFormat(a.str("to"))
+	if err != nil {
+		return "", err
 	}
-	if to == "word" {
-		to = "docx"
+	data, title, err := exportMarkdown(src, a.str("title"), to)
+	if err != nil {
+		return "", err
 	}
-	if to != "html" && to != "docx" && to != "pdf" {
-		return "", fmt.Errorf("to must be html, docx or pdf, not %q", to)
+	out := strings.TrimSpace(a.str("out"))
+	if out == "" {
+		if from != "" {
+			out = strings.TrimSuffix(from, filepath.Ext(from)) + "." + to
+		} else {
+			out = "exports/" + slugName(title) + "." + to
+		}
 	}
+	abs, rel, err := b.outFile(out, to, a.flag("overwrite"))
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return "", err
+	}
+	if err := writeAtomic(abs, data, 0o644); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Wrote %s (%s, %s).", rel, strings.ToUpper(to), human(int64(len(data)))), nil
+}
+
+// exportFormat reads export_doc's "to": html (the default), docx (or
+// word) or pdf.
+func exportFormat(s string) (string, error) {
+	to := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(s), "."))
+	switch to {
+	case "":
+		return "html", nil
+	case "word":
+		return "docx", nil
+	case "html", "docx", "pdf":
+		return to, nil
+	}
+	return "", fmt.Errorf("to must be html, docx or pdf, not %q", to)
+}
+
+// exportMarkdown turns Markdown into an html, docx or pdf file; the title,
+// when not given, is the first heading.
+func exportMarkdown(src, title, to string) ([]byte, string, error) {
 	srcb := []byte(src)
 	doc := md.Parser().Parse(text.NewReader(srcb))
 	blocks := mdBlocks(doc, srcb)
-	title := strings.TrimSpace(a.str("title"))
+	title = strings.TrimSpace(title)
 	if title == "" {
 		for _, bl := range blocks {
 			if bl.kind == "h" {
@@ -88,48 +125,37 @@ func exportDoc(_ context.Context, b *Box, a args) (string, error) {
 	if title == "" {
 		title = "Document"
 	}
-	out := strings.TrimSpace(a.str("out"))
-	if out == "" {
-		base := slugName(title)
-		if from != "" {
-			out = strings.TrimSuffix(from, filepath.Ext(from)) + "." + to
-		} else {
-			out = "exports/" + base + "." + to
-		}
-	}
-	if !strings.HasSuffix(strings.ToLower(out), "."+to) {
-		out += "." + to
-	}
-	abs, rel, err := b.resolve(out)
-	if err != nil {
-		return "", err
-	}
-	if _, err := os.Stat(abs); err == nil && !a.flag("overwrite") {
-		return "", fmt.Errorf("%s exists; pass overwrite: true to replace it, or another out", rel)
-	}
-	var data []byte
 	switch to {
 	case "html":
 		var body bytes.Buffer
 		if err := md.Renderer().Render(&body, srcb, doc); err != nil {
-			return "", err
+			return nil, "", err
 		}
-		data = []byte(htmlPage(title, body.String()))
+		return []byte(htmlPage(title, body.String())), title, nil
 	case "docx":
-		data, err = docxFile(title, blocks)
+		data, err := docxFile(title, blocks)
+		return data, title, err
 	case "pdf":
-		data, err = pdfFile(title, blocks)
+		data, err := pdfFile(title, blocks)
+		return data, title, err
 	}
+	return nil, "", fmt.Errorf("cannot export to %q", to)
+}
+
+// outFile resolves a file to write in the workspace, adding the extension
+// when it is missing and refusing to replace a file unless asked.
+func (b *Box) outFile(out, ext string, overwrite bool) (abs, rel string, err error) {
+	if ext != "" && !strings.HasSuffix(strings.ToLower(out), "."+ext) {
+		out += "." + ext
+	}
+	abs, rel, err = b.resolve(out)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return "", err
+	if _, err := os.Stat(abs); err == nil && !overwrite {
+		return "", "", fmt.Errorf("%s exists; pass overwrite: true to replace it, or another out", rel)
 	}
-	if err := writeAtomic(abs, data, 0o644); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("Wrote %s (%s, %s).", rel, strings.ToUpper(to), human(int64(len(data)))), nil
+	return abs, rel, nil
 }
 
 var slugRE = regexp.MustCompile(`[^A-Za-z0-9]+`)
