@@ -817,6 +817,22 @@ export function RunView({ st }) {
               <Icon.history /> Continue in the playground
             </button>
           )}
+          {st.status === "done" && !st.trial && !S.runner && (
+            <button
+              className="btn secondary"
+              title="Save this run's inputs, and what its tool and AI steps returned, as a test the flow must keep passing"
+              onClick={async () => {
+                try {
+                  const res = await backend.KeepRunAsTest(st.id, "");
+                  toast((res.notes || [])[0] || "Kept as a test of the flow.");
+                } catch (e) {
+                  toast(errMsg(e), "error");
+                }
+              }}
+            >
+              <Icon.check /> Keep as a test
+            </button>
+          )}
           {!live && (
             <button
               className="btn primary"

@@ -441,6 +441,7 @@ export async function save() {
   try {
     const st = await backend.SaveFlow(f.flow);
     f.issues = st.issues || [];
+    if (st.tests) f.testResults = st.tests; // the saved tests, run on save (core/flows.go)
     f.dirty = false;
     await refreshShapes();
     f.flow.updated = st.flow.updated;

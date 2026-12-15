@@ -20,6 +20,7 @@ import { Palette } from "./flows/Palette.jsx";
 import { FlowLibrary } from "./flows/FlowLibrary.jsx";
 import { RefComplete } from "./flows/RefComplete.jsx";
 import { Inspector } from "./flows/Inspector.jsx";
+import { Tests } from "./flows/Tests.jsx";
 import {
   fl,
   nodeOf,
@@ -155,6 +156,7 @@ export function Flows() {
               </span>
             )}
             <Issues />
+            <Tests />
             <span className={"fl-saved" + (f.dirty && !f.saving ? " is-dirty" : " muted")} role="status">
               {f.saving ? "Saving…" : f.dirty ? "Unsaved changes" : "Saved"}
             </span>

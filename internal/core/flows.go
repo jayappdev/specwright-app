@@ -130,7 +130,14 @@ func (fs *flowsService) SaveFlow(f flow.Flow) (FlowState, error) {
 	if len(f.Triggers) > 0 {
 		fs.ws.kickTriggers(root) // a files trigger may name a folder outside the project
 	}
-	return FlowState{Flow: &f, Issues: flow.Validate(&f, fs.flowTools())}, nil
+	st := FlowState{Flow: &f, Issues: flow.Validate(&f, fs.flowTools())}
+	if len(f.Tests) > 0 { // a change that breaks what used to work shows at once (C5)
+		st.Tests = flow.RunTests(&f, flow.DryTools(fs.flowTools()))
+		if n := testsNote(st.Tests); n != "" {
+			st.Notes = append(st.Notes, n)
+		}
+	}
+	return st, nil
 }
 
 // ErrFlowChanged starts the error of a save refused because the flow's file
@@ -142,6 +149,8 @@ type FlowState struct {
 	Flow   *flow.Flow   `json:"flow"`
 	Issues []flow.Issue `json:"issues"`
 	Notes  []string     `json:"notes,omitempty"`
+	// Tests: how the flow's saved tests went (set by SaveFlow)
+	Tests []flow.TestResult `json:"tests,omitempty"`
 }
 
 // SetFlowTags replaces a flow's tags (tidied as saving does) without

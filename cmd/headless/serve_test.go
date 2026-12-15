@@ -109,3 +109,32 @@ func TestOneOffRunsLeaveTheTriggersAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestFlowTestsForCI(t *testing.T) {
+	ws, st := flowWorkspace(t)
+	base := []string{"-agent", "mock", "-workspace", ws, "-store", st}
+	if code, _ := headless(t, append(base, "-test", "all")...); code != 1 {
+		t.Fatalf("no tests: exited %d", code)
+	}
+	f, err := flow.Load(ws, "shout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Tests = []flow.FlowTest{
+		{ID: "test-1", Name: "Loud", Test: flow.DryTest{Inputs: map[string]string{"text": "hi"}, Expect: []flow.DryExpect{{Step: "out", Contains: []string{"HI!"}}}}},
+		{ID: "test-2", Name: "Quiet", Test: flow.DryTest{Inputs: map[string]string{"text": "hi"}, Expect: []flow.DryExpect{{Step: "out", Contains: []string{"whisper"}}}}},
+	}
+	if err := flow.Save(ws, f); err != nil {
+		t.Fatal(err)
+	}
+	code, out := headless(t, append(base, "-test", "Shout it")...)
+	if code != 2 || !strings.Contains(out, "ok   shout › Loud") || !strings.Contains(out, "FAIL shout › Quiet") || !strings.Contains(out, `contains "whisper"`) || !strings.Contains(out, "1 of 2 flow tests pass") {
+		t.Fatalf("exited %d:\n%s", code, out)
+	}
+	f.Tests = f.Tests[:1]
+	_ = flow.Save(ws, f)
+	code, out = headless(t, append(base, "-test", "all", "-json")...)
+	if code != 0 || !strings.Contains(out, `"type":"flow.test"`) || !strings.Contains(out, `"ok":true`) {
+		t.Fatalf("exited %d:\n%s", code, out)
+	}
+}

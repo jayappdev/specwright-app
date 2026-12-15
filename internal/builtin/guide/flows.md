@@ -28,6 +28,9 @@ from a chat (a chat's steps can be saved as a flow).
 - **After another flow** finishes, or **when files change**.
 - Runs can pause after AI steps for your review: accept, edit, refine
   with AI or stop.
+- Runs › **Keep as a test** saves a finished run as a test of its flow,
+  run with sample data (no tools, no AI) each time the flow is saved, and
+  in CI with `headless -test all`.
 - A Loop can run up to 8 items at once (Items at once); results stay in
   order.
 - An AI step can answer each item of its input on its own (lines, a JSON

@@ -518,6 +518,14 @@ func (a *App) NewFlow(name string) (*flow.Flow, error) { return ok(a.hub.NewFlow
 // SaveFlow stores a flow and returns its check results.
 func (a *App) SaveFlow(f flow.Flow) (core.FlowState, error) { return ok(a.hub.SaveFlow(f)) }
 
+// RunFlowTests runs a saved flow's tests; TryFlowTests those of a flow as
+// it is being edited; KeepRunAsTest saves a finished run as a test.
+func (a *App) RunFlowTests(id string) ([]flow.TestResult, error) { return ok(a.hub.RunFlowTests(id)) }
+func (a *App) TryFlowTests(f flow.Flow) []flow.TestResult        { return val(a.hub.TryFlowTests(f)) }
+func (a *App) KeepRunAsTest(runID, name string) (core.FlowState, error) {
+	return ok(a.hub.KeepRunAsTest(runID, name))
+}
+
 // DeleteFlow removes a flow.
 func (a *App) DeleteFlow(id string) error { return a.hub.DeleteFlow(id) }
 

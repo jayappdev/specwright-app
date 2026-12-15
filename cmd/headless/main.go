@@ -12,6 +12,7 @@
 //	headless -workspace . -flow release-notes -input version=1.4 -approve auto -json
 //	headless -workspace . -flows      list the flows and their inputs
 //	headless -workspace . -serve      run the project's schedules and triggers until stopped
+//	headless -workspace . -test all   run the flows' saved tests (no tools, no AI): for CI
 //	headless -runs                    list recorded runs
 //	headless -replay <run-id> -speed 4
 //	headless agentbridge              run the agentbridge MCP server on stdio
@@ -68,7 +69,7 @@ type options struct {
 	replay, prompt, cont, storeDir                  string
 	speed                                           float64
 	skInit, skProject, track                        string
-	flow, review, each                              string
+	flow, review, each, test                        string
 	listFlows, serve                                bool
 	timeout                                         int
 	inputs                                          multi
@@ -103,6 +104,7 @@ func parseOptions(args []string) (*options, error) {
 	fs.StringVar(&o.review, "review", "", "with -flow: pause for review after none | marked | ai | each steps (default: none with -approve auto or stop, ai with prompt)")
 	fs.StringVar(&o.each, "each", "", "with -flow: run once per item of an input, as <name>[:lines|json|csv]")
 	fs.IntVar(&o.timeout, "timeout", 0, "with -flow: stop the run after this many minutes (0: no limit)")
+	fs.StringVar(&o.test, "test", "", "run the saved tests of a flow (its id or name), or of every flow (all), with sample data: no tools, no AI; exit 2 when one fails")
 	fs.BoolVar(&o.serve, "serve", false, "keep running the workspace's schedules and other flow triggers until stopped (Ctrl-C); the app takes them over while it has the project open")
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -156,6 +158,9 @@ func run(args []string) int {
 	}
 	if o.listFlows {
 		return listFlows(h, os.Stdout)
+	}
+	if o.test != "" {
+		return testFlows(h, o.test, os.Stdout, o.asJSON)
 	}
 	if o.serve {
 		abs, _ := filepath.Abs(o.ws)

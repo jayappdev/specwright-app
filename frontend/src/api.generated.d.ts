@@ -728,6 +728,7 @@ export interface CoreFlowState {
   flow: FlowFlow | null;
   issues: (FlowIssue)[];
   notes?: (string)[];
+  tests?: (FlowTestResult)[];
 }
 
 export interface CoreFlowTotals {
@@ -2393,6 +2394,7 @@ export interface FlowFlow {
   nodes: (FlowNode)[];
   edges: (FlowEdge)[];
   triggers?: (FlowTrigger)[];
+  tests?: (FlowFlowTest)[];
   vars?: (FlowVar)[];
   secrets?: (FlowSecretVar)[];
   minutesSaved?: number;
@@ -2403,6 +2405,12 @@ export interface FlowFlow {
   designed?: string;
   rev?: string;
   repairs?: (string)[];
+}
+
+export interface FlowFlowTest {
+  id: string;
+  name: string;
+  test: FlowDryTest;
 }
 
 export interface FlowInput {
@@ -2572,6 +2580,12 @@ export interface FlowSummary {
   tags?: (string)[];
   keywords?: (string)[];
   chat?: boolean;
+}
+
+export interface FlowTestResult {
+  id: string;
+  name: string;
+  result: FlowDryResult;
 }
 
 export interface FlowTrigger {
@@ -3422,6 +3436,7 @@ export interface Backend {
   InitSpecKit(a1: string, a2: string): Promise<CoreSpecKitSetup>;
   InspectTool(a1: ExtensionExtension): Promise<CoreToolInspect>;
   KBAddons(): Promise<(CoreKBAddon)[]>;
+  KeepRunAsTest(a1: string, a2: string): Promise<CoreFlowState>;
   KeychainAvailable(): Promise<boolean>;
   KnowledgeBases(): Promise<(CoreKnowledgeBase)[]>;
   KnowledgeBrief(a1: (string)[], a2: string): Promise<string>;
@@ -3511,6 +3526,7 @@ export interface Backend {
   RunEvents(a1: string): Promise<(BusEvent)[]>;
   RunEventsBrief(a1: string, a2: number): Promise<(BusEvent)[]>;
   RunFlow(a1: string, a2: FlowrunFlowRunOptions): Promise<FlowrunFlowRunState>;
+  RunFlowTests(a1: string): Promise<(FlowTestResult)[]>;
   RunGroups(): Promise<(string)[]>;
   RunHoursSaved(a1: string): Promise<CoreRunHours>;
   RunPrompt(a1: string, a2: CorePromptOptions): Promise<string>;
@@ -3628,6 +3644,7 @@ export interface Backend {
   TrackWork(a1: string): Promise<CoreTrackWork>;
   TriggerQueue(): Promise<(CoreQueueView)[]>;
   TrustAdminKey(a1: string, a2: string): Promise<void>;
+  TryFlowTests(a1: FlowFlow): Promise<(FlowTestResult)[]>;
   TryStepEdit(a1: string, a2: FlowNode): Promise<FlowrunFlowRunState>;
   TryStepFix(a1: CoreStepFix): Promise<FlowrunFlowRunState>;
   TryVersionOnRun(a1: string, a2: string): Promise<FlowrunFlowRunState>;

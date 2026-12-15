@@ -52,6 +52,9 @@ type Flow struct {
 	Edges         []Edge  `json:"edges"`
 	// Triggers start the flow by themselves (a schedule…); see trigger.go
 	Triggers []Trigger `json:"triggers,omitempty"`
+	// Tests are saved tries of the flow with sample data (flowtests.go):
+	// run with the dry run on save, in the designer and with headless -test.
+	Tests []FlowTest `json:"tests,omitempty"`
 	// A Chatflow's environment (see chatflow.go): variables with values,
 	// and secrets by name, resolved when a chat session starts.
 	Vars    []Var       `json:"vars,omitempty"`
@@ -550,6 +553,7 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 	for _, n := range f.Nodes {
 		c.checkNode(n)
 	}
+	c.checkTests()
 	c.is = append(c.is, secretIssues(f)...)
 	return c.is
 }

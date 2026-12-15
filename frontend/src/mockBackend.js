@@ -1798,6 +1798,21 @@ export function createMockBackend(methods) {
 
   // --- flows (browser preview: a JS subset of the Go designer helpers) ---
   // flowRev stands for the revision of a flow's file (Go: a hash of its bytes)
+  // mockFlowTests: the preview's stand-in for flow.RunTests (no dry run here)
+  const mockFlowTests = (f) => {
+    const ids = new Set((f.nodes || []).map((n) => n.id));
+    return (f.tests || []).map((t) => {
+      const checks = [{ label: "Every step on the path runs", ok: true }];
+      for (const e of t.test?.expect || [])
+        if (!ids.has(e.step))
+          checks.push({
+            label: `${e.step} gives the expected result`,
+            ok: false,
+            note: "it is not a step of this flow",
+          });
+      return { id: t.id, name: t.name, result: { ok: checks.every((c) => c.ok), checks, steps: [] } };
+    });
+  };
   const flowRev = (f) => {
     const { rev: _rev, ...rest } = f;
     let h = 0;
@@ -8864,7 +8879,42 @@ export function createMockBackend(methods) {
       if (!f.tags.length) delete f.tags;
       db.flows[f.id] = f;
       persist();
-      return { flow: { ...clone(f), rev: flowRev(f) }, issues: validateFlow(f) };
+      const st = { flow: { ...clone(f), rev: flowRev(f) }, issues: validateFlow(f) };
+      if (f.tests?.length) st.tests = mockFlowTests(f); // run on save, as the app does (core/flows.go)
+      return st;
+    },
+    // saved flow tests (core/flowtests.go): the preview checks what it can
+    // without running steps: expectations name steps the flow has
+    async RunFlowTests(id) {
+      const f = db.flows[id];
+      if (!f) throw new Error(`no flow "${id}"`);
+      return mockFlowTests(f);
+    },
+    async TryFlowTests(f) {
+      return mockFlowTests(f);
+    },
+    async KeepRunAsTest(runID, name) {
+      const st = await this.FlowRun(runID);
+      if (st.status !== "done") throw new Error("only a run that finished can be kept as a test");
+      if (!db.flows[st.flowId]) throw new Error(`no flow "${st.flowId}"`);
+      const f = clone(db.flows[st.flowId]);
+      const nodes = Object.fromEntries((f.nodes || []).map((n) => [n.id, n]));
+      const test = { inputs: {}, mocks: {}, expect: [] };
+      for (const i of f.inputs || [])
+        if (i.type !== "secret" && st.options?.inputs?.[i.name] != null)
+          test.inputs[i.name] = st.options.inputs[i.name];
+      for (const s of st.steps || []) {
+        const n = nodes[s.id];
+        if (!n || s.status !== "done") continue;
+        if (["tool", "ai"].includes(n.type)) test.mocks[s.id] = s.output || "";
+        else if (n.type === "output" && (s.output || "").trim())
+          test.expect.push({ step: s.id, notEmpty: true });
+      }
+      let k = (f.tests || []).length + 1;
+      while ((f.tests || []).some((t) => t.id === `test-${k}`)) k++;
+      const label = name || "Run of " + new Date(st.started).toLocaleString();
+      f.tests = [...(f.tests || []), { id: `test-${k}`, name: label, test }];
+      return this.SaveFlow({ ...f, rev: flowRev(db.flows[f.id]) });
     },
     async DeleteFlow(id) {
       delete db.flows[id];

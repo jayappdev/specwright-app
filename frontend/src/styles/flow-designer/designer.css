@@ -577,3 +577,11 @@
 .fl-field.fl-peritem input[type="checkbox"] {
   width: auto;
 }
+
+/* the flow's saved tests (Tests.jsx) */
+.fl-tests-pop .fl-issue {
+  display: block;
+}
+.fl-tests-pop .fl-issue .link {
+  margin-top: 2px;
+}
