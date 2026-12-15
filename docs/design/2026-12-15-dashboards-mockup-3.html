@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Dashboards: picture overlays and filter controls (mockup)</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --surface:#fff; --line:#e3e6eb; --ink:#1d2330; --ink-2:#5b6474; --ink-3:#8a93a3;
+    --accent:#2a78d6; --viz-1:#2a78d6; --sel:#d6e6fa;
+    --good:#1f8a4c; --warn:#b26b00; --crit:#c2362f; --good-bg:#e7f5ec; --warn-bg:#fdf3e1; --crit-bg:#fbe9e8;
+    --seq-1:#e3eefb; --seq-2:#b9d4f4; --seq-3:#7fb0ea; --seq-4:#3f86d8; --seq-5:#1c5aa6;
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --surface:#1d2128; --line:#2d333d; --ink:#e7eaf0; --ink-2:#a7afbd; --ink-3:#7c8595;
+      --accent:#5a9de8; --viz-1:#3987e5; --sel:#1f3552; --good:#4cc07a; --warn:#e0a23a; --crit:#ef6b62;
+      --good-bg:#16301f; --warn-bg:#33270f; --crit-bg:#3a1a18;
+      --seq-1:#1b2a3f; --seq-2:#1f3e66; --seq-3:#2a5d96; --seq-4:#3f86d8; --seq-5:#8dbdf2; }
+  }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); }
+  button { font:inherit; color:inherit; background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; }
+  button.link { border:0; background:none; color:var(--accent); padding:0 2px; }
+  input, select { font:inherit; color:var(--ink); }
+  .top { max-width:1400px; margin:0 auto; padding:14px 16px 0; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .top h1 { font-size:20px; margin:0; } .top .note { color:var(--ink-2); font-size:13px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); max-width:1400px; margin:10px auto 0; padding:0 16px; }
+  .tabs button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:8px 12px; color:var(--ink-2); }
+  .tabs button.on { border-color:var(--accent); color:var(--ink); font-weight:600; }
+  main { max-width:1400px; margin:0 auto; padding:14px 16px 50px; }
+  .lead { color:var(--ink-2); margin:0 0 12px; max-width:980px; }
+  .gal { display:grid; grid-template-columns:repeat(auto-fill,minmax(560px,1fr)); gap:14px; }
+  .ex { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+  .ex h3 { margin:0; font-size:15px; display:flex; gap:8px; align-items:baseline; }
+  .ex h3 small { font-weight:400; color:var(--ink-3); font-size:12px; }
+  .stage { position:relative; border-radius:8px; overflow:hidden; background:var(--bg); }
+  .stage svg, .stage img, .stage canvas { display:block; width:100%; }
+  .stage canvas.heat { position:absolute; inset:0; height:100%; pointer-events:none; opacity:.8; }
+  .how { font-size:12px; color:var(--ink-2); display:grid; grid-template-columns:auto 1fr; gap:3px 10px; border-top:1px solid var(--line); padding-top:8px; }
+  .how b { color:var(--ink); font-weight:600; white-space:nowrap; }
+  .how code { font-family:ui-monospace,Menlo,monospace; font-size:11.5px; background:var(--bg); padding:0 4px; border-radius:4px; }
+  .legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--ink-2); align-items:center; }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; }
+  .ramp { display:inline-flex; } .ramp i { width:22px; height:10px; display:block; }
+  .pinbox { position:absolute; transform:translate(-50%,-100%); pointer-events:auto; cursor:pointer; }
+  .pinbox .p { width:24px; height:24px; border-radius:50% 50% 50% 0; transform:rotate(-45deg); display:grid; place-items:center; box-shadow:0 0 0 2px #fff, 0 2px 6px rgb(0 0 0/.35); }
+  .pinbox .p span { transform:rotate(45deg); color:#fff; font-size:12px; font-weight:700; }
+  .lbl { position:absolute; transform:translate(-50%,0); margin-top:4px; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:11.5px; font-weight:600; white-space:nowrap; box-shadow:0 1px 4px rgb(0 0 0/.15); }
+  .hovercard { position:fixed; z-index:20; pointer-events:none; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12.5px; box-shadow:0 6px 20px rgb(0 0 0/.18); display:none; min-width:160px; }
+  .hovercard b { display:block; margin-bottom:2px; }
+  .badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:1px 7px; border-radius:10px; }
+  .b-good { color:var(--good); background:var(--good-bg); } .b-warn { color:var(--warn); background:var(--warn-bg); } .b-crit { color:var(--crit); background:var(--crit-bg); }
+  svg .t { fill:var(--ink-2); font-size:11px; } svg .tb { fill:var(--ink); font-size:12px; font-weight:600; }
+  .flowing { stroke-dasharray:6 6; animation:flow 1s linear infinite; } @keyframes flow { to { stroke-dashoffset:-12; } }
+  .ctl { display:flex; gap:8px; align-items:center; }
+
+  /* filters */
+  .fl { display:grid; grid-template-columns:330px minmax(0,1fr); gap:14px; align-items:start; }
+  .fpanel { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:4px 14px 12px; position:sticky; top:10px; }
+  .f { padding:10px 0; border-bottom:1px solid var(--line); }
+  .f:last-child { border-bottom:0; }
+  .f > .h { display:flex; align-items:baseline; gap:6px; margin-bottom:6px; }
+  .f > .h b { font-size:13px; } .f > .h .k { font-size:11px; color:var(--ink-3); margin-left:auto; white-space:nowrap; }
+  .tag { font-size:10.5px; border-radius:8px; padding:0 6px; border:1px solid var(--line); color:var(--ink-2); }
+  .tag.in { border-color:var(--accent); color:var(--accent); }
+  .f input[type=text], .f input[type=number], .f input[type=date], .f select { border:1px solid var(--line); border-radius:6px; padding:4px 6px; background:var(--surface); width:100%; }
+  .opts { display:grid; gap:4px; font-size:13px; } .opts label { display:flex; gap:6px; align-items:center; }
+  .opts.two { grid-template-columns:1fr 1fr; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; width:100%; }
+  .seg button { flex:1; border:0; border-radius:0; padding:4px 6px; font-size:13px; }
+  .seg button.on { background:var(--ink); color:var(--surface); }
+  .chips { display:flex; gap:4px; flex-wrap:wrap; }
+  .chips button { border-radius:14px; padding:2px 10px; font-size:12.5px; }
+  .chips button.on { background:var(--sel); border-color:var(--accent); color:var(--ink); }
+  .slider { width:100%; accent-color:var(--accent); }
+  .range2 { position:relative; height:26px; }
+  .range2 input { position:absolute; inset:0; width:100%; pointer-events:none; background:none; -webkit-appearance:none; appearance:none; height:26px; margin:0; }
+  .range2 input::-webkit-slider-thumb { pointer-events:auto; -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--surface); border:2px solid var(--accent); cursor:pointer; position:relative; z-index:2; }
+  .range2 .track { position:absolute; left:0; right:0; top:11px; height:4px; border-radius:2px; background:var(--line); }
+  .range2 .fill { position:absolute; top:11px; height:4px; background:var(--accent); border-radius:2px; }
+  .vals { display:flex; justify-content:space-between; font-size:12px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .switch { display:flex; gap:8px; align-items:center; font-size:13px; cursor:pointer; }
+  .switch i { width:34px; height:20px; border-radius:10px; background:var(--line); position:relative; transition:.15s; flex:none; }
+  .switch i::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:.15s; box-shadow:0 1px 2px rgb(0 0 0/.3); }
+  .switch.on i { background:var(--accent); } .switch.on i::after { left:16px; }
+  .stepper { display:flex; align-items:center; gap:6px; font-size:13px; } .stepper button { width:28px; padding:2px 0; }
+  .sugg { position:relative; } .sugg ul { position:absolute; left:0; right:0; top:100%; margin:2px 0 0; padding:4px 0; list-style:none; background:var(--surface); border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 14px rgb(0 0 0/.12); z-index:5; font-size:13px; }
+  .sugg li { padding:3px 10px; cursor:pointer; } .sugg li:hover { background:var(--bg); }
+  .stars button { border:0; background:none; padding:0 1px; font-size:18px; color:var(--line); } .stars button.on { color:var(--warn); }
+  .results { display:grid; gap:12px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .active { display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12.5px; }
+  .active .chip { display:inline-flex; gap:4px; align-items:center; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:1px 4px 1px 9px; }
+  .active .chip button { border:0; background:none; padding:0 4px; color:var(--ink-3); }
+  .kpis { display:flex; gap:24px; } .kpis div { font-size:12px; color:var(--ink-2); } .kpis b { display:block; font-size:24px; color:var(--ink); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-weight:600; color:var(--ink-2); border-bottom:1px solid var(--line); padding:5px 6px; }
+  td { border-bottom:1px solid var(--line); padding:5px 6px; } .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .gridline { stroke:var(--line); } .bar { fill:var(--viz-1); }
+  .ref { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:8px; font-size:12.5px; }
+  .ref div { border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:var(--surface); }
+  .ref b { display:block; }
+  .ref span { color:var(--ink-2); }
+  .applybar { display:flex; gap:8px; align-items:center; padding:10px 0 2px; font-size:12.5px; color:var(--ink-2); }
+  @media (max-width:980px) { .fl { grid-template-columns:1fr; } .fpanel { position:static; } .gal { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Pictures with overlays · Filter controls</h1>
+  <span class="note">Mockup for docs/design/2026-12-15-dashboards.md. Made-up data. The pictures are stand-ins drawn here; a real SVG or photo works the same way.</span>
+  <span style="flex:1"></span><button id="newData">↻ New data (as if a run ended)</button>
+</div>
+<div class="tabs"><button class="on" data-t="pics">Pictures with overlays</button><button data-t="filters">Filter controls</button></div>
+
+<main>
+<!-- ================= PICTURES ================= -->
+<section data-tab="pics">
+  <p class="lead">Five kinds of picture, each driven by a flow's dataset. SVGs are bound <b>through their own shapes</b> (by <code>id</code>): fill, outline, thickness, a level, a rotation, a text. Photos (PNG, JPG) can't be reached inside, so data goes <b>on top</b>: pins, labels, cards, a heat layer. Hover anything for its row; press <b>New data</b> to see a run update them.</p>
+  <div class="gal">
+
+    <!-- 1 MAP -->
+    <div class="ex">
+      <h3>Sales by region <small>SVG map · shapes by id · choropleth + bubbles</small></h3>
+      <div class="stage" id="mapStage"><svg id="map" viewBox="0 0 560 330" role="img" aria-label="Map of regions shaded by sales"></svg></div>
+      <div class="legend"><span>Sales (k$)</span><span class="ramp"><i style="background:var(--seq-1)"></i><i style="background:var(--seq-2)"></i><i style="background:var(--seq-3)"></i><i style="background:var(--seq-4)"></i><i style="background:var(--seq-5)"></i></span><span id="mapRange"></span><span>○ store: size = revenue</span></div>
+      <div class="how">
+        <b>Picture</b><span>A map SVG whose regions have ids (<code>region-north</code> …). A real map (a country, a campus) works the same once its shapes have ids.</span>
+        <b>Fill</b><span>dataset <code>sales-by-region</code>: shape <code>region-{{row.region}}</code>, shade by <code>sales</code> on one blue ramp (magnitude, not status)</span>
+        <b>Bubbles</b><span>dataset <code>stores</code>: one circle per row at <code>x, y</code>, radius by <code>revenue</code></span>
+        <b>Labels</b><span>region name and <code>{{row.sales}}k</code> at each shape's centre</span>
+      </div>
+    </div>
+
+    <!-- 2 RACK -->
+    <div class="ex">
+      <h3>Server rack A3 <small>SVG drawing · fill, LED, text per unit</small></h3>
+      <div class="stage"><svg id="rack" viewBox="0 0 560 360" role="img" aria-label="Server rack, units coloured by health"></svg></div>
+      <div class="legend"><span><span class="sw" style="background:var(--good-bg);border:1px solid var(--good)"></span>✓ Healthy</span><span><span class="sw" style="background:var(--warn-bg);border:1px solid var(--warn)"></span>▲ Hot / degraded</span><span><span class="sw" style="background:var(--crit-bg);border:1px solid var(--crit)"></span>✕ Down</span><span>Bar on the right: power draw</span></div>
+      <div class="how">
+        <b>Picture</b><span>A rack SVG, one <code>&lt;g id="u07"&gt;</code> per unit (a diagram exported from Visio / draw.io keeps ids)</span>
+        <b>Fill + LED</b><span>dataset <code>servers</code>: shape <code>{{row.unit}}</code>; rules <code>up = false → critical</code>, <code>temp &gt; 70 → warning</code></span>
+        <b>Text</b><span>the unit's text element gets <code>{{row.name}} · {{row.temp}} °C · {{row.cpu}}%</code></span>
+        <b>Level</b><span>shape <code>power-bar</code> filled to <code>{{power}} / 6 kW</code></span>
+      </div>
+    </div>
+
+    <!-- 3 ARCHITECTURE -->
+    <div class="ex">
+      <h3>Service map <small>SVG diagram · boxes and lines bound to data</small></h3>
+      <div class="stage"><svg id="arch" viewBox="0 0 560 330" role="img" aria-label="Service architecture with health and traffic"></svg></div>
+      <div class="legend"><span>Box: health</span><span>Line thickness: requests/s</span><span>Line colour: <span style="color:var(--crit)">red</span> when errors &gt; 2%</span><span>Label: p95 latency</span></div>
+      <div class="how">
+        <b>Picture</b><span>A diagram SVG (draw.io, Mermaid, the app's own diagrams) with ids on boxes (<code>svc-api</code>) and lines (<code>link-api-db</code>)</span>
+        <b>Boxes</b><span>dataset <code>health</code>: fill by status rules</span>
+        <b>Lines</b><span>dataset <code>traffic</code>: <code>stroke-width</code> = rps scaled 1–8 px; <code>stroke</code> = critical when <code>errors &gt; 2</code></span>
+        <b>Labels</b><span>at each line's middle: <code>{{row.p95}} ms</code></span>
+      </div>
+    </div>
+
+    <!-- 4 PLANT -->
+    <div class="ex">
+      <h3>Water plant <small>SVG process drawing · levels, flow, a gauge</small></h3>
+      <div class="stage"><svg id="plant" viewBox="0 0 560 330" role="img" aria-label="Tanks with levels, pipes and a pressure gauge"></svg></div>
+      <div class="legend"><span>Tank: level</span><span>Pipe: moving when the pump runs</span><span>Gauge: pressure (needle angle)</span></div>
+      <div class="how">
+        <b>Picture</b><span>A process drawing (P&amp;ID style) with ids on tanks, pipes, the needle</span>
+        <b>Level</b><span>shape <code>tank-{{row.id}}</code> filled from the bottom to <code>{{row.level}}%</code>; warning under 20%</span>
+        <b>Flow</b><span>pipe <code>pipe-{{row.id}}</code> animates when <code>pump = on</code> (still when off; the word "Stopped" is shown too)</span>
+        <b>Rotate</b><span>element <code>needle</code> turned to <code>pressure</code> over 0–10 bar (−120° to 120°)</span>
+      </div>
+    </div>
+
+    <!-- 5 PHOTO -->
+    <div class="ex" style="grid-column:1/-1">
+      <h3>Factory floor <small>PNG / JPG photo · pins, labels, a heat layer, a card on hover</small></h3>
+      <div class="ctl" style="font-size:12.5px;color:var(--ink-2)">
+        <label class="ctl"><input type="checkbox" id="showHeat" checked> Heat layer (temperature)</label>
+        <label class="ctl"><input type="checkbox" id="showPins" checked> Machine pins</label>
+        <label class="ctl"><input type="checkbox" id="showLbl" checked> Labels</label>
+      </div>
+      <div class="stage" id="photoStage" style="max-width:980px">
+        <img id="photo" alt="Factory floor, photo" />
+        <canvas class="heat" id="heat"></canvas>
+        <div id="photoLayers" style="position:absolute;inset:0"></div>
+      </div>
+      <div class="how">
+        <b>Picture</b><span>A photo (PNG or JPG, here a stand-in made in this page as a real PNG). Nothing inside a photo can be addressed, so everything is <b>on top</b>, placed in % of the picture.</span>
+        <b>Pins</b><span>dataset <code>machines</code>: a pin per row at <code>x, y</code>, status from <code>state</code>; hover shows the row as a card; click opens the machine's page</span>
+        <b>Labels</b><span><code>{{row.name}} · OEE {{row.oee}}%</code> under each pin; shown only when <code>state != 'running'</code> or the Labels box is on</span>
+        <b>Heat</b><span>dataset <code>sensors</code>: soft spots at <code>x, y</code>, strength by <code>temp</code> (a single-hue ramp, with the scale in the legend)</span>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="margin:22px 0 8px;font-size:15px">Every way data can reach a picture</h3>
+  <div class="ref">
+    <div><b>Fill</b><span>SVG shape colour by rules (status) or a ramp (amount)</span></div>
+    <div><b>Outline / line</b><span>SVG stroke colour and thickness</span></div>
+    <div><b>Level</b><span>fill an SVG shape part-way (tanks, bars, batteries)</span></div>
+    <div><b>Rotate</b><span>turn an SVG element (needles, dials, wind arrows)</span></div>
+    <div><b>Text</b><span>replace an SVG text element's words</span></div>
+    <div><b>Show / hide</b><span>an SVG element only when a condition holds</span></div>
+    <div><b>Motion</b><span>a moving dash on a line while a value is on (always with a word too)</span></div>
+    <div><b>Pin</b><span>a marker with a status icon, on any picture</span></div>
+    <div><b>Label</b><span>a small value box, on any picture</span></div>
+    <div><b>Card</b><span>a row as a card, on hover or always</span></div>
+    <div><b>Bubble</b><span>a circle sized by a value</span></div>
+    <div><b>Heat</b><span>soft spots by value, on any picture</span></div>
+    <div><b>HTML</b><span>a box of HTML, no scripts</span></div>
+  </div>
+</section>
+
+<!-- ================= FILTERS ================= -->
+<section data-tab="filters" hidden>
+  <p class="lead">Every filter control, working on 120 made-up tickets. A tag on each says what it does: <span class="tag">narrows</span> filters the rows shown (free, at once); <span class="tag in">→ input</span> also fills a flow input, used by <b>Run again</b>. The panel can sit on the left (as here) or as a bar across the top.</p>
+  <div class="fl">
+    <aside class="fpanel" id="fpanel">
+      <div class="f"><div class="h"><b>Search</b><span class="k">text box</span></div>
+        <input type="text" id="fSearch" placeholder="Title or ticket, e.g. refund" /></div>
+
+      <div class="f"><div class="h"><b>Team</b><span class="tag in">→ input team</span><span class="k">drop-down, one</span></div>
+        <select id="fTeam"><option value="">All teams</option></select></div>
+
+      <div class="f"><div class="h"><b>Status</b><span class="tag">narrows</span><span class="k">radio buttons</span></div>
+        <div class="opts two" id="fStatus"></div></div>
+
+      <div class="f"><div class="h"><b>Priority</b><span class="tag">narrows</span><span class="k">check boxes</span></div>
+        <div class="opts two" id="fPrio"></div></div>
+
+      <div class="f"><div class="h"><b>Region</b><span class="tag in">→ input regions</span><span class="k">chips, several</span></div>
+        <div class="chips" id="fRegion"></div></div>
+
+      <div class="f"><div class="h"><b>Country</b><span class="tag">narrows</span><span class="k">depends on Region</span></div>
+        <select id="fCountry"><option value="">Any country</option></select></div>
+
+      <div class="f"><div class="h"><b>Type</b><span class="tag">narrows</span><span class="k">segmented</span></div>
+        <div class="seg" id="fType"></div></div>
+
+      <div class="f"><div class="h"><b>Older than</b><span class="tag">narrows</span><span class="k">slider</span></div>
+        <input type="range" class="slider" id="fAge" min="0" max="60" value="0" />
+        <div class="vals"><span>0 days</span><span id="fAgeV">any age</span><span>60</span></div></div>
+
+      <div class="f"><div class="h"><b>Cost</b><span class="tag">narrows</span><span class="k">range slider</span></div>
+        <div class="range2"><div class="track"></div><div class="fill" id="cFill"></div><input type="range" id="cLo" min="0" max="5000" step="50" value="0"><input type="range" id="cHi" min="0" max="5000" step="50" value="5000"></div>
+        <div class="vals"><span id="cLoV"></span><span id="cHiV"></span></div></div>
+
+      <div class="f"><div class="h"><b>Created</b><span class="tag in">→ input since</span><span class="k">date range + presets</span></div>
+        <div class="chips" id="fPreset" style="margin-bottom:6px"></div>
+        <div style="display:flex;gap:6px"><input type="date" id="dFrom"><input type="date" id="dTo"></div></div>
+
+      <div class="f"><div class="h"><b>Last</b><span class="tag in">→ input days</span><span class="k">number stepper</span></div>
+        <div class="stepper"><button id="dMinus">−</button><input type="number" id="dDays" value="30" min="1" max="365" style="width:70px"><button id="dPlus">+</button> days</div></div>
+
+      <div class="f"><div class="h"><b>Min. satisfaction</b><span class="tag">narrows</span><span class="k">rating</span></div>
+        <div class="stars" id="fStars"></div></div>
+
+      <div class="f"><div class="h"><b>Customer</b><span class="tag">narrows</span><span class="k">search with suggestions</span></div>
+        <div class="sugg"><input type="text" id="fCust" placeholder="Start typing a customer" autocomplete="off"><ul id="custList" hidden></ul></div></div>
+
+      <div class="f"><div class="h"><b>Only mine</b><span class="tag">narrows</span><span class="k">switch</span></div>
+        <div class="switch" id="fMine"><i></i><span>Assigned to me</span></div></div>
+
+      <div class="f"><div class="h"><b>Hide archived</b><span class="tag">narrows</span><span class="k">single check box</span></div>
+        <label class="opts"><label><input type="checkbox" id="fArch" checked> Hide archived tickets</label></label></div>
+
+      <div class="applybar"><label class="switch on" id="liveSw"><i></i><span>Apply as I change</span></label><span style="flex:1"></span><button id="applyBtn" hidden>Apply</button><button class="link" id="resetAll">Reset</button></div>
+    </aside>
+
+    <div class="results">
+      <div class="card">
+        <div class="active" id="active"></div>
+      </div>
+      <div class="card">
+        <div class="kpis"><div><b id="kCount">0</b>tickets</div><div><b id="kAge">0</b>avg. age (days)</div><div><b id="kCost">$0</b>total cost</div><div style="margin-left:auto;align-self:end"><button id="runAgain">▶ Run again with these…</button></div></div>
+      </div>
+      <div class="card"><div style="font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:4px">By team</div><div id="fChart"></div></div>
+      <div class="card"><table><thead><tr><th>Ticket</th><th>Title</th><th>Team</th><th>Region</th><th>Status</th><th>Prio</th><th class="num">Age</th><th class="num">Cost</th></tr></thead><tbody id="fRows"></tbody></table>
+        <div style="font-size:12px;color:var(--ink-2);margin-top:6px" id="fMore"></div></div>
+      <div class="card" id="runCard" hidden></div>
+      <div class="card">
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">Choosing a control (what the designer suggests)</div>
+        <div class="ref">
+          <div><b>Drop-down</b><span>one of many (over ~6) values</span></div>
+          <div><b>Radio / segmented</b><span>one of 2–5, all worth seeing</span></div>
+          <div><b>Check boxes / chips</b><span>several of a few (chips when space is short)</span></div>
+          <div><b>Depends on</b><span>choices narrowed by another filter (Region → Country)</span></div>
+          <div><b>Slider</b><span>a threshold on a number ("older than")</span></div>
+          <div><b>Range slider</b><span>between two numbers; type the ends too</span></div>
+          <div><b>Date range + presets</b><span>any time window; presets for the usual ones</span></div>
+          <div><b>Stepper</b><span>a small count ("last N days") with exact typing</span></div>
+          <div><b>Text / search</b><span>contains; suggestions when values are known</span></div>
+          <div><b>Switch / check box</b><span>on or off</span></div>
+          <div><b>Rating</b><span>at least N of 5</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="hovercard" id="hc"></div>
+
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const NS = "http://www.w3.org/2000/svg";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+$$(".tabs button").forEach((b) => b.onclick = () => { $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); $$("[data-tab]").forEach((s) => s.hidden = s.dataset.tab !== b.dataset.t); });
+
+// hover card for anything with data-card
+const hc = $("#hc");
+document.addEventListener("mousemove", (e) => {
+  const t = e.target.closest && e.target.closest("[data-card]");
+  if (!t) { hc.style.display = "none"; return; }
+  hc.innerHTML = t.dataset.card; hc.style.display = "block";
+  hc.style.left = Math.min(innerWidth - 220, e.clientX + 14) + "px"; hc.style.top = e.clientY + 14 + "px";
+});
+const ST = { good: ["✓", "Healthy", "b-good"], warn: ["▲", "Warning", "b-warn"], crit: ["✕", "Down", "b-crit"] };
+const badge = (s, word) => `<span class='badge ${ST[s][2]}'>${ST[s][0]} ${word || ST[s][1]}</span>`;
+const fillOf = (s) => `var(--${s}-bg)`, strokeOf = (s) => `var(--${s})`;
+
+// ---------------- 1 MAP ----------------
+const regions = [
+  { id: "north", name: "North", d: "M60,30 L250,20 L270,110 L180,140 L70,120 Z", c: [165, 75] },
+  { id: "east", name: "East", d: "M250,20 L470,40 L500,150 L360,170 L270,110 Z", c: [380, 95] },
+  { id: "west", name: "West", d: "M70,120 L180,140 L200,250 L90,290 L40,200 Z", c: [120, 200] },
+  { id: "central", name: "Central", d: "M180,140 L270,110 L360,170 L330,250 L200,250 Z", c: [270, 190] },
+  { id: "south", name: "South", d: "M200,250 L330,250 L400,300 L250,320 L90,290 Z", c: [250, 290] },
+  { id: "coast", name: "Coast", d: "M360,170 L500,150 L530,260 L400,300 L330,250 Z", c: [440, 230] },
+];
+let sales = {}, stores = [];
+function mapData() { regions.forEach((r) => sales[r.id] = rnd(40, 400)); stores = [[120, 70, "Northgate"], [420, 80, "Eastside"], [110, 230, "Westfield"], [280, 175, "Midtown"], [460, 220, "Harbour"], [240, 295, "Southpoint"], [330, 120, "Ridge"]].map(([x, y, n]) => ({ x, y, name: n, rev: rnd(20, 160) })); }
+function drawMap() {
+  const svg = $("#map"); svg.innerHTML = "";
+  const v = Object.values(sales), lo = Math.min(...v), hi = Math.max(...v);
+  $("#mapRange").textContent = `${lo}k – ${hi}k`;
+  const step = (x) => 1 + Math.min(4, Math.floor(((x - lo) / (hi - lo || 1)) * 5));
+  svg.insertAdjacentHTML("beforeend", `<rect x="0" y="0" width="560" height="330" fill="var(--bg)"/>`);
+  for (const r of regions) {
+    const s = step(sales[r.id]);
+    svg.insertAdjacentHTML("beforeend", `<path id="region-${r.id}" d="${r.d}" fill="var(--seq-${s})" stroke="var(--surface)" stroke-width="3" data-card="<b>${r.name}</b>Sales ${sales[r.id]}k$<br>Dataset sales-by-region"/>`);
+    svg.insertAdjacentHTML("beforeend", `<text x="${r.c[0]}" y="${r.c[1] - 6}" text-anchor="middle" class="tb" style="fill:${s >= 4 ? "#fff" : "var(--ink)"};pointer-events:none">${r.name}</text><text x="${r.c[0]}" y="${r.c[1] + 9}" text-anchor="middle" class="t" style="fill:${s >= 4 ? "#fff" : "var(--ink-2)"};pointer-events:none">${sales[r.id]}k</text>`);
+  }
+  for (const st of stores) svg.insertAdjacentHTML("beforeend", `<circle cx="${st.x}" cy="${st.y}" r="${4 + st.rev / 16}" fill="none" stroke="var(--ink)" stroke-width="1.5" style="cursor:pointer" data-card="<b>${st.name} store</b>Revenue ${st.rev}k$"/><circle cx="${st.x}" cy="${st.y}" r="2" fill="var(--ink)"/>`);
+}
+
+// ---------------- 2 RACK ----------------
+let servers = [];
+function rackData() {
+  const names = ["web-1", "web-2", "web-3", "api-1", "api-2", "cache", "db-primary", "db-replica", "queue", "backup", "spare", "switch"];
+  servers = names.map((n, i) => { const up = !(n === "web-3" && Math.random() < .7) && Math.random() > .04; const temp = rnd(38, n.startsWith("db") ? 80 : 74); return { unit: "u" + String(i + 1).padStart(2, "0"), name: n, up, temp, cpu: up ? rnd(5, 95) : 0 }; });
+}
+function drawRack() {
+  const svg = $("#rack"); let s = `<rect x="140" y="10" width="280" height="340" rx="6" fill="#2b2f36"/><rect x="150" y="20" width="260" height="320" fill="#1a1d22"/>`;
+  for (let i = 0; i < 16; i++) s += `<circle cx="160" cy="${30 + i * 20}" r="2" fill="#555"/><circle cx="400" cy="${30 + i * 20}" r="2" fill="#555"/>`;
+  servers.forEach((r, i) => {
+    const y = 26 + i * 26, st = !r.up ? "crit" : r.temp > 70 ? "warn" : "good";
+    s += `<g id="${r.unit}" style="cursor:pointer" data-card="<b>${r.name}</b>${badge(st, !r.up ? "Down" : st === "warn" ? "Hot" : "Healthy")}<br>Temp ${r.temp} °C · CPU ${r.cpu}%<br>unit ${r.unit}">
+      <rect x="168" y="${y}" width="224" height="22" rx="2" fill="${fillOf(st)}" stroke="${strokeOf(st)}" stroke-width="1"/>
+      ${[0, 1, 2, 3, 4, 5].map((k) => `<rect x="${290 + k * 14}" y="${y + 6}" width="10" height="10" fill="none" stroke="#0003"/>`).join("")}
+      <circle cx="180" cy="${y + 11}" r="4" fill="${strokeOf(st)}"/>
+      <text x="192" y="${y + 15}" class="tb" style="font-size:11px;fill:var(--ink)">${ST[st][0]} ${r.name}</text>
+      <text x="${290 + 84 + 10}" y="${y + 15}" class="t" style="font-size:10px" text-anchor="end"></text></g>
+      <text x="430" y="${y + 15}" class="t">${r.up ? r.temp + " °C · " + r.cpu + "%" : "no signal"}</text>`;
+  });
+  const kw = servers.reduce((a, r) => a + (r.up ? 0.2 + r.cpu / 200 : 0), 0), pct = Math.min(1, kw / 6);
+  s += `<text x="20" y="24" class="tb">Power</text><rect x="20" y="34" width="26" height="300" rx="4" fill="none" stroke="var(--line)" stroke-width="2"/>
+        <rect id="power-bar" x="22" y="${36 + 296 * (1 - pct)}" width="22" height="${296 * pct}" rx="3" fill="var(--viz-1)"/>
+        <text x="54" y="${40 + 296 * (1 - pct)}" class="t">${kw.toFixed(1)} kW</text><text x="54" y="334" class="t">of 6 kW</text>`;
+  svg.innerHTML = s;
+}
+
+// ---------------- 3 ARCHITECTURE ----------------
+const nodes = { web: [70, 60, "Web app"], api: [250, 60, "API"], auth: [430, 60, "Auth"], orders: [250, 170, "Orders"], pay: [430, 170, "Payments ↗"], db: [160, 280, "Database"], queue: [340, 280, "Queue"] };
+const links = [["web", "api"], ["api", "auth"], ["api", "orders"], ["orders", "pay"], ["orders", "db"], ["orders", "queue"], ["api", "db"]];
+let health = {}, traffic = {};
+function archData() {
+  Object.keys(nodes).forEach((k) => { const r = Math.random(); health[k] = k === "pay" && r < .5 ? "crit" : r < .15 ? "warn" : "good"; });
+  links.forEach(([a, b]) => traffic[a + "-" + b] = { rps: rnd(5, 400), err: Math.random() < .25 ? +(2 + Math.random() * 6).toFixed(1) : +(Math.random() * 1.5).toFixed(1), p95: rnd(12, 480) });
+  if (health.pay === "crit") traffic["orders-pay"].err = 14.2;
+}
+function drawArch() {
+  let s = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink-3)"/></marker></defs>`;
+  for (const [a, b] of links) {
+    const [x1, y1] = nodes[a], [x2, y2] = nodes[b], t = traffic[a + "-" + b], w = 1 + Math.min(7, t.rps / 55), bad = t.err > 2;
+    s += `<line id="link-${a}-${b}" x1="${x1}" y1="${y1 + 18}" x2="${x2}" y2="${y2 - 18}" stroke="${bad ? "var(--crit)" : "var(--ink-3)"}" stroke-width="${w}" stroke-linecap="round" data-card="<b>${nodes[a][2]} → ${nodes[b][2]}</b>${t.rps} req/s · errors ${t.err}%<br>p95 ${t.p95} ms" style="cursor:pointer"/>`;
+    s += `<g style="pointer-events:none"><rect x="${(x1 + x2) / 2 - 26}" y="${(y1 + y2) / 2 - 9}" width="52" height="16" rx="8" fill="var(--surface)" stroke="var(--line)"/><text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 3}" text-anchor="middle" class="t" style="font-size:10px;${bad ? "fill:var(--crit);font-weight:600" : ""}">${bad ? "✕ " : ""}${t.p95} ms</text></g>`;
+  }
+  for (const [k, [x, y, n]] of Object.entries(nodes)) {
+    const st = health[k];
+    s += `<g id="svc-${k}" style="cursor:pointer" data-card="<b>${n}</b>${badge(st)}"><rect x="${x - 58}" y="${y - 18}" width="116" height="36" rx="8" fill="${fillOf(st)}" stroke="${strokeOf(st)}" stroke-width="1.5" ${k === "pay" ? 'stroke-dasharray="4 3"' : ""}/><text x="${x}" y="${y + 4}" text-anchor="middle" class="tb">${ST[st][0]} ${n}</text></g>`;
+  }
+  $("#arch").innerHTML = s;
+}
+
+// ---------------- 4 PLANT ----------------
+let plant = {};
+function plantData() { plant = { t1: rnd(5, 95), t2: rnd(30, 95), t3: rnd(10, 90), p1: Math.random() > .3, p2: Math.random() > .3, pressure: +(Math.random() * 9 + .5).toFixed(1) }; }
+function drawPlant() {
+  const tank = (id, x, name, lvl) => {
+    const h = 150, y = 70, st = lvl < 20 ? "warn" : "good", fy = y + h * (1 - lvl / 100);
+    return `<g id="tank-${id}" style="cursor:pointer" data-card="<b>${name}</b>Level ${lvl}% ${lvl < 20 ? badge("warn", "Low") : ""}">
+      <rect x="${x}" y="${y}" width="90" height="${h}" rx="10" fill="var(--surface)" stroke="var(--ink-3)" stroke-width="2"/>
+      <clipPath id="clip-${id}"><rect x="${x}" y="${y}" width="90" height="${h}" rx="10"/></clipPath>
+      <rect x="${x}" y="${fy}" width="90" height="${y + h - fy}" fill="${st === "warn" ? "var(--warn-bg)" : "var(--seq-3)"}" clip-path="url(#clip-${id})"/>
+      <line x1="${x}" x2="${x + 90}" y1="${y + h * .8}" y2="${y + h * .8}" stroke="var(--warn)" stroke-dasharray="3 3"/>
+      <text x="${x + 45}" y="${y - 8}" text-anchor="middle" class="tb">${name}</text>
+      <text x="${x + 45}" y="${y + h / 2 + 5}" text-anchor="middle" class="tb" style="font-size:16px">${lvl}%</text>
+      ${lvl < 20 ? `<text x="${x + 45}" y="${y + h + 18}" text-anchor="middle" class="t" style="fill:var(--warn);font-weight:600">▲ Low</text>` : ""}</g>`;
+  };
+  const pipe = (id, x1, x2, on) => `<g id="pipe-${id}"><line x1="${x1}" x2="${x2}" y1="200" y2="200" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><line x1="${x1}" x2="${x2}" y1="200" y2="200" stroke="${on ? "var(--viz-1)" : "var(--ink-3)"}" stroke-width="4" class="${on ? "flowing" : ""}"/><text x="${(x1 + x2) / 2}" y="190" text-anchor="middle" class="t">${on ? "Pump on" : "Stopped"}</text></g>`;
+  const ang = -120 + (plant.pressure / 10) * 240, gx = 490, gy = 120, hiP = plant.pressure > 8;
+  let g = `<g style="cursor:pointer" data-card="<b>Outlet pressure</b>${plant.pressure} bar ${hiP ? badge("crit", "High") : ""}"><circle cx="${gx}" cy="${gy}" r="46" fill="var(--surface)" stroke="var(--ink-3)" stroke-width="2"/>`;
+  for (let i = 0; i <= 10; i += 2) { const a = (-120 + i * 24 - 90) * Math.PI / 180; g += `<line x1="${gx + 38 * Math.cos(a)}" y1="${gy + 38 * Math.sin(a)}" x2="${gx + 44 * Math.cos(a)}" y2="${gy + 44 * Math.sin(a)}" stroke="var(--ink-3)"/><text x="${gx + 29 * Math.cos(a)}" y="${gy + 29 * Math.sin(a) + 4}" text-anchor="middle" class="t" style="font-size:9px">${i}</text>`; }
+  const ra = (-120 + 8 * 24 - 90) * Math.PI / 180, rb = (120 - 90) * Math.PI / 180;
+  g += `<path d="M${gx + 44 * Math.cos(ra)},${gy + 44 * Math.sin(ra)} A44,44 0 0 1 ${gx + 44 * Math.cos(rb)},${gy + 44 * Math.sin(rb)}" fill="none" stroke="var(--crit)" stroke-width="3"/>`;
+  g += `<g id="needle" transform="rotate(${ang} ${gx} ${gy})"><line x1="${gx}" y1="${gy}" x2="${gx}" y2="${gy - 36}" stroke="${hiP ? "var(--crit)" : "var(--ink)"}" stroke-width="3" stroke-linecap="round"/></g><circle cx="${gx}" cy="${gy}" r="5" fill="var(--ink)"/>
+    <text x="${gx}" y="${gy + 30}" text-anchor="middle" class="tb">${plant.pressure} bar</text><text x="${gx}" y="${gy + 66}" text-anchor="middle" class="t">${hiP ? "✕ High" : "Outlet pressure"}</text></g>`;
+  $("#plant").innerHTML = pipe("1", 110, 160, plant.p1) + pipe("2", 250, 300, plant.p2) + tank("t1", 20, "Intake", plant.t1) + tank("t2", 160, "Filter", plant.t2) + tank("t3", 300, "Clean", plant.t3) + `<line x1="390" x2="444" y1="200" y2="140" stroke="var(--line)" stroke-width="8" stroke-linecap="round"/>` + g;
+}
+
+// ---------------- 5 PHOTO (a real PNG, drawn here as a stand-in) ----------------
+function makePhoto() {
+  const c = document.createElement("canvas"); c.width = 1200; c.height = 560; const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 0, 560); g.addColorStop(0, "#8d939b"); g.addColorStop(1, "#6b7179"); x.fillStyle = g; x.fillRect(0, 0, 1200, 560);
+  for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? "255,255,255" : "0,0,0"},${Math.random() * .06})`; x.fillRect(Math.random() * 1200, Math.random() * 560, 2, 2); }
+  x.strokeStyle = "rgba(0,0,0,.12)"; x.lineWidth = 2; for (let i = 0; i < 1200; i += 150) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 560); x.stroke(); } for (let j = 0; j < 560; j += 140) { x.beginPath(); x.moveTo(0, j); x.lineTo(1200, j); x.stroke(); }
+  x.fillStyle = "#e3b51f"; x.fillRect(0, 262, 1200, 10); x.fillRect(0, 300, 1200, 10);
+  x.save(); x.fillStyle = "#222"; for (let i = 0; i < 1200; i += 40) { x.beginPath(); x.moveTo(i, 262); x.lineTo(i + 20, 262); x.lineTo(i + 10, 272); x.fill(); } x.restore();
+  const mach = (mx, my, w, h, col) => { x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(mx + 10, my + 12, w, h); const mg = x.createLinearGradient(mx, my, mx + w, my + h); mg.addColorStop(0, col); mg.addColorStop(1, "#444"); x.fillStyle = mg; x.fillRect(mx, my, w, h); x.fillStyle = "rgba(255,255,255,.25)"; x.fillRect(mx + 8, my + 8, w - 16, 14); x.fillStyle = "#1b1e22"; x.fillRect(mx + w - 50, my + h - 46, 34, 26); x.fillStyle = "#6fd36f"; x.fillRect(mx + w - 44, my + h - 40, 8, 8); };
+  mach(80, 60, 240, 150, "#5c7fa3"); mach(430, 50, 200, 170, "#7b8a5a"); mach(760, 70, 300, 140, "#8a5c5c"); mach(120, 360, 280, 150, "#5c7fa3"); mach(560, 370, 200, 140, "#6b6b8a"); mach(870, 360, 240, 160, "#7b8a5a");
+  x.fillStyle = "#d6762c"; x.fillRect(470, 280, 60, 14); x.fillStyle = "#333"; x.fillRect(470, 294, 12, 8); x.fillRect(518, 294, 12, 8);
+  return c.toDataURL("image/png");
+}
+let machines = [], sensors = [];
+function photoData() {
+  const M = [["Press 1", 16, 24], ["Lathe", 44, 24], ["Oven", 76, 25], ["Press 2", 22, 78], ["Packer", 55, 79], ["Mixer", 82, 78]];
+  machines = M.map(([n, x, y]) => { const r = Math.random(); const state = n === "Oven" && r < .6 ? "fault" : r < .12 ? "idle" : r < .2 ? "fault" : "running"; return { name: n, x, y, state, oee: state === "running" ? rnd(62, 94) : state === "idle" ? rnd(20, 50) : 0 }; });
+  sensors = [[18, 30], [45, 28], [76, 28], [24, 75], [55, 75], [82, 76], [40, 52], [65, 50]].map(([x, y], i) => ({ x, y, temp: i === 2 ? rnd(60, 85) : rnd(22, 55) }));
+}
+function drawPhoto() {
+  const host = $("#photoLayers"); host.innerHTML = "";
+  if ($("#showPins").checked) for (const m of machines) {
+    const st = m.state === "running" ? "good" : m.state === "idle" ? "warn" : "crit";
+    host.insertAdjacentHTML("beforeend", `<div class="pinbox" style="left:${m.x}%;top:${m.y}%" data-card="<b>${m.name}</b>${badge(st, m.state[0].toUpperCase() + m.state.slice(1))}<br>OEE ${m.oee}%<br><span style='color:var(--ink-3)'>Click: open the machine's page</span>"><div class="p" style="background:var(--${st})"><span>${ST[st][0]}</span></div></div>`);
+    if ($("#showLbl").checked) host.insertAdjacentHTML("beforeend", `<div class="lbl" style="left:${m.x}%;top:${m.y}%">${m.name} · OEE ${m.oee}%</div>`);
+  }
+  const c = $("#heat"), img = $("#photo"); c.width = img.naturalWidth || 1200; c.height = img.naturalHeight || 560;
+  const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height);
+  if ($("#showHeat").checked) for (const s of sensors) {
+    const k = Math.max(0, (s.temp - 20) / 70), px = s.x / 100 * c.width, py = s.y / 100 * c.height, r = 90 + 120 * k;
+    const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(220,${Math.round(140 - 110 * k)},40,${.25 + .55 * k})`); g.addColorStop(1, "rgba(220,140,40,0)");
+    x.fillStyle = g; x.fillRect(px - r, py - r, 2 * r, 2 * r);
+  }
+}
+$("#photo").onload = drawPhoto; ["showHeat", "showPins", "showLbl"].forEach((id) => $("#" + id).onchange = drawPhoto);
+
+function allData() { mapData(); rackData(); archData(); plantData(); photoData(); }
+function drawAll() { drawMap(); drawRack(); drawArch(); drawPlant(); drawPhoto(); }
+allData(); $("#photo").src = makePhoto(); drawAll();
+$("#newData").onclick = () => { allData(); drawAll(); };
+
+// ================= FILTERS =================
+const TEAMS = ["Payments", "Search", "Mobile", "Platform", "Data"], STAT = ["Open", "In progress", "Waiting", "Closed"], PRIO = ["P1", "P2", "P3", "P4"];
+const REG = { Europe: ["Germany", "France", "Spain"], Americas: ["USA", "Canada", "Brazil"], Asia: ["India", "Japan", "Singapore"] };
+const CUST = ["Acme", "Globex", "Initech", "Umbrella", "Hooli", "Stark", "Wayne", "Wonka", "Tyrell", "Cyberdyne"];
+const WORDS = ["Refund stuck", "Slow search", "Crash on launch", "Wrong currency", "Export timeout", "Push not delivered", "Login loop", "Invoice missing", "Sync conflict", "Rate limit hit"];
+const today = new Date("2026-12-15");
+const tickets = Array.from({ length: 120 }, (_, i) => {
+  const region = Object.keys(REG)[i % 3], age = (i * 17) % 75;
+  return { id: "OPS-" + (300 + i), title: WORDS[(i * 7) % WORDS.length], team: TEAMS[(i * 3) % 5], status: STAT[(i * 5) % 4], prio: PRIO[(i * 11) % 4], region, country: REG[region][(i * 13) % 3], type: ["Bug", "Request", "Incident"][(i * 7) % 3], age, cost: ((i * 397) % 4800) + 50, created: new Date(today - age * 864e5), sat: (i * 3) % 5 + 1, cust: CUST[(i * 7) % CUST.length], mine: i % 4 === 0, archived: i % 9 === 0 };
+});
+const F = { q: "", team: "", status: "Any", prio: new Set(PRIO), region: new Set(), country: "", type: "All", age: 0, lo: 0, hi: 5000, from: "", to: "", days: 30, stars: 0, cust: "", mine: false, arch: true };
+const fresh = () => JSON.parse(JSON.stringify({ ...F, prio: [...PRIO], region: [] }));
+let live = true, dirty = false;
+// build controls
+TEAMS.forEach((t) => $("#fTeam").insertAdjacentHTML("beforeend", `<option>${t}</option>`));
+["Any", ...STAT].forEach((s) => $("#fStatus").insertAdjacentHTML("beforeend", `<label><input type="radio" name="st" value="${s}" ${s === "Any" ? "checked" : ""}> ${s}</label>`));
+PRIO.forEach((p) => $("#fPrio").insertAdjacentHTML("beforeend", `<label><input type="checkbox" value="${p}" checked> ${p}${p === "P1" ? " (urgent)" : ""}</label>`));
+Object.keys(REG).forEach((r) => $("#fRegion").insertAdjacentHTML("beforeend", `<button data-r="${r}">${r}</button>`));
+["All", "Bug", "Request", "Incident"].forEach((t) => $("#fType").insertAdjacentHTML("beforeend", `<button data-ty="${t}" class="${t === "All" ? "on" : ""}">${t}</button>`));
+[["7d", 7], ["30d", 30], ["90d", 90], ["This year", 349], ["Any", 0]].forEach(([l, d]) => $("#fPreset").insertAdjacentHTML("beforeend", `<button data-d="${d}" class="${l === "Any" ? "on" : ""}">${l}</button>`));
+for (let i = 1; i <= 5; i++) $("#fStars").insertAdjacentHTML("beforeend", `<button data-s="${i}" aria-label="${i} stars">★</button>`);
+const iso = (d) => d.toISOString().slice(0, 10);
+function setCountries() { const regs = F.region.size ? [...F.region] : Object.keys(REG); $("#fCountry").innerHTML = `<option value="">Any country${F.region.size ? " in " + [...F.region].join(", ") : ""}</option>` + regs.flatMap((r) => REG[r]).map((c) => `<option ${c === F.country ? "selected" : ""}>${c}</option>`).join(""); if (F.country && !regs.flatMap((r) => REG[r]).includes(F.country)) F.country = ""; }
+function syncRange() { const lo = +$("#cLo").value, hi = +$("#cHi").value; if (lo > hi) { if (document.activeElement === $("#cLo")) $("#cLo").value = hi; else $("#cHi").value = lo; } F.lo = +$("#cLo").value; F.hi = +$("#cHi").value; $("#cLoV").textContent = "$" + F.lo.toLocaleString(); $("#cHiV").textContent = "$" + F.hi.toLocaleString() + (F.hi === 5000 ? "+" : ""); $("#cFill").style.left = F.lo / 50 + "%"; $("#cFill").style.width = (F.hi - F.lo) / 50 + "%"; }
+function changed() { if (live) render(); else { dirty = true; $("#applyBtn").hidden = false; $("#applyBtn").textContent = "Apply changes"; } }
+$("#fSearch").oninput = (e) => { F.q = e.target.value.toLowerCase(); changed(); };
+$("#fTeam").onchange = (e) => { F.team = e.target.value; changed(); };
+$$('#fStatus input').forEach((r) => r.onchange = () => { F.status = r.value; changed(); });
+$$('#fPrio input').forEach((c) => c.onchange = () => { c.checked ? F.prio.add(c.value) : F.prio.delete(c.value); changed(); });
+$$('#fRegion button').forEach((b) => b.onclick = () => { F.region.has(b.dataset.r) ? F.region.delete(b.dataset.r) : F.region.add(b.dataset.r); b.classList.toggle("on"); setCountries(); changed(); });
+$("#fCountry").onchange = (e) => { F.country = e.target.value; changed(); };
+$$('#fType button').forEach((b) => b.onclick = () => { $$('#fType button').forEach((x) => x.classList.toggle("on", x === b)); F.type = b.dataset.ty; changed(); });
+$("#fAge").oninput = (e) => { F.age = +e.target.value; $("#fAgeV").textContent = F.age ? "older than " + F.age + " days" : "any age"; changed(); };
+$("#cLo").oninput = $("#cHi").oninput = () => { syncRange(); changed(); };
+$$('#fPreset button').forEach((b) => b.onclick = () => { $$('#fPreset button').forEach((x) => x.classList.toggle("on", x === b)); const d = +b.dataset.d; F.from = d ? iso(new Date(today - d * 864e5)) : ""; F.to = d ? iso(today) : ""; $("#dFrom").value = F.from; $("#dTo").value = F.to; changed(); });
+$("#dFrom").onchange = (e) => { F.from = e.target.value; $$('#fPreset button').forEach((x) => x.classList.remove("on")); changed(); };
+$("#dTo").onchange = (e) => { F.to = e.target.value; $$('#fPreset button').forEach((x) => x.classList.remove("on")); changed(); };
+const setDays = (v) => { F.days = Math.max(1, Math.min(365, v)); $("#dDays").value = F.days; changed(); };
+$("#dMinus").onclick = () => setDays(F.days - 1); $("#dPlus").onclick = () => setDays(F.days + 1); $("#dDays").onchange = (e) => setDays(+e.target.value);
+$$('#fStars button').forEach((b) => b.onclick = () => { const s = +b.dataset.s; F.stars = F.stars === s ? 0 : s; $$('#fStars button').forEach((x) => x.classList.toggle("on", +x.dataset.s <= F.stars)); changed(); });
+$("#fCust").oninput = (e) => { const v = e.target.value.toLowerCase(); const m = CUST.filter((c) => v && c.toLowerCase().includes(v)); $("#custList").innerHTML = m.map((c) => `<li>${c}</li>`).join(""); $("#custList").hidden = !m.length; F.cust = v; changed(); };
+$("#custList").onclick = (e) => { if (e.target.tagName === "LI") { $("#fCust").value = e.target.textContent; F.cust = e.target.textContent.toLowerCase(); $("#custList").hidden = true; changed(); } };
+$("#fMine").onclick = () => { F.mine = !F.mine; $("#fMine").classList.toggle("on", F.mine); changed(); };
+$("#fArch").onchange = (e) => { F.arch = e.target.checked; changed(); };
+$("#liveSw").onclick = () => { live = !live; $("#liveSw").classList.toggle("on", live); $("#applyBtn").hidden = live || !dirty; if (live && dirty) render(); };
+$("#applyBtn").onclick = () => { dirty = false; $("#applyBtn").hidden = true; render(); };
+$("#resetAll").onclick = () => location.reload();
+
+function match(t) {
+  if (F.q && !(t.id + " " + t.title).toLowerCase().includes(F.q)) return false;
+  if (F.team && t.team !== F.team) return false;
+  if (F.status !== "Any" && t.status !== F.status) return false;
+  if (!F.prio.has(t.prio)) return false;
+  if (F.region.size && !F.region.has(t.region)) return false;
+  if (F.country && t.country !== F.country) return false;
+  if (F.type !== "All" && t.type !== F.type) return false;
+  if (F.age && t.age <= F.age) return false;
+  if (t.cost < F.lo || (F.hi < 5000 && t.cost > F.hi)) return false;
+  if (F.from && iso(t.created) < F.from) return false;
+  if (F.to && iso(t.created) > F.to) return false;
+  if (F.stars && t.sat < F.stars) return false;
+  if (F.cust && !t.cust.toLowerCase().includes(F.cust)) return false;
+  if (F.mine && !t.mine) return false;
+  if (F.arch && t.archived) return false;
+  return true;
+}
+function chips() {
+  const c = [];
+  if (F.q) c.push(["Search: " + F.q, () => { F.q = ""; $("#fSearch").value = ""; }]);
+  if (F.team) c.push(["Team: " + F.team, () => { F.team = ""; $("#fTeam").value = ""; }]);
+  if (F.status !== "Any") c.push(["Status: " + F.status, () => { F.status = "Any"; $('#fStatus input[value="Any"]').checked = true; }]);
+  if (F.prio.size < 4) c.push(["Priority: " + ([...F.prio].join(", ") || "none"), () => { PRIO.forEach((p) => F.prio.add(p)); $$('#fPrio input').forEach((x) => x.checked = true); }]);
+  if (F.region.size) c.push(["Region: " + [...F.region].join(", "), () => { F.region.clear(); $$('#fRegion button').forEach((b) => b.classList.remove("on")); setCountries(); }]);
+  if (F.country) c.push(["Country: " + F.country, () => { F.country = ""; setCountries(); }]);
+  if (F.type !== "All") c.push(["Type: " + F.type, () => { F.type = "All"; $$('#fType button').forEach((x) => x.classList.toggle("on", x.dataset.ty === "All")); }]);
+  if (F.age) c.push(["Older than " + F.age + " d", () => { F.age = 0; $("#fAge").value = 0; $("#fAgeV").textContent = "any age"; }]);
+  if (F.lo > 0 || F.hi < 5000) c.push([`Cost $${F.lo}–${F.hi < 5000 ? "$" + F.hi : "any"}`, () => { $("#cLo").value = 0; $("#cHi").value = 5000; syncRange(); }]);
+  if (F.from || F.to) c.push([`Created ${F.from || "…"} → ${F.to || "…"}`, () => { F.from = F.to = ""; $("#dFrom").value = $("#dTo").value = ""; $$('#fPreset button').forEach((x) => x.classList.toggle("on", x.dataset.d === "0")); }]);
+  if (F.stars) c.push(["Satisfaction ≥ " + F.stars + "★", () => { F.stars = 0; $$('#fStars button').forEach((x) => x.classList.remove("on")); }]);
+  if (F.cust) c.push(["Customer: " + F.cust, () => { F.cust = ""; $("#fCust").value = ""; }]);
+  if (F.mine) c.push(["Only mine", () => { F.mine = false; $("#fMine").classList.remove("on"); }]);
+  if (!F.arch) c.push(["Showing archived", () => { F.arch = true; $("#fArch").checked = true; }]);
+  return c;
+}
+function render() {
+  const rows = tickets.filter(match);
+  const cs = chips();
+  $("#active").innerHTML = (cs.length ? "<span style='color:var(--ink-2)'>Filters:</span> " : "<span style='color:var(--ink-2)'>No filters: all 120 tickets (archived hidden).</span>") + cs.map((c, i) => `<span class="chip">${esc(c[0])}<button data-i="${i}" aria-label="Remove">×</button></span>`).join("") + (cs.length ? ` <button class="link" id="clearAll">Clear all</button>` : "");
+  $$('#active .chip button').forEach((b) => b.onclick = () => { cs[+b.dataset.i][1](); render(); });
+  $("#clearAll") && ($("#clearAll").onclick = () => { cs.forEach((c) => c[1]()); render(); });
+  $("#kCount").textContent = rows.length;
+  $("#kAge").textContent = rows.length ? Math.round(rows.reduce((a, r) => a + r.age, 0) / rows.length) : "–";
+  $("#kCost").textContent = "$" + rows.reduce((a, r) => a + r.cost, 0).toLocaleString();
+  $("#fRows").innerHTML = rows.slice(0, 8).map((r) => `<tr><td>${r.id}</td><td>${r.title}</td><td>${r.team}</td><td>${r.country}</td><td>${r.status}</td><td>${r.prio}</td><td class="num">${r.age}</td><td class="num">$${r.cost.toLocaleString()}</td></tr>`).join("") || `<tr><td colspan="8" style="color:var(--ink-2)">No tickets match these filters. <button class="link" onclick="location.reload()">Reset</button></td></tr>`;
+  $("#fMore").textContent = rows.length > 8 ? `1–8 of ${rows.length} (paged on the backend)` : "";
+  const by = TEAMS.map((t) => [t, rows.filter((r) => r.team === t).length]), max = Math.max(5, ...by.map((b) => b[1]));
+  const W = 560, H = 150, L = 26, B = 20, bw = 24, step = (W - L) / 5;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:640px">`;
+  [0, .5, 1].forEach((f) => { const y = H - B - f * (H - B - 10); s += `<line class="gridline" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" class="t">${Math.round(f * max)}</text>`; });
+  by.forEach(([t, n], i) => { const h = (n / max) * (H - B - 10), x = L + i * step + step / 2 - bw / 2, y = H - B - h; s += n ? `<path class="bar" d="M${x},${H - B} V${y + Math.min(4, h)} q0,-${Math.min(4, h)} 4,-${Math.min(4, h)} h${bw - 8} q4,0 4,${Math.min(4, h)} V${H - B} Z" data-card="<b>${t}</b>${n} tickets"/>` : ""; s += `<text x="${L + i * step + step / 2}" y="${H - 5}" text-anchor="middle" class="t">${t}</text>`; });
+  $("#fChart").innerHTML = s + "</svg>";
+}
+$("#runAgain").onclick = () => {
+  const c = $("#runCard"); c.hidden = false;
+  c.innerHTML = `<b>Run again: Weekly tickets</b><table style="margin-top:6px"><thead><tr><th>Input</th><th>Value</th><th>From</th></tr></thead><tbody>
+    <tr><td>team</td><td>${F.team || "<i>(flow default)</i>"}</td><td>Team filter</td></tr>
+    <tr><td>regions</td><td>${[...F.region].join(", ") || "<i>(flow default)</i>"}</td><td>Region filter</td></tr>
+    <tr><td>since</td><td>${F.from || "<i>(flow default)</i>"}</td><td>Created filter</td></tr>
+    <tr><td>days</td><td>${F.days}</td><td>Last N days</td></tr></tbody></table>
+    <div style="font-size:12px;color:var(--ink-2);margin-top:6px">The other filters only narrow what is shown, so they don't change the run. Tools only: free. Runs in the background.</div>`;
+};
+setCountries(); syncRange(); render();
+</script>
+</body>
+</html>

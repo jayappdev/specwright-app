@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Dashboards: mockup</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #fff; --line: #e3e6eb; --ink: #1d2330; --ink-2: #5b6474; --ink-3: #8a93a3;
+    --accent: #2a78d6; --viz-1: #2a78d6; --viz-1-soft: #d6e6fa;
+    --good: #1f8a4c; --warn: #b26b00; --crit: #c2362f; --info: #5b6474;
+    --good-bg: #e7f5ec; --warn-bg: #fdf3e1; --crit-bg: #fbe9e8;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --surface:#1d2128; --line:#2d333d; --ink:#e7eaf0; --ink-2:#a7afbd; --ink-3:#7c8595;
+      --accent:#5a9de8; --viz-1:#3987e5; --viz-1-soft:#1f3552; --good:#4cc07a; --warn:#e0a23a; --crit:#ef6b62;
+      --good-bg:#16301f; --warn-bg:#33270f; --crit-bg:#3a1a18; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); }
+  button { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.ghost { border-color: transparent; background: none; color: var(--accent); padding: 2px 4px; }
+  .note { max-width: 1240px; margin: 14px auto 0; padding: 0 16px; color: var(--ink-2); font-size: 13px; }
+  .shell { display: grid; grid-template-columns: 0 1fr 0; max-width: 1240px; margin: 10px auto 40px; padding: 0 16px; gap: 0; transition: .2s; }
+  .shell.edit { grid-template-columns: 170px 1fr 280px; gap: 14px; max-width: 1500px; }
+  .side { overflow: hidden; }
+  main { min-width: 0; }
+  @media (max-width: 1100px) { .shell.edit { grid-template-columns: 1fr; } .shell.edit > aside:first-child { order: 2; } }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(6, 1fr); } .grid .tile { grid-column: span 6 !important; } .grid .tile.stat { grid-column: span 3 !important; } }
+  header.dash { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  header.dash h1 { font-size: 20px; margin: 0 8px 0 0; }
+  .fresh { color: var(--ink-2); font-size: 13px; }
+  .fresh b { color: var(--warn); font-weight: 600; }
+  .grow { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button.on { background: var(--ink); color: var(--surface); }
+  .pages { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+  .pages .tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 12px; color: var(--ink-2); }
+  .pages .tab.on { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+  .pages .pg { margin-left: auto; color: var(--ink-3); font-size: 13px; display: flex; gap: 4px; align-items: center; }
+  .filters { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; color: var(--ink-2); font-size: 13px; }
+  .filters select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows: minmax(64px, auto); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .edit .tile { outline: 1px dashed var(--ink-3); outline-offset: 2px; cursor: move; }
+  .edit .tile.sel { outline: 2px solid var(--accent); }
+  .tile h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+  .tile h3 .src { margin-left: auto; font-weight: 400; color: var(--ink-3); font-size: 12px; }
+  .stat .v { font-size: 30px; font-weight: 650; letter-spacing: -.5px; }
+  .stat .d { font-size: 12px; color: var(--ink-2); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px; }
+  .b-good { color: var(--good); background: var(--good-bg); } .b-warn { color: var(--warn); background: var(--warn-bg); } .b-crit { color: var(--crit); background: var(--crit-bg); }
+  .spark { display: block; margin-top: auto; align-self: flex-end; }
+  .soft { margin-top: auto; z-index: 1; font-size: 12px; color: var(--ink-2); background: var(--bg); border-radius: 6px; padding: 6px 8px; display: flex; gap: 6px; align-items: flex-start; }
+  .soft .ic { flex: none; }
+  .progress { position: absolute; left: 0; top: 0; height: 2px; width: 40%; background: var(--accent); animation: slide 1.6s linear infinite; }
+  @keyframes slide { from { left: -40%; } to { left: 100%; } }
+  .empty { border-style: dashed; background: transparent; }
+  .empty .ghost-lines { flex: 1; display: grid; gap: 8px; align-content: center; }
+  .empty .ghost-lines i { display: block; height: 10px; border-radius: 5px; background: var(--line); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--line); padding: 5px 6px; cursor: pointer; white-space: nowrap; }
+  td { border-bottom: 1px solid var(--line); padding: 5px 6px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:hover td { background: var(--bg); }
+  .tfoot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; font-size: 12px; color: var(--ink-2); }
+  .tfoot input { width: 140px; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .tfoot .sp { flex: 1; }
+  svg text { fill: var(--ink-2); font-size: 11px; }
+  .bar { fill: var(--viz-1); }
+  .bar:hover { opacity: .8; }
+  .gridline { stroke: var(--line); }
+  .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12px; padding: 4px 8px; border-radius: 6px; display: none; z-index: 9; }
+  .tv { font-size: 12px; }
+  .plan svg .room { stroke: var(--surface); stroke-width: 3; }
+  .s-good { fill: var(--good-bg); } .s-warn { fill: var(--warn-bg); } .s-crit { fill: var(--crit-bg); }
+  .pin { font-size: 11px; font-weight: 600; }
+  .legend { display: flex; gap: 10px; font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+  /* edit mode panels */
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 13px; }
+  .panel h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--ink-3); }
+  .pal div { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; cursor: grab; display: flex; gap: 8px; }
+  .itabs { display: flex; gap: 2px; margin-bottom: 10px; }
+  .itabs button { flex: 1; border-radius: 6px; font-size: 12px; }
+  .itabs button.on { background: var(--ink); color: var(--surface); }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 3px; }
+  .field select, .field input { width: 100%; font: inherit; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .sample { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; background: var(--bg); border-radius: 6px; padding: 6px 8px; color: var(--ink-2); }
+  .radio { display: grid; gap: 6px; }
+  .radio label { display: flex; gap: 6px; align-items: flex-start; }
+  .ask { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .ask textarea { width: 100%; height: 60px; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px; background: var(--surface); color: var(--ink); }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; max-width: 420px; background: var(--surface); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / .3); }
+  dialog ul { padding-left: 18px; margin: 8px 0; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+</style>
+</head>
+<body>
+<p class="note">Mockup for <b>docs/design/2026-12-15-dashboards.md</b>. Not the app: made-up data, nothing runs. Try <b>Edit</b>, <b>Run again</b>, the table's paging, sorting and search, a page tab, and hovering the bars.</p>
+
+<div class="shell" id="shell">
+  <!-- palette (edit mode) -->
+  <aside class="side">
+    <div class="panel pal">
+      <h4>Add a tile</h4>
+      <div>▣ Stat</div><div>☰ Table</div><div>▥ Chart</div><div>¶ Text</div><div>⟨⟩ HTML</div><div>▨ Picture</div><div>▭ Card</div><div>✓ Status</div><div>▶ Run button</div>
+      <div class="ask"><h4>Describe it</h4><textarea placeholder="A page with this week's tickets by team, the oldest five, and the build status"></textarea><button style="margin-top:6px;width:100%">Draft with AI</button></div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="dash">
+      <h1>Ops this week</h1>
+      <span class="fresh" id="fresh">Read 2 min ago · <b>1 tile is from yesterday's run</b></span>
+      <span class="grow"></span>
+      <div class="seg" title="Read again is free; Run again starts the flows">
+        <button id="readBtn">↻ Read again</button>
+        <button id="runBtn">▶ Run again…</button>
+      </div>
+      <div class="seg"><button id="viewBtn" class="on">View</button><button id="editBtn">Edit</button></div>
+    </header>
+
+    <nav class="pages" aria-label="Dashboard pages">
+      <button class="tab on" data-p="1">Overview</button>
+      <button class="tab" data-p="2">Tickets</button>
+      <button class="tab" data-p="3">Building</button>
+      <span class="pg"><button class="ghost" id="pPrev">‹</button><span id="pNum">1 of 3</span><button class="ghost" id="pNext">›</button></span>
+    </nav>
+
+    <div class="filters">Team
+      <select><option>All teams</option><option>Payments</option><option>Search</option><option>Mobile</option></select>
+      Since <select><option>This week</option><option>Last 30 days</option></select>
+      <span style="color:var(--ink-3)">· Team is the input <i>team</i> of <i>Weekly tickets</i>: Run again uses it</span>
+    </div>
+
+    <section class="grid" id="grid">
+      <!-- stats -->
+      <div class="tile stat" style="grid-column: span 3; grid-row: span 2" data-tile="open">
+        <h3>Open tickets <span class="src">Weekly tickets</span></h3>
+        <div class="v">58</div>
+        <div class="d"><span class="badge b-warn">▲ Warning</span> +9 since last run · above 50</div>
+        <svg class="spark" width="90" height="28" aria-label="Last 8 runs"><polyline fill="none" stroke="var(--viz-1)" stroke-width="2" points="0,22 13,20 26,21 39,16 52,18 65,12 78,10 90,5"/></svg>
+      </div>
+      <div class="tile stat" style="grid-column: span 3; grid-row: span 2" data-tile="builds">
+        <h3>Builds passing <span class="src">CI health</span></h3>
+        <div class="v">96%</div>
+        <div class="d"><span class="badge b-good">✓ Good</span> 212 of 221 · −1 pt</div>
+        <svg class="spark" width="90" height="28"><polyline fill="none" stroke="var(--viz-1)" stroke-width="2" points="0,6 13,5 26,7 39,6 52,4 65,6 78,8 90,7"/></svg>
+      </div>
+      <div class="tile stat" style="grid-column: span 3; grid-row: span 2" data-tile="cost">
+        <h3>AI spend this week <span class="src">Usage roll-up</span></h3>
+        <div class="v">$14.20</div>
+        <div class="d">31 premium requests</div>
+        <div class="soft"><span class="ic">🕓</span><span>From Mon 9:00. Today's run failed at <b>Fetch usage</b>. <button class="ghost">Open the run</button></span></div>
+      </div>
+      <div class="tile stat empty" style="grid-column: span 3; grid-row: span 2" data-tile="sla">
+        <h3>SLA breaches <span class="src">SLA check</span></h3>
+        <div class="ghost-lines"><i style="width:40%"></i><i style="width:70%"></i></div>
+        <div class="soft"><span class="ic">○</span><span>No data yet: <b>SLA check</b> has not run. <button class="ghost">Run it</button></span></div>
+      </div>
+
+      <!-- chart -->
+      <div class="tile" style="grid-column: span 6; grid-row: span 4" data-tile="by-team" id="chartTile">
+        <h3>Open tickets by team <span class="src"><button class="ghost" id="tvBtn">Table view</button></span></h3>
+        <div id="chart"></div>
+      </div>
+
+      <!-- table -->
+      <div class="tile" style="grid-column: span 6; grid-row: span 4" data-tile="oldest">
+        <div class="progress" id="prog" hidden></div>
+        <h3>Open tickets <span class="src" id="tblSrc">Weekly tickets · newest run</span></h3>
+        <table><thead><tr>
+          <th data-k="id">Ticket</th><th data-k="title">Title</th><th data-k="team">Team</th><th data-k="age" class="num">Age (days) ▾</th>
+        </tr></thead><tbody id="tbody"></tbody></table>
+        <div class="tfoot"><input id="search" placeholder="Search" /><span class="sp"></span><span id="range"></span>
+          <select id="size" style="font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"><option>5</option><option>10</option></select>
+          <button class="ghost" id="prev">‹</button><button class="ghost" id="next">›</button></div>
+      </div>
+    </section>
+
+    <section class="grid" id="grid3" hidden>
+      <div class="tile plan" style="grid-column: span 8; grid-row: span 6" data-tile="plan">
+        <h3>Floor 2: room status <span class="src">Room sensors · SVG fill by room id</span></h3>
+        <svg viewBox="0 0 600 330" style="width:100%;height:320px" role="img" aria-label="Floor plan, rooms coloured by status">
+          <rect x="4" y="4" width="592" height="322" rx="8" fill="none" stroke="var(--line)" stroke-width="2"/>
+          <rect class="room s-good" id="room-201" x="12" y="12" width="180" height="140" rx="4"/>
+          <rect class="room s-good" id="room-202" x="196" y="12" width="180" height="140" rx="4"/>
+          <rect class="room s-crit" id="room-203" x="380" y="12" width="208" height="140" rx="4"/>
+          <rect class="room s-warn" id="room-204" x="12" y="186" width="260" height="132" rx="4"/>
+          <rect class="room s-good" id="room-205" x="276" y="186" width="312" height="132" rx="4"/>
+          <text x="22" y="32">201 · Meeting</text><text x="206" y="32">202 · Team</text><text x="390" y="32">203 · Server room</text>
+          <text x="22" y="206">204 · Lab</text><text x="286" y="206">205 · Open office</text>
+          <g class="pin"><text x="102" y="92" text-anchor="middle" style="fill:var(--good)">✓ 21 °C</text>
+          <text x="286" y="92" text-anchor="middle" style="fill:var(--good)">✓ 22 °C</text>
+          <text x="484" y="86" text-anchor="middle" style="fill:var(--crit);font-size:15px">✕ 31 °C</text>
+          <text x="484" y="106" text-anchor="middle" style="fill:var(--crit)">cooling down</text>
+          <text x="142" y="258" text-anchor="middle" style="fill:var(--warn)">▲ 26 °C</text>
+          <text x="432" y="258" text-anchor="middle" style="fill:var(--good)">✓ 22 °C</text></g>
+        </svg>
+        <div class="legend"><span>✓ Good</span><span>▲ Warning</span><span>✕ Critical</span><span style="margin-left:auto">Room sensors · 10 min ago</span></div>
+      </div>
+      <div class="tile" style="grid-column: span 4; grid-row: span 3" data-tile="card">
+        <h3>Room 203 <span class="src">Card · picked on the plan</span></h3>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px">
+          <span style="color:var(--ink-2)">Status</span><span class="badge b-crit" style="justify-self:start">✕ Critical</span>
+          <span style="color:var(--ink-2)">Temperature</span><span>31 °C (limit 27)</span>
+          <span style="color:var(--ink-2)">Since</span><span>08:42</span>
+          <span style="color:var(--ink-2)">Ticket</span><span><button class="ghost">FAC-1182</button></span>
+        </div>
+      </div>
+      <div class="tile" style="grid-column: span 4; grid-row: span 3" data-tile="status">
+        <h3>Flows behind this page</h3>
+        <div style="font-size:13px;display:grid;gap:6px">
+          <div>✓ Room sensors <span style="color:var(--ink-3)">· 10 min ago</span></div>
+          <div>⏸ Facilities tickets <span style="color:var(--ink-3)">· waiting for your review</span> <button class="ghost">Review</button></div>
+          <div>– Energy report <span style="color:var(--ink-3)">· skipped this week (No changes branch)</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="grid" id="grid2" hidden>
+      <div class="tile" style="grid-column: span 12; grid-row: span 2"><h3>Tickets</h3><p style="margin:0;color:var(--ink-2)">A second page: each page is its own grid. ‹ › and PgUp / PgDn move between them.</p></div>
+    </section>
+  </main>
+
+  <!-- inspector (edit mode) -->
+  <aside class="side">
+    <div class="panel">
+      <h4>Tile: Open tickets (table)</h4>
+      <div class="itabs"><button class="on" data-i="data">Data</button><button data-i="look">Look</button><button data-i="miss">When missing</button></div>
+      <div data-ipanel="data">
+        <div class="field"><label>Flow</label><select><option>Weekly tickets</option><option>CI health</option></select></div>
+        <div class="field"><label>Dataset (a published step)</label><select><option>open-tickets · Aggregate step "Open by team"</option></select></div>
+        <div class="field"><label>Which run</label><select><option>Newest that worked</option><option>Newest</option><option>A fixed run…</option></select></div>
+        <div class="field"><label>Columns</label><input value="id, title, team, age" /></div>
+        <div class="field"><label>Newest values</label><div class="sample">[{"id":"OPS-412","title":"Login loop on iOS","team":"Mobile","age":19}, …] · 58 rows</div></div>
+        <div class="field"><label>Rows a page</label><select><option>25</option><option>50</option><option>100</option></select></div>
+      </div>
+      <div data-ipanel="look" hidden>
+        <div class="field"><label>Style</label><select><option>Team blue (also used by decks)</option><option>App theme</option></select></div>
+        <div class="field"><label>Your CSS</label><button>Import .css…</button></div>
+        <div class="sample">Class names: .dash-tile .dash-table th [data-tile="oldest"]<br>Removed on import: 1 @import of a web font, 1 position: fixed</div>
+      </div>
+      <div data-ipanel="miss" hidden>
+        <div class="field"><label>Fresh for</label><select><option>24 hours</option><option>1 hour</option><option>7 days</option></select></div>
+        <div class="field"><label>Without new data</label>
+          <div class="radio">
+            <label><input type="radio" name="m" checked> Keep the last good data, with a note</label>
+            <label><input type="radio" name="m"> Show the message only</label>
+            <label><input type="radio" name="m"> Hide the tile</label>
+          </div></div>
+        <div class="field"><label>When there are no rows</label><input value="No open tickets." /></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<dialog id="runDlg">
+  <b>Run again: 3 flows</b>
+  <ul>
+    <li>Weekly tickets · tools only · free</li>
+    <li>CI health · tools only · free</li>
+    <li>Usage roll-up · 1 AI step · about 1 premium request</li>
+  </ul>
+  <div style="color:var(--ink-2);font-size:13px">They run in the background. The tiles keep their data and update as each one finishes. Team: All teams.</div>
+  <div class="row"><button id="cancel">Cancel</button><button class="primary" id="go">Run in background</button></div>
+</dialog>
+<div class="tip" id="tip"></div>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+  // edit / view
+  const shell = $("#shell");
+  $("#editBtn").onclick = () => { shell.classList.add("edit"); $("#editBtn").classList.add("on"); $("#viewBtn").classList.remove("on"); document.querySelector('[data-tile="oldest"]').classList.add("sel"); };
+  $("#viewBtn").onclick = () => { shell.classList.remove("edit"); $("#viewBtn").classList.add("on"); $("#editBtn").classList.remove("on"); };
+  document.querySelectorAll(".itabs button").forEach((b) => b.onclick = () => {
+    document.querySelectorAll(".itabs button").forEach((x) => x.classList.toggle("on", x === b));
+    document.querySelectorAll("[data-ipanel]").forEach((p) => p.hidden = p.dataset.ipanel !== b.dataset.i);
+  });
+  // pages
+  let page = 1;
+  function showPage(p) {
+    page = Math.min(3, Math.max(1, p));
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", +t.dataset.p === page));
+    $("#grid").hidden = page !== 1; $("#grid2").hidden = page !== 2; $("#grid3").hidden = page !== 3;
+    $("#pNum").textContent = page + " of 3";
+  }
+  document.querySelectorAll(".tab").forEach((t) => t.onclick = () => showPage(+t.dataset.p));
+  $("#pPrev").onclick = () => showPage(page - 1); $("#pNext").onclick = () => showPage(page + 1);
+  addEventListener("keydown", (e) => { if (e.key === "PageDown") showPage(page + 1); if (e.key === "PageUp") showPage(page - 1); });
+
+  // chart (one series: no legend, title names it; tooltip on every bar; table view)
+  const teams = [["Payments", 17], ["Search", 12], ["Mobile", 15], ["Platform", 8], ["Data", 6]];
+  let tv = false;
+  function drawChart() {
+    const el = $("#chart");
+    if (tv) { el.innerHTML = '<table class="tv"><thead><tr><th>Team</th><th class="num">Open</th></tr></thead><tbody>' + teams.map(([t, n]) => `<tr><td>${t}</td><td class="num">${n}</td></tr>`).join("") + "</tbody></table>"; return; }
+    const W = 520, H = 230, L = 28, B = 22, max = 20, bw = 24, step = (W - L) / teams.length;
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%" role="img" aria-label="Open tickets by team">`;
+    for (const g of [0, 5, 10, 15, 20]) { const y = H - B - (g / max) * (H - B - 10); s += `<line class="gridline" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${g}</text>`; }
+    teams.forEach(([t, n], i) => {
+      const h = (n / max) * (H - B - 10), x = L + i * step + step / 2 - bw / 2, y = H - B - h;
+      s += `<path class="bar" data-t="${t}: ${n} open" d="M${x},${H - B} V${y + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${H - B} Z"/>`;
+      s += `<rect x="${L + i * step}" y="0" width="${step}" height="${H - B}" fill="transparent" data-t="${t}: ${n} open"/>`;
+      s += `<text x="${L + i * step + step / 2}" y="${H - 6}" text-anchor="middle">${t}</text>`;
+    });
+    el.innerHTML = s + "</svg>";
+  }
+  drawChart();
+  $("#tvBtn").onclick = () => { tv = !tv; $("#tvBtn").textContent = tv ? "Chart" : "Table view"; drawChart(); };
+  const tip = $("#tip");
+  document.addEventListener("mousemove", (e) => {
+    const t = e.target.closest && e.target.closest("[data-t]");
+    if (!t) { tip.style.display = "none"; return; }
+    tip.textContent = t.dataset.t; tip.style.display = "block"; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px";
+  });
+
+  // table: paged, sorted and searched "on the backend" (here: in memory)
+  const words = ["Login loop on iOS", "Slow search on EU", "Refund stuck", "Crash on launch", "Wrong currency", "Timeout in export", "Missing invoice", "Push not delivered", "Flaky test", "Dark mode contrast", "Retry storm", "Cache miss spike"];
+  const tm = ["Payments", "Search", "Mobile", "Platform", "Data"];
+  const rows = Array.from({ length: 58 }, (_, i) => ({ id: "OPS-" + (400 + i * 3), title: words[i % words.length], team: tm[(i * 7) % 5], age: (i * 13) % 31 + 1 }));
+  let pg = 0, size = 5, key = "age", dir = -1, q = "";
+  function drawTable() {
+    const f = rows.filter((r) => !q || (r.id + r.title + r.team).toLowerCase().includes(q)).sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * dir);
+    const last = Math.max(0, Math.ceil(f.length / size) - 1); pg = Math.min(pg, last);
+    const part = f.slice(pg * size, pg * size + size);
+    $("#tbody").innerHTML = part.length ? part.map((r) => `<tr><td><a href="#" style="color:var(--accent)">${r.id}</a></td><td>${r.title}</td><td>${r.team}</td><td class="num">${r.age}</td></tr>`).join("") : '<tr><td colspan="4" style="color:var(--ink-2)">No open tickets match.</td></tr>';
+    $("#range").textContent = f.length ? `${pg * size + 1}–${Math.min(f.length, pg * size + size)} of ${f.length}` : "0 of 0";
+    document.querySelectorAll("th[data-k]").forEach((th) => th.textContent = th.textContent.replace(/ [▴▾]$/, "") + (th.dataset.k === key ? (dir < 0 ? " ▾" : " ▴") : ""));
+  }
+  document.querySelectorAll("th[data-k]").forEach((th) => th.onclick = () => { dir = key === th.dataset.k ? -dir : 1; key = th.dataset.k; drawTable(); });
+  $("#prev").onclick = () => { pg = Math.max(0, pg - 1); drawTable(); };
+  $("#next").onclick = () => { pg++; drawTable(); };
+  $("#size").onchange = (e) => { size = +e.target.value; pg = 0; drawTable(); };
+  $("#search").oninput = (e) => { q = e.target.value.toLowerCase(); pg = 0; drawTable(); };
+  drawTable();
+
+  // refresh
+  $("#readBtn").onclick = () => { $("#fresh").innerHTML = "Read just now · <b>1 tile is from yesterday's run</b>"; };
+  const dlg = $("#runDlg");
+  $("#runBtn").onclick = () => dlg.showModal();
+  $("#cancel").onclick = () => dlg.close();
+  $("#go").onclick = () => {
+    dlg.close(); $("#prog").hidden = false; $("#tblSrc").textContent = "Updating: started just now";
+    $("#fresh").innerHTML = "Running 3 flows in the background…";
+    setTimeout(() => { $("#prog").hidden = true; $("#tblSrc").textContent = "Weekly tickets · newest run"; $("#fresh").innerHTML = "Read just now · <b>1 tile is from yesterday's run</b>"; }, 3500);
+  };
+</script>
+</body>
+</html>
