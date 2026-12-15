@@ -39,6 +39,12 @@ describe("schedule", () => {
     );
   });
   it("describes the other kinds", () => {
+    expect(
+      describeTrigger({
+        kind: "watch",
+        watch: { tool: "builtin:http_request", every: 1, mode: "items", path: "items" },
+      }),
+    ).toBe("when http_request shows new items in items (checked every minute)");
     expect(describeTrigger({ kind: "flow", after: { flow: "a", on: ["done", "failed"] } }, () => "A")).toBe(
       "after A completes or fails",
     );

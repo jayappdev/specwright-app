@@ -184,6 +184,8 @@ func triggerTag(t *RunTrigger) string {
 		return "after flow"
 	case "files":
 		return "file change"
+	case "watch":
+		return "watch"
 	case "agent":
 		return "by an agent"
 	case "step":

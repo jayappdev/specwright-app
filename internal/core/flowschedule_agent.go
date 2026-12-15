@@ -31,6 +31,7 @@ func scheduleFlowInfo() extension.BuiltinInfo {
 			"kind schedule (the default): once at a time, every N minutes/hours/days, daily or weekly at a time of day; it can end on a date (until) or after a number of runs (count). " +
 			"kind flow: after a run of another flow ends (after.flow, after.on: done | failed | stopped; default done), to chain flows (loops and chains over 5 flows are refused). " +
 			"kind files: when project files matching after patterns change (files.paths like src/**/*.java, files.ignore, files.ops: created | modified | deleted, files.wait: seconds of quiet, default 5). " +
+			"kind watch: every watch.every minutes run a read-only tool (watch.tool, watch.args) and start on new items in its JSON answer (mode items, watch.path to the list, watch.key the id field, watch.each one run per item) or a changed value (mode value, watch.path to it); {{trigger.item}} {{trigger.items}} {{trigger.value}} {{trigger.previous}}. " +
 			"Input values can use what started the run: {{trigger.flow}} {{trigger.run}} {{trigger.status}} {{trigger.output}} {{trigger.error}} (flow), {{trigger.files}} {{trigger.file}} (files). " +
 			"Times are the computer's local time: dates YYYY-MM-DDTHH:MM, times of day HH:MM. inputs gives values for the flow's non-secret inputs. " +
 			"Secret inputs cannot be given here: tell the user to enter them in the Flow Designer (Inputs step, the schedule's Secrets), where they are saved encrypted. " +
@@ -60,6 +61,7 @@ func scheduleFlowInfo() extension.BuiltinInfo {
 					},
 					"required": []string{"paths"},
 				},
+				"watch":   map[string]any{"type": "object", "description": "kind watch: {tool, args, every, mode, path, key, each}"},
 				"name":    str("A name for the schedule, e.g. Every morning."),
 				"enabled": map[string]any{"type": "boolean", "description": "On (default true for a new schedule)."},
 				"schedule": map[string]any{
@@ -102,7 +104,7 @@ func (h *Hub) agentScheduleFlow(args map[string]any) (string, error) {
 	action := str("action")
 	if action == "" {
 		action = "list"
-		if args["schedule"] != nil || args["after"] != nil || args["files"] != nil || str("trigger_id") != "" && (args["name"] != nil || args["enabled"] != nil || args["inputs"] != nil) {
+		if args["schedule"] != nil || args["after"] != nil || args["files"] != nil || args["watch"] != nil || str("trigger_id") != "" && (args["name"] != nil || args["enabled"] != nil || args["inputs"] != nil) {
 			action = "set"
 		}
 	}
@@ -141,6 +143,8 @@ func (h *Hub) agentScheduleFlow(args map[string]any) (string, error) {
 		switch {
 		case !slicesContains(flow.TriggerKinds, kind):
 			return "", fmt.Errorf("kind is %s, not %q", strings.Join(flow.TriggerKinds, ", "), kind)
+		case kind == "schedule" && args["schedule"] == nil && args["watch"] != nil:
+			kind = "watch"
 		case kind == "schedule" && args["schedule"] == nil && (args["after"] != nil || args["files"] != nil):
 			kind = map[bool]string{true: "flow", false: "files"}[args["after"] != nil]
 		}
@@ -173,6 +177,13 @@ func (h *Hub) agentScheduleFlow(args map[string]any) (string, error) {
 			return "", err
 		}
 		t.Files = &w
+	}
+	if args["watch"] != nil {
+		var w flow.Watch
+		if err := decode("watch", &w); err != nil {
+			return "", err
+		}
+		t.Watch = &w
 	}
 	if n := str("name"); n != "" {
 		t.Name = n
@@ -217,6 +228,10 @@ func (h *Hub) agentScheduleFlow(args map[string]any) (string, error) {
 		if t.Files == nil || len(t.Files.Paths) == 0 {
 			return "", errors.New(`give "files": {"paths": ["src/**/*.java"]}`)
 		}
+	case "watch":
+		if t.Watch == nil || t.Watch.Tool == "" {
+			return "", errors.New(`give "watch": {"tool": "<a read-only tool>", "every": 5, "mode": "items", "path": "issues", "key": "id"}`)
+		}
 	}
 	if raw, ok := args["inputs"].(map[string]any); ok {
 		secret := map[string]bool{}
@@ -243,7 +258,7 @@ func (h *Hub) agentScheduleFlow(args map[string]any) (string, error) {
 		t.Inputs = vals
 	}
 	if t.ID == "" {
-		def := map[string]string{"schedule": "schedule", "flow": "after-flow", "files": "files"}[t.Kind]
+		def := map[string]string{"schedule": "schedule", "flow": "after-flow", "files": "files", "watch": "watch"}[t.Kind]
 		base := flow.Slug(textutil.FirstNonEmpty(t.Name, def))
 		if len(base) > 32 || !flow.TriggerIDOK(base) {
 			base = def
@@ -261,7 +276,7 @@ func (h *Hub) agentScheduleFlow(args map[string]any) (string, error) {
 		}
 	}
 	if t.Name == "" {
-		t.Name = map[string]string{"schedule": "Schedule ", "flow": "After another flow ", "files": "When files change "}[t.Kind] + fmt.Sprint(len(f.Triggers)+1)
+		t.Name = map[string]string{"schedule": "Schedule ", "flow": "After another flow ", "files": "When files change ", "watch": "Watch "}[t.Kind] + fmt.Sprint(len(f.Triggers)+1)
 	}
 	verb := "Changed"
 	if idx >= 0 {

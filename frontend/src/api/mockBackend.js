@@ -3081,8 +3081,9 @@ export function createMockBackend(methods) {
       ...(o.trigger
         ? {
             trigger:
-              { schedule: "scheduled", flow: "after flow", files: "file change" }[o.trigger.kind] ||
-              o.trigger.kind,
+              { schedule: "scheduled", flow: "after flow", files: "file change", watch: "watch" }[
+                o.trigger.kind
+              ] || o.trigger.kind,
             triggerName: o.trigger.name,
           }
         : {}),

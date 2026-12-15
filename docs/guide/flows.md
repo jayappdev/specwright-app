@@ -48,6 +48,10 @@ Tools › Run flows executes a flow (`internal/core/flowrun.go`):
 - **Review:** a paused step can be accepted, accepted without further reviews, or stopped; or improved first — refine with an AI prompt, run a shell command on the result (stdin → stdout), edit it, or change the step's settings and run it again. Each improvement can be used once or saved into the flow (added to the AI prompt, inserted as an AI or command step, or as the new settings).
 - **Progress:** a sidebar shows progress, the steps, elapsed time, tokens, cost or premium requests, AI calls, tool runs and outputs; outputs are rendered by format with their saved files. Runs are recorded like other runs (History, Playground) and in the usage ledger: Metrics shows flows executed, completed/failed/stopped, tool executions, AI calls, hours saved (the flow's "minutes saved per run", or an estimate) and cost per flow.
 - **Cost limit** (Flow settings): the most one run may use, counted over every step, loop item and pass: AI calls, new tokens (context read again from the model's cache is not counted), cost in US dollars (Claude) or premium requests (Copilot). A run that reaches 80% of a limit (or the share you set) is notified once; one that goes over is stopped as failed, with what went over as the reason, and notified (Settings › Runs › Notifications). It matters most for runs nobody watches: schedules, triggers and agents' `run_flow`.
+- **Watch for something new** (Inputs step › Triggers): every few minutes (1 to 1440) Workflow Studio asks a tool you choose and starts the flow when its answer shows something new. The tool must only read: a built-in that reads, `http_request` or `http_batch` with a GET, or one of your approved project tools (a Jira or GitHub query, a CI status script). Its answer should be JSON.
+  - **New items in a list:** give where the list is (`issues`, `data.items`) and the field that tells items apart (`id`, `key`, `number`; empty: the whole item). The run gets `{{trigger.items}}` (the new items as a JSON array), `{{trigger.count}}`, `{{trigger.item}}` (the first, or the one) and `{{trigger.key}}`. With **One run for each new item**, each new item gets its own run (at most 10 a check). An item that leaves the list and comes back is not new.
+  - **A changed value:** give where the value is (`build.status`; empty: the whole answer, which may be plain text). The run gets `{{trigger.value}}` and `{{trigger.previous}}`.
+  - The first check only remembers what is there, and so does the first check after you change the watch's settings. What was seen is kept between sessions, so reopening the project does not fire again. A check that fails (the tool fails, the answer is not JSON) shows its reason on the trigger and starts nothing. It needs nothing to reach this computer from outside: it only asks.
 - **Playground:** flow runs appear in its list; selecting one shows the steps and the live Activity and Debug log, which now use icons per event kind.
 
 # Run results and continuing conversations
@@ -91,7 +95,7 @@ headless -workspace ~/src/shop -flow release-notes -input version=1.4 -approve a
 
 ### Keeping schedules running when the app is closed
 
-Schedules, "files change" and "after a flow" triggers run while the project is open in the app. To keep them going when it is closed, run the background runner:
+Schedules, "files change", "after a flow" and watch triggers run while the project is open in the app. To keep them going when it is closed, run the background runner:
 
 ```bash
 headless -workspace ~/src/shop -serve            # until Ctrl-C (or the service is stopped)

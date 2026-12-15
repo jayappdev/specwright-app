@@ -84,6 +84,11 @@ type TriggerState struct {
 	WatchError string   `json:"watchError,omitempty"`
 	// Secrets: name → encrypted value (base64 of nonce+ciphertext)
 	Secrets map[string]string `json:"secrets,omitempty"`
+	// watch triggers (watchtrigger.go): when it last checked, the item
+	// keys it has seen, and the value it last saw
+	Checked time.Time `json:"checked,omitzero"`
+	Seen    []string  `json:"seen,omitempty"`
+	Value   string    `json:"value,omitempty"`
 }
 
 // TriggerView is a trigger with its state, for the UI.
@@ -128,6 +133,8 @@ type triggerStore struct {
 	kick chan struct{}
 	// qmu: one pass at a time starts queued runs (trigger_queue.go)
 	qmu sync.Mutex
+	// checking: watch triggers whose check is running (watchtrigger.go)
+	checking map[string]bool
 }
 
 // maxExternalFiles is the most files a watched folder outside the project may hold.
@@ -622,6 +629,11 @@ func (h *Hub) checkTriggers(root string) {
 		why string
 	}
 	var fire []due
+	type due2 struct {
+		f *flow.Flow
+		t flow.Trigger
+	}
+	var checks []due2 // watch triggers to check (watchtrigger.go)
 	queued := h.queuedCounts(root)
 	ts.mu.Lock()
 	changed := false
@@ -631,6 +643,16 @@ func (h *Hub) checkTriggers(root string) {
 			continue
 		}
 		for _, t := range f.Triggers {
+			if t.Kind == "watch" && t.Watch != nil && t.Watch.Tool != "" {
+				due, ch := ts.watchDue(trigKey(f.ID, t.ID), t, now)
+				if h.refreshLast(ts.get(trigKey(f.ID, t.ID))) || ch {
+					changed = true
+				}
+				if due {
+					checks = append(checks, due2{f, t})
+				}
+				continue
+			}
 			if t.Kind != "schedule" { // flow and files triggers: only how their last run went
 				s := ts.current(trigKey(f.ID, t.ID), t, now)
 				if h.refreshLast(s) {
@@ -690,6 +712,9 @@ func (h *Hub) checkTriggers(root string) {
 	ts.mu.Unlock()
 	for _, d := range fire {
 		h.startTriggered(root, d.f, d.t, d.why, nil, nil, 0)
+	}
+	for _, c := range checks {
+		go h.checkWatch(root, c.f, c.t)
 	}
 	h.processQueue(root)
 	h.syncExternalWatches(root)

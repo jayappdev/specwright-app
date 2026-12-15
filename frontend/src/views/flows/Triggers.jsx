@@ -3,7 +3,9 @@
 //     until a time or for a number of runs;
 //   - after another flow: when its run completes (fails, is stopped);
 //   - when files change: files matching patterns are created, modified or
-//     deleted (one run per burst of changes).
+//     deleted (one run per burst of changes);
+//   - a watch: every few minutes a read-only tool is asked, and the flow
+//     starts on new items in its answer or when a value in it changes.
 // Each gives the values of the flow's inputs, which can use what started
 // the run ({{trigger.files}}, {{trigger.output}}, …). Secret values are saved encrypted on this computer (never
 // in the flow file). The trigger's state (next and last run) comes from the
@@ -14,7 +16,7 @@ import { backend } from "../../api/backend.js";
 import { toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";
-import { fl, changed } from "./model.jsx";
+import { fl, changed, ToolOptions } from "./model.jsx";
 
 const MODES = [
   ["once", "Once"],
@@ -59,7 +61,7 @@ export function TriggersEditor() {
   const list = (flow.triggers ||= []);
   const add = (kind) => {
     const ids = new Set(list.map((t) => t.id));
-    const base = { schedule: "schedule", flow: "after-flow", files: "files" }[kind];
+    const base = { schedule: "schedule", flow: "after-flow", files: "files", watch: "watch" }[kind];
     let n = 1;
     while (ids.has(base + "-" + n)) n++;
     const t = { id: base + "-" + n, kind, enabled: true, inputs: {} };
@@ -68,6 +70,8 @@ export function TriggersEditor() {
     if (kind === "flow") Object.assign(t, { name: "After another flow", after: { flow: "", on: ["done"] } });
     if (kind === "files")
       Object.assign(t, { name: "When files change", files: { paths: ["src/**"], ops: [], wait: 5 } });
+    if (kind === "watch")
+      Object.assign(t, { name: "Watch " + n, watch: { tool: "", every: 15, mode: "items", key: "id" } });
     list.push(t);
     changed();
   };
@@ -79,8 +83,9 @@ export function TriggersEditor() {
       {!list.length && (
         <p className="muted fl-help">
           None: the flow runs when you press Run. A trigger runs it by itself: at a time or every so often,
-          after another flow, or when files change. Triggers work while this project is open in Workflow
-          Studio; schedules pick up again after the app was closed or the computer asleep.
+          after another flow, when files change, or when a tool you choose shows something new. Triggers work
+          while this project is open in Workflow Studio; schedules pick up again after the app was closed or
+          the computer asleep.
         </p>
       )}
       {list.map((t, i) => (
@@ -105,6 +110,9 @@ export function TriggersEditor() {
         <button className="btn secondary" onClick={() => add("files")}>
           <Icon.plus /> When files change
         </button>
+        <button className="btn secondary" onClick={() => add("watch")}>
+          <Icon.plus /> Watch for something new
+        </button>
       </div>
     </div>
   );
@@ -122,7 +130,9 @@ function TriggerCard({ t, v, remove, reload }) {
   const saved = new Set(v?.secretsSaved || []);
   const st = v?.state || {};
   const what = KIND_WORD[t.kind] || "trigger";
-  const KindIcon = { schedule: Icon.history, flow: Icon.flow, files: Icon.files }[t.kind] || Icon.history;
+  const KindIcon =
+    { schedule: Icon.history, flow: Icon.flow, files: Icon.files, watch: Icon.search }[t.kind] ||
+    Icon.history;
   return (
     <div className={"fl-trigger" + (t.enabled ? "" : " off")}>
       <div className="fl-trigger-head">
@@ -158,6 +168,7 @@ function TriggerCard({ t, v, remove, reload }) {
       {t.kind === "schedule" && <ScheduleFields t={t} />}
       {t.kind === "flow" && <AfterFields t={t} />}
       {t.kind === "files" && <FilesFields t={t} />}
+      {t.kind === "watch" && <WatchFields t={t} />}
       <BusyFields t={t} />
       {inputs.length > 0 && (
         <details open={inputs.some((i) => i.required && !i.default && !(t.inputs || {})[i.name])}>
@@ -267,6 +278,7 @@ function TriggerCard({ t, v, remove, reload }) {
         {st.done ? " · finished" : st.nextRun && t.enabled ? ` · next ${when(st.nextRun)}` : ""}
         {st.watching?.length > 0 && <div>Watching {st.watching.join(", ")} (outside the project)</div>}
         {st.watchError && <div className="ai-trial-err">Not watched: {st.watchError}</div>}
+        {st.checked ? ` · checked ${when(st.checked)}` : ""}
         {st.lastError && <div className="ai-trial-err">{st.lastError}</div>}
       </div>
       <div className="row-actions">
@@ -725,17 +737,137 @@ function FilesFields({ t }) {
   );
 }
 
-const KIND_WORD = { schedule: "schedule", flow: "after-flow trigger", files: "file trigger" };
+// a watch: which tool to ask, how often, and what counts as new
+function WatchFields({ t }) {
+  const w = (t.watch ||= { tool: "", every: 15, mode: "items" });
+  // the arguments as typed, one name=value a line
+  const [args, setArgs] = useState(
+    Object.entries(w.args || {})
+      .map(([k, x]) => k + "=" + x)
+      .join("\n"),
+  );
+  const set = (k, x) => {
+    if (x === "" || x === false || x == null) delete w[k];
+    else w[k] = x;
+    changed();
+  };
+  const items = w.mode !== "value";
+  return (
+    <>
+      <label className="field">
+        <span className="muted">Ask this tool</span>
+        <select
+          value={w.tool || ""}
+          aria-label="The tool the watch asks"
+          onChange={(e) => set("tool", e.target.value)}
+        >
+          <option value="">Choose a tool…</option>
+          <ToolOptions />
+        </select>
+      </label>
+      <label className="field">
+        <span className="muted">With (one name=value a line)</span>
+        <textarea
+          rows={2}
+          value={args}
+          placeholder={"url=https://api.example.com/issues?state=open\nmethod=GET"}
+          aria-label="The tool's arguments"
+          onChange={(e) => {
+            setArgs(e.target.value);
+            const a = {};
+            for (const l of lines(e.target.value)) {
+              const i = l.indexOf("=");
+              if (i > 0) a[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+            }
+            set("args", Object.keys(a).length ? a : "");
+          }}
+        />
+      </label>
+      <label className="field">
+        <span className="muted">Every (minutes)</span>
+        <input
+          type="number"
+          min={1}
+          max={1440}
+          value={w.every ?? 15}
+          aria-label="Minutes between checks"
+          onChange={(e) => set("every", Math.max(1, Math.min(1440, +e.target.value || 1)))}
+        />
+      </label>
+      <div className="field">
+        <span className="muted">Start the flow on</span>
+        <div className="chips" role="group" aria-label="What starts the flow">
+          {[
+            ["items", "New items in a list"],
+            ["value", "A changed value"],
+          ].map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              className="chip"
+              aria-pressed={(w.mode || "items") === k}
+              onClick={() => set("mode", k)}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="field">
+        <span className="muted">
+          {items ? "Where the list is in the answer" : "Where the value is in the answer"}
+        </span>
+        <input
+          value={w.path || ""}
+          placeholder={items ? "issues (empty: the whole answer)" : "build.status (empty: the whole answer)"}
+          aria-label={items ? "Where the list is" : "Where the value is"}
+          onChange={(e) => set("path", e.target.value.trim())}
+        />
+      </label>
+      {items && (
+        <>
+          <label className="field">
+            <span className="muted">The field that tells items apart</span>
+            <input
+              value={w.key || ""}
+              placeholder="id (empty: the whole item)"
+              aria-label="The field that tells items apart"
+              onChange={(e) => set("key", e.target.value.trim())}
+            />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={!!w.each} onChange={(e) => set("each", e.target.checked)} /> One
+            run for each new item (at most 10 a check); otherwise one run with all of them
+          </label>
+        </>
+      )}
+      <p className="muted fl-help">
+        The tool must only read: a built-in that reads, a web request that only asks (GET), or one of your
+        approved tools. Its answer should be JSON. The first check only remembers what is there; the flow
+        starts when a later check finds something new. Nothing has to reach this computer from outside.
+      </p>
+    </>
+  );
+}
+
+const KIND_WORD = { schedule: "schedule", flow: "after-flow trigger", files: "file trigger", watch: "watch" };
 
 // the {{trigger.x}} values each kind gives its runs (flow/trigger.go TriggerVars)
 const TRIGGER_VARS = {
   schedule: ["name"],
   flow: ["flow", "run", "status", "output", "error", "name"],
   files: ["files", "file", "name"],
+  watch: ["item", "key", "items", "count", "value", "previous", "name"],
 };
 
 // TAG: the tag of a run a trigger started (Run flows, Run History)
-export const TAG = { schedule: "scheduled", flow: "after flow", files: "file change", agent: "by an agent" };
+export const TAG = {
+  schedule: "scheduled",
+  flow: "after flow",
+  files: "file change",
+  watch: "watch",
+  agent: "by an agent",
+};
 
 // the chip on the Inputs step's card: what starts the flow by itself
 export function triggerChip(flow) {

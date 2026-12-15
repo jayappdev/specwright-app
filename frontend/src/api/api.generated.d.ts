@@ -1774,6 +1774,9 @@ export interface CoreTriggerState {
   watching?: (string)[];
   watchError?: string;
   secrets?: Record<string, string>;
+  checked?: string;
+  seen?: (string)[];
+  value?: string;
 }
 
 export interface CoreTriggerView {
@@ -2647,6 +2650,7 @@ export interface FlowTrigger {
   schedule?: FlowSchedule | null;
   after?: FlowAfterFlow | null;
   files?: FlowFileWatch | null;
+  watch?: FlowWatch | null;
   inputs?: Record<string, string>;
   catchUp?: boolean;
   ifBusy?: string;
@@ -2658,6 +2662,16 @@ export interface FlowVar {
   name: string;
   value: string;
   desc?: string;
+}
+
+export interface FlowWatch {
+  tool: string;
+  args?: Record<string, string>;
+  every: number;
+  mode: string;
+  path?: string;
+  key?: string;
+  each?: boolean;
 }
 
 export interface FlowrunFlowChoice {

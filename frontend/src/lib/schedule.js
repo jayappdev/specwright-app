@@ -106,5 +106,12 @@ export function describeTrigger(t, flowName = (id) => id) {
       (t.files.ignore?.length ? " (not " + t.files.ignore.join(", ") + ")" : "")
     );
   }
+  if (t.kind === "watch") {
+    const w = t.watch;
+    if (!w?.tool) return "watch (no tool chosen yet)";
+    const every = w.every === 1 ? "every minute" : `every ${w.every} minutes`;
+    const what = (w.mode === "value" ? "a change" : "new items") + (w.path ? " in " + w.path : "");
+    return `when ${w.tool.replace(/^builtin:/, "")} shows ${what} (checked ${every})`;
+  }
   return t.kind || "";
 }

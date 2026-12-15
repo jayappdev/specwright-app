@@ -33,13 +33,14 @@ import (
 // state (next run, last run, how many runs).
 
 // TriggerKinds are the kinds of trigger.
-var TriggerKinds = []string{"schedule", "flow", "files"}
+var TriggerKinds = []string{"schedule", "flow", "files", "watch"}
 
 // TriggerVars are the {{trigger.*}} values each kind gives its runs.
 var TriggerVars = map[string][]string{
 	"schedule": {"name", "kind"},
 	"flow":     {"name", "kind", "flow", "run", "status", "output", "error"},
 	"files":    {"name", "kind", "files", "file"},
+	"watch":    {"name", "kind", "item", "key", "items", "count", "value", "previous"},
 }
 
 // AfterFlow: a "flow" trigger starts when a run of Flow ends as On says.
@@ -237,6 +238,7 @@ type Trigger struct {
 	Schedule *Schedule         `json:"schedule,omitempty"` // kind schedule
 	After    *AfterFlow        `json:"after,omitempty"`    // kind flow
 	Files    *FileWatch        `json:"files,omitempty"`    // kind files
+	Watch    *Watch            `json:"watch,omitempty"`    // kind watch (watch.go)
 	Inputs   map[string]string `json:"inputs,omitempty"`   // values for the flow's (non-secret) inputs
 	// CatchUp: a run missed while the app was closed or the computer
 	// asleep runs once when it is back (otherwise the trigger waits for
@@ -477,7 +479,8 @@ func (t Trigger) Hash() string {
 		C bool
 		A *AfterFlow `json:",omitempty"`
 		F *FileWatch `json:",omitempty"`
-	}{t.Schedule, t.Inputs, t.CatchUp, t.After, t.Files})
+		W *Watch     `json:",omitempty"`
+	}{t.Schedule, t.Inputs, t.CatchUp, t.After, t.Files, t.Watch})
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:8])
 }
@@ -525,6 +528,9 @@ func (f *Flow) checkTriggers(add func(node, level, format string, a ...any)) {
 					}
 				}
 			}
+		}
+		if t.Kind == "watch" {
+			t.Watch.check(name, add)
 		}
 		if t.Kind == "files" {
 			if t.Files == nil || len(t.Files.Paths) == 0 {
@@ -629,6 +635,8 @@ func (t Trigger) Describe(flowName func(id string) string) string {
 			}
 			return fmt.Sprintf("after %s %s", n, strings.Join(w, " or "))
 		}
+	case "watch":
+		return t.Watch.Describe()
 	case "files":
 		if t.Files != nil {
 			s := "when " + strings.Join(t.Files.Paths, ", ")
