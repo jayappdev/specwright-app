@@ -58,6 +58,7 @@ import {
   tools,
   ancestors,
   inspAway,
+  loadList,
 } from "./model.jsx";
 import { AggregateInspector, DecisionInspector, EdgeInspector, FilterInspector } from "./Conditions.jsx";
 import {
@@ -589,6 +590,7 @@ function InputsEditor() {
 }
 
 function ArgsEditor({ node, args, toolName, extraVars, aiFills }) {
+  if (toolName === "builtin:run_flow") return <SubflowArgs node={node} args={args} extraVars={extraVars} />;
   const t = tools().find((x) => x.name === toolName);
   if (!t) return <p className="muted">Choose a tool.</p>;
   if (!(t.params || []).length) return <p className="muted">{t.name} takes no parameters.</p>;
@@ -769,6 +771,76 @@ function ArgsEditor({ node, args, toolName, extraVars, aiFills }) {
           )}
         </Field>
       ))}
+      <VarChips node={node} extra={extraVars} />
+    </>
+  );
+}
+
+// A "Run a flow" step: which flow, and one field per input of it (kept as
+// input.<name> arguments, so a value is never written into JSON by hand).
+function SubflowArgs({ node, args, extraVars }) {
+  const f = fl(),
+    id = args.flow_id || "",
+    cache = (f.subInputs ||= {});
+  useEffect(() => {
+    if (!f.list) loadList();
+  }, []);
+  useEffect(() => {
+    if (!id || cache[id]) return;
+    backend
+      .LoadFlow(id)
+      .then((g) => (cache[id] = g.inputs || []))
+      .catch(() => (cache[id] = []))
+      .finally(update);
+  }, [id]);
+  const list = (f.list || []).filter((x) => x.id !== f.flow.id);
+  const ins = cache[id] || [];
+  return (
+    <>
+      <Field
+        label="Flow *"
+        hint="It runs as this step, without review pauses, and its outputs go to the next step: one output as it is, several as one JSON object by title."
+      >
+        <select
+          value={id}
+          onChange={(e) => {
+            args.flow_id = e.target.value;
+            changed();
+          }}
+        >
+          <option value="">Choose…</option>
+          {list.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name || x.id}
+            </option>
+          ))}
+          {id && !list.some((x) => x.id === id) && <option value={id}>{id}</option>}
+        </select>
+      </Field>
+      {ins.map((i) =>
+        i.type === "secret" ? (
+          <p key={i.name} className="muted fl-help">
+            {i.label || i.name}: a secret, taken from its keychain entry when the flow runs.
+          </p>
+        ) : (
+          <Field
+            key={i.name}
+            label={(i.label || i.name) + (i.required ? " *" : "")}
+            hint={i.description || "{{inputs." + i.name + "}} in that flow"}
+          >
+            <input
+              value={args["input." + i.name] || ""}
+              placeholder={i.default || (i.required ? "Required" : "Optional")}
+              {...track}
+              onChange={(e) => {
+                args["input." + i.name] = e.target.value;
+                changed();
+              }}
+            />
+          </Field>
+        ),
+      )}
+      {id && cache[id] && !ins.length && <p className="muted fl-help">That flow has no inputs.</p>}
       <VarChips node={node} extra={extraVars} />
     </>
   );
@@ -2055,7 +2127,74 @@ function FlowInterface() {
       >
         Copy as JSON Schema
       </button>
+      {!flow.nodes.some((n) => n.type === "chat") && <FlowSkill id={flow.id} />}
     </InspSection>
+  );
+}
+
+// Publish the flow as a skill, so Claude Code and Copilot can run it with
+// headless, outside the app and without MCP (internal/core/flowskill.go).
+function FlowSkill({ id }) {
+  const [st, setSt] = useState(null),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    backend
+      .FlowSkills(id)
+      .then(setSt)
+      .catch(() => setSt(null));
+  }, [id]);
+  const act = async (fn, msg) => {
+    setBusy(true);
+    try {
+      const r = await fn(id);
+      setSt(r);
+      toast(msg(r), "info");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const on = st?.paths?.length > 0;
+  return (
+    <div className="fl-data-sec">
+      <div className="fl-data-head">For agents outside the app</div>
+      <p className="muted fl-help">
+        {on ? (
+          <>
+            Claude Code and Copilot can run this flow: its skill{" "}
+            <code className="inline-code">{st.name}</code> is in{" "}
+            {st.paths.map((p) => p.split("/").slice(0, 2).join("/")).join(" and ")}. Commit it to share it.
+            Write it again after you change the flow's inputs or outputs.
+          </>
+        ) : (
+          <>
+            Write a skill that tells Claude Code and Copilot what this flow does and how to run it with{" "}
+            <code className="inline-code">headless</code>. No MCP needed.
+          </>
+        )}
+      </p>
+      <div className="row-actions">
+        <button
+          className="btn secondary small"
+          disabled={busy || !st}
+          onClick={() =>
+            act(backend.PublishFlowSkill, (r) => `Wrote the skill ${r.name} for Claude Code and Copilot.`)
+          }
+        >
+          {on ? "Write the skill again" : "Publish as a skill"}
+        </button>
+        {on && (
+          <button
+            className="btn secondary small"
+            disabled={busy}
+            onClick={() => act(backend.RemoveFlowSkill, (r) => `Removed the skill ${r.name}.`)}
+          >
+            Remove the skill
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

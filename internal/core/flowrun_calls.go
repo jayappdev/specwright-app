@@ -65,7 +65,11 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 		}
 		// built-ins take their data through their fields; the connected
 		// steps' output is still saved for {{input_file}}
-		res = h.runFlowBuiltin(ctx, e, args, timeout)
+		if name == BuiltinPrefix+RunFlowTool {
+			res = h.subflowStep(ctx, fr, step, args, timeout) // subflow.go
+		} else {
+			res = h.runFlowBuiltin(ctx, e, args, timeout)
+		}
 	} else {
 		r, err := func() (extension.RunResult, error) {
 			if err := e.Runnable(); err != nil {

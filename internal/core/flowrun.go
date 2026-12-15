@@ -186,6 +186,8 @@ func triggerTag(t *RunTrigger) string {
 		return "file change"
 	case "agent":
 		return "by an agent"
+	case "step":
+		return "from a flow step"
 	}
 	return t.Kind
 }

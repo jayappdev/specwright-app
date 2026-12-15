@@ -63,6 +63,12 @@ Every run screen (Spec workflow, Playground, Run flows, History) links the folde
 
 **Continuing:** in the Playground, *Continue this conversation* (or *Refer to earlier runs…* to pick any prompts, workflow steps or flow runs; Run flows and History have *Continue in the playground*) makes the next prompt carry the earlier runs: their questions, answers (shortened) and results folders, oldest first, so the agent can read more. Follow-ups chain into threads shown above the new question. Headless: `headless -prompt "…" -continue <run-id>[,<run-id>…]`.
 
+### A flow as a step, and a flow other agents can run
+
+**Run a flow** (in the steps list) runs another of the project's flows as one step: choose the flow, and its inputs appear as fields (any `{{…}}` works in them). The step waits for that flow's run and passes its outputs on: a single output as it is, several as one JSON object by output title (JSON outputs as JSON). The called flow's run is an ordinary run in Runs and Run History, tagged "from a flow step"; it never pauses for review, and its commands and outgoing calls need their own approvals. Stopping the calling run stops it too. A flow cannot call itself, directly or through other flows, and calls nest at most four deep.
+
+**Publish as a skill** (Flow settings › Interface) lets Claude Code and Copilot run the flow outside the app, without MCP: it writes `.claude/skills/flow-<id>/SKILL.md` and `.github/skills/flow-<id>/SKILL.md` with what the flow does, its inputs and outputs, and the `headless` command that runs it (with `-approve stop`, so a run that needs a person's review stops and says so). Commit the files to share them; write the skill again after changing the flow's inputs or outputs. Secret inputs are never put on the command line: `headless` reads them from their environment variable or the keychain. Workflow Studio only replaces or removes skills it wrote itself.
+
 ### Running a flow without the app
 
 `headless` runs a saved flow from a terminal, a CI job or cron, with the same checks and run history as the app:

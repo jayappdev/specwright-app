@@ -68,6 +68,15 @@ const VIZ = [
     help: "A slide deck from slides or Markdown, in a style you pick: one HTML page to present, print or share",
     keywords: "presentation slides deck slideshow pitch html present keynote powerpoint",
   },
+  {
+    type: "subflow",
+    name: "Run a flow",
+    tool: "builtin:run_flow",
+    title: "Run a flow",
+    args: {},
+    help: "Another of this project's flows as one step: give its inputs, get its outputs",
+    keywords: "flow subflow sub-flow reuse call nested building block",
+  },
 ];
 
 export function Palette() {

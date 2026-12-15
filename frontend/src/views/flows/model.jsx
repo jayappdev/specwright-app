@@ -680,6 +680,7 @@ export const BUILTIN_GROUPS = [
   ["execute", "Run"],
   ["web", "Web"],
   ["chart", "Charts"],
+  ["flows", "Flows"],
 ];
 export const toolLabel = (name) => (isBuiltin(name) ? toolRef(name) + " · built-in" : name);
 export async function loadBuiltins() {

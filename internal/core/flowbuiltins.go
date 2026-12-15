@@ -41,7 +41,7 @@ func (h *Hub) FlowBuiltinTools() []extension.Extension {
 		}
 		out = append(out, builtinAsTool(t))
 	}
-	return out
+	return append(out, runFlowStepTool()) // subflow.go
 }
 
 func builtinAsTool(t builtin.Tool) extension.Extension {
@@ -103,6 +103,10 @@ func IsBuiltinTool(name string) bool { return strings.HasPrefix(name, BuiltinPre
 // flowBuiltin finds a built-in tool a flow may use.
 func (h *Hub) flowBuiltin(name string) (*extension.Extension, error) {
 	bare := strings.TrimPrefix(name, BuiltinPrefix)
+	if bare == RunFlowTool { // a flow as a step (subflow.go)
+		e := runFlowStepTool()
+		return &e, nil
+	}
 	t, ok := builtin.Find(bare)
 	if !ok || notInFlows[bare] {
 		return nil, fmt.Errorf("there is no built-in tool %s", bare)

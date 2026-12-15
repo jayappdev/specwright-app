@@ -83,3 +83,16 @@ func (a *App) SaveTriggerSecrets(flowID, triggerID string, values map[string]str
 func (a *App) RunTriggerNow(flowID, triggerID string) (core.FlowRunState, error) {
 	return ok(a.hub.RunTriggerNow(flowID, triggerID))
 }
+
+// FlowSkills says which of a flow's agent skills exist.
+func (a *App) FlowSkills(id string) (core.FlowSkillResult, error) { return ok(a.hub.FlowSkills(id)) }
+
+// PublishFlowSkill writes a flow's skills for Claude Code and Copilot.
+func (a *App) PublishFlowSkill(id string) (core.FlowSkillResult, error) {
+	return ok(a.hub.PublishFlowSkill(id))
+}
+
+// RemoveFlowSkill deletes the skills Workflow Studio wrote for a flow.
+func (a *App) RemoveFlowSkill(id string) (core.FlowSkillResult, error) {
+	return ok(a.hub.RemoveFlowSkill(id))
+}

@@ -737,6 +737,11 @@ export interface CoreFlowPreview {
   error?: string;
 }
 
+export interface CoreFlowSkillResult {
+  name: string;
+  paths: (string)[];
+}
+
 export interface CoreFlowState {
   flow: FlowFlow | null;
   issues: (FlowIssue)[];
@@ -3450,6 +3455,7 @@ export interface Backend {
   FlowRuns(a1: number): Promise<(StoreRun)[]>;
   FlowSecretStatus(a1: string): Promise<(CoreSecretInputState)[]>;
   FlowShapes(a1: FlowFlow, a2: Record<string, string>): Promise<Record<string, FlowStepShape>>;
+  FlowSkills(a1: string): Promise<CoreFlowSkillResult>;
   FlowTriggers(a1: string): Promise<(CoreTriggerView)[]>;
   FlowWrightHome(): Promise<CoreHomeStatus>;
   Flows(): Promise<(FlowSummary)[]>;
@@ -3535,6 +3541,7 @@ export interface Backend {
   ProjectSecrets(): Promise<(CoreProjectSecret)[]>;
   ProposeFeedback(a1: CoreFeedbackRequest): Promise<CoreFeedbackProposals>;
   ProtectSecretKey(a1: string): Promise<CoreSecretKeyStatus>;
+  PublishFlowSkill(a1: string): Promise<CoreFlowSkillResult>;
   QueueItemAction(a1: string, a2: string, a3: string, a4: string): Promise<CoreStepQueueView>;
   ReadFile(a1: string): Promise<string>;
   ReadLinkPage(a1: string): Promise<CoreLinkPage>;
@@ -3543,6 +3550,7 @@ export interface Backend {
   RefineToolWithAI(a1: ExtensionExtension, a2: string, a3: string): Promise<CoreToolRefine>;
   RefreshChatSession(a1: string, a2: string): Promise<ChatSession>;
   RemoveCopilotExtension(a1: string): Promise<CoreArchiveResult>;
+  RemoveFlowSkill(a1: string): Promise<CoreFlowSkillResult>;
   RemoveMCPServer(a1: string): Promise<(string)[]>;
   RemoveProjectPermission(a1: string, a2: string): Promise<void>;
   RemoveSecretFromKeychain(a1: string): Promise<void>;

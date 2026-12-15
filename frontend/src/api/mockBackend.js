@@ -94,37 +94,61 @@ function mockContext(f, n, parents, d, R) {
 }
 
 function flowBuiltins() {
-  return BUILTINS.filter((t) => !NOT_IN_FLOWS.has(t.name)).map((t) => {
-    const props = t.inputSchema?.properties || {},
-      req = new Set(t.inputSchema?.required || []);
-    const names = Object.keys(props).sort((a, b) => req.has(b) - req.has(a) || a.localeCompare(b));
-    return {
-      name: "builtin:" + t.name,
-      desc: t.title + ": " + t.description,
-      kind: "builtin",
-      scope: "builtin",
-      status: "tested",
-      approved: true,
-      lang: t.group,
-      params: names.map((n) => ({
-        name: n,
-        type: props[n].type || "string",
-        required: req.has(n),
-        ...(props[n].enum ? { enum: props[n].enum } : {}),
-        desc:
-          (props[n].description || "") +
-          (props[n].type === "array"
-            ? " (one per line, or a JSON array)"
-            : props[n].type === "object"
-              ? " (JSON)"
-              : ""),
-      })),
-      secrets: [],
-      perms: t.readOnly ? [] : ["writes"],
-      ...(t.outputBy ? { outputBy: t.outputBy } : {}),
-    };
-  });
+  return BUILTINS.filter((t) => !NOT_IN_FLOWS.has(t.name))
+    .map((t) => {
+      const props = t.inputSchema?.properties || {},
+        req = new Set(t.inputSchema?.required || []);
+      const names = Object.keys(props).sort((a, b) => req.has(b) - req.has(a) || a.localeCompare(b));
+      return {
+        name: "builtin:" + t.name,
+        desc: t.title + ": " + t.description,
+        kind: "builtin",
+        scope: "builtin",
+        status: "tested",
+        approved: true,
+        lang: t.group,
+        params: names.map((n) => ({
+          name: n,
+          type: props[n].type || "string",
+          required: req.has(n),
+          ...(props[n].enum ? { enum: props[n].enum } : {}),
+          desc:
+            (props[n].description || "") +
+            (props[n].type === "array"
+              ? " (one per line, or a JSON array)"
+              : props[n].type === "object"
+                ? " (JSON)"
+                : ""),
+        })),
+        secrets: [],
+        perms: t.readOnly ? [] : ["writes"],
+        ...(t.outputBy ? { outputBy: t.outputBy } : {}),
+      };
+    })
+    .concat([RUN_FLOW_STEP]);
 }
+
+// "Run a flow" as a step (internal/core/subflow.go)
+const RUN_FLOW_STEP = {
+  name: "builtin:run_flow",
+  desc: "Run a flow: Runs another of this project's flows as this step, with inputs, and pass its outputs on (one output as it is; several as a JSON object by title).",
+  kind: "builtin",
+  scope: "builtin",
+  status: "tested",
+  approved: true,
+  lang: "flows",
+  params: [
+    { name: "flow_id", type: "string", required: true, desc: "The flow to run" },
+    {
+      name: "inputs",
+      type: "object",
+      required: false,
+      desc: "Its inputs by name, as JSON (or one field per input)",
+    },
+  ],
+  secrets: [],
+  perms: ["runs a flow"],
+};
 
 // the mock's secrets key (Settings › Secrets)
 const S_KEY = { store: "file", locked: false, pass: "" };
@@ -592,6 +616,15 @@ export function createMockBackend(methods) {
   });
   const hash = (x) => [...x].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16);
 
+  const flowSkillsOf = (id) => {
+    const name = "flow-" + id;
+    return {
+      name,
+      paths: db.flowSkills?.[id]
+        ? [".claude/skills/" + name + "/SKILL.md", ".github/skills/" + name + "/SKILL.md"]
+        : [],
+    };
+  };
   const extensions = () => {
     const list = clone(db.exts);
     const pkg = (() => {
@@ -8406,6 +8439,19 @@ export function createMockBackend(methods) {
       const c = db.chats;
       if (c) c.sessions = c.sessions.filter((s) => !(s.flow === flow && s.id === id));
       persist();
+    },
+    // a flow's agent skills (internal/core/flowskill.go)
+    async FlowSkills(id) {
+      return flowSkillsOf(id);
+    },
+    async PublishFlowSkill(id) {
+      if (!db.flows[id]) throw new Error(`no flow "${id}"`);
+      (db.flowSkills ||= {})[id] = true;
+      return flowSkillsOf(id);
+    },
+    async RemoveFlowSkill(id) {
+      if (db.flowSkills) delete db.flowSkills[id];
+      return flowSkillsOf(id);
     },
     async Flows() {
       return Object.values(db.flows)
