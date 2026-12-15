@@ -13,14 +13,14 @@ import (
 // Run is one flow run in progress: its state (St, guarded by Mu), the flow
 // it runs, and what its steps hand each other while it goes.
 type Run struct {
-	Mu       sync.Mutex
-	St       FlowRunState
-	Flow     *flow.Flow
-	Cancel   context.CancelFunc
-	Decide   chan FlowDecision
-	Done     chan struct{}
-	Seq      int
-	T0       time.Time
+	Mu     sync.Mutex
+	St     FlowRunState
+	Flow   *flow.Flow
+	Cancel context.CancelFunc
+	Decide chan FlowDecision
+	Done   chan struct{}
+	Seq    int
+	T0     time.Time
 	// SavedKey and SavedAt: the last "flow.state" written to the run's
 	// history (core.flowState saves only checkpoints)
 	SavedKey string

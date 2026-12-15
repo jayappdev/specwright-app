@@ -96,14 +96,19 @@ var osNotify = func(title, message string) {
 }
 
 // attentionLoop turns the bus's waits into notifications until the hub ends.
-func (h *Hub) attentionLoop() {
-	ch, unsub := h.Bus.Subscribe(256, func(e bus.Event) bool {
+// attentionSubscribe subscribes before attentionLoop's goroutine starts, so
+// no event published right after start is missed.
+func (h *Hub) attentionSubscribe() (<-chan bus.Event, func()) {
+	return h.Bus.Subscribe(256, func(e bus.Event) bool {
 		switch e.Type {
 		case "flow.review", "permission.request", "workflow.changed", "run.start", "run.end":
 			return true
 		}
 		return false
 	})
+}
+
+func (h *Hub) attentionLoop(ch <-chan bus.Event, unsub func()) {
 	defer unsub()
 	for {
 		select {

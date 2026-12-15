@@ -182,7 +182,7 @@ func New(o Options) (*Hub, error) {
 	h.reportStoreErrors()
 	h.applyTimezone() // {{date}} and {{now}} in the person's timezone (preferences.go)
 	h.win = windowState{start: o.StartFolder, newWindow: o.NewWindow}
-	go h.attentionLoop() // a runner window notifies for its own run
+	go h.attentionLoop(h.attentionSubscribe()) // a runner window notifies for its own run
 	if o.Runner == "" {
 		go h.focusLoop()
 		go h.autoArchiveLoop()
