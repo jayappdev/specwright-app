@@ -14,7 +14,9 @@ import (
 
 	"flowwright/internal/flow"
 	"flowwright/internal/flowrun"
+	"flowwright/internal/flowsql"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 var (
@@ -83,7 +85,7 @@ func (s flowServices) OutputFile(fr *flowRun, step, out string) string {
 }
 
 func (s flowServices) ItemFile(fr *flowRun, step string, index int, out string) {
-	_, _ = s.h.writeRunFile(fmt.Sprintf("%s/items/%03d.%s", stepFilesDir(fr.St.ID, step), index, contentExt(out)), out)
+	_, _ = s.h.writeRunFile(fmt.Sprintf("%s/items/%03d.%s", stepFilesDir(fr.St.ID, step), index, textutil.ContentExt(out)), out)
 }
 
 func (s flowServices) SaveOutput(rel, content string) (string, error) {
@@ -139,7 +141,7 @@ func (s flowServices) Command(ctx context.Context, fr *flowRun, step, command, s
 }
 
 func (s flowServices) SQL(ctx context.Context, f *flow.Flow, n *flow.Node, d flow.Data) (string, error) {
-	return sqlStep(ctx, f, n, d)
+	return flowsql.Step(ctx, f, n, d)
 }
 
 // --- AgentRunner

@@ -1,4 +1,4 @@
-package core
+package flowinputs
 
 import (
 	"os"
@@ -43,7 +43,7 @@ func TestFlowInputValues(t *testing.T) {
 		{flow.Input{Name: "d", Type: "clipboard", Default: "fallback", Files: []string{img}}, "", nil, "fallback\n\nAttached files:\n- " + img, ""},
 	}
 	for i, c := range cases {
-		got, err := flowInputValue(root, c.in, c.text, c.files)
+		got, err := Value(root, c.in, c.text, c.files)
 		if c.err != "" {
 			if err == nil || !strings.Contains(err.Error(), c.err) {
 				t.Errorf("%d: want error %q, got %v (%q)", i, c.err, err, got)
@@ -56,7 +56,7 @@ func TestFlowInputValues(t *testing.T) {
 	}
 
 	f := &flow.Flow{Inputs: []flow.Input{{Name: "c", Type: "clipboard"}, {Name: "t", Type: "text"}}}
-	note := inputFilesNote(inputFiles(root, f, map[string]string{"c": "see\n\nAttached files:\n- " + img, "t": img}))
+	note := FilesNote(Files(root, f, map[string]string{"c": "see\n\nAttached files:\n- " + img, "t": img}))
 	if !strings.Contains(note, img+" (an image") || strings.Count(note, img) != 1 {
 		t.Fatalf("note: %q", note)
 	}

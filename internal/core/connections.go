@@ -135,7 +135,7 @@ func (h *Hub) RunConnector(tool string, args map[string]string) (ConnectorData, 
 		return ConnectorData{}, fmt.Errorf("%s did not run: %s", tool, textutil.FirstNonEmpty(r.Error, clipText(r.Output, 300)))
 	}
 	out := h.Store.Redactor().String(r.Output)
-	ext := contentExt(out)
+	ext := textutil.ContentExt(out)
 	rel := filepath.ToSlash(filepath.Join(apphome.ProjectDirName, "connections", flow.Slug(tool), time.Now().Format("20060102-150405")+"."+ext))
 	abs := filepath.Join(root, filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {

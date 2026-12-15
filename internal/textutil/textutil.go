@@ -45,6 +45,13 @@ func Clip(s string, n int) string {
 	return s[:cut] + "…"
 }
 
+// ClipLine puts s on one line (each run of white space becomes one space)
+// and clips it to n bytes, as Clip does: for quoting what someone typed in a
+// message.
+func ClipLine(s string, n int) string {
+	return Clip(strings.Join(strings.Fields(s), " "), n)
+}
+
 // FirstLine returns the first line of s that is not blank, trimmed of white
 // space, or "".
 func FirstLine(s string) string {

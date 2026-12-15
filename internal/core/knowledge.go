@@ -24,6 +24,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
+	"flowwright/internal/kbfiles"
 	"flowwright/internal/textutil"
 )
 
@@ -63,7 +64,6 @@ type KBStats struct {
 
 const (
 	kbDir      = apphome.ProjectDirName + "/knowledge"
-	kbMaxFile  = 2 << 20
 	kbMaxBytes = 80 << 20
 	kbMaxDocs  = 5000
 	// kbIndexVersion: raise it when what an index holds for a file changes
@@ -551,7 +551,7 @@ func (h *Hub) kbRead(root string, s KBSource, add kbSink, st *KBStats) {
 			st.Skipped = append(st.Skipped, s.Value+": "+err.Error())
 			return
 		}
-		add.add("tool-"+s.Value+"."+contentExt(r.Output), s.Value, r.Output, nil)
+		add.add("tool-"+s.Value+"."+textutil.ContentExt(r.Output), s.Value, r.Output, nil)
 	}
 }
 
@@ -559,17 +559,6 @@ func (h *Hub) kbRead(root string, s KBSource, add kbSink, st *KBStats) {
 type KBToolRef struct {
 	run      func() (ToolRun, error)
 	approved bool
-}
-
-// isText: not binary (no NUL in the first 8 KB)
-func isText(b []byte) bool {
-	n := min(len(b), 8192)
-	for _, c := range b[:n] {
-		if c == 0 {
-			return false
-		}
-	}
-	return true
 }
 
 // knowledgeForTools: the knowledge bases search_knowledge can search
@@ -599,16 +588,16 @@ func (h *Hub) knowledgeForTools() []builtin.KnowledgeInfo {
 // kbReadTree adds the files of a folder (or one file) at abs: name and
 // title say what each document is called.
 func kbReadTree(abs string, isDir bool, label string, name, title func(string) string, add kbSink, st *KBStats) {
-	var skip kbSkip
+	var skip kbfiles.Skips
 	before := st.Documents
 	one := func(p string) {
 		fi, err := os.Stat(p)
 		if err == nil && add.unchanged != nil && add.unchanged(name(p), fi) {
 			return
 		}
-		t, why := readKBFile(p)
+		t, why := kbfiles.Read(p)
 		if why != "" {
-			skip.add(why, name(p))
+			skip.Add(why, name(p))
 			return
 		}
 		add.add(name(p), title(p), t, fi)
@@ -618,7 +607,7 @@ func kbReadTree(abs string, isDir bool, label string, name, title func(string) s
 	} else {
 		_ = filepath.WalkDir(abs, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
-				skip.add("could not be read: "+shortErr(err), name(p))
+				skip.Add("could not be read: "+kbfiles.ShortErr(err), name(p))
 				if d != nil && d.IsDir() {
 					return filepath.SkipDir
 				}
@@ -626,7 +615,7 @@ func kbReadTree(abs string, isDir bool, label string, name, title func(string) s
 			}
 			if d.IsDir() {
 				if p != abs && (kbSkipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
-					skip.add("in a folder that is left out (hidden, .git, node_modules, build, target, dist, vendor)", name(p)+"/")
+					skip.Add("in a folder that is left out (hidden, .git, node_modules, build, target, dist, vendor)", name(p)+"/")
 					return filepath.SkipDir
 				}
 				return nil
@@ -640,8 +629,8 @@ func kbReadTree(abs string, isDir bool, label string, name, title func(string) s
 			return nil
 		})
 	}
-	st.Skipped = append(st.Skipped, skip.lines()...)
-	if st.Documents == before && len(skip.count) == 0 {
+	st.Skipped = append(st.Skipped, skip.Lines()...)
+	if st.Documents == before && skip.Len() == 0 {
 		st.Skipped = append(st.Skipped, label+": no files in it")
 	}
 }

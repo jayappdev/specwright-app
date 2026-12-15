@@ -15,6 +15,7 @@ import (
 
 	"flowwright/internal/bus"
 	"flowwright/internal/extension"
+	"flowwright/internal/textutil"
 )
 
 // Permission prompts: when an agent wants a tool it has no standing
@@ -114,7 +115,7 @@ func (h *Hub) askPermissionUI(ctx context.Context, req extension.PermissionReque
 		s.Match, s.Label = h.Store.Redactor().String(s.Match), h.Store.Redactor().String(s.Label)
 		data["scope"] = s
 	}
-	ev := bus.Event{Type: "permission.request", Summary: "Allow " + req.Tool + "? " + clipLine(h.Store.Redactor().String(permTarget(req.Input)), 100),
+	ev := bus.Event{Type: "permission.request", Summary: "Allow " + req.Tool + "? " + textutil.ClipLine(h.Store.Redactor().String(permTarget(req.Input)), 100),
 		Data: data}
 	if a := h.runOf(ctx); a != nil {
 		ev.RunID, ev.Step = a.Session.ID, a.Session.Step
@@ -263,7 +264,7 @@ func TerminalPermissionAsker(h *Hub) func(context.Context, extension.PermissionR
 			return extension.PermissionAnswer{Message: req.Tool + " needs permission and there is no terminal to ask on."}
 		}
 		defer tty.Close()
-		fmt.Fprintf(tty, "\nThe agent wants to use %s: %s\nAllow? [y]es once / [a]ll this run / [N]o: ", req.Tool, clipLine(h.Store.Redactor().String(permTarget(req.Input)), 300))
+		fmt.Fprintf(tty, "\nThe agent wants to use %s: %s\nAllow? [y]es once / [a]ll this run / [N]o: ", req.Tool, textutil.ClipLine(h.Store.Redactor().String(permTarget(req.Input)), 300))
 		line, _ := bufio.NewReader(tty).ReadString('\n')
 		switch strings.ToLower(strings.TrimSpace(line)) {
 		case "y", "yes":
@@ -282,12 +283,4 @@ func TerminalPermissionAsker(h *Hub) func(context.Context, extension.PermissionR
 		}
 		return extension.PermissionAnswer{Message: "The user denied permission to use " + req.Tool + "."}
 	}
-}
-
-func clipLine(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
 }

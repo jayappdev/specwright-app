@@ -1,4 +1,12 @@
-package core
+// Package flowinputs turns what the runner sent into a flow's inputs. A
+// flow's inputs reach its steps as text ({{inputs.name}}), whatever the
+// type: a number, true/false, the chosen option, or — for files — the
+// files' workspace paths, one per line. Clipboard and long-text inputs can
+// hold pasted or dropped images, PDFs and documents as well as text: the
+// text comes first, then the attached files' paths. AI steps are told to
+// open every file given as an input, so a pasted screenshot or diagram is
+// looked at, not just named.
+package flowinputs
 
 import (
 	"fmt"
@@ -14,21 +22,13 @@ import (
 	"flowwright/internal/textutil"
 )
 
-// A flow's inputs reach its steps as text ({{inputs.name}}), whatever the
-// type: a number, true/false, the chosen option, or — for files — the
-// files' workspace paths, one per line. Clipboard and long-text inputs can
-// hold pasted or dropped images, PDFs and documents as well as text: the
-// text comes first, then the attached files' paths. AI steps are told to
-// open every file given as an input, so a pasted screenshot or diagram is
-// looked at, not just named.
-
-// flowInputValue checks and builds one input's value from what the runner
+// Value checks and builds one input's value from what the runner
 // sent: its text and the files attached to it.
-func flowInputValue(root string, in flow.Input, text string, files []string) (string, error) {
+func Value(root string, in flow.Input, text string, files []string) (string, error) {
 	label := textutil.FirstNonEmpty(in.Label, in.Name)
 	var paths []string
 	for _, f := range files {
-		p, err := inputFilePath(root, f)
+		p, err := filePath(root, f)
 		if err != nil {
 			return "", fmt.Errorf("%s: %v", label, err)
 		}
@@ -52,7 +52,7 @@ func flowInputValue(root string, in flow.Input, text string, files []string) (st
 			return "", nil
 		}
 		if _, err := strconv.ParseFloat(t, 64); err != nil {
-			return "", fmt.Errorf("%s must be a number, not %q", label, clipLine(t, 40))
+			return "", fmt.Errorf("%s must be a number, not %q", label, textutil.ClipLine(t, 40))
 		}
 		return t, nil
 	case "date", "datetime":
@@ -68,13 +68,13 @@ func flowInputValue(root string, in flow.Input, text string, files []string) (st
 		case "", "false", "no", "n", "0", "off":
 			return "false", nil
 		}
-		return "", fmt.Errorf("%s must be yes or no, not %q", label, clipLine(t, 40))
+		return "", fmt.Errorf("%s must be yes or no, not %q", label, textutil.ClipLine(t, 40))
 	case "multichoice": // the picks, one per line, in the options' order
 		picked := map[string]bool{}
 		for _, l := range strings.Split(text, "\n") {
 			if l = strings.TrimSpace(l); l != "" {
 				if len(in.Options) > 0 && !slices.Contains(in.Options, l) {
-					return "", fmt.Errorf("%s: %q is not one of: %s", label, clipLine(l, 40), strings.Join(in.Options, ", "))
+					return "", fmt.Errorf("%s: %q is not one of: %s", label, textutil.ClipLine(l, 40), strings.Join(in.Options, ", "))
 				}
 				picked[l] = true
 			}
@@ -118,9 +118,9 @@ func flowInputValue(root string, in flow.Input, text string, files []string) (st
 	return strings.TrimRight(text, "\n") + "\n\nAttached files:\n- " + strings.Join(paths, "\n- "), nil
 }
 
-// inputFilePath checks a file given to an input: a workspace path to an
+// filePath checks a file given to an input: a workspace path to an
 // existing file.
-func inputFilePath(root, p string) (string, error) {
+func filePath(root, p string) (string, error) {
 	p = strings.TrimSpace(filepath.ToSlash(p))
 	if p == "" {
 		return "", nil
@@ -146,8 +146,8 @@ func inputFilePath(root, p string) (string, error) {
 	return p, nil
 }
 
-// inputFiles lists the files the flow's inputs hold, for AI steps.
-func inputFiles(root string, f *flow.Flow, inputs map[string]string) []string {
+// Files lists the files the flow's inputs hold, for AI steps.
+func Files(root string, f *flow.Flow, inputs map[string]string) []string {
 	var out []string
 	for _, in := range f.Inputs {
 		switch in.Type {
@@ -160,7 +160,7 @@ func inputFiles(root string, f *flow.Flow, inputs map[string]string) []string {
 			if l == "" || len(l) > 400 || strings.ContainsAny(l, "\t") || slices.Contains(out, l) {
 				continue
 			}
-			if p, err := inputFilePath(root, l); err == nil && p != "" {
+			if p, err := filePath(root, l); err == nil && p != "" {
 				out = append(out, p)
 			}
 		}
@@ -170,8 +170,8 @@ func inputFiles(root string, f *flow.Flow, inputs map[string]string) []string {
 
 var imageExt = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
 
-// inputFilesNote tells an AI step to open the input files.
-func inputFilesNote(files []string) string {
+// FilesNote tells an AI step to open the input files.
+func FilesNote(files []string) string {
 	if len(files) == 0 {
 		return ""
 	}

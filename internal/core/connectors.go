@@ -289,7 +289,7 @@ func (h *Hub) runChatConnector(ctx context.Context, d *chatData, c chatCall, n i
 		pub("failed")
 		return run, run.Error
 	}
-	name := fmt.Sprintf("m%03d-%s.%s", n, flow.Slug("connector-"+id), contentExt(out))
+	name := fmt.Sprintf("m%03d-%s.%s", n, flow.Slug("connector-"+id), textutil.ContentExt(out))
 	if _, err := d.st.PutData(d.s.Flow, d.s.ID, chat.Data{Name: name, Step: c.Tool, Title: run.Title}, out); err == nil {
 		run.Data = name
 	}

@@ -12,6 +12,7 @@ import (
 
 	"flowwright/internal/agent"
 	"flowwright/internal/chat"
+	"flowwright/internal/chatusage"
 	"flowwright/internal/store"
 	"flowwright/internal/textutil"
 )
@@ -76,10 +77,10 @@ func sourceOf(e store.LedgerEntry) string {
 
 // aiMeter totals one agent run from its events (the chat's meter: a total
 // the driver reports at the end is trusted over the per-call events).
-type aiMeter struct{ chatMeter }
+type aiMeter struct{ chatusage.Meter }
 
 func (m *aiMeter) usage(res agent.Result, took time.Duration) store.Usage {
-	u := storeUsage(m.chatMeter.usage(res))
+	u := storeUsage(m.Meter.Usage(res))
 	u.DurationMS = took.Milliseconds()
 	return u
 }

@@ -157,7 +157,7 @@ func (h *Hub) RunToolExample(e extension.Extension, ex extension.ToolExample, se
 			return ToolRun{}, err
 		}
 		defer os.RemoveAll(dir)
-		file = filepath.Join(dir, "input."+contentExt(ex.Sample))
+		file = filepath.Join(dir, "input."+textutil.ContentExt(ex.Sample))
 		if err := os.WriteFile(file, []byte(ex.Sample), 0o600); err != nil {
 			return ToolRun{}, err
 		}

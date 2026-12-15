@@ -29,8 +29,10 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
 	"flowwright/internal/chat"
+	"flowwright/internal/chatusage"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/flowsql"
 	"flowwright/internal/textutil"
 )
 
@@ -351,10 +353,10 @@ func (h *Hub) runChatTool(ctx context.Context, root string, f *flow.Flow, s chat
 	for _, o := range res.Outputs { // files the branch saved
 		run.Files = append(run.Files, o.Saved...)
 	}
-	run.Usage = usageOf(res.Usage)
+	run.Usage = chatusage.Of(res.Usage)
 	out := chatToolResult(root, t, res)
 	out = h.Store.Redactor().String(out)
-	name := fmt.Sprintf("m%03d-%s.%s", n, c.Tool, contentExt(out))
+	name := fmt.Sprintf("m%03d-%s.%s", n, c.Tool, textutil.ContentExt(out))
 	if _, err := st.PutData(s.Flow, s.ID, chat.Data{Name: name, Step: c.Tool, Title: run.Title}, out); err == nil {
 		run.Data = name
 	}
@@ -436,7 +438,7 @@ func lastQueryRows(st *chat.Store, s chat.Session) string {
 			if j < len(r) {
 				v = r[j]
 			}
-			b.Write(jsonValue(v)) // flowsql.go
+			b.Write(flowsql.JSONValue(v))
 		}
 		b.WriteString("}")
 	}

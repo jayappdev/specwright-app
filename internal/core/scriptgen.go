@@ -107,7 +107,7 @@ func (h *Hub) GenerateScript(r ScriptRequest) (ScriptDraft, error) {
 	var text strings.Builder
 	meter, start := &aiMeter{}, time.Now()
 	res, err := drv.Run(ctx, agent.Request{Purpose: "script", Prompt: b.String(), Dir: root, Model: model, Env: h.childEnv()}, func(ev agent.Event) {
-		meter.event(ev)
+		meter.Event(ev)
 		if ev.Type == "model.text" {
 			if t, _ := ev.Data["text"].(string); t != "" {
 				text.WriteString(t + "\n")

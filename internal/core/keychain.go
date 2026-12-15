@@ -11,11 +11,12 @@ import (
 	"time"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/wincred"
 )
 
 // The system keychain stores secret values the user chose to keep between
 // sessions: the macOS Keychain (security), the Secret Service on Linux
-// (secret-tool, from libsecret) or Windows Credential Manager (wincred.go). FlowWright's own entries use the service
+// (secret-tool, from libsecret) or Windows Credential Manager (internal/wincred). FlowWright's own entries use the service
 // "FlowWright" and the secret's name as the account. A flow's secret input
 // can also read any other entry by service (or, for internet passwords, the
 // server) and account; macOS asks the first time before the security
@@ -49,7 +50,7 @@ var keychainRead = func(ref flow.KeychainRef) (string, bool) {
 		if ref.Kind == "internet" {
 			return "", false
 		}
-		return wincredRead(ref)
+		return wincred.Read(ref)
 	default:
 		return "", false
 	}
@@ -97,7 +98,7 @@ var keychainWrite = func(ref flow.KeychainRef, value string) error {
 		if ref.Kind == "internet" {
 			return errors.New("Windows has no internet passwords: use a service and account")
 		}
-		return wincredWrite(ref, value)
+		return wincred.Write(ref, value)
 	}
 	return errors.New("the system keychain is not supported on " + runtime.GOOS)
 }
@@ -121,7 +122,7 @@ var keychainRemove = func(ref flow.KeychainRef) error {
 	case "linux":
 		return run(exec.CommandContext(ctx, "secret-tool", "clear", "service", ref.Service, "account", ref.Account))
 	case "windows":
-		return wincredDelete(ref)
+		return wincred.Delete(ref)
 	}
 	return errors.New("the system keychain is not supported on " + runtime.GOOS)
 }
@@ -160,7 +161,7 @@ func KeychainAvailable() bool {
 // describeRef names a keychain entry the way this computer calls it.
 func describeRef(ref flow.KeychainRef) string {
 	if runtime.GOOS == "windows" {
-		return wincredDescribe(ref)
+		return wincred.Describe(ref)
 	}
 	return ref.Describe()
 }

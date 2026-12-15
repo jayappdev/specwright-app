@@ -19,6 +19,7 @@ import (
 
 	"flowwright/internal/apphome"
 	"flowwright/internal/extension"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -72,13 +73,13 @@ func skillDescOf(md string) string {
 	for _, l := range strings.Split(md, "\n") {
 		l = strings.TrimSpace(l)
 		if v, ok := strings.CutPrefix(l, "description:"); ok {
-			return clipLine(strings.Trim(strings.TrimSpace(v), `"'`), 240)
+			return textutil.ClipLine(strings.Trim(strings.TrimSpace(v), `"'`), 240)
 		}
 	}
 	for _, l := range strings.Split(md, "\n") {
 		l = strings.TrimSpace(strings.TrimLeft(l, "# "))
 		if l != "" && l != "---" {
-			return clipLine(l, 240)
+			return textutil.ClipLine(l, 240)
 		}
 	}
 	return ""

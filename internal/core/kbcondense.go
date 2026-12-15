@@ -35,6 +35,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
+	"flowwright/internal/kbfiles"
 	"flowwright/internal/store"
 	"flowwright/internal/textutil"
 )
@@ -562,12 +563,12 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		d := CondensedDoc{Name: s.name, Title: s.title, Stamp: s.stamp, Bytes: len(s.text), Missing: missing, At: time.Now(), Doc: s.doc, Part: s.part}
 		condenseMu.Lock()
 		if err != nil {
-			d.Error = shortErr(err)
+			d.Error = kbfiles.ShortErr(err)
 		} else {
 			rel := docsDir + condensePath(s, used)
 			_ = os.MkdirAll(filepath.Dir(filepath.Join(root, filepath.FromSlash(rel))), 0o755)
 			if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(md+"\n"), 0o644); err != nil {
-				d.Error = shortErr(err)
+				d.Error = kbfiles.ShortErr(err)
 			} else {
 				d.File, d.Size = rel, len(md)
 			}
@@ -613,7 +614,7 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		condenseMu.Lock()
 		st.Usage.Add(u)
 		if err != nil {
-			st.Error = "the summary: " + shortErr(err)
+			st.Error = "the summary: " + kbfiles.ShortErr(err)
 		} else {
 			st.Summary = sum
 		}
@@ -628,7 +629,7 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 	condenseMu.Unlock()
 	if err := h.indexCondensed(root, kb.ID, docs, sum); err != nil {
 		condenseMu.Lock()
-		st.Error = "its index: " + shortErr(err)
+		st.Error = "its index: " + kbfiles.ShortErr(err)
 		condenseMu.Unlock()
 	}
 }

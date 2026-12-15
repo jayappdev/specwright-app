@@ -1,6 +1,6 @@
 //go:build !windows
 
-package core
+package wincred
 
 import (
 	"errors"
@@ -10,12 +10,12 @@ import (
 
 // Windows Credential Manager exists only on Windows.
 
-func wincredRead(flow.KeychainRef) (string, bool) { return "", false }
+func Read(flow.KeychainRef) (string, bool) { return "", false }
 
-func wincredWrite(flow.KeychainRef, string) error {
+func Write(flow.KeychainRef, string) error {
 	return errors.New("Windows Credential Manager is only on Windows")
 }
 
-func wincredDelete(flow.KeychainRef) error {
+func Delete(flow.KeychainRef) error {
 	return errors.New("Windows Credential Manager is only on Windows")
 }

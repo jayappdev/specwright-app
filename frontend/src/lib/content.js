@@ -1,6 +1,6 @@
 // contentFormat: what kind of content a text is (html, json, csv, md, txt;
-// mermaid and plantuml by file name). Its Go twin is contentExt
-// (internal/core/results.go); both check testdata/content-formats.json.
+// mermaid and plantuml by file name). Its Go twin is ContentExt
+// (internal/textutil/content.go); both check testdata/content-formats.json.
 
 // What kind of content a text is: html | json | csv | md | txt.
 export function contentFormat(text, name = "") {

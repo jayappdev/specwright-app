@@ -588,7 +588,7 @@ func (h *Hub) GenerateExtensionTrace(r GenerateRequest) (GenTrace, error) {
 	var text strings.Builder
 	meter := &aiMeter{}
 	res, err := drv.Run(ctx, agent.Request{Purpose: "generate", Prompt: prompt, Dir: root, Model: model, Env: h.childEnv()}, func(ev agent.Event) {
-		meter.event(ev)
+		meter.Event(ev)
 		if ev.Type == "model.text" {
 			if t, _ := ev.Data["text"].(string); t != "" {
 				text.WriteString(t + "\n")
@@ -843,7 +843,7 @@ func (h *Hub) TestExtensionWith(d extension.Extension, question string, files []
 	res, runErr := drv.Run(ctx, agent.Request{Purpose: "test", Prompt: question + attachmentPrompt(atts) + "\n\nAnswer using the extension_managed tool from the agentbridge MCP server (tool name: " + d.Name + ").",
 		Dir: root, Model: model, Env: h.childEnv(), MCPConfig: mcp, AllowTools: []string{"mcp__agentbridge"},
 		Hints: []agent.ToolHint{{Name: d.Name, Args: d.Call}}}, func(ev agent.Event) {
-		meter.event(ev)
+		meter.Event(ev)
 		t.event(ev)
 	})
 	elapsed := time.Since(start)

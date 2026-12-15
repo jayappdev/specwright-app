@@ -69,14 +69,6 @@ func TestFlowSQLStep(t *testing.T) {
 	}
 }
 
-func TestSQLChatTables(t *testing.T) {
-	got := sqlChatTables(`SELECT region FROM setup_sales JOIN "setup_targets" USING (region) WHERE note <> 'setup_sales_old' AND x.setup_sales2 = 1`, []string{"sales", "targets"})
-	want := `SELECT region FROM sales JOIN "targets" USING (region) WHERE note <> 'setup_sales_old' AND x.setup_sales2 = 1`
-	if got != want {
-		t.Fatalf("\n got %s\nwant %s", got, want)
-	}
-}
-
 // The designer and the guide preview it on sample outputs: it only reads.
 func TestFlowSQLPreview(t *testing.T) {
 	h, _ := flowHub(t)

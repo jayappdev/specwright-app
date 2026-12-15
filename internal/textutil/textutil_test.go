@@ -60,3 +60,12 @@ func TestFirstLine(t *testing.T) {
 		}
 	}
 }
+
+func TestClipLine(t *testing.T) {
+	if got := ClipLine("a\n  b\tc", 10); got != "a b c" {
+		t.Fatalf("one line: %q", got)
+	}
+	if got := ClipLine("héllo world", 2); got != "h…" {
+		t.Fatalf("clipped at a character's start: %q", got)
+	}
+}

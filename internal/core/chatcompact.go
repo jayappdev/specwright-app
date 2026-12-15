@@ -24,6 +24,7 @@ import (
 	"flowwright/internal/flow"
 	"flowwright/internal/memory"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 const (
@@ -181,7 +182,7 @@ func (h *Hub) compactSession(root string, f *flow.Flow, s chat.Session) (bool, e
 		return false, fmt.Errorf("the summary could not be read: %v", err)
 	}
 	h.saveCompaction(db, f, s, news, guesses, r)
-	h.Bus.Publish(bus.Event{Type: "chat.memory", Summary: "Remembered: " + clipLine(h.Store.Redactor().String(r.Summary), 80),
+	h.Bus.Publish(bus.Event{Type: "chat.memory", Summary: "Remembered: " + textutil.ClipLine(h.Store.Redactor().String(r.Summary), 80),
 		Data: map[string]any{"flow": s.Flow, "session": s.ID}})
 	return true, nil
 }

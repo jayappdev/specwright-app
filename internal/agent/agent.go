@@ -6,6 +6,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flowwright/internal/storage"
 	"fmt"
@@ -30,6 +31,23 @@ type Event struct {
 	Type    string
 	Summary string
 	Data    map[string]any
+}
+
+// Int reads a numeric field from Data: a number decoded from JSON, an int,
+// or a json.Number; 0 when it is missing or not a number.
+func (e Event) Int(k string) int {
+	switch v := e.Data[k].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	case int64:
+		return int(v)
+	case json.Number:
+		i, _ := v.Int64()
+		return int(i)
+	}
+	return 0
 }
 
 // Request is one agent invocation.

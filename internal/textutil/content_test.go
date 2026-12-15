@@ -1,4 +1,4 @@
-package core
+package textutil
 
 import (
 	"encoding/json"
@@ -21,8 +21,8 @@ func TestContentExtSharedCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range f.Cases {
-		if got := contentExt(c.Text); got != c.Want {
-			t.Errorf("contentExt(%q) = %s, want %s", c.Text, got, c.Want)
+		if got := ContentExt(c.Text); got != c.Want {
+			t.Errorf("ContentExt(%q) = %s, want %s", c.Text, got, c.Want)
 		}
 	}
 }

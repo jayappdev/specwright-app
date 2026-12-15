@@ -167,7 +167,7 @@ func gitError(g GitHubRef, out string) string {
 	case strings.Contains(l, "repository not found"), strings.Contains(l, "could not read username"), strings.Contains(l, "authentication failed"), strings.Contains(l, "terminal prompts disabled"):
 		return fmt.Sprintf("%s was not found, or it is private and git is not signed in to GitHub: sign in once (e.g. gh auth login, or a git credential helper) and try again", repo)
 	case strings.Contains(l, "could not resolve host"), strings.Contains(l, "unable to access"):
-		return "GitHub could not be reached: check the network or the proxy (Settings › Network and packages). " + clipLine(out, 200)
+		return "GitHub could not be reached: check the network or the proxy (Settings › Network and packages). " + textutil.ClipLine(out, 200)
 	}
-	return "git: " + clipLine(out, 300)
+	return "git: " + textutil.ClipLine(out, 300)
 }

@@ -1,9 +1,9 @@
-package core
-
-// The Query with SQL transformation (docs/design/2026-12-02-chat-to-flow.md):
+// Package flowsql runs a flow's Query with SQL transformation
+// (docs/design/2026-12-02-chat-to-flow.md):
 // one read-only query over the steps before it, each step whose result is
 // a table being a table named after its id, in a database of its own that
 // is removed afterwards.
+package flowsql
 
 import (
 	"context"
@@ -15,13 +15,14 @@ import (
 
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // sqlRows: how many rows a Query with SQL step gives at most
 const sqlRows = 1000
 
-// sqlStep runs node n's query over the outputs of the steps before it.
-func sqlStep(ctx context.Context, f *flow.Flow, n *flow.Node, d flow.Data) (string, error) {
+// Step runs node n's query over the outputs of the steps before it.
+func Step(ctx context.Context, f *flow.Flow, n *flow.Node, d flow.Data) (string, error) {
 	dir, err := os.MkdirTemp("", "flow-sql-*")
 	if err != nil {
 		return "", err
@@ -39,7 +40,7 @@ func sqlStep(ctx context.Context, f *flow.Flow, n *flow.Node, d flow.Data) (stri
 		if !before[id] || id == "start" || !ran || strings.TrimSpace(out) == "" {
 			continue
 		}
-		if _, err := x.Add(chat.Data{Name: id + "." + contentExt(out), Step: id}, out); err != nil {
+		if _, err := x.Add(chat.Data{Name: id + "." + textutil.ContentExt(out), Step: id}, out); err != nil {
 			return "", err
 		}
 	}
@@ -58,7 +59,7 @@ func sqlStep(ctx context.Context, f *flow.Flow, n *flow.Node, d flow.Data) (stri
 			k, _ := json.Marshal(c)
 			b.Write(k)
 			b.WriteString(":")
-			b.Write(jsonValue(r[i]))
+			b.Write(JSONValue(r[i]))
 		}
 		b.WriteString("}")
 		list = append(list, json.RawMessage(b.String()))
@@ -69,9 +70,9 @@ func sqlStep(ctx context.Context, f *flow.Flow, n *flow.Node, d flow.Data) (stri
 
 var plainNumberRE = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 
-// jsonValue: a cell as JSON, a plain number as a number (so charts and
+// JSONValue: a cell as JSON, a plain number as a number (so charts and
 // sums work), everything else as text
-func jsonValue(s string) []byte {
+func JSONValue(s string) []byte {
 	if plainNumberRE.MatchString(s) && len(s) < 16 {
 		if _, err := strconv.ParseFloat(s, 64); err == nil {
 			return []byte(s)
@@ -81,9 +82,9 @@ func jsonValue(s string) []byte {
 	return b
 }
 
-// sqlChatTables rewrites a chat query's setup tables (setup_<step>) to a
+// ChatTables rewrites a chat query's setup tables (setup_<step>) to a
 // flow's (<step>), for the steps given
-func sqlChatTables(q string, steps []string) string {
+func ChatTables(q string, steps []string) string {
 	for _, id := range steps {
 		chatName, flowName := chat.TableBase("setup-"+id), chat.TableBase(id)
 		q = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_])`+regexp.QuoteMeta(chatName)+`([^A-Za-z0-9_]|$)`).ReplaceAllString(q, "${1}"+flowName+"${2}")

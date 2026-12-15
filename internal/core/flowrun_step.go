@@ -6,6 +6,8 @@ package core
 import (
 	"encoding/json"
 	"flowwright/internal/bigout"
+	"flowwright/internal/flowinputs"
+	"flowwright/internal/textutil"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -20,7 +22,7 @@ func (h *Hub) flowSkills(f *flow.Flow) string { return h.skillPaths(f.Skills) } 
 // step's own instructions and skills (n may be nil).
 func (h *Hub) aiSuffix(f *flow.Flow, n *flow.Node, d flow.Data) string {
 	var b strings.Builder
-	b.WriteString(inputFilesNote(inputFiles(h.Root(), f, d.Inputs)))
+	b.WriteString(flowinputs.FilesNote(flowinputs.Files(h.Root(), f, d.Inputs)))
 	if d.Context != "" {
 		b.WriteString("\n\n## Context\n" + d.Context)
 	}
@@ -81,7 +83,7 @@ func (h *Hub) flowInputFile(fr *flowRun, step, text string) (string, func()) {
 // even when the output is empty, so {{<step>.output_file}} always names a
 // real file.
 func (h *Hub) flowOutputFile(fr *flowRun, step, out string) string {
-	rel, err := h.writeRunFile(stepFilesDir(fr.St.ID, step)+"/output."+contentExt(out), out)
+	rel, err := h.writeRunFile(stepFilesDir(fr.St.ID, step)+"/output."+textutil.ContentExt(out), out)
 	if err != nil {
 		return ""
 	}

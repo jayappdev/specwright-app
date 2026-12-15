@@ -1,5 +1,5 @@
 {
-  "about": "Tool output and the format both detectors give it: Go contentExt (internal/core/results.go) and JS contentFormat (frontend/src/ContentView.jsx), checked by content_format_test.go and ContentView.test.js. Add a case here when either changes.",
+  "about": "Tool output and the format both detectors give it: Go ContentExt (internal/textutil/content.go) and JS contentFormat (frontend/src/lib/content.js), checked by internal/textutil/content_test.go and frontend/src/ContentView.test.js. Add a case here when either changes.",
   "cases": [
     { "text": "", "want": "txt" },
     { "text": "   \n  ", "want": "txt" },

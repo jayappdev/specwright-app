@@ -1,6 +1,6 @@
 //go:build windows
 
-package core
+package wincred
 
 import (
 	"errors"
@@ -41,8 +41,8 @@ type credential struct {
 	UserName           *uint16
 }
 
-// wincredGet reads one generic credential: its value and user name.
-func wincredGet(target string) (value, user string, ok bool) {
+// get reads one generic credential: its value and user name.
+func get(target string) (value, user string, ok bool) {
 	t, err := syscall.UTF16PtrFromString(target)
 	if err != nil {
 		return "", "", false
@@ -53,15 +53,15 @@ func wincredGet(target string) (value, user string, ok bool) {
 	}
 	defer procCredFree.Call(uintptr(unsafe.Pointer(p)))
 	if p.CredentialBlobSize > 0 && p.CredentialBlob != nil {
-		value = wincredValue(append([]byte(nil), unsafe.Slice(p.CredentialBlob, p.CredentialBlobSize)...))
+		value = Value(append([]byte(nil), unsafe.Slice(p.CredentialBlob, p.CredentialBlobSize)...))
 	}
 	user = utf16z(p.UserName)
 	return value, user, value != ""
 }
 
-func wincredRead(ref flow.KeychainRef) (string, bool) {
-	for i, t := range wincredTargets(ref) {
-		v, user, ok := wincredGet(t)
+func Read(ref flow.KeychainRef) (string, bool) {
+	for i, t := range Targets(ref) {
+		v, user, ok := get(t)
 		if !ok {
 			continue
 		}
@@ -73,8 +73,8 @@ func wincredRead(ref flow.KeychainRef) (string, bool) {
 	return "", false
 }
 
-func wincredWrite(ref flow.KeychainRef, value string) error {
-	blob := wincredBlob(value)
+func Write(ref flow.KeychainRef, value string) error {
+	blob := Blob(value)
 	if len(blob) > credMaxBlob {
 		return errors.New("the value is too long for Windows Credential Manager (at most 1,280 characters)")
 	}
@@ -100,7 +100,7 @@ func wincredWrite(ref flow.KeychainRef, value string) error {
 	return nil
 }
 
-func wincredDelete(ref flow.KeychainRef) error {
+func Delete(ref flow.KeychainRef) error {
 	t, err := syscall.UTF16PtrFromString(ref.Service + "/" + ref.Account)
 	if err != nil {
 		return err

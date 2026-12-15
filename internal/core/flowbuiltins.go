@@ -11,6 +11,7 @@ import (
 
 	"flowwright/internal/builtin"
 	"flowwright/internal/extension"
+	"flowwright/internal/textutil"
 )
 
 // Built-in tools as flow steps. A tool step (or an output's "call a tool"
@@ -136,7 +137,7 @@ func builtinArgs(e *extension.Extension, in map[string]any) (map[string]any, err
 		case "integer", "number":
 			n, err := strconv.ParseFloat(s, 64)
 			if err != nil {
-				return nil, fmt.Errorf("%s must be a number, not %q", k, clipLine(s, 40))
+				return nil, fmt.Errorf("%s must be a number, not %q", k, textutil.ClipLine(s, 40))
 			}
 			out[k] = n
 		case "boolean":
@@ -150,7 +151,7 @@ func builtinArgs(e *extension.Extension, in map[string]any) (map[string]any, err
 				}
 			}
 			if err != nil {
-				return nil, fmt.Errorf("%s must be true or false, not %q", k, clipLine(s, 40))
+				return nil, fmt.Errorf("%s must be true or false, not %q", k, textutil.ClipLine(s, 40))
 			}
 			out[k] = b
 		case "array":

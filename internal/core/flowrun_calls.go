@@ -147,7 +147,7 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 			files["args_file"] = rel
 		}
 	}
-	if rel, err := h.writeRunFile(base+"/"+prefix+"output."+contentExt(res.Output), res.Output); err == nil {
+	if rel, err := h.writeRunFile(base+"/"+prefix+"output."+textutil.ContentExt(res.Output), res.Output); err == nil {
 		files["output_file"] = rel
 		if prefix == "" {
 			fr.Update(func(st *FlowRunState) {

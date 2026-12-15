@@ -4,7 +4,7 @@ import { contentFormat } from "./lib/content.js";
 
 // The Go and JS content detectors give the same format for the same text:
 // both check testdata/content-formats.json (the Go side in
-// internal/core/content_format_test.go).
+// internal/textutil/content_test.go).
 const { cases } = JSON.parse(readFileSync(new URL("../../testdata/content-formats.json", import.meta.url)));
 
 describe("contentFormat (content.js)", () => {

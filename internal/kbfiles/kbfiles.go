@@ -1,9 +1,9 @@
-package core
-
-// Reading a knowledge base's files: any text file (by its content, not a
-// list of extensions), text saved as UTF-16 (Windows tools often do), and
-// the text of Word, Excel and PowerPoint documents. Every file left out is
-// counted with its reason, so a source that indexes nothing says why.
+// Package kbfiles reads a knowledge base's files: any text file (by its
+// content, not a list of extensions), text saved as UTF-16 (Windows tools
+// often do), and the text of Word, Excel and PowerPoint documents. Every file
+// left out is counted with its reason, so a source that indexes nothing says
+// why. The knowledge bases themselves are in core (knowledge.go).
+package kbfiles
 
 import (
 	"archive/zip"
@@ -20,8 +20,8 @@ import (
 	"unicode/utf8"
 )
 
-// kbBinary are extensions that are never text: left out without reading.
-var kbBinary = map[string]bool{
+// binaryExt are extensions that are never text: left out without reading.
+var binaryExt = map[string]bool{
 	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".bmp": true, ".ico": true, ".webp": true, ".tif": true, ".tiff": true, ".heic": true,
 	".mp3": true, ".mp4": true, ".mov": true, ".avi": true, ".wav": true, ".m4a": true,
 	".zip": true, ".gz": true, ".tgz": true, ".7z": true, ".rar": true, ".tar": true, ".jar": true, ".war": true, ".ear": true,
@@ -31,14 +31,14 @@ var kbBinary = map[string]bool{
 	".doc": true, ".xls": true, ".ppt": true, // the old binary Office formats
 }
 
-// kbSkip counts the files a knowledge base left out, by reason, with a few
+// Skips counts the files a knowledge base left out, by reason, with a few
 // of each as examples.
-type kbSkip struct {
+type Skips struct {
 	byReason map[string][]string
 	count    map[string]int
 }
 
-func (k *kbSkip) add(reason, name string) {
+func (k *Skips) Add(reason, name string) {
 	if k.byReason == nil {
 		k.byReason, k.count = map[string][]string{}, map[string]int{}
 	}
@@ -48,8 +48,17 @@ func (k *kbSkip) add(reason, name string) {
 	}
 }
 
-// lines: one per reason, "3 files not text (logo.png, app.exe, …)".
-func (k *kbSkip) lines() []string {
+// Len is how many files were left out.
+func (k *Skips) Len() int {
+	n := 0
+	for _, c := range k.count {
+		n += c
+	}
+	return n
+}
+
+// Lines: one per reason, "3 files not text (logo.png, app.exe, …)".
+func (k *Skips) Lines() []string {
 	var reasons []string
 	for r := range k.count {
 		reasons = append(reasons, r)
@@ -70,13 +79,13 @@ func (k *kbSkip) lines() []string {
 	return out
 }
 
-// readKBFile reads one file as text; "" with a reason when it is left out.
-func readKBFile(p string) (string, string) {
+// Read reads one file as text; "" with a reason when it is left out.
+func Read(p string) (string, string) {
 	info, err := os.Stat(p)
 	if err != nil {
-		return "", "could not be read: " + shortErr(err)
+		return "", "could not be read: " + ShortErr(err)
 	}
-	if info.Size() > kbMaxFile {
+	if info.Size() > MaxFile {
 		return "", "larger than 2 MB"
 	}
 	ext := strings.ToLower(filepath.Ext(p))
@@ -84,7 +93,7 @@ func readKBFile(p string) (string, string) {
 	case ".docx", ".pptx", ".xlsx", ".docm", ".pptm", ".xlsm":
 		t, err := officeText(p, ext)
 		if err != nil {
-			return "", "an Office document that could not be read (" + shortErr(err) + ")"
+			return "", "an Office document that could not be read (" + ShortErr(err) + ")"
 		}
 		if strings.TrimSpace(t) == "" {
 			return "", "an Office document with no text"
@@ -93,12 +102,12 @@ func readKBFile(p string) (string, string) {
 	case ".pdf":
 		return "", "PDF, not read yet (save it as Word or text, or add it through a tool)"
 	}
-	if kbBinary[ext] {
+	if binaryExt[ext] {
 		return "", "not text"
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
-		return "", "could not be read: " + shortErr(err)
+		return "", "could not be read: " + ShortErr(err)
 	}
 	t, ok := decodeText(b)
 	if !ok {
@@ -127,7 +136,7 @@ func decodeText(b []byte) (string, bool) {
 		}
 		return string(utf16.Decode(u)), true
 	}
-	if !isText(b) {
+	if !IsText(b) {
 		return "", false
 	}
 	if !utf8.Valid(b[:min(len(b), 8192)]) { // Latin-1 and the like: keep what reads
@@ -136,12 +145,28 @@ func decodeText(b []byte) (string, bool) {
 	return string(b), true
 }
 
-func shortErr(err error) string {
+// ShortErr is the last part of an error, without the path and call
+// that led to it ("no such file or directory").
+func ShortErr(err error) string {
 	s := err.Error()
 	if i := strings.LastIndex(s, ": "); i >= 0 {
 		s = s[i+2:]
 	}
 	return s
+}
+
+// MaxFile is the largest file a knowledge base reads.
+const MaxFile = 2 << 20
+
+// IsText: not binary (no NUL in the first 8 KB).
+func IsText(b []byte) bool {
+	n := min(len(b), 8192)
+	for _, c := range b[:n] {
+		if c == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // ---- Office documents (Office Open XML: a zip of XML parts) ----

@@ -12,6 +12,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/flowinputs"
 	"flowwright/internal/flowrun"
 	"flowwright/internal/store"
 	"flowwright/internal/textutil"
@@ -82,7 +83,7 @@ func (h *Hub) prepareRun(root string, f *flow.Flow, o *FlowRunOptions) error {
 		o.Inputs = map[string]string{}
 	}
 	for _, in := range f.Inputs {
-		v, err := flowInputValue(root, in, o.Inputs[in.Name], o.Files[in.Name])
+		v, err := flowinputs.Value(root, in, o.Inputs[in.Name], o.Files[in.Name])
 		if err != nil {
 			return err
 		}

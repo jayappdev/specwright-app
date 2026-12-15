@@ -528,7 +528,7 @@ func (w *resultsWriter) toolCalls(calls []*resultCall) {
 			}
 		}
 		if c.done {
-			w.write(dir+"/output."+contentExt(c.out), c.out)
+			w.write(dir+"/output."+textutil.ContentExt(c.out), c.out)
 		}
 	}
 }
@@ -553,7 +553,7 @@ func (w *resultsWriter) flowRun(st FlowRunState) {
 	w.write("state.json", string(b))
 	for _, s := range st.Steps {
 		if s.Output != "" {
-			w.write("steps/"+unsafeFile.ReplaceAllString(s.ID, "_")+"/output."+contentExt(s.Output), s.Output)
+			w.write("steps/"+unsafeFile.ReplaceAllString(s.ID, "_")+"/output."+textutil.ContentExt(s.Output), s.Output)
 		}
 	}
 	for i, o := range st.Outputs {
@@ -636,47 +636,6 @@ func (rs *resultsService) RecentRuns(limit int) ([]RunDigest, error) {
 			Agent: r.Agent, Model: r.Model, Usage: r.Usage, Parents: r.Parents, Results: r.Results, Workflow: r.Workflow})
 	}
 	return out, nil
-}
-
-var (
-	reHTML = regexp.MustCompile(`(?i)^\s*(<!doctype|<html|<(div|p|h[1-6]|table|ul|ol|section|article|body|svg)\b)`)
-	reMD   = regexp.MustCompile(`(?m)^(#{1,6}\s|\s*[-*+]\s+\S|\s*\d+\.\s+\S|\|.+\|\s*$|` + "```" + `)`)
-)
-
-// contentExt guesses a file extension for tool output: html, json, csv,
-// md or txt.
-func contentExt(s string) string {
-	t := strings.TrimSpace(s)
-	switch {
-	case t == "":
-		return "txt"
-	case reHTML.MatchString(t):
-		return "html"
-	case (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Valid([]byte(t)):
-		return "json"
-	case looksCSVText(t):
-		return "csv"
-	case reMD.MatchString(t):
-		return "md"
-	}
-	return "txt"
-}
-
-func looksCSVText(t string) bool {
-	lines := strings.Split(t, "\n")
-	if len(lines) < 2 {
-		return false
-	}
-	n := strings.Count(lines[0], ",")
-	if n == 0 {
-		return false
-	}
-	for _, l := range lines[1:min(len(lines), 20)] {
-		if strings.TrimSpace(l) != "" && strings.Count(l, ",") != n {
-			return false
-		}
-	}
-	return true
 }
 
 // stepFilesDir is where a flow step's input and output files live.

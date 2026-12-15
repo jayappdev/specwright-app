@@ -515,7 +515,7 @@ func fitText(s string, n int, file string) string {
 
 // improveFile saves a round's result in the run's results folder.
 func (h *Hub) improveFile(fr *flowRun, step string, round int, s string) string {
-	rel, err := h.writeRunFile(fmt.Sprintf("%s/rounds/%02d.%s", stepFilesDir(fr.St.ID, step), round, contentExt(s)), s)
+	rel, err := h.writeRunFile(fmt.Sprintf("%s/rounds/%02d.%s", stepFilesDir(fr.St.ID, step), round, textutil.ContentExt(s)), s)
 	if err != nil {
 		return ""
 	}

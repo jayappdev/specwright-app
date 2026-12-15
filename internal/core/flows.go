@@ -15,6 +15,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/flowsql"
 	"flowwright/internal/store"
 	"flowwright/internal/textutil"
 )
@@ -298,7 +299,7 @@ func (fs *flowsService) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.
 	}
 	for id, v := range sample.Steps {
 		if sample.Files[id] == "" {
-			sample.Files[id] = apphome.ProjectDirName + "/runs/<date>/<run id>/steps/" + id + "/output." + contentExt(v)
+			sample.Files[id] = apphome.ProjectDirName + "/runs/<date>/<run id>/steps/" + id + "/output." + textutil.ContentExt(v)
 		}
 	}
 	parents := f.Parents(n.ID)
@@ -412,7 +413,7 @@ func (fs *flowsService) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.
 			in = flow.Render(n.Source, sample)
 		}
 		if n.Op == "sql" { // it only reads: it runs on the sample outputs (flowsql.go)
-			out, err = sqlStep(fs.ctx(), &f, n, sample)
+			out, err = flowsql.Step(fs.ctx(), &f, n, sample)
 			break
 		}
 		out, err = flow.Transform(*n, in, sample)

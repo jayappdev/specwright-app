@@ -87,7 +87,7 @@ func (d *chatData) sync() {
 // load reads a data item for the index: a page as its text.
 func (d *chatData) load(item chat.Data) (string, error) {
 	c, err := d.st.GetData(d.s.Flow, d.s.ID, item.Name)
-	if err == nil && contentExt(c) == "html" {
+	if err == nil && textutil.ContentExt(c) == "html" {
 		title, text := builtin.HTMLToText(c)
 		c = strings.TrimSpace("# " + title + "\n\n" + text)
 	}

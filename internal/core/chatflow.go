@@ -38,6 +38,7 @@ import (
 	"flowwright/internal/agent"
 	"flowwright/internal/bus"
 	"flowwright/internal/chat"
+	"flowwright/internal/chatusage"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 	"flowwright/internal/textutil"
@@ -537,7 +538,7 @@ func (h *Hub) chatSetupWait(root string, sess chat.Session, runID string, first 
 			}
 		}
 		content = h.Store.Redactor().String(content)
-		name := "setup-" + s.ID + "." + contentExt(content)
+		name := "setup-" + s.ID + "." + textutil.ContentExt(content)
 		_, _ = st.PutData(sess.Flow, sess.ID, chat.Data{Name: name, Step: s.ID, Title: textutil.FirstNonEmpty(s.Title, s.ID), Setup: true}, content)
 	}
 	upd, _ := st.Update(sess.Flow, sess.ID, func(x *chat.Session) {
@@ -546,7 +547,7 @@ func (h *Hub) chatSetupWait(root string, sess chat.Session, runID string, first 
 		x.CostUSD += res.Usage.CostUSD
 		x.Tokens += res.Usage.InputTokens + res.Usage.OutputTokens
 		u := chat.Usage{}
-		if p := usageOf(res.Usage); p != nil {
+		if p := chatusage.Of(res.Usage); p != nil {
 			u = *p
 		}
 		if !res.Ended.IsZero() {
@@ -727,9 +728,9 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	var used chat.Usage // the answer's: every round, every tool
 	var mine chat.Usage // the chat's own AI only: its tools ran as flows, in the ledger already
 	model := s.Model
-	meter := &chatMeter{} // this round's
+	meter := &chatusage.Meter{} // this round's
 	emit := func(ev agent.Event) {
-		meter.event(ev)
+		meter.Event(ev)
 		switch ev.Type {
 		case "model.text":
 			t, _ := ev.Data["text"].(string)
@@ -744,7 +745,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 			mu.Unlock()
 			// a tool request is not shown as text (a chip shows the run)
 			if _, shown := parseChatCalls(t); strings.TrimSpace(shown) != "" {
-				h.Bus.Publish(bus.Event{Type: "chat.text", Summary: clipLine(h.Store.Redactor().String(shown), 120),
+				h.Bus.Publish(bus.Event{Type: "chat.text", Summary: textutil.ClipLine(h.Store.Redactor().String(shown), 120),
 					Data: map[string]any{"flow": s.Flow, "session": s.ID, "text": h.Store.Redactor().String(shown)}})
 			}
 		}
@@ -755,13 +756,13 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 	branchRuns, dataRuns := 0, 0
 	for round := 0; err == nil; round++ {
 		text.Reset()
-		meter = &chatMeter{}
+		meter = &chatusage.Meter{}
 		res, err = drv.Run(ctx, req, emit)
-		own, reported := ownPart(meter.usage(res), res, soFarLast)
+		own, reported := chatusage.OwnPart(meter.Usage(res), res, soFarLast)
 		used.Add(own)
 		mine.Add(own)
 		soFarLast = reported
-		model = textutil.FirstNonEmpty(meter.modelName(res), model)
+		model = textutil.FirstNonEmpty(meter.ModelName(res), model)
 		reply := strings.TrimSpace(res.Text)
 		if reply == "" {
 			reply = strings.TrimSpace(text.String())
@@ -862,7 +863,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		x.Tokens += used.Tokens()
 		x.Usage.Add(used)
 	})
-	h.Bus.Publish(bus.Event{Type: "chat.message", Summary: clipLine(m.Text, 120), Data: map[string]any{"flow": s.Flow, "session": s.ID}})
+	h.Bus.Publish(bus.Event{Type: "chat.message", Summary: textutil.ClipLine(m.Text, 120), Data: map[string]any{"flow": s.Flow, "session": s.ID}})
 	h.chatPublish(upd, "Answered")
 }
 

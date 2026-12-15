@@ -15,6 +15,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
+	"flowwright/internal/flowsql"
 	"flowwright/internal/memory"
 	"flowwright/internal/textutil"
 )
@@ -152,7 +153,7 @@ func (h *Hub) RunChatRecipe(flowID, id, recipeID string) (chat.Message, error) {
 		return chat.Message{}, err
 	}
 	upd, _ := st.Update(flowID, id, func(x *chat.Session) { x.Usage.Add(*m.Usage) })
-	h.Bus.Publish(bus.Event{Type: "chat.message", Summary: clipLine(m.Text, 120), Data: map[string]any{"flow": flowID, "session": id}})
+	h.Bus.Publish(bus.Event{Type: "chat.message", Summary: textutil.ClipLine(m.Text, 120), Data: map[string]any{"flow": flowID, "session": id}})
 	h.chatPublish(upd, "Answered")
 	return saved, nil
 }
@@ -249,7 +250,7 @@ func (h *Hub) FlowFromRecipe(flowID, recipeID string) (string, error) {
 		return "", errors.New("this Chatflow has no setup steps: there is nothing for the query to read")
 	}
 	question := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(r.Text, "{{", "{ {"), "}}", "} }"))
-	name := clipLine(question, 80)
+	name := textutil.ClipLine(question, 80)
 	id := flow.Slug(name)
 	if id == "" {
 		id = "query"
@@ -279,7 +280,7 @@ func (h *Hub) FlowFromRecipe(flowID, recipeID string) (string, error) {
 	}
 	y := sumY / float64(len(nf.Nodes))
 	nf.Nodes = append(nf.Nodes,
-		flow.Node{ID: "query", Type: "transform", Op: "sql", Title: "Query", Template: sqlChatTables(strings.TrimSpace(r.Detail), steps), X: maxX + 240, Y: y},
+		flow.Node{ID: "query", Type: "transform", Op: "sql", Title: "Query", Template: flowsql.ChatTables(strings.TrimSpace(r.Detail), steps), X: maxX + 240, Y: y},
 		flow.Node{ID: "table", Type: "transform", Op: "json-md-table", Title: "Table", X: maxX + 480, Y: y},
 		flow.Node{ID: "report", Type: "output", Format: "md", Title: "Report", Template: "# " + question + "\n\n{{steps.table}}\n",
 			Actions: []flow.Action{{Type: "save", Path: "out/" + id + ".md"}, {Type: "show"}}, X: maxX + 720, Y: y})
