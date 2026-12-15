@@ -121,7 +121,7 @@ func (h *Hub) usageHistory() map[string][]float64 {
 func (h *Hub) stepRuns(st workflow.Step) (low, high float64, what []string, reviews int) {
 	low, high = 1, 1
 	what = []string{"1 run"}
-	if h.harnessOn() {
+	if h.harnessOnLocked() {
 		if r, ok := harness.Rule(st.ID); ok && len(r.Support) > 0 {
 			reviews = len(r.Support)
 			what = append(what, fmt.Sprintf("%d %s at its gate", reviews, countWord(reviews, "review", "reviews")))

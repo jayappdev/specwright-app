@@ -112,3 +112,42 @@ func TestWorkflowSpend(t *testing.T) {
 		t.Fatalf("after starting over: %+v", s)
 	}
 }
+
+// Estimates are read under h.mu while other parts of the app take it to
+// write. A second read lock on the way (harnessOn did that) deadlocks as soon
+// as a writer queues between the two, which happened about once in ten test
+// runs; with writers hammering the lock it happens at once.
+func TestStepEstimateWithWritersWaiting(t *testing.T) {
+	h, _ := newHub(t)
+	stop := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				h.mu.Lock()
+				//lint:ignore SA2001 taking and giving back the lock is the point
+				h.mu.Unlock()
+			}
+		}
+	}()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for end := time.Now().Add(300 * time.Millisecond); time.Now().Before(end); {
+			if _, err := h.StepEstimate("clarify"); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+	select {
+	case <-done:
+		close(stop)
+	case <-time.After(10 * time.Second):
+		// t.Fatal would wait for the hub's cleanup, which needs the same
+		// lock; a panic ends the run now and prints every goroutine.
+		panic("StepEstimate deadlocked: something under h.mu takes the read lock again")
+	}
+}

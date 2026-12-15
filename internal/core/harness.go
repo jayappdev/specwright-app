@@ -80,6 +80,13 @@ func (h *Hub) me() string {
 func (h *Hub) harnessOn() bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
+	return h.harnessOnLocked()
+}
+
+// harnessOnLocked is harnessOn for callers that hold h.mu. Taking the read
+// lock a second time is not safe: once a writer is waiting, the second
+// RLock waits for it and the writer waits for the first, for ever.
+func (h *Hub) harnessOnLocked() bool {
 	return h.wf != nil && workflow.IsSpecKit(h.wf.ID)
 }
 
