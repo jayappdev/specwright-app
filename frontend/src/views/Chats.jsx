@@ -346,7 +346,7 @@ const stepKind = (r) =>
     ? "data"
     : /search/i.test(r.title || "")
       ? "search"
-      : /chart|table|dashboard/i.test(r.title || "")
+      : /chart|table|dashboard|presentation/i.test(r.title || "")
         ? "chart"
         : "tool";
 

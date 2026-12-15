@@ -291,6 +291,122 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "work_record",
+    "title": "Work record",
+    "group": "read",
+    "description": "A piece of Spec workflow work (Feature, bug, change or baseline): its documents, who leads each step (persona, knowledge, standards) and its record: approvals, requested changes and why, rejections, answers, the knowledge each run drew on, later revisions, commits. `step` or `query` narrow it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "Only entries with these words (a person, an item, a word of the feedback)",
+          "type": "string"
+        },
+        "step": {
+          "description": "Only this step's entries: specify, plan, implement, discover…",
+          "type": "string"
+        },
+        "work": {
+          "description": "The work's folder, e.g. changes/001-store-credit, bugs/002-discount-500, specs/001-orders or baseline (default: the open workflow's work)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "code_map",
+    "title": "Code map",
+    "group": "read",
+    "description": "Discover's code map: no arguments for the modules; `unit` for one unit in full (purpose, what is special, who mentions it, requirements, tests, terms, the work that changed it and who led it); `requirement`, `file`, `term` or `query` to find units. Use it before searching the code.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "description": "A file path, e.g. shop/orders.py",
+          "type": "string"
+        },
+        "query": {
+          "description": "Words to find units and terms by",
+          "type": "string"
+        },
+        "requirement": {
+          "description": "A requirement id, e.g. EX-012",
+          "type": "string"
+        },
+        "term": {
+          "description": "A glossary term, e.g. Reservation",
+          "type": "string"
+        },
+        "unit": {
+          "description": "A code unit's id or name, e.g. orders.OrderStore or OrderStore",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "propose_revision",
+    "title": "Propose a revision",
+    "group": "read",
+    "description": "Propose a change to a work's document (spec.md, plan.md, a baseline page, glossary.md…) when it is wrong or out of date. A person applies or declines it in the app; never edit those documents yourself. `edits` (`old` text found exactly once, `new`) or `text`.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "doc": {
+          "description": "The document, relative to the work's folder, e.g. plan.md or code-units/orders.md",
+          "type": "string"
+        },
+        "edits": {
+          "description": "The changes, in order",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "description": "What replaces it",
+                "type": "string"
+              },
+              "old": {
+                "description": "Text that is in the document exactly once",
+                "type": "string"
+              }
+            },
+            "required": [
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "description": "Why, in a sentence the record keeps: what was wrong and what the person said",
+          "type": "string"
+        },
+        "text": {
+          "description": "Instead of edits: the whole new document",
+          "type": "string"
+        },
+        "work": {
+          "description": "The work's folder (default: the open workflow's work)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "spec_propose_obsolete",
     "title": "Propose obsolete requirement",
     "group": "read",
@@ -324,16 +440,24 @@ export const BUILTINS = [
     "name": "search_knowledge",
     "title": "Search knowledge bases",
     "group": "read",
-    "description": "Search the project's knowledge bases (indexed docs, folders, web pages, exports). `query`: the best passages, with where they come from; `kbs`: several at once, best first; `sql` (with `kb`): one read-only SELECT over its tables; no arguments: lists them. Use it when the project's own docs or data may answer. Nothing useful: search again with other words before saying they do not cover it.",
+    "description": "Search the project's knowledge bases. `query`: the best passages and their source; `kbs`: several at once, best first; `sql` (with `kb`): one read-only SELECT over its tables; no arguments: lists them. `contents`/`read` (with `kb`): list its documents, read in full only those needed; \"all\" only when asked for all of it. Use it when the project's docs or data may answer. Nothing useful: search again with other words before saying they do not cover it.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "around": {
-          "description": "Also the passages before and after each (0-2): when one seems cut off",
+          "description": "Also the passages around each (0-2)",
+          "type": "integer"
+        },
+        "contents": {
+          "description": "Its documents, sections, headings",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Where read goes on",
           "type": "integer"
         },
         "kb": {
-          "description": "One knowledge base (id or name), or several with commas; default: all",
+          "description": "Knowledge base id or name (commas: several); default all",
           "type": "string"
         },
         "kbs": {
@@ -345,7 +469,7 @@ export const BUILTINS = [
           "type": "array"
         },
         "max_results": {
-          "description": "Passages to return, default 6, at most 15",
+          "description": "Passages, default 6, at most 15",
           "type": "integer"
         },
         "max_rows": {
@@ -353,8 +477,16 @@ export const BUILTINS = [
           "type": "integer"
         },
         "query": {
-          "description": "Words the documents may use, synonyms too (matches any, best first), e.g. \"return refund exchange\"",
+          "description": "Words the documents may use, synonyms too, e.g. \"return refund exchange\"",
           "type": "string"
+        },
+        "read": {
+          "description": "Names from contents, or \"doc#heading\"",
+          "items": {
+            "description": "name",
+            "type": "string"
+          },
+          "type": "array"
         },
         "sql": {
           "description": "One SELECT over a knowledge base's tables (needs kb)",
@@ -1662,6 +1794,60 @@ export const BUILTINS = [
       "required": [
         "panel_1"
       ],
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
+    "name": "presentation",
+    "title": "Presentation",
+    "group": "chart",
+    "description": "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). FlowWright shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slide fields, layouts, styles and examples: app_guide topic tools.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "markdown": {
+          "description": "Or the deck as Markdown: slides separated by a line of ---; a heading is the slide's title, \"Notes:\" starts its speaker notes, a last line \"Source: …\" is its footer",
+          "type": "string"
+        },
+        "path": {
+          "description": "Where to save the page (default out/presentations/\u003ctitle\u003e-\u003ctime\u003e.html)",
+          "type": "string"
+        },
+        "size": {
+          "description": "The slide shape (default 16:9)",
+          "enum": [
+            "16:9",
+            "4:3"
+          ],
+          "type": "string"
+        },
+        "slides": {
+          "description": "The slides, in order: [{\"title\": \"Why now\", \"bullets\": [\"One\", \"Two\"]}, {\"stats\": [{\"value\": \"41%\", \"label\": \"faster ramp\"}]}] (or its JSON text). Fields: title, eyebrow, subtitle, text (Markdown), bullets, cards [{title, text}], stats [{value, label}], quote, by, panel (an earlier step's output, e.g. {{chart.buffer_output}}), source, notes, layout, tone"
+        },
+        "style": {
+          "description": "The look: studio (default; off-white and navy, teal accent), midnight (dark, amber accent) or plain (FlowWright's greys and blue, the computer's own typeface)",
+          "enum": [
+            "studio",
+            "midnight",
+            "plain"
+          ],
+          "type": "string"
+        },
+        "subtitle": {
+          "description": "A line under the title on the opening slide",
+          "type": "string"
+        },
+        "title": {
+          "description": "The deck's title (its opening slide, unless the first slide is already a cover)",
+          "type": "string"
+        },
+        "web_fonts": {
+          "description": "Load the style's typefaces from Google Fonts when the page is opened (default false: the computer's own fonts, nothing fetched)",
+          "type": "boolean"
+        }
+      },
       "type": "object"
     },
     "readOnly": false,

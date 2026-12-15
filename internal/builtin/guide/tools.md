@@ -15,7 +15,8 @@ designer's palette and the Start page's + menu group tools by them.
   `http_request`, `query_data`, `notify`.
 - **Data transformers** turn data into another form: a diagram into text
   or text into a diagram, Markdown into HTML, rows into a table, chart or
-  document. Built in: `chart`, `table`, `dashboard`, `json_report`,
+  document. Built in: `chart`, `table`, `dashboard`, `presentation`,
+  `json_report`,
   `export_doc`, `file_compare`, `jsonata` (a JSONata expression on JSON:
   exact totals, lists and shapes — the AI uses it in chats on large tool
   results; flows have Transform › JSONata).
@@ -45,7 +46,7 @@ or its approval.
   `edit_file`, `move_path`, `delete_path`), run (`run_command`,
   `test_runner`), web (`fetch_webpage`, `http_request`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
-  `json_report`, `export_doc`), `notify`, `ask_user`, `app_guide`,
+  `presentation`, `json_report`, `export_doc`), `notify`, `ask_user`, `app_guide`,
   `find_tools` (the index of every tool the AI can call).
 - **Managed tools**: published by an admin for everyone; read-only.
 - **Copilot CLI extensions** loaded into a project become project tools.
@@ -177,6 +178,61 @@ when it was made. `titles` names the panels, separated by `|`.
 
 Example: `{"title": "Weekly sales", "panel_1": "{{chart.buffer_output}}",
 "panel_2": "{{table.buffer_output}}", "wide": [2]}`.
+
+## Built-in tool: presentation
+
+Makes an HTML slide deck and saves it (out/presentations/…, or `path`):
+one self-contained page. FlowWright shows every slide on one scrolling
+page. Opened in a browser, **Present** (or P) shows one slide at a time:
+arrow keys, Space and a click move, Esc leaves. Printing, or saving as
+PDF, gives a slide per page.
+
+- `slides`: a list of slides. A slide's layout follows from what it
+  holds, or name it with `layout`:
+  - `cover`: the opening slide: `title`, `subtitle`, `by` (a name or a
+    date at the foot). The deck's own `title` and `subtitle` make one
+    when the first slide is not a cover.
+  - `section`: a `title` that opens a part of the deck.
+  - `statement`: a `title` alone: one sentence, large.
+  - `content`: `title` with `text` (Markdown: paragraphs, lists, a small
+    table, code) and/or `bullets`.
+  - `cards`: `cards` `[{title, text}]`, up to four in a row (more: rows
+    of three).
+  - `stats`: `stats` `[{value, label}]`: big numbers with a caption.
+  - `quote`: `quote` and `by`.
+  - `panel`: `panel` is an earlier step's output (a chart, a formatted
+    table, JSON rows, Markdown), as on a dashboard.
+- On any slide: `eyebrow` (a small label above the title), `source` (a
+  line at the foot), `notes` (speaker notes, shown under the slide and
+  never while presenting) and `tone`: paper, ink (dark) or accent
+  (default: ink for cover and section, accent for a statement).
+- `markdown` instead of, or after, `slides`: slides separated by a line
+  of `---`. A heading is the slide's title (`#` opens the deck or a
+  part of it), a slide that is only `> …` is a quote (`— name` under it
+  is who said it), one plain line is a statement, `Notes:` starts the
+  speaker notes and a last line `Source: …` is the footer.
+- `style`: `studio` (default: off-white and deep navy with a teal
+  accent, Space Grotesk headings over Inter), `midnight` (charcoal with
+  an amber accent) or `plain` (the greys and blue of FlowWright's tables,
+  in the computer's own typeface). `web_fonts: true` loads the style's
+  typefaces from Google Fonts when the page is opened; without it the
+  computer's own fonts are used and nothing is fetched.
+- `size`: 16:9 (default) or 4:3.
+- Slides do not scroll and nothing shrinks: about five bullets or four
+  cards a slide; split what does not fit.
+
+Example: `{"title": "Q3 review", "subtitle": "People Ops", "slides":
+[{"eyebrow": "Q3 in numbers", "title": "Onboarding got faster", "stats":
+[{"value": "41%", "label": "faster ramp"}, {"value": "6→1", "label":
+"onboarding paths"}], "source": "People Ops survey, n=212"}, {"title":
+"What changed", "bullets": ["One path for every team", "A buddy from day
+one"]}, {"title": "Revenue by region", "panel":
+"{{chart.buffer_output}}"}, {"title": "Next: roll out to sales in Q4"}]}`.
+
+Example, as Markdown: `{"style": "midnight", "markdown": "# Q3 review\n
+People Ops\n---\n## What changed\n- One path for every team\n- A buddy
+from day one\nNotes: start with the survey\n---\n> It finally feels like
+one company.\n— a new joiner"}`.
 
 ## Built-in tool: ask_user
 

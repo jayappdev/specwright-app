@@ -364,11 +364,11 @@ func (fs *flowsService) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.
 			}
 		}
 	case "tool":
-		// a chart, table, report or dashboard has no effects to fear: drawn, not saved. Other tools run
+		// a chart, table, report, dashboard or presentation has no effects to fear: drawn, not saved. Other tools run
 		// only when the flow runs.
 		preview := map[string]func(map[string]any) (string, error){
 			BuiltinPrefix + "chart": builtin.PreviewChart, BuiltinPrefix + "table": builtin.PreviewTable, BuiltinPrefix + "dashboard": builtin.PreviewDashboard,
-			BuiltinPrefix + "json_report": builtin.PreviewReport,
+			BuiltinPrefix + "json_report": builtin.PreviewReport, BuiltinPrefix + "presentation": builtin.PreviewPresentation,
 		}[n.Tool]
 		if preview == nil {
 			return FlowPreview{Error: "tools and AI steps run when the flow runs; enter sample output for this step instead"}

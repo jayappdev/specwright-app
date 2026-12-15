@@ -386,6 +386,18 @@ var registry = []Tool{
 			"wide":    map[string]any{"description": "Panel numbers that take a whole row, e.g. [3]"},
 			"path":    p("string", "Where to save the page (default out/dashboards/<title>-<time>.html)"),
 		}, "panel_1")},
+	{Name: "presentation", Title: "Presentation", Group: "chart", run: presentationTool,
+		Desc: "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). FlowWright shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slide fields, layouts, styles and examples: app_guide topic tools.",
+		Schema: obj(map[string]any{
+			"title":     p("string", "The deck's title (its opening slide, unless the first slide is already a cover)"),
+			"subtitle":  p("string", "A line under the title on the opening slide"),
+			"slides":    map[string]any{"description": "The slides, in order: [{\"title\": \"Why now\", \"bullets\": [\"One\", \"Two\"]}, {\"stats\": [{\"value\": \"41%\", \"label\": \"faster ramp\"}]}] (or its JSON text). Fields: title, eyebrow, subtitle, text (Markdown), bullets, cards [{title, text}], stats [{value, label}], quote, by, panel (an earlier step's output, e.g. {{chart.buffer_output}}), source, notes, layout, tone"},
+			"markdown":  p("string", "Or the deck as Markdown: slides separated by a line of ---; a heading is the slide's title, \"Notes:\" starts its speaker notes, a last line \"Source: …\" is its footer"),
+			"style":     map[string]any{"type": "string", "enum": deckStyleNames(), "description": "The look: studio (default; off-white and navy, teal accent), midnight (dark, amber accent) or plain (FlowWright's greys and blue, the computer's own typeface)"},
+			"size":      map[string]any{"type": "string", "enum": []string{"16:9", "4:3"}, "description": "The slide shape (default 16:9)"},
+			"web_fonts": p("boolean", "Load the style's typefaces from Google Fonts when the page is opened (default false: the computer's own fonts, nothing fetched)"),
+			"path":      p("string", "Where to save the page (default out/presentations/<title>-<time>.html)"),
+		})},
 	// --- plan -------------------------------------------------------------
 	{Name: "ask_user", Title: "Ask the user", Group: "plan", ReadOnly: true, run: askUser,
 		Desc: "Ask a person multiple-choice questions and wait for the answers, when a decision is theirs (which option, which scope, whether to go ahead). Give each question its options and the recommended answer with why. The answers come back as JSON (answers[].selected, other, followed_recommended). What happens when nobody answers, and examples: app_guide topic tools.",

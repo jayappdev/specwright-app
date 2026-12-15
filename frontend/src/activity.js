@@ -24,7 +24,7 @@ const KINDS = {
   edit: /^(save_knowledge|create_file|create_directory|edit_file|move_path|delete_path|write|edit|multiedit|str_replace_editor)$/i,
   web: /^(fetch_webpage|http_request|webfetch|websearch|fetch)$/i,
   data: /^(query_data|jsonata|use_connector)$/i,
-  chart: /^(chart|table|dashboard|json_report|export_doc)$/i,
+  chart: /^(chart|table|dashboard|presentation|json_report|export_doc)$/i,
 };
 
 const pathOf = (a = {}) => a.path || a.file_path || a.file || a.paths?.[0] || "";
@@ -137,9 +137,9 @@ export function summarize(steps = []) {
   return s[0].toUpperCase() + s.slice(1);
 }
 
-// savedFiles: the files an answer's chart, table, dashboard, report and
+// savedFiles: the files an answer's chart, table, dashboard, deck, report and
 // document tools saved (from what they printed), in order, once each
-const VIZ = /^(chart|table|dashboard|json_report|export_doc)$/i;
+const VIZ = /^(chart|table|dashboard|presentation|json_report|export_doc)$/i;
 const SAVED =
   /(?:^|[\s,"'(:])((?:[\w.-]+\/)*[\w.-]+\.(?:svg|png|html?|md|csv|json|pdf|docx|xlsx))(?=$|[\s,"'):<.;])/gi;
 export function savedFiles(calls = []) {
