@@ -24,7 +24,7 @@ const KINDS = {
     /^(run_command|get_command_output|bash|shell|test_runner|affected_tests|lint_format|coverage|dependency_audit|git_commit|get_problems)$/i,
   edit: /^(save_knowledge|create_file|create_directory|edit_file|apply_edits|move_path|delete_path|write|edit|multiedit|str_replace_editor)$/i,
   web: /^(fetch_webpage|http_request|http_batch|webfetch|websearch|fetch)$/i,
-  data: /^(query_data|jsonata|use_connector)$/i,
+  data: /^(query_data|jsonata|use_connector|spreadsheet)$/i,
   chart: /^(chart|table|dashboard|json_report|export_doc)$/i,
 };
 

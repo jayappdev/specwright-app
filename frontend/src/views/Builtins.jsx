@@ -54,6 +54,7 @@ const EXAMPLES = {
   git_commit: { action: "branch", branch: "try-flowwright" },
   dependency_audit: { check: "vulnerable" },
   export_doc: { path: "README.md", to: "html", out: "exports/readme.html" },
+  spreadsheet: { action: "write", out: "exports/people.xlsx", rows: [{ name: "Ada", born: 1815 }] },
   data_diff: {
     before: [
       { id: 1, price: 4 },

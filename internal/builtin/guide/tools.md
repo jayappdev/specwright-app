@@ -47,7 +47,7 @@ or its approval.
   `delete_path`, `git_commit`), remember between runs (`state_store`), run (`run_command`,
   `test_runner`, `affected_tests`, `lint_format`, `coverage`, `dependency_audit`), web (`fetch_webpage`, `html_extract`,
   `http_request`, `http_batch`), data
-  (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
+  (`query_data`, `spreadsheet`), charts and reports (`chart`, `table`, `dashboard`,
   `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
   `find_tools` (the index of every tool the AI can call).
 - **Managed tools**: published by an admin for everyone; read-only.
@@ -232,6 +232,31 @@ Example: `{"url": "https://shop.example/orders", "items":
 "td:nth-child(2)", "total": ".total", "link": "a @href"}}` gives
 `[{"id": "1001", "customer": "Ann Lee", "total": "40.00", "link":
 "https://shop.example/o/1001"}, …]`.
+
+## Built-in tool: spreadsheet
+
+Reads and writes Excel workbooks (`.xlsx`) as data, for when the values
+and their types matter. `read_document` reads a workbook as plain text
+and needs no approval.
+
+- `read` (the default): a sheet (`sheet`, default the first) or a
+  `range` (`A1:D20`, whole columns `A:D`, whole rows `2:10`) as rows keyed
+  by the first row (`header: false` gives lists). Numbers stay numbers,
+  dates come as `2026-12-15` (with the time when there is one), and
+  booleans as true or false. A formula gives the value Excel saved;
+  `formulas` gives the formula itself. At most `max_rows` (default 200)
+  rows; the total is always given.
+- `sheets`: each sheet with its used range, size and first row.
+- `write`: a new workbook at `out` (`overwrite` to replace one) from
+  `rows`, a list of objects (their keys are the columns, in the order of
+  the file or text; `columns` sets them) or of lists (`columns` is the
+  header), or from `data_path`, a `.json`, `.jsonl` or `.csv` file.
+  `sheets` writes several at once, each `{name, rows or data_path,
+  columns}`. The header row is bold, frozen and has a filter, and columns
+  fit their contents. ISO dates become dates (`dates: false` keeps them as
+  text). Text starting with `=` stays text unless you pass `formulas`.
+- It writes new workbooks only: it does not change a sheet inside an
+  existing workbook, or keep formatting.
 
 ## Built-in tool: template_render
 

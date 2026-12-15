@@ -1963,6 +1963,95 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "spreadsheet",
+    "title": "Excel workbook",
+    "group": "edit",
+    "description": "Read and write Excel workbooks (.xlsx). read: a sheet or range (A1:D20, A:D) as rows keyed by the header row, with numbers, dates (as 2026-12-15), booleans, and formulas if asked. sheets: the sheets and their sizes. write: a new workbook from rows (objects or lists, or a .json, .jsonl or .csv file), one sheet or several, with a bold frozen header and a filter; ISO dates become dates, and text starting with = becomes a formula only with formulas. read_document reads a workbook as plain text.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "Default read",
+          "enum": [
+            "read",
+            "sheets",
+            "write"
+          ],
+          "type": "string"
+        },
+        "columns": {
+          "description": "write: the columns and their order (for lists: the header)",
+          "items": {
+            "description": "name",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "data_path": {
+          "description": "write: or a .json, .jsonl or .csv file of rows",
+          "type": "string"
+        },
+        "dates": {
+          "description": "write: turn ISO dates into dates (default true)",
+          "type": "boolean"
+        },
+        "format": {
+          "description": "read: text (a table, default) or json: {sheet, range, columns, rows, totalRows, truncated}",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "formulas": {
+          "description": "read: give formulas, not their values; write: text starting with = is a formula",
+          "type": "boolean"
+        },
+        "header": {
+          "description": "read: the first row names the columns (default true)",
+          "type": "boolean"
+        },
+        "max_rows": {
+          "description": "read: at most this many rows (default 200)",
+          "type": "integer"
+        },
+        "out": {
+          "description": "write: the .xlsx to write, relative to the workspace",
+          "type": "string"
+        },
+        "overwrite": {
+          "description": "write: replace out if it exists",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "read, sheets: the .xlsx file",
+          "type": "string"
+        },
+        "range": {
+          "description": "read: e.g. A1:D20, A:D or 2:10 (default the used cells)",
+          "type": "string"
+        },
+        "rows": {
+          "description": "write: the rows (a list of objects or of lists, or JSON as text)"
+        },
+        "sheet": {
+          "description": "read: the sheet (default the first); write: its name",
+          "type": "string"
+        },
+        "sheets": {
+          "description": "write: several sheets, each {name, rows or data_path, columns}",
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "export_doc",
     "title": "Export document",
     "group": "edit",

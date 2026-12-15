@@ -71,6 +71,7 @@ const BUILTIN = {
   connector: ["fetch_webpage", "http_request", "http_batch", "query_data", "notify"],
   transformer: [
     "chart",
+    "spreadsheet",
     "table",
     "json_report",
     "dashboard",
