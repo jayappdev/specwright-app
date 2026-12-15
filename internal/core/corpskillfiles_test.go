@@ -47,7 +47,7 @@ func TestCorporateSkillFiles(t *testing.T) {
 	// a local edit or extra file in the copy is put back on the next sync
 	_ = os.WriteFile(filepath.Join(local, "docs", "rules.md"), []byte("hacked\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(local, "extra.md"), []byte("x\n"), 0o644)
-	libs, _ = h.Libraries()
+	_, _ = h.Libraries()
 	if b, _ := os.ReadFile(filepath.Join(local, "docs", "rules.md")); string(b) != "# Rules\n" {
 		t.Fatalf("copy not restored: %q", b)
 	}

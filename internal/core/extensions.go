@@ -99,20 +99,6 @@ type testCall struct {
 	res  extension.RunResult
 }
 
-// argsMap accepts tool arguments as an object or as a JSON-encoded string.
-func argsMap(v any) map[string]any {
-	switch t := v.(type) {
-	case map[string]any:
-		return t
-	case string:
-		var m map[string]any
-		if json.Unmarshal([]byte(t), &m) == nil {
-			return m
-		}
-	}
-	return nil
-}
-
 // Observe implements extension.Provider: every bridge call becomes an
 // ext.result event on the live run, and is captured during a test.
 func (h *Hub) Observe(name string, args map[string]any, res extension.RunResult) {

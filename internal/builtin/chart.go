@@ -198,9 +198,7 @@ func parseChart(a args) (ChartSpec, error) {
 	s.Unit = a.str("unit")
 	s.LowerBetter = a.flag("lower_is_better")
 	s.Min, s.Max = number(a["min"]), number(a["max"])
-	for _, v := range floatList(a["bands"]) {
-		s.Bands = append(s.Bands, v)
-	}
+	s.Bands = append(s.Bands, floatList(a["bands"])...)
 	sort.Float64s(s.Bands)
 	if err := checkChart(&s); err != nil {
 		return s, err
@@ -554,7 +552,6 @@ type prim struct {
 	pts    [][2]float64
 	color  string
 	width  float64
-	dash   bool
 	text   string
 	size   float64
 	anchor string // start | middle | end

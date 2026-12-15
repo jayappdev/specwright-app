@@ -5,8 +5,10 @@ import "testing"
 func TestRepeatTrips(t *testing.T) {
 	d := New(Config{})
 	args := map[string]any{"file_path": "a.go"}
-	if d.ToolCall("Read", args) != nil || d.ToolCall("Read", args) != nil {
-		t.Fatal("tripped too early")
+	for i := 1; i <= 2; i++ {
+		if d.ToolCall("Read", args) != nil {
+			t.Fatalf("tripped too early, at call %d", i)
+		}
 	}
 	if v := d.ToolCall("Read", args); v == nil || v.Count != 3 {
 		t.Fatalf("want loop at 3, got %+v", v)

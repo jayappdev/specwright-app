@@ -68,9 +68,16 @@ func TestSpecStepToGateAndApprove(t *testing.T) {
 	if s := a.step(t, "constitution"); s.Status == "done" {
 		t.Fatal("done before approval")
 	}
-	if err := a.DecideAs(id, "approve", "", ""); err != nil {
-		t.Fatal(err)
-	}
+	// The gate's review runs on its own; approval waits for it to finish.
+	eventually(t, "approving after the review", func() string {
+		if err := a.DecideAs(id, "approve", "", ""); err != nil {
+			if strings.Contains(err.Error(), "still running") {
+				return err.Error()
+			}
+			t.Fatal(err)
+		}
+		return ""
+	})
 	if e := a.waitEvent(t, id, "run.end"); e.Str("state") != "done" {
 		t.Fatalf("run ended %v", e.Data)
 	}

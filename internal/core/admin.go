@@ -155,12 +155,10 @@ func (h *Hub) UntrustAdminKey(id string) error { return h.admin.UntrustAdminKey(
 func (h *Hub) SaveManagedTool(e extension.Extension) (extension.Extension, error) {
 	return h.admin.SaveManagedTool(e)
 }
-func (h *Hub) DeleteManagedTool(name string) error           { return h.admin.DeleteManagedTool(name) }
-func (h *Hub) managedTools() []extension.Extension           { return h.admin.managedTools() }
-func (h *Hub) managedRunnable() []extension.Extension        { return h.admin.managedRunnable() }
-func (h *Hub) isManagedName(name string) bool                { return h.admin.isManagedName(name) }
-func (h *Hub) trustedKeys() map[string]ed25519.PublicKey     { return h.admin.trustedKeys() }
-func (h *Hub) adminKey() (ed25519.PrivateKey, string, error) { return h.admin.adminKey() }
+func (h *Hub) DeleteManagedTool(name string) error    { return h.admin.DeleteManagedTool(name) }
+func (h *Hub) managedTools() []extension.Extension    { return h.admin.managedTools() }
+func (h *Hub) managedRunnable() []extension.Extension { return h.admin.managedRunnable() }
+func (h *Hub) isManagedName(name string) bool         { return h.admin.isManagedName(name) }
 
 func (ad *adminService) adminKeyPath() string   { return filepath.Join(ad.dir, "admin-key.json") }
 func (ad *adminService) localTrustPath() string { return filepath.Join(ad.dir, "trusted-admins.json") }

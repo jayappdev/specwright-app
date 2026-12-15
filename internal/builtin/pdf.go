@@ -159,7 +159,6 @@ func (d *pdfDoc) line(x1, y1, x2, y2, width, gray float64) {
 type word struct {
 	b    []byte
 	font int
-	link string
 	sp   bool // a space after it
 }
 

@@ -14,6 +14,7 @@ func TestCrashIsKept(t *testing.T) {
 	if os.Getenv("CRASHLOG_CHILD") != "" {
 		Start(os.Getenv("CRASHLOG_DIR"), "app")
 		var m map[string]int
+		//lint:ignore SA5000 the crash is what this child process is for
 		m["boom"] = 1 // panics: assignment to entry in nil map
 		return
 	}

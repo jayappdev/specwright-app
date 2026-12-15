@@ -812,9 +812,7 @@ func versionOf(id, out string) string {
 		if id == "java" {
 			if m := javaVersionRE.FindStringSubmatch(l); m != nil {
 				v := m[1]
-				if strings.HasPrefix(v, "1.") { // 1.8.0 is Java 8
-					v = strings.TrimPrefix(v, "1.")
-				}
+				v = strings.TrimPrefix(v, "1.") // 1.8.0 is Java 8
 				return v
 			}
 			continue

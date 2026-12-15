@@ -1,5 +1,5 @@
 # FlowWright tasks. `make check` runs what CI runs.
-.PHONY: api check test test-race e2e vet fmt fmt-check ui-check ui-test ui-lint ui-fmt ui-fmt-check ui-build build dev devserver
+.PHONY: api check test test-race e2e lint vet fmt fmt-check ui-check ui-test ui-lint ui-fmt ui-fmt-check ui-build build dev devserver
 
 check: fmt-check vet test ui-check
 
@@ -17,6 +17,11 @@ e2e:
 
 vet:
 	go vet ./...
+
+# staticcheck, pinned; its settings are in staticcheck.conf. Not part of
+# `check` because the first run downloads it; CI runs it as its own job.
+lint:
+	go run honnef.co/go/tools/cmd/staticcheck@2026.1 ./...
 
 # the UI's list of backend methods and their TypeScript declarations,
 # generated from App (app.go); TestAPIFiles fails when they are stale

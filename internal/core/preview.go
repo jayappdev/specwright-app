@@ -144,9 +144,7 @@ func (h *Hub) resolvePreview(p string) (string, []string, error) {
 	if p == "" {
 		return "", nil, errors.New("no path")
 	}
-	if strings.HasPrefix(p, "file://") {
-		p = strings.TrimPrefix(p, "file://")
-	}
+	p = strings.TrimPrefix(p, "file://")
 	p = apphome.ExpandHome(p)
 	exists := func(x string) bool { _, err := os.Stat(x); return err == nil }
 	if filepath.IsAbs(p) {

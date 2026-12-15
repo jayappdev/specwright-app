@@ -250,7 +250,6 @@ func (h *Hub) ImportGitHubSkills(r GitHubSkillImport) ([]workflow.Library, error
 		want[n] = true
 	}
 	skillsDir := filepath.Join(root, filepath.FromSlash(h.projectSkillsDir()))
-	var done []string
 	for _, s := range list.Skills {
 		if !want[s.Name] {
 			continue
@@ -299,7 +298,6 @@ func (h *Hub) ImportGitHubSkills(r GitHubSkillImport) ([]workflow.Library, error
 				return nil, err
 			}
 		}
-		done = append(done, s.Name)
 		label := g.Ref
 		if label == "" && len(list.Commit) >= 7 {
 			label = list.Commit[:7]

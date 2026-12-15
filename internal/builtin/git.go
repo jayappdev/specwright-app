@@ -110,7 +110,7 @@ func gitTool(ctx context.Context, b *Box, a args) (string, error) {
 		return s.String(), nil
 	case "diff":
 		// base..ref; ref alone: ref against the working tree; neither: uncommitted changes
-		rng := []string{}
+		var rng []string
 		switch {
 		case base != "" && ref != "":
 			rng = []string{base + ".." + ref}

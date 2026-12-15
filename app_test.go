@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +19,7 @@ func newTestApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	a := &App{hub: h}
-	t.Cleanup(func() { a.shutdown(nil) })
+	t.Cleanup(func() { a.shutdown(context.TODO()) })
 	return a
 }
 
@@ -66,7 +67,7 @@ func TestShutdownBeforeStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &App{hub: h}
-	a.shutdown(nil)
+	a.shutdown(context.TODO())
 }
 
 // A prompt run through the App's bindings: it runs, is listed, and its

@@ -6,6 +6,7 @@ A Go (Wails) desktop app with a React UI. Read `docs/architecture.md` first: how
 
 - `make check`: what CI runs (gofmt, vet, Go tests, UI lint, format, tests and build). Run it before calling work done.
 - `go test ./internal/core -run Name`: one Go test. `make e2e`: the end-to-end tests (fake agent CLI).
+- `make lint`: staticcheck (CI runs it and `make e2e` too; settings in `staticcheck.conf`).
 - `npm --prefix frontend test`, `npm --prefix frontend run lint`.
 - `make dev`: the UI in a browser on http://localhost:5173 with the mock backend. `make devserver` then `make dev`: the real Go backend.
 - After changing `internal/builtin/registry.go`: `go run ./scripts/gen-builtins` (the browser preview's copy and `docs/guide/builtin-tools.md`).
@@ -17,6 +18,9 @@ A Go (Wails) desktop app with a React UI. Read `docs/architecture.md` first: how
 - Paths an agent or tool gives are confined to the workspace. Secrets never go to disk or into child processes' environments unasked (`internal/safeenv`).
 - UI text: plain words, sentence case, no jargon; the person is "you".
 - Comments say why, in full sentences. Tests sit next to the code.
+- New Go code logs with `log/slog`, not `fmt.Fprintln(os.Stderr, …)` or `log.Printf`.
+- Paths into a project's FlowWright folder go through `apphome.ProjectDir`, `ProjectRel` or `ProjectDirName`, never a `".codegen/…"` string (a test checks).
+- Shared helpers: `internal/textutil` (strings) and `internal/fsutil` (copying, atomic writes). Check there before writing another private copy.
 - Check UI changes in the browser preview at 900 px wide, in one light and one dark theme.
 
 ## Where things are

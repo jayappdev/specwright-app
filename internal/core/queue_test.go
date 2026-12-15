@@ -11,26 +11,9 @@ import (
 
 	"flowwright/internal/agent"
 	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
 	"flowwright/internal/extension"
 	"flowwright/internal/trace"
 )
-
-// waitType waits for an event of a type (any run).
-func waitType(t *testing.T, ch <-chan bus.Event, typ string) bus.Event {
-	t.Helper()
-	to := time.After(10 * time.Second)
-	for {
-		select {
-		case e := <-ch:
-			if e.Type == typ {
-				return e
-			}
-		case <-to:
-			t.Fatalf("timed out waiting for %s", typ)
-		}
-	}
-}
 
 func TestPhaseTracking(t *testing.T) {
 	h, ws := newHub(t)

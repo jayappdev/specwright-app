@@ -15,15 +15,6 @@ import (
 	"testing"
 )
 
-func run1(t *testing.T, b *Box, name string, a map[string]any) string {
-	t.Helper()
-	out, err := b.Call(context.Background(), name, a)
-	if err != nil {
-		t.Fatalf("%s %v: %v", name, a, err)
-	}
-	return out
-}
-
 func write(t *testing.T, root, rel, s string) {
 	t.Helper()
 	p := filepath.Join(root, filepath.FromSlash(rel))

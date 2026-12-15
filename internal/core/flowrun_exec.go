@@ -19,7 +19,6 @@ import (
 
 var (
 	stepTimeout     = flowrun.StepTimeout
-	toolRunTimeout  = flowrun.ToolRunTimeout
 	expandInputFile = flowrun.ExpandInputFile
 	jsonReply       = flowrun.JSONReply
 )

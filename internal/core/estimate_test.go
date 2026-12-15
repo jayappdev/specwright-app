@@ -127,7 +127,6 @@ func TestStepEstimateWithWritersWaiting(t *testing.T) {
 				return
 			default:
 				h.mu.Lock()
-				//lint:ignore SA2001 taking and giving back the lock is the point
 				h.mu.Unlock()
 			}
 		}
