@@ -332,6 +332,17 @@ var registry = []Tool{
 			"format":    map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json (data for later steps)"},
 			"max_bytes": p("integer", "Cut diffs after this many bytes (default 40000)"),
 		}, "a", "b")},
+	{Name: "lint_format", Title: "Lint and format check", Group: "execute", run: lintFormat,
+		Desc: "Run the project's own linters and formatters and get the issues with file, line and rule, and the files that need formatting (get_problems covers compile errors only). Found from the project: Go (gofmt, go vet, staticcheck), eslint and prettier, ruff or flake8 and black, cargo fmt and clippy, Spotless or Checkstyle in Maven or Gradle. changed: only the changed files. fix: apply their fixes first, then report what is left.",
+		Schema: obj(map[string]any{
+			"path":            p("string", "The project folder (default: the workspace root)"),
+			"changed":         p("boolean", "Only the files changed since the last commit"),
+			"since":           p("string", "With changed: also count commits since this revision, e.g. main"),
+			"fix":             p("boolean", "Apply the formatters' and linters' fixes, then check again"),
+			"max_issues":      p("integer", "List at most this many (default 100)"),
+			"timeout_seconds": p("integer", "Stop after this long (default 300)"),
+			"format":          map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json: {ok, ran, skipped, issues: [{tool, file, line, column, severity, rule, message}], unformatted}"},
+		})},
 	{Name: "test_runner", Title: "Run tests", Group: "execute", run: testRunner,
 		Desc: "Run the project's tests with its own tool and get what passed and what failed, per test, with the failure messages. The tool is found from the project's files (go.mod, pom.xml, build.gradle, package.json, pyproject.toml, Cargo.toml, a .NET project) or given. Prefer it over run_command for tests: the results are counted and the failures picked out. format \"json\" returns {tool, command, ok, passed, failed, skipped, durationMs, failures: [{name, suite, message}], outputTail}.",
 		Schema: obj(map[string]any{

@@ -45,7 +45,7 @@ or its approval.
   `file_search`, `text_search`, `find_usages`, `git`, `secret_scan`),
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
-  `test_runner`, `affected_tests`), web (`fetch_webpage`, `html_extract`,
+  `test_runner`, `affected_tests`, `lint_format`), web (`fetch_webpage`, `html_extract`,
   `http_request`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
   `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
@@ -359,6 +359,25 @@ yesterday's rows with `state_store` or in a file, and compare.
   fields out (`updated_at`); `fields` compares only those named.
 - The lists stop at `max_rows` (default 100); the counts are always
   complete. `format` json gives the rows and changes as data.
+
+## Built-in tool: lint_format
+
+Runs the project's own linters and formatters, with their own settings,
+and gives the issues with file, line and rule, and the files a
+formatter would change. `get_problems` covers compile errors only.
+
+- Found from the project's files: Go (`gofmt`, `go vet`, and
+  `staticcheck` when installed); `eslint` and `prettier` when
+  `package.json` lists them; Python (`ruff`, or `flake8` and `black`);
+  Rust (`cargo fmt`, `clippy`); Java with Spotless or Checkstyle set up
+  in the Maven or Gradle build. A tool that is not installed is skipped
+  and named.
+- `changed` checks only the files changed since the last commit (`since`
+  adds commits since a revision); whole-project tools still run, and
+  their findings are kept for the changed files only.
+- `fix` runs the tools' own fixes first (formatters rewrite only the
+  files they list), then reports what is left. It changes files, so it
+  needs your approval like other commands.
 
 ## Built-in tool: http_request
 

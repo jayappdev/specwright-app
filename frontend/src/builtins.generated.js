@@ -1510,6 +1510,52 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "lint_format",
+    "title": "Lint and format check",
+    "group": "execute",
+    "description": "Run the project's own linters and formatters and get the issues with file, line and rule, and the files that need formatting (get_problems covers compile errors only). Found from the project: Go (gofmt, go vet, staticcheck), eslint and prettier, ruff or flake8 and black, cargo fmt and clippy, Spotless or Checkstyle in Maven or Gradle. changed: only the changed files. fix: apply their fixes first, then report what is left.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "description": "Only the files changed since the last commit",
+          "type": "boolean"
+        },
+        "fix": {
+          "description": "Apply the formatters' and linters' fixes, then check again",
+          "type": "boolean"
+        },
+        "format": {
+          "description": "text (default) or json: {ok, ran, skipped, issues: [{tool, file, line, column, severity, rule, message}], unformatted}",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "max_issues": {
+          "description": "List at most this many (default 100)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "The project folder (default: the workspace root)",
+          "type": "string"
+        },
+        "since": {
+          "description": "With changed: also count commits since this revision, e.g. main",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "description": "Stop after this long (default 300)",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "test_runner",
     "title": "Run tests",
     "group": "execute",
