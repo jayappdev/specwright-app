@@ -1,6 +1,8 @@
 // FlowWright's built-in agent tools: compiled into the app (nobody can edit
-// them), attached to every workflow step and playground prompt as their own
-// MCP tools. This view documents each one and lets you try it.
+// them), offered to every workflow step and playground prompt: as MCP tools
+// where the agent loads FlowWright's MCP server, otherwise through the
+// Copilot extension or the "$CODEGEN_TOOL" tool command (no MCP needed).
+// This view documents each one and lets you try it.
 import { backend } from "../api/backend.js";
 import { ContentView } from "../ContentView.jsx";
 import { S, update, toast, errMsg } from "../store.js";
@@ -197,9 +199,15 @@ export function BuiltinView() {
         </span>
       </header>
       <div className="banner admin-banner">
-        <Icon.lock /> Built into FlowWright: no one can change it, and every workflow step and playground
-        prompt gets it as the MCP tool <code className="inline-code">mcp__agentbridge__{t.name}</code>. Paths
-        are confined to the open workspace.
+        <Icon.lock />
+        <span>
+          Built into FlowWright: no one can change it, and every workflow step and playground prompt can use
+          it. An agent that loads FlowWright&apos;s MCP server calls it as{" "}
+          <code className="inline-code">mcp__agentbridge__{t.name}</code>; where MCP is not allowed, it runs
+          it through FlowWright&apos;s Copilot extension or with the command{" "}
+          <code className="inline-code">&quot;$CODEGEN_TOOL&quot; tool {t.name}</code>. Paths are confined to
+          the open workspace.
+        </span>
       </div>
       {!t.enabled && (
         <div className="banner error">
