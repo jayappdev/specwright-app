@@ -13,7 +13,7 @@ import {
   prepareConnectors,
 } from "../../components/Sources.jsx";
 import { Visuals } from "../../components/Visuals.jsx";
-import { linkSaved, savedFiles } from "../../lib/activity.js";
+import { linkSaved, savedFiles, shownFiles } from "../../lib/activity.js";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "../../api/backend.js";
 import { ModelPicker } from "../../ModelPicker.jsx";
@@ -436,7 +436,7 @@ function Turn({ t, last, busy }) {
                 className="rich md"
                 dangerouslySetInnerHTML={{ __html: mdRender(linkSaved(answer, savedFiles(toolCalls(evs)))) }}
               />
-              {state && <Visuals files={savedFiles(toolCalls(evs))} />}
+              {state && <Visuals files={shownFiles(answer, toolCalls(evs))} />}
             </>
           ) : !state ? (
             <span className="chat-typing" aria-label="Thinking">

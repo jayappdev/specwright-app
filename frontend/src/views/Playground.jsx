@@ -67,7 +67,7 @@ import { Automate } from "../components/AutomateWizard.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
-import { stepOf, linkSaved, savedFiles, toolBase } from "../lib/activity.js";
+import { stepOf, linkSaved, savedFiles, shownFiles, toolBase } from "../lib/activity.js";
 
 // an Ask AI list row's state: a conversation's last answer, or a flow run's
 const ITEM_STATE = {
@@ -783,7 +783,7 @@ function Turn({ t, last, anyRunning }) {
                 className="rich md"
                 dangerouslySetInnerHTML={{ __html: mdRender(linkSaved(answer, savedFiles(calls))) }}
               />
-              {ended && <Visuals files={savedFiles(calls)} />}
+              {ended && <Visuals files={shownFiles(answer, calls)} />}
             </>
           ) : running ? (
             <span className="chat-typing" aria-label="Thinking">

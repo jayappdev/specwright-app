@@ -13,6 +13,26 @@ const safeUrl = (u) => {
   return /^\s*(javascript|vbscript|data):/i.test(u) && !/^data:image\//i.test(u) ? "#" : u;
 };
 
+// localRef: a link or image address that is a file of the workspace
+// (out/charts/sales.svg, ./report.html, file:///…), as {path, line}; null
+// for a web address, an anchor or another scheme
+export function localRef(u) {
+  u = String(u || "").trim();
+  if (/^file:\/\//i.test(u)) {
+    try {
+      u = decodeURIComponent(new URL(u).pathname);
+    } catch {
+      return null;
+    }
+  } else if (!u || /^([a-z][\w+.-]*:|\/\/|#)/i.test(u)) return null;
+  const m = u.match(/^(.*?)(?:#L?(\d+)(?:-L?\d+)?)?$/);
+  const path = m[1].replace(/^\.\//, "");
+  return path ? { path, line: m[2] ? +m[2] : 0 } : null;
+}
+// fileAttrs: what makes an element open the file in the preview (FileLinks.jsx)
+const fileAttrs = (r) =>
+  ` class="file-link" role="link" tabindex="0" data-file="${esc(r.path)}"${r.line ? ` data-line="${r.line}"` : ""} title="Preview ${esc(r.path)}"`;
+
 const hostOf = (u) => {
   try {
     return new URL(u, "https://x.invalid").host;
@@ -47,10 +67,18 @@ export function mdInline(src) {
       ? put(
           `<a href="${esc(safeUrl(u))}" class="md-remote-img" title="An image from ${esc(hostOf(u))}: not loaded automatically">Image: ${esc(a || hostOf(u))}</a>`,
         )
-      : put(`<img src="${esc(safeUrl(u))}" alt="${esc(a)}"${t ? ` title="${esc(t)}"` : ""}>`),
+      : localRef(u)
+        ? // a workspace file: the app cannot load it by its path, so it is a
+          // link to the preview (answers also draw it under them: Visuals)
+          put(`<span${fileAttrs(localRef(u))}>${esc(a || localRef(u).path.split("/").pop())}</span>`)
+        : put(`<img src="${esc(safeUrl(u))}" alt="${esc(a)}"${t ? ` title="${esc(t)}"` : ""}>`),
   );
   s = s.replace(/\[([^\]]+)\]\(\s*<?([^)\s>]+)>?(?:\s+"([^"]*)")?\s*\)/g, (_, txt, u, t) =>
-    put(`<a href="${esc(safeUrl(u))}"${t ? ` title="${esc(t)}"` : ""}>${mdInline(txt)}</a>`),
+    // a workspace file opens in the preview; followed as an address it
+    // would only replace the app's page
+    localRef(u)
+      ? put(`<span${fileAttrs(localRef(u))}>${mdInline(txt)}</span>`)
+      : put(`<a href="${esc(safeUrl(u))}"${t ? ` title="${esc(t)}"` : ""}>${mdInline(txt)}</a>`),
   );
   // bare URLs
   s = s.replace(

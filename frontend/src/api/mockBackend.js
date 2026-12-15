@@ -5707,7 +5707,7 @@ export function createMockBackend(methods) {
         ]);
         script.push([
           "say",
-          "I made **two example charts** with made-up data:\n\n- **Bar chart:** Q2 sales across **four regions**.\n- **Monthly orders:** January to April.\n\nSaved outputs:\n\n- `out/charts/regional-sales`\n- `out/charts/monthly-orders`",
+          "I made **two example charts** with made-up data:\n\n- **Bar chart:** Q2 sales across **four regions**.\n- **Monthly orders:** January to April.\n\nSaved outputs:\n\n- `out/charts/regional-sales`\n- `out/charts/monthly-orders`\n\nOpen [the regional chart](out/charts/regional-sales.svg) to look closer.",
         ]);
         return startRunP({
           id: "playground",

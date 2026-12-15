@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { humanize, stepOf, summarize, toolBase } from "./activity.js";
+import { humanize, stepOf, summarize, toolBase, answerFiles, savedFiles, shownFiles } from "./activity.js";
 
 describe("activity", () => {
   it("humanizes tool names", () => {
@@ -96,5 +96,24 @@ describe("toolBase", () => {
     expect(toolBase("specwright_read_file")).toBe("read_file");
     expect(toolBase("specwright_tool")).toBe("extension_managed");
     expect(toolBase("Read")).toBe("Read");
+  });
+});
+
+describe("charts under an answer", () => {
+  it("finds the pictures and pages an answer names", () => {
+    const a =
+      "Here it is: ![Sales](out/charts/sales.svg)\n[Report](./out/reports/q3.html), also out/charts/x.png. [Site](https://e.com/a.svg)";
+    expect(answerFiles(a)).toEqual(["out/charts/sales.svg", "out/reports/q3.html", "out/charts/x.png"]);
+  });
+  it("counts a chart made through the shell command", () => {
+    const calls = [
+      {
+        call: { tool: "bash", args: { command: `"$CODEGEN_TOOL" tool chart '{"type":"bar"}'` } },
+        res: { ok: true, output: "Saved to out/charts/bar.svg" },
+      },
+      { call: { tool: "bash", args: { command: "ls out" } }, res: { ok: true, output: "out/old.svg" } },
+    ];
+    expect(savedFiles(calls)).toEqual(["out/charts/bar.svg"]);
+    expect(shownFiles("![bar](out/charts/bar.svg)", calls)).toEqual(["out/charts/bar.svg"]);
   });
 });

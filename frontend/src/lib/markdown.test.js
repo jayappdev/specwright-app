@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mdRender } from "./markdown.js";
+import { mdRender, localRef } from "./markdown.js";
 
 describe("markdown: nothing in a result can run or send data out", () => {
   it("shows raw HTML as text", () => {
@@ -16,9 +16,12 @@ describe("markdown: nothing in a result can run or send data out", () => {
     expect(h).toContain('class="md-remote-img"');
     expect(h).toContain("evil.example");
   });
-  it("keeps data and project images", () => {
+  it("keeps data images, and links project images to the preview", () => {
+    // the app serves only its own files, so a project path as <img src>
+    // never loads: it opens in the preview instead
     const h = mdRender("![a](data:image/png;base64,AAA) ![b](out/chart.png)");
-    expect((h.match(/<img /g) || []).length).toBe(2);
+    expect((h.match(/<img /g) || []).length).toBe(1);
+    expect(h).toContain('data-file="out/chart.png"');
   });
 });
 
@@ -30,5 +33,26 @@ describe("empty list items", () => {
     expect(mdRender("1. one\n2.")).toBe("<ol><li>one</li><li></li></ol>");
     expect(mdRender("-")).toBe("<ul><li></li></ul>");
     expect(mdRender("- [ ] a\n-\n\ntext")).toContain("<p>text</p>");
+  });
+});
+
+describe("workspace files in answers", () => {
+  it("links a workspace file to the preview, not as an address", () => {
+    const h = mdRender("See [the chart](out/charts/sales.svg) and [the docs](https://example.com/x).");
+    expect(h).toContain('data-file="out/charts/sales.svg"');
+    expect(h).not.toContain('href="out/charts/sales.svg"');
+    expect(h).toContain('href="https://example.com/x"');
+  });
+  it("turns a workspace image into a preview link, not a broken picture", () => {
+    const h = mdRender("![Sales by month](./out/charts/sales.svg)");
+    expect(h).not.toContain("<img");
+    expect(h).toContain('data-file="out/charts/sales.svg"');
+    expect(h).toContain("Sales by month");
+  });
+  it("reads lines and file addresses", () => {
+    expect(localRef("src/a.go#L12")).toEqual({ path: "src/a.go", line: 12 });
+    expect(localRef("file:///Users/me/p/a%20b.html")).toEqual({ path: "/Users/me/p/a b.html", line: 0 });
+    expect(localRef("#top")).toBe(null);
+    expect(localRef("mailto:a@b.c")).toBe(null);
   });
 });

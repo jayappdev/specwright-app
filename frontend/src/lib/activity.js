@@ -154,10 +154,18 @@ export function summarize(steps = []) {
 const VIZ = /^(chart|table|dashboard|presentation|json_report|export_doc)$/i;
 const SAVED =
   /(?:^|[\s,"'(:])((?:[\w.-]+\/)*[\w.-]+\.(?:svg|png|html?|md|csv|json|pdf|docx|xlsx))(?=$|[\s,"'):<.;])/gi;
+// A tool run through the shell, where the agent has no MCP: the command is
+// "$CODEGEN_TOOL" tool chart '{…}' (internal/extension/toolcli.go).
+const SHELL_VIZ = /\btool\s+["']?(chart|table|dashboard|presentation|json_report|export_doc)\b/i;
+const vizCall = (c) => {
+  if (VIZ.test(base(c.call?.tool))) return true;
+  const a = c.call?.args || {};
+  return SHELL_VIZ.test(String(a.command ?? a.cmd ?? a.script ?? ""));
+};
 export function savedFiles(calls = []) {
   const out = [];
   for (const c of calls) {
-    if (!VIZ.test(base(c.call?.tool)) || !c.res || c.res.ok === false) continue;
+    if (!vizCall(c) || !c.res || c.res.ok === false) continue;
     const text = String(c.ext?.output ?? c.res?.output ?? "");
     const said = (text.match(/Saved (?:as|to) ([^<\n]+)/i) || [])[1] || "";
     for (const m of (said || text.slice(0, 2000)).matchAll(SAVED)) {
@@ -169,6 +177,34 @@ export function savedFiles(calls = []) {
   }
   return out;
 }
+
+// answerFiles: the workspace files an answer shows or links as pictures or
+// pages (![chart](out/charts/sales.svg), [report](out/report.html), or a
+// bare out/… path), so they are drawn under it even when the tool call that
+// made them is not recognized
+const LOCAL = /^(?![a-z][\w+.-]*:|\/\/|#)/i;
+const PICTURE = /\.(svg|html?|png|jpe?g|gif|webp)$/i;
+export function answerFiles(text = "") {
+  const out = [];
+  const add = (p) => {
+    p = String(p || "")
+      .replace(/^<|>$/g, "")
+      .replace(/^\.\//, "")
+      .replace(/#.*$/, "");
+    if (p && LOCAL.test(p) && PICTURE.test(p) && !out.includes(p)) out.push(p);
+  };
+  const t = String(text);
+  for (const m of t.matchAll(/!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?/g)) add(m[1]);
+  for (const m of t.matchAll(
+    /(?:^|[\s(`"'])((?:\.\/)?out\/[\w./-]+\.(?:svg|html?|png))(?=$|[\s)`"',.;:])/gim,
+  ))
+    add(m[1]);
+  return out;
+}
+
+// shownFiles: what to draw under an answer: the files its tools saved, then
+// the ones it names
+export const shownFiles = (answer, calls) => [...new Set([...savedFiles(calls), ...answerFiles(answer)])];
 
 // linkSaved: an answer that names a saved file without its extension
 // (`out/charts/sales`) names it whole, so it links to the file
