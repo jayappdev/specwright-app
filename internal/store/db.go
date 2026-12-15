@@ -236,6 +236,17 @@ type searchQueue struct {
 	rows  []searchRow
 	timer *time.Timer
 	fails int // writes failed in a row; the rows wait for the next try
+	// write writes one batch; nil is writeSearchRows. Tests set it (with
+	// setSearchWriter, under mu), per store, so a retry timer of one test
+	// never meets another's writer.
+	write func(*Store, []searchRow) error
+}
+
+// setSearchWriter replaces how this store writes search batches (tests).
+func (s *Store) setSearchWriter(f func(*Store, []searchRow) error) {
+	s.search.mu.Lock()
+	defer s.search.mu.Unlock()
+	s.search.write = f
 }
 
 type searchRow struct{ run, field, text string }
@@ -250,8 +261,8 @@ const (
 	searchMaxQueue = 100000
 )
 
-// writeSearchRows writes one batch to the index; tests replace it.
-var writeSearchRows = func(s *Store, rows []searchRow) error {
+// writeSearchRows writes one batch to the index.
+func writeSearchRows(s *Store, rows []searchRow) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -303,7 +314,11 @@ func (s *Store) flushSearch() {
 	if len(rows) == 0 || s.db == nil {
 		return
 	}
-	err := writeSearchRows(s, rows)
+	write := q.write
+	if write == nil {
+		write = writeSearchRows
+	}
+	err := write(s, rows)
 	if err == nil {
 		q.fails = 0
 		return

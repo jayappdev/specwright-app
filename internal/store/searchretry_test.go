@@ -22,16 +22,14 @@ func TestSearchBatchRetries(t *testing.T) {
 	var reported []string
 	s.SetOnWriteError(func(op string, err error) { mu.Lock(); reported = append(reported, op+": "+err.Error()); mu.Unlock() })
 
-	real := writeSearchRows
-	defer func() { writeSearchRows = real }()
-	fail := 2
-	writeSearchRows = func(s *Store, rows []searchRow) error {
+	fail := 2 // read and written under the queue's lock, as flushSearch calls it
+	s.setSearchWriter(func(s *Store, rows []searchRow) error {
 		if fail > 0 {
 			fail--
 			return errors.New("database is locked (5) (SQLITE_BUSY)")
 		}
-		return real(s, rows)
-	}
+		return writeSearchRows(s, rows)
+	})
 	_ = s.SaveRun(Run{ID: "r1", Workspace: "/w", State: "done", Title: "t", Started: time.Now()})
 	_ = s.Append(bus.Event{RunID: "r1", Type: "model.text", Data: map[string]any{"text": "zanzibar pricing"}})
 	deadline := time.Now().Add(5 * time.Second)
@@ -52,7 +50,7 @@ func TestSearchBatchRetries(t *testing.T) {
 	mu.Unlock()
 
 	// a database that keeps refusing: given up and reported once
-	writeSearchRows = func(*Store, []searchRow) error { return errors.New("disk I/O error") }
+	s.setSearchWriter(func(*Store, []searchRow) error { return errors.New("disk I/O error") })
 	_ = s.Append(bus.Event{RunID: "r1", Type: "model.text", Data: map[string]any{"text": "lost words"}})
 	for i := 0; i < searchTries; i++ {
 		s.flushSearch()
