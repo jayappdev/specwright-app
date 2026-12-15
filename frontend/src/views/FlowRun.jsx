@@ -21,6 +21,7 @@ import { S, update, toast, errMsg, usageOf, fmtK, fmtMs, isCopilot, refreshExten
 import { Pill } from "../ui.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { ago } from "../lib/time.js";
+import { WHEN, inWhen, whenLabel } from "../lib/when.js";
 import { Setup } from "./flowrun/Setup.jsx";
 import { runProgress, workSteps } from "./flowrun/RunSimple.jsx";
 import { RunView } from "./flowrun/RunView.jsx";
@@ -97,6 +98,67 @@ function Sidebar({ st }) {
 
 // --- screen ---------------------------------------------------------------------------
 
+// WhenFilter: runs by when they started: the last hour, day, week or month,
+// or the last N days you type. A longer period loads more runs (loadAll).
+function WhenFilter({ ff, count }) {
+  const [typing, setTyping] = useState(false);
+  if (!ff.when && !count("") && !typing) return null; // no flow has run yet
+  const known = WHEN.some(([v]) => v === ff.when);
+  const custom = typing || (ff.when && !known);
+  const pick = (v) => {
+    const was = ff.when || "";
+    ff.when = v;
+    update();
+    // the list holds the latest 100 runs; a period needs the ones before them
+    if (!!v !== !!was) loadAll();
+  };
+  const n = (w) => count(w);
+  return (
+    <div className="fr-when">
+      <label className="fr-when-pick">
+        <span className="fchips-label">When</span>
+        <select
+          value={custom ? "custom" : ff.when || ""}
+          aria-label="Show runs from"
+          onChange={(e) => {
+            const v = e.target.value;
+            setTyping(v === "custom");
+            if (v === "custom") pick(ff.when && !known ? ff.when : "3d");
+            else pick(v);
+          }}
+        >
+          <option value="">Any time ({n("")})</option>
+          {WHEN.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l} ({n(v)})
+            </option>
+          ))}
+          <option value="custom">Last … days</option>
+        </select>
+      </label>
+      {custom && (
+        <label className="fr-when-days">
+          <span className="muted">Last</span>
+          <input
+            type="number"
+            min={1}
+            max={3650}
+            value={parseInt(ff.when, 10) || ""}
+            aria-label="Runs from the last how many days"
+            onChange={(e) => {
+              const d = Math.min(3650, Math.max(0, parseInt(e.target.value, 10) || 0));
+              if (d) pick(d + "d");
+            }}
+          />
+          <span className="muted">
+            days ({n(ff.when)} run{n(ff.when) === 1 ? "" : "s"})
+          </span>
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function FlowRun() {
   const r = frs();
   useEffect(() => {
@@ -109,7 +171,10 @@ export function FlowRun() {
   usePoll(() => S.ws && loadAll(), FLOWRUN_POLL * 1000, [S.ws?.root]);
   if (!S.ws) return <NeedWorkspace what="the flow runner" />;
   const st = r.runId ? S.flowRuns[r.runId] : null;
-  const runsOf = (id) => r.runs.filter((x) => x.workflow === id).slice(0, 6);
+  // a flow's latest runs; with a time filter, its runs in that time (more of them)
+  const when = flowFilter("runner").when || "";
+  const runsOf = (id) =>
+    r.runs.filter((x) => x.workflow === id && inWhen(x.started, when)).slice(0, when ? 20 : 6);
   return (
     <div
       className={
@@ -155,14 +220,19 @@ export function FlowRun() {
                   ? "scheduled"
                   : "manual";
             const kindOf = (f) => (f.chat ? "chat" : "flow");
+            // ran in the chosen time (Flows › Runs › When)
+            const ranIn = (f, w) => (r.runs || []).some((x) => x.workflow === f.id && inWhen(x.started, w));
             const flows = (r.flows || []).filter(
-              (f) => (!ff.run || runOf(f) === ff.run) && (!ff.kind || kindOf(f) === ff.kind),
+              (f) =>
+                (!ff.run || runOf(f) === ff.run) &&
+                (!ff.kind || kindOf(f) === ff.kind) &&
+                (!ff.when || ranIn(f, ff.when)),
             );
             const all = groupFlows(flows, ff);
             const { groups: paged, pg } = pageGroups(
               "runner",
               all.map((g) => [g.key, g.items, g]),
-              [ff.q, (ff.tags || []).join(","), ff.run, ff.kind].join("|"),
+              [ff.q, (ff.tags || []).join(","), ff.run, ff.kind, ff.when].join("|"),
             );
             const groups = paged.map(([, items, g]) => ({ ...g, items }));
             const chips = (
@@ -185,13 +255,23 @@ export function FlowRun() {
                   options={countBy(r.flows || [], kindOf, { flow: "Flows", chat: "Chatflows" })}
                   onChange={(v) => ((ff.kind = v), update())}
                 />
+                <WhenFilter
+                  ff={ff}
+                  count={(w) =>
+                    (r.runs || []).filter(
+                      (x) => inWhen(x.started, w) && (r.flows || []).some((f) => f.id === x.workflow),
+                    ).length
+                  }
+                />
               </>
             );
             if ((r.flows || []).length && !groups.length)
               return (
                 <>
                   {chips}
-                  <p className="muted u-p-4-8">No flow matches.</p>
+                  <p className="muted u-p-4-8">
+                    {ff.when ? `No flow ran in the ${whenLabel(ff.when).toLowerCase()}.` : "No flow matches."}
+                  </p>
                 </>
               );
             return (

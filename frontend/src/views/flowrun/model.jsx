@@ -60,7 +60,8 @@ export async function loadAll() {
   const r = frs();
   // Chatflows are listed too: their run is a chat's setup (Start chat)
   r.flows = (await backend.Flows().catch(() => [])) || [];
-  r.runs = await backend.FlowRuns(100).catch(() => []);
+  // with a time filter (Flows › Runs › When), the runs of a longer period
+  r.runs = await backend.FlowRuns(S.flowFilter?.runner?.when ? 500 : 100).catch(() => []);
   r.triggers = (await backend.FlowTriggers("").catch(() => [])) || [];
   r.queue = (await backend.TriggerQueue().catch(() => [])) || [];
   r.keychain = await backend.KeychainAvailable().catch(() => false);

@@ -142,3 +142,29 @@
 .ftree .chat-none {
   padding: 4px 10px;
 }
+
+/* Flows › Runs › When: a period, and "Last [n] days" for your own */
+.fr-when {
+  margin: 6px 8px;
+  font-size: 12px;
+}
+.fr-when-pick,
+.fr-when-days {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fr-when-pick select {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 2px 6px;
+}
+.fr-when-days {
+  margin-top: 5px;
+}
+.fr-when-days input {
+  width: 64px;
+  padding: 2px 6px;
+  font-size: 12px;
+}

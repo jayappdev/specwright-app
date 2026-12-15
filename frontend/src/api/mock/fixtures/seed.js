@@ -140,7 +140,27 @@ export function seed() {
         },
       }),
     ],
-    runs: [],
+    // past runs of the sample flow, a few minutes to weeks old (Flows › Runs › When)
+    runs: [
+      [3, "done"],
+      [5 * 60, "done"],
+      [2 * 1440, "failed"],
+      [10 * 1440, "done"],
+      [40 * 1440, "done"],
+    ].map(([minutes, state], i) => ({
+      id: `flow-sample-${i + 1}`,
+      workspace: "~/src/orders-service",
+      workflow: "todo-report",
+      step: "flow",
+      agent: "mock",
+      model: "",
+      state,
+      started: new Date(Date.now() - minutes * 60e3).toISOString(),
+      usage: {},
+      kind: "flow",
+      title: "TODO report",
+      ask: "path: src/main/java",
+    })),
     events: {},
     pkg: {
       proxy: { http: "", https: "", noProxy: "" },
