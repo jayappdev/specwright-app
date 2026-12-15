@@ -1,4 +1,4 @@
-# Workflow Studio tasks. `make check` runs what CI runs.
+# Flow Studio tasks. `make check` runs what CI runs.
 .PHONY: api check test test-race e2e lint vet fmt fmt-check ui-check ui-test ui-lint ui-fmt ui-fmt-check ui-build build dev devserver
 
 check: fmt-check vet test ui-check
