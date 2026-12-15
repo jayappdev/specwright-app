@@ -94,6 +94,10 @@
   overflow: auto;
   white-space: pre-wrap;
 }
+.err-boundary-x {
+  float: right;
+  margin: -4px -6px 0 8px;
+}
 .err-boundary.floating {
   position: fixed;
   top: 56px;
