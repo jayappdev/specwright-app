@@ -1,0 +1,88 @@
+# Architecture
+
+FlowWright is one Go program with a React UI inside a Wails window. Everything the UI can do goes through one object, `core.Hub`; everything that happens comes back as events on one bus.
+
+## The parts
+
+```
+frontend/src (React)          the UI: views, the store (store.js), backend.js
+   │  window.go.main.App.X()      ▲  "hub:event" (Wails events)
+   ▼                              │
+app.go (package main)         App: one bound method per UI call, most one line
+   │                              ▲
+   ▼                              │
+internal/core  ── Hub ──────► internal/bus ──► subscribers: app.go, the store's
+   │  wires every package below          recorder, the attention loop, headless
+   ▼
+agent · workflow · session · flow · flowrun · extension · builtin · store · watch · …
+```
+
+- **`main.go`** starts the window, or one of the helper modes the same binary has: `tool` (the agents' tool command where MCP is not available), `agentbridge` (the MCP server), `aishim`, `copilot-hook`, `browser-read`, `runner` (a window for one flow), `devserver`.
+- **`app.go`** is the Wails binding: about 380 methods on `App`, most a one-line call to the Hub. `nonnil.go` turns nil slices into empty ones for the UI. `devserver.go` serves the same methods over HTTP for the browser preview (`make devserver`).
+- **`cmd/headless`** runs Spec workflows with no window (CI, SSH) and replays runs.
+- **`internal/core`** is the Hub: the open workspace and the wiring. It is large (about 160 files); see the M8 backlog item for the plan to split it.
+
+## How a call travels
+
+1. A view calls `backend.Save…(…)` (`frontend/src/backend.js`). In the desktop app that is `window.go.main.App.Save…`; in the browser preview it is the dev server over HTTP, or `mockBackend.js` when there is none. The names are listed in `METHODS` in `backend.js`; `app_methods_test.go` checks them against `App`.
+2. Wails calls the bound method on `App` (`app.go`), which calls the Hub.
+3. The Hub does the work, usually through one of the packages below, and returns. Errors come back to the view as a rejected promise.
+
+## How events travel back
+
+1. Anything that happens (a run's step, a file change, a permission request, a flow's state) is a `bus.Event`, published on `Hub.Bus` (`internal/bus`). The bus's filter redacts secrets before anyone sees the event.
+2. Run events are also appended to the run's history (`internal/store`: one JSONL file per run, plus the SQLite history database for lists and search).
+3. `App.startup` subscribes to the bus and sends every event to the window as `hub:event`.
+4. In the UI, `queueHubEvent` (`frontend/src/store.js`) collects them and, once a frame, hands each to `onHubEvent`, which updates the store `S`; then the app renders once.
+
+## Packages
+
+| Package | What it does |
+|---|---|
+| `agent` | Drives the agent CLIs (Claude Code, Copilot CLI, a mock) as child processes and turns what they print into events. Never stores their credentials. |
+| `aishim` | Counts the AI a tool uses on its own (a tool that calls `claude -p` itself). |
+| `apphome` | Where FlowWright keeps its own files (`~/.flowwright`), and moving them from where earlier versions kept them. |
+| `bigout` | Tool results too large to hand to an agent whole: saved to a file, with a summary. |
+| `browser` | Reads pages of sites the person is signed in to, read-only, on allowed domains (`browse_page`). |
+| `builtin` | The built-in agent tools (`registry.go`): files, search, edit, commands, web, charts. The list is in `docs/guide/builtin-tools.md`. |
+| `bus` | The in-process event bus. |
+| `chat` | Chatflow sessions, and the per-session search index of their data. |
+| `core` | The Hub: wires everything, the open workspace, and most features' logic. |
+| `crashlog` | Keeps why the app last closed unexpectedly. |
+| `extension` | Tools (`extensions.json`), their approval, the loopback bridge the agents call, the MCP server and the `tool` command. |
+| `flow` | The flow model: inputs, steps, edges, loops, decisions, output shapes, validation, dry runs. |
+| `flowrun` | Runs a flow: its state and the walk over its steps. UI-free (a `Host` interface). |
+| `harness` | The Spec workflow's rules: who does and who approves each step, document versions, the approval record. |
+| `library` | The one shared library of flows, knowledge bases, tools, skills and scripts in `~/.flowwright/library`. |
+| `loop` | Notices an agent repeating itself. |
+| `memory` | What Chatflows remember between sessions (`.codegen/memory.db`). |
+| `safeenv` | Keeps secrets out of the environment of commands the app starts. |
+| `session` | The state machine of one run of one step. |
+| `speckit` | Downloads GitHub Spec Kit and sets a project up with it. |
+| `sqlitex` | Safe SQLite file names. |
+| `storage` | Where a folder's `.codegen` files live (in `~/.flowwright/projects`, linked from the folder). |
+| `store` | Run history (JSONL and SQLite), the usage ledger, search, replay. Everything written is redacted. |
+| `trace` | Indexes a Spec Kit feature's documents by section and keeps its items (requirements, design, tasks) with their checks. |
+| `watch` | Polls the workspace for file changes and attributes them to the running step. |
+| `workflow` | Spec workflows: steps, approval gates, budgets, prompt composition, the step runner. |
+
+## Where things are kept
+
+- **FlowWright's own data:** `~/.flowwright/data` (history, settings, the Spec Kit download). See `internal/apphome`.
+- **A project's working files:** `<project>/.codegen`, a link to `~/.flowwright/projects/<…>` (`internal/storage`). The project keeps its code, specs, `record.jsonl` and the agents' instructions.
+- **The shared library:** `~/.flowwright/library`, linked from each project's `.codegen`.
+
+## Frontend
+
+- `frontend/src/App.jsx` holds the screens (`VIEWS`, `SECTIONS`), the sidebar and the global dialogs.
+- `store.js` is the one store: a mutable object `S`, `update()` to re-render, and the handlers of backend events.
+- `views/` are the screens; `components/` and the root hold shared pieces. There is no router and no state library.
+- `mockBackend.js` stands in for the Hub in the browser preview; it is loaded only there.
+- Built by esbuild (`frontend/build.mjs`) into `frontend/dist`, which `main.go` embeds.
+
+## Tests
+
+- Go: `go test ./...`; most of `internal/core`'s tests start a real Hub on a temporary folder (`newHub`).
+- End to end: `make e2e` drives the app layer with a fake `claude` (`e2e/fakeclaude`).
+- UI: Vitest (`npm --prefix frontend test`), pure logic only.
+- `make check` runs what CI runs.

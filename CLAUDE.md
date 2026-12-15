@@ -1,0 +1,26 @@
+# FlowWright: notes for coding agents
+
+A Go (Wails) desktop app with a React UI. Read `docs/architecture.md` first: how a UI call reaches `core.Hub` and how events come back.
+
+## Commands
+
+- `make check`: what CI runs (gofmt, vet, Go tests, UI lint, format, tests and build). Run it before calling work done.
+- `go test ./internal/core -run Name`: one Go test. `make e2e`: the end-to-end tests (fake agent CLI).
+- `npm --prefix frontend test`, `npm --prefix frontend run lint`.
+- `make dev`: the UI in a browser on http://localhost:5173 with the mock backend. `make devserver` then `make dev`: the real Go backend.
+- After changing `internal/builtin/registry.go`: `go run ./scripts/gen-builtins` (the browser preview's copy and `docs/guide/builtin-tools.md`).
+
+## Conventions
+
+- A new UI call: a method on `App` in `app.go`, its name in `METHODS` in `frontend/src/backend.js`, and an implementation in `frontend/src/mockBackend.js`. `app_methods_test.go` checks the first two.
+- Everything that happens is a `bus.Event`. Run events are also recorded by `internal/store`, which redacts them.
+- Paths an agent or tool gives are confined to the workspace. Secrets never go to disk or into child processes' environments unasked (`internal/safeenv`).
+- UI text: plain words, sentence case, no jargon; the person is "you".
+- Comments say why, in full sentences. Tests sit next to the code.
+- Check UI changes in the browser preview at 900 px wide, in one light and one dark theme.
+
+## Where things are
+
+- `docs/backlog/`: the work lists, with a Done note on each finished row.
+- `docs/guide/`: the user manual. `docs/code-review/`, `docs/security/`, `docs/ui-review/`: dated reviews.
+- `docs/glossary.md`: the product's words.
