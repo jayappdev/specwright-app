@@ -2,8 +2,19 @@
 // each tool call becomes a step with a kind and a title, and the steps a
 // one-line summary: "Read 2 files, loaded 1 skill, used 3 tools".
 
+// toolBase is a tool call's name without the way the agent reached it:
+// mcp__agentbridge__read_file (Claude Code), agentbridge-read_file (Copilot
+// with MCP) and specwright_read_file (Copilot through the app's own
+// extension, whose specwright_tool is extension_managed) are all read_file.
+// The "specwright" in those names is internal; people see the tool's name.
+export const toolBase = (tool = "") =>
+  String(tool || "")
+    .replace(/^mcp__agentbridge__|^agentbridge-/, "")
+    .replace(/^specwright_tool$/, "extension_managed")
+    .replace(/^specwright_/, "");
+
 const base = (tool = "") =>
-  String(tool)
+  toolBase(tool)
     .replace(/^mcp__[a-z0-9]+__/i, "")
     .replace(/^builtin:/, "");
 

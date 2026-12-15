@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { humanize, stepOf, summarize } from "./activity.js";
+import { humanize, stepOf, summarize, toolBase } from "./activity.js";
 
 describe("activity", () => {
   it("humanizes tool names", () => {
@@ -86,5 +86,15 @@ describe("saved files", async () => {
     expect(linkSaved("Already out/charts/sales-20261204.svg", savedFiles(calls))).toBe(
       "Already out/charts/sales-20261204.svg",
     );
+  });
+});
+
+describe("toolBase", () => {
+  it("shows the tool's name however the agent reached it", () => {
+    expect(toolBase("mcp__agentbridge__read_file")).toBe("read_file");
+    expect(toolBase("agentbridge-read_file")).toBe("read_file");
+    expect(toolBase("specwright_read_file")).toBe("read_file");
+    expect(toolBase("specwright_tool")).toBe("extension_managed");
+    expect(toolBase("Read")).toBe("Read");
   });
 });

@@ -11,6 +11,7 @@ import { Linkify as FileLinkify } from "../FileLinks.jsx";
 import { FileView, loadFileInto } from "../FileView.jsx";
 import { AiProgress } from "../AiProgress.jsx";
 import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
+import { toolBase } from "../lib/activity.js";
 
 // the open file's content (PreviewFile result), shown with the shared FileView
 const view = () => (S.files.view ||= {});
@@ -366,9 +367,9 @@ function Assistant({ onHide }) {
           {calls.length > 0 && (
             <div className="fa-steps">
               {calls.map((c, k) => {
-                const name = /extension_managed$/.test(c.call.tool || "")
+                const name = /extension_managed$/.test(toolBase(c.call.tool))
                   ? "project tool " + (c.call.args?.name || "")
-                  : (c.call.tool || "").replace(/^mcp__agentbridge__/, "");
+                  : toolBase(c.call.tool);
                 const arg =
                   c.call.args?.path ||
                   c.call.args?.file_path ||

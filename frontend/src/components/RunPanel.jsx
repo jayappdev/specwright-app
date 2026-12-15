@@ -27,6 +27,7 @@ const ACT_SHOWN = 300;
 const placeOf = cached((evs) => new Map(evs.map((e, i) => [e, i])));
 import { timeSplit } from "../lib/timeSplit.js";
 import { Pill, Chip, Stat, Tabs, TabPanel } from "../ui.jsx";
+import { toolBase } from "../lib/activity.js";
 
 const EV_TONE = {
   flow: "--activity-accent",
@@ -56,7 +57,7 @@ const DBG_FILTERS = [
 
 const sec = (ms) =>
   ms == null ? "" : ms < 1000 ? "+" + ms + "ms" : "+" + (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + "s";
-const shortTool = (t) => String(t || "").replace(/^mcp__agentbridge__|^agentbridge-/, "");
+const shortTool = toolBase;
 
 // One line of the Activity tab: an icon, what happened, and when.
 function Act({ e, kind = "", children, extra }) {

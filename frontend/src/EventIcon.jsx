@@ -3,6 +3,7 @@
 // searching, running commands, AI requests and answers, files, reviews,
 // flow steps, outputs, errors.
 
+import { toolBase } from "./lib/activity.js";
 const g = (d) => (
   <svg
     viewBox="0 0 16 16"
@@ -192,7 +193,7 @@ const COLOR = {
 
 // The glyph for a tool name.
 export function toolGlyph(tool = "") {
-  const t = String(tool).replace(/^mcp__agentbridge__|^agentbridge-/, "");
+  const t = toolBase(tool);
   if (/extension_managed$/.test(t)) return "pkg";
   if (/^(read_file|Read|view|NotebookRead)$/i.test(t)) return "read";
   if (

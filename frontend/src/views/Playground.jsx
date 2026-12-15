@@ -67,7 +67,7 @@ import { Automate } from "../components/AutomateWizard.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
-import { stepOf, linkSaved, savedFiles } from "../lib/activity.js";
+import { stepOf, linkSaved, savedFiles, toolBase } from "../lib/activity.js";
 
 // an Ask AI list row's state: a conversation's last answer, or a flow run's
 const ITEM_STATE = {
@@ -392,9 +392,9 @@ function callFiles(runId, n, res) {
 export function ToolCallBody({ c, n, runId }) {
   const { call, res, ext } = c,
     args = call.args || {};
-  const name = /extension_managed$/.test(call.tool || "")
+  const name = /extension_managed$/.test(toolBase(call.tool))
     ? `project tool → ${args.name || "?"}`
-    : (call.tool || "").replace(/^mcp__agentbridge__/, "");
+    : toolBase(call.tool);
   const output = ext?.output ?? res?.output;
   return (
     <div className="pg-tool-body">
@@ -679,7 +679,7 @@ function SavedVersions({ calls }) {
   const saved = [];
   for (const c of calls) {
     const a = c.call.args || {};
-    const name = (c.call.tool || "").replace(/^mcp__agentbridge__/, "");
+    const name = toolBase(c.call.tool);
     const isSave =
       /save_flow$/.test(name) || (/extension_managed$/.test(name) && /save_flow$/.test(a.name || ""));
     const out = c.ext?.output ?? c.res?.output ?? "";
@@ -1078,7 +1078,7 @@ function filesRead(turns) {
   const seen = new Set();
   for (const t of turns)
     for (const c of toolCalls(S.events[t.id] || [])) {
-      const name = (c.call.tool || "").replace(/^mcp__agentbridge__/, "");
+      const name = toolBase(c.call.tool);
       if (!/^(read_file|Read|view|read)$/i.test(name)) continue;
       const a = c.call.args || {};
       const f = a.path || a.file_path || a.file;
