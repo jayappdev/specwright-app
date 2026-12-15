@@ -1664,6 +1664,78 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "data_diff",
+    "title": "Compare datasets",
+    "group": "read",
+    "description": "Compare two datasets row by row: which rows were added, removed or changed (and in which fields), matched by key (e.g. id). Each side inline (a list, or JSON as text) or a .json, .jsonl or .csv file; rows_path picks the list inside an object. 7, 7.0 and \"7\" are the same; exact turns that off. For files as text: file_compare.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "description": "The newer rows"
+        },
+        "after_path": {
+          "description": "Or: a .json, .jsonl or .csv file",
+          "type": "string"
+        },
+        "before": {
+          "description": "The older rows (a list of objects, or JSON as text)"
+        },
+        "before_path": {
+          "description": "Or: a .json, .jsonl or .csv file",
+          "type": "string"
+        },
+        "exact": {
+          "description": "Values must match exactly (no number or space leniency)",
+          "type": "boolean"
+        },
+        "fields": {
+          "description": "Compare only these fields",
+          "items": {
+            "description": "field",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "format": {
+          "description": "text (default) or json: {added, removed, changed: [{key, changes: [{field, before, after}]}], unchanged, …Count}",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "ignore": {
+          "description": "Fields to leave out, e.g. updated_at",
+          "items": {
+            "description": "field",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "description": "The field(s) that identify a row; without it rows are compared whole",
+          "items": {
+            "description": "field",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "max_rows": {
+          "description": "List at most this many rows per kind (default 100)",
+          "type": "integer"
+        },
+        "rows_path": {
+          "description": "Where the list is inside each side, e.g. data.items",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "export_doc",
     "title": "Export document",
     "group": "edit",

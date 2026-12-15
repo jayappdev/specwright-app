@@ -164,7 +164,7 @@ func (h *Hub) ExecutedIn(runs []string) string { return h.executedIn(runs) }
 // readOnlyTools only look around (files, search, the index): listed by
 // name and target, without their output.
 var readOnlyTools = map[string]bool{"read": true, "read_file": true, "glob": true, "grep": true, "ls": true, "list_directory": true,
-	"file_search": true, "text_search": true, "read_outline": true, "read_symbol": true, "read_document": true, "secret_scan": true, "validate_data": true, "spec_index": true, "app_guide": true, "todowrite": true, "view": true}
+	"file_search": true, "text_search": true, "read_outline": true, "read_symbol": true, "read_document": true, "secret_scan": true, "validate_data": true, "data_diff": true, "spec_index": true, "app_guide": true, "todowrite": true, "view": true}
 
 // executedIn is what ran in a conversation's runs, for the flow builder:
 // each tool call and command with its arguments, whether it worked, and

@@ -16,7 +16,7 @@ designer's palette and the Start page's + menu group tools by them.
 - **Data transformers** turn data into another form: a diagram into text
   or text into a diagram, Markdown into HTML, rows into a table, chart or
   document. Built in: `chart`, `table`, `dashboard`, `json_report`,
-  `export_doc`, `template_render`, `validate_data`, `file_compare`, `jsonata` (a JSONata expression on JSON:
+  `export_doc`, `template_render`, `validate_data`, `data_diff`, `file_compare`, `jsonata` (a JSONata expression on JSON:
   exact totals, lists and shapes — the AI uses it in chats on large tool
   results; flows have Transform › JSONata).
 - **Knowledge** finds and reads what the project knows: files, docs,
@@ -338,6 +338,27 @@ bad answer stops the flow there instead of three steps later.
 - `fail` makes problems an error, so the step fails; without it the
   result says Valid or Not valid. `max_errors` (default 50) limits the
   list.
+
+## Built-in tool: data_diff
+
+Compares two datasets row by row, matched by a key: which rows were
+added, which were removed, and which changed and in which fields. Use
+it for "what changed since yesterday" in a scheduled flow: keep
+yesterday's rows with `state_store` or in a file, and compare.
+
+- Each side is inline (`before`, `after`: a list, or JSON as text) or a
+  file (`before_path`, `after_path`: `.json`, `.jsonl` or `.csv`).
+  `rows_path` (e.g. `data.items`) finds the list inside a side that is
+  an object, such as an API's answer.
+- `key` is the field, or fields, that identify a row (`id`, or `sku`
+  and `shop`). Without a key rows are compared whole, so a changed row
+  shows as one removed and one added.
+- Values that are the same number (`7`, `7.0`, `"7"`) or the same text
+  apart from surrounding spaces count as equal, since CSV exports and
+  APIs write them differently; `exact` turns that off. `ignore` leaves
+  fields out (`updated_at`); `fields` compares only those named.
+- The lists stop at `max_rows` (default 100); the counts are always
+  complete. `format` json gives the rows and changes as data.
 
 ## Built-in tool: http_request
 

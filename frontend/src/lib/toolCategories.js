@@ -77,6 +77,7 @@ const BUILTIN = {
     "export_doc",
     "template_render",
     "validate_data",
+    "data_diff",
     "file_compare",
     "jsonata",
   ],

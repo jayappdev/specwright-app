@@ -50,6 +50,17 @@ const EXAMPLES = {
   test_runner: { format: "text" },
   affected_tests: { dry_run: true },
   export_doc: { path: "README.md", to: "html", out: "exports/readme.html" },
+  data_diff: {
+    before: [
+      { id: 1, price: 4 },
+      { id: 2, price: 6 },
+    ],
+    after: [
+      { id: 1, price: 4.5 },
+      { id: 3, price: 2 },
+    ],
+    key: ["id"],
+  },
   validate_data: {
     data: '{"id": 7, "price": "12,50"}',
     schema: {
