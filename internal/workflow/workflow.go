@@ -74,6 +74,9 @@ type Step struct {
 	Optional bool   `json:"optional,omitempty"`
 	Status   string `json:"status"` // pending|running|paused|done|failed|cancelled|interrupted
 	LastRun  string `json:"lastRun,omitempty"`
+	// Rejected: a failed step's run was rejected by a person, not stopped
+	// by an error
+	Rejected bool `json:"rejected,omitempty"`
 	// Queue: how its open items run apart from the phase's own run
 	Queue *Queue `json:"queue,omitempty"`
 	// Guide is how to run the step in this project (the Spec Kit skill to
@@ -143,6 +146,9 @@ type Workflow struct {
 	Name    string `json:"name"`
 	Model   string `json:"model,omitempty"`
 	Budget  Budget `json:"budget"`
+	// Since: when it was last started over (Reset); what it spent counts
+	// from then (core.WorkflowSpend)
+	Since time.Time `json:"since,omitzero"`
 	// Context narrows what the steps bring in (chosen on Choose input).
 	Context RunContext `json:"context"`
 	Steps   []Step     `json:"steps"`

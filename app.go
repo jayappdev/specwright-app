@@ -287,6 +287,9 @@ func (a *App) EstimateWorkflow() (core.WorkflowEstimate, error) {
 	return ok(a.hub.EstimateWorkflow())
 }
 
+// WorkflowSpend is what the open workflow's runs spent, all of them.
+func (a *App) WorkflowSpend() (core.WorkflowSpend, error) { return ok(a.hub.WorkflowSpend()) }
+
 // ModelMultipliers are the Copilot model multipliers set in Settings.
 func (a *App) ModelMultipliers() map[string]float64 { return a.hub.ModelMultipliers() }
 

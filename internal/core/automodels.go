@@ -48,7 +48,15 @@ func (h *Hub) tierModel(tier string) string {
 	if !ok {
 		return ""
 	}
-	if m := pickTier(ml.Models(h.ctx), tier); m != nil {
+	// only the models the account has not refused (modelfallback.go)
+	skip := h.unavailableModels(h.agentName)
+	var ms []agent.ModelInfo
+	for _, m := range ml.Models(h.ctx) {
+		if !skip[m.ID] {
+			ms = append(ms, m)
+		}
+	}
+	if m := pickTier(ms, tier); m != nil {
 		return m.ID
 	}
 	return ""

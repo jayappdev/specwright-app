@@ -1726,6 +1726,7 @@ export function createMockBackend(methods) {
         model_calls: r.usage.model_calls,
       });
       live = null;
+      st.rejected = final === "failed" && reason === "rejected"; // as the app: hub.go onStepStatus
       setStatus(st, final, run.id);
     })();
     return run.id;
@@ -10349,6 +10350,15 @@ export function createMockBackend(methods) {
       for (const s of w.steps) if (s.status !== "done") steps.push(await api.StepEstimate(s.id));
       const sum = (k) => steps.reduce((a, e) => a + e[k], 0);
       return { unit: "premium", low: sum("low"), high: sum("high"), steps };
+    },
+    // every run of the open workflow since it was last started over
+    async WorkflowSpend() {
+      const w = await api.Workflow();
+      const rs = db.runs.filter(
+        (r) => r.workflow === (w.id || "speckit") && (!w.since || r.started >= w.since),
+      );
+      const sum = (k) => rs.reduce((a, r) => a + ((r.usage || {})[k] || 0), 0);
+      return { runs: rs.length, premiumRequests: sum("premium_requests"), costUSD: sum("cost_usd") };
     },
     async ModelMultipliers() {
       return { ...(db.multipliers || {}) };

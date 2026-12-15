@@ -209,17 +209,42 @@ func cleanCell(c string) string {
 }
 
 // splitList: "a, b; c" as its items; "no test", "none" and "-" as none.
+// A comma inside parentheses or backticks, or between digits (File.java:18,26),
+// does not split; a markdown link is its text.
 func splitList(s string) []string {
 	s = strings.TrimSpace(s)
 	switch strings.ToLower(strings.Trim(s, ".* ")) {
 	case "", "-", "—", "none", "no test", "no tests", "n/a":
 		return nil
 	}
+	s = mdLinkRE.ReplaceAllString(s, "$1")
 	var out []string
-	for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ';' }) {
-		if p = strings.Trim(strings.TrimSpace(p), "`*"); p != "" {
+	add := func(p string) {
+		p = strings.TrimSpace(p)
+		p = strings.ReplaceAll(p, "`", "")
+		if p = strings.Trim(p, "* "); p != "" {
 			out = append(out, p)
 		}
 	}
+	depth, tick, from := 0, false, 0
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '`':
+			tick = !tick
+		case c == '(' && !tick:
+			depth++
+		case c == ')' && !tick && depth > 0:
+			depth--
+		case (c == ',' || c == ';') && !tick && depth == 0:
+			if c == ',' && i > 0 && i+1 < len(s) && isDigit(s[i-1]) && isDigit(s[i+1]) {
+				continue
+			}
+			add(s[from:i])
+			from = i + 1
+		}
+	}
+	add(s[from:])
 	return out
 }
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }

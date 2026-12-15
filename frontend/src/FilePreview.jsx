@@ -27,7 +27,8 @@ function back() {
   update();
 }
 
-// loadChanges: the Changes tab's diff, against git's last commit
+// loadChanges: the Changes tab's diff, against git's last commit, or the
+// commit the open piece of work started from (filechanges.go)
 function loadChanges(p) {
   const path = p.data.path;
   p.diff = { loading: true };
@@ -126,7 +127,7 @@ export function FilePreview() {
             value={tab}
             onChange={show}
           />
-          {tab === "changes" && <small className="muted">Since the last commit</small>}
+          {tab === "changes" && <small className="muted">Since {p.diff?.since || "the last commit"}</small>}
         </div>
       )}
       <div

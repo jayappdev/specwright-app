@@ -73,6 +73,9 @@ type FileDiff struct {
 	Rows   []DiffRow `json:"rows,omitempty"`
 	Binary bool      `json:"binary,omitempty"`
 	Note   string    `json:"note,omitempty"` // why there are no rows
+	// Since: what the file is compared with, in words (the file preview:
+	// "the last commit", "this work started")
+	Since string `json:"since,omitempty"`
 }
 
 func git(dir string, args ...string) ([]byte, error) {

@@ -33,7 +33,8 @@ const KIND = {
 };
 
 const FILTERS = {
-  touched: (r) => !!r.kind,
+  // what the work adds, changes or removes (a requirement it keeps is not)
+  touched: (r) => !!r.kind && r.kind !== "KEEP",
   ADD: (r) => r.kind === "ADD",
   CHANGE: (r) => r.kind === "CHANGE",
   REMOVE: (r) => r.kind === "REMOVE",
