@@ -10605,10 +10605,13 @@ export function createMockBackend(methods) {
       if (r) r({ cancel: true });
     },
   };
-  for (const m of methods)
-    if (!api[m])
-      api[m] = async () => {
-        throw new Error(m + " is not available in the browser preview");
-      };
+  // what the mock leaves out answers with an error (mockBackend.test.js
+  // keeps that list known)
+  const missing = methods.filter((m) => !api[m]);
+  for (const m of missing)
+    api[m] = async () => {
+      throw new Error(m + " is not available in the browser preview");
+    };
+  Object.defineProperty(api, "missing", { value: missing });
   return api;
 }

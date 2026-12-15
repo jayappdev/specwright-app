@@ -1,5 +1,5 @@
 # FlowWright tasks. `make check` runs what CI runs.
-.PHONY: check test test-race e2e vet fmt fmt-check ui-check ui-test ui-lint ui-fmt ui-fmt-check ui-build build dev devserver
+.PHONY: api check test test-race e2e vet fmt fmt-check ui-check ui-test ui-lint ui-fmt ui-fmt-check ui-build build dev devserver
 
 check: fmt-check vet test ui-check
 
@@ -17,6 +17,11 @@ e2e:
 
 vet:
 	go vet ./...
+
+# the UI's list of backend methods and their TypeScript declarations,
+# generated from App (app.go); TestAPIFiles fails when they are stale
+api:
+	go test -run TestAPIFiles -update -count=1 .
 
 fmt:
 	gofmt -w $$(git ls-files --cached --others --exclude-standard '*.go')
