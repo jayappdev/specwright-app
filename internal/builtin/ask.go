@@ -27,14 +27,22 @@ type Question struct {
 	Recommended []string `json:"recommended,omitempty"` // options from Options
 	AllowOther  bool     `json:"allowOther,omitempty"`  // the person may write their own answer
 	Why         string   `json:"why,omitempty"`         // why the recommendation, shown with it
+	// Optional: may be left empty (a text field with no options, such as a
+	// comment)
+	Optional bool `json:"optional,omitempty"`
+	// Default: a text field's starting value (taken when nobody answers)
+	Default string `json:"default,omitempty"`
 }
 
 // AskRequest is what the dialog shows.
 type AskRequest struct {
-	Title     string        `json:"title,omitempty"`
-	Intro     string        `json:"intro,omitempty"`
-	Questions []Question    `json:"questions"`
-	Timeout   time.Duration `json:"-"`
+	Title     string     `json:"title,omitempty"`
+	Intro     string     `json:"intro,omitempty"`
+	Questions []Question `json:"questions"`
+	// For: the person a flow's human task is assigned to; the dialog says
+	// so and asks whoever answers to confirm they are that person
+	For     string        `json:"for,omitempty"`
+	Timeout time.Duration `json:"-"`
 }
 
 // Answer is a person's answer to one question.
@@ -112,6 +120,7 @@ func parseQuestions(v any) ([]Question, error) {
 				opts = append(opts, o)
 			}
 		}
+		q.Default = strings.TrimSpace(q.Default)
 		if len(opts) < 2 && !q.AllowOther {
 			return nil, fmt.Errorf("%q needs at least two options (or allowOther)", q.Question)
 		}
@@ -197,7 +206,7 @@ func recommendedReply(qs []Question) AskReply {
 		if len(sel) == 0 && len(q.Options) > 0 {
 			sel = q.Options[:1]
 		}
-		r.Answers = append(r.Answers, Answer{ID: q.ID, Selected: append([]string{}, sel...)})
+		r.Answers = append(r.Answers, Answer{ID: q.ID, Selected: append([]string{}, sel...), Other: q.Default})
 	}
 	return r
 }

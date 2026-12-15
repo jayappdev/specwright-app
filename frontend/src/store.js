@@ -743,6 +743,7 @@ export function onHubEvent(e) {
           id: e.id,
           title: e.title || "",
           intro: e.intro || "",
+          for: e.for || "",
           questions: e.questions || [],
           deadline: e.deadline,
           step: e.step || "",

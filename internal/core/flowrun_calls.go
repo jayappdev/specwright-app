@@ -65,9 +65,12 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 		}
 		// built-ins take their data through their fields; the connected
 		// steps' output is still saved for {{input_file}}
-		if name == BuiltinPrefix+RunFlowTool {
+		switch name {
+		case BuiltinPrefix + RunFlowTool:
 			res = h.subflowStep(ctx, fr, step, args, timeout) // subflow.go
-		} else {
+		case BuiltinPrefix + HumanTaskTool:
+			res = h.humanTaskStep(ctx, fr, step, args) // humantask.go
+		default:
 			res = h.runFlowBuiltin(ctx, e, args, timeout)
 		}
 	} else {

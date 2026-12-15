@@ -3,17 +3,26 @@
 // recommended answers are chosen already, you change what you want (or
 // write your own where allowed) and send. The call waits until you answer,
 // go with the recommendations, or its time runs out.
+// A flow's human task (core/humantask.go) comes the same way, with who it
+// is for, text fields (no options) and optional questions.
 import { useEffect, useState } from "react";
 import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Logo } from "./Logo.jsx";
 
-// the recommendations as the starting answers
+// a question answered in words only
+const textOnly = (q) => q.allowOther && !(q.options || []).length;
+
+// the recommendations (and a text field's default) as the starting answers
 const initial = (qs) =>
   Object.fromEntries(
     (qs || []).map((q) => [
       q.id,
-      { selected: [...(q.recommended?.length ? q.recommended : [])], other: "", useOther: false },
+      {
+        selected: [...(q.recommended?.length ? q.recommended : [])],
+        other: q.default || "",
+        useOther: textOnly(q) && !!q.default,
+      },
     ]),
   );
 
@@ -68,7 +77,7 @@ export function QuestionPrompt() {
   const set = (q, a) => setAns({ ...ans, [q.id]: { ...(ans[q.id] || { selected: [] }), ...a } });
   const unanswered = (req.questions || []).filter((q) => {
     const a = ans[q.id];
-    return !a || (!a.selected.length && !(a.useOther && a.other.trim()));
+    return !q.optional && (!a || (!a.selected.length && !(a.useOther && a.other.trim())));
   });
   const flow = S.flowRuns[req.run];
   return (
@@ -91,7 +100,19 @@ export function QuestionPrompt() {
           )}
         </div>
         <p className="wf-desc">
-          {flow ? (
+          {req.for ? (
+            <>
+              A task for <b>{req.for}</b>
+              {flow ? (
+                <>
+                  {" "}
+                  from the flow <b>{flow.flowName}</b>
+                </>
+              ) : null}
+              . Answer it only if you are {req.for}, or answer for them with their say-so: your answer is
+              recorded in their name.{" "}
+            </>
+          ) : flow ? (
             <>
               The flow <b>{flow.flowName}</b> waits at <b>{req.step}</b> for your answers.{" "}
             </>
@@ -100,9 +121,13 @@ export function QuestionPrompt() {
               The agent asks during <b>{req.step}</b>.{" "}
             </>
           ) : null}
-          The recommended answers are chosen already.
+          {req.for ? "The defaults are filled in already." : "The recommended answers are chosen already."}
           {req.deadline && left(req.deadline) && (
-            <> Without an answer in {left(req.deadline)}, the recommendations are taken.</>
+            <>
+              {" "}
+              Without an answer in {left(req.deadline)},{" "}
+              {req.for ? "the flow does what it was set to do then." : "the recommendations are taken."}
+            </>
           )}
         </p>
         {req.intro && <p>{req.intro}</p>}
@@ -142,7 +167,17 @@ export function QuestionPrompt() {
                     <b>Why the recommendation:</b> {q.why}
                   </p>
                 )}
-                {q.allowOther && (
+                {textOnly(q) && (
+                  <textarea
+                    className="qp-text"
+                    rows={2}
+                    value={a.other || ""}
+                    aria-label={q.question}
+                    placeholder={q.optional ? "Optional" : "Your answer"}
+                    onChange={(e) => set(q, { other: e.target.value, useOther: true, selected: [] })}
+                  />
+                )}
+                {q.allowOther && !textOnly(q) && (
                   <label className="qp-opt qp-other">
                     <input
                       type={q.multiple ? "checkbox" : "radio"}
@@ -182,7 +217,7 @@ export function QuestionPrompt() {
             Send answers
           </button>
           <button className="btn secondary" type="button" disabled={busy} onClick={() => send(true)}>
-            Use the recommendations
+            {req.for ? "Use the defaults" : "Use the recommendations"}
           </button>
         </div>
       </form>

@@ -68,6 +68,19 @@ Every run screen (Spec workflow, Playground, Run flows, History) links the folde
 
 **Continuing:** in the Playground, *Continue this conversation* (or *Refer to earlier runs…* to pick any prompts, workflow steps or flow runs; Run flows and History have *Continue in the playground*) makes the next prompt carry the earlier runs: their questions, answers (shortened) and results folders, oldest first, so the agent can read more. Follow-ups chain into threads shown above the new question. Headless: `headless -prompt "…" -continue <run-id>[,<run-id>…]`.
 
+### A human task
+
+The **Human task** step (in the palette, or a Tool step with `builtin:human_task`) waits for a named person: to approve or reject, to fill in a small form, or both.
+
+- **Task** is what they are asked to do; **For** names the person (from the project's people, or any name); **Instructions** can use `{{input}}` and other steps' results.
+- **Form fields**: each has a name, a label, choices (none: free text), a default, and can be optional. A comment box is always there.
+- **Wait** is how long it waits (60 minutes unless you say, at most 7 days). **Without an answer**: take the defaults, take them and approve or reject, or fail the step. An approval nobody gave counts as rejected unless you choose approve.
+- **When they reject**: stop the flow (the default), or go on and let the next steps look at the decision.
+- The step's result is JSON: `decision` (approved or rejected), `fields` by name, `comment`, `answered_by` (the person, or `nobody`) and `note`.
+- It shows in the questions dialog of whoever runs the flow, with who it is for; the answer is recorded in that person's name in Settings › Approvals › Record. A desktop notification says a task is waiting.
+
+Not yet: sending the task to another person's computer or by email. The person answers in Workflow Studio on the computer that runs the flow, and the flow waits only while the app (or the background runner) is running; a restart ends the run.
+
 ### A flow as a step, and a flow other agents can run
 
 **Run a flow** (in the steps list) runs another of the project's flows as one step: choose the flow, and its inputs appear as fields (any `{{…}}` works in them). The step waits for that flow's run and passes its outputs on: a single output as it is, several as one JSON object by output title (JSON outputs as JSON). The called flow's run is an ordinary run in Runs and Run History, tagged "from a flow step"; it never pauses for review, and its commands and outgoing calls need their own approvals. Stopping the calling run stops it too. A flow cannot call itself, directly or through other flows, and calls nest at most four deep.

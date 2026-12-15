@@ -108,6 +108,11 @@
   flex: 1;
   min-width: 0;
 }
+.qp-text {
+  width: 100%;
+  margin-top: 4px;
+  font: inherit;
+}
 .qp-why {
   margin: 4px 6px 0;
   font-size: 12px;
@@ -156,4 +161,24 @@
 .secret-optional {
   font-size: 12px;
   margin-top: 2px;
+}
+
+/* a human task's form fields in the step inspector (Inspector.jsx HumanTaskArgs) */
+.ht-field {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 4px 6px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ht-field input:not([type="checkbox"]) {
+  min-width: 0;
+  width: 100%;
+}
+.ht-field .check {
+  font-size: 12px;
+}
+.ht-field .icon-btn {
+  justify-self: end;
 }

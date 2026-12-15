@@ -592,6 +592,8 @@ function InputsEditor() {
 
 function ArgsEditor({ node, args, toolName, extraVars, aiFills }) {
   if (toolName === "builtin:run_flow") return <SubflowArgs node={node} args={args} extraVars={extraVars} />;
+  if (toolName === "builtin:human_task")
+    return <HumanTaskArgs node={node} args={args} extraVars={extraVars} />;
   const t = tools().find((x) => x.name === toolName);
   if (!t) return <p className="muted">Choose a tool.</p>;
   if (!(t.params || []).length) return <p className="muted">{t.name} takes no parameters.</p>;
@@ -842,6 +844,183 @@ function SubflowArgs({ node, args, extraVars }) {
         ),
       )}
       {id && cache[id] && !ins.length && <p className="muted fl-help">That flow has no inputs.</p>}
+      <VarChips node={node} extra={extraVars} />
+    </>
+  );
+}
+
+// A human task (core/humantask.go): who it is for, what they are asked,
+// the form, and what happens without an answer.
+const NO_ANSWER = [
+  ["defaults", "Take the defaults"],
+  ["approve", "Defaults, and approve"],
+  ["reject", "Defaults, and reject"],
+  ["fail", "Fail the step"],
+];
+function HumanTaskArgs({ node, args, extraVars }) {
+  const [people, setPeople] = useState([]);
+  useEffect(() => {
+    backend
+      .People()
+      .then((p) => setPeople(p || []))
+      .catch(() => {});
+  }, []);
+  const set = (k, v) => {
+    if (v === "" || v == null) delete args[k];
+    else args[k] = String(v);
+    changed();
+  };
+  let fields = [];
+  try {
+    fields = JSON.parse(args.fields || "[]");
+    if (!Array.isArray(fields)) fields = [];
+  } catch {
+    fields = [];
+  }
+  const setFields = (fs) => set("fields", fs.length ? JSON.stringify(fs) : "");
+  const setField = (i, patch) => setFields(fields.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const approval = args.approval === "true";
+  return (
+    <>
+      <Field label="Task *" hint="What the person is asked to do; the dialog's title.">
+        <input
+          value={args.title || ""}
+          placeholder="e.g. Sign off the release notes"
+          {...track}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </Field>
+      <Field label="For" hint="The person who answers. Their answer is recorded in their name.">
+        <input
+          list={"people-" + node.id}
+          value={args.assignee || ""}
+          placeholder={people.length ? "Choose or type a name" : "A name"}
+          onChange={(e) => set("assignee", e.target.value)}
+        />
+        <datalist id={"people-" + node.id}>
+          {people.map((p) => (
+            <option key={p.name} value={p.name} />
+          ))}
+        </datalist>
+      </Field>
+      <Field label="Instructions" hint="What they need to know. {{input}} is what the step before gave.">
+        <textarea
+          rows={3}
+          value={args.instructions || ""}
+          {...track}
+          onChange={(e) => set("instructions", e.target.value)}
+        />
+      </Field>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={approval}
+          onChange={(e) => set("approval", e.target.checked ? "true" : "")}
+        />{" "}
+        Ask them to approve or reject
+      </label>
+      {approval && (
+        <Field label="When they reject">
+          <select
+            value={args.on_reject || "stop"}
+            onChange={(e) => set("on_reject", e.target.value === "stop" ? "" : e.target.value)}
+          >
+            <option value="stop">Stop the flow</option>
+            <option value="continue">Go on (the next steps get the decision)</option>
+          </select>
+        </Field>
+      )}
+      <div className="field">
+        <span className="muted">Form fields</span>
+        {fields.map((x, i) => (
+          <div key={i} className="ht-field">
+            <input
+              className="u-mono"
+              value={x.name || ""}
+              placeholder="name"
+              aria-label={`Field ${i + 1}: name`}
+              onChange={(e) => setField(i, { name: e.target.value.replace(/[^A-Za-z0-9_]/g, "") })}
+            />
+            <input
+              value={x.label || ""}
+              placeholder="Question or label"
+              aria-label={`Field ${i + 1}: label`}
+              onChange={(e) => setField(i, { label: e.target.value })}
+            />
+            <input
+              value={(x.options || []).join(", ")}
+              placeholder="Choices, comma-separated (none: free text)"
+              aria-label={`Field ${i + 1}: choices`}
+              onChange={(e) =>
+                setField(i, {
+                  options: e.target.value
+                    .split(",")
+                    .map((o) => o.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+            <input
+              value={x.default || ""}
+              placeholder="Default"
+              aria-label={`Field ${i + 1}: default`}
+              onChange={(e) => setField(i, { default: e.target.value })}
+            />
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!x.optional}
+                onChange={(e) => setField(i, { optional: e.target.checked || undefined })}
+              />{" "}
+              Optional
+            </label>
+            <button
+              className="icon-btn"
+              title="Remove the field"
+              aria-label={`Remove field ${i + 1}`}
+              onClick={() => setFields(fields.filter((_, k) => k !== i))}
+            >
+              <Icon.x />
+            </button>
+          </div>
+        ))}
+        <button
+          className="btn secondary btn-sm"
+          onClick={() => setFields([...fields, { name: "field" + (fields.length + 1), label: "" }])}
+        >
+          <Icon.plus /> Add a field
+        </button>
+      </div>
+      <Field label="Wait (minutes)" hint="At most 7 days (10080). The flow waits while the app is open.">
+        <input
+          type="number"
+          min={1}
+          max={10080}
+          value={args.timeout_minutes || ""}
+          placeholder="60"
+          onChange={(e) => set("timeout_minutes", e.target.value)}
+        />
+      </Field>
+      <Field
+        label="Without an answer"
+        hint="The form's defaults are taken; an approval nobody gave counts as rejected unless you choose approve."
+      >
+        <select
+          value={args.if_no_answer || "defaults"}
+          onChange={(e) => set("if_no_answer", e.target.value === "defaults" ? "" : e.target.value)}
+        >
+          {NO_ANSWER.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <p className="muted fl-help">
+        The next steps get a JSON object: <code>decision</code> (approved or rejected), <code>fields</code> by
+        name, <code>comment</code> and <code>answered_by</code>. Each answer goes into Settings › Approvals ›
+        Record.
+      </p>
       <VarChips node={node} extra={extraVars} />
     </>
   );

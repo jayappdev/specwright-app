@@ -28,6 +28,7 @@ type QuestionRequest struct {
 	ID        string                `json:"id"`
 	Title     string                `json:"title,omitempty"`
 	Intro     string                `json:"intro,omitempty"`
+	For       string                `json:"for,omitempty"` // a human task's assignee
 	Questions []builtin.Question    `json:"questions"`
 	RunID     string                `json:"run_id,omitempty"`
 	Step      string                `json:"step,omitempty"`
@@ -44,7 +45,7 @@ type questionsState struct {
 func (h *Hub) askQuestions(ctx context.Context, r builtin.AskRequest) (builtin.AskReply, error) {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
-	q := &QuestionRequest{ID: hex.EncodeToString(b), Title: r.Title, Intro: r.Intro, Questions: r.Questions,
+	q := &QuestionRequest{ID: hex.EncodeToString(b), Title: r.Title, Intro: r.Intro, For: r.For, Questions: r.Questions,
 		Asked: time.Now(), Deadline: time.Now().Add(r.Timeout), reply: make(chan builtin.AskReply, 1)}
 	if fr, step := flowRunFrom(ctx); fr != "" {
 		q.RunID, q.Step = fr, step
@@ -61,8 +62,12 @@ func (h *Hub) askQuestions(ctx context.Context, r builtin.AskRequest) (builtin.A
 
 	title := textutil.FirstNonEmpty(q.Title, fmt.Sprintf("%d question%s for you", len(q.Questions), map[bool]string{true: "", false: "s"}[len(q.Questions) == 1]))
 	h.Bus.Publish(bus.Event{Type: "question.request", RunID: q.RunID, Step: q.Step, Summary: title,
-		Data: map[string]any{"id": q.ID, "title": q.Title, "intro": q.Intro, "questions": q.Questions, "deadline": q.Deadline.UTC().Format(time.RFC3339)}})
-	_ = h.desktopNotify("Workflow Studio has questions for you", title, "")
+		Data: map[string]any{"id": q.ID, "title": q.Title, "intro": q.Intro, "for": q.For, "questions": q.Questions, "deadline": q.Deadline.UTC().Format(time.RFC3339)}})
+	head := "Workflow Studio has questions for you"
+	if q.For != "" {
+		head = "A task for " + q.For
+	}
+	_ = h.desktopNotify(head, title, "")
 	resolved := func(by string) {
 		h.Bus.Publish(bus.Event{Type: "question.resolved", RunID: q.RunID, Step: q.Step, Summary: "Questions answered (" + by + ")", Data: map[string]any{"id": q.ID, "by": by}})
 	}

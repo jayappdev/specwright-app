@@ -563,13 +563,20 @@ func (x *Runner) RunToolArgs(ctx context.Context, fr *Run, n *flow.Node, args ma
 	return x.Tools.Tool(ctx, fr, n.ID, n.Tool, n.Connector, args, ToolRunTimeout(fr.St.Options), Input{d.Input, d.InputFile})
 }
 
-// AskUserTool is the built-in tool that asks a person (its own timeout).
-const AskUserTool = "builtin:ask_user"
+// AskUserTool and HumanTaskTool are the built-in tools that wait for a
+// person (each with its own timeout).
+const (
+	AskUserTool   = "builtin:ask_user"
+	HumanTaskTool = "builtin:human_task"
+)
 
 // StepTimeout is how long step n may run.
 func StepTimeout(o FlowRunOptions, n *flow.Node) time.Duration {
 	if n.Type == "tool" && n.Tool == AskUserTool {
 		return 25 * time.Hour // a person's time: ask_user has its own timeout_seconds (at most a day)
+	}
+	if n.Type == "tool" && n.Tool == HumanTaskTool {
+		return 8 * 24 * time.Hour // a human task has its own timeout_minutes (at most 7 days)
 	}
 	if o.StepTimeoutSeconds > 0 {
 		return time.Duration(o.StepTimeoutSeconds) * time.Second

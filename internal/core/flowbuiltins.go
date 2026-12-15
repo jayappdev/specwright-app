@@ -41,7 +41,7 @@ func (h *Hub) FlowBuiltinTools() []extension.Extension {
 		}
 		out = append(out, builtinAsTool(t))
 	}
-	return append(out, runFlowStepTool()) // subflow.go
+	return append(out, runFlowStepTool(), humanTaskStepTool()) // subflow.go, humantask.go
 }
 
 func builtinAsTool(t builtin.Tool) extension.Extension {
@@ -105,6 +105,10 @@ func (h *Hub) flowBuiltin(name string) (*extension.Extension, error) {
 	bare := strings.TrimPrefix(name, BuiltinPrefix)
 	if bare == RunFlowTool { // a flow as a step (subflow.go)
 		e := runFlowStepTool()
+		return &e, nil
+	}
+	if bare == HumanTaskTool { // humantask.go
+		e := humanTaskStepTool()
 		return &e, nil
 	}
 	t, ok := builtin.Find(bare)

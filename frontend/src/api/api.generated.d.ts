@@ -88,6 +88,8 @@ export interface BuiltinQuestion {
   recommended?: (string)[];
   allowOther?: boolean;
   why?: string;
+  optional?: boolean;
+  default?: string;
 }
 
 export interface BusEvent {
@@ -1298,6 +1300,7 @@ export interface CoreQuestionRequest {
   id: string;
   title?: string;
   intro?: string;
+  for?: string;
   questions: (BuiltinQuestion)[];
   run_id?: string;
   step?: string;

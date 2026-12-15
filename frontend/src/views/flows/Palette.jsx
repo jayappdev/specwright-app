@@ -77,6 +77,15 @@ const VIZ = [
     help: "Another of this project's flows as one step: give its inputs, get its outputs",
     keywords: "flow subflow sub-flow reuse call nested building block",
   },
+  {
+    type: "humantask",
+    name: "Human task",
+    tool: "builtin:human_task",
+    title: "Human task",
+    args: { approval: "true" },
+    help: "Wait for a named person to approve, reject or fill in a form, with a time limit and a default",
+    keywords: "human task approval approve sign-off signoff form person manual gate review wait",
+  },
 ];
 
 export function Palette() {

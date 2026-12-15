@@ -125,8 +125,49 @@ function flowBuiltins() {
         ...(t.outputBy ? { outputBy: t.outputBy } : {}),
       };
     })
-    .concat([RUN_FLOW_STEP]);
+    .concat([RUN_FLOW_STEP, HUMAN_TASK_STEP]);
 }
+
+// "Human task" as a step (internal/core/humantask.go)
+const HUMAN_TASK_STEP = {
+  name: "builtin:human_task",
+  desc: "Human task: Waits for a named person to fill in a form, approve or reject, or both, with a time limit and a default.",
+  kind: "builtin",
+  scope: "builtin",
+  status: "tested",
+  approved: true,
+  lang: "flows",
+  params: [
+    { name: "title", type: "string", required: true, desc: "What the person is asked to do" },
+    { name: "assignee", type: "string", desc: "Who it is for (a person from the project's people)" },
+    {
+      name: "instructions",
+      type: "string",
+      desc: "What they need to know; may use {{input}} and other steps' results",
+    },
+    { name: "approval", type: "boolean", desc: "Ask them to approve or reject" },
+    {
+      name: "fields",
+      type: "string",
+      desc: "The form's fields, as JSON: [{name, label, options, default, optional}]",
+    },
+    { name: "timeout_minutes", type: "integer", desc: "How long to wait (default 60, at most 7 days)" },
+    {
+      name: "if_no_answer",
+      type: "string",
+      enum: ["defaults", "approve", "reject", "fail"],
+      desc: "When nobody answers in time: take the defaults (and reject), approve, reject, or fail the step",
+    },
+    {
+      name: "on_reject",
+      type: "string",
+      enum: ["stop", "continue"],
+      desc: "A rejection stops the flow (default) or the flow goes on with it",
+    },
+  ],
+  secrets: [],
+  perms: ["waits for a person"],
+};
 
 // "Run a flow" as a step (internal/core/subflow.go)
 const RUN_FLOW_STEP = {
@@ -2958,6 +2999,26 @@ export function createMockBackend(methods) {
   };
 
   const pendingQs = {}; // ask_user questions waiting (browser preview)
+  // the browser preview's stand-in for a flow reaching a human task
+  // (window.__mockHumanTask()): the dialog as the assignee sees it
+  if (typeof window !== "undefined")
+    window.__mockHumanTask = () => {
+      const id = "task-" + Date.now();
+      pendingQs[id] = {
+        id,
+        title: "Sign off the release notes",
+        intro: "Check the notes for 2.4 before they go to customers.",
+        for: "Dana",
+        questions: [
+          { id: "decision", question: "Do you approve?", options: ["Approve", "Reject"] },
+          { id: "risk", question: "Risk", options: ["low", "medium", "high"], recommended: ["low"] },
+          { id: "ticket", question: "Change ticket", options: [], allowOther: true, default: "CHG-" },
+          { id: "comment", question: "Comment (optional)", options: [], allowOther: true, optional: true },
+        ],
+        deadline: new Date(Date.now() + 3600000).toISOString(),
+      };
+      emit({ type: "question.request", ...pendingQs[id] });
+    };
 
   // --- flow runs (browser preview: simulated executor with the same events and decisions) ---
   const kcStore = {};
