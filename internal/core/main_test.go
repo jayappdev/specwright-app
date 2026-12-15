@@ -13,6 +13,10 @@ import (
 // than waiting the app's ten minutes: a test that should answer one sets an
 // asker (SetPermissionAsker).
 func TestMain(m *testing.M) {
+	if os.Getenv("FLOWWRIGHT_TEST_SLEEP") == "1" { // another FlowWright, for claim tests
+		time.Sleep(time.Minute)
+		os.Exit(0)
+	}
 	AskPermissionTimeout = 3 * time.Second
 	// not the person's own Copilot store
 	copilotMultipliers = func() map[string]float64 { return nil }

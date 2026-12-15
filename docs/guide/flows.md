@@ -79,3 +79,18 @@ headless -workspace ~/src/shop -flow release-notes -input version=1.4 -approve a
 - Output: the steps as they run and then each output; with `-json`, every event as a JSON line, the last one `{"type":"flow.result","status":…,"state":…}`.
 - Exit codes: 0 done; 1 it could not start (no such flow, a missing or unknown input, a flow with problems, a command step not approved yet); 2 the run failed, was stopped or interrupted; 3 it stopped at a review because of `-approve stop`.
 - A flow's command steps must have been approved in the app first, on this computer; headless never approves them.
+- A one-off `headless` run does not run the project's schedules and other triggers, and does not hold the folder: the app can have the project open meanwhile.
+
+### Keeping schedules running when the app is closed
+
+Schedules, "files change" and "after a flow" triggers run while the project is open in the app. To keep them going when it is closed, run the background runner:
+
+```bash
+headless -workspace ~/src/shop -serve            # until Ctrl-C (or the service is stopped)
+headless -workspace ~/src/shop -serve -json      # one JSON line per trigger fired and per run that ends
+```
+
+- A project's triggers run in one place only. Whichever starts first, the app or the runner, runs them; the other waits and says so, and takes over within about a minute and a half once the first one quits or stops responding. You can leave the runner on all the time: while the app has the project open the app runs the triggers, and the runner picks them up when you quit.
+- Runs that were missed while neither was running follow each trigger's "catch up" setting, as when the app opens.
+- Nobody watches the runner, so the agent's requests for tools that need approval are refused unless you pass `-permissions allow` (or `ask`, if a terminal is attached). Triggered runs never pause for review.
+- To start it at login: a launchd agent on macOS (`ProgramArguments` with the command above, `RunAtLoad` and `KeepAlive` true), a systemd user service on Linux (`ExecStart=…`, `Restart=on-failure`, then `systemctl --user enable --now`), or a Task Scheduler task "At log on" on Windows. One runner per project.

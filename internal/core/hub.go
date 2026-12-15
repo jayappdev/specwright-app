@@ -70,6 +70,8 @@ type Hub struct {
 	model      string
 	token      string              // session-only credential, never persisted
 	runnerFlow string              // Options.Runner
+	headless   bool                // Options.Headless
+	noTriggers bool                // Options.NoTriggers
 	win        windowState         // this window among the others (windows.go)
 	folderLock string              // the claim on the open folder (windows.go)
 	chats      chatState           // live chat sessions (chatflow.go)
@@ -140,6 +142,14 @@ type Options struct {
 	// keeps only Spec Kit's files, the specs, the code and the agent's
 	// instructions and skills.
 	DataOutOfProjects bool
+	// Headless: no window (the headless command). It does not claim the
+	// folders it opens, which is how windows keep to one per folder, so
+	// the app can open a project a headless run or runner is working in.
+	Headless bool
+	// NoTriggers: opening a project does not run its schedules and other
+	// triggers here (a one-off headless run); they stay with the app or
+	// headless -serve (triggerowner.go).
+	NoTriggers bool
 }
 
 // New creates a hub. Call Close when done.
@@ -158,7 +168,8 @@ func New(o Options) (*Hub, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &Hub{Bus: bus.New(), Store: st, Agents: agent.NewRegistry(), ctx: ctx, cancel: cancel,
-		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner, dataOutOfProjects: o.DataOutOfProjects}
+		agentName: o.Agent, runs: map[string]*workflow.Run{}, runnerFlow: o.Runner, dataOutOfProjects: o.DataOutOfProjects,
+		headless: o.Headless, noTriggers: o.NoTriggers}
 	h.sec = newSecretsService(st.Redactor(), h.Bus, h, h.secretRunOf)
 	if h.agentName == "" {
 		h.agentName = "claude"
@@ -653,7 +664,8 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	// its goroutine happens to run: a slower, older one must not take over
 	ts.ctx = wctx
 	ts.mu.Unlock()
-	if h.runnerFlow == "" { // the main window runs the triggers, once
+	if h.runnerFlow == "" && !h.noTriggers { // the main window (or headless -serve) runs the triggers, once
+		takeTriggers(h.triggerClaim(abs)) // now, so a change seen before the scheduler starts already counts
 		h.sched.Add(1)
 		go func() { // the project's triggers (schedules, files, after flows); triggers.go
 			defer h.sched.Done()

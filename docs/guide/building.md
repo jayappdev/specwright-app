@@ -67,6 +67,12 @@ Run a saved flow (see [Running a flow without the app](flows.md#running-a-flow-w
 go run ./cmd/headless -workspace ~/src/shop -flow release-notes -input version=1.4 -approve auto -json
 ```
 
+Keep a project's schedules and triggers running while the app is closed (see [Keeping schedules running when the app is closed](flows.md#keeping-schedules-running-when-the-app-is-closed)):
+
+```bash
+go run ./cmd/headless -workspace ~/src/shop -serve
+```
+
 Other flags: `-model sonnet`, `-permissions ask|allow|deny`, `-workflow file.json`, `-steps plan,tasks`, `-json` (JSONL events), `-runs`, `-replay <run-id> -speed 4`, `-reset`.
 
 Tests: `go test -race ./...`

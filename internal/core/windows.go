@@ -56,7 +56,7 @@ func focusFile(claim string) string { return strings.TrimSuffix(claim, ".lock") 
 // now and the new one (the same when nothing changes, and both "" in a
 // runner window).
 func (h *Hub) claimFolder(abs string) (old, claimed string, err error) {
-	if h.runnerFlow != "" {
+	if h.runnerFlow != "" || h.headless {
 		return "", "", nil
 	}
 	h.mu.RLock()

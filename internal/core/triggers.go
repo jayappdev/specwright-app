@@ -39,6 +39,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -517,12 +518,16 @@ func (h *Hub) runScheduler(ctx context.Context, root string) {
 	if !current { // the project was opened again before this one ran: the newer scheduler owns it
 		return
 	}
+	ran := false   // this process ran the triggers (it held the claim)
 	defer func() { // the project closed: keep the last scans, stop watching outside folders
 		ts.mu.Lock()
 		mine := ts.ctx == ctx // not when the project was opened again meanwhile: the new scheduler owns it
 		ts.mu.Unlock()
-		if mine {
+		if mine && ran { // a scheduler that only waited has no scans to keep
 			h.saveScansOf(ts, root, true)
+		}
+		if mine { // not an older opening's: the newer scheduler holds the claim now
+			releaseTriggers(h.triggerClaim(root))
 		}
 		ts.mu.Lock()
 		for d, stop := range ts.ext {
@@ -541,19 +546,64 @@ func (h *Hub) runScheduler(ctx context.Context, root string) {
 			h.kickTriggers(root)
 		}
 	}()
-	h.syncExternalWatches(root)
-	h.catchUpFiles(root) // changes made while the app was closed (filesclosed.go)
-	h.checkTriggers(root)
+	claim := h.triggerClaim(root)
+	for { // run them while this process holds the claim; wait while another does
+		if !h.waitForTriggers(ctx, root, claim) {
+			return
+		}
+		ran = true
+		h.syncExternalWatches(root)
+		h.catchUpFiles(root) // changes made while the app was closed (filesclosed.go)
+		h.checkTriggers(root)
+		if !h.scheduleWhileMine(ctx, root, claim, ts) {
+			return
+		}
+	}
+}
+
+// scheduleWhileMine runs root's due triggers every tick for as long as
+// this process holds the trigger claim. It answers false when ctx ends
+// and true when another process has taken the claim over.
+func (h *Hub) scheduleWhileMine(ctx context.Context, root, claim string, ts *triggerStore) bool {
 	t := time.NewTicker(triggerTick)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return false
 		case <-t.C:
+			if mine, _ := takeTriggers(claim); !mine {
+				return true
+			}
 			h.checkTriggers(root)
 		case <-ts.kick:
 			h.syncExternalWatches(root)
+		}
+	}
+}
+
+// waitForTriggers waits until this process holds root's trigger claim
+// (false when ctx ends first), saying once where the triggers run
+// meanwhile.
+func (h *Hub) waitForTriggers(ctx context.Context, root, claim string) bool {
+	told := 0
+	for {
+		mine, owner := takeTriggers(claim)
+		if mine {
+			if told != 0 {
+				h.Bus.Publish(bus.Event{Type: "triggers.here", Summary: "This FlowWright runs the project's schedules and triggers again", Data: map[string]any{"root": root}})
+			}
+			return true
+		}
+		if owner != told {
+			told = owner
+			slog.Info("schedules and triggers run in another FlowWright", "root", root, "pid", owner)
+			h.Bus.Publish(bus.Event{Type: "triggers.elsewhere", Summary: fmt.Sprintf("The project's schedules and triggers run in another FlowWright (process %d)", owner), Data: map[string]any{"root": root, "pid": owner}})
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(triggerTick):
 		}
 	}
 }
@@ -702,6 +752,9 @@ func (h *Hub) onFlowFinished(root string, run FlowRunState) {
 	}
 	defer h.processQueue(root) // a run ended: a waiting one may start (trigger_queue.go)
 	h.retryLater(root, run)
+	if !h.ownsTriggers(root) { // the app or headless -serve runs them
+		return
+	}
 	list, err := flow.List(root)
 	if err != nil {
 		return
@@ -781,7 +834,7 @@ func (h *Hub) noteChanges(root string, chs []fileChange) { h.noteChangesFor(root
 // noteChangesFor: closed is true for the changes found when the project
 // opens (made while the app was closed): only triggers that ask for them.
 func (h *Hub) noteChangesFor(root string, chs []fileChange, closed bool) {
-	if len(chs) == 0 || !h.rootIs(root) {
+	if len(chs) == 0 || !h.rootIs(root) || !h.ownsTriggers(root) {
 		return
 	}
 	if !closed {
