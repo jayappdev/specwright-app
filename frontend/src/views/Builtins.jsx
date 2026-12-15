@@ -27,6 +27,7 @@ const EXAMPLES = {
   text_search: { query: "TODO", include: ["**/*.java", "**/*.md"], context_lines: 1 },
   find_usages: { symbol: "Order" },
   workspace_changes: { include_diff: true },
+  secret_scan: { path: "src" },
   create_file: { path: "notes/scratch.md", content: "# Scratch\n" },
   create_directory: { path: "notes" },
   edit_file: { path: "notes/scratch.md", old_text: "# Scratch", new_text: "# Scratch pad", dry_run: true },

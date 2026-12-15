@@ -4,7 +4,7 @@ export const BUILTINS = [
     "name": "read_file",
     "title": "Read file",
     "group": "read",
-    "description": "Read one or more text files from the workspace with line numbers (`  12 | code`). Use start_line/end_line for large files; the result says how to continue when it is cut off. One function of a long file: read_outline, read_symbol. Prefer this over shell `cat`.",
+    "description": "Read one or more text files from the workspace with line numbers (`  12 | code`). Use start_line/end_line for large files; the result says how to continue when it is cut off. One function of a long file: read_outline, read_symbol. Prefer it to `cat`.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -798,6 +798,47 @@ export const BUILTINS = [
         },
         "path": {
           "description": "Only changes under this path",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "secret_scan",
+    "title": "Scan for secrets",
+    "group": "search",
+    "description": "Look for keys, tokens and passwords before a change goes through: by default in the change (lines added since HEAD, or since a revision with since, and new files), or in the files and folders given. Finds cloud and API keys (GitHub, AWS, Google, Slack, Stripe, Anthropic, OpenAI…), private keys, tokens, and passwords in URLs and settings; values are shown masked. A line with \"secret-scan: ignore\" is skipped. fail makes findings an error, for a gate.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "fail": {
+          "description": "Fail the call when something is found",
+          "type": "boolean"
+        },
+        "format": {
+          "description": "text (default) or json: {scanned, files, lines, findings: [{path, line, column, rule, name, masked}]}",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "path": {
+          "description": "A file or folder to scan whole, instead of the change",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Or several",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "since": {
+          "description": "Also scan the commits since the branch left this revision, e.g. main",
           "type": "string"
         }
       },

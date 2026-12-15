@@ -45,7 +45,7 @@ var builtinCategory = map[string]string{
 	"chart":         CatTransformer, "table": CatTransformer, "json_report": CatTransformer, "dashboard": CatTransformer,
 	"export_doc": CatTransformer, "template_render": CatTransformer, "file_compare": CatTransformer, "jsonata": CatTransformer,
 	"read_file": CatKnowledge, "list_directory": CatKnowledge, "file_search": CatKnowledge, "text_search": CatKnowledge,
-	"find_usages": CatKnowledge, "workspace_changes": CatKnowledge, "git": CatKnowledge, "app_guide": CatKnowledge,
+	"find_usages": CatKnowledge, "workspace_changes": CatKnowledge, "secret_scan": CatKnowledge, "git": CatKnowledge, "app_guide": CatKnowledge,
 	"search_knowledge":      CatKnowledge,
 	"save_knowledge":        CatKnowledge,
 	"spec_index":            CatKnowledge,

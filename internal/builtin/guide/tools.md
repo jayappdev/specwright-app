@@ -42,7 +42,7 @@ or its approval.
 - **Built-in tools** (compiled into the app, read-only to change):
   read and search files (`read_file`, `read_outline`, `read_symbol`,
   `read_document` for PDF and Office files, `list_directory`,
-  `file_search`, `text_search`, `find_usages`, `git`),
+  `file_search`, `text_search`, `find_usages`, `git`, `secret_scan`),
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
   `test_runner`, `affected_tests`), web (`fetch_webpage`, `html_extract`,
@@ -296,6 +296,27 @@ choice is a good guess, not a proof.
   nothing.
 - `dry_run` lists the tests it would run and why. The results are
   `test_runner`'s (`format` json adds `changed` and `selected`).
+
+## Built-in tool: secret_scan
+
+Looks for keys, tokens and passwords before a change goes further, for
+example as a gate step before a pull request.
+
+- By default it reads the change: the lines added since the last commit
+  and new files. `since` (e.g. `main`) adds the commits made since the
+  branch left it. `path` or `paths` scan files or folders whole instead
+  (ignored files are skipped, as in `text_search`).
+- It finds the tokens the run history already hides (GitHub, Slack,
+  Anthropic, AWS key ids, bearer tokens) and more: AWS secret keys,
+  Google, Stripe, GitLab, npm and OpenAI keys, Azure storage keys,
+  private keys, JSON web tokens, passwords in URLs
+  (`postgres://user:pass@host`) and passwords or keys in settings
+  (`password = "…"`). Placeholders such as `${DB_PASSWORD}`,
+  `<your key>` or `changeme` are left alone.
+- Values are shown masked: the first characters and the length.
+- A test value or example that only looks like a secret: add
+  `secret-scan: ignore` to its line.
+- `fail` makes a finding an error, so the step fails and the flow stops.
 
 ## Built-in tool: http_request
 

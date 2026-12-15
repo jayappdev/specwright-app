@@ -22,6 +22,7 @@ import (
 	"flowwright/internal/apphome"
 	"flowwright/internal/bus"
 	"flowwright/internal/fsutil"
+	"flowwright/internal/secretscan"
 )
 
 // Run is the summary row of one recorded run.
@@ -613,7 +614,8 @@ type Redactor struct {
 	wrapped *regexp.Regexp // the forms with a line break anywhere inside
 }
 
-var tokenRE = regexp.MustCompile(`(sk-ant-[A-Za-z0-9_\-]{8,}|github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abpr]-[A-Za-z0-9\-]{10,}|AKIA[0-9A-Z]{16}|(?i:bearer)\s+[A-Za-z0-9._\-]{16,})`)
+// tokenRE: token-shaped strings, the same rules secret_scan reports.
+var tokenRE = secretscan.Tokens
 
 // NewRedactor returns a redactor with only the built-in patterns.
 func NewRedactor() *Redactor { return &Redactor{secrets: map[string]struct{}{}} }

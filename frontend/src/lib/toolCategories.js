@@ -86,6 +86,7 @@ const BUILTIN = {
     "text_search",
     "find_usages",
     "workspace_changes",
+    "secret_scan",
     "git",
     "app_guide",
     "search_knowledge",

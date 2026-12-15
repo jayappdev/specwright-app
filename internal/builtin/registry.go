@@ -7,7 +7,7 @@ import "flowwright/internal/flow"
 var registry = []Tool{
 	// --- read -------------------------------------------------------------
 	{Name: "read_file", Title: "Read file", Group: "read", ReadOnly: true, run: readFile,
-		Desc: "Read one or more text files from the workspace with line numbers (`  12 | code`). Use start_line/end_line for large files; the result says how to continue when it is cut off. One function of a long file: read_outline, read_symbol. Prefer this over shell `cat`.",
+		Desc: "Read one or more text files from the workspace with line numbers (`  12 | code`). Use start_line/end_line for large files; the result says how to continue when it is cut off. One function of a long file: read_outline, read_symbol. Prefer it to `cat`.",
 		Schema: obj(map[string]any{
 			"path":       p("string", "File path relative to the workspace root"),
 			"paths":      arr(p("string", "file path"), "Several files to read in one call (whole files)"),
@@ -194,6 +194,15 @@ var registry = []Tool{
 			"path":         p("string", "Only changes under this path"),
 			"include_diff": p("boolean", "Include the patch (default true)"),
 			"max_bytes":    p("integer", "Truncate the diff after this many bytes (default 40000)"),
+		})},
+	{Name: "secret_scan", Title: "Scan for secrets", Group: "search", ReadOnly: true, run: secretScanTool,
+		Desc: "Look for keys, tokens and passwords before a change goes through: by default in the change (lines added since HEAD, or since a revision with since, and new files), or in the files and folders given. Finds cloud and API keys (GitHub, AWS, Google, Slack, Stripe, Anthropic, OpenAI…), private keys, tokens, and passwords in URLs and settings; values are shown masked. A line with \"secret-scan: ignore\" is skipped. fail makes findings an error, for a gate.",
+		Schema: obj(map[string]any{
+			"path":   p("string", "A file or folder to scan whole, instead of the change"),
+			"paths":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Or several"},
+			"since":  p("string", "Also scan the commits since the branch left this revision, e.g. main"),
+			"fail":   p("boolean", "Fail the call when something is found"),
+			"format": map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json: {scanned, files, lines, findings: [{path, line, column, rule, name, masked}]}"},
 		})},
 	// --- edit -------------------------------------------------------------
 	{Name: "create_file", Title: "Create file", Group: "edit", run: createFile,
