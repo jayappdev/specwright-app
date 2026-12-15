@@ -445,13 +445,16 @@ func codeLoc(s string) (string, int) {
 }
 
 // notATest: what a tests cell says when it names no test.
+// cellSplitRE splits a table cell's list (commas, semicolons, <br>).
+var cellSplitRE = regexp.MustCompile(`[,;]|<br\s*/?>`)
+
 var notATest = regexp.MustCompile(`(?i)^(no tests?|none|n/?a|-|—|indirect(ly)?|untested)$`)
 
 // listCell: a cell's items (comma, semicolon or <br> between them),
 // without the words that name no test ("indirect", "none").
 func listCell(s string) []string {
 	var out []string
-	for _, x := range regexp.MustCompile(`[,;]|<br\s*/?>`).Split(cellText(s), -1) {
+	for _, x := range cellSplitRE.Split(cellText(s), -1) {
 		if x = strings.TrimSpace(x); x != "" && !notATest.MatchString(x) {
 			out = append(out, x)
 		}

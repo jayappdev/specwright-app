@@ -127,6 +127,9 @@ func (h *Hub) appTools() []extension.BuiltinInfo {
 }
 
 // Builtins implements extension.Provider: the enabled tools for agents.
+// nonSlugRE: what a chart's file name replaces with "-".
+var nonSlugRE = regexp.MustCompile(`[^a-z0-9]+`)
+
 func (h *Hub) Builtins() []extension.BuiltinInfo {
 	var out []extension.BuiltinInfo
 	for _, t := range h.BuiltinTools() { // the built-ins and FlowWright's own (appTools)
@@ -252,7 +255,7 @@ func (h *Hub) ChartPNG(svg, path string) (string, error) {
 		return "", err
 	}
 	if strings.TrimSpace(path) == "" {
-		name := strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(firstNonEmpty(spec.Title, "chart")), "-"), "-")
+		name := strings.Trim(nonSlugRE.ReplaceAllString(strings.ToLower(firstNonEmpty(spec.Title, "chart")), "-"), "-")
 		path = "out/charts/" + firstNonEmpty(name, "chart") + "-" + time.Now().Format("20060102-150405") + ".png"
 	}
 	if !strings.HasSuffix(strings.ToLower(path), ".png") {
