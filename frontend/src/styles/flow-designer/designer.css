@@ -564,3 +564,16 @@
 .fl-field.fl-onerror .fl-trigger-every input[type="number"] {
   width: 4.5em;
 }
+
+/* An AI step's "Answer each item on its own": the count sits in the sentence */
+.fl-field.fl-peritem .fl-trigger-every select {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+.fl-field.fl-peritem .fl-trigger-every input[type="number"] {
+  width: 4.5em;
+}
+.fl-field.fl-peritem input[type="checkbox"] {
+  width: auto;
+}

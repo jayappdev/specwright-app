@@ -28,6 +28,9 @@ from a chat (a chat's steps can be saved as a flow).
 - **After another flow** finishes, or **when files change**.
 - Runs can pause after AI steps for your review: accept, edit, refine
   with AI or stop.
+- An AI step can answer each item of its input on its own (lines, a JSON
+  array or CSV rows), 20 items to a prompt by default, instead of a Loop
+  around it; its result is a JSON array of `{"item", "answer"}`.
 - A Tool, AI, Context or AI Decision step can try again when it fails
   (Advanced › If it fails: up to 5 retries, each wait twice the last),
   then stop the steps after it or go on with a fallback result

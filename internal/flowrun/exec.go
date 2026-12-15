@@ -314,7 +314,9 @@ func (x *Runner) Redact(s string) string { return x.Secrets.Redact(s) }
 func (x *Runner) execStep(ctx context.Context, fr *Run, n *flow.Node, d flow.Data, item string) (string, store.Usage, error) {
 	var u store.Usage
 	ctx = WithStep(ctx, fr.St.ID, n.ID)
-	if n.Type != "improve" { // an Improve step times its AI calls and tool runs one by one (and may wait for you)
+	// An Improve step times its AI calls and tool runs one by one (and may
+	// wait for you); a PerItem AI step times each batch.
+	if n.Type != "improve" && !(n.Type == "ai" && n.PerItem) {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, StepTimeout(fr.St.Options, n))
 		defer cancel()
@@ -343,6 +345,9 @@ func (x *Runner) execStep(ctx context.Context, fr *Run, n *flow.Node, d flow.Dat
 	case "context":
 		return x.Agent.Context(ctx, fr, n, d, parents)
 	case "ai":
+		if n.PerItem {
+			return x.perItemStep(ctx, fr, n, d, len(parents))
+		}
 		out, u, err := x.Agent.Ask(ctx, fr, n.ID, x.Agent.StepPrompt(f, n, d, len(parents)), textutil.FirstNonEmpty(n.Model, fr.St.Options.Model))
 		if err == nil && n.OutputSchema != nil {
 			out = JSONReply(out)

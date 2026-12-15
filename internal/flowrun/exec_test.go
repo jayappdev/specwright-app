@@ -35,6 +35,7 @@ type fakeApp struct {
 	files     map[string]string // InputFile / OutputFile: step -> content
 	finished  []string          // final status, reason
 	askSecret error
+	answerFn  func(step, prompt string) (string, error) // when set, answers instead of answers
 }
 
 func newFakeApp() *fakeApp {
@@ -149,6 +150,10 @@ func (a *fakeApp) Ask(ctx context.Context, r *Run, step, prompt, model string) (
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.prompts[step] = prompt
+	if a.answerFn != nil {
+		ans, err := a.answerFn(step, prompt)
+		return ans, store.Usage{ModelCalls: 1}, err
+	}
 	ans, ok := a.answers[step]
 	if !ok {
 		return "", store.Usage{ModelCalls: 1}, errors.New("no answer")

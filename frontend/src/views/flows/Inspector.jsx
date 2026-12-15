@@ -70,6 +70,7 @@ import {
 } from "./Fields.jsx";
 import { Field, Preview } from "./parts.jsx";
 import { OnErrorEditor, onErrorSummary } from "./OnError.jsx";
+import { PerItemEditor } from "./PerItem.jsx";
 export { loopFromInputs } from "./model.jsx";
 
 // --- inspector ----------------------------------------------------------------------------
@@ -1008,6 +1009,7 @@ function StepInspector({ n }) {
                   />
                 </Field>
                 <VarChips node={n} />
+                <PerItemEditor n={n} set={set} />
               </>
             )}
             {n.type === "improve" && <ImproveInspector n={n} set={set} flow={flow} />}

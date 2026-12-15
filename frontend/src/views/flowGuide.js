@@ -54,12 +54,17 @@ export const GUIDE = [
       "Guidance for this step: instructions written for this step alone (tone, format, what to include or avoid; variables work) and skill files only it follows, on top of the flow's. Untick “Also follow the flow's skills” to leave the flow's skills out of this step. Improve, AI decisions and AI transforms have the same section.",
       "The step's result is the agent's answer. Ask for “only JSON” when a later step should read it as data.",
       "AI steps pause for your review when the run asks for it: accept, edit, refine with AI or stop.",
+      "To do the same thing to every row or line (classify, tag, summarise each), tick “Answer each item of the input on its own” instead of putting the step in a Loop: up to 100 items go in one prompt, and the result is a JSON list of each item with its answer. Items the AI leaves out are asked again once.",
     ],
     settings: [
       ["Prompt", "What to ask; variables are filled in when the step runs."],
       ["Model", "A model for this step only; empty uses the one chosen for the run."],
       ["Instructions", "Guidance for this step: how to answer (tone, format, limits)."],
       ["Skills for this step", "Skill files this step follows, with or without the flow's."],
+      [
+        "Answer each item on its own",
+        "Split the input into items (lines, a JSON array, CSV rows) and answer them several to a prompt (20 by default); the result is [{item, answer}].",
+      ],
       ["Pause for review", "Stop after this step so you can check or refine the answer."],
       IF_FAILS,
     ],

@@ -260,6 +260,12 @@ type Node struct {
 	// designer shows it to the steps after it, and the agent is asked to
 	// reply in that shape (the only shape metadata the AI is sent).
 	OutputSchema *Schema `json:"outputSchema,omitempty"`
+	// PerItem: the AI step answers each item of its input (split as a
+	// loop splits: Split, Field, Max) on its own, BatchSize items to a
+	// prompt, instead of starting one AI call per item in a Loop. Its
+	// result is a JSON array of {"item", "answer"} (see batch.go).
+	PerItem   bool `json:"perItem,omitempty"`
+	BatchSize int  `json:"batchSize,omitempty"`
 
 	// improve (see improve.go; Prompt, Model and OutputSchema as for ai,
 	// ContinueOnError: keep the last result when it never gets there)
@@ -770,6 +776,7 @@ func (c *validator) checkNode(n Node) {
 			add(n.ID, "error", "%s needs a prompt.", label(n))
 		}
 		c.checkVars(n, label(n), n.Prompt)
+		c.checkPerItem(n)
 	case "improve":
 		f.checkImprove(n, add)
 		c.checkVars(n, label(n), n.Prompt)

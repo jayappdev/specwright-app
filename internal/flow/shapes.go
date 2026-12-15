@@ -104,8 +104,8 @@ func (f *Flow) Shapes(h ShapeHints) map[string]StepShape {
 				sample()
 			}
 		case "ai":
-			if n.OutputSchema != nil {
-				s.Out, s.Source = n.OutputSchema, "declared"
+			if o := AIOutput(*n); o != nil {
+				s.Out, s.Source = o, "declared"
 			} else {
 				sample()
 			}

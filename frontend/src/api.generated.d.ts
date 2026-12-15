@@ -2467,6 +2467,8 @@ export interface FlowNode {
   skills?: (FlowSkill)[];
   flowSkillsOff?: boolean;
   outputSchema?: FlowSchema | null;
+  perItem?: boolean;
+  batchSize?: number;
   pair?: string;
   goal?: string;
   rounds?: number;
