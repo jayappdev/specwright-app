@@ -50,6 +50,7 @@ const EXAMPLES = {
   test_runner: { format: "text" },
   affected_tests: { dry_run: true },
   lint_format: { changed: true },
+  dependency_audit: { check: "vulnerable" },
   export_doc: { path: "README.md", to: "html", out: "exports/readme.html" },
   data_diff: {
     before: [

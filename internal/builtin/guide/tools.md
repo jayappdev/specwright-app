@@ -45,7 +45,7 @@ or its approval.
   `file_search`, `text_search`, `find_usages`, `git`, `secret_scan`),
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
-  `test_runner`, `affected_tests`, `lint_format`), web (`fetch_webpage`, `html_extract`,
+  `test_runner`, `affected_tests`, `lint_format`, `dependency_audit`), web (`fetch_webpage`, `html_extract`,
   `http_request`, `http_batch`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
   `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
@@ -378,6 +378,27 @@ formatter would change. `get_problems` covers compile errors only.
 - `fix` runs the tools' own fixes first (formatters rewrite only the
   files they list), then reports what is left. It changes files, so it
   needs your approval like other commands.
+
+## Built-in tool: dependency_audit
+
+Lists the project's dependencies that have known vulnerabilities, with
+the version that fixes each, and those with newer versions, using each
+ecosystem's own tools.
+
+- Found from the project's files: `npm audit` and `npm outdated`
+  (`package.json`); `govulncheck` and `go list -m -u` (`go.mod`);
+  `pip-audit` (`requirements.txt` or `pyproject.toml`); `cargo audit`
+  and `cargo outdated` (`Cargo.toml`); `dotnet list package` (a .NET
+  project); Maven's versions plugin (`pom.xml`). A tool that is not
+  installed is skipped and named, with how to install it; nothing is
+  installed for you.
+- The tools ask their registries, through the proxy set in Packages &
+  proxy. It changes no files, but it runs programs, so it needs your
+  approval like other commands.
+- `check` is `vulnerable`, `outdated` or `all` (default). Vulnerabilities
+  come first, most severe first; govulncheck also says whether your code
+  calls the affected functions. Outdated packages whose major version
+  changes are marked, since they may break things.
 
 ## Built-in tool: http_batch
 

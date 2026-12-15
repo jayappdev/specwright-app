@@ -343,6 +343,14 @@ var registry = []Tool{
 			"timeout_seconds": p("integer", "Stop after this long (default 300)"),
 			"format":          map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json: {ok, ran, skipped, issues: [{tool, file, line, column, severity, rule, message}], unformatted}"},
 		})},
+	{Name: "dependency_audit", Title: "Audit dependencies", Group: "execute", run: dependencyAudit,
+		Desc: "List the project's dependencies with known vulnerabilities (with the fixed version) and those with newer versions (major updates marked), from each ecosystem's own tools: npm audit and outdated, govulncheck and go list -m -u, pip-audit, cargo audit and outdated, dotnet list package, Maven's versions plugin. They ask their registries through the configured proxy. A tool that is not installed is named with how to get it; nothing is installed or changed.",
+		Schema: obj(map[string]any{
+			"path":            p("string", "The project folder (default: the workspace root)"),
+			"check":           map[string]any{"type": "string", "enum": []string{"all", "vulnerable", "outdated"}, "description": "Default all"},
+			"timeout_seconds": p("integer", "Stop after this long (default 300)"),
+			"format":          map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json: {ran, skipped, vulnerabilities: [{package, version, id, severity, summary, fixedIn, called, tool}], outdated: [{package, current, latest, major, tool}]}"},
+		})},
 	{Name: "test_runner", Title: "Run tests", Group: "execute", run: testRunner,
 		Desc: "Run the project's tests with its own tool and get what passed and what failed, per test, with the failure messages. The tool is found from the project's files (go.mod, pom.xml, build.gradle, package.json, pyproject.toml, Cargo.toml, a .NET project) or given. Prefer it over run_command for tests: the results are counted and the failures picked out. format \"json\" returns {tool, command, ok, passed, failed, skipped, durationMs, failures: [{name, suite, message}], outputTail}.",
 		Schema: obj(map[string]any{

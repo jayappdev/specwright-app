@@ -1556,6 +1556,45 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "dependency_audit",
+    "title": "Audit dependencies",
+    "group": "execute",
+    "description": "List the project's dependencies with known vulnerabilities (with the fixed version) and those with newer versions (major updates marked), from each ecosystem's own tools: npm audit and outdated, govulncheck and go list -m -u, pip-audit, cargo audit and outdated, dotnet list package, Maven's versions plugin. They ask their registries through the configured proxy. A tool that is not installed is named with how to get it; nothing is installed or changed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "description": "Default all",
+          "enum": [
+            "all",
+            "vulnerable",
+            "outdated"
+          ],
+          "type": "string"
+        },
+        "format": {
+          "description": "text (default) or json: {ran, skipped, vulnerabilities: [{package, version, id, severity, summary, fixedIn, called, tool}], outdated: [{package, current, latest, major, tool}]}",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "path": {
+          "description": "The project folder (default: the workspace root)",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "description": "Stop after this long (default 300)",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "test_runner",
     "title": "Run tests",
     "group": "execute",
