@@ -47,6 +47,13 @@ func (h *Hub) browsePage(ctx context.Context, url string, wait time.Duration) (b
 	return builtin.BrowsedPage{URL: red.String(p.URL), Title: red.String(p.Title), Text: red.String(p.Text)}, nil
 }
 
+// pageShot takes page_screenshot's picture: a page on this computer, with a
+// fresh profile, never the signed-in one.
+func (h *Hub) pageShot(ctx context.Context, addr string, o builtin.ShotRequest) ([]byte, error) {
+	return h.Browser.Screenshot(ctx, addr, browser.ShotOptions{Width: o.Width, Height: o.Height, Scale: o.Scale, FullPage: o.FullPage,
+		Selector: o.Selector, Dark: o.Dark, WaitMS: o.WaitMS, AllowExternal: o.AllowExternal})
+}
+
 // BrowserTest is Settings › Signed-in sites › Test read: what a read of one
 // page gives, or why it stopped, so the person can check a sign-in (single
 // sign-on included) before the AI or a flow relies on it.

@@ -32,6 +32,8 @@ type helperRequest struct {
 	WaitMS  int64    `json:"waitMs"`
 	// how long the helper may take; it stops itself after it
 	TimeoutMS int64 `json:"timeoutMs"`
+	// Shot: take a screenshot (screenshot.go) instead of reading
+	Shot *ShotOptions `json:"shot,omitempty"`
 }
 
 // helperReply is its answer (on its stdout).
@@ -41,6 +43,7 @@ type helperReply struct {
 	Kind  string `json:"kind,omitempty"` // signin, blocked or other
 	Site  string `json:"site,omitempty"` // blocked: as BlockedError
 	Host  string `json:"host,omitempty"`
+	PNG   []byte `json:"png,omitempty"` // a screenshot
 }
 
 // SetHelper makes reads run in a process of their own: exe with args (the
@@ -101,6 +104,39 @@ func (b *Browser) readInHelper(ctx context.Context, u *url.URL, wait time.Durati
 	}
 }
 
+// shotInHelper takes a screenshot in the helper process.
+func (b *Browser) shotInHelper(ctx context.Context, u *url.URL, chrome string, o ShotOptions) ([]byte, error) {
+	req := helperRequest{URL: u.String(), Chrome: chrome, Shot: &o, TimeoutMS: (90 * time.Second).Milliseconds()}
+	if d, ok := ctx.Deadline(); ok {
+		req.TimeoutMS = max(time.Until(d).Milliseconds(), 1000)
+	}
+	in, _ := json.Marshal(req)
+	cmd := exec.CommandContext(ctx, b.helper[0], b.helper[1:]...)
+	cmd.Stdin = bytes.NewReader(in)
+	var out, stderr bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &limited{w: &stderr, n: 256 << 10}
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 8 * time.Second
+	hideWindow(cmd)
+	runErr := cmd.Run()
+	var r helperReply
+	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("the screenshot of %s was stopped", u)
+		}
+		why := crashReason(stderr.String())
+		if why == "" && runErr != nil {
+			why = runErr.Error()
+		}
+		return nil, fmt.Errorf("could not picture %s: the browser stopped unexpectedly (%s)", u, why)
+	}
+	if r.Error != "" {
+		return nil, errors.New(r.Error)
+	}
+	return r.PNG, nil
+}
+
 // crashReason: the line that says why a Go program or Chrome stopped
 func crashReason(stderr string) string {
 	for _, l := range strings.Split(stderr, "\n") {
@@ -155,7 +191,13 @@ func HelperMain(stdin io.Reader, stdout io.Writer) int {
 	defer cancel()
 	var r helperReply
 	u, err := url.Parse(req.URL)
-	if err == nil {
+	switch {
+	case err != nil:
+	case req.Shot != nil:
+		if _, err = checkLocal(req.URL); err == nil {
+			r.PNG, err = shootChrome(ctx, u, req.Chrome, *req.Shot)
+		}
+	default:
 		r.Page, err = readChrome(ctx, u, req.Domains, req.SignIn, req.Chrome, req.Profile, time.Duration(req.WaitMS)*time.Millisecond)
 	}
 	if err != nil {

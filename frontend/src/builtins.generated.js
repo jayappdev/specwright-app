@@ -172,7 +172,7 @@ export const BUILTINS = [
     title: "Use a connector",
     group: "web",
     description:
-      "Get live data from one of the project's connectors: a database (Postgres, Oracle, DuckDB…), a web site or an API, set up once with its configuration and credentials. You decide only the values that change per call — the SQL query, the link, the search — and never the connection details or credentials. With no arguments it lists the connectors and the values each takes. Returns what the source gave (rows, JSON or text).",
+      "Get live data from one of the project's connectors: a database (Postgres, Oracle, DuckDB…), a web site or an API, set up once with its credentials. You give only what changes per call (the SQL query, the link, the search), never connection details. No arguments: lists the connectors and the values each takes. Returns rows, JSON or text.",
     inputSchema: {
       additionalProperties: false,
       properties: {
@@ -1377,6 +1377,73 @@ export const BUILTINS = [
     },
   },
   {
+    name: "page_screenshot",
+    title: "Picture a local page",
+    group: "web",
+    description:
+      "Take a PNG of a page on this computer (a dev server such as http://localhost:5173) and save it in the workspace, to check UI work you changed: read the file back to look at it. Only localhost addresses; a fresh, empty browser profile; requests to other hosts are blocked unless allow_external. Options: window size, scale 2 for sharp text, the whole page, one element (selector), dark color scheme.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        allow_external: {
+          description: "Let the page load fonts and scripts from other hosts",
+          type: "boolean",
+        },
+        dark: {
+          description: "Ask the page for its dark color scheme",
+          type: "boolean",
+        },
+        format: {
+          description: "text (default) or json: {path, bytes, width, height}",
+          enum: ["text", "json"],
+          type: "string",
+        },
+        full_page: {
+          description: "The whole page, not only the window",
+          type: "boolean",
+        },
+        height: {
+          description: "Window height in CSS pixels (default 800)",
+          type: "integer",
+        },
+        overwrite: {
+          description: "Replace the file at path if it exists",
+          type: "boolean",
+        },
+        path: {
+          description:
+            "Where to save the PNG in the workspace (default out/screenshots/\u003chost\u003e-\u003ctime\u003e.png)",
+          type: "string",
+        },
+        scale: {
+          description: "1 (default) or 2 device pixels per CSS pixel",
+          type: "integer",
+        },
+        selector: {
+          description: "Only this element (a CSS selector)",
+          type: "string",
+        },
+        url: {
+          description: "A page on this computer, e.g. http://localhost:5173/orders",
+          type: "string",
+        },
+        wait_ms: {
+          description:
+            "How long to let the page settle after it loads, in milliseconds (default 500, up to 15000)",
+          type: "integer",
+        },
+        width: {
+          description: "Window width in CSS pixels (default 1280)",
+          type: "integer",
+        },
+      },
+      required: ["url"],
+      type: "object",
+    },
+    readOnly: false,
+    enabled: true,
+  },
+  {
     name: "git",
     title: "Git",
     group: "search",
@@ -1801,6 +1868,285 @@ export const BUILTINS = [
         },
         schema_path: {
           description: "Or: a schema file in the workspace",
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    readOnly: true,
+    enabled: true,
+  },
+  {
+    name: "openapi_inspect",
+    title: "Inspect an OpenAPI file",
+    group: "read",
+    description:
+      'An OpenAPI 3 or Swagger 2 file (YAML or JSON) compactly, without reading it whole: its endpoints one line each (search narrows them), one endpoint\'s parameters, request body and responses (endpoint "GET /orders/{id}", a path or an operationId), or one schema (schema Order). $refs are followed to depth; * marks required.',
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        depth: {
+          description: "How deep to follow $refs (default 2, up to 6)",
+          type: "integer",
+        },
+        endpoint: {
+          description: 'One endpoint: "METHOD /path", a path (all its methods) or an operationId',
+          type: "string",
+        },
+        max_endpoints: {
+          description: "List at most this many endpoints (default 200)",
+          type: "integer",
+        },
+        path: {
+          description: "The OpenAPI file in the workspace",
+          type: "string",
+        },
+        schema: {
+          description: "One schema by name",
+          type: "string",
+        },
+        search: {
+          description: "Only endpoints whose line, operationId or description has this",
+          type: "string",
+        },
+      },
+      required: ["path"],
+      type: "object",
+    },
+    readOnly: true,
+    enabled: true,
+  },
+  {
+    name: "wait_until",
+    title: "Wait until",
+    group: "web",
+    description:
+      "Check an address (GET or HEAD) or a workspace file every few seconds until a condition holds, then return the last answer: a status code, text it contains, or a JSON value at json_path that equals, does not equal or is one of given values. For waiting on a build, an export or a deployment instead of a fixed pause. Gives up after timeout_seconds (an error, unless if_timeout is continue).",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        auth_scheme: {
+          description: "As in http_request (default Bearer)",
+          type: "string",
+        },
+        auth_secret: {
+          description: "The name of a secret to authenticate with, as in http_request",
+          type: "string",
+        },
+        contains: {
+          description: "Text the answer must contain",
+          type: "string",
+        },
+        equals: {
+          description: "json_path's value must be this",
+        },
+        format: {
+          description: "text (default) or json: {met, checks, seconds, status, value, json|body}",
+          enum: ["text", "json"],
+          type: "string",
+        },
+        headers: {
+          description: "Request headers",
+          type: "object",
+        },
+        if_timeout: {
+          description: "fail (default) or continue with the last answer",
+          enum: ["fail", "continue"],
+          type: "string",
+        },
+        in: {
+          description: "json_path's value must be one of these",
+          items: {
+            description: "a value",
+            type: "string",
+          },
+          type: "array",
+        },
+        interval_seconds: {
+          description: "Seconds between checks (default 10)",
+          type: "integer",
+        },
+        json_path: {
+          description: "Where the value is in the JSON answer, e.g. build.state or items.0.status",
+          type: "string",
+        },
+        max_chars: {
+          description: "Characters of the last answer to return (default 4000)",
+          type: "integer",
+        },
+        method: {
+          description: "GET (default) or HEAD",
+          enum: ["GET", "HEAD"],
+          type: "string",
+        },
+        not_equals: {
+          description: "json_path's value must no longer be this (e.g. running)",
+        },
+        path: {
+          description: "Or: a workspace file (waits until it exists and meets the condition)",
+          type: "string",
+        },
+        query: {
+          description: "Query parameters",
+          type: "object",
+        },
+        status: {
+          description: "The status code to wait for (default: any below 400)",
+          type: "integer",
+        },
+        timeout_seconds: {
+          description: "Give up after this many seconds (default 300, at most 3600)",
+          type: "integer",
+        },
+        url: {
+          description: "The address to check",
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    readOnly: true,
+    enabled: true,
+  },
+  {
+    name: "redact_pii",
+    title: "Mask personal data",
+    group: "read",
+    description:
+      "Mask personal data in text before it reaches an AI step: e-mail addresses, phone numbers, card numbers, IBANs, IP addresses, US SSNs, and the names and terms you list. Each value gets one placeholder ([EMAIL_1], [NAME_2]) so people stay apart. With mapping_path the originals are kept in a workspace file and op restore puts them back in a later answer. Pattern-based: it does not find names it is not given.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        format: {
+          description: "text (default): the masked text only; json: {text, counts, masked}",
+          enum: ["text", "json"],
+          type: "string",
+        },
+        kinds: {
+          description: "What to mask (default all)",
+          items: {
+            enum: ["email", "card", "iban", "ssn", "ip", "phone", "names"],
+            type: "string",
+          },
+          type: "array",
+        },
+        mapping_path: {
+          description:
+            "A workspace file to keep placeholder → original in (git-ignore it); later calls with the same file keep the same placeholders",
+          type: "string",
+        },
+        names: {
+          description: "People's names to mask (any case)",
+          items: {
+            description: "a name",
+            type: "string",
+          },
+          type: "array",
+        },
+        op: {
+          description: "mask (default) or restore (put the originals back, from mapping_path)",
+          enum: ["mask", "restore"],
+          type: "string",
+        },
+        out_path: {
+          description: "Also write the masked text to this workspace file",
+          type: "string",
+        },
+        path: {
+          description: "Or: a workspace file",
+          type: "string",
+        },
+        terms: {
+          description: "Other words to mask: customer ids, project code names",
+          items: {
+            description: "a term",
+            type: "string",
+          },
+          type: "array",
+        },
+        text: {
+          description: "The text",
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    readOnly: false,
+    enabled: true,
+  },
+  {
+    name: "date_calc",
+    title: "Date calculator",
+    group: "read",
+    description:
+      "Exact date arithmetic: info (weekday, ISO week, quarter, month end, working day?), add or subtract days, weeks, months, years, hours or working days, diff (days, working days, months, hours between two dates), convert to another time zone. Working days skip weekend days and the holidays given. Use it rather than working dates out yourself.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        date: {
+          description:
+            "YYYY-MM-DD, YYYY-MM-DDTHH:MM, RFC 3339, today, tomorrow, yesterday or now (default now)",
+          type: "string",
+        },
+        days: {
+          description: "add/subtract",
+          type: "integer",
+        },
+        holidays: {
+          description: "Days that are not working days",
+          items: {
+            description: "YYYY-MM-DD",
+            type: "string",
+          },
+          type: "array",
+        },
+        hours: {
+          description: "add/subtract",
+          type: "integer",
+        },
+        minutes: {
+          description: "add/subtract",
+          type: "integer",
+        },
+        months: {
+          description: "add/subtract",
+          type: "integer",
+        },
+        op: {
+          description: "What to work out (default info)",
+          enum: ["info", "add", "subtract", "diff", "convert"],
+          type: "string",
+        },
+        to: {
+          description: "diff: the second date",
+          type: "string",
+        },
+        to_zone: {
+          description: "convert: the zone to show the time in",
+          type: "string",
+        },
+        weekend: {
+          description: "Weekend days (default sat, sun)",
+          items: {
+            description: "mon … sun",
+            type: "string",
+          },
+          type: "array",
+        },
+        weeks: {
+          description: "add/subtract",
+          type: "integer",
+        },
+        working_days: {
+          description: "add/subtract: working days, after the rest",
+          type: "integer",
+        },
+        years: {
+          description: "add/subtract",
+          type: "integer",
+        },
+        zone: {
+          description: "The dates' time zone, e.g. Europe/Berlin (default this computer's)",
           type: "string",
         },
       },

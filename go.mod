@@ -9,6 +9,7 @@ require (
 	github.com/wailsapp/wails/v2 v2.17.1
 	github.com/xiatechs/jsonata-go v1.8.8
 	github.com/yuin/goldmark v1.7.17
+	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/image v0.41.0
 	golang.org/x/net v0.60.0
 	modernc.org/sqlite v1.62.0

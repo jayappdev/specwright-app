@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -560,7 +561,11 @@ func (x *Runner) RunToolArgs(ctx context.Context, fr *Run, n *flow.Node, args ma
 	}
 	fr.ToolArgs[n.ID] = args
 	fr.Mu.Unlock()
-	return x.Tools.Tool(ctx, fr, n.ID, n.Tool, n.Connector, args, ToolRunTimeout(fr.St.Options), Input{d.Input, d.InputFile})
+	run := ToolRunTimeout(fr.St.Options)
+	if n.Tool == WaitUntilTool {
+		run = max(run, waitUntilTimeout(n))
+	}
+	return x.Tools.Tool(ctx, fr, n.ID, n.Tool, n.Connector, args, run, Input{d.Input, d.InputFile})
 }
 
 // AskUserTool and HumanTaskTool are the built-in tools that wait for a
@@ -568,7 +573,18 @@ func (x *Runner) RunToolArgs(ctx context.Context, fr *Run, n *flow.Node, args ma
 const (
 	AskUserTool   = "builtin:ask_user"
 	HumanTaskTool = "builtin:human_task"
+	WaitUntilTool = "builtin:wait_until" // waits up to its own timeout_seconds
 )
+
+// waitUntilTimeout is how long a wait_until step may take: its own
+// timeout_seconds (default 300) and a minute to spare.
+func waitUntilTimeout(n *flow.Node) time.Duration {
+	secs := 300
+	if v, err := strconv.Atoi(strings.TrimSpace(n.Args["timeout_seconds"])); err == nil && v > 0 {
+		secs = min(v, 3600)
+	}
+	return time.Duration(secs)*time.Second + time.Minute
+}
 
 // StepTimeout is how long step n may run.
 func StepTimeout(o FlowRunOptions, n *flow.Node) time.Duration {
@@ -577,6 +593,9 @@ func StepTimeout(o FlowRunOptions, n *flow.Node) time.Duration {
 	}
 	if n.Type == "tool" && n.Tool == HumanTaskTool {
 		return 8 * 24 * time.Hour // a human task has its own timeout_minutes (at most 7 days)
+	}
+	if n.Type == "tool" && n.Tool == WaitUntilTool {
+		return max(waitUntilTimeout(n), time.Duration(o.StepTimeoutSeconds)*time.Second)
 	}
 	if o.StepTimeoutSeconds > 0 {
 		return time.Duration(o.StepTimeoutSeconds) * time.Second
