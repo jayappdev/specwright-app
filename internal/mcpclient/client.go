@@ -297,12 +297,18 @@ func (c *Client) call(ctx context.Context, method string, params any, out any) e
 
 // failure explains a server that stopped or could not be written to,
 // with what it said on standard error.
+//
+// A write can fail (a broken pipe) a moment before the reader sees the
+// server's output end, so after a write error it waits briefly for that
+// before deciding the server is still running.
 func (c *Client) failure(method string, err error) error {
+	t := time.NewTimer(500 * time.Millisecond)
+	defer t.Stop()
 	select {
 	case <-c.done:
 		time.Sleep(50 * time.Millisecond) // let stderr be read
 		err = errors.New("the server stopped")
-	default:
+	case <-t.C:
 	}
 	if s := c.Stderr(); s != "" {
 		return fmt.Errorf("%s: %v: %s", method, err, lastLines(s, 8))
