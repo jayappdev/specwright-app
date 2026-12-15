@@ -335,14 +335,18 @@
   flex: none;
   margin: -2px -4px 0 0;
 }
-/* a toast's action (Undo, Open…): a small button at its end */
-.toast-with-act {
+/* a message, its action (Undo, Open…) and Close, in a row */
+.toast-msg {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.toast-with-act > span {
+.toast-msg > span {
   flex: 1;
+}
+.toast-msg .icon-btn {
+  flex: none;
+  margin: -2px -4px -2px 0;
 }
 .toast-act {
   flex: none;

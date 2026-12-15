@@ -122,6 +122,16 @@ func TestNotifyDesktop(t *testing.T) {
 	if len(shown) != 1 || shown[0] != "Nightly|All tests passed" {
 		t.Fatal(shown)
 	}
+	// while you use the app, its own message is enough: no OS notification
+	// over the window
+	h.SetWindowFocused(true)
+	if _, err := h.RunBuiltin(h.ctx, "notify", map[string]any{"title": "Again", "message": "x"}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if len(shown) != 1 {
+		t.Fatalf("notified while the window has the focus: %v", shown)
+	}
 }
 
 // an agent reuses a flow: its outputs come back, the run is tagged

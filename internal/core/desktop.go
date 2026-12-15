@@ -29,11 +29,15 @@ func (h *Hub) secretByName(ctx context.Context, name string) (string, error) {
 	return v, nil
 }
 
-// desktopNotify shows a notification on this computer, and the app's own
-// message (the toast and the status bar's list).
+// desktopNotify shows the app's own message (the toast and the status
+// bar's list) and, unless you are using the app, a notification on this
+// computer. While the window has the focus the app's message is enough: a
+// macOS notification would sit over the top of the window, its buttons
+// included, until it fades (Settings › Notifications › "Also while Flow
+// Studio is in front" sends it anyway, as for attention.go's).
 func (h *Hub) desktopNotify(title, message, link string) error {
 	h.Bus.Publish(bus.Event{Type: "notify", Summary: title, Data: map[string]any{"title": title, "message": message, "link": link}})
-	if notifyCommand == nil {
+	if notifyCommand == nil || (h.windowFocused() && !h.NotifySettings().WhenFocusedToo) {
 		return nil
 	}
 	go func() { _ = notifyCommand(title, message) }()

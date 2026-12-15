@@ -741,9 +741,12 @@ function Toasts() {
     <>
       <div className="toast" aria-live="polite" onMouseEnter={toastHold} onMouseLeave={toastRelease}>
         {S.toast && S.toastKind !== "error" && (
-          <div className={"banner" + (act ? " toast-with-act" : "")}>
+          <div className="banner toast-msg">
             <span>{S.toast}</span>
             {act}
+            <button className="icon-btn" aria-label="Close message" title="Close" onClick={hideToast}>
+              <Icon.x />
+            </button>
           </div>
         )}
       </div>
