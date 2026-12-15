@@ -9,6 +9,7 @@ const KINDS = [
   ["reviews", "A flow run waits for your review or a choice"],
   ["gates", "A Spec workflow step waits for your approval"],
   ["permissions", "A tool asks before it runs"],
+  ["costLimits", "A flow run nears or reaches its cost limit"],
   ["longRuns", "A long run finishes or fails"],
 ];
 

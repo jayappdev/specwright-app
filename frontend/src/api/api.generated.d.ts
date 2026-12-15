@@ -1183,6 +1183,7 @@ export interface CoreNotifySettings {
   permissions: boolean;
   longRuns: boolean;
   longRunMinutes: number;
+  costLimits: boolean;
   whenFocusedToo: boolean;
 }
 
@@ -2321,6 +2322,14 @@ export interface FlowContext {
   files?: (string)[];
 }
 
+export interface FlowCostLimit {
+  maxTokens?: number;
+  maxUsd?: number;
+  maxPremiumRequests?: number;
+  maxAiCalls?: number;
+  warnPercent?: number;
+}
+
 export interface FlowCtxReport {
   budget: number;
   used: number;
@@ -2439,6 +2448,7 @@ export interface FlowFlow {
   vars?: (FlowVar)[];
   secrets?: (FlowSecretVar)[];
   minutesSaved?: number;
+  costLimit?: FlowCostLimit | null;
   reviewMinutes?: number;
   updated?: string;
   parent?: string;

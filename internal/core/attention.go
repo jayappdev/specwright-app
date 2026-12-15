@@ -2,8 +2,8 @@ package core
 
 // Attention: an OS notification when something waits for the person while
 // they are in another app. A flow run waiting for a review, a Spec workflow
-// step at its approval gate, a tool asking for permission, and a long run
-// that ended. Nothing is sent while this window has the focus: the app
+// step at its approval gate, a tool asking for permission, a flow run near
+// or at its cost limit, and a long run that ended. Nothing is sent while this window has the focus: the app
 // shows those itself. Each kind can be turned off (Settings › Runs); the
 // settings are the user's, kept in the app's data folder.
 
@@ -28,11 +28,12 @@ type NotifySettings struct {
 	Permissions    bool `json:"permissions"`    // a tool asks before it runs
 	LongRuns       bool `json:"longRuns"`       // a long run finished or failed
 	LongRunMinutes int  `json:"longRunMinutes"` // what counts as long (1–240)
+	CostLimits     bool `json:"costLimits"`     // a flow run nears or reaches its cost limit
 	WhenFocusedToo bool `json:"whenFocusedToo"` // notify even while this window has the focus
 }
 
 func defaultNotifySettings() NotifySettings {
-	return NotifySettings{Reviews: true, Gates: true, Permissions: true, LongRuns: true, LongRunMinutes: 1}
+	return NotifySettings{Reviews: true, Gates: true, Permissions: true, LongRuns: true, LongRunMinutes: 1, CostLimits: true}
 }
 
 func (h *Hub) notifySettingsPath() string { return filepath.Join(h.Store.Dir(), "notifications.json") }
@@ -161,6 +162,14 @@ func (h *Hub) attentionOf(e bus.Event, s NotifySettings) (title, msg, key string
 			return "", "", ""
 		}
 		return h.flowRunName(e.RunID) + " is waiting for you", e.Summary, "review:" + e.RunID + ":" + e.Step + ":" + e.Summary
+	case "flow.cost":
+		if !s.CostLimits {
+			return "", "", ""
+		}
+		if str("level") == "stopped" {
+			return h.flowRunName(e.RunID) + " was stopped", e.Summary, "cost:" + e.RunID
+		}
+		return h.flowRunName(e.RunID) + " nears its cost limit", e.Summary, "costwarn:" + e.RunID
 	case "permission.request":
 		if !s.Permissions {
 			return "", "", ""

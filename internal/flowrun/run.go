@@ -36,6 +36,10 @@ type Run struct {
 	ToolArgs map[string]map[string]any
 	// paired: an Improve step's tool step's last result, for runNodes
 	Paired map[string]PairedResult
+	// CostStop: why the run was stopped at its cost limit; CostWarned: it
+	// was warned that it nears the limit (costlimit.go; guarded by Mu)
+	CostStop   string
+	CostWarned bool
 }
 
 type PairedResult struct {

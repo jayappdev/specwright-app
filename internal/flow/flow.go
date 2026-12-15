@@ -62,6 +62,8 @@ type Flow struct {
 	// MinutesSaved is the manual work one successful run replaces (for
 	// Metrics); 0 means "estimate from the steps".
 	MinutesSaved int `json:"minutesSaved,omitempty"`
+	// CostLimit stops a run that uses more AI than this (costlimit.go)
+	CostLimit *CostLimit `json:"costLimit,omitempty"`
 	// ReviewMinutes: the time a person spends checking one run's output,
 	// taken off hours saved for the net figure (Metrics)
 	ReviewMinutes int       `json:"reviewMinutes,omitempty"`
@@ -526,6 +528,7 @@ func Validate(f *Flow, tools []ToolInfo) []Issue {
 		c.is = append(c.is, Issue{Node: node, Level: level, Message: fmt.Sprintf(format, a...)})
 	}
 	f.checkTriggers(c.add)
+	f.CostLimit.check(c.add)
 	if strings.TrimSpace(f.Name) == "" {
 		c.add("", "error", "Give the flow a name.")
 	}

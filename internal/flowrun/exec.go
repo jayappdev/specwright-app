@@ -125,7 +125,12 @@ func (x *Runner) Exec(ctx context.Context, fr *Run) {
 				return
 			}
 			if ctx.Err() != nil {
-				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				fr.Mu.Lock()
+				costStop := fr.CostStop
+				fr.Mu.Unlock()
+				if costStop != "" {
+					final, reason = "failed", costStop
+				} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 					final, reason = "failed", fmt.Sprintf("the run took longer than %d minutes", o.TimeoutMinutes)
 				} else {
 					final, reason = "stopped", "stopped by you"
@@ -286,6 +291,7 @@ func (x *Runner) RunStep(ctx context.Context, fr *Run, n *flow.Node, d flow.Data
 	}
 	x.Pub.Publish(fr, "flow.step", summary, map[string]any{"_step": n.ID, "node": n.ID, "kind": n.Type, "status": map[bool]string{true: "failed", false: "done"}[err != nil], "duration_ms": time.Since(start).Milliseconds()})
 	x.Pub.State(fr)
+	x.checkCost(fr) // costlimit.go
 	return out, err
 }
 

@@ -241,6 +241,7 @@ function FlowSettings() {
           />
         </Field>
       </InspSection>
+      <FlowCostLimit />
       <FlowInterface />
       <InspSection
         id="flow:context"
@@ -2071,6 +2072,79 @@ function ExpectedReply({ n, set }) {
         </div>
       )}
     </details>
+  );
+}
+
+// The most one run may spend on AI (flow.CostLimit): warned near it, stopped over it.
+const COST_FIELDS = [
+  ["maxAiCalls", "AI calls", "Each prompt to the model counts, in every step, loop item and pass.", 1],
+  [
+    "maxTokens",
+    "New tokens",
+    "Input and output tokens; context the model reads again from its cache is not counted.",
+    1000,
+  ],
+  [
+    "maxUsd",
+    "Cost in US dollars",
+    "As the agent reports it (Claude). Copilot reports premium requests instead.",
+    0.5,
+  ],
+  [
+    "maxPremiumRequests",
+    "Premium requests",
+    "Copilot's premium requests, with the model multipliers from Settings.",
+    1,
+  ],
+];
+function FlowCostLimit() {
+  const flow = fl().flow,
+    c = flow.costLimit || {};
+  const set = (k, v) => {
+    const next = { ...c, [k]: v };
+    for (const key of Object.keys(next)) if (!next[key]) delete next[key];
+    flow.costLimit = Object.keys(next).length ? next : undefined;
+    changed();
+  };
+  const on = COST_FIELDS.filter(([k]) => c[k] > 0);
+  return (
+    <InspSection
+      id="flow:cost"
+      title="Cost limit"
+      summary={
+        on.length
+          ? on.map(([k, l]) => (k === "maxUsd" ? "$" + c[k] : c[k] + " " + l.toLowerCase())).join(" · ")
+          : "no limit"
+      }
+    >
+      <p className="muted fl-help">
+        The most one run may use, for runs nobody watches (schedules, triggers, agents). A run is warned near
+        a limit and stopped, as failed, when it goes over. Empty: no limit.
+      </p>
+      {COST_FIELDS.map(([k, label, hint, step]) => (
+        <Field key={k} label={label} hint={hint}>
+          <input
+            type="number"
+            min="0"
+            step={step}
+            value={c[k] || ""}
+            placeholder="no limit"
+            onChange={(e) => set(k, Math.max(0, +e.target.value || 0))}
+          />
+        </Field>
+      ))}
+      <Field label="Warn at" hint="Percent of a limit at which you're notified (default 80).">
+        <input
+          type="number"
+          min="1"
+          max="100"
+          value={c.warnPercent || ""}
+          placeholder="80"
+          disabled={!on.length}
+          onChange={(e) => set("warnPercent", Math.min(100, Math.max(0, Math.round(+e.target.value) || 0)))}
+        />
+      </Field>
+    </InspSection>
   );
 }
 

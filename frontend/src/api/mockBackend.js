@@ -5939,6 +5939,7 @@ export function createMockBackend(methods) {
         permissions: true,
         longRuns: true,
         longRunMinutes: 1,
+        costLimits: true,
         whenFocusedToo: false,
         ...db.notify,
       });
