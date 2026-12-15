@@ -59,7 +59,7 @@ func TestBuiltinsOverMCP(t *testing.T) {
 	}
 
 	// extensions off: built-ins stay, and extension_managed runs only
-	// FlowWright's other tools (chart, …), never the project's
+	// Workflow Studio's other tools (chart, …), never the project's
 	t.Setenv("CODEGEN_BRIDGE_EXT", "0")
 	out.Reset()
 	_ = extension.ServeMCP(strings.NewReader(strings.Join([]string{
@@ -149,7 +149,7 @@ func TestBuiltinsAdminOnlyInUI(t *testing.T) {
 	}
 }
 
-// Agents that reach FlowWright only through extension_managed (a Copilot
+// Agents that reach Workflow Studio only through extension_managed (a Copilot
 // extension's) can call its own tools too, by name or with the CLI's prefix.
 func TestAppToolsThroughExtensionManaged(t *testing.T) {
 	usePolicy(t, "")

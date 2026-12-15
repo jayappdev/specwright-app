@@ -17,7 +17,7 @@ func processAlive(pid int) bool {
 	return err == nil || err == syscall.EPERM
 }
 
-// appAlive reports whether pid is a running FlowWright: the system reuses
+// appAlive reports whether pid is a running Workflow Studio: the system reuses
 // the id of a process that ended, so a live id alone could be any program,
 // and its runs would show running for ever.
 func appAlive(pid int) bool {
@@ -36,12 +36,12 @@ func appAlive(pid int) bool {
 	return isAppName(filepath.Base(strings.TrimSpace(string(out))), filepath.Base(exe))
 }
 
-// appNames are the programs that are FlowWright besides this one: the app
+// appNames are the programs that are Workflow Studio besides this one: the app
 // and the command-line runner share the history and the claims, so each
 // must see the other as alive (a headless run marked the app's running
 // runs interrupted, and took over its claims, when only this program's own
 // name counted).
-var appNames = []string{"FlowWright", "headless"}
+var appNames = []string{"WorkflowStudio", "FlowWright", "headless"} // FlowWright: a build from before the rename
 
 // isAppName: name, as ps gives it, is this program (self) or one of
 // appNames.

@@ -97,9 +97,9 @@ func (c *Copilot) extraArgs(ctx context.Context, bin string, req Request) []stri
 		args = append(args, "--session-id", req.SessionID)
 	}
 	// Copilot's own ask_user cannot ask anyone in a -p run, and it shares
-	// its name with FlowWright's (agentbridge-ask_user): the model called
+	// its name with Workflow Studio's (agentbridge-ask_user): the model called
 	// Copilot's, was told it is unavailable, and left its questions open
-	// instead of asking. Hidden, FlowWright's is the only one.
+	// instead of asking. Hidden, Workflow Studio's is the only one.
 	if c.hasFlag(ctx, bin, "--no-ask-user") {
 		args = append(args, "--no-ask-user")
 	}
@@ -152,7 +152,7 @@ func (c *Copilot) Args(req Request) []string { return c.argsWith(req, "") }
 
 // argsWith builds the arguments; with a permission plugin (pluginDir) the
 // run asks the user for tool calls instead of allowing every tool: file
-// edits and FlowWright's own tools are allowed, read-only commands need no
+// edits and Workflow Studio's own tools are allowed, read-only commands need no
 // approval, and anything else goes to the plugin's permissionRequest hook,
 // which asks in the app.
 func (c *Copilot) argsWith(req Request, pluginDir string) []string {
@@ -197,14 +197,14 @@ func (c *Copilot) argsWith(req Request, pluginDir string) []string {
 	}
 	project, user := copilotExtNames(req.Dir)
 	if len(project)+len(user) == 0 && hasSelfExt() {
-		args = append(args, "--experimental") // FlowWright's own extension: its tools without MCP
+		args = append(args, "--experimental") // Workflow Studio's own extension: its tools without MCP
 	}
 	if len(project)+len(user) > 0 {
 		args = append(args, "--experimental") // Copilot extensions are experimental
 		if pluginDir != "" {
 			// Copilot cannot reload extensions in a -p run (it denies the
 			// reload without asking anyone), so it is hidden; the agent runs
-			// a changed extension through FlowWright instead, which asks the
+			// a changed extension through Workflow Studio instead, which asks the
 			// user. Last: the flag takes a list.
 			args[1] += reloadNote(project, user)
 			args = append(args, "--excluded-tools", "extensions_reload")
@@ -214,9 +214,9 @@ func (c *Copilot) argsWith(req Request, pluginDir string) []string {
 }
 
 // reloadNote tells the agent how to run an extension it changed: the
-// project's extensions (.github/extensions) through FlowWright; your own
+// project's extensions (.github/extensions) through Workflow Studio; your own
 // (~/.copilot/extensions) that the project has a copy of: change the
-// project's copy, which is the one FlowWright runs; your own that only you
+// project's copy, which is the one Workflow Studio runs; your own that only you
 // have: as loaded when the run started.
 func reloadNote(project, user []string) string {
 	in := map[string]bool{}
@@ -231,13 +231,13 @@ func reloadNote(project, user []string) string {
 			only = append(only, n)
 		}
 	}
-	s := "\n\n(Note from FlowWright: Copilot extensions cannot be reloaded in this run."
+	s := "\n\n(Note from Workflow Studio: Copilot extensions cannot be reloaded in this run."
 	if len(project) > 0 {
 		s += " The tools of this project's extensions (" + strings.Join(project, ", ") + ", in .github/extensions) are also offered by the agentbridge MCP server (extension_managed), " +
 			"which runs each extension's current files: after you change one, call its tool through extension_managed to run the new version in this session. The user is asked before a changed version runs."
 	}
 	if len(both) > 0 {
-		s += " " + strings.Join(both, ", ") + " also exist in the user's own Copilot folder (~/.copilot/extensions): change the project's copy in .github/extensions, which is the one FlowWright runs; change the user's own copy only if the user asks for it."
+		s += " " + strings.Join(both, ", ") + " also exist in the user's own Copilot folder (~/.copilot/extensions): change the project's copy in .github/extensions, which is the one Workflow Studio runs; change the user's own copy only if the user asks for it."
 	}
 	if len(only) > 0 {
 		s += " " + strings.Join(only, ", ") + " exist only in the user's own Copilot folder (~/.copilot/extensions): they run as they were when this run started, so a change to them takes effect in the next run (or the user loads them into the project under Tools to run a changed version here)."
@@ -283,14 +283,14 @@ func copilotExtNames(dir string) (project, user []string) {
 		project = extNames(filepath.Join(dir, ".github", "extensions"))
 	}
 	for _, n := range extNames(filepath.Join(copilotHome(), "extensions")) {
-		if n != "specwright" { // FlowWright's own tools, not the user's (extension.SelfCopilotExt)
+		if n != "specwright" { // Workflow Studio's own tools, not the user's (extension.SelfCopilotExt)
 			user = append(user, n)
 		}
 	}
 	return project, user
 }
 
-// hasSelfExt: FlowWright's own Copilot extension is installed (its tools
+// hasSelfExt: Workflow Studio's own Copilot extension is installed (its tools
 // need --experimental, as every extension does).
 func hasSelfExt() bool {
 	_, err := os.Stat(filepath.Join(copilotHome(), "extensions", "specwright", "extension.mjs"))
@@ -323,12 +323,12 @@ func (c *Copilot) Run(ctx context.Context, req Request, emit func(Event)) (res R
 	if err != nil {
 		return Result{}, err
 	}
-	if useSDK(req) { // a person is watching: FlowWright hosts the session (copilot_sdk.go)
+	if useSDK(req) { // a person is watching: Workflow Studio hosts the session (copilot_sdk.go)
 		sres, serr := c.runSDK(ctx, bin, req, emit)
 		if !errors.Is(serr, errSDKUnavailable) {
 			return sres, serr
 		}
-		emit(Event{Type: "agent.log", Summary: "Copilot could not be hosted by FlowWright; running it as copilot -p, where commands needing approval may be refused",
+		emit(Event{Type: "agent.log", Summary: "Copilot could not be hosted by Workflow Studio; running it as copilot -p, where commands needing approval may be refused",
 			Data: map[string]any{"line": serr.Error()}})
 	}
 	if c.structured(ctx, bin) {
@@ -455,7 +455,7 @@ func noteDropped(emit func(Event), dropped []string) {
 	if len(dropped) == 0 {
 		return
 	}
-	emit(Event{Type: "agent.log", Summary: "Left out " + strings.Join(dropped, ", ") + ": a classic GitHub token (ghp_…), which the Copilot CLI rejects. Copilot uses your `copilot` login or the token pasted in FlowWright instead.",
+	emit(Event{Type: "agent.log", Summary: "Left out " + strings.Join(dropped, ", ") + ": a classic GitHub token (ghp_…), which the Copilot CLI rejects. Copilot uses your `copilot` login or the token pasted in Workflow Studio instead.",
 		Data: map[string]any{"stream": "app"}})
 }
 
@@ -499,7 +499,7 @@ func permissionPlugin(mcpConfig string, addDirs ...string) (string, func()) {
 		env[k] = srv.Env[k]
 	}
 	manifest := map[string]any{"name": "specwright-permissions", "version": "1.0.0",
-		"description": "Asks the FlowWright user before Copilot uses a tool it has no permission for."}
+		"description": "Asks the Workflow Studio user before Copilot uses a tool it has no permission for."}
 	hooks := map[string]any{"version": 1, "hooks": map[string]any{
 		"permissionRequest": []map[string]any{{
 			"type": "command", "exec": srv.Command, "args": []string{"copilot-hook", "permission"},

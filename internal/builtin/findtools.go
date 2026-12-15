@@ -19,11 +19,11 @@ type CatalogTool struct {
 	Name  string
 	Title string
 	Desc  string
-	// Schema is the input schema of a built-in or FlowWright tool.
+	// Schema is the input schema of a built-in or Workflow Studio tool.
 	Schema map[string]any
 	// Args describes a project tool's arguments, as text.
 	Args string
-	// Kind: "built-in", "FlowWright" (the app's own tools) or "project".
+	// Kind: "built-in", "Workflow Studio" (the app's own tools) or "project".
 	Kind string
 	// Listed: the agent has it as a tool of its own, with its schema;
 	// the others are called through extension_managed.
@@ -93,8 +93,8 @@ func findTools(_ context.Context, b *Box, a args) (string, error) {
 	return out.String(), nil
 }
 
-// HowToRun says how an agent runs a FlowWright or project tool that is
-// not among its own tools, whichever way FlowWright reached it: its MCP
+// HowToRun says how an agent runs a Workflow Studio or project tool that is
+// not among its own tools, whichever way Workflow Studio reached it: its MCP
 // server (extension_managed), its Copilot extension (specwright_tool) or,
 // with neither, the shell ("$CODEGEN_TOOL" tool …). name "" says it of
 // any tool.
@@ -103,7 +103,7 @@ func HowToRun(name string) string {
 	if n == "" {
 		n = "<tool>"
 	}
-	return fmt.Sprintf("run it by name with the first of these you have: extension_managed {\"name\": %q, \"arguments\": {…}} (FlowWright's MCP server); specwright_tool, the same (its Copilot extension); or your shell: \"$CODEGEN_TOOL\" tool %s '<arguments as one JSON object>'", n, n)
+	return fmt.Sprintf("run it by name with the first of these you have: extension_managed {\"name\": %q, \"arguments\": {…}} (Workflow Studio's MCP server); specwright_tool, the same (its Copilot extension); or your shell: \"$CODEGEN_TOOL\" tool %s '<arguments as one JSON object>'", n, n)
 }
 
 func catalogFind(all []CatalogTool, name string) (CatalogTool, bool) {

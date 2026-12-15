@@ -23,7 +23,7 @@ func TestBugfixTrack(t *testing.T) {
 	if wf.ID != "bugfix" || wf.Name != workflow.BugfixName || len(wf.Steps) != 4 || wf.Steps[0].ID != "reproduce" {
 		t.Fatal(wf)
 	}
-	// it runs without Spec Kit set up: the steps are FlowWright's own
+	// it runs without Spec Kit set up: the steps are Workflow Studio's own
 	ch, unsub := h.Bus.Subscribe(4096, nil)
 	defer unsub()
 	if _, err := h.RunStep("cause"); err == nil {

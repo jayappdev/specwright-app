@@ -1,4 +1,4 @@
-// The FlowWright guide for Help: the pages in internal/builtin/guide/*.md,
+// The Workflow Studio guide for Help: the pages in internal/builtin/guide/*.md,
 // the same ones the AI's app_guide tool reads, so there is one text to keep.
 // Each page is its own chunk, loaded when Help first shows it (build.mjs
 // loads .md files as text).
@@ -6,7 +6,7 @@
 // [name, title, load]: in reading order
 /** @type {[string, string, () => Promise<{default: string}>][]} */
 export const PAGES = [
-  ["overview", "FlowWright at a glance", () => import("../../../internal/builtin/guide/overview.md")],
+  ["overview", "Workflow Studio at a glance", () => import("../../../internal/builtin/guide/overview.md")],
   [
     "spec-and-runs",
     "Spec workflow, Ask AI, runs and history",

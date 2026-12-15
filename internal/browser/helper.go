@@ -87,7 +87,7 @@ func (b *Browser) readInHelper(ctx context.Context, u *url.URL, wait time.Durati
 			why = runErr.Error()
 		}
 		_ = os.WriteFile(b.crashLog(), []byte(time.Now().Format(time.RFC3339)+" "+u.String()+"\n\n"+stderr.String()), 0o600)
-		return Page{}, fmt.Errorf("could not read %s: the browser stopped unexpectedly (%s). FlowWright is fine; the details are in %s", u, why, b.crashLog())
+		return Page{}, fmt.Errorf("could not read %s: the browser stopped unexpectedly (%s). Workflow Studio is fine; the details are in %s", u, why, b.crashLog())
 	}
 	switch r.Kind {
 	case "":

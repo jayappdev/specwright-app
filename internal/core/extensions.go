@@ -172,7 +172,7 @@ func (h *Hub) Env() []string {
 }
 
 // toolPlaces tells a tool where it works: in the Spec workflow's folder
-// (extension.WorkDir), with FlowWright's home for anything it keeps of its
+// (extension.WorkDir), with Workflow Studio's home for anything it keeps of its
 // own.
 func (h *Hub) toolPlaces() []string {
 	env := []string{"FLOWWRIGHT_HOME=" + apphome.Home()}
@@ -1043,7 +1043,7 @@ func trunc(s string, n int) string {
 	return s[:n] + "…"
 }
 
-// ensureCopilotTools keeps FlowWright's own Copilot extension in the
+// ensureCopilotTools keeps Workflow Studio's own Copilot extension in the
 // user's Copilot folder up to date when the agent is Copilot, so its
 // tools reach Copilot even where its MCP server is not loaded.
 func (h *Hub) ensureCopilotTools() {
@@ -1054,6 +1054,6 @@ func (h *Hub) ensureCopilotTools() {
 		return
 	}
 	if _, err := extension.EnsureCopilotSelfExt(); err != nil {
-		h.Bus.Publish(bus.Event{Type: "warn", Summary: "Could not write FlowWright's Copilot extension (its tools without MCP): " + err.Error()})
+		h.Bus.Publish(bus.Event{Type: "warn", Summary: "Could not write Workflow Studio's Copilot extension (its tools without MCP): " + err.Error()})
 	}
 }

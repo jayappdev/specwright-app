@@ -89,9 +89,9 @@ describe("sourcesBlock", async () => {
     // a skill that is only SKILL.md, or one connected before folders were known
     expect(sourcesBlock([{ kind: "skill", value: "a/SKILL.md" }])).toMatch(/and follow it\)\.$/);
   });
-  it("names the FlowWright guide when it is on", () => {
+  it("names the Workflow Studio guide when it is on", () => {
     expect(sourcesBlock([], { guide: true })).toContain(
-      "FlowWright guide: this app's own documentation (app_guide)",
+      "Workflow Studio guide: this app's own documentation (app_guide)",
     );
   });
   it("tells the AI a connector's per-call values, and that its configuration is fixed", () => {

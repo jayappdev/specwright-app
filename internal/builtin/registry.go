@@ -68,10 +68,10 @@ var registry = []Tool{
 			"max_rows": p("integer", "Default 200, at most 1000"),
 		})},
 	{Name: "find_tools", Title: "Find tools", Group: "read", ReadOnly: true, run: findTools,
-		Desc:   "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, reports, git, tests, web, data, documents…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
+		Desc:   "Find the tool for a job among all you can call: Workflow Studio's other built-ins (charts, reports, git, tests, web, data, documents…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
 		Schema: findToolsSchema()},
-	{Name: "app_guide", Title: "FlowWright guide", Group: "read", ReadOnly: true, run: appGuide,
-		Desc: "FlowWright's guide: how the app works (flows, Chatflows, connectors, knowledge, memory, the Start page, runs, the spec workflow, a glossary), the Flow step guide (every step type, with worked examples), the built-in tools in detail with examples, and the project's tools with their guides. Use it whenever the person asks about FlowWright, a flow step or a tool. `query` searches it (the best sections); `topic` gives a whole page; no arguments lists the pages.",
+	{Name: "app_guide", Title: "Workflow Studio guide", Group: "read", ReadOnly: true, run: appGuide,
+		Desc: "Workflow Studio's guide: how the app works (flows, Chatflows, connectors, knowledge, memory, the Start page, runs, the spec workflow, a glossary), the Flow step guide (every step type, with worked examples), the built-in tools in detail with examples, and the project's tools with their guides. Use it whenever the person asks about Workflow Studio, a flow step or a tool. `query` searches it (the best sections); `topic` gives a whole page; no arguments lists the pages.",
 		Schema: obj(map[string]any{
 			"query":        p("string", "What to look up, in words, e.g. \"difference between a flow and a Chatflow\""),
 			"topic":        p("string", "A page name (overview, flows, steps, step-guide, chatflows, connectors, tools, knowledge, project-tools, memory-preferences, start-page, spec-and-runs, glossary)"),
@@ -241,7 +241,7 @@ var registry = []Tool{
 				}), "Edits to this file, applied in order"),
 				"content":   p("string", "The whole content of a new file (or of an existing one, with overwrite)"),
 				"overwrite": p("boolean", "With content: replace an existing file"),
-				"delete":    p("boolean", "Delete this file (moved to FlowWright's trash)"),
+				"delete":    p("boolean", "Delete this file (moved to Workflow Studio's trash)"),
 			}, "path"), "One entry per file, at most 50"),
 			"dry_run": p("boolean", "Check every change and show the diffs without writing"),
 		}, "changes")},
@@ -253,7 +253,7 @@ var registry = []Tool{
 			"overwrite": p("boolean", "Replace an existing destination"),
 		}, "from", "to")},
 	{Name: "delete_path", Title: "Delete", Group: "edit", run: deletePath,
-		Desc: "Delete a file or directory in the workspace. Deleted items are moved to FlowWright's trash, so they can be recovered. Non-empty directories need recursive=true.",
+		Desc: "Delete a file or directory in the workspace. Deleted items are moved to Workflow Studio's trash, so they can be recovered. Non-empty directories need recursive=true.",
 		Schema: obj(map[string]any{
 			"path":      p("string", "Path relative to the workspace root"),
 			"recursive": p("boolean", "Allow deleting a non-empty directory"),
@@ -518,7 +518,7 @@ var registry = []Tool{
 		})},
 	// --- charts -----------------------------------------------------------
 	{Name: "chart", Title: "Chart", Group: "chart", run: chartTool,
-		Desc: "Draw a chart from data and save it as SVG (out/charts/…; format png or both also saves a PNG): bar, hbar, stacked_bar, line, area, stacked_area, scatter, pie, donut, heatmap, kpi, gauge, bullet or sparklines. Give labels and series ([{name, values}]), or rows (a JSON array of objects) with x (the label field) and y (the number field or fields). FlowWright shows the chart as a picture. What each type needs (heatmap, kpi bands, sparklines from long rows) and examples: app_guide topic tools.",
+		Desc: "Draw a chart from data and save it as SVG (out/charts/…; format png or both also saves a PNG): bar, hbar, stacked_bar, line, area, stacked_area, scatter, pie, donut, heatmap, kpi, gauge, bullet or sparklines. Give labels and series ([{name, values}]), or rows (a JSON array of objects) with x (the label field) and y (the number field or fields). Workflow Studio shows the chart as a picture. What each type needs (heatmap, kpi bands, sparklines from long rows) and examples: app_guide topic tools.",
 		Schema: obj(map[string]any{
 			"type":            map[string]any{"type": "string", "enum": []string{"bar", "hbar", "stacked_bar", "line", "multiline", "area", "stacked_area", "scatter", "pie", "donut", "heatmap", "kpi", "gauge", "bullet", "sparklines"}, "description": "The kind of chart (default bar)"},
 			"show_values":     p("boolean", "Write each value on its bar, point, slice or cell"),
@@ -542,7 +542,7 @@ var registry = []Tool{
 			"max":             p("number", "kpi, gauge, bullet: the scale's end (default from the data; 100 for %)"),
 		})},
 	{Name: "table", Title: "Formatted table", Group: "chart", run: tableTool,
-		Desc: "Make a formatted HTML table from rows (a JSON array of objects) and save it (out/tables/…): pick and order columns, format them (number, percent, currency, date, bytes, duration_ms, bar, sparkline…), sort, add totals and colour cells or rows by bands or rules. FlowWright shows the page; format markdown returns a Markdown table instead. Column options, rules and examples: app_guide topic tools.",
+		Desc: "Make a formatted HTML table from rows (a JSON array of objects) and save it (out/tables/…): pick and order columns, format them (number, percent, currency, date, bytes, duration_ms, bar, sparkline…), sort, add totals and colour cells or rows by bands or rules. Workflow Studio shows the page; format markdown returns a Markdown table instead. Column options, rules and examples: app_guide topic tools.",
 		Schema: obj(map[string]any{
 			"rows":     map[string]any{"description": "A JSON array of objects (or its JSON text), e.g. {{query.buffer_output}}"},
 			"columns":  map[string]any{"description": "The columns: [\"region\", {\"field\": \"revenue\", \"format\": \"currency\", \"bands\": [1000, 5000]}, {\"field\": \"trend\", \"format\": \"sparkline\"}] or \"region, revenue\" (default: every field)"},
@@ -556,7 +556,7 @@ var registry = []Tool{
 			"path":     p("string", "Where to save the page (default out/tables/<title>-<time>.html)"),
 		}, "rows")},
 	{Name: "json_report", Title: "JSON report", Group: "chart", run: reportTool,
-		Desc: "Turn any JSON (an array of records, plain values or a single object) into a readable report, saved as an HTML page and a Markdown file (out/reports/…). It lays the data out by its shape: a table, a card per record, a numbered list or a document with sections; nested objects become columns like customer.name. FlowWright shows the page; format markdown returns the Markdown. How each shape is laid out, and examples: app_guide topic tools.",
+		Desc: "Turn any JSON (an array of records, plain values or a single object) into a readable report, saved as an HTML page and a Markdown file (out/reports/…). It lays the data out by its shape: a table, a card per record, a numbered list or a document with sections; nested objects become columns like customer.name. Workflow Studio shows the page; format markdown returns the Markdown. How each shape is laid out, and examples: app_guide topic tools.",
 		Schema: obj(map[string]any{
 			"json":     map[string]any{"description": "The data: a JSON array (or its JSON text), e.g. {{query.buffer_output}}; any shape: records, nested records, plain values"},
 			"title":    p("string", "The report's title"),
@@ -569,7 +569,7 @@ var registry = []Tool{
 			"path":     p("string", "Where to save, without an extension (default out/reports/<title>-<time>)"),
 		}, "json")},
 	{Name: "dashboard", Title: "Dashboard", Group: "chart", run: dashboardTool,
-		Desc: "Put several results on one HTML page and save it (out/dashboards/…): panel_1 … panel_8 are earlier outputs (charts, formatted tables, JSON rows, Markdown or text), laid out in a grid under a title and an intro. FlowWright shows the page. Layout options and examples: app_guide topic tools.",
+		Desc: "Put several results on one HTML page and save it (out/dashboards/…): panel_1 … panel_8 are earlier outputs (charts, formatted tables, JSON rows, Markdown or text), laid out in a grid under a title and an intro. Workflow Studio shows the page. Layout options and examples: app_guide topic tools.",
 		Schema: obj(map[string]any{
 			"title":   p("string", "The dashboard's title"),
 			"intro":   p("string", "Markdown under the title, e.g. what it shows and for whom"),
@@ -586,6 +586,20 @@ var registry = []Tool{
 			"wide":    map[string]any{"description": "Panel numbers that take a whole row, e.g. [3]"},
 			"path":    p("string", "Where to save the page (default out/dashboards/<title>-<time>.html)"),
 		}, "panel_1")},
+	{Name: "presentation", Title: "Presentation", Group: "chart", run: presentationTool,
+		Desc: "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, a picture, columns, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). Workflow Studio shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slides do not scroll: when one holds too much, the page starts with a comment naming it (<!-- presentation: slide 4 … -->); split that slide and make the deck again. Slide fields, layouts, styles and examples: app_guide topic tools.",
+		Schema: obj(map[string]any{
+			"title":       p("string", "The deck's title (its opening slide, unless the first slide is already a cover)"),
+			"subtitle":    p("string", "A line under the title on the opening slide"),
+			"slides":      map[string]any{"description": "The slides, in order: [{\"title\": \"Why now\", \"bullets\": [\"One\", \"Two\"]}, {\"stats\": [{\"value\": \"41%\", \"label\": \"faster ramp\"}]}] (or its JSON text). Fields: title, eyebrow, subtitle, text (Markdown), bullets, cards [{title, text}], stats [{value, label}], quote, by, panel (an earlier step's output, e.g. {{chart.buffer_output}}), image (a picture file of the project, or an https link), image_at (right, left, full), columns [{title, text, bullets, cards, stats, panel, image}] (2 or 3), source, notes, layout, tone. Titles, bullets and cards take **bold**, *italic*, `code` and [links](…)"},
+			"markdown":    p("string", "Or the deck as Markdown: slides separated by a line of ---; a heading is the slide's title, \"Notes:\" starts its speaker notes, a last line \"Source: …\" is its footer, a line ![what it shows](file.png) is its picture, lines of ||| divide it into columns"),
+			"style":       p("string", "The look: studio (default; off-white and navy, teal accent), midnight (dark, amber accent), plain (Workflow Studio's greys and blue, the computer's own typeface), or one of the person's own styles (app_guide topic tools)"),
+			"accent":      p("string", "The style with another accent colour, as hex: #d4002a"),
+			"size":        map[string]any{"type": "string", "enum": []string{"16:9", "4:3"}, "description": "The slide shape (default 16:9)"},
+			"embed_fonts": p("boolean", "Write the style's typefaces into the page, so it looks the same on any computer (default true)"),
+			"web_fonts":   p("boolean", "Also link the style's typefaces from Google Fonts, fetched when the page is opened (default false)"),
+			"path":        p("string", "Where to save the page (default out/presentations/<title>-<time>.html)"),
+		})},
 	// --- plan -------------------------------------------------------------
 	{Name: "ask_user", Title: "Ask the user", Group: "plan", ReadOnly: true, run: askUser,
 		Desc: "Ask a person multiple-choice questions and wait for the answers, when a decision is theirs (which option, which scope, whether to go ahead). Give each question its options and the recommended answer with why. The answers come back as JSON (answers[].selected, other, followed_recommended). What happens when nobody answers, and examples: app_guide topic tools.",

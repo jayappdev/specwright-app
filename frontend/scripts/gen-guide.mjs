@@ -1,5 +1,5 @@
 // Writes the Flow step guide (src/views/flowGuide.js: what Help › Flow step
-// guide shows) as a page of the FlowWright guide that chats search with
+// guide shows) as a page of the Workflow Studio guide that chats search with
 // app_guide: internal/builtin/guide/step-guide.md. One section per step,
 // and one per example, so a search returns just what was asked.
 //   node scripts/gen-guide.mjs          write it

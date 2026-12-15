@@ -64,7 +64,7 @@ const blank = () => ({
   sources: [],
   prefs: true,
   memory: true,
-  guide: true, // the FlowWright guide (app_guide)
+  guide: true, // the Workflow Studio guide (app_guide)
   web: true, // the AI may fetch web pages
   allTools: false, // every approved project tool, not only the connected ones
   model: "", // "" = the app's model
@@ -423,7 +423,7 @@ function Turn({ t, last, busy }) {
         <AssistantMark />
         <div className="fi-msg-body" aria-live="polite">
           <div className="fi-msg-meta">
-            <b>FlowWright</b>
+            <b>Workflow Studio</b>
             {!state && <span className="muted">{answer ? "writing…" : "working…"}</span>}
           </div>
           <Activity steps={toolSteps(evs, t.id)} />

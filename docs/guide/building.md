@@ -31,7 +31,7 @@ Then build:
 scripts/build-mac.sh
 ```
 
-To sign an existing build without rebuilding, run `scripts/build-mac.sh --sign`. To pick a certificate yourself, set `SPECWRIGHT_SIGN_IDENTITY` to its name. After the first signed build, macOS asks one last time; old FlowWright entries under System Settings › Privacy & Security › Files and Folders can be removed.
+To sign an existing build without rebuilding, run `scripts/build-mac.sh --sign`. To pick a certificate yourself, set `SPECWRIGHT_SIGN_IDENTITY` to its name. After the first signed build, macOS asks one last time; old Workflow Studio entries under System Settings › Privacy & Security › Files and Folders can be removed.
 
 ## Building on Windows
 
@@ -41,7 +41,7 @@ Install [Go](https://go.dev/dl/), [Node.js](https://nodejs.org/) and the Wails C
 scripts\build-windows.ps1
 ```
 
-It checks the tools are installed, builds `build\bin\FlowWright.exe` and restores the `frontend\dist` placeholder. From cmd, or by double-clicking, run `scripts\build-windows.cmd` (same options). Options:
+It checks the tools are installed, builds `build\bin\WorkflowStudio.exe` and restores the `frontend\dist` placeholder. From cmd, or by double-clicking, run `scripts\build-windows.cmd` (same options). Options:
 
 - `-Installer`: also build an installer with NSIS (`winget install NSIS.NSIS`). It installs the WebView2 runtime where it is missing (Windows 10 and 11 have it).
 - `-Arch arm64`: for Windows on ARM.

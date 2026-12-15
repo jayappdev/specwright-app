@@ -17,7 +17,7 @@ import (
 	"workflowstudio/internal/textutil"
 )
 
-// Built-in tools are compiled into FlowWright: nobody can change them, and
+// Built-in tools are compiled into Workflow Studio: nobody can change them, and
 // they are attached to every agent run (workflow steps and playground
 // prompts) as their own MCP tools. IT can switch individual tools off in
 // the machine policy with "disabledBuiltinTools": ["run_command", …].
@@ -53,11 +53,12 @@ func (h *Hub) newToolbox() *builtin.Box {
 		SaveKnowledge: h.saveKnowledgeForTool, // save_knowledge (knowledgesave.go)
 		Connectors:    h.connectorsForTools,   // use_connector (connectors.go)
 		UseConnector:  h.UseConnector,
-		SpecIndex:     h.SpecIndex,    // spec_index (specindex.go)
-		SpecReport:    h.SpecReport,   // spec_report (queue.go)
-		SpecPropose:   h.SpecPropose,  // spec_propose_obsolete (harness.go)
-		Work:          h.workForTools, // work_record, code_map, propose_revision (workrecord.go)
-		Browse:        h.browsePage,   // browse_page (browser.go)
+		SpecIndex:     h.SpecIndex,           // spec_index (specindex.go)
+		SpecReport:    h.SpecReport,          // spec_report (queue.go)
+		SpecPropose:   h.SpecPropose,         // spec_propose_obsolete (harness.go)
+		Work:          h.workForTools,        // work_record, code_map, propose_revision (workrecord.go)
+		Browse:        h.browsePage,          // browse_page (browser.go)
+		DeckStyles:    presentationStylesDir, // presentation's own styles (presentation.go)
 		Problems: func(ctx context.Context) (string, string, error) {
 			res, err := h.Compile()
 			if err != nil {
@@ -108,7 +109,7 @@ func (h *Hub) BuiltinTools() []BuiltinTool {
 	return out
 }
 
-// appTools are FlowWright's own agent tools: how agents change, schedule
+// appTools are Workflow Studio's own agent tools: how agents change, schedule
 // and run flows, read the run history and propose tools. They are offered
 // as their own MCP tools and through extension_managed.
 func (h *Hub) appTools() []extension.BuiltinInfo {
@@ -133,7 +134,7 @@ var nonSlugRE = regexp.MustCompile(`[^a-z0-9]+`)
 
 func (h *Hub) Builtins() []extension.BuiltinInfo {
 	var out []extension.BuiltinInfo
-	for _, t := range h.BuiltinTools() { // the built-ins and FlowWright's own (appTools)
+	for _, t := range h.BuiltinTools() { // the built-ins and Workflow Studio's own (appTools)
 		if t.Enabled {
 			out = append(out, t.BuiltinInfo)
 		}
@@ -225,7 +226,7 @@ type AgentTool struct {
 	ReadOnly bool   `json:"readOnly,omitempty"`
 }
 
-// AgentTools are the built-in and FlowWright tools agents get here (the
+// AgentTools are the built-in and Workflow Studio tools agents get here (the
 // project's own tools are listed with the tools), for the Playground.
 func (h *Hub) AgentTools() []AgentTool {
 	out := []AgentTool{}

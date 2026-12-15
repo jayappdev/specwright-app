@@ -1,6 +1,6 @@
-# FlowWright
+# Workflow Studio
 
-FlowWright (formerly SpecWright) is a desktop app for building and running AI flows: you design flows step by step (tools, AI steps, decisions, loops, reports), run them by hand, on a schedule or on a trigger, chat with their data in Chatflows, and ask the AI about the project, with your approval where it matters. It also turns a written spec into working code: its "Spec workflow" is built on GitHub Spec Kit (`/speckit.constitution` → `/speckit.specify` → `/speckit.clarify` → `/speckit.plan` → `/speckit.tasks` → `/speckit.implement`) through the Claude Code CLI or the GitHub Copilot CLI, with a human approval gate after every step.
+Workflow Studio (formerly FlowWright, and SpecWright before that) is a desktop app for building and running AI flows: you design flows step by step (tools, AI steps, decisions, loops, reports), run them by hand, on a schedule or on a trigger, chat with their data in Chatflows, and ask the AI about the project, with your approval where it matters. It also turns a written spec into working code: its "Spec workflow" is built on GitHub Spec Kit (`/speckit.constitution` → `/speckit.specify` → `/speckit.clarify` → `/speckit.plan` → `/speckit.tasks` → `/speckit.implement`) through the Claude Code CLI or the GitHub Copilot CLI, with a human approval gate after every step.
 
 ## Build and run
 
@@ -14,6 +14,6 @@ On macOS build with `scripts/build-mac.sh`, on Windows with `scripts\build-windo
 
 ## Documentation
 
-- [The guide](docs/guide/README.md): what FlowWright does and how to use it.
+- [The guide](docs/guide/README.md): what Workflow Studio does and how to use it.
 - [Architecture](docs/architecture.md): the packages, and how a call and an event travel between the UI and the Hub.
 - [Glossary](docs/glossary.md), [the backlog](docs/backlog/), and dated [code](docs/code-review/), [security](docs/security/) and [UI](docs/ui-review/) reviews.

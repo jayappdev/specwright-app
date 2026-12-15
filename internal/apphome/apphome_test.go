@@ -137,7 +137,7 @@ func TestMoveWaitsWhileAnotherWindowIsOpen(t *testing.T) {
 		t.Fatalf("%v (asked about %q)", err, asked)
 	}
 	st := Current()
-	if st.Requested == nil || !strings.Contains(st.LastError, "close every FlowWright window") || DataDir() != oldData {
+	if st.Requested == nil || !strings.Contains(st.LastError, "close every Workflow Studio window") || DataDir() != oldData {
 		t.Fatalf("%+v", st)
 	}
 	// the next start, with the other window closed, moves them

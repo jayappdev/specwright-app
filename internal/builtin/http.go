@@ -1,6 +1,6 @@
 package builtin
 
-// http_request and notify: FlowWright talking to other services.
+// http_request and notify: Workflow Studio talking to other services.
 //
 // http_request calls an API: any method, headers, a query, a body or JSON,
 // and a secret as the authentication (by name: its value comes from the
@@ -139,7 +139,7 @@ func (b *Box) prepareRequest(ctx context.Context, a args) (*http.Request, error)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "FlowWright/1 (http_request)")
+	req.Header.Set("User-Agent", "WorkflowStudio/1 (http_request)")
 	req.Header.Set("Accept", "application/json, text/plain;q=0.9, */*;q=0.5")
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
@@ -248,7 +248,7 @@ func notifyTool(ctx context.Context, b *Box, a args) (string, error) {
 	if title == "" && msg == "" {
 		return "", errors.New("give a title or a message")
 	}
-	title = firstStr(title, "FlowWright")
+	title = firstStr(title, "Workflow Studio")
 	link := strings.TrimSpace(a.str("link"))
 	channel := strings.ToLower(firstStr(strings.TrimSpace(a.str("channel")), "desktop"))
 	switch channel {
@@ -295,7 +295,7 @@ func notifyTool(ctx context.Context, b *Box, a args) (string, error) {
 		}
 		payload = map[string]any{"type": "message", "attachments": []any{map[string]any{"contentType": "application/vnd.microsoft.card.adaptive", "content": card}}}
 	default:
-		payload = map[string]any{"title": title, "message": msg, "link": link, "source": "FlowWright"}
+		payload = map[string]any{"title": title, "message": msg, "link": link, "source": "Workflow Studio"}
 	}
 	bs, _ := json.Marshal(payload)
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)

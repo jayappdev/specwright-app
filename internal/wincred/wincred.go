@@ -1,6 +1,6 @@
 // Package wincred reads and writes Windows Credential Manager entries (the
 // Windows counterpart of the Keychain) for the secrets store (core keychain.go):
-// FlowWright keeps generic credentials named "<service>/<account>", e.g.
+// Workflow Studio keeps generic credentials named "<service>/<account>", e.g.
 // "SpecWright/github-token", with the account as the user name. To read a
 // credential another program saved (git, an installer, cmdkey), give its
 // "Internet or network address" as the service: an entry with exactly that
@@ -37,7 +37,7 @@ func Blob(v string) []byte {
 }
 
 // Value decodes a credential blob: UTF-16LE (Windows tools, and
-// FlowWright) or UTF-8 (some cross-platform tools, e.g. git's).
+// Workflow Studio) or UTF-8 (some cross-platform tools, e.g. git's).
 func Value(b []byte) string {
 	if len(b) == 0 {
 		return ""

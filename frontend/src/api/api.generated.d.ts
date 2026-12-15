@@ -67,6 +67,19 @@ export interface BuiltinAnswer {
   other?: string;
 }
 
+export interface BuiltinDeckStyle {
+  name: string;
+  about: string;
+  colors: Record<string, string>;
+  display: string;
+  body: string;
+  chart?: (string)[];
+  chart_deep?: (string)[];
+  faces?: (string)[];
+  web_fonts?: string;
+  custom?: boolean;
+}
+
 export interface BuiltinQuestion {
   id: string;
   question: string;
@@ -1213,6 +1226,12 @@ export interface CorePersonaVersion {
   diff?: (HarnessDiffLine)[];
   changed?: HarnessEntry | null;
   runs: (CorePersonaUse)[];
+}
+
+export interface CorePresentationStyles {
+  styles: (BuiltinDeckStyle)[];
+  dir: string;
+  problems: (string)[];
 }
 
 export interface CoreProjectPreferences {
@@ -2784,11 +2803,6 @@ export interface FlowrunTrialStep {
   why?: string;
 }
 
-export interface FlowwrightSavedNotes {
-  kb: CoreKnowledgeBase;
-  file: string;
-}
-
 export interface HarnessAssignment {
   step: string;
   responsible: (string)[];
@@ -3296,6 +3310,11 @@ export interface WorkflowWorkflow {
   autoModels?: boolean;
 }
 
+export interface WorkflowstudioSavedNotes {
+  kb: CoreKnowledgeBase;
+  file: string;
+}
+
 export interface Backend {
   AddFlowLesson(a1: string, a2: string, a3: string): Promise<StoreLesson>;
   AddKBAddon(a1: string): Promise<void>;
@@ -3487,6 +3506,7 @@ export interface Backend {
   PlanRerun(a1: string, a2: string): Promise<CoreRerunPlan>;
   PrepareConnectors(a1: (string)[]): Promise<(CoreConnectorCheck)[]>;
   PrepareTracking(a1: string): Promise<string>;
+  PresentationStyles(): Promise<CorePresentationStyles>;
   PreviewFile(a1: string): Promise<CoreFilePreview>;
   PreviewFlowStep(a1: FlowFlow, a2: string, a3: FlowData): Promise<CoreFlowPreview>;
   PreviewSchedule(a1: FlowSchedule): Promise<(string)[]>;
@@ -3548,7 +3568,7 @@ export interface Backend {
   SaveFlowVersion(a1: string, a2: FlowFlow): Promise<CoreFlowState>;
   SaveHousekeeping(a1: CoreHousekeepingSettings): Promise<CoreHousekeepingSettings>;
   SaveKnowledgeBase(a1: CoreKnowledgeBase): Promise<CoreKnowledgeBase>;
-  SaveKnowledgeNotes(a1: CoreKnowledgeNotes): Promise<FlowwrightSavedNotes>;
+  SaveKnowledgeNotes(a1: CoreKnowledgeNotes): Promise<WorkflowstudioSavedNotes>;
   SaveListLayout(a1: CoreListLayout): Promise<CoreListLayout>;
   SaveManagedLibrary(a1: string, a2: string, a3: string): Promise<(WorkflowLibrary)[]>;
   SaveManagedLibraryFile(a1: string, a2: string, a3: string, a4: string): Promise<(WorkflowLibrary)[]>;

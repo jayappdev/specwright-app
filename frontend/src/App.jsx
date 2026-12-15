@@ -432,8 +432,8 @@ export function App() {
         <nav className="activity" aria-label="Views">
           <button
             className="brand-mark"
-            title="FlowWright · Home"
-            aria-label="FlowWright home"
+            title="Workflow Studio · Home"
+            aria-label="Workflow Studio home"
             onClick={() => {
               S.view = "home";
               update();
@@ -567,7 +567,7 @@ export function App() {
         <footer className="statusbar">
           <span className="status-item status-brand">
             <Logo size={18} />
-            <b>FlowWright</b>
+            <b>Workflow Studio</b>
           </span>
           <span className="status-item">
             <Pill s={runState} />
@@ -860,7 +860,7 @@ async function showLastCrash() {
     return;
   }
   if (!r) return;
-  const who = r.kind === "runner" ? "A flow's window" : "FlowWright";
+  const who = r.kind === "runner" ? "A flow's window" : "Workflow Studio";
   const reason = (r.text || "").split("\n").find((l) => l.trim()) || "no reason was written";
   const ok = await confirmDialog(
     `${who} closed unexpectedly (${ago(r.at)}): ${reason}. The crash report is saved at ${r.path}. Copy it, to send it on?`,

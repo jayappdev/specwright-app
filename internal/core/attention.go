@@ -165,7 +165,7 @@ func (h *Hub) attentionOf(e bus.Event, s NotifySettings) (title, msg, key string
 		if !s.Permissions {
 			return "", "", ""
 		}
-		return "FlowWright asks before a tool runs", e.Summary, "perm:" + str("id")
+		return "Workflow Studio asks before a tool runs", e.Summary, "perm:" + str("id")
 	case "workflow.changed":
 		if !s.Gates || str("status") != "paused" || e.Step == "" || e.Step == PlaygroundStep {
 			return "", "", ""

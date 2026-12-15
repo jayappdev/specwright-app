@@ -1,6 +1,6 @@
-# FlowWright guide
+# Workflow Studio guide
 
-- [What FlowWright is made of](overview.md): the stack, Spec Kit, where files are kept.
+- [What Workflow Studio is made of](overview.md): the stack, Spec Kit, where files are kept.
 - [Tools](tools.md): tools and their dependencies, the corporate proxy, credentials, permissions, models.
 - [Built-in tools](builtin-tools.md): the tools compiled into the app (the list is generated).
 - [Flows](flows.md): the Flow designer, running flows, run results.

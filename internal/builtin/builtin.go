@@ -1,4 +1,4 @@
-// Package builtin is FlowWright's set of built-in agent tools: fast,
+// Package builtin is Workflow Studio's set of built-in agent tools: fast,
 // workspace-confined file, search, edit, command and web operations,
 // modelled on the editor tools agents expect (read a file, edit a file,
 // search text, list a directory, …). They are compiled into the app, so no
@@ -77,6 +77,8 @@ type Box struct {
 	catalogFn func() []CatalogTool
 	// browse: browse_page
 	browse func(ctx context.Context, url string, wait time.Duration) (BrowsedPage, error)
+	// deckStyles: the folder of a person's own presentation styles
+	deckStyles func() string
 }
 
 // Config wires a Box to the app.
@@ -119,17 +121,20 @@ type Config struct {
 	// Work answers work_record, code_map and propose_revision: a piece of
 	// Spec workflow work in a chat (core workrecord.go)
 	Work func(ctx context.Context, c WorkCall) (string, error)
-	// Catalog lists every tool an agent can call (built-in, FlowWright's
+	// Catalog lists every tool an agent can call (built-in, Workflow Studio's
 	// own and the project's) for find_tools; nil: the built-ins only.
 	Catalog func() []CatalogTool
 	// Browse reads a page of a site the person signed in to, read-only and
 	// on their allowlist (browse_page); nil: not available.
 	Browse func(ctx context.Context, url string, wait time.Duration) (BrowsedPage, error)
+	// DeckStyles is the folder holding a person's own presentation styles
+	// (one .json each, deckstyle.go); nil: the built-in styles only.
+	DeckStyles func() string
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, deckStyles: c.DeckStyles, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.
@@ -164,7 +169,7 @@ func (b *Box) Call(ctx context.Context, name string, raw map[string]any) (string
 		return "", fmt.Errorf("unknown built-in tool %q", name)
 	}
 	if b.Root() == "" {
-		return "", errors.New("no workspace is open in FlowWright")
+		return "", errors.New("no workspace is open in Workflow Studio")
 	}
 	if raw == nil {
 		raw = map[string]any{}
@@ -298,7 +303,7 @@ func (b *Box) resolve(p string) (abs, rel string, err error) {
 	if !within(realRoot, real) && !within(root, cand) {
 		return "", "", fmt.Errorf("%s is outside the workspace; use a path relative to the workspace root", p)
 	}
-	// FlowWright's files kept on this computer: .codegen is a link to its
+	// Workflow Studio's files kept on this computer: .codegen is a link to its
 	// own folder (internal/storage), which counts as inside the workspace
 	inData := false
 	if within(filepath.Join(root, storage.Name), cand) {

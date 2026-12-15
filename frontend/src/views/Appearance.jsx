@@ -263,7 +263,7 @@ export function Appearance() {
                 </label>
               </div>
               <div className="font-preview">
-                <span>FlowWright designs and runs AI flows — 0123456789</span>
+                <span>Workflow Studio designs and runs AI flows — 0123456789</span>
                 <code>
                   func (o Order) Total() float64 {"{"} return o.Price {"}"}
                 </code>
@@ -369,8 +369,8 @@ export function Appearance() {
             <div className="card">
               <h3>Packages & proxy</h3>
               <p className="muted">
-                Open a project first: package and proxy settings are saved with FlowWright&apos;s files for
-                it.
+                Open a project first: package and proxy settings are saved with Workflow Studio&apos;s files
+                for it.
               </p>
             </div>
           ))}

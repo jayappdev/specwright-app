@@ -423,7 +423,7 @@ func (b *Box) batchSend(ctx context.Context, r args, timeout time.Duration) (int
 	if err != nil {
 		return 0, nil, 0, err
 	}
-	req.Header.Set("User-Agent", "FlowWright/1 (http_batch)")
+	req.Header.Set("User-Agent", "WorkflowStudio/1 (http_batch)")
 	resp, err := b.client(timeout).Do(req)
 	if err != nil {
 		return 0, nil, 0, fmt.Errorf("the request failed: %v", err)

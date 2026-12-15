@@ -19,6 +19,7 @@ import { AttachBar, onPasteAttach } from "../../Attachments.jsx";
 import { SkillPicker } from "../../components/SkillPicker.jsx";
 import { openFlowGuide, GUIDE_TYPES } from "../FlowGuide.jsx";
 import { hasToolGuide } from "../flowGuide.js";
+import { DeckStylePick } from "./DeckStylePick.jsx";
 
 // tools with a guide section of their own
 const GUIDE_TOOLS = {
@@ -26,6 +27,7 @@ const GUIDE_TOOLS = {
   "builtin:table": "formattedtable",
   "builtin:json_report": "jsonreport",
   "builtin:dashboard": "dashboard",
+  "builtin:presentation": "presentation",
   duckdb_data_query: "dataquery",
 };
 import { paths as schemaPaths, compact, typeName } from "../../lib/schema.js";
@@ -189,7 +191,7 @@ function FlowSettings() {
         {flow.id && (
           <Field
             label="Heading"
-            hint="Your own arrangement of the flow lists (you can also drag a flow onto a heading). Kept in FlowWright, not in the flow."
+            hint="Your own arrangement of the flow lists (you can also drag a flow onto a heading). Kept in Workflow Studio, not in the flow."
           >
             <HeadingPicker list="flows" id={flow.id} label="" />
           </Field>
@@ -712,7 +714,15 @@ function ArgsEditor({ node, args, toolName, extraVars, aiFills }) {
           }
           hint={p.desc}
         >
-          {p.enum?.length ? (
+          {t.name === "builtin:presentation" && p.name === "style" ? (
+            <DeckStylePick
+              value={args.style || ""}
+              onChange={(v) => {
+                args.style = v;
+                changed();
+              }}
+            />
+          ) : p.enum?.length ? (
             <select
               value={args[p.name] || ""}
               onChange={(e) => {
@@ -936,7 +946,7 @@ function StepInspector({ n }) {
                 {isBuiltin(n.tool) && (
                   <p className="muted fl-builtin-desc">
                     {(tools().find((x) => x.name === n.tool)?.desc || "").replace(/^[^:]*:\s*/, "")}{" "}
-                    <span>Built into FlowWright; runs in the project without the AI.</span>
+                    <span>Built into Workflow Studio; runs in the project without the AI.</span>
                   </p>
                 )}
                 {n.tool &&

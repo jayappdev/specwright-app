@@ -15,12 +15,12 @@ designer's palette and the Start page's + menu group tools by them.
   `html_extract`, `http_request`, `http_batch`, `query_data`, `notify`.
 - **Data transformers** turn data into another form: a diagram into text
   or text into a diagram, Markdown into HTML, rows into a table, chart or
-  document. Built in: `chart`, `table`, `dashboard`, `json_report`,
+  document. Built in: `chart`, `table`, `dashboard`, `presentation`, `json_report`,
   `export_doc`, `template_render`, `validate_data`, `data_diff`, `file_compare`, `jsonata` (a JSONata expression on JSON:
   exact totals, lists and shapes — the AI uses it in chats on large tool
   results; flows have Transform › JSONata).
 - **Knowledge** finds and reads what the project knows: files, docs,
-  knowledge bases, the FlowWright guide. Built in: `read_file`,
+  knowledge bases, the Workflow Studio guide. Built in: `read_file`,
   `list_directory`, `file_search`, `text_search`, `find_usages`, `git`,
   `app_guide`.
 - **Actions** change the workspace or run something: edit files, run
@@ -48,7 +48,7 @@ or its approval.
   `test_runner`, `affected_tests`, `lint_format`, `coverage`, `dependency_audit`), web (`fetch_webpage`, `html_extract`,
   `http_request`, `http_batch`), data
   (`query_data`, `spreadsheet`), charts and reports (`chart`, `table`, `dashboard`,
-  `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
+  `presentation`, `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
   `find_tools` (the index of every tool the AI can call).
 - **Managed tools**: published by an admin for everyone; read-only.
 - **Copilot CLI extensions** loaded into a project become project tools.
@@ -68,7 +68,7 @@ Approve and test it, then use it in a flow step or connect it to a chat.
 ## How the AI finds tools
 
 The AI does not get every tool's full description on every turn: that
-would cost thousands of tokens each time. FlowWright's MCP server
+would cost thousands of tokens each time. Workflow Studio's MCP server
 (agentbridge) lists a **core set** with their arguments — `read_file`,
 `list_directory`, `file_search`, `text_search`, `edit_file`,
 `create_file`, `run_command`, `get_command_output`, `search_knowledge`,
@@ -89,7 +89,7 @@ again, for an agent that cannot work with the index.
 ## Built-in tool: chart
 
 Draws a chart and saves it (out/charts/…, or `path`) as SVG, which
-FlowWright shows as a picture (with Export PNG); `format` png or both
+Workflow Studio shows as a picture (with Export PNG); `format` png or both
 also saves a PNG.
 
 - Types: bar, hbar (horizontal bars, for long labels), stacked_bar, line
@@ -123,7 +123,7 @@ Example: KPI tiles, this month against last: `{"type": "kpi", "labels":
 ## Built-in tool: table
 
 Makes a formatted HTML table from `rows` (a JSON array of objects, e.g. a
-query's result) and saves it (out/tables/…, or `path`). FlowWright shows
+query's result) and saves it (out/tables/…, or `path`). Workflow Studio shows
 the page; opened in a browser, its headers sort. `format` markdown
 returns a Markdown table instead.
 
@@ -147,7 +147,7 @@ Example: `{"rows": …, "columns": ["region", {"field": "revenue",
 
 Turns any JSON into a report, saved as an HTML page and a Markdown file
 (out/reports/<title>-<time>.html and .md, or `path`). It returns the HTML
-page, which FlowWright shows in the app's colours (`format` markdown
+page, which Workflow Studio shows in the app's colours (`format` markdown
 returns the Markdown; both are saved either way).
 
 - It lays the data out by its shape: records with a few fields as a table
@@ -181,10 +181,105 @@ when it was made. `titles` names the panels, separated by `|`.
 Example: `{"title": "Weekly sales", "panel_1": "{{chart.buffer_output}}",
 "panel_2": "{{table.buffer_output}}", "wide": [2]}`.
 
+## Built-in tool: presentation
+
+Makes an HTML slide deck and saves it (out/presentations/…, or `path`):
+one self-contained page. Workflow Studio shows every slide on one scrolling
+page. Opened in a browser, **Present** (or P) shows one slide at a time:
+arrow keys, Space and a click move, Esc leaves. Printing, or saving as
+PDF, gives a slide per page. In a flow it is the Presentation step.
+
+- `slides`: a list of slides. A slide's layout follows from what it
+  holds, or name it with `layout`:
+  - `cover`: the opening slide: `title`, `subtitle`, `by` (a name or a
+    date at the foot). The deck's own `title` and `subtitle` make one
+    when the first slide is not a cover.
+  - `section`: a `title` that opens a part of the deck.
+  - `statement`: a `title` alone: one sentence, large.
+  - `content`: `title` with `text` (Markdown: paragraphs, lists, a small
+    table, code) and/or `bullets`.
+  - `cards`: `cards` `[{title, text}]`, up to four in a row (more: rows
+    of three).
+  - `stats`: `stats` `[{value, label}]`: big numbers with a caption.
+  - `quote`: `quote` and `by`.
+  - `panel`: `panel` is an earlier step's output (a chart, a formatted
+    table, JSON rows, Markdown), as on a dashboard. A chart is redrawn
+    in the deck's colours, a table takes them too.
+  - `image`: `image` is a picture file of the project (png, jpg, gif,
+    webp, svg, at most 5 MB; written into the page) or an https link
+    (fetched when the page is opened); `image_alt` says what it shows.
+  - `columns`: `columns` is two or three of `{title, text, bullets,
+    cards, stats, panel, image}`, side by side.
+- Words beside a visual: a slide with `text`, `bullets`, `cards` or
+  `stats` and also a `panel` or an `image` puts the words on the left
+  and the visual on the right (`image_at: "left"` turns them round).
+  `image_at: "full"` puts the picture behind the slide, under a dark
+  wash, with the words over it.
+- `title`, `subtitle`, `bullets`, cards, captions, `quote` and `source`
+  take `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`;
+  bold in a title is the accent colour.
+- On any slide: `eyebrow` (a small label above the title), `source` (a
+  line at the foot), `notes` (speaker notes, shown under the slide and
+  never while presenting) and `tone`: paper, ink (dark) or accent
+  (default: ink for cover and section, accent for a statement).
+- `markdown` instead of, or after, `slides`: slides separated by a line
+  of `---`. A heading is the slide's title (`#` opens the deck or a
+  part of it), a slide that is only `> …` is a quote (`— name` under it
+  is who said it), one plain line is a statement, a line that is only
+  `![what it shows](file.png)` is the slide's picture, lines of `|||`
+  divide the body into columns, `Notes:` starts the speaker notes and a
+  last line `Source: …` is the footer.
+- `style`: `studio` (default: off-white and deep navy with a teal
+  accent, Space Grotesk headings over Inter), `midnight` (charcoal with
+  an amber accent) or `plain` (the greys and blue of Workflow Studio's tables,
+  in the computer's own typeface), or one of your own. `accent` gives
+  the style another accent colour (`"#d4002a"`): the text on it and its
+  form on dark slides are worked out to stay readable.
+- Your own style: a `.json` file in `~/.flowwright/library/
+  presentation-styles` (shared by every folder), named after the file:
+  `{"base": "studio", "about": "Acme", "colors": {"accent": "#d4002a",
+  "paper": "#ffffff"}, "display": "Georgia, serif", "body": "Verdana,
+  sans-serif", "chart": ["#d4002a", "#333333"]}`. It takes everything it
+  leaves out from `base`. Colours (hex): paper, ink, soft, accent,
+  on-accent, line, card, deep, on-deep, on-deep-soft, accent-on-deep,
+  stage, on-stage; `chart` and `chart_deep` colour a chart's series on
+  light and dark slides. The Presentation step's style picker lists
+  them, and says why a file was not read.
+- Typefaces: the style's typefaces are written into the page
+  (`embed_fonts`, default true), so a deck looks the same on a computer
+  with neither the fonts nor a network (about 100 KB a deck, at the end
+  of the page; Latin letters only); `web_fonts: true` also links
+  them from Google Fonts. A style with typefaces of your own uses the
+  computer's.
+- `size`: 16:9 (default) or 4:3.
+- Slides do not scroll and nothing shrinks. The tool estimates how full
+  each slide is: when one holds too much, or a number is too long for
+  its tile, the page starts with a comment naming it (`<!--
+  presentation: slide 4 (“…”) holds about 140% … -->`) and the scrolling
+  page says so under that slide. Split the slide and make the deck
+  again. As a guide: about five bullets or four cards a slide.
+
+Example: `{"title": "Q3 review", "subtitle": "People Ops", "slides":
+[{"eyebrow": "Q3 in numbers", "title": "Onboarding got **faster**",
+"stats": [{"value": "41%", "label": "faster ramp"}, {"value": "6→1",
+"label": "onboarding paths"}], "source": "People Ops survey, n=212"},
+{"title": "Revenue by region", "bullets": ["**EU** leads", "**US** is
+down"], "panel": "{{chart.buffer_output}}"}, {"title": "Before and
+after", "columns": [{"title": "Before", "bullets": ["Six paths"]},
+{"title": "After", "bullets": ["One path"]}]}, {"title": "The team",
+"image": "docs/team.jpg", "image_at": "full"}, {"title": "Next: roll out
+to sales in Q4"}]}`.
+
+Example, as Markdown: `{"style": "midnight", "accent": "#ffd166",
+"markdown": "# Q3 review\nPeople Ops\n---\n## What changed\n- One path
+for every team\n- A buddy from day one\nNotes: start with the
+survey\n---\n## Before and after\nSix paths\n|||\nOne path\n---\n> It
+finally feels like one company.\n— a new joiner"}`.
+
 ## Built-in tool: ask_user
 
 Asks a person multiple-choice questions and waits for the answers. Each
-question has `options`, the `recommended` answer and `why`; FlowWright
+question has `options`, the `recommended` answer and `why`; Workflow Studio
 shows them in a dialog with the recommendations chosen, and the person
 changes what they want (or writes their own answer, when `allowOther`)
 and sends. The answers come back as JSON (`answers[].selected`, `other`,
@@ -429,7 +524,7 @@ so a run can end with the change ready for review. `git` only reads.
   sends out). In a flow, the step is approved with the flow, and push and
   pull request steps are listed under "Commands and messages this flow
   sends".
-- Credentials are git's and `gh`'s own on this computer; FlowWright adds
+- Credentials are git's and `gh`'s own on this computer; Workflow Studio adds
   none, and never asks for a password.
 
 ## Built-in tool: coverage
@@ -559,7 +654,7 @@ Example: `{"path": "inbox/supplier-terms.pdf", "pages": "1-2"}`, or
 Changes several files in one call, all or nothing. Each entry of
 `changes` edits a file (`edits`, as in `edit_file`), creates one
 (`content`), replaces one (`content` and `overwrite`) or deletes one
-(`delete`, to FlowWright's trash). Every change is checked first; if one
+(`delete`, to Workflow Studio's trash). Every change is checked first; if one
 does not apply, no file is written, and if a write fails part way the
 files already written are put back. `dry_run` shows the diffs only.
 

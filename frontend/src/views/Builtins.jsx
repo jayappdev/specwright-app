@@ -1,6 +1,6 @@
-// FlowWright's built-in agent tools: compiled into the app (nobody can edit
+// Workflow Studio's built-in agent tools: compiled into the app (nobody can edit
 // them), offered to every workflow step and playground prompt: as MCP tools
-// where the agent loads FlowWright's MCP server, otherwise through the
+// where the agent loads Workflow Studio's MCP server, otherwise through the
 // Copilot extension or the "$CODEGEN_TOOL" tool command (no MCP needed).
 // This view documents each one and lets you try it.
 import { backend } from "../api/backend.js";
@@ -16,8 +16,8 @@ const GROUPS = [
   ["web", "Web"],
   ["plan", "Plan"],
   ["chart", "Charts"],
-  ["flows", "FlowWright: flows and history"],
-  ["tools", "FlowWright: tools"],
+  ["flows", "Workflow Studio: flows and history"],
+  ["tools", "Workflow Studio: tools"],
 ];
 const EXAMPLES = {
   read_file: { path: "README.md", start_line: 1, end_line: 40 },
@@ -82,7 +82,7 @@ const EXAMPLES = {
   },
   http_request: { url: "https://example.com", format: "json" },
   http_batch: { url: "https://example.com/?page={{id}}", items: [{ id: 1 }, { id: 2 }], format: "text" },
-  notify: { title: "Hello from FlowWright", message: "Built-in notify works" },
+  notify: { title: "Hello from Workflow Studio", message: "Built-in notify works" },
   state_store: { store: "example", action: "list" },
   todo_list: {
     items: [
@@ -126,7 +126,7 @@ export function BuiltinList() {
   const list = S.builtins || [];
   return (
     <div>
-      <div className="tree-folder">Built-in · part of FlowWright · {list.length}</div>
+      <div className="tree-folder">Built-in · part of Workflow Studio · {list.length}</div>
       {GROUPS.map(([g, l]) => {
         const items = list.filter((t) => t.group === g);
         if (!items.length) return null;
@@ -201,10 +201,10 @@ export function BuiltinView() {
       <div className="banner admin-banner">
         <Icon.lock />
         <span>
-          Built into FlowWright: no one can change it, and every workflow step and playground prompt can use
-          it. An agent that loads FlowWright&apos;s MCP server calls it as{" "}
+          Built into Workflow Studio: no one can change it, and every workflow step and playground prompt can
+          use it. An agent that loads Workflow Studio&apos;s MCP server calls it as{" "}
           <code className="inline-code">mcp__agentbridge__{t.name}</code>; where MCP is not allowed, it runs
-          it through FlowWright&apos;s Copilot extension or with the command{" "}
+          it through Workflow Studio&apos;s Copilot extension or with the command{" "}
           <code className="inline-code">&quot;$CODEGEN_TOOL&quot; tool {t.name}</code>. Paths are confined to
           the open workspace.
         </span>

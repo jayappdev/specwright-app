@@ -1,6 +1,6 @@
 # Architecture
 
-FlowWright is one Go program with a React UI inside a Wails window. Everything the UI can do goes through one object, `core.Hub`; everything that happens comes back as events on one bus.
+Workflow Studio is one Go program with a React UI inside a Wails window. Everything the UI can do goes through one object, `core.Hub`; everything that happens comes back as events on one bus.
 
 ## The parts
 
@@ -42,7 +42,7 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 |---|---|
 | `agent` | Drives the agent CLIs (Claude Code, Copilot CLI, a mock) as child processes and turns what they print into events. Never stores their credentials. |
 | `aishim` | Counts the AI a tool uses on its own (a tool that calls `claude -p` itself). |
-| `apphome` | Where FlowWright keeps its own files (`~/.flowwright`), and moving them from where earlier versions kept them. |
+| `apphome` | Where Workflow Studio keeps its own files (`~/.flowwright`), and moving them from where earlier versions kept them. |
 | `bigout` | Tool results too large to hand to an agent whole: saved to a file, with a summary. |
 | `browser` | Reads pages of sites the person is signed in to, read-only, on allowed domains (`browse_page`). |
 | `builtin` | The built-in agent tools (`registry.go`): files, search, edit, commands, web, charts. The list is in `docs/guide/builtin-tools.md`. |
@@ -80,7 +80,7 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 
 ## Where things are kept
 
-- **FlowWright's own data:** `~/.flowwright/data` (history, settings, the Spec Kit download). See `internal/apphome`.
+- **Workflow Studio's own data:** `~/.flowwright/data` (history, settings, the Spec Kit download). See `internal/apphome`.
 - **A project's working files:** `<project>/.codegen`, a link to `~/.flowwright/projects/<…>` (`internal/storage`). The project keeps its code, specs, `record.jsonl` and the agents' instructions.
 - **The shared library:** `~/.flowwright/library`, linked from each project's `.codegen`.
 

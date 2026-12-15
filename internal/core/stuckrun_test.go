@@ -50,7 +50,7 @@ func TestStuckRunsEnded(t *testing.T) {
 	}
 }
 
-// A run another live FlowWright window runs is not ended here.
+// A run another live Workflow Studio window runs is not ended here.
 func TestRunOfAnotherWindowKept(t *testing.T) {
 	h, _ := newHub(t)
 	r := store.Run{ID: "other-1", Step: PlaygroundStep, State: "running", Started: time.Now().Add(-time.Hour), Owner: os.Getpid()}
@@ -61,9 +61,9 @@ func TestRunOfAnotherWindowKept(t *testing.T) {
 	if !store.Orphaned(r, func(string) bool { return false }, 0) {
 		t.Fatal("this process, not live: orphaned")
 	}
-	r.Owner = os.Getppid() // the go tool: alive, but not FlowWright
+	r.Owner = os.Getppid() // the go tool: alive, but not Workflow Studio
 	if !store.Orphaned(r, func(string) bool { return true }, 0) {
-		t.Fatal("a live process that is not FlowWright (a reused id): orphaned")
+		t.Fatal("a live process that is not Workflow Studio (a reused id): orphaned")
 	}
 	r.Owner = 999999 // no such process
 	if !store.Orphaned(r, func(string) bool { return true }, 0) {

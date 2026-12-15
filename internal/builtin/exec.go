@@ -405,7 +405,7 @@ func agentGet(ctx context.Context, b *Box, u *url.URL, tool, accept string) (*ht
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
-	req.Header.Set("User-Agent", "FlowWright/1 (agent tool "+tool+")")
+	req.Header.Set("User-Agent", "WorkflowStudio/1 (agent tool "+tool+")")
 	req.Header.Set("Accept", accept)
 	tr := guardTransport(http.DefaultTransport.(*http.Transport).Clone())
 	tr.Proxy = proxyFrom(b)

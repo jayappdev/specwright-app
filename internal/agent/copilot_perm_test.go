@@ -13,7 +13,7 @@ import (
 func TestCopilotPermissionPlugin(t *testing.T) {
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "mcp-1.json")
-	os.WriteFile(cfg, []byte(`{"mcpServers":{"agentbridge":{"command":"/app/FlowWright","args":["agentbridge"],
+	os.WriteFile(cfg, []byte(`{"mcpServers":{"agentbridge":{"command":"/app/WorkflowStudio","args":["agentbridge"],
 		"env":{"CODEGEN_BRIDGE_URL":"http://127.0.0.1:9","CODEGEN_BRIDGE_TOKEN":"tok"}}}}`), 0o600)
 
 	plugin, done := permissionPlugin(cfg)
@@ -34,7 +34,7 @@ func TestCopilotPermissionPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := hooks.Hooks["permissionRequest"]
-	if hooks.Version != 1 || len(h) != 1 || h[0].Exec != "/app/FlowWright" || !slices.Equal(h[0].Args, []string{"copilot-hook", "permission"}) ||
+	if hooks.Version != 1 || len(h) != 1 || h[0].Exec != "/app/WorkflowStudio" || !slices.Equal(h[0].Args, []string{"copilot-hook", "permission"}) ||
 		h[0].Env["CODEGEN_BRIDGE_TOKEN"] != "tok" || !strings.HasPrefix(h[0].Env["CODEGEN_AGENT_ID"], "copilot-") || h[0].Timeout < 300 {
 		t.Fatalf("hook: %+v", hooks)
 	}
@@ -74,7 +74,7 @@ func TestCopilotTokenEnvAndWeb(t *testing.T) {
 	if a := c.extraArgs(ctx, "copilot", Request{}); !slices.Equal(a, []string{"--secret-env-vars=COPILOT_GITHUB_TOKEN,GH_TOKEN,GITHUB_TOKEN"}) {
 		t.Fatalf("default: %q", a)
 	}
-	// a CLI with its own ask_user: hidden, so FlowWright's is the one used
+	// a CLI with its own ask_user: hidden, so Workflow Studio's is the one used
 	c2 := NewCopilot()
 	c2.help = "--no-ask-user --secret-env-vars"
 	c2.helpOnce.Do(func() {})

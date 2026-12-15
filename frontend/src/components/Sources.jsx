@@ -118,7 +118,7 @@ export async function uploadFiles(x, files) {
 
 // the switches: [state key, icon, label, what it does, default]
 export const SWITCHES = [
-  ["guide", Icon.book, "FlowWright guide", "Answer questions about the app from its guide", true],
+  ["guide", Icon.book, "Workflow Studio guide", "Answer questions about the app from its guide", true],
   ["prefs", Icon.user, "Your preferences", "How you like answers (Settings › Your preferences)", true],
   ["memory", Icon.history, "Memory", "What chats have learned", true],
   ["web", Icon.search, "Web access", "Fetch web pages when it helps", true],

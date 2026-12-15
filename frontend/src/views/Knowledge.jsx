@@ -237,7 +237,7 @@ export function Knowledge() {
           <span className="kn-head-actions">
             <button
               className="btn secondary"
-              title="Bring knowledge bases, connectors and skills in from a zip exported by FlowWright"
+              title="Bring knowledge bases, connectors and skills in from a zip exported by Workflow Studio"
               onClick={() => openLibraryImport(loadKnowledge)}
             >
               <Icon.download /> Import…

@@ -21,7 +21,7 @@ package core
 // A) or a chain longer than maxTriggerChain is refused. A "files" trigger
 // collects the project's file changes that match it (noteFileChanges) and
 // starts one run once they have been quiet for a few seconds; changes
-// while the flow itself is running, and FlowWright's own .codegen folder,
+// while the flow itself is running, and Workflow Studio's own .codegen folder,
 // do not count, so a flow does not start itself again. A pattern for a
 // folder outside the project (/Users/me/Downloads/in/**) gets a watcher of
 // its own while a trigger needs it (syncExternalWatches); a folder that is
@@ -591,14 +591,14 @@ func (h *Hub) waitForTriggers(ctx context.Context, root, claim string) bool {
 		mine, owner := takeTriggers(claim)
 		if mine {
 			if told != 0 {
-				h.Bus.Publish(bus.Event{Type: "triggers.here", Summary: "This FlowWright runs the project's schedules and triggers again", Data: map[string]any{"root": root}})
+				h.Bus.Publish(bus.Event{Type: "triggers.here", Summary: "This Workflow Studio runs the project's schedules and triggers again", Data: map[string]any{"root": root}})
 			}
 			return true
 		}
 		if owner != told {
 			told = owner
-			slog.Info("schedules and triggers run in another FlowWright", "root", root, "pid", owner)
-			h.Bus.Publish(bus.Event{Type: "triggers.elsewhere", Summary: fmt.Sprintf("The project's schedules and triggers run in another FlowWright (process %d)", owner), Data: map[string]any{"root": root, "pid": owner}})
+			slog.Info("schedules and triggers run in another Workflow Studio", "root", root, "pid", owner)
+			h.Bus.Publish(bus.Event{Type: "triggers.elsewhere", Summary: fmt.Sprintf("The project's schedules and triggers run in another Workflow Studio (process %d)", owner), Data: map[string]any{"root": root, "pid": owner}})
 		}
 		select {
 		case <-ctx.Done():

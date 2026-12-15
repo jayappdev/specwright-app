@@ -273,7 +273,7 @@ func withoutControl(text string) string {
 func ControlTable(es []Entry, doc string) string {
 	var b strings.Builder
 	b.WriteString("## Document control\n\n")
-	b.WriteString("_Written by FlowWright when a version is approved; edit the record, not this table._\n\n")
+	b.WriteString("_Written by Workflow Studio when a version is approved; edit the record, not this table._\n\n")
 	b.WriteString("| Version | Date | Persona | Author | Approver | Summary |\n| --- | --- | --- | --- | --- | --- |\n")
 	cell := func(s string) string {
 		s = strings.ReplaceAll(strings.ReplaceAll(s, "|", `\|`), "\n", " ")

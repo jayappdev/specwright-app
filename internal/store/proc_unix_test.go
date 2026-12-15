@@ -9,7 +9,9 @@ func TestIsAppName(t *testing.T) {
 		name, self string
 		want       bool
 	}{
-		{"headless", "FlowWright", true},   // the app sees the command-line runner
+		{"headless", "FlowWright", true}, // the app sees the command-line runner
+		{"headless", "WorkflowStudio", true},
+		{"WorkflowStudio", "headless", true},
 		{"FlowWright", "headless", true},   // and the other way round
 		{"store.test", "store.test", true}, // this program
 		{"flowwright-dev-", "flowwright-dev-build", true},

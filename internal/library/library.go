@@ -1,10 +1,10 @@
-// Package library is FlowWright's one shared library of flows, knowledge
+// Package library is Workflow Studio's one shared library of flows, knowledge
 // bases, tools and their connectors, skills and scripts, kept in
 // ~/.flowwright/library and used by every folder.
 //
-// A project's FlowWright files are in ~/.flowwright/projects/<name>-<hash>
+// A project's Workflow Studio files are in ~/.flowwright/projects/<name>-<hash>
 // (internal/storage); there, flows/, knowledge/ and tools/ are links into
-// the library, so every path FlowWright and the agents use
+// the library, so every path Workflow Studio and the agents use
 // (.codegen/flows/<id>.json, .codegen/tools/project/<tool>.js…) still works
 // and leads to the same files from any folder. The tool registry, kept in
 // .codegen/extensions.json before, is then tools/extensions.json
@@ -69,7 +69,7 @@ func (r *Report) renamed(kind, label, old, nu string) {
 	r.Renamed = append(r.Renamed, fmt.Sprintf("%s %s is now %s", label, old, nu))
 }
 
-// Linked reports whether data (a project's FlowWright folder) uses the
+// Linked reports whether data (a project's Workflow Studio folder) uses the
 // library for every shared folder.
 func Linked(data string) bool {
 	for _, s := range Shared {
@@ -552,7 +552,7 @@ func (j *joiner) knowledge() error {
 }
 
 // fullPaths: a base's folder and file sources in the project become full
-// paths to it (FlowWright's own, .codegen/…, are the library's everywhere)
+// paths to it (Workflow Studio's own, .codegen/…, are the library's everywhere)
 func (j *joiner) fullPaths(k map[string]any) {
 	srcs, _ := k["sources"].([]any)
 	for _, s := range srcs {

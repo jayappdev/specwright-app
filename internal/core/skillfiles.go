@@ -156,7 +156,7 @@ func (ls *librariesService) SaveSkillFile(r SkillFileSave) ([]workflow.Library, 
 	return ls.Libraries()
 }
 
-// DeleteSkillFile moves a file of a project skill to FlowWright's trash.
+// DeleteSkillFile moves a file of a project skill to Workflow Studio's trash.
 func (ls *librariesService) DeleteSkillFile(skill, file string) ([]workflow.Library, error) {
 	root, err := ls.ws.need()
 	if err != nil {

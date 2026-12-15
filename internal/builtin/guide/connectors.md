@@ -11,7 +11,7 @@ message box opens the context menu:
 - **Project files or folders…**, **Database or data files…**, **Project
   tools** (grouped by category; pick one or more), **Knowledge bases**
   (see Knowledge bases and skills), **Skills**.
-- Switches: **FlowWright guide**, **Your preferences**, **Memory**, **Web
+- Switches: **Workflow Studio guide**, **Your preferences**, **Memory**, **Web
   access** (off: no web pages but the connected ones), **All project
   tools** (on: the AI may pick any approved tool).
 
@@ -25,7 +25,7 @@ helps; each answer lists the tools it used.
 
 - **Your preferences** and **Memory** (switches): how you like answers,
   and what chats have learned.
-- **FlowWright guide**: this documentation, so the AI can answer questions
+- **Workflow Studio guide**: this documentation, so the AI can answer questions
   about the app itself (`app_guide`).
 - **File or folder** from the project: read with `read_file`,
   `list_directory`, `text_search`.

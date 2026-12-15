@@ -13,7 +13,7 @@ import (
 // than waiting the app's ten minutes: a test that should answer one sets an
 // asker (SetPermissionAsker).
 func TestMain(m *testing.M) {
-	if os.Getenv("FLOWWRIGHT_TEST_SLEEP") == "1" { // another FlowWright, for claim tests
+	if os.Getenv("FLOWWRIGHT_TEST_SLEEP") == "1" { // another Workflow Studio, for claim tests
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}

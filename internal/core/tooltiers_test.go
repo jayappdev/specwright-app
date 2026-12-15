@@ -118,7 +118,7 @@ func TestToolListBudgetAndIndex(t *testing.T) {
 	}
 
 	// extension_managed's description is an index: names and a short line
-	if strings.Contains(managed.Description, "PARAM-TEXT-ONLY-IN-FIND-TOOLS") || strings.Contains(managed.Description, "FlowWright's own tools (") ||
+	if strings.Contains(managed.Description, "PARAM-TEXT-ONLY-IN-FIND-TOOLS") || strings.Contains(managed.Description, "Workflow Studio's own tools (") ||
 		!strings.Contains(managed.Description, "- orders-db: Runs read-only SQL on the orders database.") || strings.Contains(managed.Description, "PG_URL") {
 		t.Fatalf("extension_managed:\n%s", managed.Description)
 	}

@@ -89,7 +89,7 @@ function Rich({ text }) {
 
 const previews = {}; // "<type>/<n>" → { output, error }
 // built-in tool steps the app can preview (drawn, nothing saved)
-const PREVIEWED = new Set(["builtin:chart", "builtin:table", "builtin:dashboard"]);
+const PREVIEWED = new Set(["builtin:chart", "builtin:table", "builtin:dashboard", "builtin:presentation"]);
 
 // fixedResult: the section's examples show the result written with them
 // (AI steps; tools that reach real data, which a preview must not run).
@@ -229,7 +229,8 @@ function Example({ g, ex, k }) {
           ) : /^\s*<!doctype html/i.test(res.output || "") ? (
             <HtmlFrame
               className={
-                "fl-html guide-html" + (res.output.includes("data-specwright-dashboard") ? " guide-dash" : "")
+                "fl-html guide-html" +
+                (/data-specwright-dashboard|data-flowwright-deck/.test(res.output) ? " guide-dash" : "")
               }
               html={res.output}
             />

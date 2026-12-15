@@ -6,8 +6,8 @@ package flow
 //	                         environment), else the environment the app runs in
 //	{{project_secret.NAME}}  a secret kept encrypted for this project
 //	                         (Settings › Secrets)
-//	{{keychain.NAME}}        a secret in the system keychain (FlowWright's
-//	                         entries: service "FlowWright", account NAME)
+//	{{keychain.NAME}}        a secret in the system keychain (Workflow Studio's
+//	                         entries: service "SpecWright", account NAME)
 //
 // The secrets are looked up when the run starts (a missing one stops it
 // before any step runs) and hidden from every output, event and saved file.

@@ -5,12 +5,12 @@ import (
 	"strings"
 )
 
-// ProjectDirName is the folder in each project where FlowWright keeps its
+// ProjectDirName is the folder in each project where Workflow Studio keeps its
 // files (flows, chats, runs, tools, knowledge). Code builds paths to it
 // with ProjectDir or ProjectRel, so renaming it is a change in one place.
 const ProjectDirName = ".codegen"
 
-// ProjectDir is the path of FlowWright's folder in the project at root, or
+// ProjectDir is the path of Workflow Studio's folder in the project at root, or
 // of elem inside it: ProjectDir(root, "flows") is root/.codegen/flows.
 func ProjectDir(root string, elem ...string) string {
 	return filepath.Join(append([]string{root, ProjectDirName}, elem...)...)
@@ -24,7 +24,7 @@ func ProjectRel(elem ...string) string {
 }
 
 // InProjectDir tells whether rel (relative to a project, either kind of
-// slash) is FlowWright's folder or inside it.
+// slash) is Workflow Studio's folder or inside it.
 func InProjectDir(rel string) bool {
 	rel = filepath.ToSlash(rel)
 	return rel == ProjectDirName || strings.HasPrefix(rel, ProjectDirName+"/")

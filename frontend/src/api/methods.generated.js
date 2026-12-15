@@ -191,6 +191,7 @@ export const METHODS = [
   "PlanRerun",
   "PrepareConnectors",
   "PrepareTracking",
+  "PresentationStyles",
   "PreviewFile",
   "PreviewFlowStep",
   "PreviewSchedule",

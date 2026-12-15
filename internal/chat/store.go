@@ -215,7 +215,7 @@ func (s *Store) ensureIgnored() {
 	_ = os.MkdirAll(base, 0o755)
 	p := filepath.Join(base, ".gitignore")
 	if _, err := os.Stat(p); err != nil {
-		_ = os.WriteFile(p, []byte("# chat sessions (FlowWright): local, not shared\n*\n"), 0o644)
+		_ = os.WriteFile(p, []byte("# chat sessions (Workflow Studio): local, not shared\n*\n"), 0o644)
 	}
 }
 

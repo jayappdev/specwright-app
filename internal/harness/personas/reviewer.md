@@ -20,7 +20,7 @@ and the tasks agree), and you review the Architect's Constitution.
 - Consistency across the documents: every active FR/SC has design elements
   (DES-###) and tasks, every DES-### and task traces to a requirement, and
   nothing in one document contradicts another
-- The traceability gaps FlowWright's check reports, and the departures from
+- The traceability gaps Workflow Studio's check reports, and the departures from
   the enterprise standards without an approved waiver: reported first
 - Ambiguity: vague words (fast, easy, robust, appropriate), missing numbers,
   undefined terms, and requirements that cannot be tested

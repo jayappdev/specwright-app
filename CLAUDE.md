@@ -1,4 +1,4 @@
-# FlowWright: notes for coding agents
+# Workflow Studio: notes for coding agents
 
 A Go (Wails) desktop app with a React UI. Read `docs/architecture.md` first: how a UI call reaches `core.Hub` and how events come back.
 
@@ -19,7 +19,7 @@ A Go (Wails) desktop app with a React UI. Read `docs/architecture.md` first: how
 - UI text: plain words, sentence case, no jargon; the person is "you".
 - Comments say why, in full sentences. Tests sit next to the code.
 - New Go code logs with `log/slog`, not `fmt.Fprintln(os.Stderr, …)` or `log.Printf`.
-- Paths into a project's FlowWright folder go through `apphome.ProjectDir`, `ProjectRel` or `ProjectDirName`, never a `".codegen/…"` string (a test checks).
+- Paths into a project's Workflow Studio folder go through `apphome.ProjectDir`, `ProjectRel` or `ProjectDirName`, never a `".codegen/…"` string (a test checks).
 - Shared helpers: `internal/textutil` (strings) and `internal/fsutil` (copying, atomic writes). Check there before writing another private copy.
 - Check UI changes in the browser preview at 900 px wide, in one light and one dark theme.
 

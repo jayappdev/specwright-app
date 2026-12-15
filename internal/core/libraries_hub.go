@@ -106,9 +106,9 @@ func (h *Hub) prepareLibraries() {
 	}
 }
 
-// --- FlowWright's trash -------------------------------------------------------
+// --- Workflow Studio's trash -------------------------------------------------------
 
-// toTrash moves a file or folder into FlowWright's trash (recoverable).
+// toTrash moves a file or folder into Workflow Studio's trash (recoverable).
 func (h *Hub) toTrash(abs string) error {
 	return moveToTrash(filepath.Join(h.Store.Dir(), "trash"), abs)
 }

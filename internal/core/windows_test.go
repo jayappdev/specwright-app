@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// TestHelperWindow stands in for another FlowWright window: a live process
-// of this same program (so it counts as FlowWright).
+// TestHelperWindow stands in for another Workflow Studio window: a live process
+// of this same program (so it counts as Workflow Studio).
 func TestHelperWindow(t *testing.T) {
 	if os.Getenv("FW_HELPER_WINDOW") != "1" {
 		t.Skip("helper")

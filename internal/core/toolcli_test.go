@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"workflowstudio/internal/agent"
+	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/extension"
 )
 
-// Without MCP, an agent runs FlowWright's tools with its shell:
+// Without MCP, an agent runs Workflow Studio's tools with its shell:
 // "$CODEGEN_TOOL" tool <name> '<json>'.
 func TestToolCommandWithoutMCP(t *testing.T) {
 	h, _ := flowHub(t)
@@ -41,6 +42,20 @@ func TestToolCommandWithoutMCP(t *testing.T) {
 	}
 	if code, out, _ := run("echo-arg", `{"v":"hello"}`); code != 0 || strings.TrimSpace(out) != "hello" {
 		t.Fatalf("a project tool: %d %q", code, out)
+	}
+	// a built-in that makes a page: the presentation tool, its schema and a deck saved in the folder
+	if code, out, _ := run("presentation", "--schema"); code != 0 || !strings.Contains(out, "slides") || !strings.Contains(out, "accent") {
+		t.Fatalf("presentation schema: %d %s", code, out)
+	}
+	code, out, e := run("presentation", `{"title":"Q3 review","style":"midnight","path":"out/q3","embed_fonts":false,"slides":[{"title":"Plan","bullets":["One","Two"]}]}`)
+	if code != 0 || !strings.Contains(out, builtin.DeckMarker) || !strings.Contains(out, `data-style="midnight"`) || strings.Count(out, `<section class="slide`) != 2 {
+		t.Fatalf("presentation: %d %s %s", code, e, out)
+	}
+	if page, err := os.ReadFile(filepath.Join(h.Root(), "out", "q3.html")); err != nil || !strings.Contains(string(page), "<h1>Q3 review</h1>") {
+		t.Fatalf("the deck was not saved: %v", err)
+	}
+	if code, out, e := run("presentation", `{"markdown":"# a","style":"neon"}`); code == 0 || !strings.Contains(out+e, "studio, midnight, plain") {
+		t.Fatalf("an unknown style: %d %s %s", code, out, e)
 	}
 	if code, _, e := run("save_tool", "not json"); code == 0 || !strings.Contains(e, "not a JSON object") {
 		t.Fatalf("bad arguments: %d %s", code, e)
@@ -95,7 +110,7 @@ func TestNewToolsThroughTheToolCommand(t *testing.T) {
 	}
 }
 
-// noMCP is an agent whose CLI never loads FlowWright's MCP server.
+// noMCP is an agent whose CLI never loads Workflow Studio's MCP server.
 type noMCP struct{}
 
 func (noMCP) Name() string { return "nomcp" }
@@ -107,7 +122,7 @@ func (noMCP) Run(_ context.Context, req agent.Request, emit func(agent.Event)) (
 	return agent.Result{Text: "done"}, nil
 }
 
-// A run whose agent never reached FlowWright's tools says so, and its
+// A run whose agent never reached Workflow Studio's tools says so, and its
 // prompt told the agent about the tool command.
 func TestRunWarnsWhenToolsDidNotReachTheAgent(t *testing.T) {
 	h, _ := newHub(t)

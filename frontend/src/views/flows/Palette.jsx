@@ -59,6 +59,15 @@ const VIZ = [
     help: "Several charts, tables and notes on one page, saved as HTML",
     keywords: "dashboard report page panels html summary",
   },
+  {
+    type: "presentation",
+    name: "Presentation",
+    tool: "builtin:presentation",
+    title: "Presentation",
+    args: { style: "studio" },
+    help: "A slide deck from slides or Markdown, in a style you pick: one HTML page to present, print or share",
+    keywords: "presentation slides deck slideshow pitch html present keynote powerpoint",
+  },
 ];
 
 export function Palette() {

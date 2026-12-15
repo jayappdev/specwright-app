@@ -143,7 +143,7 @@ func (a *App) ExportProjectZip(withContext bool) (core.ZipResult, error) {
 }
 
 // BuiltinTools lists the built-in tools for the UI, in admin mode only.
-// AgentTools lists the built-in and FlowWright tools agents are offered.
+// AgentTools lists the built-in and Workflow Studio tools agents are offered.
 func (a *App) AgentTools() []core.AgentTool { return val(a.hub.AgentTools()) }
 
 func (a *App) BuiltinTools() []core.BuiltinTool {
@@ -155,3 +155,7 @@ func (a *App) BuiltinTools() []core.BuiltinTool {
 func (a *App) CallBuiltin(name string, args map[string]any) (string, error) {
 	return ok(a.hub.CallBuiltin(name, args))
 }
+
+// PresentationStyles lists the looks a presentation can take: the built-in
+// styles and the person's own.
+func (a *App) PresentationStyles() core.PresentationStyles { return val(a.hub.PresentationStyles()) }

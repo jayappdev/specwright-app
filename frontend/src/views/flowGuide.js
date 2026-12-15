@@ -1284,7 +1284,7 @@ export const GUIDE = [
     how: [
       "Add a Tool step and choose duckdb_data_query (an admin publishes it to every project from library/tools; Admin › Import a tool file to publish).",
       'sql is the query. Name the inputs: sources ({"orders": "data/orders.csv"}; globs, s3:// paths, and folders ending in / — every data file under it, sub-folders too, as one table with a filename column, year=2026/ folders as columns), connections ([{"name": "pg", "type": "postgres", "dsn": "…"}], read-only unless "read_only": false), and input: {{input_file}} makes the previous step\'s output the table input.',
-      'Passwords never go in the flow: give each connection its own as ${DB_<NAME>} ("password": "${DB_SALES}"): FlowWright asks for it once and keeps it as a secret (Flows › Runs lists them, to save in the keychain for scheduled runs). PGPASSWORD and MYSQL_PWD are read by the drivers when a connection gives none. S3 uses AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY when set, otherwise your AWS profile or SSO; AWS_REGION, and AWS_ENDPOINT_URL for S3-compatible storage (MinIO, R2, Ceph).',
+      'Passwords never go in the flow: give each connection its own as ${DB_<NAME>} ("password": "${DB_SALES}"): Workflow Studio asks for it once and keeps it as a secret (Flows › Runs lists them, to save in the keychain for scheduled runs). PGPASSWORD and MYSQL_PWD are read by the drivers when a connection gives none. S3 uses AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY when set, otherwise your AWS profile or SSO; AWS_REGION, and AWS_ENDPOINT_URL for S3-compatible storage (MinIO, R2, Ceph).',
       "format: json (default; numbers stay numbers), csv or markdown. save_to also writes the whole result to .csv, .json, .jsonl or .parquet, locally or on s3://; save_mode append adds the rows to what the file already holds, so a scheduled flow builds up a history; max_rows (default 1000) caps what the next step gets.",
       "Extensions (S3, Postgres, Excel, Oracle…) install the first time they are needed. Where the network blocks them, set DUCKDB_EXTENSION_REPOSITORY (a mirror) or DUCKDB_HTTP_PROXY.",
     ],
@@ -1918,7 +1918,7 @@ export const GUIDE = [
     name: "Formatted table",
     icon: { type: "tool", tool: "builtin:table" },
     summary:
-      "Turns rows (a query's or a tool's JSON) into a formatted HTML table: chosen columns with labels, numbers, currency, percent, dates, bytes and durations formatted, sorted, with a totals row, cells coloured by thresholds or rules, data bars and sparklines. A tool step with builtin:table; saved under out/tables and shown in FlowWright (opened in a browser, its headers sort).",
+      "Turns rows (a query's or a tool's JSON) into a formatted HTML table: chosen columns with labels, numbers, currency, percent, dates, bytes and durations formatted, sorted, with a totals row, cells coloured by thresholds or rules, data bars and sparklines. A tool step with builtin:table; saved under out/tables and shown in Workflow Studio (opened in a browser, its headers sort).",
     when: [
       "A report needs the rows themselves, readable: money as money, shares as %, the worst ones red.",
       "Show a ranking with data bars (revenue by customer) or a trend per row (a sparkline of the last 30 days).",
@@ -2000,7 +2000,7 @@ export const GUIDE = [
     name: "JSON report",
     icon: { type: "tool", tool: "builtin:json_report" },
     summary:
-      "Turns any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports). It reads the data's shape: records with a few fields become a table (nested objects as columns like customer.name, lists of values as tags, lists of records as a count that opens a small table), records with many fields become cards, plain values a numbered list, and a single object (a config, an API response) a document: its fields, then each nested object as a section and each list of records as a table. In FlowWright the page takes the app's own colours, light or dark.",
+      "Turns any JSON array into a well-presented report, saved as both an HTML page and a Markdown file (out/reports). It reads the data's shape: records with a few fields become a table (nested objects as columns like customer.name, lists of values as tags, lists of records as a count that opens a small table), records with many fields become cards, plain values a numbered list, and a single object (a config, an API response) a document: its fields, then each nested object as a section and each list of records as a table. In Workflow Studio the page takes the app's own colours, light or dark.",
     when: [
       "An API, a query or an AI step gave JSON and you want it readable without describing every column.",
       "The JSON is nested (orders with a customer and lines) or wide (records with many fields).",
@@ -2088,7 +2088,7 @@ export const GUIDE = [
     name: "Dashboard",
     icon: { type: "tool", tool: "builtin:dashboard" },
     summary:
-      "Puts several results on one HTML page: charts, formatted tables, JSON rows (shown as a table), Markdown and text, in a grid under a title, an intro and when it was made. A tool step with builtin:dashboard; saved under out/dashboards and shown in FlowWright.",
+      "Puts several results on one HTML page: charts, formatted tables, JSON rows (shown as a table), Markdown and text, in a grid under a title, an intro and when it was made. A tool step with builtin:dashboard; saved under out/dashboards and shown in Workflow Studio.",
     when: [
       "A weekly or daily report: KPI tiles, a trend, a table and a few notes on one page.",
       "Bring the results of a flow's branches together for a person to read.",
@@ -2172,6 +2172,98 @@ export const GUIDE = [
           ...chain("start", "notes", "page"),
         ],
         focus: "page",
+      },
+    ],
+  },
+  {
+    type: "presentation",
+    name: "Presentation",
+    icon: { type: "tool", tool: "builtin:presentation" },
+    summary:
+      "Makes a slide deck: one HTML page in a style you pick, saved under out/presentations. Workflow Studio shows every slide on one scrolling page; opened in a browser, Present (or P) shows one at a time, moved with the arrow keys, and printing or saving as PDF gives a slide per page. A tool step with builtin:presentation.",
+    when: [
+      "Turn a flow's results into slides for a meeting: the numbers, a chart, a table and what to do next.",
+      "Let an AI step write the deck as Markdown, then lay it out here in your style.",
+      "Run it on a schedule so this week's deck is ready before the review.",
+    ],
+    how: [
+      "Give slides (a list) or markdown (slides separated by a line of ---). A slide's layout follows from what it holds: a title alone is a statement; text or bullets, cards, stats, a quote, a picture, or a panel with an earlier step's chart or table.",
+      "Put an earlier chart or table on a slide with panel: {{<step id>.buffer_output}}. A chart is redrawn in the deck's colours. With text or bullets on the same slide, the words go on the left and the panel on the right.",
+      "image is a picture file of the project (written into the page) or an https link; image_at puts it right, left or full (behind the slide). columns takes two or three, each with its own title, text, bullets, cards, stats, panel or image.",
+      "Pick the style in the step's settings: studio, midnight, plain, or one of your own (a small .json file in the folder the picker names). accent gives any style another accent colour.",
+      "Slides do not scroll and nothing shrinks. When a slide holds too much, the result says which one, under the slide: split it.",
+    ],
+    settings: [
+      ["slides, markdown", "The slides: a list, or Markdown with --- between slides."],
+      ["title, subtitle", "The deck's title and the line under it: its opening slide."],
+      ["style, accent", "The look, and another accent colour for it (#d4002a)."],
+      ["size", "16:9 (default) or 4:3."],
+      [
+        "embed_fonts, web_fonts",
+        "The style's typefaces: written into the page (default), or linked from Google Fonts.",
+      ],
+      ["path", "Where to save the page."],
+    ],
+    examples: [
+      {
+        title: "A review deck: numbers, a chart and the next step",
+        text: "The chart is drawn from the same rows, then the deck puts the numbers, the chart beside what it shows, and the next step on four slides.",
+        nodes: [
+          sample(
+            "sales",
+            "Sales",
+            '[{"region": "EU", "revenue": 182400}, {"region": "US", "revenue": 161000}, {"region": "APAC", "revenue": 47250}]',
+          ),
+          {
+            id: "chart",
+            type: "tool",
+            title: "Revenue chart",
+            tool: "builtin:chart",
+            args: {
+              type: "bar",
+              unit: "$",
+              rows: "{{sales.buffer_output}}",
+              x: "region",
+              y: "revenue",
+              show_values: "true",
+            },
+          },
+          {
+            id: "deck",
+            type: "tool",
+            title: "Review deck",
+            tool: "builtin:presentation",
+            args: {
+              title: "Sales review",
+              subtitle: "November, month to date",
+              style: "studio",
+              slides:
+                '[{"eyebrow": "In numbers", "title": "Revenue is up in two of three regions", "stats": [{"value": "$391k", "label": "revenue"}, {"value": "+13%", "label": "EU on last month"}, {"value": "2,882", "label": "orders"}], "source": "Source: orders database"}, {"title": "Revenue by region", "bullets": ["**EU** leads for the third month", "**US** is down: two large customers paused", "**APAC** keeps growing"], "panel": "{{chart.buffer_output}}"}, {"title": "Next: win back the two paused US customers"}]',
+            },
+          },
+        ],
+        edges: chain("start", "sales", "chart", "deck"),
+        focus: "deck",
+      },
+      {
+        title: "A deck written as Markdown",
+        text: "Markdown is what an AI step writes most easily: a heading per slide, --- between slides, Notes: for what to say.",
+        nodes: [
+          sample(
+            "draft",
+            "Draft",
+            "# Onboarding, one path\nPeople Ops\n---\n## What changed\n- One path for every team\n- A buddy from day one\n- A check-in at 30, 60 and 90 days\nNotes: start with the survey\n---\n## Before and after\nSix team-specific paths, each kept up by hand.\n|||\n**One** path, owned by People Ops.\n---\n> It finally feels like one company.\n— a new joiner, week two\n---\nRoll out to sales in Q4",
+          ),
+          {
+            id: "deck",
+            type: "tool",
+            title: "Deck",
+            tool: "builtin:presentation",
+            args: { style: "midnight", markdown: "{{draft.buffer_output}}" },
+          },
+        ],
+        edges: chain("start", "draft", "deck"),
+        focus: "deck",
       },
     ],
   },

@@ -1,6 +1,6 @@
 package core
 
-// Several FlowWright windows, one folder each. Each main window is its own
+// Several Workflow Studio windows, one folder each. Each main window is its own
 // process. A window claims the folder it opens (a small file in the store
 // folder, windows/<hash>.lock, holding its process id), so:
 //
@@ -34,12 +34,12 @@ type windowState struct {
 	OnFocus func()
 }
 
-// ErrOpenElsewhere: the folder is open in another FlowWright window, which
+// ErrOpenElsewhere: the folder is open in another Workflow Studio window, which
 // was asked to come forward.
 type ErrOpenElsewhere struct{ Folder string }
 
 func (e ErrOpenElsewhere) Error() string {
-	return filepath.Base(e.Folder) + " is open in another FlowWright window, which is now in front. A folder opens in one window at a time."
+	return filepath.Base(e.Folder) + " is open in another Workflow Studio window, which is now in front. A folder opens in one window at a time."
 }
 
 func (h *Hub) windowsDir() string { return filepath.Join(h.Store.Dir(), "windows") }
@@ -167,7 +167,7 @@ func (h *Hub) windowCommand(exe, folder string) *exec.Cmd {
 	return cmd
 }
 
-// OpenNewWindow opens folder in a new FlowWright window ("" = a window
+// OpenNewWindow opens folder in a new Workflow Studio window ("" = a window
 // with no folder yet). A folder already open in a window brings that
 // window forward instead.
 func (h *Hub) OpenNewWindow(folder string) (NewWindowResult, error) {

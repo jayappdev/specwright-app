@@ -6,7 +6,7 @@
 //
 // Run them with `make e2e` (go test -tags e2e -race ./e2e/...). They use
 // only exported API, spend nothing, and touch nothing outside temporary
-// folders: HOME, FlowWright's own folder and the machine policy all point
+// folders: HOME, Workflow Studio's own folder and the machine policy all point
 // into one.
 package e2e
 

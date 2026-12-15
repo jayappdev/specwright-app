@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 
 	"workflowstudio/internal/extension"
@@ -32,6 +33,13 @@ func TestToolCategories(t *testing.T) {
 	if cats["builtin:fetch_webpage"].Category != CatConnector || cats["builtin:chart"].Category != CatTransformer ||
 		cats["builtin:app_guide"].Category != CatKnowledge || cats["builtin:edit_file"].Category != CatAction {
 		t.Fatalf("built-ins: %+v", cats)
+	}
+	if cats["builtin:presentation"].Category != CatTransformer {
+		t.Fatalf("presentation: %+v", cats["builtin:presentation"])
+	}
+	// its styles, for the picker: the built-in ones first
+	if ps := h.PresentationStyles(); len(ps.Styles) < 3 || ps.Styles[0].Name != "studio" || ps.Styles[0].Colors["accent"] == "" || !strings.HasSuffix(ps.Dir, "presentation-styles") {
+		t.Fatalf("%+v", ps)
 	}
 	if c := cats["gate-scan"]; c.Set || c.Category == "" {
 		t.Fatalf("worked out: %+v", c)

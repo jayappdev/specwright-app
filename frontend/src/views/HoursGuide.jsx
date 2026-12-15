@@ -105,9 +105,9 @@ export function HoursGuide() {
         <span className="hg-eyebrow">Metrics · Methodology</span>
         <h1>How hours saved are worked out</h1>
         <p className="hg-lede">
-          Hours saved is an <b>estimate of the manual work FlowWright replaced</b>. Each kind of task carries
-          an agreed amount of manual effort; each time FlowWright <b>finishes</b> that task, the effort is
-          added to the total.
+          Hours saved is an <b>estimate of the manual work Workflow Studio replaced</b>. Each kind of task
+          carries an agreed amount of manual effort; each time Workflow Studio <b>finishes</b> that task, the
+          effort is added to the total.
         </p>
         <ul className="hg-principles">
           <li>
@@ -138,7 +138,7 @@ export function HoursGuide() {
           </div>
           <p>
             <b>Minutes per run</b> is the flow owner&apos;s figure (<i>Manual work one run replaces</i>, in
-            the flow&apos;s settings). Left empty, FlowWright estimates it from the flow&apos;s steps:
+            the flow&apos;s settings). Left empty, Workflow Studio estimates it from the flow&apos;s steps:
           </p>
           <table className="table mx-table hg-table">
             <thead>
@@ -312,7 +312,7 @@ export function HoursGuide() {
             <h3>What the figure is</h3>
             <ul className="hg-list">
               <li>
-                Assumed manual effort per task, applied to the work FlowWright <b>finished</b>.
+                Assumed manual effort per task, applied to the work Workflow Studio <b>finished</b>.
               </li>
               <li>
                 The spec workflow&apos;s hours are the product&apos;s defaults until your team sets its own
