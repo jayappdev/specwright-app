@@ -17,6 +17,28 @@ import (
 	"time"
 )
 
+// chromeTempDir is t.TempDir for a Chrome profile: a stopped Chrome's
+// helper processes can still write to the profile for a moment, which
+// makes the testing package's own removal fail ("directory not empty"),
+// so this one retries for a few seconds.
+func chromeTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "browser-test-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { // registered first, so it runs after the Chrome processes are stopped
+		var err error
+		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+			if err = os.RemoveAll(dir); err == nil {
+				return
+			}
+		}
+		t.Logf("could not remove %s: %v", dir, err)
+	})
+	return dir
+}
+
 // startHolder starts a headless Chrome on profile, as a read that never
 // finished would leave it; orphaned: its parent (sh) exits at once.
 func startHolder(t *testing.T, profile string, orphan bool) int {
@@ -60,7 +82,7 @@ func TestReadStopsOrphanedChrome(t *testing.T) {
 	}))
 	defer site.Close()
 	_, port, _ := net.SplitHostPort(strings.TrimPrefix(site.URL, "http://"))
-	b := New(t.TempDir())
+	b := New(chromeTempDir(t))
 	if _, err := b.SetDomains([]string{"localhost"}); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +102,7 @@ func TestReadLeavesChromeInUse(t *testing.T) {
 	if testing.Short() || FindChrome() == "" {
 		t.Skip("needs Chrome")
 	}
-	b := New(t.TempDir())
+	b := New(chromeTempDir(t))
 	if _, err := b.SetDomains([]string{"localhost"}); err != nil {
 		t.Fatal(err)
 	}
