@@ -8,6 +8,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/textutil"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -247,6 +248,14 @@ func (h *Hub) Close() {
 		_ = h.Bridge.Close()
 	}
 	h.results.wait() // finish writing results folders
+	// Last, once nothing records runs any more: the history database is
+	// flushed and its file let go (Windows cannot delete or move an open
+	// file, which left test folders and a quit app's database locked).
+	if h.Store != nil {
+		if err := h.Store.Close(); err != nil {
+			slog.Warn("closing the history database", "err", err)
+		}
+	}
 }
 
 // Info is the startup snapshot for the UI.
