@@ -60,6 +60,7 @@ import { Skills } from "./views/Skills.jsx";
 import { Personas } from "./views/Personas.jsx";
 import { FlowStart } from "./views/flows/FlowIntro.jsx";
 import { FlowRun } from "./views/FlowRun.jsx";
+import { Dashboards } from "./views/Dashboards.jsx";
 import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
 import { Chats } from "./views/Chats.jsx";
 import { FlowGuide, HelpPanel, openFlowGuide, openHelpFor, GUIDE_TYPES } from "./views/FlowGuide.jsx";
@@ -92,6 +93,7 @@ const VIEWS = [
   { id: "flowstart", label: "Start", icon: Icon.spark, C: FlowStart },
   { id: "flows", label: "Designer", icon: Icon.flow, C: Flows },
   { id: "flowrun", label: "Runs", icon: Icon.run, C: FlowRun },
+  { id: "dashboards", label: "Dashboards", icon: Icon.metrics, C: Dashboards },
   { id: "chats", label: "Chats", icon: Icon.chat, C: Chats },
   { id: "playground", label: "Ask AI", icon: Icon.playground, C: Playground },
   { id: "tools", label: "Tools", icon: Icon.tool, C: Tools },
@@ -121,7 +123,7 @@ export const SECTIONS = {
   flowsec: {
     label: "Flows",
     icon: Icon.flow,
-    views: ["flowstart", "flows", "flowrun", "chats", "playground"],
+    views: ["flowstart", "flows", "flowrun", "dashboards", "chats", "playground"],
     first: "flowstart",
   },
   // what flows and the AI build on: tools, knowledge, the project's files
@@ -180,6 +182,7 @@ const NAV = [
     "requirements",
     "flows",
     "flowrun",
+    "dashboards",
     "chats",
     "playground",
     "knowledge",

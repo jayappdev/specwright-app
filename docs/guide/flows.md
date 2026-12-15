@@ -119,3 +119,30 @@ headless -workspace ~/src/shop -serve -json      # one JSON line per trigger fir
 - Runs that were missed while neither was running follow each trigger's "catch up" setting, as when the app opens.
 - Nobody watches the runner, so the agent's requests for tools that need approval are refused unless you pass `-permissions allow` (or `ask`, if a terminal is attached). Triggered runs never pause for review.
 - To start it at login: a launchd agent on macOS (`ProgramArguments` with the command above, `RunAtLoad` and `KeepAlive` true), a systemd user service on Linux (`ExecStart=…`, `Restart=on-failure`, then `systemctl --user enable --now`), or a Task Scheduler task "At log on" on Windows. One runner per project.
+
+## Dashboards
+
+**Flows › Dashboards** shows what your flows found, on pages of tiles: numbers, tables, charts and notes. The tiles read the newest results of the flows; opening a dashboard runs nothing.
+
+**Give a dashboard data.** In the Designer, open a step, then **Advanced › Publish as a dataset**. Each time a run of the flow gets past that step, its result is kept under the dataset's name (in the project's Flow Studio folder, under `datasets/`): as a table (a JSON list or CSV), one value, or text. The last 30 results are kept for trends (change it with "Results to keep"). Runs from the Designer's trial runs are not kept. Start, output and chat steps cannot publish.
+
+**Make one.** Choose **New**, name it, then add tiles from the panel on the right:
+
+- **Stat**: one number, with its change since the run before and a sparkline of the last runs. "Shows" is `count()`, `sum(column)`, `avg(column)`, `min(column)`, `max(column)`, or a column (its first row).
+- **Table**: the rows, a page at a time; sort by a column, search, and pick the columns.
+- **Chart**: bars, columns or a line with one bar for each value of a column, or **Trend**: the measure over the last runs.
+- **Text**: markdown with values in it: `{{count}}`, `{{value}}`, `{{at}}`, `{{row.column}}` (the first row), `{{sum.column}}`, `{{max.column}}` and the like.
+- **Status**: which flows ran, when, and how; with nothing ticked, the flows of the page's other tiles.
+
+Pages hold more tiles than fit on one screen; step through them with the tabs, ‹ ›, or Page Up and Page Down.
+
+**When data is missing or old**, a tile says so in one line, with what to do: "No data yet: Weekly tickets has not run. Run it", "Updating: Weekly tickets started 2 min ago", "From yesterday 16:38. The last run of Usage roll-up failed at Fetch usage: … Open the run", or "3 days old: Weekly tickets has not run since" once the data is older than the tile's "Say how old after" hours. A tile whose newest run gave nothing keeps its last good data and says so; set it to show only the note, or to hide. A summary next to "Read" counts the tiles that are not from the newest run.
+
+**Up to date.** A dashboard reads its data again whenever a flow's run starts or ends, and when you choose **Read again** (which runs nothing).
+
+**Snapshot** saves the whole dashboard, every page and table, as one HTML file with no scripts under `dashboards/snapshots/` in the project's Flow Studio folder, to keep or send. From a terminal:
+
+```bash
+headless -workspace ~/src/shop -dashboards                         # the dashboards, and the datasets each one reads
+headless -workspace ~/src/shop -snapshot "Ops this week" -out ops.html   # -out - writes it to the terminal
+```

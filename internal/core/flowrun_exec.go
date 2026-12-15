@@ -117,7 +117,8 @@ func (s flowServices) Finish(fr *flowRun, final, reason string) {
 	h.mu.Lock()
 	delete(h.flowRuns, st.ID)
 	h.mu.Unlock()
-	go h.onFlowFinished(root, st) // flows that start after this one (triggers.go)
+	h.saveDatasets(root, fr.Flow, st, final, reason) // what dashboards show (dashboards.go)
+	go h.onFlowFinished(root, st)                    // flows that start after this one (triggers.go)
 }
 
 // --- ToolRunner

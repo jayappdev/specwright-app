@@ -1,0 +1,405 @@
+// The dashboard editor's side panel: the dashboard's name, its pages, the
+// tiles of the page shown (add, order, remove), and the chosen tile's
+// settings: its dataset, size, what it shows, and what to do when its data
+// is missing. It edits a draft; Save checks and stores it.
+import { update } from "../../store.js";
+import { TILE_ICON } from "./Tiles.jsx";
+
+const TYPES = [
+  ["stat", "Stat", "One number, its change and a sparkline"],
+  ["table", "Table", "Rows, paged, sortable, searchable"],
+  ["chart", "Chart", "Bars by a column, or a line over runs"],
+  ["text", "Text", "Markdown with values from the data"],
+  ["status", "Status", "Which flows ran, when, and how"],
+];
+const CHARTS = [
+  ["bar", "Bars (by a column)"],
+  ["column", "Columns (by a column)"],
+  ["line", "Line (by a column)"],
+  ["trend", "Trend (over the last runs)"],
+];
+const MISSING = [
+  ["last-good", "Keep the last good data, with a note"],
+  ["message", "Show the note only"],
+  ["hide", "Hide the tile"],
+];
+const WIDTHS = [
+  [3, "Quarter"],
+  [4, "Third"],
+  [6, "Half"],
+  [8, "Two thirds"],
+  [12, "Full width"],
+];
+
+// a tile's binding {flow, dataset} and a listed dataset {flow, name}, as one key
+const dsKey = (b) => (b ? b.flow + "/" + b.dataset : "");
+const setKey = (x) => x.flow + "/" + x.name;
+
+export function Editor({ ed, page, datasets, onSave, onCancel }) {
+  const d = ed.draft,
+    p = d.pages.find((x) => x.id === page) || d.pages[0],
+    t = p?.tiles.find((x) => x.id === ed.sel);
+  const touch = () => {
+    ed.dirty = true;
+    update();
+  };
+  const addTile = (type) => {
+    const used = new Set(d.pages.flatMap((x) => x.tiles.map((y) => y.id)));
+    let n = 1;
+    while (used.has("t" + n)) n++;
+    const first =
+      datasets.find((x) => (type === "stat" || type === "text" ? true : x.format === "rows")) || datasets[0];
+    const tile = {
+      id: "t" + n,
+      type,
+      title: "",
+      w: type === "stat" ? 3 : type === "status" ? 4 : 6,
+      h: type === "stat" ? 2 : 4,
+    };
+    if (type !== "status" && first) tile.data = { flow: first.flow, dataset: first.name };
+    if (type === "chart") tile.chart = "bar";
+    p.tiles.push(tile);
+    ed.sel = tile.id;
+    touch();
+  };
+  const move = (by) => {
+    const i = p.tiles.indexOf(t),
+      j = i + by;
+    if (j < 0 || j >= p.tiles.length) return;
+    [p.tiles[i], p.tiles[j]] = [p.tiles[j], p.tiles[i]];
+    touch();
+  };
+  const set = (k, v) => {
+    if (v === "" || v == null || (Array.isArray(v) && !v.length)) delete t[k];
+    else t[k] = v;
+    touch();
+  };
+  const ds = t && datasets.find((x) => setKey(x) === dsKey(t.data));
+  const cols = ds?.columns || [];
+  return (
+    <aside className="db-editor" aria-label="Dashboard editor">
+      <div className="db-ed-actions">
+        <button className="btn primary" onClick={onSave} disabled={ed.saving}>
+          {ed.saving ? "Saving…" : "Save"}
+        </button>
+        <button className="btn secondary" onClick={onCancel}>
+          {ed.dirty ? "Discard changes" : "Done"}
+        </button>
+      </div>
+      {ed.error && (
+        <p className="db-note error" role="alert">
+          {ed.error}
+        </p>
+      )}
+      <label className="field">
+        <span>Name</span>
+        <input
+          value={d.name}
+          onChange={(e) => {
+            d.name = e.target.value;
+            touch();
+          }}
+        />
+      </label>
+
+      <h4>Pages</h4>
+      <div className="db-ed-pages">
+        {d.pages.map((x, i) => (
+          <div key={x.id} className="db-ed-row">
+            <input
+              aria-label={"Page " + (i + 1) + " name"}
+              value={x.title}
+              onChange={(e) => {
+                x.title = e.target.value;
+                touch();
+              }}
+            />
+            <button
+              className="link"
+              title="Remove this page and its tiles"
+              disabled={d.pages.length < 2}
+              onClick={() => {
+                d.pages.splice(i, 1);
+                touch();
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+        <button
+          className="link"
+          onClick={() => {
+            const used = new Set(d.pages.map((x) => x.id));
+            let n = d.pages.length + 1;
+            while (used.has("p" + n)) n++;
+            d.pages.push({ id: "p" + n, title: "Page " + (d.pages.length + 1), tiles: [] });
+            touch();
+          }}
+        >
+          + Add a page
+        </button>
+      </div>
+
+      <h4>Add a tile to “{p?.title}”</h4>
+      <div className="db-ed-add">
+        {TYPES.map(([k, l, hint]) => (
+          <button key={k} className="btn secondary" title={hint} onClick={() => addTile(k)}>
+            <span aria-hidden="true">{TILE_ICON[k]}</span> {l}
+          </button>
+        ))}
+      </div>
+      {!datasets.length && (
+        <p className="muted db-ed-hint">
+          No flow publishes a dataset yet. In Flows › Designer, open a step and turn on{" "}
+          <b>Publish as a dataset</b> in its Advanced settings; its next run gives the tiles their data.
+        </p>
+      )}
+
+      {!t ? (
+        <p className="muted db-ed-hint">Click a tile to change it.</p>
+      ) : (
+        <div className="db-ed-tile">
+          <h4>
+            {TILE_ICON[t.type]} {TYPES.find((x) => x[0] === t.type)?.[1]} tile
+          </h4>
+          <div className="db-ed-row">
+            <button className="link" onClick={() => move(-1)} disabled={p.tiles.indexOf(t) === 0}>
+              ↑ Earlier
+            </button>
+            <button
+              className="link"
+              onClick={() => move(1)}
+              disabled={p.tiles.indexOf(t) === p.tiles.length - 1}
+            >
+              ↓ Later
+            </button>
+            <button
+              className="link danger"
+              onClick={() => {
+                p.tiles.splice(p.tiles.indexOf(t), 1);
+                ed.sel = "";
+                touch();
+              }}
+            >
+              Remove
+            </button>
+          </div>
+          <label className="field">
+            <span>Title</span>
+            <input
+              value={t.title || ""}
+              placeholder="(the dataset's flow)"
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          {t.type !== "status" && (
+            <label className="field">
+              <span>Data</span>
+              <select
+                value={dsKey(t.data)}
+                onChange={(e) => {
+                  const [flow, dataset] = e.target.value.split("/");
+                  set("data", flow ? { flow, dataset } : null);
+                }}
+              >
+                <option value="">Pick a dataset…</option>
+                {datasets.map((x) => (
+                  <option key={setKey(x)} value={setKey(x)}>
+                    {x.flowName} › {x.label || x.stepTitle} (
+                    {x.format === "rows" ? (x.at ? x.rows + " rows" : "table") : x.format})
+                  </option>
+                ))}
+                {t.data && !ds && <option value={dsKey(t.data)}>{dsKey(t.data)} (not published now)</option>}
+              </select>
+              {ds && (
+                <small className="muted">
+                  {ds.at
+                    ? "Newest " +
+                      new Date(ds.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
+                    : "No data yet"}
+                  {ds.columns?.length ? " · columns " + ds.columns.join(", ") : ""}
+                  {ds.value ? " · now " + ds.value : ""}
+                </small>
+              )}
+            </label>
+          )}
+          <div className="db-ed-two">
+            <label className="field">
+              <span>Width</span>
+              <select value={t.w || 6} onChange={(e) => set("w", +e.target.value)}>
+                {WIDTHS.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Height</span>
+              <select value={t.h || 2} onChange={(e) => set("h", +e.target.value)}>
+                {[1, 2, 3, 4, 5, 6, 8].map((v) => (
+                  <option key={v} value={v}>
+                    {v} {v === 1 ? "row" : "rows"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {t.type === "chart" && (
+            <>
+              <label className="field">
+                <span>Chart</span>
+                <select value={t.chart || "bar"} onChange={(e) => set("chart", e.target.value)}>
+                  {CHARTS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {t.chart !== "trend" && (
+                <label className="field">
+                  <span>One bar for each</span>
+                  <select value={t.by || ""} onChange={(e) => set("by", e.target.value)}>
+                    <option value="">
+                      {cols[0] ? cols[0] + " (the first column)" : "(the first column)"}
+                    </option>
+                    {cols.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </>
+          )}
+          {(t.type === "stat" || t.type === "chart") && (
+            <label className="field">
+              <span>{t.type === "stat" ? "Shows" : "Measure"}</span>
+              <input
+                className="mono"
+                value={t.value || ""}
+                placeholder={ds?.format === "value" ? "(the value)" : "count()"}
+                onChange={(e) => set("value", e.target.value)}
+              />
+              <span className="db-ed-chips">
+                {[
+                  "count()",
+                  ...(ds?.numbers || []).flatMap((c) => [`sum(${c})`, `avg(${c})`]).slice(0, 6),
+                ].map((x) => (
+                  <button key={x} className="chip" onClick={() => set("value", x)}>
+                    {x}
+                  </button>
+                ))}
+              </span>
+              <small className="muted">
+                count(), sum(column), avg(column), min(column), max(column), or a column (its first row).
+              </small>
+            </label>
+          )}
+          {t.type === "table" && cols.length > 0 && (
+            <fieldset className="field">
+              <legend>Columns</legend>
+              <div className="db-ed-cols">
+                {cols.map((c) => (
+                  <label key={c} className="check">
+                    <input
+                      type="checkbox"
+                      checked={!t.columns?.length || t.columns.includes(c)}
+                      onChange={(e) => {
+                        const now = t.columns?.length ? t.columns : cols;
+                        const next = e.target.checked
+                          ? cols.filter((x) => now.includes(x) || x === c)
+                          : now.filter((x) => x !== c);
+                        set("columns", next.length === cols.length ? [] : next);
+                      }}
+                    />{" "}
+                    {c}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {t.type === "text" && (
+            <label className="field">
+              <span>Text (markdown)</span>
+              <textarea
+                rows={5}
+                value={t.text || ""}
+                placeholder={
+                  "**{{count}}** open; the oldest {{max.age}} days.\n(empty: the dataset's own text)"
+                }
+                onChange={(e) => set("text", e.target.value)}
+              />
+              <small className="muted">
+                {
+                  "{{value}}, {{count}}, {{at}}, {{row.column}} (first row), {{sum.column}}, {{avg.column}}, {{min.column}}, {{max.column}}"
+                }
+              </small>
+            </label>
+          )}
+          {t.type === "status" && (
+            <fieldset className="field">
+              <legend>Flows</legend>
+              <small className="muted">None ticked: the flows of this page's other tiles.</small>
+              <div className="db-ed-cols">
+                {[...new Map(datasets.map((x) => [x.flow, x.flowName]))].map(([id, name]) => (
+                  <label key={id} className="check">
+                    <input
+                      type="checkbox"
+                      checked={!!t.flows?.includes(id)}
+                      onChange={(e) =>
+                        set(
+                          "flows",
+                          e.target.checked
+                            ? [...(t.flows || []), id]
+                            : (t.flows || []).filter((x) => x !== id),
+                        )
+                      }
+                    />{" "}
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {t.type !== "status" && (
+            <>
+              <h4>When the data is missing or old</h4>
+              <label className="field">
+                <span>If the newest run gave no data</span>
+                <select
+                  value={t.missing || "last-good"}
+                  onChange={(e) => set("missing", e.target.value === "last-good" ? "" : e.target.value)}
+                >
+                  {MISSING.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Say how old after (hours; empty: never)</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={t.freshHours || ""}
+                  onChange={(e) => set("freshHours", Math.max(0, +e.target.value || 0) || "")}
+                />
+              </label>
+              <label className="field">
+                <span>When there is nothing to show</span>
+                <input
+                  value={t.empty || ""}
+                  placeholder="No rows."
+                  onChange={(e) => set("empty", e.target.value)}
+                />
+              </label>
+            </>
+          )}
+        </div>
+      )}
+    </aside>
+  );
+}
