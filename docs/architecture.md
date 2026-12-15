@@ -57,10 +57,11 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 | `flowrun` | Runs a flow: its state and the walk over its steps. UI-free (a `Host` interface). |
 | `flowsql` | The Query with SQL step: one read-only query over the steps before it, in a database of its own. |
 | `harness` | The Spec workflow's rules: who does and who approves each step, document versions, the approval record. |
-| `kbfiles` | Reads a knowledge base's files as text: any text file, UTF-16, Word, Excel and PowerPoint; and the reason for each file it leaves out. |
+| `kbfiles` | Reads files as text for knowledge bases and `read_document`: any text file, UTF-16, PDF, Word (tables kept), Excel and PowerPoint; and the reason for each file it leaves out. |
 | `library` | The one shared library of flows, knowledge bases, tools, skills and scripts in `~/.flowwright/library`. |
 | `loop` | Notices an agent repeating itself. |
 | `memory` | What Chatflows remember between sessions (`.codegen/memory.db`). |
+| `pdffonts` | The widths of the standard PDF fonts, shared by the PDF writer and the PDF reader. |
 | `safeenv` | Keeps secrets out of the environment of commands the app starts. |
 | `session` | The state machine of one run of one step. |
 | `speckit` | Downloads GitHub Spec Kit and sets a project up with it. |

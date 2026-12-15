@@ -41,7 +41,8 @@ or its approval.
   test.
 - **Built-in tools** (compiled into the app, read-only to change):
   read and search files (`read_file`, `read_outline`, `read_symbol`,
-  `list_directory`, `file_search`, `text_search`, `find_usages`, `git`),
+  `read_document` for PDF and Office files, `list_directory`,
+  `file_search`, `text_search`, `find_usages`, `git`),
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
   `test_runner`), web (`fetch_webpage`, `http_request`), data
@@ -226,6 +227,30 @@ code can be missed, so `read_file` remains the fallback.
 
 Example: `{"path": "src/orders/store.py"}`, then `{"path":
 "src/orders/store.py", "symbol": "OrderStore.save"}`.
+
+## Built-in tool: read_document
+
+Reads PDF, Word (`.docx`), PowerPoint (`.pptx`) and Excel (`.xlsx`)
+files as text, so an AI step can work from the documents people send
+without converting them first. PDF pages and slides come under
+`## Page n` and `## Slide n` headings, Word tables as Markdown tables,
+and each Excel sheet as tab-separated rows under its name.
+
+- `pages` picks pages, slides or sheets by number (`"1-3,7"`); `sheet`
+  picks a sheet by name.
+- `outline` lists the parts with their sizes and first words, without
+  the text: a quick look at a long document before reading part of it.
+- `max_chars` (default 40,000) stops a long document; the result says
+  which pages were not shown, to read next.
+- Scanned PDFs (images of text) have no text to read; they need OCR
+  first. Encrypted PDFs and the old binary Office formats (`.doc`,
+  `.xls`, `.ppt`) are refused with what to do instead.
+
+Knowledge bases read the same formats the same way, so a PDF in a
+knowledge base's folder is searchable too.
+
+Example: `{"path": "inbox/supplier-terms.pdf", "pages": "1-2"}`, or
+`{"path": "finance/budget.xlsx", "sheet": "Q3"}`.
 
 ## Built-in tool: apply_edits
 

@@ -9,6 +9,7 @@ package builtin
 import (
 	"bytes"
 	"compress/zlib"
+	"flowwright/internal/pdffonts"
 	"fmt"
 	"strings"
 	"time"
@@ -19,13 +20,6 @@ const (
 	pdfML, pdfMR = 56.0, 56.0
 	pdfMT, pdfMB = 64.0, 64.0
 )
-
-// widths of characters 32–126 in 1/1000 em (the fonts' published metrics)
-var helvW = []int{278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584}
-var helvBW = []int{278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584}
-
-// highW: widths of the signs above 126 that are not 556 (Helvetica)
-var highW = map[byte]int{0x85: 1000, 0x91: 222, 0x92: 222, 0x93: 333, 0x94: 333, 0x95: 350, 0x97: 1000, 0x99: 1000, 0xA0: 278, 0xA9: 737, 0xAE: 737, 0xB0: 400, 0xB7: 278}
 
 // winAnsi maps a rune to the fonts' encoding (WinAnsiEncoding); 0 when it has none.
 func winAnsi(r rune) byte {
@@ -87,28 +81,14 @@ func fontOf(s span) int {
 	return 1
 }
 
+// fontNames are the PDF's fonts by number (fontOf), as written.
+var fontNames = [...]string{1: "Helvetica", 2: "Helvetica-Bold", 3: "Helvetica-Oblique", 4: "Helvetica-BoldOblique", 5: "Courier"}
+
 func textWidth(b []byte, font int, size float64) float64 {
-	if font == 5 {
-		return float64(len(b)) * 600 * size / 1000
-	}
-	tbl := helvW
-	if font == 2 || font == 4 {
-		tbl = helvBW
-	}
-	bold := font == 2 || font == 4
 	w := 0
 	for _, c := range b {
-		switch {
-		case c >= 32 && c <= 126:
-			w += tbl[c-32]
-		case highW[c] != 0:
-			w += highW[c]
-			if bold && (c == 0x91 || c == 0x92 || c == 0x93 || c == 0x94) {
-				w += 167 // the bold quotes are wider
-			}
-		default:
-			w += 556
-		}
+		cw, _ := pdffonts.Width(fontNames[font], c)
+		w += cw
 	}
 	return float64(w) * size / 1000
 }
@@ -412,7 +392,7 @@ func (d *pdfDoc) bytes(title string) ([]byte, error) {
 		kids = append(kids, fmt.Sprintf("%d 0 R", 9+2*i))
 	}
 	obj(fmt.Sprintf("<< /Type /Pages /Count %d /Kids [%s] >>", n, strings.Join(kids, " ")))
-	for _, f := range []string{"Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique", "Courier"} {
+	for _, f := range fontNames[1:] {
 		obj("<< /Type /Font /Subtype /Type1 /BaseFont /" + f + " /Encoding /WinAnsiEncoding >>")
 	}
 	obj(fmt.Sprintf("<< /Title %s /Producer (FlowWright) /CreationDate (D:%s) >>", pdfStr(encodeAnsi(title)), time.Now().UTC().Format("20060102150405Z")))

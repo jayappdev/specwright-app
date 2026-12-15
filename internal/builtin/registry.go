@@ -28,6 +28,16 @@ var registry = []Tool{
 			"symbol":       p("string", "The definition's name, e.g. PlaceOrder, OrderStore.save or a Markdown heading"),
 			"include_docs": p("boolean", "Include the comment and annotations right above it (default true)"),
 		}, "path", "symbol")},
+	{Name: "read_document", Title: "Read document", Group: "read", ReadOnly: true, run: readDocument,
+		Desc: "Read the text and tables of PDF, Word (.docx), PowerPoint (.pptx) and Excel (.xlsx) files in the workspace: PDF pages and slides under \"## Page n\" / \"## Slide n\" headings, Word tables as Markdown tables, each sheet as tab-separated rows under its name. `pages` picks pages, slides or sheets (\"1-3,7\"); `sheet` picks a sheet by name; `outline` lists the parts with their sizes and first words without the text. Scanned PDFs (images of text) and encrypted ones cannot be read. Text files: read_file.",
+		Schema: obj(map[string]any{
+			"path":      p("string", "A .pdf, .docx, .pptx or .xlsx file, relative to the workspace root"),
+			"paths":     arr(p("string", "file path"), "Several documents in one call (at most 10)"),
+			"pages":     p("string", "Pages, slides or sheets to read, numbered from 1: \"3\", \"1-4\", \"2,5,9-12\" (default all)"),
+			"sheet":     p("string", "Excel: the sheet to read, by name"),
+			"outline":   p("boolean", "List the pages, slides or sheets with their sizes and first words, without the text"),
+			"max_chars": p("integer", "Stop after this many characters (default 40000, at most 200000); the result says which pages were left"),
+		})},
 	{Name: "list_directory", Title: "List directory", Group: "read", ReadOnly: true, run: listDirectory,
 		Desc: "List a directory of the workspace (directories first, with sizes and entry counts). depth > 1 shows a tree. Skips .git, node_modules, build output and .gitignore'd paths unless include_ignored is true.",
 		Schema: obj(map[string]any{

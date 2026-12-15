@@ -68,7 +68,7 @@ const (
 	kbMaxDocs  = 5000
 	// kbIndexVersion: raise it when what an index holds for a file changes
 	// (how files are read or split), so every index is rebuilt once
-	kbIndexVersion = 2
+	kbIndexVersion = 3 // 3: PDFs are read, Word tables kept as tables
 )
 
 var kbSkipDirs = map[string]bool{".git": true, "node_modules": true, apphome.ProjectDirName: true, "target": true, "build": true, "dist": true, ".idea": true, ".venv": true, "vendor": true}

@@ -83,5 +83,9 @@ const BUILTIN = {
     "save_knowledge",
   ],
 };
-export const builtinCategory = (name) =>
-  Object.keys(BUILTIN).find((c) => BUILTIN[c].includes(name)) || "action";
+// as builtinCat in internal/core/toolcategory.go: a tool not listed goes by
+// its group (web → connector, chart → transformer, read and search →
+// knowledge, the rest → action)
+const BY_GROUP = { web: "connector", chart: "transformer", read: "knowledge", search: "knowledge" };
+export const builtinCategory = (name, group = "") =>
+  Object.keys(BUILTIN).find((c) => BUILTIN[c].includes(name)) || BY_GROUP[group] || "action";

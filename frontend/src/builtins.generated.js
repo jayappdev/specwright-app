@@ -95,6 +95,48 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "read_document",
+    "title": "Read document",
+    "group": "read",
+    "description": "Read the text and tables of PDF, Word (.docx), PowerPoint (.pptx) and Excel (.xlsx) files in the workspace: PDF pages and slides under \"## Page n\" / \"## Slide n\" headings, Word tables as Markdown tables, each sheet as tab-separated rows under its name. `pages` picks pages, slides or sheets (\"1-3,7\"); `sheet` picks a sheet by name; `outline` lists the parts with their sizes and first words without the text. Scanned PDFs (images of text) and encrypted ones cannot be read. Text files: read_file.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_chars": {
+          "description": "Stop after this many characters (default 40000, at most 200000); the result says which pages were left",
+          "type": "integer"
+        },
+        "outline": {
+          "description": "List the pages, slides or sheets with their sizes and first words, without the text",
+          "type": "boolean"
+        },
+        "pages": {
+          "description": "Pages, slides or sheets to read, numbered from 1: \"3\", \"1-4\", \"2,5,9-12\" (default all)",
+          "type": "string"
+        },
+        "path": {
+          "description": "A .pdf, .docx, .pptx or .xlsx file, relative to the workspace root",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Several documents in one call (at most 10)",
+          "items": {
+            "description": "file path",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sheet": {
+          "description": "Excel: the sheet to read, by name",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "list_directory",
     "title": "List directory",
     "group": "read",

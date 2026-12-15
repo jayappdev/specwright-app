@@ -21,6 +21,7 @@ const EXAMPLES = {
   read_file: { path: "README.md", start_line: 1, end_line: 40 },
   read_outline: { path: "README.md" },
   read_symbol: { path: "README.md", symbol: "Install" },
+  read_document: { path: "docs/requirements.pdf", pages: "1-3" },
   list_directory: { path: ".", depth: 2 },
   file_search: { pattern: "**/*.java" },
   text_search: { query: "TODO", include: ["**/*.java", "**/*.md"], context_lines: 1 },

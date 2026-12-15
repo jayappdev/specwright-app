@@ -14,10 +14,12 @@ search it:
   computer…**, read again each time the knowledge base is indexed).
   - **What is read:** any text file (docs, specs, policies, data, code,
     whatever its extension), text saved as UTF-16 (common on Windows), and
-    the text of Word (`.docx`), Excel (`.xlsx`, each sheet a table) and
-    PowerPoint (`.pptx`) documents, each up to 2 MB.
-  - **What is left out:** pictures, archives and programs; PDFs and the
-    old `.doc` / `.xls` / `.ppt` formats (save them as Word or text);
+    the text of PDF, Word (`.docx`, tables kept as tables), Excel
+    (`.xlsx`, each sheet a table) and PowerPoint (`.pptx`) documents, each
+    up to 2 MB.
+  - **What is left out:** pictures, archives and programs; scanned PDFs
+    (images of text: they need OCR first) and encrypted ones; the old
+    `.doc` / `.xls` / `.ppt` formats (save them as Word or text);
     hidden folders, `.git`, `node_modules` and build folders.
   - **The card says which:** after indexing, it lists what was left out
     and why. When nothing was indexed, the list opens by itself.

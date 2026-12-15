@@ -78,7 +78,7 @@ func TestKnowledgeReadsMoreThanText(t *testing.T) {
 		t.Fatalf("%+v", kb.Stats)
 	}
 	skipped := strings.Join(kb.Stats.Skipped, "\n")
-	for _, want := range []string{"docs/logo.png: not text", "docs/manual.pdf: PDF, not read yet", "docs/node_modules/: in a folder that is left out"} {
+	for _, want := range []string{"docs/logo.png: not text", "docs/manual.pdf: a PDF that could not be read", "docs/node_modules/: in a folder that is left out"} {
 		if !strings.Contains(skipped, want) {
 			t.Errorf("missing %q in\n%s", want, skipped)
 		}

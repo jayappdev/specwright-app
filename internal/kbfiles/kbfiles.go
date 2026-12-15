@@ -1,6 +1,7 @@
 // Package kbfiles reads a knowledge base's files: any text file (by its
 // content, not a list of extensions), text saved as UTF-16 (Windows tools
-// often do), and the text of Word, Excel and PowerPoint documents. Every file
+// often do), and the text of PDF, Word, Excel and PowerPoint documents
+// (Document gives them page by page for the read_document tool). Every file
 // left out is counted with its reason, so a source that indexes nothing says
 // why. The knowledge bases themselves are in core (knowledge.go).
 package kbfiles
@@ -9,6 +10,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"errors"
+	"flowwright/internal/textutil"
 	"fmt"
 	"io"
 	"os"
@@ -100,7 +103,18 @@ func Read(p string) (string, string) {
 		}
 		return t, ""
 	case ".pdf":
-		return "", "PDF, not read yet (save it as Word or text, or add it through a tool)"
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return "", "could not be read: " + ShortErr(err)
+		}
+		t, err := PDFText(b)
+		if err != nil {
+			return "", "a PDF that could not be read (" + ShortErr(err) + ")"
+		}
+		if strings.TrimSpace(t) == "" {
+			return "", "a PDF with no text (scanned pages need OCR first)"
+		}
+		return t, ""
 	}
 	if binaryExt[ext] {
 		return "", "not text"
@@ -171,11 +185,95 @@ func IsText(b []byte) bool {
 
 // ---- Office documents (Office Open XML: a zip of XML parts) ----
 
+// MaxDocument is the largest document Document reads.
+const MaxDocument = 64 << 20
+
+// Document reads a PDF, Word, PowerPoint or Excel file as parts (pages,
+// slides, sheets), and names its kind ("PDF", "Word", "PowerPoint",
+// "Excel"). Any other file is an error that says what to use instead.
+func Document(p string) (kind string, parts []Part, err error) {
+	info, err := os.Stat(p)
+	if err != nil {
+		return "", nil, err
+	}
+	if info.IsDir() {
+		return "", nil, errors.New("this is a folder, not a document")
+	}
+	if info.Size() > MaxDocument {
+		return "", nil, fmt.Errorf("the file is %d MB; documents up to %d MB can be read", info.Size()>>20, MaxDocument>>20)
+	}
+	ext := strings.ToLower(filepath.Ext(p))
+	switch ext {
+	case ".pdf":
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return "", nil, err
+		}
+		pages, err := PDFPages(b)
+		if err != nil {
+			return "PDF", nil, err
+		}
+		for i, t := range pages {
+			parts = append(parts, Part{Title: fmt.Sprintf("Page %d", i+1), Text: t})
+		}
+		return "PDF", parts, nil
+	case ".docx", ".docm":
+		kind = "Word"
+	case ".pptx", ".pptm":
+		kind = "PowerPoint"
+	case ".xlsx", ".xlsm":
+		kind = "Excel"
+	case ".doc", ".xls", ".ppt":
+		return "", nil, fmt.Errorf("%s is the old binary Office format: save it as %sx and read that", ext, ext)
+	default:
+		return "", nil, fmt.Errorf("%s files are not documents this reads (PDF, Word, PowerPoint, Excel); read text files with read_file", textutil.FirstNonEmpty(ext, "these"))
+	}
+	parts, err = officeParts(p, ext)
+	if err != nil {
+		return kind, nil, fmt.Errorf("could not read it as a %s document: %s", kind, ShortErr(err))
+	}
+	return kind, parts, nil
+}
+
+// Part is one page of a PDF, slide of a presentation or sheet of a
+// workbook; a Word document is one part with no title.
+type Part struct {
+	Title string // "Page 3", "Slide 2", a sheet's name; "" for a Word document
+	Text  string
+}
+
 // officeText is the text of a Word, PowerPoint or Excel document.
 func officeText(p, ext string) (string, error) {
-	z, err := zip.OpenReader(p)
+	parts, err := officeParts(p, ext)
 	if err != nil {
 		return "", err
+	}
+	return JoinParts(parts), nil
+}
+
+// JoinParts is the parts' text, each with its title as a heading ("## Slide
+// 2") when there are titles and more than one part, or when they are slides
+// or pages. Parts with no text are left out.
+func JoinParts(parts []Part) string {
+	var out []string
+	for _, pt := range parts {
+		t := strings.TrimSpace(pt.Text)
+		if t == "" {
+			continue
+		}
+		numbered := strings.HasPrefix(pt.Title, "Slide ") || strings.HasPrefix(pt.Title, "Page ")
+		if pt.Title != "" && (len(parts) > 1 || numbered) {
+			t = "## " + pt.Title + "\n\n" + t
+		}
+		out = append(out, t)
+	}
+	return strings.Join(out, "\n\n")
+}
+
+func officeParts(p, ext string) ([]Part, error) {
+	z, err := zip.OpenReader(p)
+	if err != nil {
+		return nil, err
 	}
 	defer z.Close()
 	part := func(name string) ([]byte, error) {
@@ -195,9 +293,9 @@ func officeText(p, ext string) (string, error) {
 	case ".doc":
 		b, err := part("word/document.xml")
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		return wordText(b), nil
+		return []Part{{Text: wordText(b)}}, nil
 	case ".ppt":
 		var slides []string
 		for _, f := range z.File {
@@ -206,19 +304,17 @@ func officeText(p, ext string) (string, error) {
 			}
 		}
 		sort.Slice(slides, func(i, j int) bool { return slideNum(slides[i]) < slideNum(slides[j]) })
-		var out []string
+		var out []Part
 		for i, s := range slides {
 			b, err := part(s)
 			if err != nil {
 				continue
 			}
-			if t := strings.TrimSpace(wordText(b)); t != "" {
-				out = append(out, fmt.Sprintf("## Slide %d\n\n%s", i+1, t))
-			}
+			out = append(out, Part{Title: fmt.Sprintf("Slide %d", i+1), Text: wordText(b)})
 		}
-		return strings.Join(out, "\n\n"), nil
+		return out, nil
 	default: // .xls
-		return excelText(z.File, part)
+		return excelParts(z.File, part)
 	}
 }
 
@@ -228,11 +324,37 @@ func slideNum(name string) int {
 }
 
 // wordText is the text of a Word or slide part: its paragraphs (w:p, a:p)
-// on lines of their own, their runs' text (w:t, a:t) joined.
+// on lines of their own, their runs' text (w:t, a:t) joined, and its tables
+// (w:tbl, a:tbl) as Markdown tables, a row per line. A table inside a
+// table's cell is kept as text in that cell.
 func wordText(b []byte) string {
 	d := xml.NewDecoder(bytes.NewReader(b))
 	var out, para strings.Builder
 	inText := false
+	depth := 0          // tables we are inside
+	var cell []string   // the paragraphs of the cell being read
+	var row []string    // the cells of the row being read
+	var rows [][]string // the rows of the table being read
+	flushTable := func() {
+		if len(rows) == 0 {
+			return
+		}
+		width := 0
+		for _, r := range rows {
+			width = max(width, len(r))
+		}
+		for i, r := range rows {
+			for len(r) < width {
+				r = append(r, "")
+			}
+			out.WriteString("| " + strings.Join(r, " | ") + " |\n")
+			if i == 0 {
+				out.WriteString("|" + strings.Repeat(" --- |", width) + "\n")
+			}
+		}
+		out.WriteString("\n")
+		rows = nil
+	}
 	for {
 		tok, err := d.Token()
 		if err != nil {
@@ -247,16 +369,43 @@ func wordText(b []byte) string {
 				para.WriteString("\t")
 			case "br":
 				para.WriteString("\n")
+			case "tbl":
+				depth++
+			case "tc":
+				if depth == 1 {
+					cell = nil
+				}
 			}
 		case xml.EndElement:
 			switch t.Name.Local {
 			case "t":
 				inText = false
 			case "p":
-				if s := strings.TrimSpace(para.String()); s != "" {
+				s := strings.TrimSpace(para.String())
+				para.Reset()
+				switch {
+				case s == "":
+				case depth > 0:
+					cell = append(cell, s)
+				default:
 					out.WriteString(s + "\n\n")
 				}
-				para.Reset()
+			case "tc":
+				if depth == 1 {
+					c := strings.Join(cell, " ")
+					c = strings.NewReplacer("|", "\\|", "\n", " ", "\t", " ").Replace(c)
+					row = append(row, c)
+				}
+			case "tr":
+				if depth == 1 {
+					rows = append(rows, row)
+					row = nil
+				}
+			case "tbl":
+				depth--
+				if depth == 0 {
+					flushTable()
+				}
 			}
 		case xml.CharData:
 			if inText {
@@ -270,9 +419,9 @@ func wordText(b []byte) string {
 	return strings.TrimSpace(out.String())
 }
 
-// excelText is each sheet of a workbook as tab-separated rows (the index
-// makes a table of a sheet that is one), under its name.
-func excelText(files []*zip.File, part func(string) ([]byte, error)) (string, error) {
+// excelParts is each sheet of a workbook as tab-separated rows (the index
+// makes a table of a sheet that is one), titled with its name.
+func excelParts(files []*zip.File, part func(string) ([]byte, error)) ([]Part, error) {
 	var shared []string
 	if b, err := part("xl/sharedStrings.xml"); err == nil {
 		var sst struct {
@@ -293,14 +442,8 @@ func excelText(files []*zip.File, part func(string) ([]byte, error)) (string, er
 			}
 		}
 	}
-	var sheets []string
-	for _, f := range files {
-		if strings.HasPrefix(f.Name, "xl/worksheets/sheet") && strings.HasSuffix(f.Name, ".xml") {
-			sheets = append(sheets, f.Name)
-		}
-	}
-	sort.Strings(sheets)
-	var out []string
+	sheets, names := sheetOrder(files, part)
+	var out []Part
 	for _, name := range sheets {
 		b, err := part(name)
 		if err != nil {
@@ -342,16 +485,64 @@ func excelText(files []*zip.File, part func(string) ([]byte, error)) (string, er
 			}
 			rows = append(rows, strings.Join(cells, "\t"))
 		}
-		if len(rows) > 0 {
-			sheet := strings.TrimSuffix(strings.TrimPrefix(name, "xl/worksheets/"), ".xml")
-			if len(sheets) == 1 {
-				out = append(out, strings.Join(rows, "\n"))
-			} else {
-				out = append(out, "## "+sheet+"\n\n"+strings.Join(rows, "\n"))
+		out = append(out, Part{Title: names[name], Text: strings.Join(rows, "\n")})
+	}
+	return out, nil
+}
+
+// sheetOrder is a workbook's sheet parts in the workbook's order, with the
+// names people gave them ("Sales"); without a readable workbook part, the
+// parts by file name ("sheet1").
+func sheetOrder(files []*zip.File, part func(string) ([]byte, error)) ([]string, map[string]string) {
+	names := map[string]string{}
+	var wb struct {
+		Sheets []struct {
+			Name string `xml:"name,attr"`
+			ID   string `xml:"http://schemas.openxmlformats.org/officeDocument/2006/relationships id,attr"`
+		} `xml:"sheets>sheet"`
+	}
+	var rels struct {
+		Rel []struct {
+			ID     string `xml:"Id,attr"`
+			Target string `xml:"Target,attr"`
+		} `xml:"Relationship"`
+	}
+	b1, err1 := part("xl/workbook.xml")
+	b2, err2 := part("xl/_rels/workbook.xml.rels")
+	if err1 == nil && err2 == nil && xml.Unmarshal(b1, &wb) == nil && xml.Unmarshal(b2, &rels) == nil {
+		target := map[string]string{}
+		for _, r := range rels.Rel {
+			t := strings.TrimPrefix(r.Target, "/")
+			if !strings.HasPrefix(t, "xl/") {
+				t = "xl/" + t
+			}
+			target[r.ID] = t
+		}
+		var out []string
+		for _, s := range wb.Sheets {
+			if t, ok := target[s.ID]; ok && strings.HasPrefix(t, "xl/worksheets/") {
+				out = append(out, t)
+				names[t] = s.Name
 			}
 		}
+		if len(out) > 0 {
+			return out, names
+		}
 	}
-	return strings.Join(out, "\n\n"), nil
+	var out []string
+	for _, f := range files {
+		if strings.HasPrefix(f.Name, "xl/worksheets/sheet") && strings.HasSuffix(f.Name, ".xml") {
+			out = append(out, f.Name)
+			names[f.Name] = strings.TrimSuffix(strings.TrimPrefix(f.Name, "xl/worksheets/"), ".xml")
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return sheetNum(out[i]) < sheetNum(out[j]) })
+	return out, names
+}
+
+func sheetNum(name string) int {
+	n, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(name, "xl/worksheets/sheet"), ".xml"))
+	return n
 }
 
 // colIndex is a cell reference's column, from 0 ("B7" → 1); -1 without one.

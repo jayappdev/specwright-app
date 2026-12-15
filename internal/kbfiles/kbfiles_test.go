@@ -16,3 +16,16 @@ func TestDecodeTextAndColumns(t *testing.T) {
 		t.Fatal("columns")
 	}
 }
+
+func TestWordTables(t *testing.T) {
+	doc := `<w:document xmlns:w="w"><w:body>` +
+		`<w:p><w:r><w:t>Prices</w:t></w:r></w:p>` +
+		`<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Item</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Price</w:t></w:r></w:p></w:tc></w:tr>` +
+		`<w:tr><w:tc><w:p><w:r><w:t>Tea</w:t></w:r></w:p><w:p><w:r><w:t>(green | loose)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>4</w:t></w:r></w:p></w:tc></w:tr>` +
+		`<w:tr><w:tc><w:p><w:r><w:t>Cake</w:t></w:r></w:p></w:tc></w:tr></w:tbl>` +
+		`<w:p><w:r><w:t>After the table.</w:t></w:r></w:p></w:body></w:document>`
+	want := "Prices\n\n| Item | Price |\n| --- | --- |\n| Tea (green \\| loose) | 4 |\n| Cake |  |\n\nAfter the table."
+	if got := wordText([]byte(doc)); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}

@@ -6999,7 +6999,7 @@ export function createMockBackend(methods) {
     async ToolCategories() {
       const chosen = db.toolCats || {};
       const out = {};
-      for (const b of BUILTINS) out["builtin:" + b.name] = { category: builtinCategory(b.name) };
+      for (const b of BUILTINS) out["builtin:" + b.name] = { category: builtinCategory(b.name, b.group) };
       for (const e of extensions())
         out[e.name] = chosen[e.name]
           ? { category: chosen[e.name], set: true }
