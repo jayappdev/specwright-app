@@ -58,3 +58,21 @@ Tool output is shown the same way everywhere (Playground tool calls, Run flows s
 Every run screen (Spec workflow, Playground, Run flows, History) links the folder and its files (they open in the quick preview), copies the run id and, in the desktop app, shows the folder in Finder.
 
 **Continuing:** in the Playground, *Continue this conversation* (or *Refer to earlier runs…* to pick any prompts, workflow steps or flow runs; Run flows and History have *Continue in the playground*) makes the next prompt carry the earlier runs: their questions, answers (shortened) and results folders, oldest first, so the agent can read more. Follow-ups chain into threads shown above the new question. Headless: `headless -prompt "…" -continue <run-id>[,<run-id>…]`.
+
+### Running a flow without the app
+
+`headless` runs a saved flow from a terminal, a CI job or cron, with the same checks and run history as the app:
+
+```bash
+headless -workspace ~/src/shop -flows                      # the flows and the inputs each one takes
+headless -workspace ~/src/shop -flow "Release notes" -input version=1.4 -input tickets=@tickets.txt -approve auto
+headless -workspace ~/src/shop -flow release-notes -input version=1.4 -approve auto -json > run.jsonl
+```
+
+- `-flow` takes a flow's id or its name. `-input name=value` fills an input; `@file` reads the value from a file (`@@` for a value that starts with @).
+- `-approve auto` passes every review, and takes the AI's choice where a Decision was unsure (a Decision with no AI choice stops the run). `-approve stop` stops at the first review. The default, `prompt`, asks on the terminal. `-review none|marked|ai|each` says when to pause (default: never with `auto` and `stop`, after AI and marked steps with `prompt`).
+- `-each name[:lines|json|csv]` runs the flow once per item of an input; `-timeout <minutes>` stops a run that takes too long; `-model` picks the model.
+- Secret inputs come from their environment variable or the system keychain, as in the app; one set to "ask" is asked on the terminal (hidden).
+- Output: the steps as they run and then each output; with `-json`, every event as a JSON line, the last one `{"type":"flow.result","status":…,"state":…}`.
+- Exit codes: 0 done; 1 it could not start (no such flow, a missing or unknown input, a flow with problems, a command step not approved yet); 2 the run failed, was stopped or interrupted; 3 it stopped at a review because of `-approve stop`.
+- A flow's command steps must have been approved in the app first, on this computer; headless never approves them.

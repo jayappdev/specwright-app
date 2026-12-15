@@ -61,6 +61,12 @@ Run one free-form prompt (the Playground without a window):
 go run ./cmd/headless -workspace ~/src/orders -agent copilot -prompt "Find the TODOs and fix the first one"
 ```
 
+Run a saved flow (see [Running a flow without the app](flows.md#running-a-flow-without-the-app)):
+
+```bash
+go run ./cmd/headless -workspace ~/src/shop -flow release-notes -input version=1.4 -approve auto -json
+```
+
 Other flags: `-model sonnet`, `-permissions ask|allow|deny`, `-workflow file.json`, `-steps plan,tasks`, `-json` (JSONL events), `-runs`, `-replay <run-id> -speed 4`, `-reset`.
 
 Tests: `go test -race ./...`

@@ -1,9 +1,16 @@
-// Command headless runs workflows with no window: in CI, over SSH, or to
-// replay a recorded run.
+// Command headless runs workflows and flows with no window: in CI, over
+// SSH, from cron, or to replay a recorded run.
+//
+// Exit codes: 0 done; 1 it could not start (no such flow, a missing input,
+// a bad workspace); 2 bad flags, or a step or flow ended without finishing
+// (failed, stopped, interrupted); 3 a flow stopped at a review because of
+// -approve stop.
 //
 //	headless -workspace ./orders -agent claude -input specify="An order service…" -approve auto
 //	headless -workspace . -workflow ./ci-workflow.json -steps plan,tasks -json
 //	headless -workspace ./shop -track bugfix -input reproduce="Orders fail…" -approve auto
+//	headless -workspace . -flow release-notes -input version=1.4 -approve auto -json
+//	headless -workspace . -flows      list the flows and their inputs
 //	headless -runs                    list recorded runs
 //	headless -replay <run-id> -speed 4
 //	headless agentbridge              run the agentbridge MCP server on stdio
@@ -59,6 +66,9 @@ type options struct {
 	replay, prompt, cont, storeDir                  string
 	speed                                           float64
 	skInit, skProject, track                        string
+	flow, review, each                              string
+	listFlows                                       bool
+	timeout                                         int
 	inputs                                          multi
 }
 
@@ -71,7 +81,7 @@ func parseOptions(args []string) (*options, error) {
 	fs.StringVar(&o.agent, "agent", "claude", "agent: claude | copilot | mock")
 	fs.StringVar(&o.model, "model", "", "model override passed to the agent CLI")
 	fs.StringVar(&o.steps, "steps", "", "comma-separated step ids to run (default: from the current step to the end)")
-	fs.StringVar(&o.approve, "approve", "prompt", "at approval gates: auto | prompt | stop")
+	fs.StringVar(&o.approve, "approve", "prompt", "at approval gates and flow reviews: auto | prompt | stop")
 	fs.StringVar(&o.perms, "permissions", "ask", "when the agent asks to use a tool: ask (on the terminal) | allow | deny")
 	fs.BoolVar(&o.asJSON, "json", false, "print events as JSONL instead of text")
 	fs.BoolVar(&o.listRuns, "runs", false, "list recorded runs and exit")
@@ -85,7 +95,12 @@ func parseOptions(args []string) (*options, error) {
 	fs.StringVar(&o.skInit, "init", "", "set the project up with the bundled Spec Kit template first: claude | copilot (like specify init <project> --integration …)")
 	fs.StringVar(&o.skProject, "project", "", "the Spec Kit project folder in the workspace to work on (with -init: to create)")
 	fs.StringVar(&o.track, "track", "", "the kind of work: feature (the Spec workflow) | bugfix | change | refactor | modernize | migrate")
-	fs.Var(&o.inputs, "input", "step input as id=text (repeatable)")
+	fs.Var(&o.inputs, "input", "a step's input as <step id>=<text>, or with -flow a flow input as <name>=<value> (@file reads a file) (repeatable)")
+	fs.StringVar(&o.flow, "flow", "", "run a saved flow (its id or name) and exit")
+	fs.BoolVar(&o.listFlows, "flows", false, "list the workspace's flows and their inputs, and exit")
+	fs.StringVar(&o.review, "review", "", "with -flow: pause for review after none | marked | ai | each steps (default: none with -approve auto or stop, ai with prompt)")
+	fs.StringVar(&o.each, "each", "", "with -flow: run once per item of an input, as <name>[:lines|json|csv]")
+	fs.IntVar(&o.timeout, "timeout", 0, "with -flow: stop the run after this many minutes (0: no limit)")
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
@@ -126,6 +141,12 @@ func run(args []string) int {
 	}
 	if err := setUp(h, o); err != nil {
 		return fail(err)
+	}
+	if o.listFlows {
+		return listFlows(h, os.Stdout)
+	}
+	if o.flow != "" {
+		return runFlow(ctx, h, o, bufio.NewReader(os.Stdin), printer)
 	}
 	if o.prompt != "" {
 		var parents []string
