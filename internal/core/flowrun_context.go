@@ -17,6 +17,7 @@ import (
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 	"flowwright/internal/watch"
 )
 
@@ -38,7 +39,7 @@ func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow
 	for _, p := range parents { // the connected steps, each its own source
 		title := p
 		if pn := f.Node(p); pn != nil {
-			title = firstNonEmpty(pn.Title, p)
+			title = textutil.FirstNonEmpty(pn.Title, p)
 		}
 		pieces = append(pieces, flow.CtxPiece{Label: title, Kind: "step", Text: d.Steps[p]})
 	}
@@ -65,7 +66,7 @@ func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow
 				pc.Note = "no lessons for this flow yet"
 			}
 		case "kb":
-			q := firstNonEmpty(strings.TrimSpace(pc.Focus), strings.TrimSpace(flow.Render(n.Goal, d)))
+			q := textutil.FirstNonEmpty(strings.TrimSpace(pc.Focus), strings.TrimSpace(flow.Render(n.Goal, d)))
 			pc.Label, pc.Parts, pc.Note = h.ctxKnowledge(root, s, q)
 		case "url":
 			addr := flow.Render(s.URL, d)
@@ -85,13 +86,13 @@ func (h *Hub) contextStep(ctx context.Context, root string, fr *flowRun, n *flow
 			pieces[i].Parts[j] = h.Store.Redactor().String(pieces[i].Parts[j])
 		}
 	}
-	title := firstNonEmpty(n.Title, n.ID)
+	title := textutil.FirstNonEmpty(n.Title, n.ID)
 	purpose := flow.Render(n.Goal, d)
 	pack, rep := flow.BuildContext(title, purpose, flow.CtxBudget(*n), pieces)
 	if n.Condense && rep.Used > 0 {
 		words := max(150, flow.CtxBudget(*n)/6)
 		prompt := "Condense the context below into a brief for the AI steps that use it next.\n" +
-			"Purpose: " + firstNonEmpty(purpose, "(not given: keep what an engineer would need)") + "\n\n" +
+			"Purpose: " + textutil.FirstNonEmpty(purpose, "(not given: keep what an engineer would need)") + "\n\n" +
 			"Keep facts, numbers, names, paths, decisions and open questions that serve the purpose; drop the rest. " +
 			"Do not add anything that is not in the context. End every point with its source label, like [S2]. " +
 			fmt.Sprintf("Reply with only the brief, in Markdown, at most about %d words.\n\n", words) + pack
@@ -167,7 +168,7 @@ func (h *Hub) ctxKnowledge(root string, s flow.CtxSource, q string) (string, []s
 	}
 	var parts []string
 	for _, p := range ps {
-		head := firstNonEmpty(p.Title, p.Name)
+		head := textutil.FirstNonEmpty(p.Title, p.Name)
 		if p.Heading != "" {
 			head += " › " + p.Heading
 		}
@@ -252,7 +253,7 @@ func (h *Hub) ctxHistory(root, self, q string) ([]string, string) {
 			continue
 		}
 		snip := strings.NewReplacer(store.HitStart, "", store.HitEnd, "").Replace(x.Snippet)
-		text := fmt.Sprintf("Run %q (%s, %s, %s): %s", firstNonEmpty(x.Run.Title, x.Run.Workflow), x.Run.Kind, x.Run.State, x.Run.Started.Local().Format("2006-01-02"), snip)
+		text := fmt.Sprintf("Run %q (%s, %s, %s): %s", textutil.FirstNonEmpty(x.Run.Title, x.Run.Workflow), x.Run.Kind, x.Run.State, x.Run.Started.Local().Format("2006-01-02"), snip)
 		if more, err := h.Store.RunTexts(x.Run.ID, 3000); err == nil && len(more) > 0 {
 			text += "\n" + strings.Join(more, "\n")
 		}

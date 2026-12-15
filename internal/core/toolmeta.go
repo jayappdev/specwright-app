@@ -27,6 +27,7 @@ import (
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // ToolInspect is what InspectTool found.
@@ -97,7 +98,7 @@ func (h *Hub) RefineToolWithAI(e extension.Extension, model, ask string) (ToolRe
 	src := toolSource(root, e)
 	cur, _ := json.MarshalIndent(map[string]any{"params": e.Params, "output": e.Output, "secrets": e.Secrets}, "", "  ")
 	var b strings.Builder
-	fmt.Fprintf(&b, "You document a tool so it can be called and tested reliably. Read how it is run and its source, then give its exact parameters, its output and a few test cases.\n\nTOOL: %s\nDESCRIPTION: %s\nKIND: %s\nCOMMAND: %s\n", e.Name, e.Desc, firstNonEmpty(e.Kind, "script"), e.Command)
+	fmt.Fprintf(&b, "You document a tool so it can be called and tested reliably. Read how it is run and its source, then give its exact parameters, its output and a few test cases.\n\nTOOL: %s\nDESCRIPTION: %s\nKIND: %s\nCOMMAND: %s\n", e.Name, e.Desc, textutil.FirstNonEmpty(e.Kind, "script"), e.Command)
 	b.WriteString("\nWHAT IT DECLARES NOW:\n" + string(cur) + "\n")
 	b.WriteString("\nSOURCE:\n" + src + "\n")
 	if ask = strings.TrimSpace(ask); ask != "" {
@@ -188,7 +189,7 @@ func aiParam(m map[string]any) extension.Param {
 			return string(b)
 		}
 	}
-	p := extension.Param{Name: str("name"), Type: firstNonEmpty(str("type"), "string"), Desc: firstNonEmpty(str("desc"), str("description")),
+	p := extension.Param{Name: str("name"), Type: textutil.FirstNonEmpty(str("type"), "string"), Desc: textutil.FirstNonEmpty(str("desc"), str("description")),
 		Format: str("format"), Default: str("default"), Example: str("example")}
 	if b, ok := m["required"].(bool); ok {
 		p.Required = b
@@ -243,7 +244,7 @@ func paramChanges(before, after []extension.Param) []extension.ParamChange {
 			parts = append(parts, map[bool]string{true: "now required", false: "now optional"}[p.Required])
 		}
 		if o.Format != p.Format {
-			parts = append(parts, "format "+firstNonEmpty(p.Format, "none"))
+			parts = append(parts, "format "+textutil.FirstNonEmpty(p.Format, "none"))
 		}
 		if strings.Join(o.Enum, "|") != strings.Join(p.Enum, "|") && len(p.Enum) > 0 {
 			parts = append(parts, "values: "+strings.Join(p.Enum, ", "))
@@ -393,7 +394,7 @@ func (h *Hub) RunToolWith(e extension.Extension, args map[string]any, secrets ma
 	run.Output, run.Error, run.OK = show(res.Output), show(res.Error), res.OK
 	if e.Name != "" { // a saved tool (or a draft of one): its reliability (toolstats.go)
 		h.recordToolCall(store.ToolCall{Workspace: root, Tool: e.Name, Source: "test", OK: res.OK, DurationMS: run.DurationMS, Args: checked,
-			Error: firstNonEmpty(run.Error, map[bool]string{true: "", false: fmt.Sprintf("exit code %d", res.ExitCode)}[res.OK])})
+			Error: textutil.FirstNonEmpty(run.Error, map[bool]string{true: "", false: fmt.Sprintf("exit code %d", res.ExitCode)}[res.OK])})
 	}
 	x := extension.ToolExpect{}
 	if expect != nil {
@@ -454,7 +455,7 @@ func CasesResult(rs []ToolTestResult) extension.TestResult {
 			n++
 		} else {
 			tr.Pass = false
-			tr.Steps = append(tr.Steps, extension.TestStep{K: "out", V: r.Name + ": " + clipText(firstNonEmpty(r.Run.Error, r.Run.Output), 600)})
+			tr.Steps = append(tr.Steps, extension.TestStep{K: "out", V: r.Name + ": " + clipText(textutil.FirstNonEmpty(r.Run.Error, r.Run.Output), 600)})
 		}
 	}
 	tr.Summary = fmt.Sprintf("%d of %d test cases passed (run with arguments, no AI)", n, len(rs))

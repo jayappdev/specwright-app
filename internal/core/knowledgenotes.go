@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // KnowledgeNotes is a conversation condensed into a Markdown file (the
@@ -51,7 +52,7 @@ func (h *Hub) SaveKnowledgeNotes(n KnowledgeNotes) (KnowledgeBase, string, error
 			return kb, "", errors.New("name the knowledge base")
 		}
 	}
-	rel, err := h.notesPath(root, n.File, firstNonEmpty(n.Title, kb.Name))
+	rel, err := h.notesPath(root, n.File, textutil.FirstNonEmpty(n.Title, kb.Name))
 	if err != nil {
 		return kb, "", err
 	}

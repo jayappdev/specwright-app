@@ -31,6 +31,7 @@ import (
 	"flowwright/internal/chat"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // maxChatRuns bounds the tools one question may run.
@@ -125,7 +126,7 @@ func (h *Hub) chatToolsText(f *flow.Flow, builtins string) string {
 		var titles []string
 		for _, id := range t.Steps {
 			if n := f.Node(id); n != nil {
-				titles = append(titles, firstNonEmpty(n.Title, n.ID))
+				titles = append(titles, textutil.FirstNonEmpty(n.Title, n.ID))
 			}
 		}
 		fmt.Fprintf(&b, "\n- tool %q: %s", t.ID, t.Title)
@@ -144,7 +145,7 @@ func (h *Hub) chatToolsText(f *flow.Flow, builtins string) string {
 			sort.Strings(keys)
 			b.WriteString("\n  fields you can fill:")
 			for _, k := range keys {
-				fmt.Fprintf(&b, "\n    %s: %s", k, firstNonEmpty(fields[k], "text"))
+				fmt.Fprintf(&b, "\n    %s: %s", k, textutil.FirstNonEmpty(fields[k], "text"))
 			}
 		}
 		if usesChatResult(f, t) {
@@ -219,7 +220,7 @@ func chatToolFlow(f *flow.Flow, t flow.ChatTool, c chatCall) *flow.Flow {
 	keep[chatID] = true
 	g := *f
 	g.Name, g.Triggers, g.Nodes, g.Edges = f.Name+" · "+t.Title, nil, nil, nil
-	msg := firstNonEmpty(c.Message, c.Why, t.Title) // never empty: the Message step needs a text
+	msg := textutil.FirstNonEmpty(c.Message, c.Why, t.Title) // never empty: the Message step needs a text
 	fill := func(s string) string {
 		s = strings.ReplaceAll(s, "{{chat.message}}", msg)
 		s = strings.ReplaceAll(s, "{{chat.result}}", c.result)
@@ -262,8 +263,8 @@ func (h *Hub) runChatTool(ctx context.Context, root string, f *flow.Flow, s chat
 			t = x
 		}
 	}
-	c.Tool = firstNonEmpty(t.ID, c.Tool)
-	run := chat.StepRun{Tool: c.Tool, Title: firstNonEmpty(t.Title, c.Tool), Args: c.Args}
+	c.Tool = textutil.FirstNonEmpty(t.ID, c.Tool)
+	run := chat.StepRun{Tool: c.Tool, Title: textutil.FirstNonEmpty(t.Title, c.Tool), Args: c.Args}
 	if t.ID == "" {
 		run.Error = fmt.Sprintf("there is no tool %q", c.Tool)
 		return run, run.Error
@@ -279,7 +280,7 @@ func (h *Hub) runChatTool(ctx context.Context, root string, f *flow.Flow, s chat
 		}
 		ans := h.AskPermission(ctx, extension.PermissionRequest{Agent: "chat:" + key, Tool: t.Title, Input: input})
 		if !ans.Allow {
-			run.Error = firstNonEmpty(ans.Message, "The person declined to run "+t.Title+".")
+			run.Error = textutil.FirstNonEmpty(ans.Message, "The person declined to run "+t.Title+".")
 			return run, run.Error
 		}
 	}
@@ -340,7 +341,7 @@ func (h *Hub) runChatTool(ctx context.Context, root string, f *flow.Flow, s chat
 	}
 	run.DurationMS = time.Since(t0).Milliseconds()
 	if err == nil && res.Status != "done" {
-		err = fmt.Errorf("%s (%s)", firstNonEmpty(res.Error, "it did not finish"), res.Status)
+		err = fmt.Errorf("%s (%s)", textutil.FirstNonEmpty(res.Error, "it did not finish"), res.Status)
 	}
 	if err != nil {
 		run.Error = h.Store.Redactor().String(err.Error())

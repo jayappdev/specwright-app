@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flowwright/internal/safeenv"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -250,7 +251,7 @@ func Install(ctx context.Context, root, absDir string, e Extension, s PackageSet
 			err = run(mvn, "-q", "-B", "-s", settings, "dependency:copy-dependencies", "-DoutputDirectory=lib", "-DincludeScope=runtime")
 		}
 	default:
-		err = fmt.Errorf("%s tools cannot declare dependencies", firstNonEmpty(e.Lang, "Bash"))
+		err = fmt.Errorf("%s tools cannot declare dependencies", textutil.FirstNonEmpty(e.Lang, "Bash"))
 	}
 	if err != nil {
 		return err

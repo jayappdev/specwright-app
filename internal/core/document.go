@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"flowwright/internal/harness"
+	"flowwright/internal/textutil"
 	"flowwright/internal/trace"
 )
 
@@ -94,7 +95,7 @@ func (h *Hub) reviewsText() string {
 			}
 			b.WriteString("\n")
 			for _, x := range rv.Findings {
-				fmt.Fprintf(&b, "  - %s %s: %s (%s)", x.ID, x.Severity, x.Finding, firstNonEmpty(x.Where, "no place given"))
+				fmt.Fprintf(&b, "  - %s %s: %s (%s)", x.ID, x.Severity, x.Finding, textutil.FirstNonEmpty(x.Where, "no place given"))
 				if x.Dismissed != nil {
 					fmt.Fprintf(&b, ", dismissed by %s: %s", x.Dismissed.By, x.Dismissed.Reason)
 				}
@@ -112,7 +113,7 @@ func (h *Hub) approvalsText(f trace.Feature) string {
 		es, _ := harness.Read(p)
 		for _, e := range es {
 			if e.Action == harness.Approved {
-				rows = append(rows, fmt.Sprintf("- %s %s approved by %s on %s", firstNonEmpty(e.Doc, e.Step), e.Version, e.Person, e.At.Format("2006-01-02")))
+				rows = append(rows, fmt.Sprintf("- %s %s approved by %s on %s", textutil.FirstNonEmpty(e.Doc, e.Step), e.Version, e.Person, e.At.Format("2006-01-02")))
 			}
 		}
 	}

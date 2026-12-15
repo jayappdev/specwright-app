@@ -20,6 +20,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/extension"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // Secret sources (extension.Secret.Source):
@@ -322,7 +323,7 @@ func (s *secretsService) info(secrets []extension.Secret) []SecretState {
 	defer s.mu.RUnlock()
 	out := make([]SecretState, 0, len(secrets))
 	for _, x := range secrets {
-		st := SecretState{Name: x.Name, Source: firstNonEmpty(x.Source, "auto"), Env: envName(x)}
+		st := SecretState{Name: x.Name, Source: textutil.FirstNonEmpty(x.Source, "auto"), Env: envName(x)}
 		_, st.EnvSet = lookupEnv(st.Env)
 		_, inSession := s.values[x.Name]
 		inKeychain := false
@@ -405,7 +406,7 @@ func (s *secretsService) resolve(ctx context.Context, e extension.Extension) (ma
 		if extension.IsSecretFamily(x) { // its members are named by the call (WithArgSecrets)
 			continue
 		}
-		src := firstNonEmpty(x.Source, "auto")
+		src := textutil.FirstNonEmpty(x.Source, "auto")
 		sv, inSession := s.values[x.Name]
 		if x.Optional { // passed when known, never asked for
 			if inSession {

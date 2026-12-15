@@ -11,6 +11,7 @@ import (
 
 	"flowwright/internal/bus"
 	"flowwright/internal/extension"
+	"flowwright/internal/textutil"
 )
 
 // Deleting a tool from the project archives it: its files and its record
@@ -63,7 +64,7 @@ func (h *Hub) ArchiveTool(name string) (ArchiveResult, error) {
 	// the tool's files: a folder (tools with dependencies) or one script
 	var from []string
 	if extension.HasDeps(e) || e.Dir != "" {
-		from = append(from, firstNonEmpty(e.Dir, extension.ToolDir(e.Scope, e.Name)))
+		from = append(from, textutil.FirstNonEmpty(e.Dir, extension.ToolDir(e.Scope, e.Name)))
 	}
 	if e.ScriptPath != "" {
 		from = append(from, e.ScriptPath)

@@ -13,6 +13,7 @@ import (
 	"flowwright/internal/agent"
 	"flowwright/internal/chat"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // The ledger's Workflow for what is not a spec workflow.
@@ -98,7 +99,7 @@ func (h *Hub) ledgerAI(root, workflow, step, model string, failed bool, u store.
 	}
 	h.mu.RLock()
 	name := h.agentName
-	model = firstNonEmpty(model, h.model)
+	model = textutil.FirstNonEmpty(model, h.model)
 	h.mu.RUnlock()
 	state := "done"
 	if failed {

@@ -23,6 +23,7 @@ import (
 
 	"flowwright/internal/agent"
 	"flowwright/internal/harness"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -61,7 +62,7 @@ func (h *Hub) costOf(agentName, model string, hist map[string][]float64, mult ma
 	switch agentName {
 	case "copilot":
 		if xs := hist["copilot|"+model]; len(xs) >= historyRuns {
-			return runCost{"premium", mean(xs), fmt.Sprintf("the average of your last %d runs of %s", len(xs), firstNonEmpty(model, "the default model"))}
+			return runCost{"premium", mean(xs), fmt.Sprintf("the average of your last %d runs of %s", len(xs), textutil.FirstNonEmpty(model, "the default model"))}
 		}
 		if m, ok := mult[model]; ok && model != "" {
 			return runCost{"premium", m, fmt.Sprintf("%s's multiplier in Settings (%g×)", model, m)}
@@ -69,10 +70,10 @@ func (h *Hub) costOf(agentName, model string, hist map[string][]float64, mult ma
 		if m, ok := h.copilotMult()[model]; ok && model != "" {
 			return runCost{"premium", m, fmt.Sprintf("%s's multiplier, as Copilot recorded it for your last run of it (%g×)", model, m)}
 		}
-		return runCost{"premium", 1, "1 premium request a run: " + firstNonEmpty(model, "this model") + " has too few runs yet, and no multiplier in Settings"}
+		return runCost{"premium", 1, "1 premium request a run: " + textutil.FirstNonEmpty(model, "this model") + " has too few runs yet, and no multiplier in Settings"}
 	case "claude":
 		if xs := hist["claude|"+model]; len(xs) >= historyRuns {
-			return runCost{"usd", mean(xs), fmt.Sprintf("the average of your last %d runs of %s", len(xs), firstNonEmpty(model, "the default model"))}
+			return runCost{"usd", mean(xs), fmt.Sprintf("the average of your last %d runs of %s", len(xs), textutil.FirstNonEmpty(model, "the default model"))}
 		}
 	}
 	return runCost{}
@@ -151,7 +152,7 @@ func (h *Hub) stepRuns(st workflow.Step) (low, high float64, what []string, revi
 
 // estimateLocked: a step's estimate. Callers hold h.mu (read).
 func (h *Hub) estimateLocked(st workflow.Step, hist map[string][]float64, mult map[string]float64) Estimate {
-	model := h.stepModel(st.Cmd, firstNonEmpty(h.wf.Model, h.model))
+	model := h.stepModel(st.Cmd, textutil.FirstNonEmpty(h.wf.Model, h.model))
 	low, high, what, reviews := h.stepRuns(st)
 	e := Estimate{Step: st.ID, Title: st.Title, Model: model, Runs: what}
 	c := h.costOf(h.agentName, model, hist, mult)
@@ -161,7 +162,7 @@ func (h *Hub) estimateLocked(st workflow.Step, hist map[string][]float64, mult m
 	e.Unit, e.Basis = c.unit, c.basis
 	e.Low, e.High = low*c.each, high*c.each
 	if reviews > 0 {
-		rc := h.costOf(h.agentName, h.reviewModel(firstNonEmpty(h.wf.Model, h.model)), hist, mult)
+		rc := h.costOf(h.agentName, h.reviewModel(textutil.FirstNonEmpty(h.wf.Model, h.model)), hist, mult)
 		if rc.unit == c.unit {
 			e.Low += float64(reviews) * rc.each
 			e.High += float64(reviews) * rc.each

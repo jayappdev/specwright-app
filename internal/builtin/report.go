@@ -32,6 +32,7 @@ import (
 	"html"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -278,7 +279,7 @@ func buildReport(raw []byte, o reportOpts) (Report, error) {
 			}
 			paths = append(paths, p)
 		}
-		if objects < len(items) && !contains(paths, "value") {
+		if objects < len(items) && !slices.Contains(paths, "value") {
 			paths = append(paths, "value")
 		}
 	}
@@ -307,15 +308,6 @@ func buildReport(raw []byte, o reportOpts) (Report, error) {
 func hasChild(p string, all []string) bool {
 	for _, q := range all {
 		if strings.HasPrefix(q, p+".") {
-			return true
-		}
-	}
-	return false
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
 			return true
 		}
 	}

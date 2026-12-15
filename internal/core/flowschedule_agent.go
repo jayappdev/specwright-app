@@ -15,6 +15,7 @@ import (
 
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // ScheduleFlowTool is the built-in agents schedule flows with.
@@ -136,7 +137,7 @@ func (h *Hub) agentScheduleFlow(args map[string]any) (string, error) {
 		if tid != "" && !flow.TriggerIDOK(tid) {
 			return "", fmt.Errorf("trigger_id %q: use letters, digits and - (or leave it empty for a new schedule)", tid)
 		}
-		kind := firstNonEmpty(str("kind"), "schedule")
+		kind := textutil.FirstNonEmpty(str("kind"), "schedule")
 		switch {
 		case !slicesContains(flow.TriggerKinds, kind):
 			return "", fmt.Errorf("kind is %s, not %q", strings.Join(flow.TriggerKinds, ", "), kind)
@@ -243,7 +244,7 @@ func (h *Hub) agentScheduleFlow(args map[string]any) (string, error) {
 	}
 	if t.ID == "" {
 		def := map[string]string{"schedule": "schedule", "flow": "after-flow", "files": "files"}[t.Kind]
-		base := flow.Slug(firstNonEmpty(t.Name, def))
+		base := flow.Slug(textutil.FirstNonEmpty(t.Name, def))
 		if len(base) > 32 || !flow.TriggerIDOK(base) {
 			base = def
 		}
@@ -307,7 +308,7 @@ func (h *Hub) describeTriggers(f *flow.Flow, head string) (string, error) {
 		if !t.Enabled {
 			on = "off"
 		}
-		fmt.Fprintf(&b, "\n- %s (%s, %s, %s): %s", t.ID, firstNonEmpty(t.Name, t.ID), t.Kind, on, v.Describe)
+		fmt.Fprintf(&b, "\n- %s (%s, %s, %s): %s", t.ID, textutil.FirstNonEmpty(t.Name, t.ID), t.Kind, on, v.Describe)
 		if len(t.Inputs) > 0 {
 			ins, _ := json.Marshal(t.Inputs)
 			fmt.Fprintf(&b, "; inputs %s", ins)

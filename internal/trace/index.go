@@ -22,12 +22,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
 
 	"flowwright/internal/sqlitex"
+	"flowwright/internal/textutil"
 )
 
 // IndexFile is the index's file name in its folder.
@@ -474,7 +476,7 @@ func (x *Index) Item(id string) (string, int, error) {
 	}
 	var from []string // items that point to it
 	for _, it := range items {
-		if contains(it.Links, id) {
+		if slices.Contains(it.Links, id) {
 			from = append(from, itemLabel(it))
 		}
 	}
@@ -495,7 +497,7 @@ func (x *Index) Item(id string) (string, int, error) {
 			fmt.Fprintf(&b, "Points to: %s\n", strings.Join(it.Links, ", "))
 		}
 		if it.EARS != nil {
-			fmt.Fprintf(&b, "EARS pattern: %s\n", firstNonEmpty(it.Pattern, "none recognised"))
+			fmt.Fprintf(&b, "EARS pattern: %s\n", textutil.FirstNonEmpty(it.Pattern, "none recognised"))
 			for _, f := range it.EARS.Findings {
 				fmt.Fprintf(&b, "- %s: %s\n", f.Level, f.Message)
 			}
@@ -585,7 +587,7 @@ func (x *Index) Search(q string, limit int) (string, int, error) {
 		if subtree > tokens {
 			size += "; " + k(subtree) + " with its subsections"
 		}
-		fmt.Fprintf(&b, "\n%d. %s › %s (%s tokens)", n, doc, firstNonEmpty(place, "(start)"), size)
+		fmt.Fprintf(&b, "\n%d. %s › %s (%s tokens)", n, doc, textutil.FirstNonEmpty(place, "(start)"), size)
 		if items != "" {
 			ids := strings.Fields(items)
 			if len(ids) > 8 {

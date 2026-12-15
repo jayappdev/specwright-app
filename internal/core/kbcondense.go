@@ -36,6 +36,7 @@ import (
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 const (
@@ -82,7 +83,7 @@ const (
 )
 
 // docKey: the document a condensed version belongs to, for ordering
-func (d CondensedDoc) docKey() string { return firstNonEmpty(d.Doc, d.Name) }
+func (d CondensedDoc) docKey() string { return textutil.FirstNonEmpty(d.Doc, d.Name) }
 
 // sortCondensed: documents by name, a document's sections in its order
 func sortCondensed(ds []CondensedDoc) {
@@ -399,7 +400,7 @@ func (h *Hub) condenseSources(id string) ([]condenseSource, []string, error) {
 			}
 			seen[slug] = true
 			t := passageText(sec)
-			title := e.Title + " › " + firstNonEmpty(head, "start")
+			title := e.Title + " › " + textutil.FirstNonEmpty(head, "start")
 			out = append(out, condenseSource{name: e.Name + "#" + slug, title: title, text: t, stamp: stampOf(t), doc: e.Name, part: n + 1})
 		}
 	}
@@ -423,7 +424,7 @@ func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
 	p := CondensePlan{Parts: len(srcs), Tables: len(tables), Parallel: condenseParallel, Model: h.cheapModel("")}
 	docs, split := map[string]bool{}, map[string]bool{}
 	for _, s := range srcs {
-		docs[firstNonEmpty(s.doc, s.name)] = true
+		docs[textutil.FirstNonEmpty(s.doc, s.name)] = true
 		if s.doc != "" {
 			split[s.doc] = true
 		}
@@ -1381,7 +1382,7 @@ func (h *Hub) condensedDocument(id, name string) (CondensedDocument, error) {
 		}
 		_, head, _ := strings.Cut(d.Title, " › ")
 		if d.Error != "" {
-			out.Error = firstNonEmpty(out.Error, head+": "+d.Error)
+			out.Error = textutil.FirstNonEmpty(out.Error, head+": "+d.Error)
 			continue
 		}
 		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File))); err == nil {

@@ -11,6 +11,7 @@ import (
 
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // Fixing one step from Run flows: after a run, a failed step can be fixed
@@ -389,7 +390,7 @@ func stepFixPrompt(f *flow.Flow, n *flow.Node, steps map[string]FlowStepState, r
 			b.WriteString("\n")
 		}
 	}
-	fmt.Fprintf(&b, "\nWHAT TO DO:\n%s\n", firstNonEmpty(strings.TrimSpace(request), "Fix this step so it runs and gives the steps after it what they need."))
+	fmt.Fprintf(&b, "\nWHAT TO DO:\n%s\n", textutil.FirstNonEmpty(strings.TrimSpace(request), "Fix this step so it runs and gives the steps after it what they need."))
 	b.WriteString("\nReply with ONLY this JSON, no explanation and no code fences:\n{\"node\": {<the whole changed step, with the same id>}, \"why\": \"<what you changed and why, in one or two sentences>\"}")
 	return b.String()
 }
@@ -469,7 +470,7 @@ func (h *Hub) ApplyStepFix(runID string) (FlowState, error) {
 		if !replaceNode(f, ts.Node) {
 			return FlowState{}, fmt.Errorf("the step %s is no longer in the flow", ts.ID)
 		}
-		names = append(names, firstNonEmpty(ts.Node.Title, ts.ID))
+		names = append(names, textutil.FirstNonEmpty(ts.Node.Title, ts.ID))
 	}
 	res, err := h.SaveFlow(*f)
 	if err != nil {

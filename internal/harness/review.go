@@ -9,6 +9,7 @@ package harness
 import (
 	"encoding/json"
 	"errors"
+	"flowwright/internal/fsutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -141,11 +142,7 @@ func UpdateReviews(path string, change func([]Review) ([]Review, error)) ([]Revi
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return nil, err
-	}
-	return rs, os.Rename(tmp, path)
+	return rs, fsutil.WriteFileAtomic(path, append(b, '\n'), 0o644)
 }
 
 // LatestReviews are a step's latest review by each persona, in the order

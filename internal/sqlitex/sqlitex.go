@@ -6,7 +6,7 @@
 package sqlitex
 
 import (
-	"io"
+	"flowwright/internal/fsutil"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -54,27 +54,10 @@ func Adopt(p string) error {
 		return err
 	}
 	for _, sfx := range []string{"", "-wal"} { // the WAL holds what is not checkpointed yet
-		if err := copyFile(old+sfx, p+sfx); err != nil && !(sfx != "" && os.IsNotExist(err)) {
+		if err := fsutil.CopyFile(old+sfx, p+sfx, 0o644); err != nil && !(sfx != "" && os.IsNotExist(err)) {
 			_ = os.Remove(p)
 			return err
 		}
 	}
 	return nil
-}
-
-func copyFile(from, to string) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"flowwright/internal/safeenv"
+	"flowwright/internal/textutil"
 )
 
 const maxPlantUML = 200 << 10
@@ -93,7 +94,7 @@ func (h *Hub) RenderPlantUML(src string) (string, error) {
 		if ctx.Err() != nil {
 			msg = "PlantUML took too long"
 		}
-		return "", fmt.Errorf("PlantUML could not draw it: %s", firstNonEmpty(msg, err.Error()))
+		return "", fmt.Errorf("PlantUML could not draw it: %s", textutil.FirstNonEmpty(msg, err.Error()))
 	}
 	svg := out.String()
 	if i := strings.Index(svg, "<svg"); i > 0 {

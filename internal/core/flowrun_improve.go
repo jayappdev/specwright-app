@@ -24,6 +24,7 @@ import (
 	"flowwright/internal/bigout"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // How much of each text goes into a round's prompt (bytes).
@@ -72,8 +73,8 @@ func (h *Hub) runImprove(ctx context.Context, root string, fr *flowRun, n *flow.
 	t := *f.Node(pid)
 	p := &improvePair{n: n, t: &t, after: flow.ImprovePair(*n) == "after"}
 	limit := flow.ImproveRounds(*n)
-	title := firstNonEmpty(n.Title, n.ID)
-	model := firstNonEmpty(n.Model, fr.St.Options.Model)
+	title := textutil.FirstNonEmpty(n.Title, n.ID)
+	model := textutil.FirstNonEmpty(n.Model, fr.St.Options.Model)
 	ask := func(prompt string) (string, error) {
 		actx, cancel := context.WithTimeout(ctx, improveAITimeout)
 		defer cancel()
@@ -202,7 +203,7 @@ func (h *Hub) runImprove(ctx context.Context, root string, fr *flowRun, n *flow.
 				}
 				if fb != "" || v.Done || stuck {
 					// judge the same result again, with the feedback
-					p.feedback = firstNonEmpty(fb, "Not good enough yet. Find what to improve and change it.")
+					p.feedback = textutil.FirstNonEmpty(fb, "Not good enough yet. Find what to improve and change it.")
 					continue
 				}
 			default:
@@ -326,7 +327,7 @@ func (h *Hub) improveRerun(ctx context.Context, root string, fr *flowRun, p *imp
 	if ip, _ := h.flowInputFile(fr, p.t.ID, p.input); ip != "" {
 		dd.InputFile = ip
 	}
-	h.improveNote(fr, p.t.ID, fmt.Sprintf("Run again by %s (round %d)", firstNonEmpty(p.n.Title, p.n.ID), round))
+	h.improveNote(fr, p.t.ID, fmt.Sprintf("Run again by %s (round %d)", textutil.FirstNonEmpty(p.n.Title, p.n.ID), round))
 	out, err := h.improveToolRun(ctx, root, fr, p, dd)
 	p.result, p.toolErr = out, ""
 	if err != nil {
@@ -420,7 +421,7 @@ func (h *Hub) improvePrompt(fr *flowRun, p *improvePair, d flow.Data, round, lim
 	if e, err := h.toolForFlow(t.Tool); err == nil {
 		fmt.Fprintf(&b, "\n## The tool %s\n%s\n", e.Name, e.Desc)
 		for _, prm := range e.Params {
-			fmt.Fprintf(&b, "- %s (%s%s): %s\n", prm.Name, firstNonEmpty(prm.Type, "string"), map[bool]string{true: ", required", false: ""}[prm.Required], prm.Desc)
+			fmt.Fprintf(&b, "- %s (%s%s): %s\n", prm.Name, textutil.FirstNonEmpty(prm.Type, "string"), map[bool]string{true: ", required", false: ""}[prm.Required], prm.Desc)
 		}
 	}
 	if len(p.args) > 0 {
@@ -528,12 +529,12 @@ func (h *Hub) improveReview(ctx context.Context, fr *flowRun, p *improvePair, ro
 	clipped, _ := clip(out)
 	fr.Update(func(st *FlowRunState) {
 		st.Status = "review"
-		st.Review = &FlowReview{Step: n.ID, Title: firstNonEmpty(n.Title, n.ID), Type: n.Type, Output: clipped,
+		st.Review = &FlowReview{Step: n.ID, Title: textutil.FirstNonEmpty(n.Title, n.ID), Type: n.Type, Output: clipped,
 			Round: round, Rounds: limit, Verdict: verdict, Reason: reason, History: slices.Clone(p.history)}
 		fr.Step(n.ID).Status = "review"
 	})
 	h.flowState(fr)
-	h.flowPublish(fr, "flow.review", fmt.Sprintf("Waiting for you: %s, round %d (%s)", firstNonEmpty(n.Title, n.ID), round, verdict), map[string]any{"_step": n.ID, "node": n.ID})
+	h.flowPublish(fr, "flow.review", fmt.Sprintf("Waiting for you: %s, round %d (%s)", textutil.FirstNonEmpty(n.Title, n.ID), round, verdict), map[string]any{"_step": n.ID, "node": n.ID})
 	var dec FlowDecision
 	select {
 	case dec = <-fr.Decide:

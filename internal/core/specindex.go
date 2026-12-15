@@ -18,6 +18,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
 	"flowwright/internal/speckit"
+	"flowwright/internal/textutil"
 	"flowwright/internal/trace"
 )
 
@@ -117,7 +118,7 @@ func (h *Hub) SpecIndex(ctx context.Context, q builtin.SpecQuery) (string, error
 	case strings.TrimSpace(q.Query) != "":
 		out, n, err = x.Search(q.Query, 8)
 	case strings.TrimSpace(q.Heading) != "":
-		out, n, err = x.Section(firstNonEmpty(q.Doc, "spec.md"), q.Heading, q.MaxChars)
+		out, n, err = x.Section(textutil.FirstNonEmpty(q.Doc, "spec.md"), q.Heading, q.MaxChars)
 	default:
 		out, err = x.Outline(q.Doc)
 		n = trace.Tokens(out)

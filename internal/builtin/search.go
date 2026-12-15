@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"regexp"
@@ -193,12 +194,10 @@ func scanFile(abs string, re *regexp.Regexp, context, maxPerFile int) []hit {
 	return out
 }
 
+// clip shortens a matched line for the result, dropping the "\r" of a
+// Windows line ending first.
 func clip(s string, n int) string {
-	s = strings.TrimRight(s, "\r")
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
+	return textutil.Clip(strings.TrimRight(s, "\r"), n)
 }
 
 func compileQuery(a args, q string) (*regexp.Regexp, error) {

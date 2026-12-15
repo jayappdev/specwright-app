@@ -50,6 +50,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 	"flowwright/internal/watch"
 )
 
@@ -452,8 +453,8 @@ func (h *Hub) fireTrigger(root string, f *flow.Flow, t flow.Trigger, why string,
 		sealed[k] = v
 	}
 	ts.mu.Unlock()
-	o := FlowRunOptions{Inputs: map[string]string{}, Review: "none", Trigger: &RunTrigger{Kind: t.Kind, ID: t.ID, Name: firstNonEmpty(t.Name, t.ID), Chain: chain, Attempt: attempt, Vars: vars}}
-	all := map[string]string{"name": firstNonEmpty(t.Name, t.ID), "kind": t.Kind}
+	o := FlowRunOptions{Inputs: map[string]string{}, Review: "none", Trigger: &RunTrigger{Kind: t.Kind, ID: t.ID, Name: textutil.FirstNonEmpty(t.Name, t.ID), Chain: chain, Attempt: attempt, Vars: vars}}
+	all := map[string]string{"name": textutil.FirstNonEmpty(t.Name, t.ID), "kind": t.Kind}
 	for k, v := range vars {
 		all[k] = v
 	}
@@ -496,7 +497,7 @@ func (h *Hub) fireTrigger(root string, f *flow.Flow, t flow.Trigger, why string,
 	}
 	_ = ts.save()
 	ts.mu.Unlock()
-	h.Bus.Publish(bus.Event{Type: "trigger.fired", Summary: fmt.Sprintf("%s: %s (%s)", f.Name, firstNonEmpty(t.Name, t.ID), why),
+	h.Bus.Publish(bus.Event{Type: "trigger.fired", Summary: fmt.Sprintf("%s: %s (%s)", f.Name, textutil.FirstNonEmpty(t.Name, t.ID), why),
 		Data: map[string]any{"flow": f.ID, "trigger": t.ID, "run": st0.ID, "error": errText(err)}})
 	return st0, err
 }
@@ -746,7 +747,7 @@ func (h *Hub) onFlowFinished(root string, run FlowRunState) {
 			ts.mu.Lock()
 			ts.current(trigKey(f.ID, t.ID), t, now)
 			ts.mu.Unlock()
-			h.startTriggered(root, f, t, fmt.Sprintf("after %s: %s", firstNonEmpty(run.FlowName, run.FlowID), run.Status), vars, chain, 0)
+			h.startTriggered(root, f, t, fmt.Sprintf("after %s: %s", textutil.FirstNonEmpty(run.FlowName, run.FlowID), run.Status), vars, chain, 0)
 		}
 	}
 }
@@ -806,7 +807,7 @@ func (h *Hub) noteChangesFor(root string, chs []fileChange, closed bool) {
 			var hit []string
 			for _, c := range chs {
 				if t.Files.Matches(c.rel, c.abs, c.op) {
-					hit = append(hit, firstNonEmpty(c.rel, c.abs)) // outside the project: the full path
+					hit = append(hit, textutil.FirstNonEmpty(c.rel, c.abs)) // outside the project: the full path
 				}
 			}
 			if len(hit) == 0 || h.flowRunning(f.ID) { // changes while it runs are likely its own

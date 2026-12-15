@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // ParamTypes and ParamFormats are the types and formats a parameter can have.
@@ -325,7 +326,7 @@ func describeChange(a, b Param) string {
 		parts = append(parts, "type "+a.Type+" → "+b.Type)
 	}
 	if a.Format != b.Format {
-		parts = append(parts, "format "+firstNonBlank(b.Format, "none"))
+		parts = append(parts, "format "+textutil.FirstNonBlank(b.Format, "none"))
 	}
 	if strings.Join(a.Enum, "|") != strings.Join(b.Enum, "|") {
 		parts = append(parts, "values: "+strings.Join(b.Enum, ", "))
@@ -501,7 +502,7 @@ func shapeProblems(sc *flow.Schema, v any, at string) []string {
 	if !sc.Known() {
 		return nil
 	}
-	name := firstNonBlank(at, "the output")
+	name := textutil.FirstNonBlank(at, "the output")
 	switch sc.Type {
 	case "object":
 		m, ok := v.(map[string]any)

@@ -17,6 +17,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // patterns compiled once (not on every call)
@@ -206,21 +207,14 @@ func (rs *resultsService) Digest(id string) (RunDigest, error) {
 		d.Answer = strings.Join(texts, "\n\n")
 	}
 	if d.Title == "" {
-		d.Title = firstLine(firstNonEmpty(d.Ask, r.Step))
+		d.Title = firstLine(textutil.FirstNonEmpty(d.Ask, r.Step))
 	}
 	return d, nil
 }
 
-func firstLine(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		s = s[:i]
-	}
-	if len(s) > 100 {
-		s = s[:100] + "…"
-	}
-	return s
-}
+// firstLine is a run's title made from its ask: the first line that says
+// something, short enough for a list.
+func firstLine(s string) string { return textutil.Clip(textutil.FirstLine(s), 100) }
 
 // Thread returns the runs id continues from, oldest first, ending with id
 // itself (at most 12 runs).
@@ -288,7 +282,7 @@ func (rs *resultsService) continuationContext(parents []string) (string, error) 
 	b.WriteString("This continues earlier work in this project. The earlier runs are below, oldest first. Their complete results (prompt, answer, tool calls, changed files, outputs) are in the folders named; read those files when you need more detail.\n")
 	for i, d := range all {
 		label := map[string]string{"playground": "Prompt", "workflow": "Workflow step", "flow": "Flow run"}[d.Kind]
-		fmt.Fprintf(&b, "\n### %d. %s: %s (%s, %s)\n", i+1, firstNonEmpty(label, "Run"), d.Title, d.Started.Format("2006-01-02 15:04"), d.State)
+		fmt.Fprintf(&b, "\n### %d. %s: %s (%s, %s)\n", i+1, textutil.FirstNonEmpty(label, "Run"), d.Title, d.Started.Format("2006-01-02 15:04"), d.State)
 		if d.Results != "" {
 			fmt.Fprintf(&b, "Results folder: %s/\n", d.Results)
 		}
@@ -297,7 +291,7 @@ func (rs *resultsService) continuationContext(parents []string) (string, error) 
 		} else {
 			fmt.Fprintf(&b, "Request: %s\n", d.Ask)
 		}
-		fmt.Fprintf(&b, "Answer:\n%s\n", cut(firstNonEmpty(d.Answer, "(no text answer)"), 6000))
+		fmt.Fprintf(&b, "Answer:\n%s\n", cut(textutil.FirstNonEmpty(d.Answer, "(no text answer)"), 6000))
 		if len(d.Files) > 0 {
 			files := d.Files
 			if len(files) > 20 {
@@ -316,7 +310,7 @@ func (rs *resultsService) continuationContext(parents []string) (string, error) 
 		}
 		if r, err := rs.store.GetRun(d.ID); err == nil && r.Workflow != "" && !seenFlow[r.Workflow] && !strings.HasPrefix(r.Workflow, "draft-") {
 			seenFlow[r.Workflow] = true
-			flows = append(flows, fmt.Sprintf("- %s: .codegen/flows/%s.json (id %s)", firstNonEmpty(d.Title, r.Workflow), r.Workflow, r.Workflow))
+			flows = append(flows, fmt.Sprintf("- %s: .codegen/flows/%s.json (id %s)", textutil.FirstNonEmpty(d.Title, r.Workflow), r.Workflow, r.Workflow))
 		}
 	}
 	if len(flows) > 0 {
@@ -350,7 +344,7 @@ func (rs *resultsService) Results(id string) (RunResults, error) {
 	if root == "" {
 		root = rs.ws.Root()
 	}
-	dir := firstNonEmpty(r.Results, runResultsDir(id, r.Started))
+	dir := textutil.FirstNonEmpty(r.Results, runResultsDir(id, r.Started))
 	abs := filepath.Join(root, filepath.FromSlash(dir))
 	if _, err := os.Stat(abs); err != nil && !r.Ended.IsZero() {
 		if err := rs.WriteRunResults(id); err != nil {
@@ -377,7 +371,7 @@ func (rs *resultsService) WriteRunResults(id string) error {
 	if err != nil {
 		return err
 	}
-	root := firstNonEmpty(r.Workspace, rs.ws.Root())
+	root := textutil.FirstNonEmpty(r.Workspace, rs.ws.Root())
 	if root == "" {
 		return errors.New("no workspace")
 	}
@@ -562,7 +556,7 @@ func (w *resultsWriter) flowRun(st FlowRunState) {
 		}
 	}
 	for i, o := range st.Outputs {
-		name := fmt.Sprintf("outputs/%02d-%s.%s", i+1, strings.Trim(unsafeFile.ReplaceAllString(strings.ToLower(o.Title), "-"), "-"), firstNonEmpty(o.Format, "txt"))
+		name := fmt.Sprintf("outputs/%02d-%s.%s", i+1, strings.Trim(unsafeFile.ReplaceAllString(strings.ToLower(o.Title), "-"), "-"), textutil.FirstNonEmpty(o.Format, "txt"))
 		w.write(name, o.Content)
 	}
 }
@@ -575,7 +569,7 @@ func str(v any) string {
 func (rs *resultsService) summaryMD(r store.Run, d RunDigest, calls int) string {
 	var b strings.Builder
 	kind := map[string]string{"playground": "Ask AI question", "workflow": "Workflow step", "flow": "Flow run"}[d.Kind]
-	fmt.Fprintf(&b, "# %s: %s\n\n", firstNonEmpty(kind, "Run"), d.Title)
+	fmt.Fprintf(&b, "# %s: %s\n\n", textutil.FirstNonEmpty(kind, "Run"), d.Title)
 	fmt.Fprintf(&b, "- **Run id:** `%s`\n", r.ID)
 	fmt.Fprintf(&b, "- **Started:** %s", r.Started.Format("2006-01-02 15:04:05"))
 	if !r.Ended.IsZero() {
@@ -637,7 +631,7 @@ func (rs *resultsService) RecentRuns(limit int) ([]RunDigest, error) {
 		if r.Archived {
 			continue
 		}
-		out = append(out, RunDigest{ID: r.ID, Kind: kindOf(r), Title: firstNonEmpty(r.Title, firstLine(r.Ask), r.Step), Ask: r.Ask, State: r.State, Started: r.Started, Ended: r.Ended,
+		out = append(out, RunDigest{ID: r.ID, Kind: kindOf(r), Title: textutil.FirstNonEmpty(r.Title, firstLine(r.Ask), r.Step), Ask: r.Ask, State: r.State, Started: r.Started, Ended: r.Ended,
 			Agent: r.Agent, Model: r.Model, Usage: r.Usage, Parents: r.Parents, Results: r.Results, Workflow: r.Workflow})
 	}
 	return out, nil

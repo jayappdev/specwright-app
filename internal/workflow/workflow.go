@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -749,13 +750,13 @@ func Libraries(root string, p *Profile) []Library {
 			if kind == "skill" {
 				if e.IsDir() {
 					dir := path
-					note = firstLine(filepath.Join(root, filepath.FromSlash(path), "SKILL.md"))
+					note = fileSummary(filepath.Join(root, filepath.FromSlash(path), "SKILL.md"))
 					path += "/SKILL.md"
 					out = append(out, Library{ID: scope + ":" + kind + ":" + name, Name: name, Kind: kind, Note: note, Path: path, Scope: scope, Dir: dir, Files: SkillFiles(filepath.Join(root, filepath.FromSlash(dir)))})
 					continue
 				} else if strings.HasSuffix(name, ".md") {
 					name = strings.TrimSuffix(name, ".md")
-					note = firstLine(filepath.Join(root, filepath.FromSlash(path)))
+					note = fileSummary(filepath.Join(root, filepath.FromSlash(path)))
 				} else {
 					continue
 				}
@@ -834,15 +835,6 @@ func pinned(l Library, version string) Library {
 	return l
 }
 
-func firstNonBlank(s ...string) string {
-	for _, x := range s {
-		if strings.TrimSpace(x) != "" {
-			return x
-		}
-	}
-	return ""
-}
-
 // skillLine is how a selected library is listed in a prompt; a skill with
 // its own files lists them, so the agent can open what SKILL.md refers to.
 func skillLine(l Library) string {
@@ -860,7 +852,9 @@ func skillLine(l Library) string {
 	return line
 }
 
-func firstLine(path string) string {
+// fileSummary is the first line of a skill or instruction file that says
+// what it is: front matter, headings and the "name:" line are passed over.
+func fileSummary(path string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return ""
@@ -902,13 +896,13 @@ func sourcesBlock(w *Workflow, tools []ToolRef, heading string) string {
 	if len(kbs) > 0 {
 		fmt.Fprintf(&b, "\n%s Knowledge bases to search\nSearch them with the built-in search_knowledge tool (MCP server agentbridge), naming the knowledge base by its id.\n", heading)
 		for _, t := range kbs {
-			fmt.Fprintf(&b, "- %s: %s\n", t.Name, firstNonBlank(t.Desc, "no description"))
+			fmt.Fprintf(&b, "- %s: %s\n", t.Name, textutil.FirstNonBlank(t.Desc, "no description"))
 		}
 	}
 	if len(cons) > 0 {
 		fmt.Fprintf(&b, "\n%s Connectors to use\nCall them with the built-in use_connector tool (MCP server agentbridge), by id; their configuration and credentials are set, give only the values listed.\n", heading)
 		for _, t := range cons {
-			fmt.Fprintf(&b, "- %s: %s", t.Name, firstNonBlank(t.Desc, "no description"))
+			fmt.Fprintf(&b, "- %s: %s", t.Name, textutil.FirstNonBlank(t.Desc, "no description"))
 			if len(t.Sets) > 0 {
 				fmt.Fprintf(&b, " (give: %s)", strings.Join(t.Sets, ", "))
 			}
@@ -977,7 +971,7 @@ func Compose(w *Workflow, i int, p *Profile, libs []Library, tools []ToolRef, fe
 	if len(demand) > 0 {
 		b.WriteString("\n## Skills on demand (read one only when this step needs it)\n")
 		for _, l := range demand {
-			fmt.Fprintf(&b, "- %s: %s — `%s`\n", l.Name, firstNonBlank(l.Note, "no description"), l.Path)
+			fmt.Fprintf(&b, "- %s: %s — `%s`\n", l.Name, textutil.FirstNonBlank(l.Note, "no description"), l.Path)
 		}
 	}
 	if s.Options.Diagrams && len(p.Diagrams) > 0 {

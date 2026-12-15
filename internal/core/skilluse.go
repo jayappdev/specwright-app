@@ -12,6 +12,7 @@ import (
 
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -43,7 +44,7 @@ func (h *Hub) resolveSkills(skills []flow.Skill) []usedSkill {
 		}
 		seen[path] = true
 		l, known := byPath[path]
-		u := usedSkill{Name: firstNonEmpty(s.Name, l.Name, strings.TrimSuffix(filepath.Base(path), ".md")), Path: path, Dir: l.Dir, Files: l.Files, Note: l.Note, Demand: s.Mode == "demand"}
+		u := usedSkill{Name: textutil.FirstNonEmpty(s.Name, l.Name, strings.TrimSuffix(filepath.Base(path), ".md")), Path: path, Dir: l.Dir, Files: l.Files, Note: l.Note, Demand: s.Mode == "demand"}
 		if known && s.Version != "" && l.Scope == "project" {
 			for _, v := range l.Versions {
 				if v == s.Version {
@@ -66,7 +67,7 @@ func (h *Hub) skillsBlock(skills []flow.Skill) string {
 	var always, demand strings.Builder
 	for _, u := range h.resolveSkills(skills) {
 		if u.Demand {
-			fmt.Fprintf(&demand, "- %s: %s — `%s`\n", u.Name, firstNonEmpty(u.Note, "no description"), u.Path)
+			fmt.Fprintf(&demand, "- %s: %s — `%s`\n", u.Name, textutil.FirstNonEmpty(u.Note, "no description"), u.Path)
 			continue
 		}
 		fmt.Fprintf(&always, "- %s%s\n", u.Path, skillFilesNote(u.Dir, u.Files))

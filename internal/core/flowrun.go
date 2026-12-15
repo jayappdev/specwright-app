@@ -14,6 +14,7 @@ import (
 	"flowwright/internal/flow"
 	"flowwright/internal/flowrun"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -91,11 +92,11 @@ func (h *Hub) prepareRun(root string, f *flow.Flow, o *FlowRunOptions) error {
 			}
 		}
 		if in.Required && strings.TrimSpace(v) == "" && (o.ForEach == nil || o.ForEach.Input != in.Name) && !(in.Type == "secret" && in.SecretSource() == "prompt") {
-			return fmt.Errorf("%s is required", firstNonEmpty(in.Label, in.Name))
+			return fmt.Errorf("%s is required", textutil.FirstNonEmpty(in.Label, in.Name))
 		}
 		if in.Type == "secret" {
 			if o.ForEach != nil && o.ForEach.Input == in.Name {
-				return fmt.Errorf("%s is a secret: a run cannot repeat once per line of it", firstNonEmpty(in.Label, in.Name))
+				return fmt.Errorf("%s is a secret: a run cannot repeat once per line of it", textutil.FirstNonEmpty(in.Label, in.Name))
 			}
 			if o.Secrets == nil {
 				o.Secrets = map[string]string{}

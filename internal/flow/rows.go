@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -210,7 +211,7 @@ func (f *Flow) LiveParents(id string, off func(string) bool, branches map[string
 		if e.To != id || seen[e.From] || off(e.From) {
 			continue
 		}
-		if pn := f.Node(e.From); pn != nil && pn.Type == "decision" && e.Branch != "" && !contains(branches[e.From], e.Branch) {
+		if pn := f.Node(e.From); pn != nil && pn.Type == "decision" && e.Branch != "" && !slices.Contains(branches[e.From], e.Branch) {
 			continue
 		}
 		seen[e.From] = true
@@ -297,7 +298,7 @@ func measureName(m Measure) string {
 // CheckAggregate reports the first problem with an Aggregate step.
 func CheckAggregate(n Node) error {
 	mode := firstNonEmptyStr(n.Mode, "group")
-	if !contains(AggregateModes, mode) {
+	if !slices.Contains(AggregateModes, mode) {
 		return fmt.Errorf("choose group or window")
 	}
 	if len(n.Measures) == 0 && len(n.GroupBy) == 0 {

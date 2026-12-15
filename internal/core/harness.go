@@ -22,6 +22,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/harness"
 	"flowwright/internal/session"
+	"flowwright/internal/textutil"
 	"flowwright/internal/trace"
 	"flowwright/internal/workflow"
 )
@@ -497,14 +498,14 @@ func (h *Hub) mergeTrace(project string, f trace.Feature, t *trace.File, now []t
 	rec := harness.Path(project, f.Dir)
 	people := map[string][]string{}
 	entry := func(it trace.Item) harness.Entry {
-		step := harness.StepOfDoc(firstNonEmpty(it.Doc, "spec.md"))
+		step := harness.StepOfDoc(textutil.FirstNonEmpty(it.Doc, "spec.md"))
 		rule, _ := harness.Rule(step)
 		if _, ok := people[step]; !ok {
 			people[step] = h.stepAssignment(step).Responsible
 		}
 		// who changed the text is not known here (a run or a hand edit):
 		// the entry names the step's responsible people
-		return harness.Entry{At: at, Step: step, Persona: rule.Lead, Responsible: people[step], Doc: firstNonEmpty(it.Doc, "spec.md")}
+		return harness.Entry{At: at, Step: step, Persona: rule.Lead, Responsible: people[step], Doc: textutil.FirstNonEmpty(it.Doc, "spec.md")}
 	}
 	_ = harness.Append(rec, harness.ItemChanges(before, t.Items, entry)...)
 	return changed
@@ -580,7 +581,7 @@ func (h *Hub) DecideProposal(feature, id string, confirm bool, by, note string) 
 		return HarnessView{}, err
 	}
 	e := harness.Entry{At: at, Step: "clarify", Persona: harness.ProductOwner, Person: by, Item: p.Item, Action: harness.Declined,
-		Description: firstNonEmpty(strings.TrimSpace(note), "Declined") + " (" + p.ID + ")"}
+		Description: textutil.FirstNonEmpty(strings.TrimSpace(note), "Declined") + " (" + p.ID + ")"}
 	if confirm {
 		e.Action = harness.ObsoleteAct
 		if it.Status == trace.Superseded {

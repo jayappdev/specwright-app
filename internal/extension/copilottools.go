@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flowwright/internal/safeenv"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -211,7 +212,7 @@ func mergeCopilot(root string, exts []Extension) []Extension {
 			tools = []CopilotExtTool{{Name: x.Name, Desc: x.Desc}}
 		}
 		for _, t := range tools {
-			e := Extension{Name: copilotToolName(x.Name, t.Name, taken), Desc: firstNonBlank(t.Desc, x.Desc), Kind: KindCopilot, Scope: "project", Status: "needs approval",
+			e := Extension{Name: copilotToolName(x.Name, t.Name, taken), Desc: textutil.FirstNonBlank(t.Desc, x.Desc), Kind: KindCopilot, Scope: "project", Status: "needs approval",
 				Lang: "Node.js", Params: []Param{}, Secrets: []Secret{}, Perms: []string{"runs Node.js", "Copilot extension " + x.Name}, Tool: t.Name, Entry: x.Entry, Dir: rel, Tree: treeHash(x.Dir), Revision: 1}
 			e.Command = copilotCommand(e)
 			taken[e.Name] = true

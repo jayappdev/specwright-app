@@ -2,8 +2,8 @@ package core
 
 import (
 	"errors"
+	"flowwright/internal/fsutil"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -71,7 +71,7 @@ func kbCopyIn(root, id, abs string) (string, error) {
 	if fi.IsDir() {
 		err = copyTree(abs, dst)
 	} else {
-		err = copyFile(abs, dst, fi.Mode())
+		err = fsutil.CopyFile(abs, dst, fi.Mode())
 	}
 	if err != nil {
 		_ = os.RemoveAll(dst)
@@ -119,27 +119,10 @@ func copyTree(src, dst string) error {
 			if err != nil {
 				return nil
 			}
-			return copyFile(p, to, info.Mode())
+			return fsutil.CopyFile(p, to, info.Mode())
 		}
 		return nil
 	})
-}
-
-func copyFile(src, dst string, mode fs.FileMode) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode.Perm()|0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // kbAdoptOutside copies kb's files and folders from outside the project

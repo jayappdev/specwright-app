@@ -37,6 +37,7 @@ import (
 
 	"flowwright/internal/bus"
 	"flowwright/internal/sqlitex"
+	"flowwright/internal/textutil"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver
 )
@@ -218,10 +219,10 @@ func eventText(e bus.Event) string {
 	parts := nonEmpty(e.Summary)
 	for _, k := range eventTextKeys {
 		if v, ok := e.Data[k].(string); ok && strings.TrimSpace(v) != "" && v != e.Summary {
-			parts = append(parts, clip(v, 4000))
+			parts = append(parts, textutil.Clip(v, 4000))
 		}
 	}
-	return clip(strings.Join(parts, "\n"), 8000)
+	return textutil.Clip(strings.Join(parts, "\n"), 8000)
 }
 
 // searchQueue holds events to index: they are written in one transaction
@@ -248,7 +249,7 @@ func (s *Store) queueSearch(e bus.Event) {
 	if s.db == nil {
 		return
 	}
-	q.rows = append(q.rows, searchRow{e.RunID, clip(e.Type, 60), t})
+	q.rows = append(q.rows, searchRow{e.RunID, textutil.Clip(e.Type, 60), t})
 	if q.timer == nil {
 		q.timer = time.AfterFunc(searchEvery, s.flushSearch)
 	}
@@ -581,7 +582,7 @@ func (s *Store) indexEvents(evs []bus.Event) error {
 	defer tx.Rollback()
 	for _, e := range evs {
 		if t := eventText(e); strings.TrimSpace(t) != "" && e.RunID != "" {
-			if _, err := tx.Exec(`INSERT INTO search(run_id, field, text) VALUES(?, ?, ?)`, e.RunID, clip(e.Type, 60), t); err != nil {
+			if _, err := tx.Exec(`INSERT INTO search(run_id, field, text) VALUES(?, ?, ?)`, e.RunID, textutil.Clip(e.Type, 60), t); err != nil {
 				return err
 			}
 		}
@@ -623,16 +624,3 @@ func nonEmpty(xs ...string) []string {
 	}
 	return out
 }
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	cut := n
-	for cut > 0 && !utf8Start(s[cut]) {
-		cut--
-	}
-	return s[:cut] + "…"
-}
-
-func utf8Start(b byte) bool { return b&0xC0 != 0x80 }

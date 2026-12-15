@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flowwright/internal/builtin"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -145,7 +146,7 @@ func (h *Hub) ensureSpecKit() (string, error) {
 	h.sk.mu.Lock()
 	msg := h.sk.err
 	h.sk.mu.Unlock()
-	return "", fmt.Errorf("Spec Kit could not be downloaded: %s (check the proxy under Packages & proxy)", firstNonEmpty(msg, "unknown error"))
+	return "", fmt.Errorf("Spec Kit could not be downloaded: %s (check the proxy under Packages & proxy)", textutil.FirstNonEmpty(msg, "unknown error"))
 }
 
 // specRel is the Spec Kit project folder, relative to the workspace ("" =
@@ -469,7 +470,7 @@ var specWrites = map[string]string{
 // specIndexGuide tells a step to read the feature's documents by section
 // (spec_index) rather than whole, again and again (specindex.go).
 func specIndexGuide(id string) string {
-	w := firstNonEmpty(specWrites[id], "its own document")
+	w := textutil.FirstNonEmpty(specWrites[id], "its own document")
 	return "The feature's documents are indexed by section: use the `spec_index` tool to read them. This step writes " + w + "; for every other document " +
 		"(spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md, tasks.md, checklists/, the constitution), start from " +
 		"`spec_index` with no arguments (the outline: headings, sizes, the FR/SC/T ids each mentions), then read only the sections the work needs " +

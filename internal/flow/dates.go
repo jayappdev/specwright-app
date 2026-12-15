@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"flowwright/internal/textutil"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -72,7 +73,7 @@ func DateInput(typ, s string, now time.Time) (string, error) {
 				return d.Format(DateLayout), nil
 			}
 		}
-		return "", fmt.Errorf("%q is not a date (YYYY-MM-DD, or today, today-7d)", clip(t, 40))
+		return "", fmt.Errorf("%q is not a date (YYYY-MM-DD, or today, today-7d)", textutil.Clip(t, 40))
 	}
 	if d, err := time.Parse(time.RFC3339, t); err == nil { // with a zone: as local time
 		return dateTimeString(d.In(now.Location())), nil
@@ -82,7 +83,7 @@ func DateInput(typ, s string, now time.Time) (string, error) {
 			return dateTimeString(d), nil
 		}
 	}
-	return "", fmt.Errorf("%q is not a date and time (YYYY-MM-DDTHH:MM, or now, now-2h, today)", clip(t, 40))
+	return "", fmt.Errorf("%q is not a date and time (YYYY-MM-DDTHH:MM, or now, now-2h, today)", textutil.Clip(t, 40))
 }
 
 func dateTimeString(t time.Time) string {
@@ -90,11 +91,4 @@ func dateTimeString(t time.Time) string {
 		return t.Format("2006-01-02T15:04:05")
 	}
 	return t.Format(DateTimeLayout)
-}
-
-func clip(s string, n int) string {
-	if len(s) > n {
-		return s[:n] + "…"
-	}
-	return s
 }

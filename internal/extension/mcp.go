@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"flowwright/internal/builtin"
+	"flowwright/internal/textutil"
 	"fmt"
 	"io"
 	"net/http"
@@ -256,17 +257,10 @@ func (c *bridgeClient) permission(raw json.RawMessage) map[string]any {
 	if ans.Allow {
 		out = map[string]any{"behavior": "allow", "updatedInput": p.Input}
 	} else {
-		out = map[string]any{"behavior": "deny", "message": firstNonBlank(ans.Message, "The user denied this.")}
+		out = map[string]any{"behavior": "deny", "message": textutil.FirstNonBlank(ans.Message, "The user denied this.")}
 	}
 	b, _ := json.Marshal(out)
 	return toolText(string(b), false)
-}
-
-func firstNonBlank(a, b string) string {
-	if strings.TrimSpace(a) != "" {
-		return a
-	}
-	return b
 }
 
 func (c *bridgeClient) do(method, path string, body any, out any) error {

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -64,9 +65,9 @@ func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, ru
 	defer os.RemoveAll(dir)
 	h.mu.RLock()
 	rn := h.side
-	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(c.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: bareNote + prompt, NoTools: true, Bare: true, Dir: dir,
+	so := workflow.StartOptions{Agent: h.agentName, Model: textutil.FirstNonEmpty(c.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: bareNote + prompt, NoTools: true, Bare: true, Dir: dir,
 		Parallel: true, // beside the job's other calls
-		Title:    c.Title, Ask: firstNonEmpty(c.Ask, c.Title), Ledger: c.Ledger, LedgerStep: c.LedgerStep, Job: c.Job}
+		Title:    c.Title, Ask: textutil.FirstNonEmpty(c.Ask, c.Title), Ledger: c.Ledger, LedgerStep: c.LedgerStep, Job: c.Job}
 	h.mu.RUnlock()
 	if c.Parent != "" {
 		so.Parents = []string{c.Parent}

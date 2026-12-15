@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"flowwright/internal/builtin"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -1234,10 +1235,10 @@ func (h *Hub) toolRefs() []workflow.ToolRef {
 	// knowledge bases and connectors: Compose lists the chosen ones
 	if root := h.root; root != "" {
 		for _, kb := range h.loadKBs(root) {
-			out = append(out, workflow.ToolRef{Kind: "knowledge", Name: kb.ID, Desc: firstNonEmpty(kb.Desc, kb.Name)})
+			out = append(out, workflow.ToolRef{Kind: "knowledge", Name: kb.ID, Desc: textutil.FirstNonEmpty(kb.Desc, kb.Name)})
 		}
 		for _, c := range h.loadConnectors(root) {
-			out = append(out, workflow.ToolRef{Kind: "connector", Name: c.ID, Desc: firstNonEmpty(c.Desc, c.Name), Sets: c.Dynamic})
+			out = append(out, workflow.ToolRef{Kind: "connector", Name: c.ID, Desc: textutil.FirstNonEmpty(c.Desc, c.Name), Sets: c.Dynamic})
 		}
 	}
 	return out
@@ -1282,7 +1283,7 @@ func (h *Hub) runStep(stepID, feedback string) (string, error) {
 	}
 	h.mu.RLock()
 	st := h.wf.Steps[i]
-	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: h.wf.Budget, Retries: st.Retries, Gate: st.Gate,
+	o := workflow.StartOptions{Agent: h.agentName, Model: textutil.FirstNonEmpty(h.wf.Model, h.model), Budget: h.wf.Budget, Retries: st.Retries, Gate: st.Gate,
 		Title: st.Title, Ask: strings.TrimSpace(st.Input)}
 	o.Model = h.stepModel(st.Cmd, o.Model)       // Auto models: the step's tier (automodels.go)
 	autoCheck := h.autoCheckFor(st.Cmd, o.Model) // and the check of a step that changes code (autocheck.go)
@@ -1476,7 +1477,7 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 	if strings.TrimSpace(prompt) == "" {
 		return "", errors.New("type a prompt first")
 	}
-	ask := firstNonEmpty(o.Ask, strings.TrimSpace(prompt))
+	ask := textutil.FirstNonEmpty(o.Ask, strings.TrimSpace(prompt))
 	if len(o.Parents) > 0 {
 		ctx, err := h.continuationContext(o.Parents)
 		if err != nil {
@@ -1494,8 +1495,8 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 		prompt += answerStyle
 	}
 	h.mu.RLock()
-	so := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(o.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: !o.Tools,
-		Title: firstNonEmpty(o.Title, firstLine(ask)), Ask: ask, Parents: o.Parents, Interactive: o.Interactive, ReadDirs: h.readDirs(o.ReadDirs)}
+	so := workflow.StartOptions{Agent: h.agentName, Model: textutil.FirstNonEmpty(o.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: prompt, NoTools: !o.Tools,
+		Title: textutil.FirstNonEmpty(o.Title, firstLine(ask)), Ask: ask, Parents: o.Parents, Interactive: o.Interactive, ReadDirs: h.readDirs(o.ReadDirs)}
 	if o.Work != "" {
 		so.ListTools = extension.WorkTools // workrecord.go
 	}
@@ -1625,15 +1626,6 @@ func (h *Hub) runsOf(root string, limit int) ([]store.Run, error) {
 
 // RunEvents returns the recorded events of a run (for replay and debug).
 func (h *Hub) RunEvents(runID string) ([]bus.Event, error) { return h.Store.Events(runID) }
-
-func firstNonEmpty(s ...string) string {
-	for _, x := range s {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
-}
 
 // UseWorkflow replaces the open workflow (e.g. one loaded from a file by
 // the headless runner) and saves it into the workspace.

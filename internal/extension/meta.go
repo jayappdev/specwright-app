@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // paramNameRE is a parameter name (as JSON Schema property names go).
@@ -98,10 +100,10 @@ func checkMeta(m ToolMeta) error {
 			return fmt.Errorf("two parameters are called %s", p.Name)
 		}
 		seen[p.Name] = true
-		if p.Type != "" && !contains(ParamTypes, p.Type) {
+		if p.Type != "" && !slices.Contains(ParamTypes, p.Type) {
 			return fmt.Errorf("%s: unknown type %q", p.Name, p.Type)
 		}
-		if !contains(ParamFormats, p.Format) {
+		if !slices.Contains(ParamFormats, p.Format) {
 			return fmt.Errorf("%s: unknown format %q", p.Name, p.Format)
 		}
 	}
@@ -111,15 +113,6 @@ func checkMeta(m ToolMeta) error {
 		}
 	}
 	return nil
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // TestCheck is one check of a test run.
@@ -134,7 +127,7 @@ type TestCheck struct {
 func JudgeRun(e Extension, args map[string]any, res RunResult, x ToolExpect) []TestCheck {
 	var out []TestCheck
 	if x.Fail {
-		out = append(out, TestCheck{Label: "It fails, as expected", OK: !res.OK, Note: firstNonBlank(res.Error, "")})
+		out = append(out, TestCheck{Label: "It fails, as expected", OK: !res.OK, Note: textutil.FirstNonBlank(res.Error, "")})
 	} else {
 		out = append(out, TestCheck{Label: "It runs without an error", OK: res.OK, Note: res.Error})
 	}

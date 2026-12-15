@@ -14,6 +14,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
 	"flowwright/internal/extension"
+	"flowwright/internal/textutil"
 )
 
 // Built-in tools are compiled into FlowWright: nobody can change them, and
@@ -174,7 +175,7 @@ func (h *Hub) RunBuiltin(ctx context.Context, name string, args map[string]any) 
 	}
 	out = h.Store.Redactor().String(out)
 	ev := bus.Event{Type: "builtin.result", Summary: name + map[bool]string{true: " ok", false: " failed"}[err == nil],
-		Data: map[string]any{"name": name, "args": args, "ok": err == nil, "duration_ms": time.Since(start).Milliseconds(), "output": trunc(firstNonEmpty(out, errText(err)), 2000)}}
+		Data: map[string]any{"name": name, "args": args, "ok": err == nil, "duration_ms": time.Since(start).Milliseconds(), "output": trunc(textutil.FirstNonEmpty(out, errText(err)), 2000)}}
 	if a := h.runOf(ctx); a != nil {
 		h.emitRun(a, ev)
 	} else {
@@ -255,8 +256,8 @@ func (h *Hub) ChartPNG(svg, path string) (string, error) {
 		return "", err
 	}
 	if strings.TrimSpace(path) == "" {
-		name := strings.Trim(nonSlugRE.ReplaceAllString(strings.ToLower(firstNonEmpty(spec.Title, "chart")), "-"), "-")
-		path = "out/charts/" + firstNonEmpty(name, "chart") + "-" + time.Now().Format("20060102-150405") + ".png"
+		name := strings.Trim(nonSlugRE.ReplaceAllString(strings.ToLower(textutil.FirstNonEmpty(spec.Title, "chart")), "-"), "-")
+		path = "out/charts/" + textutil.FirstNonEmpty(name, "chart") + "-" + time.Now().Format("20060102-150405") + ".png"
 	}
 	if !strings.HasSuffix(strings.ToLower(path), ".png") {
 		path += ".png"

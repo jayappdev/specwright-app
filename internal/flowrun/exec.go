@@ -16,6 +16,7 @@ import (
 
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // Runner runs flows with the app's services. It is the walk's Host.
@@ -260,7 +261,7 @@ func (x *Runner) RunStep(ctx context.Context, fr *Run, n *flow.Node, d flow.Data
 		}
 	})
 	x.Pub.State(fr)
-	x.Pub.Publish(fr, "flow.step", "Running "+firstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID, "node": n.ID, "kind": n.Type, "status": "running"})
+	x.Pub.Publish(fr, "flow.step", "Running "+textutil.FirstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID, "node": n.ID, "kind": n.Type, "status": "running"})
 	out, u, err := x.execStep(ctx, fr, n, d, item)
 	// secret values never travel on: not to AI steps, files, outputs or the screen
 	out = x.Secrets.Redact(out)
@@ -279,9 +280,9 @@ func (x *Runner) RunStep(ctx context.Context, fr *Run, n *flow.Node, d flow.Data
 		}
 		s.Output, s.Truncated = Clip(out)
 	})
-	summary := firstNonEmpty(n.Title, n.ID) + " done"
+	summary := textutil.FirstNonEmpty(n.Title, n.ID) + " done"
 	if err != nil {
-		summary = firstNonEmpty(n.Title, n.ID) + " failed: " + err.Error()
+		summary = textutil.FirstNonEmpty(n.Title, n.ID) + " failed: " + err.Error()
 	}
 	x.Pub.Publish(fr, "flow.step", summary, map[string]any{"_step": n.ID, "node": n.ID, "kind": n.Type, "status": map[bool]string{true: "failed", false: "done"}[err != nil], "duration_ms": time.Since(start).Milliseconds()})
 	x.Pub.State(fr)
@@ -342,7 +343,7 @@ func (x *Runner) execStep(ctx context.Context, fr *Run, n *flow.Node, d flow.Dat
 	case "context":
 		return x.Agent.Context(ctx, fr, n, d, parents)
 	case "ai":
-		out, u, err := x.Agent.Ask(ctx, fr, n.ID, x.Agent.StepPrompt(f, n, d, len(parents)), firstNonEmpty(n.Model, fr.St.Options.Model))
+		out, u, err := x.Agent.Ask(ctx, fr, n.ID, x.Agent.StepPrompt(f, n, d, len(parents)), textutil.FirstNonEmpty(n.Model, fr.St.Options.Model))
 		if err == nil && n.OutputSchema != nil {
 			out = JSONReply(out)
 		}
@@ -394,7 +395,7 @@ func (x *Runner) execStep(ctx context.Context, fr *Run, n *flow.Node, d flow.Dat
 			labels = append(labels, flow.BranchLabel(*n, b))
 		}
 		fr.Update(func(st *FlowRunState) { s := fr.Step(n.ID); s.Branches, s.Path = bs, strings.Join(labels, ", ") })
-		x.Pub.Publish(fr, "flow.decision", firstNonEmpty(n.Title, n.ID)+" → "+strings.Join(labels, ", "), map[string]any{"_step": n.ID, "branches": bs})
+		x.Pub.Publish(fr, "flow.decision", textutil.FirstNonEmpty(n.Title, n.ID)+" → "+strings.Join(labels, ", "), map[string]any{"_step": n.ID, "branches": bs})
 		return in, u, nil // the data passes on along the path taken
 	case "transform":
 		if n.Source != "" {
@@ -438,7 +439,7 @@ func (x *Runner) outputStep(ctx context.Context, fr *Run, n *flow.Node, d flow.D
 	if err != nil {
 		return "", u, err
 	}
-	o := FlowOutputState{Node: n.ID, Title: firstNonEmpty(n.Title, n.ID), Format: n.Format, Item: item}
+	o := FlowOutputState{Node: n.ID, Title: textutil.FirstNonEmpty(n.Title, n.ID), Format: n.Format, Item: item}
 	o.Content, _ = Clip(conv)
 	d.Output = conv
 	for _, a := range n.Actions {

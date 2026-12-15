@@ -28,6 +28,7 @@ import (
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
 	"flowwright/internal/memory"
+	"flowwright/internal/textutil"
 )
 
 // memoryDB: the open project's memory (opened the first time it is needed;
@@ -61,7 +62,7 @@ func (h *Hub) closeMemory() {
 
 // flowFamily: the first version's id (versions name it as Parent), so a
 // Chatflow and its versions share memory
-func flowFamily(f *flow.Flow) string { return firstNonEmpty(f.Parent, f.ID) }
+func flowFamily(f *flow.Flow) string { return textutil.FirstNonEmpty(f.Parent, f.ID) }
 
 // argsLabel: a session's arguments as a short line: "year 2026 · region EU"
 func argsLabel(in map[string]string) string {
@@ -139,7 +140,7 @@ func (h *Hub) rememberAnswer(root string, f *flow.Flow, s chat.Session, question
 		}
 		args, _ := json.Marshal(st.Args)
 		_, _ = db.Remember(memory.Memory{Flow: f.ID, Family: fam, Session: s.ID, Kind: memory.Action, ArgsSig: sig,
-			Area: "tool:" + st.Tool, Text: firstNonEmpty(st.Title, st.Tool), Detail: string(args)})
+			Area: "tool:" + st.Tool, Text: textutil.FirstNonEmpty(st.Title, st.Tool), Detail: string(args)})
 	}
 }
 

@@ -24,6 +24,7 @@ import (
 
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -171,8 +172,8 @@ func (h *Hub) ProposeFeedback(r FeedbackRequest) (FeedbackProposals, error) {
 	if rating == "" {
 		rating = "a comment"
 	}
-	from := firstNonEmpty(r.From, "Ask AI")
-	prompt := fmt.Sprintf(feedbackPrompt, feedbackMax, rating, firstNonEmpty(r.Comment, "(none)"), from,
+	from := textutil.FirstNonEmpty(r.From, "Ask AI")
+	prompt := fmt.Sprintf(feedbackPrompt, feedbackMax, rating, textutil.FirstNonEmpty(r.Comment, "(none)"), from,
 		fbClip(r.Question, 3000), fbClip(r.Answer, feedbackAnswerMax), kbList.String(), skList.String())
 	out, u, err := feedbackCall(h, root, prompt)
 	h.ledgerAI(root, ledgerFeedback, "propose", "", err != nil, u)
@@ -308,7 +309,7 @@ func (h *Hub) ApplyFeedback(p FeedbackProposal) (FeedbackApplied, error) {
 // the entry a proposal adds: its title, when and what from, its text
 func feedbackEntry(p FeedbackProposal, level string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s\n\n", level, firstNonEmpty(p.Title, "From feedback"))
+	fmt.Fprintf(&b, "%s %s\n\n", level, textutil.FirstNonEmpty(p.Title, "From feedback"))
 	from := time.Now().Format("2006-01-02")
 	if p.Question != "" {
 		from += ", from feedback on: " + p.Question
@@ -331,7 +332,7 @@ func (h *Hub) applyKnowledge(root string, p FeedbackProposal) (FeedbackApplied, 
 			md = strings.TrimRight(string(b), "\n") + "\n"
 		}
 	} else {
-		n.Name = firstNonEmpty(strings.TrimSpace(p.TargetName), "Corrections")
+		n.Name = textutil.FirstNonEmpty(strings.TrimSpace(p.TargetName), "Corrections")
 		n.Desc = "Corrections and decisions from feedback on answers"
 	}
 	n.Markdown = md + "\n" + feedbackEntry(p, "##")

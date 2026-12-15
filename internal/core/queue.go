@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"flowwright/internal/harness"
+	"flowwright/internal/textutil"
 	"fmt"
 	"maps"
 	"os"
@@ -439,7 +440,7 @@ func (h *Hub) QueueItemAction(stepID, id, action, note string) (StepQueueView, e
 		}
 		p = trace.Phase{State: trace.Done, By: h.me()}
 	case "redo":
-		p = trace.Phase{State: trace.Queued, Note: firstNonEmpty(note, "run again"), By: "redo"}
+		p = trace.Phase{State: trace.Queued, Note: textutil.FirstNonEmpty(note, "run again"), By: "redo"}
 	case "reopen":
 		p = trace.Phase{State: trace.Queued}
 	case "waive":
@@ -473,7 +474,7 @@ func (h *Hub) QueueItemAction(stepID, id, action, note string) (StepQueueView, e
 	if a := map[string]string{"accept": harness.Accepted, "waive": harness.Waived}[action]; a != "" && h.harnessOn() {
 		_, _, rec := h.recordFor(stepID)
 		rule, _ := harness.Rule(stepID)
-		_ = harness.Append(rec, harness.Entry{Step: stepID, Persona: rule.Lead, Person: p.By, Item: id, Action: a, Description: firstNonEmpty(note, h.stepTitle(stepID)+": "+id+" "+a)})
+		_ = harness.Append(rec, harness.Entry{Step: stepID, Persona: rule.Lead, Person: p.By, Item: id, Action: a, Description: textutil.FirstNonEmpty(note, h.stepTitle(stepID)+": "+id+" "+a)})
 	}
 	h.Bus.Publish(bus.Event{Type: "workflow.changed", Step: stepID, Summary: "queue " + action + " " + id})
 	return h.StepQueue(stepID)
@@ -780,7 +781,7 @@ func (h *Hub) startGroup(stepID string, group []trace.Item, slice, feedback stri
 	if st.Queue != nil {
 		q = *st.Queue
 	}
-	o := workflow.StartOptions{Agent: h.agentName, Model: firstNonEmpty(h.wf.Model, h.model), Budget: workflow.ItemBudget(h.wf.Budget, q, len(group)), Retries: st.Retries,
+	o := workflow.StartOptions{Agent: h.agentName, Model: textutil.FirstNonEmpty(h.wf.Model, h.model), Budget: workflow.ItemBudget(h.wf.Budget, q, len(group)), Retries: st.Retries,
 		Title: st.Title + " · " + strings.Join(ids, ", "), Ask: group[0].Text, Parallel: parallel, Scope: scope, Key: key, ListTools: extension.SpecTools}
 	dir := h.specDir()
 	if dir != h.root {
@@ -1142,7 +1143,7 @@ func (h *Hub) SpecReport(ctx context.Context, r builtin.SpecReportArgs) (string,
 	if notMet != "" {
 		return fmt.Sprintf("Recorded %s as not verified: %s. Report it as a defect (or a gap) in your summary.", r.Item, notMet), nil
 	}
-	return fmt.Sprintf("Recorded %s: %s.", r.Item, firstNonEmpty(p.Note, p.By)), nil
+	return fmt.Sprintf("Recorded %s: %s.", r.Item, textutil.FirstNonEmpty(p.Note, p.By)), nil
 }
 
 // verifyShortfall is why a requirement Verify reported verified is not

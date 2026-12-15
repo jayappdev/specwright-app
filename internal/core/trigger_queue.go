@@ -14,6 +14,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // triggeredLive is how many runs triggers have going (or waiting to start).
@@ -83,7 +84,7 @@ func (h *Hub) startTriggered(root string, f *flow.Flow, t flow.Trigger, why stri
 		ts.mu.Unlock()
 		return
 	}
-	h.Bus.Publish(bus.Event{Type: "trigger.queued", Summary: fmt.Sprintf("%s: %s waits (%s)", f.Name, firstNonEmpty(t.Name, t.ID), busy),
+	h.Bus.Publish(bus.Event{Type: "trigger.queued", Summary: fmt.Sprintf("%s: %s waits (%s)", f.Name, textutil.FirstNonEmpty(t.Name, t.ID), busy),
 		Data: map[string]any{"flow": f.ID, "trigger": t.ID}})
 }
 
@@ -150,7 +151,7 @@ func (h *Hub) retryLater(root string, run FlowRunState) {
 			continue
 		}
 		at := triggerNow().Add(t.RetryAfter())
-		why := firstNonEmpty(tr.Name, tr.ID) + " failed"
+		why := textutil.FirstNonEmpty(tr.Name, tr.ID) + " failed"
 		if _, err := h.Store.Enqueue(store.QueuedRun{Workspace: root, Flow: f.ID, Trigger: t.ID, Why: why, Vars: tr.Vars, Chain: tr.Chain, Attempt: tr.Attempt + 1, NotBefore: at, Queued: triggerNow()}); err == nil {
 			ts := h.triggers(root)
 			ts.mu.Lock()
@@ -186,7 +187,7 @@ func (h *Hub) TriggerQueue() ([]QueueView, error) {
 			v.FlowName = f.Name
 			for _, t := range f.Triggers {
 				if t.ID == x.Trigger {
-					v.TriggerName = firstNonEmpty(t.Name, t.ID)
+					v.TriggerName = textutil.FirstNonEmpty(t.Name, t.ID)
 				}
 			}
 		}

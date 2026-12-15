@@ -12,6 +12,7 @@ import (
 
 	"flowwright/internal/agent"
 	"flowwright/internal/bus"
+	"flowwright/internal/textutil"
 )
 
 // Project scripts (.codegen/scripts/) can be written by the AI from a plain
@@ -114,7 +115,7 @@ func (h *Hub) GenerateScript(r ScriptRequest) (ScriptDraft, error) {
 		}
 		h.Bus.Publish(bus.Event{Type: "gen." + ev.Type, Summary: ev.Summary})
 	})
-	h.ledgerAI(root, ledgerTools, "script", firstNonEmpty(res.Model, model), err != nil, meter.usage(res, time.Since(start)))
+	h.ledgerAI(root, ledgerTools, "script", textutil.FirstNonEmpty(res.Model, model), err != nil, meter.usage(res, time.Since(start)))
 	if err != nil {
 		return ScriptDraft{}, err
 	}

@@ -16,6 +16,7 @@ import (
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
 	"flowwright/internal/memory"
+	"flowwright/internal/textutil"
 )
 
 // replayRows: how many rows of a replayed query the answer shows (the
@@ -260,7 +261,7 @@ func (h *Hub) FlowFromRecipe(flowID, recipeID string) (string, error) {
 		id = fmt.Sprintf("%s-%d", base, i)
 	}
 	nf := flow.New(id, name)
-	nf.Description = fmt.Sprintf("Made from a saved query of the Chatflow “%s”: its setup steps, then the query, as a report.", firstNonEmpty(f.Name, f.ID))
+	nf.Description = fmt.Sprintf("Made from a saved query of the Chatflow “%s”: its setup steps, then the query, as a report.", textutil.FirstNonEmpty(f.Name, f.ID))
 	nf.Group, nf.Tags = f.Group, append([]string{}, f.Tags...)
 	nf.Inputs, nf.Context, nf.Skills = f.Inputs, f.Context, f.Skills
 	nf.Nodes = nil

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -243,7 +244,7 @@ func mergeSchemas(a, b *Schema) *Schema {
 			}
 		}
 		for _, r := range a.Required { // required: present in both
-			if contains(b.Required, r) {
+			if slices.Contains(b.Required, r) {
 				out.Required = append(out.Required, r)
 			}
 		}
@@ -413,7 +414,7 @@ func (s *Schema) Compact() string {
 					b.WriteString(", ")
 				}
 				b.WriteString(p.Name)
-				if !contains(s.Required, p.Name) && len(s.Required) > 0 {
+				if !slices.Contains(s.Required, p.Name) && len(s.Required) > 0 {
 					b.WriteString("?")
 				}
 				b.WriteString(": ")

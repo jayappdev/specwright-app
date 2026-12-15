@@ -36,6 +36,7 @@ import (
 
 	"flowwright/internal/apphome"
 	"flowwright/internal/extension"
+	"flowwright/internal/fsutil"
 )
 
 // Shared are the folders the library holds, as named in .codegen.
@@ -178,18 +179,6 @@ func readRegistry(p string) (registry, error) {
 	return r, err
 }
 
-func writeJSON(p string, v any) error {
-	b, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
-}
-
 // tools: the registry's tools with their files under tools/<scope>/
 func (j *joiner) tools() error {
 	mine, err := readRegistry(filepath.Join(j.data, "extensions.json"))
@@ -276,7 +265,7 @@ func (j *joiner) tools() error {
 		}
 	}
 	sort.SliceStable(theirs.Extensions, func(a, b int) bool { return theirs.Extensions[a].Name < theirs.Extensions[b].Name })
-	if err := writeJSON(libReg, theirs); err != nil {
+	if err := fsutil.WriteJSON(libReg, theirs, 0o600); err != nil {
 		return err
 	}
 	return j.connectors()
@@ -328,7 +317,7 @@ func (j *joiner) connectors() error {
 		idx[id] = len(theirs)
 		theirs = append(theirs, c)
 	}
-	return writeJSON(dst, theirs)
+	return fsutil.WriteJSON(dst, theirs, 0o600)
 }
 
 // skills: skills/<global|project>/<name>/ (or <name>.md)
@@ -470,7 +459,7 @@ func (j *joiner) flows() error {
 		id := strings.TrimSuffix(d.Name(), ".json")
 		nid := unique(j.suffixed(id), func(n string) bool { return exists(filepath.Join(dst, n+".json")) })
 		fl["id"] = nid
-		if err := writeJSON(filepath.Join(dst, nid+".json"), fl); err != nil {
+		if err := fsutil.WriteJSON(filepath.Join(dst, nid+".json"), fl, 0o600); err != nil {
 			return err
 		}
 		j.rep.renamed("flow", "flow", id, nid)
@@ -559,7 +548,7 @@ func (j *joiner) knowledge() error {
 	if theirs == nil {
 		theirs = []map[string]any{}
 	}
-	return writeJSON(filepath.Join(dst, "knowledge.json"), theirs)
+	return fsutil.WriteJSON(filepath.Join(dst, "knowledge.json"), theirs, 0o600)
 }
 
 // fullPaths: a base's folder and file sources in the project become full
@@ -682,40 +671,11 @@ func moveNew(src, dst string) error {
 	if err := os.Rename(src, dst); err == nil {
 		return nil
 	}
-	if err := copyTree(src, dst); err != nil {
+	if err := fsutil.CopyTree(src, dst, nil); err != nil {
 		_ = os.RemoveAll(dst)
 		return err
 	}
 	return os.RemoveAll(src)
-}
-
-func copyTree(src, dst string) error {
-	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(src, p)
-		out := filepath.Join(dst, rel)
-		info, err := os.Lstat(p)
-		if err != nil {
-			return err
-		}
-		switch {
-		case info.Mode()&os.ModeSymlink != 0:
-			t, err := os.Readlink(p)
-			if err != nil {
-				return err
-			}
-			return os.Symlink(t, out)
-		case d.IsDir():
-			return os.MkdirAll(out, info.Mode().Perm()|0o700)
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(out, b, info.Mode().Perm())
-	})
 }
 
 // treeHash: a file's or folder's contents, installed packages aside

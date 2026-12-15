@@ -11,6 +11,7 @@ package core
 import (
 	"errors"
 	"flowwright/internal/harness"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -117,7 +118,7 @@ type QuestionAnswer struct {
 // answersFeedback: the answers as the step's feedback.
 func answersFeedback(doc string, as []QuestionAnswer) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "The person answered open questions in %s. Put each answer where its [NEEDS CLARIFICATION] marker is (as a requirement, a mapping or a decision), remove the markers it settles, record it under \"## Decisions\" (answered by the person), and drop it from \"## Open questions\". Change nothing else.\n", firstNonEmpty(doc, "the document"))
+	fmt.Fprintf(&b, "The person answered open questions in %s. Put each answer where its [NEEDS CLARIFICATION] marker is (as a requirement, a mapping or a decision), remove the markers it settles, record it under \"## Decisions\" (answered by the person), and drop it from \"## Open questions\". Change nothing else.\n", textutil.FirstNonEmpty(doc, "the document"))
 	n := 0
 	for _, a := range as {
 		if q, ans := strings.TrimSpace(a.Question), strings.TrimSpace(a.Answer); q != "" && ans != "" {
@@ -179,7 +180,7 @@ func (h *Hub) autopilotHeld(stepID string) bool {
 		s = ""
 	}
 	h.Bus.Publish(bus.Event{Type: "autopilot.stopped", Step: stepID,
-		Summary: fmt.Sprintf("Autopilot stopped: %d open question%s in %s. Answer them on the step to go on.", len(q.Questions), s, firstNonEmpty(q.Doc, "the step's document"))})
+		Summary: fmt.Sprintf("Autopilot stopped: %d open question%s in %s. Answer them on the step to go on.", len(q.Questions), s, textutil.FirstNonEmpty(q.Doc, "the step's document"))})
 	_ = h.desktopNotify("FlowWright has questions for you", fmt.Sprintf("%d open question%s before the next step", len(q.Questions), s), "")
 	return true
 }

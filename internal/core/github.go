@@ -11,6 +11,7 @@ package core
 import (
 	"context"
 	"errors"
+	"flowwright/internal/textutil"
 	"fmt"
 	"net/url"
 	"os"
@@ -38,7 +39,7 @@ func (g GitHubRef) String() string {
 		if g.File {
 			kind = "blob"
 		}
-		s += "/" + kind + "/" + firstNonEmpty(g.Ref, "HEAD")
+		s += "/" + kind + "/" + textutil.FirstNonEmpty(g.Ref, "HEAD")
 		if g.Path != "" {
 			s += "/" + g.Path
 		}

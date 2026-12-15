@@ -2,6 +2,7 @@ package flow
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -16,7 +17,7 @@ func TestSchemaInferLookupPaths(t *testing.T) {
 	if got := strings.Join(row.Fields(), ","); got != "id,total,date,customer,items" {
 		t.Fatal("order", got)
 	}
-	if row.Prop("total").Type != "number" || row.Prop("date").Format != "date" || contains(row.Required, "date") || !contains(row.Required, "id") {
+	if row.Prop("total").Type != "number" || row.Prop("date").Format != "date" || slices.Contains(row.Required, "date") || !slices.Contains(row.Required, "id") {
 		t.Fatalf("merge: %+v", row)
 	}
 	for path, want := range map[string]string{"customer.name": "string[]", "[0].customer.name": "string", "items[*].qty": "integer[]", "items.sku": "string[]", "[0].customer.vip": "boolean", "[*].id": "string[]"} {

@@ -20,6 +20,7 @@ import (
 
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
+	"flowwright/internal/textutil"
 )
 
 // QuestionRequest is a pending ask_user call, for the dialog.
@@ -58,7 +59,7 @@ func (h *Hub) askQuestions(ctx context.Context, r builtin.AskRequest) (builtin.A
 	h.qs.mu.Unlock()
 	defer func() { h.qs.mu.Lock(); delete(h.qs.pending, q.ID); h.qs.mu.Unlock() }()
 
-	title := firstNonEmpty(q.Title, fmt.Sprintf("%d question%s for you", len(q.Questions), map[bool]string{true: "", false: "s"}[len(q.Questions) == 1]))
+	title := textutil.FirstNonEmpty(q.Title, fmt.Sprintf("%d question%s for you", len(q.Questions), map[bool]string{true: "", false: "s"}[len(q.Questions) == 1]))
 	h.Bus.Publish(bus.Event{Type: "question.request", RunID: q.RunID, Step: q.Step, Summary: title,
 		Data: map[string]any{"id": q.ID, "title": q.Title, "intro": q.Intro, "questions": q.Questions, "deadline": q.Deadline.UTC().Format(time.RFC3339)}})
 	_ = h.desktopNotify("FlowWright has questions for you", title, "")

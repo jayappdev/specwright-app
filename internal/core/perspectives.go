@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"flowwright/internal/harness"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -70,7 +71,7 @@ func laterPerspectives(w *workflow.Workflow, i int, names map[string]string) []p
 			if !ok {
 				k = len(out)
 				at[id] = k
-				out = append(out, perspective{id: id, name: firstNonEmpty(names[id], id)})
+				out = append(out, perspective{id: id, name: textutil.FirstNonEmpty(names[id], id)})
 			}
 			if !slices.Contains(out[k].steps, s.Title) {
 				out[k].steps = append(out[k].steps, s.Title)

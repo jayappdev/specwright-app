@@ -23,6 +23,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // KnowledgeBase is a named, indexed set of sources.
@@ -547,7 +548,7 @@ func (h *Hub) kbRead(root string, s KBSource, add kbSink, st *KBStats) {
 		}
 		r, err := tool.run()
 		if err == nil && !r.OK {
-			err = errors.New(firstNonEmpty(r.Error, strings.Join(r.Problems, "; "), "it failed"))
+			err = errors.New(textutil.FirstNonEmpty(r.Error, strings.Join(r.Problems, "; "), "it failed"))
 		}
 		if err != nil {
 			st.Skipped = append(st.Skipped, s.Value+": "+err.Error())

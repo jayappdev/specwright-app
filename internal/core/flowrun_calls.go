@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flowwright/internal/bigout"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -171,9 +172,9 @@ func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name
 		data[k] = v
 	}
 	h.flowPublish(fr, "tool.result", fmt.Sprintf("%s %s · %dms", name, map[bool]string{true: "ok", false: "failed"}[res.OK], res.DurationMS), data)
-	record(res.OK, res.DurationMS, firstNonEmpty(res.Error, map[bool]string{true: "", false: fmt.Sprintf("exit code %d", res.ExitCode)}[res.OK]))
+	record(res.OK, res.DurationMS, textutil.FirstNonEmpty(res.Error, map[bool]string{true: "", false: fmt.Sprintf("exit code %d", res.ExitCode)}[res.OK]))
 	if !res.OK {
-		msg := firstNonEmpty(res.Error, fmt.Sprintf("exit code %d", res.ExitCode))
+		msg := textutil.FirstNonEmpty(res.Error, fmt.Sprintf("exit code %d", res.ExitCode))
 		if t := strings.TrimSpace(res.Output); t != "" {
 			if len(t) > 600 {
 				t = "…" + strings.ToValidUTF8(t[len(t)-600:], "")

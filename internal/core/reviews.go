@@ -21,6 +21,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/harness"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 	"flowwright/internal/trace"
 )
 
@@ -313,7 +314,7 @@ func (h *Hub) reviewAgent(step, prompt string) (string, error) {
 	h.mu.RLock()
 	name, model, wfID := h.agentName, h.model, ""
 	if h.wf != nil {
-		model, wfID = h.reviewModel(firstNonEmpty(h.wf.Model, h.model)), h.wf.ID
+		model, wfID = h.reviewModel(textutil.FirstNonEmpty(h.wf.Model, h.model)), h.wf.ID
 	}
 	h.mu.RUnlock()
 	drv, err := h.Agents.Get(name)
@@ -352,10 +353,10 @@ func (h *Hub) reviewAgent(step, prompt string) (string, error) {
 		u.PremiumRequests = res.PremiumRequests
 	}
 	u.DurationMS = time.Since(start).Milliseconds()
-	h.ledgerAI(h.Root(), firstNonEmpty(wfID, "speckit"), step+".review", model, err != nil, u)
+	h.ledgerAI(h.Root(), textutil.FirstNonEmpty(wfID, "speckit"), step+".review", model, err != nil, u)
 	out := strings.TrimSpace(res.Text)
 	if out == "" || !strings.Contains(out, "```") {
-		out = strings.TrimSpace(firstNonEmpty(out+"\n"+text.String(), text.String()))
+		out = strings.TrimSpace(textutil.FirstNonEmpty(out+"\n"+text.String(), text.String()))
 	}
 	if err != nil {
 		return out, err

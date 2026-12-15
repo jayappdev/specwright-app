@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"flowwright/internal/builtin"
+	"flowwright/internal/textutil"
 )
 
 // saveKnowledgeForTool runs one save_knowledge call.
@@ -62,7 +63,7 @@ func (h *Hub) saveKnowledgeForTool(_ context.Context, a builtin.SaveKnowledgeArg
 	var notes string
 	if content != "" {
 		// SaveKnowledgeNotes adds the notes file, saves and indexes
-		n := KnowledgeNotes{Title: firstNonEmpty(strings.TrimSpace(a.Title), kb.Name), Markdown: content, Name: kb.Name, Desc: kb.Desc}
+		n := KnowledgeNotes{Title: textutil.FirstNonEmpty(strings.TrimSpace(a.Title), kb.Name), Markdown: content, Name: kb.Name, Desc: kb.Desc}
 		if found {
 			if len(added) > 0 || kb.Desc != "" {
 				if kb, err = h.SaveKnowledgeBase(kb); err != nil {

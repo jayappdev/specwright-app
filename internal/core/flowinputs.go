@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // A flow's inputs reach its steps as text ({{inputs.name}}), whatever the
@@ -24,7 +25,7 @@ import (
 // flowInputValue checks and builds one input's value from what the runner
 // sent: its text and the files attached to it.
 func flowInputValue(root string, in flow.Input, text string, files []string) (string, error) {
-	label := firstNonEmpty(in.Label, in.Name)
+	label := textutil.FirstNonEmpty(in.Label, in.Name)
 	var paths []string
 	for _, f := range files {
 		p, err := inputFilePath(root, f)

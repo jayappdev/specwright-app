@@ -21,6 +21,7 @@ import (
 
 	"flowwright/internal/apphome"
 	"flowwright/internal/bus"
+	"flowwright/internal/fsutil"
 )
 
 // Run is the summary row of one recorded run.
@@ -251,7 +252,7 @@ func (s *Store) saveRun(r Run) error {
 	if err != nil {
 		return err
 	}
-	if err := writeAtomic(s.metaPath(r.ID), b); err != nil {
+	if err := fsutil.WriteFileAtomic(s.metaPath(r.ID), b, 0o600); err != nil {
 		return err
 	}
 	return s.dbPutRunJSON(r, b)
@@ -279,7 +280,7 @@ func (s *Store) SetRunMeta(id string, archived *bool, group *string) error {
 	if err != nil {
 		return err
 	}
-	if err := writeAtomic(s.metaPath(r.ID), b); err != nil {
+	if err := fsutil.WriteFileAtomic(s.metaPath(r.ID), b, 0o600); err != nil {
 		return err
 	}
 	return s.dbPutRunJSON(r, b)
@@ -601,14 +602,6 @@ func (s *Store) Replay(ctx context.Context, runID string, speed float64, emit fu
 		emit(e)
 	}
 	return nil
-}
-
-func writeAtomic(path string, b []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }
 
 // Redactor removes token-shaped strings and registered secret values,

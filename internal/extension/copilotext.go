@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/fsutil"
 	"fmt"
 	"io"
 	"io/fs"
@@ -319,7 +320,7 @@ func CopyCopilotExt(root, name string, overwrite bool, replaced func(abs string)
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 			return err
 		}
-		return copyFile(filepath.Join(src, filepath.FromSlash(rel)), to, info.Mode().Perm())
+		return fsutil.CopyFile(filepath.Join(src, filepath.FromSlash(rel)), to, info.Mode().Perm())
 	})
 	if err != nil {
 		return "", err
@@ -333,23 +334,6 @@ func CopyCopilotExt(root, name string, overwrite bool, replaced func(abs string)
 		return "", err
 	}
 	return dst, nil
-}
-
-func copyFile(from, to string, perm fs.FileMode) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm|0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // HasProjectCopilotExts reports whether root has any Copilot extensions.

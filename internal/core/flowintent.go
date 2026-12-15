@@ -19,6 +19,7 @@ import (
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 	"flowwright/internal/memory"
+	"flowwright/internal/textutil"
 )
 
 // WizIntent is how the person wants the work to run.
@@ -292,7 +293,7 @@ func (h *Hub) describeSources(in *WizIntent) {
 				s.Detail = "a connector that no longer exists: leave it out"
 				continue
 			}
-			s.Label = firstNonEmpty(s.Label, c.Name)
+			s.Label = textutil.FirstNonEmpty(s.Label, c.Name)
 			d := connectorDetail(*c, sameTool[c.Tool])
 			if creds, err := h.ConnectorCredentials(c.ID, ""); err == nil {
 				d += connectorCredentialsNote(c.ID, creds)
@@ -312,7 +313,7 @@ func (h *Hub) describeSources(in *WizIntent) {
 		case "kb":
 			for _, k := range kbs {
 				if k.ID == s.Value {
-					s.Label = firstNonEmpty(s.Label, k.Name)
+					s.Label = textutil.FirstNonEmpty(s.Label, k.Name)
 					s.Detail = fmt.Sprintf(`a Context step source {"kind":"kb","kb":%q,"query":"<what to look for>"}, so the AI steps after it get its passages`, k.ID)
 					if k.Desc != "" {
 						s.Detail += " (it holds: " + k.Desc + ")"

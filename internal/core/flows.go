@@ -15,6 +15,7 @@ import (
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // Flow designer: flows are pipelines of tools, AI prompts, merges and
@@ -349,7 +350,7 @@ func (fs *flowsService) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.
 					to := []string{}
 					for _, e := range f.Edges {
 						if e.From == n.ID && e.Branch == b {
-							to = append(to, firstNonEmpty(f.Node(e.To).Title, e.To))
+							to = append(to, textutil.FirstNonEmpty(f.Node(e.To).Title, e.To))
 						}
 					}
 					l := "→ " + flow.BranchLabel(*n, b)

@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/textutil"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -125,7 +126,7 @@ func (h *Hub) GitHubUser() GitHubUser {
 	if g.Name == "" {
 		g.Name = gitUserName(ctx, env)
 	}
-	g.First = firstNonEmpty(firstName(g.Name), g.Login)
+	g.First = textutil.FirstNonEmpty(firstName(g.Name), g.Login)
 	if g.First != "" {
 		g.Why = ""
 	}
@@ -170,7 +171,7 @@ func ghWhy(err error, out []byte, ctxErr error) string {
 		if i := strings.IndexByte(msg, '\n'); i > 0 {
 			msg = msg[:i]
 		}
-		return "The GitHub CLI could not reach GitHub: " + clipText(firstNonEmpty(msg, err.Error()), 160)
+		return "The GitHub CLI could not reach GitHub: " + clipText(textutil.FirstNonEmpty(msg, err.Error()), 160)
 	}
 	return "The GitHub CLI gave no account."
 }

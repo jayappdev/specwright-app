@@ -18,6 +18,7 @@ import (
 
 	"flowwright/internal/builtin"
 	"flowwright/internal/extension"
+	"flowwright/internal/textutil"
 )
 
 // askBefore: the built-ins an agent needs a person's yes for, and what
@@ -57,7 +58,7 @@ func (h *Hub) agentActionAllowed(ctx context.Context, name string, args map[stri
 	}
 	ans := h.AskPermission(ctx, extension.PermissionRequest{Agent: agent, Tool: name, Input: input})
 	if !ans.Allow {
-		return fmt.Errorf("not allowed: %s", firstNonEmpty(ans.Message, "the person did not let the AI "+what))
+		return fmt.Errorf("not allowed: %s", textutil.FirstNonEmpty(ans.Message, "the person did not let the AI "+what))
 	}
 	return nil
 }
@@ -88,7 +89,7 @@ func (h *Hub) agentNetworkAllowed(ctx context.Context, name string, args map[str
 	ans := h.AskPermission(ctx, extension.PermissionRequest{Agent: agent, Tool: name,
 		Input: map[string]any{"description": "The AI wants to " + what, "url": raw}})
 	if !ans.Allow {
-		return fmt.Errorf("not allowed: %s", firstNonEmpty(ans.Message, "the person did not let the AI "+what))
+		return fmt.Errorf("not allowed: %s", textutil.FirstNonEmpty(ans.Message, "the person did not let the AI "+what))
 	}
 	return nil
 }

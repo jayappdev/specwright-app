@@ -18,6 +18,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/textutil"
 	"sort"
 	"strings"
 	"time"
@@ -78,7 +79,7 @@ func (s *Store) AddLesson(l Lesson) (Lesson, error) {
 	if s.db == nil {
 		return Lesson{}, ErrNoDB
 	}
-	l.Text = clip(strings.TrimSpace(s.red.String(l.Text)), 1000)
+	l.Text = textutil.Clip(strings.TrimSpace(s.red.String(l.Text)), 1000)
 	if l.Text == "" {
 		return Lesson{}, errors.New("a lesson needs some text")
 	}
@@ -138,7 +139,7 @@ func (s *Store) UpdateLesson(id int64, text string, off bool) error {
 	if s.db == nil {
 		return ErrNoDB
 	}
-	text = clip(strings.TrimSpace(s.red.String(text)), 1000)
+	text = textutil.Clip(strings.TrimSpace(s.red.String(text)), 1000)
 	if text == "" {
 		return errors.New("a lesson needs some text")
 	}
@@ -203,7 +204,7 @@ func (s *Store) RecordToolCall(c ToolCall) error {
 		}
 	}
 	_, err := s.db.Exec(`INSERT INTO tool_calls(at, workspace, tool, source, ok, duration_ms, error, args, run_id, flow, step) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-		c.At.UnixNano(), c.Workspace, c.Tool, c.Source, boolInt(c.OK), c.DurationMS, clip(s.red.String(strings.TrimSpace(c.Error)), 600), args, c.RunID, c.Flow, c.Step)
+		c.At.UnixNano(), c.Workspace, c.Tool, c.Source, boolInt(c.OK), c.DurationMS, textutil.Clip(s.red.String(strings.TrimSpace(c.Error)), 600), args, c.RunID, c.Flow, c.Step)
 	return err
 }
 

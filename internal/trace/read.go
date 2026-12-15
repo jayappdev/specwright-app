@@ -30,12 +30,3 @@ func k(n int) string {
 	}
 	return fmt.Sprint(n)
 }
-
-func firstNonEmpty(a ...string) string {
-	for _, s := range a {
-		if s != "" {
-			return s
-		}
-	}
-	return ""
-}

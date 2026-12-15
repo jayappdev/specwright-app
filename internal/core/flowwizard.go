@@ -37,6 +37,7 @@ import (
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // WizardDir is where wizard sessions are saved, in the workspace.
@@ -614,9 +615,9 @@ func (h *Hub) WizardApply(id, draftID, name string) (FlowState, error) {
 		return FlowState{}, fmt.Errorf("no draft %q", draftID)
 	}
 	f := d.Flow
-	f.Name = firstNonEmpty(strings.TrimSpace(name), f.Name, d.Title)
+	f.Name = textutil.FirstNonEmpty(strings.TrimSpace(name), f.Name, d.Title)
 	f.ID = flow.UniqueID(root, flow.Slug(f.Name))
-	f.Description = firstNonEmpty(f.Description, d.Summary)
+	f.Description = textutil.FirstNonEmpty(f.Description, d.Summary)
 	f.Designed = "Made with the flow wizard: “" + clipText(s.Request, 200) + "”."
 	if f.Context.Text == "" && s.Plan != "" {
 		f.Context.Text = wizContext(s)
@@ -727,7 +728,7 @@ func (s *WizardSession) brief() string {
 				b.WriteString("\nQUESTIONS AND THE USER'S ANSWERS:\n")
 				answered = true
 			}
-			fmt.Fprintf(&b, "- %s (%s): %s\n  Answer: %s\n", q.ID, firstNonEmpty(q.Req, q.Topic), q.Text, q.Answer)
+			fmt.Fprintf(&b, "- %s (%s): %s\n  Answer: %s\n", q.ID, textutil.FirstNonEmpty(q.Req, q.Topic), q.Text, q.Answer)
 		}
 	}
 	var open []string
@@ -814,7 +815,7 @@ Update the requirements with the user's answers: keep the ids, mark a requiremen
 		Secrets      []WizSecret   `json:"secrets"`
 	}
 	if err := json.Unmarshal([]byte(firstJSON(jsonReply(text))), &got); err != nil || len(got.Requirements) == 0 {
-		err = fmt.Errorf("the AI did not return the requirements (%v)", firstNonEmpty(fmt.Sprint(err), "none"))
+		err = fmt.Errorf("the AI did not return the requirements (%v)", textutil.FirstNonEmpty(fmt.Sprint(err), "none"))
 		s.Log[len(s.Log)-1].Error = err.Error()
 		return err
 	}
@@ -957,7 +958,7 @@ Reply with ONLY this JSON, no explanation and no code fences:
 		New     []json.RawMessage `json:"newTools"`
 	}
 	if err := json.Unmarshal([]byte(firstJSON(jsonReply(text))), &got); err != nil || strings.TrimSpace(got.Plan) == "" {
-		err = fmt.Errorf("the AI did not return a plan (%v)", firstNonEmpty(fmt.Sprint(err), "empty"))
+		err = fmt.Errorf("the AI did not return a plan (%v)", textutil.FirstNonEmpty(fmt.Sprint(err), "empty"))
 		s.Log[len(s.Log)-1].Error = err.Error()
 		return err
 	}
@@ -1055,7 +1056,7 @@ func (s *WizardSession) draftBrief() string {
 	if len(s.Spec.Secrets) > 0 {
 		b.WriteString("\nSecrets: give each as an input of type secret named as here, used only in the tool arguments that need it:\n")
 		for _, x := range s.Spec.Secrets {
-			fmt.Fprintf(&b, "- %s (for %s)\n", x.Name, firstNonEmpty(x.UsedBy, "a tool"))
+			fmt.Fprintf(&b, "- %s (for %s)\n", x.Name, textutil.FirstNonEmpty(x.UsedBy, "a tool"))
 		}
 	}
 	return b.String()
@@ -1154,7 +1155,7 @@ func (h *Hub) wizRevise(root string, s *WizardSession, draftID, feedback string)
 		return fmt.Errorf("no draft %q", draftID)
 	}
 	var b strings.Builder
-	b.WriteString(firstNonEmpty(feedback, "Fix its problems and make it more reliable.") + "\n")
+	b.WriteString(textutil.FirstNonEmpty(feedback, "Fix its problems and make it more reliable.") + "\n")
 	if len(d.Runs) > 0 {
 		last := d.Runs[len(d.Runs)-1]
 		if st, err := h.FlowRun(last); err == nil {
@@ -1164,7 +1165,7 @@ func (h *Hub) wizRevise(root string, s *WizardSession, draftID, feedback string)
 			}
 			for _, x := range st.Steps {
 				if x.Status == "failed" {
-					fmt.Fprintf(&b, "\nStep %s failed: %s", firstNonEmpty(x.Title, x.ID), clipText(x.Error, 300))
+					fmt.Fprintf(&b, "\nStep %s failed: %s", textutil.FirstNonEmpty(x.Title, x.ID), clipText(x.Error, 300))
 				}
 			}
 			b.WriteString("\n")
@@ -1172,7 +1173,7 @@ func (h *Hub) wizRevise(root string, s *WizardSession, draftID, feedback string)
 	}
 	b.WriteString("\nThe flow must still meet these requirements:\n" + s.draftBrief())
 	base := d.Flow
-	summary := fmt.Sprintf("Revising %s v%d: %s", d.Title, d.Version, clipText(firstNonEmpty(feedback, "fix and improve"), 80))
+	summary := fmt.Sprintf("Revising %s v%d: %s", d.Title, d.Version, clipText(textutil.FirstNonEmpty(feedback, "fix and improve"), 80))
 	h.wizProgress(s, "drafts", summary)
 	start := time.Now()
 	res, err := h.DesignFlows(DesignRequest{Prompt: b.String(), Base: &base, Options: 1, Min: 1, Model: s.Model, NoAI: s.Intent.noAI()})
@@ -1180,7 +1181,7 @@ func (h *Hub) wizRevise(root string, s *WizardSession, draftID, feedback string)
 	s.Usage.Add(res.Usage)
 	e.Answer = clipText2(strings.Join(res.Raw, "\n\n---\n\n"), wizLogText)
 	if err == nil && len(res.Options) == 0 {
-		err = errors.New("the AI returned no revision that could be read: " + firstNonEmpty(strings.Join(res.Notes, " "), "no options"))
+		err = errors.New("the AI returned no revision that could be read: " + textutil.FirstNonEmpty(strings.Join(res.Notes, " "), "no options"))
 	}
 	if err != nil {
 		e.Error = err.Error()

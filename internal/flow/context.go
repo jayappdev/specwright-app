@@ -26,6 +26,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -96,11 +97,11 @@ func (f *Flow) checkContext(n Node, parents []string, add func(node, level, form
 	}
 	for i, s := range n.Sources {
 		name := fmt.Sprintf("%s › source %d", label, i+1)
-		if !contains(CtxKinds, s.Kind) {
+		if !slices.Contains(CtxKinds, s.Kind) {
 			add(n.ID, "error", "%s: %q is not a kind of source.", name, s.Kind)
 			continue
 		}
-		if s.Priority != "" && !contains(CtxPriorities, s.Priority) {
+		if s.Priority != "" && !slices.Contains(CtxPriorities, s.Priority) {
 			add(n.ID, "error", "%s: priority is high, normal or low.", name)
 		}
 		switch {

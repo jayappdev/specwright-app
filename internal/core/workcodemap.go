@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"flowwright/internal/harness"
+	"flowwright/internal/textutil"
 )
 
 // CodeMapQuery is one code_map call.
@@ -135,7 +136,7 @@ func (h *Hub) CodeMapAnswer(q CodeMapQuery) (string, error) {
 			b.WriteString("Nothing in the code map matches: search the code with text_search, or the baseline with search_knowledge.\n")
 		}
 	default:
-		fmt.Fprintf(&b, "# Code map (%s/index.md, commit %s", m.Path, firstNonEmpty(m.Commit, "?"))
+		fmt.Fprintf(&b, "# Code map (%s/index.md, commit %s", m.Path, textutil.FirstNonEmpty(m.Commit, "?"))
 		if !m.Current {
 			b.WriteString(", older than the code")
 		}
@@ -321,7 +322,7 @@ func worksTouching(dir, file, req string) []string {
 			if file != "" {
 				for _, x := range im.Files {
 					if x.Path != "" && (strings.HasSuffix(file, x.Path) || strings.HasSuffix(x.Path, file)) {
-						why = append(why, firstNonEmpty(x.Why, "changed")+" (risk "+firstNonEmpty(x.Risk, "?")+")")
+						why = append(why, textutil.FirstNonEmpty(x.Why, "changed")+" (risk "+textutil.FirstNonEmpty(x.Risk, "?")+")")
 					}
 				}
 			}

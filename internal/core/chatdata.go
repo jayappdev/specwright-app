@@ -20,6 +20,7 @@ import (
 
 	"flowwright/internal/builtin"
 	"flowwright/internal/chat"
+	"flowwright/internal/textutil"
 )
 
 const (
@@ -96,7 +97,7 @@ func (d *chatData) load(item chat.Data) (string, error) {
 // item is one data item for the AI: whole when it is small (and the
 // budget allows), else its catalog entry.
 func (d *chatData) item(it chat.Data, budget *int) string {
-	title := firstNonEmpty(it.Title, it.Name)
+	title := textutil.FirstNonEmpty(it.Title, it.Name)
 	e, indexed := d.cat[it.Name]
 	if it.Bytes <= chatSmallData && *budget >= it.Bytes {
 		c, err := d.st.GetData(d.s.Flow, d.s.ID, it.Name)
@@ -240,7 +241,7 @@ func (d *chatData) runDataTool(ctx context.Context, c chatCall, n int) (chat.Ste
 	switch c.Tool {
 	case "data.query":
 		run.Title = "Query the session data"
-		q := firstNonEmpty(c.args["sql"], c.args["query"])
+		q := textutil.FirstNonEmpty(c.args["sql"], c.args["query"])
 		pub("running")
 		if d.x == nil {
 			err = fmt.Errorf("the session's data cannot be queried: %v", d.err)
@@ -259,7 +260,7 @@ func (d *chatData) runDataTool(ctx context.Context, c chatCall, n int) (chat.Ste
 		}
 	default:
 		run.Title = "Search the documents"
-		q := firstNonEmpty(c.args["query"], c.args["q"], c.Message)
+		q := textutil.FirstNonEmpty(c.args["query"], c.args["q"], c.Message)
 		pub("running")
 		if d.x == nil {
 			err = fmt.Errorf("the session's documents cannot be searched: %v", d.err)

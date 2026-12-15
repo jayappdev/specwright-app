@@ -21,8 +21,8 @@ package apphome
 import (
 	"encoding/json"
 	"errors"
+	"flowwright/internal/fsutil"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -152,7 +152,7 @@ func RequestMove(r Request) error {
 		return err
 	}
 	_ = os.Remove(errorFile())
-	return writeJSON(requestFile(), r)
+	return fsutil.WriteJSON(requestFile(), r, 0o644)
 }
 
 // CancelMove withdraws a request.
@@ -204,7 +204,7 @@ func Move(inUse func(dataDir string) bool, log func(string)) error {
 	}
 	_ = os.Remove(errorFile())
 	_ = os.Remove(requestFile())
-	return writeJSON(movedFile(), Moved{At: now(), Backups: backups})
+	return fsutil.WriteJSON(movedFile(), Moved{At: now(), Backups: backups}, 0o644)
 }
 
 // moveTree copies from to to, checks the copy, keeps from as a backup
@@ -220,7 +220,7 @@ func moveTree(from, to string) (string, error) {
 	}
 	tmp := to + ".moving"
 	_ = os.RemoveAll(tmp)
-	if err := copyTree(from, tmp); err != nil {
+	if err := fsutil.CopyTree(from, tmp, func(rel string, _ fs.DirEntry) bool { return skipped(rel) }); err != nil {
 		_ = os.RemoveAll(tmp)
 		return "", fmt.Errorf("copying %s: %w", from, err)
 	}
@@ -247,56 +247,6 @@ func moveTree(from, to string) (string, error) {
 // belong to the processes that made them)
 func skipped(rel string) bool {
 	return rel == "windows" || strings.HasPrefix(rel, "windows"+string(filepath.Separator))
-}
-
-func copyTree(from, to string) error {
-	return filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(from, p)
-		if skipped(rel) {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		dst := filepath.Join(to, rel)
-		info, err := os.Lstat(p)
-		if err != nil {
-			return err
-		}
-		switch {
-		case info.Mode()&os.ModeSymlink != 0:
-			t, err := os.Readlink(p)
-			if err != nil {
-				return err
-			}
-			return os.Symlink(t, dst)
-		case d.IsDir():
-			return os.MkdirAll(dst, info.Mode().Perm()|0o700)
-		case info.Mode().IsRegular():
-			return copyFile(p, dst, info.Mode().Perm())
-		}
-		return nil // sockets and the like: not files to keep
-	})
-}
-
-func copyFile(from, to string, perm fs.FileMode) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // sameTree checks that every file of from is in to, with the same size.
@@ -366,12 +316,4 @@ func readJSON(p string, v any) error {
 		return err
 	}
 	return json.Unmarshal(b, v)
-}
-
-func writeJSON(p string, v any) error {
-	b, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(p, b, 0o600)
 }

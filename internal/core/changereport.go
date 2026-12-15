@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"flowwright/internal/builtin"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -244,7 +245,7 @@ func ChangeReportMarkdown(w TrackWork, project string) string {
 	}
 	fmt.Fprintf(&b, "| Folder | `%s` |\n| Verdict | **%s** |\n", w.Folder, verdict)
 	if w.Baseline.Exists {
-		fmt.Fprintf(&b, "| Baseline | %d requirements, commit %s |\n", w.Baseline.Requirements, firstNonEmpty(w.Baseline.Commit, "unknown"))
+		fmt.Fprintf(&b, "| Baseline | %d requirements, commit %s |\n", w.Baseline.Requirements, textutil.FirstNonEmpty(w.Baseline.Commit, "unknown"))
 	}
 	fmt.Fprintf(&b, "| Prepared | %s, by FlowWright |\n\n", time.Now().Format("2 January 2006"))
 	if w.Impact != nil && len(w.Impact.Requirements)+len(w.Impact.Files) > 0 {
@@ -268,7 +269,7 @@ func ChangeReportMarkdown(w TrackWork, project string) string {
 		if len(w.Impact.Files) > 0 {
 			b.WriteString("\n| File | Why | Risk |\n|---|---|---|\n")
 			for _, f := range w.Impact.Files {
-				fmt.Fprintf(&b, "| `%s` | %s | %s |\n", f.Path, cell(f.Why), firstNonEmpty(f.Risk, "-"))
+				fmt.Fprintf(&b, "| `%s` | %s | %s |\n", f.Path, cell(f.Why), textutil.FirstNonEmpty(f.Risk, "-"))
 			}
 		}
 		b.WriteString("\n")

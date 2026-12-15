@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"flowwright/internal/speckit"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -72,7 +73,7 @@ func (h *Hub) SpecProjects() ([]SpecProject, error) {
 			dir = filepath.Join(root, n)
 		}
 		st := speckit.Status(dir)
-		p := SpecProject{Name: n, Label: firstNonEmpty(n, filepath.Base(root)+" (top folder)"), Current: n == cur,
+		p := SpecProject{Name: n, Label: textutil.FirstNonEmpty(n, filepath.Base(root)+" (top folder)"), Current: n == cur,
 			Version: st.Version, Integration: st.Integration, Constitution: st.Constitution}
 		var w *workflow.Workflow
 		if p.Current {
@@ -163,7 +164,7 @@ func (h *Hub) SwitchSpecProject(project string) (WorkspaceState, error) {
 		dir = filepath.Join(root, project)
 	}
 	if !speckit.Status(dir).Initialized {
-		return WorkspaceState{}, fmt.Errorf("%s has no Spec Kit project yet: set it up on Spec workflow › Input", firstNonEmpty(project, "the top folder"))
+		return WorkspaceState{}, fmt.Errorf("%s has no Spec Kit project yet: set it up on Spec workflow › Input", textutil.FirstNonEmpty(project, "the top folder"))
 	}
 	if err := h.selectProject(project); err != nil {
 		return WorkspaceState{}, err

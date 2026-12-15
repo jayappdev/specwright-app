@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // Flow command approval.
@@ -112,7 +113,7 @@ func (h *Hub) flowCommands(root string, f *flow.Flow) []FlowCommand {
 		if n.Type != "transform" || n.Op != "command" || strings.TrimSpace(n.Expr) == "" {
 			continue
 		}
-		out = append(out, FlowCommand{Step: n.ID, Title: firstNonEmpty(n.Title, n.ID), Command: n.Expr, Approved: ok[commandHash(n.Expr)]})
+		out = append(out, FlowCommand{Step: n.ID, Title: textutil.FirstNonEmpty(n.Title, n.ID), Command: n.Expr, Approved: ok[commandHash(n.Expr)]})
 	}
 	for _, e := range outwardEntries(f) { // built-ins that send data out (outward.go)
 		e.Approved = ok[commandHash(e.Command)]

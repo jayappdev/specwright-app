@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, item, out string) (string, error) {
@@ -17,12 +18,12 @@ func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.
 		clipped, _ := clip(out)
 		fr.Update(func(st *FlowRunState) {
 			st.Status = "review"
-			st.Review = &FlowReview{Step: n.ID, Title: firstNonEmpty(n.Title, n.ID), Type: n.Type, Output: clipped}
+			st.Review = &FlowReview{Step: n.ID, Title: textutil.FirstNonEmpty(n.Title, n.ID), Type: n.Type, Output: clipped}
 			s := fr.Step(n.ID)
 			s.Status, s.Output = "review", clipped
 		})
 		h.flowState(fr)
-		h.flowPublish(fr, "flow.review", "Waiting for your review of "+firstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID, "node": n.ID})
+		h.flowPublish(fr, "flow.review", "Waiting for your review of "+textutil.FirstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID, "node": n.ID})
 		var dec FlowDecision
 		select {
 		case dec = <-fr.Decide:
@@ -34,7 +35,7 @@ func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.
 		switch dec.Action {
 		case "continue", "":
 			fr.Update(func(st *FlowRunState) { fr.Step(n.ID).Status = "done" })
-			h.flowPublish(fr, "gate.approved", "Accepted "+firstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID})
+			h.flowPublish(fr, "gate.approved", "Accepted "+textutil.FirstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID})
 			h.flowState(fr)
 			return out, nil
 		case "no-more-reviews":
@@ -45,7 +46,7 @@ func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.
 			return out, nil
 		case "stop":
 			fr.Update(func(st *FlowRunState) { fr.Step(n.ID).Status = "done" })
-			h.flowPublish(fr, "gate.rejected", "Stopped at "+firstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID})
+			h.flowPublish(fr, "gate.rejected", "Stopped at "+textutil.FirstNonEmpty(n.Title, n.ID), map[string]any{"_step": n.ID})
 			return "", errFlowStopped
 		case "edit":
 			h.learnFromEdit(fr, n.ID, out, dec.Output) // a small correction is a lesson (lessons.go)
@@ -129,23 +130,23 @@ func (h *Hub) saveImprovement(root string, fr *flowRun, n *flow.Node, kind, text
 	case "refine":
 		if cur.Type == "ai" {
 			cur.Prompt = strings.TrimRight(cur.Prompt, "\n") + "\n\nAlso: " + text
-			msg = fmt.Sprintf("%s: added to the prompt: %q", firstNonEmpty(cur.Title, cur.ID), text)
+			msg = fmt.Sprintf("%s: added to the prompt: %q", textutil.FirstNonEmpty(cur.Title, cur.ID), text)
 		} else {
-			added := insertAfter(f, cur.ID, flow.Node{Type: "transform", Op: "ai", Title: "Refine " + firstNonEmpty(cur.Title, cur.ID), Template: text})
-			msg = fmt.Sprintf("added the AI step %q after %s", added, firstNonEmpty(cur.Title, cur.ID))
+			added := insertAfter(f, cur.ID, flow.Node{Type: "transform", Op: "ai", Title: "Refine " + textutil.FirstNonEmpty(cur.Title, cur.ID), Template: text})
+			msg = fmt.Sprintf("added the AI step %q after %s", added, textutil.FirstNonEmpty(cur.Title, cur.ID))
 		}
 	case "command":
 		// the person typed this command in the review panel: it is approved
 		if err := h.approveCommandTexts(root, []string{text}); err != nil {
 			h.flowPublish(fr, "error", "could not approve the saved command: "+err.Error(), map[string]any{"_step": n.ID})
 		}
-		added := insertAfter(f, cur.ID, flow.Node{Type: "transform", Op: "command", Title: "Command after " + firstNonEmpty(cur.Title, cur.ID), Expr: text})
-		msg = fmt.Sprintf("added the command step %q after %s", added, firstNonEmpty(cur.Title, cur.ID))
+		added := insertAfter(f, cur.ID, flow.Node{Type: "transform", Op: "command", Title: "Command after " + textutil.FirstNonEmpty(cur.Title, cur.ID), Expr: text})
+		msg = fmt.Sprintf("added the command step %q after %s", added, textutil.FirstNonEmpty(cur.Title, cur.ID))
 	case "settings":
 		x, y, id, typ := cur.X, cur.Y, cur.ID, cur.Type
 		*cur = *n
 		cur.X, cur.Y, cur.ID, cur.Type = x, y, id, typ
-		msg = fmt.Sprintf("saved the new settings of %s", firstNonEmpty(cur.Title, cur.ID))
+		msg = fmt.Sprintf("saved the new settings of %s", textutil.FirstNonEmpty(cur.Title, cur.ID))
 	}
 	if err := flow.Save(root, f); err != nil {
 		return

@@ -40,6 +40,7 @@ import (
 	"flowwright/internal/chat"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -146,7 +147,7 @@ func (h *Hub) chatflowInfo(f *flow.Flow) ChatflowInfo {
 	info.Setup = []string{}
 	for _, id := range f.ChatSetup() {
 		if n := f.Node(id); n != nil && n.Type != "start" {
-			info.Setup = append(info.Setup, firstNonEmpty(n.Title, n.ID))
+			info.Setup = append(info.Setup, textutil.FirstNonEmpty(n.Title, n.ID))
 		}
 	}
 	info.CostLimit, info.Skills = c.CostLimit, f.Skills
@@ -320,7 +321,7 @@ func (h *Hub) DeleteChatSession(flowID, id string) error {
 
 // chatPublish tells the UI a session changed.
 func (h *Hub) chatPublish(s chat.Session, summary string) {
-	h.Bus.Publish(bus.Event{Type: "chat.session", Summary: firstNonEmpty(summary, s.Title),
+	h.Bus.Publish(bus.Event{Type: "chat.session", Summary: textutil.FirstNonEmpty(summary, s.Title),
 		Data: map[string]any{"flow": s.Flow, "session": s.ID, "status": s.Status}})
 }
 
@@ -342,7 +343,7 @@ func (h *Hub) chatEnv(ctx context.Context, f *flow.Flow) (map[string]string, []s
 	var ss []extension.Secret
 	var names []string
 	for _, s := range f.Secrets {
-		ss = append(ss, extension.Secret{Name: s.Name, Desc: firstNonEmpty(s.Desc, "Needed by the Chatflow "+f.Name), Source: "auto"})
+		ss = append(ss, extension.Secret{Name: s.Name, Desc: textutil.FirstNonEmpty(s.Desc, "Needed by the Chatflow "+f.Name), Source: "auto"})
 		names = append(names, s.Name)
 	}
 	vals, err := h.ResolveSecrets(ctx, extension.Extension{Name: f.Name, Desc: "The Chatflow " + f.Name + " needs these to start a session", Secrets: ss})
@@ -519,7 +520,7 @@ func (h *Hub) chatSetupWait(root string, sess chat.Session, runID string, first 
 	}
 	res, err := h.FlowRun(runID)
 	if err == nil && res.Status != "done" {
-		err = fmt.Errorf("the setup did not finish (%s): %s", res.Status, firstNonEmpty(res.Error, "see the run in Flows › Runs"))
+		err = fmt.Errorf("the setup did not finish (%s): %s", res.Status, textutil.FirstNonEmpty(res.Error, "see the run in Flows › Runs"))
 	}
 	if err != nil {
 		h.chatSetupFailed(st, sess, runID, err, first)
@@ -537,7 +538,7 @@ func (h *Hub) chatSetupWait(root string, sess chat.Session, runID string, first 
 		}
 		content = h.Store.Redactor().String(content)
 		name := "setup-" + s.ID + "." + contentExt(content)
-		_, _ = st.PutData(sess.Flow, sess.ID, chat.Data{Name: name, Step: s.ID, Title: firstNonEmpty(s.Title, s.ID), Setup: true}, content)
+		_, _ = st.PutData(sess.Flow, sess.ID, chat.Data{Name: name, Step: s.ID, Title: textutil.FirstNonEmpty(s.Title, s.ID), Setup: true}, content)
 	}
 	upd, _ := st.Update(sess.Flow, sess.ID, func(x *chat.Session) {
 		x.Status, x.SetupAt, x.Error = "ready", time.Now(), ""
@@ -760,7 +761,7 @@ func (h *Hub) answerChat(ctx context.Context, cancel context.CancelFunc, root st
 		used.Add(own)
 		mine.Add(own)
 		soFarLast = reported
-		model = firstNonEmpty(meter.modelName(res), model)
+		model = textutil.FirstNonEmpty(meter.modelName(res), model)
 		reply := strings.TrimSpace(res.Text)
 		if reply == "" {
 			reply = strings.TrimSpace(text.String())
@@ -992,7 +993,7 @@ func (h *Hub) ExportChatSession(flowID, id string) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s\n\n_%s · session %s · started %s_\n", firstNonEmpty(s.Title, "Chat"), s.FlowName, s.ID, s.Created.Format("2006-01-02 15:04"))
+	fmt.Fprintf(&b, "# %s\n\n_%s · session %s · started %s_\n", textutil.FirstNonEmpty(s.Title, "Chat"), s.FlowName, s.ID, s.Created.Format("2006-01-02 15:04"))
 	if len(s.Inputs) > 0 {
 		b.WriteString("\n**Inputs:** ")
 		var parts []string
@@ -1032,7 +1033,7 @@ func (h *Hub) ExportChatSession(flowID, id string) (string, error) {
 			}
 		}
 	}
-	rel := filepath.ToSlash(filepath.Join("out", "chats", slugify(firstNonEmpty(s.Title, "chat"))+"-"+time.Now().Format("20060102-150405")+".md"))
+	rel := filepath.ToSlash(filepath.Join("out", "chats", slugify(textutil.FirstNonEmpty(s.Title, "chat"))+"-"+time.Now().Format("20060102-150405")+".md"))
 	abs := filepath.Join(root, filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return "", err
@@ -1089,5 +1090,5 @@ func slugify(s string) string {
 	if len(s) > 50 {
 		s = strings.Trim(s[:50], "-")
 	}
-	return firstNonEmpty(s, "chat")
+	return textutil.FirstNonEmpty(s, "chat")
 }

@@ -15,6 +15,7 @@ package trace
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -130,7 +131,7 @@ func Lint(text, system string) EARS {
 				}
 			}
 		}
-		if contains(e.Clauses, "IF") && !then && !thenRE.MatchString(prefix) {
+		if slices.Contains(e.Clauses, "IF") && !then && !thenRE.MatchString(prefix) {
 			add("if-then", "error", "IF without THEN: IF <condition>, THEN THE SYSTEM SHALL <response>.")
 		}
 	}
@@ -225,15 +226,6 @@ func lastKw(cs []string) string {
 func hasErr(fs []Finding, code string) bool {
 	for _, f := range fs {
 		if f.Code == code {
-			return true
-		}
-	}
-	return false
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
 			return true
 		}
 	}

@@ -23,6 +23,7 @@ import (
 
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // ToolConnection is a tool's saved parameters for the project.
@@ -130,7 +131,7 @@ func (h *Hub) RunConnector(tool string, args map[string]string) (ConnectorData, 
 		return ConnectorData{}, errors.New(strings.Join(r.Problems, "; "))
 	}
 	if !r.OK {
-		return ConnectorData{}, fmt.Errorf("%s did not run: %s", tool, firstNonEmpty(r.Error, clipText(r.Output, 300)))
+		return ConnectorData{}, fmt.Errorf("%s did not run: %s", tool, textutil.FirstNonEmpty(r.Error, clipText(r.Output, 300)))
 	}
 	out := h.Store.Redactor().String(r.Output)
 	ext := contentExt(out)

@@ -12,6 +12,7 @@ package flow
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -98,7 +99,7 @@ func (f *Flow) checkAIDecision(n Node, add func(node, level, format string, a ..
 	if n.Confidence < 0 || n.Confidence > 100 {
 		add(n.ID, "error", "%s: confidence is 0 to 100%%.", label)
 	}
-	if n.Unsure != "" && !contains(UnsureModes, n.Unsure) {
+	if n.Unsure != "" && !slices.Contains(UnsureModes, n.Unsure) {
 		add(n.ID, "error", "%s: when unsure it asks, takes Otherwise, or accepts the AI's choice.", label)
 	}
 	for _, b := range n.Branches {

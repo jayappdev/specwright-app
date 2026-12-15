@@ -10,6 +10,7 @@ import (
 
 	"flowwright/internal/flow"
 	"flowwright/internal/memory"
+	"flowwright/internal/textutil"
 )
 
 // memoryOff: whether memory is off for this Chatflow
@@ -78,7 +79,7 @@ func (h *Hub) ExportChatMemory(flowID string) (string, error) {
 	all, _ := db.Find(memory.Everywhere, memory.Query{Kinds: []string{memory.Preference}, Limit: 200})
 	sums, _ := db.Summaries(fam, "", 50)
 	var b strings.Builder
-	fmt.Fprintf(&b, "# What %s remembers\n\nExported %s from this project's memory (.codegen/memory.db).", firstNonEmpty(f.Name, f.ID), time.Now().Format("2006-01-02 15:04"))
+	fmt.Fprintf(&b, "# What %s remembers\n\nExported %s from this project's memory (.codegen/memory.db).", textutil.FirstNonEmpty(f.Name, f.ID), time.Now().Format("2006-01-02 15:04"))
 	if h.memoryOff(root, f) {
 		b.WriteString(" Memory is off for this Chatflow: nothing new is learned or sent.")
 	}

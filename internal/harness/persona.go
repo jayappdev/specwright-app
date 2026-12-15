@@ -11,6 +11,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"errors"
+	"flowwright/internal/fsutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -261,11 +262,7 @@ func SavePersona(root, text string) (Persona, error) {
 	if err := os.MkdirAll(PersonaDir(root), 0o755); err != nil {
 		return p, err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(p.Text), 0o644); err != nil {
-		return p, err
-	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := fsutil.WriteFileAtomic(path, []byte(p.Text), 0o644); err != nil {
 		return p, err
 	}
 	for _, o := range oldIDs(p.ID) { // the file under its old id is replaced

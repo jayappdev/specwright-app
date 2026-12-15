@@ -24,6 +24,7 @@ import (
 
 	"flowwright/internal/builtin"
 	"flowwright/internal/harness"
+	"flowwright/internal/textutil"
 	"flowwright/internal/trace"
 	"flowwright/internal/workflow"
 )
@@ -354,7 +355,7 @@ func (h *Hub) WorkRecord(ref, step, query string) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s\n%s · %s/", w.Title, firstNonEmpty(w.Track, w.Kind), w.Ref)
+	fmt.Fprintf(&b, "# %s\n%s · %s/", w.Title, textutil.FirstNonEmpty(w.Track, w.Kind), w.Ref)
 	if w.Kind != "feature" && w.Kind != "baseline" {
 		if w.Closed {
 			b.WriteString(" · closed")

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/fsutil"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -409,11 +410,7 @@ func Save(project string, f Feature, t File) error {
 		return err
 	}
 	p := filepath.Join(project, filepath.FromSlash(f.Dir), FileName)
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return fsutil.WriteFileAtomic(p, append(b, '\n'), 0o644)
 }
 
 // FixCase puts the EARS keywords of requirements ids (all, when empty) in

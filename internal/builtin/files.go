@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flowwright/internal/fsutil"
 	"fmt"
 	"io/fs"
 	"os"
@@ -230,25 +231,13 @@ func createDirectory(_ context.Context, b *Box, a args) (string, error) {
 	return fmt.Sprintf("Created %s/", rel), nil
 }
 
+// writeAtomic makes the file's folder if needed and writes the file in
+// one step (see fsutil.WriteFileAtomic).
 func writeAtomic(abs string, data []byte, mode fs.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(abs), "."+filepath.Base(abs)+".sw-*")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
-		return err
-	}
-	_ = tmp.Chmod(mode)
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	return os.Rename(tmp.Name(), abs)
+	return fsutil.WriteFileAtomic(abs, data, mode)
 }
 
 func createFile(_ context.Context, b *Box, a args) (string, error) {

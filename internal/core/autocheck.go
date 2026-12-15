@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"flowwright/internal/agent"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -94,7 +95,7 @@ func (c *autoCheck) Run(ctx context.Context, req agent.Request, emit func(agent.
 	fix := req
 	fix.Model = c.strong
 	fix.Prompt = autoFixNote(rs)
-	if sid := firstNonEmpty(res.SessionID, req.SessionID); sid != "" { // the same conversation: it knows what it changed
+	if sid := textutil.FirstNonEmpty(res.SessionID, req.SessionID); sid != "" { // the same conversation: it knows what it changed
 		fix.SessionID, fix.Resume = sid, true
 	} else {
 		fix.Prompt = req.Prompt + "\n\n" + fix.Prompt

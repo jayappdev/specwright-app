@@ -7,7 +7,9 @@ package trace
 // requirements, by id only. Never a whole document.
 
 import (
+	"flowwright/internal/textutil"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -28,7 +30,7 @@ func (x *Index) Slice(id string) (string, int, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "## %s\n%s\n", it.ID, it.Text)
 	if it.Kind == "task" {
-		fmt.Fprintf(&b, "(%s; %s)\n", firstNonEmpty(it.Phase, "tasks.md"), map[bool]string{true: "ticked done", false: "not done"}[it.Done])
+		fmt.Fprintf(&b, "(%s; %s)\n", textutil.FirstNonEmpty(it.Phase, "tasks.md"), map[bool]string{true: "ticked done", false: "not done"}[it.Done])
 	}
 	// the requirements: its own, and those of its design elements
 	var reqs, des []string
@@ -57,7 +59,7 @@ func (x *Index) Slice(id string) (string, int, error) {
 		if !ok {
 			continue
 		}
-		text, _, err := x.Section(firstNonEmpty(di.Doc, "plan.md"), d, 6000)
+		text, _, err := x.Section(textutil.FirstNonEmpty(di.Doc, "plan.md"), d, 6000)
 		if err != nil {
 			continue
 		}
@@ -71,7 +73,7 @@ func (x *Index) Slice(id string) (string, int, error) {
 				continue
 			}
 			for _, l := range o.Links {
-				if contains(reqs, l) || contains(des, l) {
+				if slices.Contains(reqs, l) || slices.Contains(des, l) {
 					state := "not done"
 					if o.Done {
 						state = "done"

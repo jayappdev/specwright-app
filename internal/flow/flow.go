@@ -21,10 +21,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/fsutil"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -560,7 +562,7 @@ func (c *validator) checkInputs() {
 			add("start", "error", "Two inputs are called %q.", in.Name)
 		}
 		c.inputs[in.Name] = true
-		if !contains(InputTypes, in.Type) {
+		if !slices.Contains(InputTypes, in.Type) {
 			add("start", "error", "Input %q has an unknown type %q.", in.Name, in.Type)
 		}
 		if (in.Type == "choice" || in.Type == "multichoice") && len(in.Options) == 0 {
@@ -576,7 +578,7 @@ func (c *validator) checkInputs() {
 				add("start", "error", "Input %q is a secret: remove its default value, which would be saved in the flow file.", in.Name)
 			}
 			src := in.SecretSource()
-			if !contains(SecretSources, src) {
+			if !slices.Contains(SecretSources, src) {
 				add("start", "error", "Secret %q: unknown source %q (use one of: %s).", in.Name, src, strings.Join(SecretSources, ", "))
 			}
 			if (src == "env" || (src == "auto" && in.Env != "")) && !EnvRE.MatchString(in.Env) {
@@ -608,7 +610,7 @@ func (c *validator) checkSteps() {
 		case "output":
 			outputs++
 		}
-		if !contains(NodeTypes, n.Type) {
+		if !slices.Contains(NodeTypes, n.Type) {
 			add(n.ID, "error", "Unknown step type %q.", n.Type)
 		}
 	}
@@ -721,7 +723,7 @@ func (c *validator) checkVars(n Node, what, tpl string) {
 					add(n.ID, "error", "%s uses {{%s}}, but there is no step with the id %q.%s", what, v, head, c.byID(head))
 				case ln.Type != "loop":
 					add(n.ID, "error", "%s uses {{%s}}, but %s is not a Loop step.", what, v, label(*ln))
-				case !contains(c.loops.Stack[n.ID], head):
+				case !slices.Contains(c.loops.Stack[n.ID], head):
 					add(n.ID, "error", "%s uses {{%s}}, but it does not run inside the loop %s (only the steps between it and its Gather do).", what, v, label(*ln))
 				}
 				break
@@ -830,7 +832,7 @@ func (c *validator) checkContextStep(n Node, parents []string) {
 // checkMergeStep: a Merge step: how it merges, and what.
 func (c *validator) checkMergeStep(n Node, parents []string) {
 	add := c.add
-	if !contains(MergeModes, n.Mode) {
+	if !slices.Contains(MergeModes, n.Mode) {
 		add(n.ID, "error", "%s: choose how to merge.", label(n))
 	}
 	if len(parents) < 2 {
@@ -859,7 +861,7 @@ func (c *validator) checkTransformStep(n Node, parents []string) {
 // checkLoopStep: a Loop step: how it splits its list, and where the list comes from.
 func (c *validator) checkLoopStep(n Node, parents []string) {
 	add := c.add
-	if !contains(SplitModes, firstNonEmptyStr(n.Split, "auto")) {
+	if !slices.Contains(SplitModes, firstNonEmptyStr(n.Split, "auto")) {
 		add(n.ID, "error", "%s: choose how to split the list.", label(n))
 	}
 	if n.Split == "regex" {
@@ -881,7 +883,7 @@ func (c *validator) checkLoopStep(n Node, parents []string) {
 // checkGatherStep: a Gather step: how it gathers the loop's items.
 func (c *validator) checkGatherStep(n Node, parents []string) {
 	add := c.add
-	if !contains(GatherModes, firstNonEmptyStr(n.Mode, "concat")) {
+	if !slices.Contains(GatherModes, firstNonEmptyStr(n.Mode, "concat")) {
 		add(n.ID, "error", "%s: choose how to gather.", label(n))
 	}
 	if n.Mode == "template" && strings.TrimSpace(n.Template) == "" {
@@ -893,7 +895,7 @@ func (c *validator) checkGatherStep(n Node, parents []string) {
 // checkDecisionStep: a Decision step: its paths, their conditions and connections.
 func (c *validator) checkDecisionStep(n Node, parents []string) {
 	f, add := c.f, c.add
-	if !contains(DecisionModes, firstNonEmptyStr(n.Mode, "first")) {
+	if !slices.Contains(DecisionModes, firstNonEmptyStr(n.Mode, "first")) {
 		add(n.ID, "error", "%s: choose whether to take the first matching path or every one.", label(n))
 	}
 	if len(n.Branches) == 0 {
@@ -947,10 +949,10 @@ func (c *validator) checkDecisionStep(n Node, parents []string) {
 // checkFilterStep: a Filter step: keep or drop, the row format and the condition.
 func (c *validator) checkFilterStep(n Node, parents []string) {
 	add := c.add
-	if !contains(FilterModes, firstNonEmptyStr(n.Mode, "keep")) {
+	if !slices.Contains(FilterModes, firstNonEmptyStr(n.Mode, "keep")) {
 		add(n.ID, "error", "%s: choose whether to keep or drop the matching rows.", label(n))
 	}
-	if !contains(RowFormats, firstNonEmptyStr(n.Split, "auto")) {
+	if !slices.Contains(RowFormats, firstNonEmptyStr(n.Split, "auto")) {
 		add(n.ID, "error", "%s: unknown row format %q.", label(n), n.Split)
 	}
 	if err := n.Cond.Check(); err != nil {
@@ -967,7 +969,7 @@ func (c *validator) checkAggregateStep(n Node, parents []string) {
 	if err := CheckAggregate(n); err != nil {
 		add(n.ID, "error", "%s: %v", label(n), err)
 	}
-	if !contains(RowFormats, firstNonEmptyStr(n.Split, "auto")) {
+	if !slices.Contains(RowFormats, firstNonEmptyStr(n.Split, "auto")) {
 		add(n.ID, "error", "%s: unknown row format %q.", label(n), n.Split)
 	}
 	if n.Mode == "window" {
@@ -983,7 +985,7 @@ func (c *validator) checkAggregateStep(n Node, parents []string) {
 // checkOutputStep: an Output step: its format and its actions.
 func (c *validator) checkOutputStep(n Node, parents []string) {
 	add := c.add
-	if !contains(Formats, n.Format) {
+	if !slices.Contains(Formats, n.Format) {
 		add(n.ID, "error", "%s: choose a format (md, txt, html, csv or json).", label(n))
 	}
 	c.checkVars(n, label(n), n.Template)
@@ -1147,15 +1149,6 @@ func label(n Node) string {
 		return n.Title
 	}
 	return n.ID
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // --- storage ----------------------------------------------------------------
@@ -1369,11 +1362,7 @@ func Save(root string, f *Flow) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return fsutil.WriteFileAtomic(p, b, 0o644)
 }
 
 // Delete removes a flow file (its imported assets stay).

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // Run is one flow run in progress: its state (St, guarded by Mu), the flow
@@ -61,7 +62,7 @@ func StepStates(f *flow.Flow) []FlowStepState {
 	out := make([]FlowStepState, 0, len(order))
 	for _, id := range order {
 		n := f.Node(id)
-		out = append(out, FlowStepState{ID: n.ID, Title: firstNonEmpty(n.Title, n.ID), Type: n.Type, Tool: n.Tool, Status: "pending"})
+		out = append(out, FlowStepState{ID: n.ID, Title: textutil.FirstNonEmpty(n.Title, n.ID), Type: n.Type, Tool: n.Tool, Status: "pending"})
 	}
 	return out
 }
@@ -96,13 +97,4 @@ func (fr *Run) Events() int {
 	fr.Mu.Lock()
 	defer fr.Mu.Unlock()
 	return fr.Seq
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, x := range s {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }

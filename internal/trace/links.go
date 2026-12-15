@@ -6,8 +6,10 @@ package trace
 // requirement; and the gaps.
 
 import (
+	"flowwright/internal/textutil"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -46,7 +48,7 @@ func Designs(d Doc) []Item {
 			links = unique(reqRef.FindAllString(body, -1))
 		}
 		text := strings.TrimSpace(strings.TrimPrefix(body, strings.SplitN(body, "\n", 2)[0]))
-		out = append(out, Item{ID: m[1], Kind: "design", Title: strings.TrimSpace(m[2]), Text: firstLine(text), Hash: hashOf(body),
+		out = append(out, Item{ID: m[1], Kind: "design", Title: strings.TrimSpace(m[2]), Text: textutil.FirstLine(text), Hash: hashOf(body),
 			Section: s.Title(), Line: s.Line, Doc: d.Name, Links: links})
 	}
 	return out
@@ -247,7 +249,7 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 			for _, l := range it.Links {
 				if d, ok := byID[l]; ok && d.Kind == "design" {
 					for _, r := range d.Links {
-						if !contains(tasks[r], it.ID) && strings.HasPrefix(r, "FR-") {
+						if !slices.Contains(tasks[r], it.ID) && strings.HasPrefix(r, "FR-") {
 							tasks[r] = append(tasks[r], it.ID)
 							if it.Done {
 								done[r]++
@@ -371,15 +373,6 @@ func slicesContains(list []string, s string) bool {
 		}
 	}
 	return false
-}
-
-func firstLine(s string) string {
-	for _, ln := range strings.Split(s, "\n") {
-		if t := strings.TrimSpace(ln); t != "" {
-			return t
-		}
-	}
-	return ""
 }
 
 // ---- export ----

@@ -26,6 +26,7 @@ import (
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
 
 	"flowwright/internal/sqlitex"
+	"flowwright/internal/textutil"
 )
 
 // IndexFile is the index's name in a session's folder.
@@ -207,7 +208,7 @@ func (x *Index) Add(d Data, content string) (Entry, error) {
 	if err := x.remove(d.Name); err != nil {
 		return Entry{}, err
 	}
-	e := Entry{Name: d.Name, Title: firstNonEmpty(d.Title, d.Name), Bytes: len(content), stamp: stampOf(d)}
+	e := Entry{Name: d.Name, Title: textutil.FirstNonBlank(d.Title, d.Name), Bytes: len(content), stamp: stampOf(d)}
 	cols, rows, isTable := ParseTable(content)
 	if isTable { // (named before the transaction: the index has one connection)
 		e.Table = x.tableName(d.Name)
@@ -813,15 +814,6 @@ func SplitPassages(text string) []Section {
 	}
 	flush()
 	return out
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if strings.TrimSpace(x) != "" {
-			return x
-		}
-	}
-	return ""
 }
 
 // Around gives the n passages before p and the n after it in the same

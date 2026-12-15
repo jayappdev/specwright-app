@@ -3,6 +3,7 @@ package harness
 import (
 	"encoding/json"
 	"errors"
+	"flowwright/internal/fsutil"
 	"os"
 	"path/filepath"
 	"slices"
@@ -52,11 +53,7 @@ func SavePeople(root string, ps []Person) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return fsutil.WriteFileAtomic(p, append(b, '\n'), 0o644)
 }
 
 func cleanPeople(ps []Person) ([]Person, error) {

@@ -11,12 +11,13 @@ import (
 
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // secretInput gets a secret input's value: what was typed in the run form
 // (saved to the keychain when asked), else from where the input says.
 func (h *Hub) secretInput(in flow.Input, typed string, o *FlowRunOptions) (string, error) {
-	label, src, ref := firstNonEmpty(in.Label, in.Name), in.SecretSource(), in.KeychainFor()
+	label, src, ref := textutil.FirstNonEmpty(in.Label, in.Name), in.SecretSource(), in.KeychainFor()
 	if typed != "" {
 		if slices.Contains(o.SaveSecrets, in.Name) {
 			if err := h.SaveToKeychain(ref, typed); err != nil {
@@ -80,7 +81,7 @@ func (h *Hub) promptSecrets(ctx context.Context, fr *flowRun) error {
 			vals[in.Name] = v
 			continue
 		}
-		ask = append(ask, extension.Secret{Name: in.Name, Desc: firstNonEmpty(strings.TrimSpace(in.Label+" "+in.Description), in.Name), Source: "ask"})
+		ask = append(ask, extension.Secret{Name: in.Name, Desc: textutil.FirstNonEmpty(strings.TrimSpace(in.Label+" "+in.Description), in.Name), Source: "ask"})
 	}
 	if len(ask) > 0 {
 		asker := h.sec.asker()
@@ -99,7 +100,7 @@ func (h *Hub) promptSecrets(ctx context.Context, fr *flowRun) error {
 	}
 	for _, in := range o.AskSecrets {
 		if vals[in.Name] == "" && in.Required {
-			return fmt.Errorf("%s was not provided", firstNonEmpty(in.Label, in.Name))
+			return fmt.Errorf("%s was not provided", textutil.FirstNonEmpty(in.Label, in.Name))
 		}
 	}
 	fr.Update(func(st *FlowRunState) {

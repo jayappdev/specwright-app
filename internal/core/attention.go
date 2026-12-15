@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"flowwright/internal/bus"
+	"flowwright/internal/textutil"
 )
 
 // NotifySettings: which waits notify, and from how long a run counts as
@@ -152,7 +153,7 @@ func (h *Hub) attentionOf(e bus.Event, s NotifySettings) (title, msg, key string
 		case "done", "succeeded", "finished", "completed":
 			return st.name + " finished", "It took " + took.String() + ".", "end:" + e.RunID
 		case "failed", "error":
-			return st.name + " failed", firstNonEmpty(str("reason"), "It stopped with an error") + " (after " + took.String() + ").", "end:" + e.RunID
+			return st.name + " failed", textutil.FirstNonEmpty(str("reason"), "It stopped with an error") + " (after " + took.String() + ").", "end:" + e.RunID
 		}
 		return "", "", "" // stopped by the person, or paused: nothing to tell
 	case "flow.review":
@@ -169,7 +170,7 @@ func (h *Hub) attentionOf(e bus.Event, s NotifySettings) (title, msg, key string
 		if !s.Gates || str("status") != "paused" || e.Step == "" || e.Step == PlaygroundStep {
 			return "", "", ""
 		}
-		return "A Spec workflow step waits for your approval", "Step “" + firstNonEmpty(h.stepTitle(e.Step), e.Step) + "” is done: review it and approve it to go on.", "gate:" + e.Step + ":" + e.RunID
+		return "A Spec workflow step waits for your approval", "Step “" + textutil.FirstNonEmpty(h.stepTitle(e.Step), e.Step) + "” is done: review it and approve it to go on.", "gate:" + e.Step + ":" + e.RunID
 	}
 	return "", "", ""
 }
@@ -209,7 +210,7 @@ func (h *Hub) runName(e bus.Event) string {
 		return "Ask AI"
 	}
 	if e.Step != "" {
-		return "Step “" + firstNonEmpty(h.stepTitle(e.Step), e.Step) + "”"
+		return "Step “" + textutil.FirstNonEmpty(h.stepTitle(e.Step), e.Step) + "”"
 	}
 	return "A run"
 }

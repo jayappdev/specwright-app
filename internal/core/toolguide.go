@@ -20,6 +20,7 @@ import (
 
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // SaveToolGuide saves a tool's usage guide (nil removes it).
@@ -45,7 +46,7 @@ func (h *Hub) GenerateToolGuide(e extension.Extension, model, ask string) (ToolG
 	}
 	cur, _ := json.MarshalIndent(map[string]any{"params": e.Params, "output": e.Output, "secrets": e.Secrets, "tests": e.Tests, "guide": e.Guide}, "", "  ")
 	var b strings.Builder
-	fmt.Fprintf(&b, "You write the usage guide of a tool used as a step in automation flows. Read how it is run and its source, then explain what it is for and give worked examples a user can run.\n\nTOOL: %s\nDESCRIPTION: %s\nKIND: %s\nCOMMAND: %s\n", e.Name, e.Desc, firstNonEmpty(e.Kind, "script"), e.Command)
+	fmt.Fprintf(&b, "You write the usage guide of a tool used as a step in automation flows. Read how it is run and its source, then explain what it is for and give worked examples a user can run.\n\nTOOL: %s\nDESCRIPTION: %s\nKIND: %s\nCOMMAND: %s\n", e.Name, e.Desc, textutil.FirstNonEmpty(e.Kind, "script"), e.Command)
 	b.WriteString("\nWHAT IT DECLARES NOW (parameters, output, secrets, test cases, the current guide):\n" + clipText(string(cur), 20000) + "\n")
 	b.WriteString("\nSOURCE:\n" + toolSource(root, e) + "\n")
 	if ask = strings.TrimSpace(ask); ask != "" {

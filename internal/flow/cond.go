@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -84,7 +85,7 @@ func (c *Cond) Check() error {
 	if c == nil || len(c.Rules) == 0 {
 		return fmt.Errorf("add at least one condition")
 	}
-	if c.Match != "" && !contains(CondMatches, c.Match) {
+	if c.Match != "" && !slices.Contains(CondMatches, c.Match) {
 		return fmt.Errorf("unknown match %q", c.Match)
 	}
 	for i, r := range c.Rules {

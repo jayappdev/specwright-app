@@ -13,6 +13,7 @@ import (
 
 	"flowwright/internal/extension"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // SearchHistory finds runs of the open project (all projects when none is
@@ -60,7 +61,7 @@ func (h *Hub) agentHistorySearch(args map[string]any) (string, error) {
 			return "", err
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "Run %s: %s (%s, %s, %s)\n", r.ID, firstNonEmpty(r.Title, r.Workflow, r.Step), firstNonEmpty(r.Kind, "workflow"), r.State, r.Started.Local().Format("2006-01-02 15:04"))
+		fmt.Fprintf(&b, "Run %s: %s (%s, %s, %s)\n", r.ID, textutil.FirstNonEmpty(r.Title, r.Workflow, r.Step), textutil.FirstNonEmpty(r.Kind, "workflow"), r.State, r.Started.Local().Format("2006-01-02 15:04"))
 		if r.Results != "" {
 			fmt.Fprintf(&b, "Results folder: %s\n", r.Results)
 		}
@@ -87,7 +88,7 @@ func (h *Hub) agentHistorySearch(args map[string]any) (string, error) {
 	for _, x := range hits {
 		r := x.Run
 		snip := strings.NewReplacer(store.HitStart, "**", store.HitEnd, "**", "\n", " ").Replace(x.Snippet)
-		fmt.Fprintf(&b, "\n- %s · %s · %s · %s · %s (%d match%s, in %s): %s", r.ID, firstNonEmpty(r.Title, r.Workflow, r.Step), firstNonEmpty(r.Kind, "workflow"), r.State,
+		fmt.Fprintf(&b, "\n- %s · %s · %s · %s · %s (%d match%s, in %s): %s", r.ID, textutil.FirstNonEmpty(r.Title, r.Workflow, r.Step), textutil.FirstNonEmpty(r.Kind, "workflow"), r.State,
 			localTime(r.Started), x.Matches, map[bool]string{true: "", false: "es"}[x.Matches == 1], x.Field, snip)
 	}
 	return b.String(), nil

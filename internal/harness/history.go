@@ -10,6 +10,7 @@ package harness
 
 import (
 	"errors"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -183,7 +184,7 @@ func LintPersona(p Persona, builtin *Persona) []string {
 		}
 		for _, c := range contradictions {
 			if c.re.MatchString(ln) {
-				out = append(out, fmt.Sprintf("Line %d (%q) may contradict the workflow: %s. The workflow's rules win, so the line has no effect", lineOf(p.Text, ln, n), clip(strings.TrimSpace(ln), 70), c.rule))
+				out = append(out, fmt.Sprintf("Line %d (%q) may contradict the workflow: %s. The workflow's rules win, so the line has no effect", lineOf(p.Text, ln, n), textutil.Clip(strings.TrimSpace(ln), 70), c.rule))
 				break
 			}
 		}
@@ -233,13 +234,6 @@ func title(step string) string {
 		return ""
 	}
 	return strings.ToUpper(step[:1]) + step[1:]
-}
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
 }
 
 // lineOf is the line number of a body line in the whole file, as the

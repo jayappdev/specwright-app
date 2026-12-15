@@ -26,6 +26,7 @@ import (
 
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // RerunRequest asks to run a finished run again from one step.
@@ -146,7 +147,7 @@ func (h *Hub) trialOptions(f *flow.Flow, base FlowRunState, reuse map[string]Reu
 func trialFrom(base FlowRunState) *FlowTrial {
 	t := &FlowTrial{BaseRun: base.ID}
 	if base.Trial != nil {
-		t.BaseRun = firstNonEmpty(base.Trial.BaseRun, base.ID)
+		t.BaseRun = textutil.FirstNonEmpty(base.Trial.BaseRun, base.ID)
 		t.Steps = append(t.Steps, base.Trial.Steps...)
 	}
 	return t
@@ -188,12 +189,12 @@ func (h *Hub) RerunFromStep(r RerunRequest) (FlowRunState, error) {
 	var edited []string
 	for id, out := range r.Received {
 		if !parents[id] {
-			return FlowRunState{}, fmt.Errorf("%s does not give %s its input", id, firstNonEmpty(n.Title, n.ID))
+			return FlowRunState{}, fmt.Errorf("%s does not give %s its input", id, textutil.FirstNonEmpty(n.Title, n.ID))
 		}
 		was, ok := reuse[id]
 		if !ok {
 			pn := f.Node(id)
-			return FlowRunState{}, fmt.Errorf("the result of %s cannot be changed here (it did not finish in the run, or it is part of a loop)", firstNonEmpty(pn.Title, id))
+			return FlowRunState{}, fmt.Errorf("the result of %s cannot be changed here (it did not finish in the run, or it is part of a loop)", textutil.FirstNonEmpty(pn.Title, id))
 		}
 		if was.Output != out {
 			reuse[id] = ReusedStep{Output: out, Branches: was.Branches}
@@ -263,7 +264,7 @@ func (h *Hub) SaveTrialAsVersion(runID string) (FlowState, error) {
 	}
 	var names []string
 	for _, ts := range st.Trial.Steps {
-		names = append(names, firstNonEmpty(ts.Node.Title, ts.ID))
+		names = append(names, textutil.FirstNonEmpty(ts.Node.Title, ts.ID))
 	}
 	res, err := h.SaveFlowVersion(st.FlowID, *f)
 	if err != nil {
@@ -402,7 +403,7 @@ func (h *Hub) PlanRerun(runID, stepID string) (RerunPlan, error) {
 		}
 	}
 	reuse := h.trialReuse(root, f, base, changed)
-	p := RerunPlan{StepID: stepID, Title: firstNonEmpty(n.Title, n.ID), Inputs: f.Inputs, Values: map[string]string{}, Received: []RerunInput{}, Reused: []string{}, Rerun: []string{}}
+	p := RerunPlan{StepID: stepID, Title: textutil.FirstNonEmpty(n.Title, n.ID), Inputs: f.Inputs, Values: map[string]string{}, Received: []RerunInput{}, Reused: []string{}, Rerun: []string{}}
 	if p.Inputs == nil {
 		p.Inputs = []flow.Input{}
 	}
@@ -417,7 +418,7 @@ func (h *Hub) PlanRerun(runID, stepID string) (RerunPlan, error) {
 			continue
 		}
 		r, ok := reuse[id]
-		p.Received = append(p.Received, RerunInput{ID: id, Title: firstNonEmpty(pn.Title, id), Output: r.Output, Editable: ok})
+		p.Received = append(p.Received, RerunInput{ID: id, Title: textutil.FirstNonEmpty(pn.Title, id), Output: r.Output, Editable: ok})
 	}
 	order, _ := f.Order()
 	for _, id := range order {
@@ -426,9 +427,9 @@ func (h *Hub) PlanRerun(runID, stepID string) (RerunPlan, error) {
 			continue
 		}
 		if _, ok := reuse[id]; ok {
-			p.Reused = append(p.Reused, firstNonEmpty(x.Title, id))
+			p.Reused = append(p.Reused, textutil.FirstNonEmpty(x.Title, id))
 		} else {
-			p.Rerun = append(p.Rerun, firstNonEmpty(x.Title, id))
+			p.Rerun = append(p.Rerun, textutil.FirstNonEmpty(x.Title, id))
 		}
 	}
 	return p, nil

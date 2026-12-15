@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"flowwright/internal/bigout"
+	"flowwright/internal/textutil"
 	"fmt"
 	"net"
 	"net/http"
@@ -273,12 +274,12 @@ func (b *Bridge) handleCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if changed { // a fixed extension: run the new version only if the user says so
-		ans := b.p.AskPermission(r.Context(), PermissionRequest{Agent: firstNonBlank(req.Agent, "agent"), Tool: e.Name, Input: map[string]any{
+		ans := b.p.AskPermission(r.Context(), PermissionRequest{Agent: textutil.FirstNonBlank(req.Agent, "agent"), Tool: e.Name, Input: map[string]any{
 			"description": fmt.Sprintf("Run the changed version of %s: the files of its Copilot extension (%s) changed and are not approved yet. Approve it on the Tools screen to keep the change.", e.Name, e.Dir),
 			"arguments":   req.Arguments,
 			"unapproved":  true}}) // never allowed by a mode or a saved rule (core/approvals.go)
 		if !ans.Allow {
-			writeJSON(w, RunResult{Error: firstNonBlank(ans.Message, "The user did not allow running the changed version of "+e.Name+".")})
+			writeJSON(w, RunResult{Error: textutil.FirstNonBlank(ans.Message, "The user did not allow running the changed version of "+e.Name+".")})
 			return
 		}
 	}

@@ -21,6 +21,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // outwardTool says a built-in can send data out (some calls of it).
@@ -52,7 +53,7 @@ func outwardEntries(f *flow.Flow) []FlowCommand {
 		}
 	}
 	for _, n := range f.Nodes {
-		title := firstNonEmpty(n.Title, n.ID)
+		title := textutil.FirstNonEmpty(n.Title, n.ID)
 		if n.Type == "tool" {
 			add(n.ID, title, n.Tool, n.Args, n.Instruction)
 		}
@@ -101,7 +102,7 @@ func (h *Hub) agentOutwardAllowed(ctx context.Context, name string, args map[str
 	}
 	ans := h.AskPermission(ctx, extension.PermissionRequest{Agent: agent, Tool: name, Input: input})
 	if !ans.Allow {
-		return fmt.Errorf("not allowed: %s", firstNonEmpty(ans.Message, "the person did not approve "+desc))
+		return fmt.Errorf("not allowed: %s", textutil.FirstNonEmpty(ans.Message, "the person did not approve "+desc))
 	}
 	return nil
 }

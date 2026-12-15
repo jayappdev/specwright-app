@@ -17,6 +17,7 @@ import (
 
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // SaveFlowTool is the built-in agents change flows with.
@@ -103,7 +104,7 @@ func (h *Hub) agentSaveFlow(args map[string]any) (string, error) {
 			return "", fmt.Errorf("%s was not saved with save_flow; save a new version instead (base_flow_id=%s)", upd, upd)
 		}
 		f.ID, f.Parent, f.Revision = cur.ID, cur.Parent, cur.Revision
-		f.Name = firstNonEmpty(strings.TrimSpace(f.Name), cur.Name)
+		f.Name = textutil.FirstNonEmpty(strings.TrimSpace(f.Name), cur.Name)
 		if versionSuffix.FindString(cur.Name) != "" && versionSuffix.FindString(f.Name) == "" { // keep "(vN)"
 			f.Name = strings.TrimSpace(f.Name) + versionSuffix.FindString(cur.Name)
 		}
@@ -124,7 +125,7 @@ func (h *Hub) agentSaveFlow(args map[string]any) (string, error) {
 			return "", err
 		}
 	default:
-		f.Name = firstNonEmpty(strings.TrimSpace(f.Name), "Flow from the AI")
+		f.Name = textutil.FirstNonEmpty(strings.TrimSpace(f.Name), "Flow from the AI")
 		f.Designed = designed
 		if st, err = h.SaveFlow(*f); err != nil {
 			return "", err

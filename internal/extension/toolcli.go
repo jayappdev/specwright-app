@@ -16,6 +16,7 @@ package extension
 import (
 	"encoding/json"
 	"flowwright/internal/builtin"
+	"flowwright/internal/textutil"
 	"fmt"
 	"io"
 	"net/http"
@@ -41,7 +42,7 @@ func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
   "$CODEGEN_TOOL" tool <name> '<arguments JSON>'  run one (arguments: a JSON object; - reads it from stdin)`)
 		return 0
 	}
-	c := &bridgeClient{url: url, tok: tok, hc: &http.Client{Timeout: 15 * time.Minute}, agent: firstNonBlank(os.Getenv("CODEGEN_AGENT_ID"), agentID())}
+	c := &bridgeClient{url: url, tok: tok, hc: &http.Client{Timeout: 15 * time.Minute}, agent: textutil.FirstNonBlank(os.Getenv("CODEGEN_AGENT_ID"), agentID())}
 	// a call of a built-in tool goes straight to the app: asking for the
 	// whole list first (every tool's schema) cost a second round trip on
 	// every call (P16). One turned off by policy is refused by the app.
@@ -177,15 +178,9 @@ func toolArgs(rest []string, stdin io.Reader, stderr io.Writer) (map[string]any,
 	return a, 0
 }
 
-func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		s = s[:i]
-	}
-	if len(s) > 160 {
-		s = s[:160] + "…"
-	}
-	return s
-}
+// firstLine is a description's first line, short enough for one row of
+// the tool list.
+func firstLine(s string) string { return textutil.Clip(textutil.FirstLine(s), 160) }
 
 // ownToolCommand: the shell call is only `"$CODEGEN_TOOL" tool …` (this
 // program by its path, or the variable), its words plain or quoted, with

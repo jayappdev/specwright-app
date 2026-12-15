@@ -3,6 +3,7 @@ package flow
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -59,7 +60,7 @@ func ImprovePair(n Node) string {
 // ImproveApproval is who confirms n is done ("done" when not set: a person
 // confirms when the AI thinks it is done).
 func ImproveApproval(n Node) string {
-	if contains(ImproveApprovals, n.Approve) {
+	if slices.Contains(ImproveApprovals, n.Approve) {
 		return n.Approve
 	}
 	return "done"
@@ -112,10 +113,10 @@ func (f *Flow) ImprovePartner(n Node) (string, error) {
 
 // checkImprove validates an Improve step.
 func (f *Flow) checkImprove(n Node, add func(node, level, format string, a ...any)) {
-	if n.Pair != "" && !contains(ImprovePairs, n.Pair) {
+	if n.Pair != "" && !slices.Contains(ImprovePairs, n.Pair) {
 		add(n.ID, "error", "%s: choose whether it pairs with the step before or the step after.", label(n))
 	}
-	if n.Approve != "" && !contains(ImproveApprovals, n.Approve) {
+	if n.Approve != "" && !slices.Contains(ImproveApprovals, n.Approve) {
 		add(n.ID, "error", "%s: unknown approval %q.", label(n), n.Approve)
 	}
 	if n.Rounds < 0 || n.Rounds > MaxImproveRounds {

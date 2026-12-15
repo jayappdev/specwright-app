@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flowwright/internal/apphome"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -119,7 +120,7 @@ func (h *Hub) Observe(name string, args map[string]any, res extension.RunResult)
 	tc := h.testCalls
 	h.mu.RUnlock()
 	h.recordToolCall(store.ToolCall{Tool: name, Source: "agent", OK: res.OK, DurationMS: res.DurationMS, Args: args,
-		Error: firstNonEmpty(res.Error, map[bool]string{true: "", false: fmt.Sprintf("exit code %d", res.ExitCode)}[res.OK])}) // toolstats.go
+		Error: textutil.FirstNonEmpty(res.Error, map[bool]string{true: "", false: fmt.Sprintf("exit code %d", res.ExitCode)}[res.OK])}) // toolstats.go
 	if tc != nil {
 		select {
 		case tc <- testCall{name: name, args: args, res: res}:
@@ -579,7 +580,7 @@ func (h *Hub) GenerateExtensionTrace(r GenerateRequest) (GenTrace, error) {
 	var prompt string
 	if r.Draft != nil {
 		b, _ := json.MarshalIndent(toolForPrompt(*r.Draft), "", "  ")
-		prompt = genInstructions + "\n\nRevise this tool. Runs in: " + firstNonEmpty(r.Draft.Lang, "Node.js") + "\n\n" + fixRequest(r) + "\n\nCurrent tool:\n" + string(b) + whyAsk
+		prompt = genInstructions + "\n\nRevise this tool. Runs in: " + textutil.FirstNonEmpty(r.Draft.Lang, "Node.js") + "\n\n" + fixRequest(r) + "\n\nCurrent tool:\n" + string(b) + whyAsk
 	} else {
 		if strings.TrimSpace(r.Prompt) == "" {
 			return GenTrace{}, errors.New("describe what the tool should do")
@@ -589,7 +590,7 @@ func (h *Hub) GenerateExtensionTrace(r GenerateRequest) (GenTrace, error) {
 	}
 	h.mu.RLock()
 	name := h.agentName
-	model := firstNonEmpty(strings.TrimSpace(r.Model), h.model)
+	model := textutil.FirstNonEmpty(strings.TrimSpace(r.Model), h.model)
 	h.mu.RUnlock()
 	drv, err := h.Agents.Get(name)
 	if err != nil {
@@ -609,7 +610,7 @@ func (h *Hub) GenerateExtensionTrace(r GenerateRequest) (GenTrace, error) {
 		}
 		h.Bus.Publish(bus.Event{Type: "gen." + ev.Type, Summary: ev.Summary})
 	})
-	h.ledgerAI(root, ledgerTools, "generate", firstNonEmpty(res.Model, model), err != nil, meter.usage(res, time.Since(start)))
+	h.ledgerAI(root, ledgerTools, "generate", textutil.FirstNonEmpty(res.Model, model), err != nil, meter.usage(res, time.Since(start)))
 	if err != nil {
 		return GenTrace{}, err
 	}
@@ -825,7 +826,7 @@ func (h *Hub) TestExtensionWith(d extension.Extension, question string, files []
 	h.mu.Lock()
 	h.testCalls = calls
 	name := h.agentName
-	model = firstNonEmpty(model, h.model)
+	model = textutil.FirstNonEmpty(model, h.model)
 	h.mu.Unlock()
 	defer func() { h.mu.Lock(); h.testCalls = nil; h.mu.Unlock() }()
 
@@ -860,7 +861,7 @@ func (h *Hub) TestExtensionWith(d extension.Extension, question string, files []
 		t.event(ev)
 	})
 	elapsed := time.Since(start)
-	h.ledgerAI(root, ledgerTools, "test", firstNonEmpty(res.Model, model), runErr != nil, meter.usage(res, elapsed))
+	h.ledgerAI(root, ledgerTools, "test", textutil.FirstNonEmpty(res.Model, model), runErr != nil, meter.usage(res, elapsed))
 	t.drain(calls)
 	t.showRun(runErr)
 	t.showAnswer(res)

@@ -29,6 +29,7 @@ import (
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
 	"flowwright/internal/safeenv"
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -374,7 +375,7 @@ func buildBrief(root, project, cmd string) string {
 		if !st.Last.OK {
 			state = "failed"
 		}
-		fmt.Fprintf(&b, "The project's build check (%s, by %s) %s:", st.Last.At.Format("2006-01-02 15:04"), firstNonEmpty(st.Last.By, "the person"), state)
+		fmt.Fprintf(&b, "The project's build check (%s, by %s) %s:", st.Last.At.Format("2006-01-02 15:04"), textutil.FirstNonEmpty(st.Last.By, "the person"), state)
 		for _, r := range st.Last.Results {
 			if r.OK {
 				fmt.Fprintf(&b, "\n- %s: `%s` works (%.0fs)", r.ID, r.Command, r.Seconds)
@@ -480,7 +481,7 @@ func detectBuild(dir string) BuildCheck {
 		}
 	}
 	if has("pyproject.toml") || has("requirements.txt") || has("setup.py") {
-		file := firstNonEmpty(map[bool]string{true: "pyproject.toml"}[has("pyproject.toml")], map[bool]string{true: "requirements.txt"}[has("requirements.txt")], "setup.py")
+		file := textutil.FirstNonEmpty(map[bool]string{true: "pyproject.toml"}[has("pyproject.toml")], map[bool]string{true: "requirements.txt"}[has("requirements.txt")], "setup.py")
 		stack("python", "Python", file)
 		need, why := firstMatch(read("pyproject.toml"), `requires-python\s*=\s*"[^\d]*(\d+\.\d+)`), "pyproject.toml"
 		if v := firstMatch(read(".python-version"), `(\d+\.\d+)`); v != "" {
@@ -535,7 +536,7 @@ func detectBuild(dir string) BuildCheck {
 			command(formatID, mvn+" -B -q spotless:apply -DspotlessFiles={regex:.java,.kt}")
 		}
 	}
-	if g := firstNonEmpty(map[bool]string{true: "build.gradle.kts"}[has("build.gradle.kts")], map[bool]string{true: "build.gradle"}[has("build.gradle")]); g != "" {
+	if g := textutil.FirstNonEmpty(map[bool]string{true: "build.gradle.kts"}[has("build.gradle.kts")], map[bool]string{true: "build.gradle"}[has("build.gradle")]); g != "" {
 		stack("gradle", "Java/Kotlin (Gradle)", g)
 		tool("java", "Java/Kotlin (Gradle)", firstMatch(read(g), `(?:languageVersion\.set\(JavaLanguageVersion\.of\(|JavaVersion\.VERSION_(?:1_)?|sourceCompatibility\s*=\s*['"]?)(\d+)`), g)
 		gradle := "gradle"
@@ -547,7 +548,7 @@ func detectBuild(dir string) BuildCheck {
 		command("build", gradle+" build -x test")
 		command("test", gradle+" test")
 	}
-	if f := firstNonEmpty(glob("*.sln"), glob("*.csproj"), glob("*.fsproj")); f != "" {
+	if f := textutil.FirstNonEmpty(glob("*.sln"), glob("*.csproj"), glob("*.fsproj")); f != "" {
 		stack("dotnet", ".NET", f)
 		need, why := firstMatch(read("global.json"), `"version"\s*:\s*"(\d+\.\d+)`), "global.json"
 		if need == "" {

@@ -12,6 +12,7 @@ import (
 
 	"flowwright/internal/builtin"
 	"flowwright/internal/extension"
+	"flowwright/internal/textutil"
 )
 
 func (h *Hub) toolGuidePages() []builtin.GuidePage {
@@ -35,7 +36,7 @@ func (h *Hub) toolGuidePages() []builtin.GuidePage {
 		if g == nil {
 			g = &extension.ToolGuide{}
 		}
-		fmt.Fprintf(&b, "\n## Tool %s\n\nCategory: %s. %s\n", e.Name, catLabel[cats[e.Name].Category], strings.TrimSpace(firstNonEmpty(g.Summary, e.Desc)))
+		fmt.Fprintf(&b, "\n## Tool %s\n\nCategory: %s. %s\n", e.Name, catLabel[cats[e.Name].Category], strings.TrimSpace(textutil.FirstNonEmpty(g.Summary, e.Desc)))
 		if g.Summary != "" && e.Desc != "" && e.Desc != g.Summary {
 			fmt.Fprintf(&b, "\n%s\n", strings.TrimSpace(e.Desc))
 		}
@@ -46,7 +47,7 @@ func (h *Hub) toolGuidePages() []builtin.GuidePage {
 				if p.Required {
 					req = ", required"
 				}
-				fmt.Fprintf(&b, "- %s (%s%s): %s\n", p.Name, firstNonEmpty(p.Type, "string"), req, strings.TrimSpace(p.Desc))
+				fmt.Fprintf(&b, "- %s (%s%s): %s\n", p.Name, textutil.FirstNonEmpty(p.Type, "string"), req, strings.TrimSpace(p.Desc))
 			}
 		}
 		if len(g.When) > 0 {

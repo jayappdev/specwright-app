@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // Host is what the walk over a flow's steps needs from the app: run one
@@ -76,7 +77,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 			}
 		}
 		if skip[id] || blocked != "" {
-			why := firstNonEmpty(blocked, "skipped by you")
+			why := textutil.FirstNonEmpty(blocked, "skipped by you")
 			fr.Update(func(st *FlowRunState) { s := fr.Step(id); s.Status = "skipped"; s.Error = why })
 			status[id] = "skipped"
 			if blocked != "" || n.Type == "loop" {
@@ -88,7 +89,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 					if status[p] == "failed" {
 						status[id] = "failed"
 						if firstErr == nil {
-							firstErr = fmt.Errorf("%s failed, and %s, which runs it again, was skipped", firstNonEmpty(f.Node(p).Title, p), firstNonEmpty(n.Title, id))
+							firstErr = fmt.Errorf("%s failed, and %s, which runs it again, was skipped", textutil.FirstNonEmpty(f.Node(p).Title, p), textutil.FirstNonEmpty(n.Title, id))
 						}
 					}
 				}
@@ -149,7 +150,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 				return ctx.Err()
 			}
 			if err != nil && firstErr == nil {
-				firstErr = fmt.Errorf("%s failed: %v", firstNonEmpty(n.Title, n.ID), err)
+				firstErr = fmt.Errorf("%s failed: %v", textutil.FirstNonEmpty(n.Title, n.ID), err)
 			}
 			continue
 		}
@@ -184,7 +185,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 			} else if flow.ImprovePair(n) == "after" {
 				fr.Update(func(st *FlowRunState) {
 					if s := fr.Step(partner); s != nil && s.Status == "pending" {
-						s.Status, s.Error = "skipped", firstNonEmpty(n.Title, n.ID)+" failed"
+						s.Status, s.Error = "skipped", textutil.FirstNonEmpty(n.Title, n.ID)+" failed"
 					}
 				})
 			}
@@ -207,7 +208,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 		if err != nil {
 			status[id] = "failed"
 			if firstErr == nil && !fixedNext(f, id) {
-				firstErr = fmt.Errorf("%s failed: %v", firstNonEmpty(n.Title, n.ID), err)
+				firstErr = fmt.Errorf("%s failed: %v", textutil.FirstNonEmpty(n.Title, n.ID), err)
 			}
 			continue
 		}
@@ -231,7 +232,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 			fr.Update(func(st *FlowRunState) {
 				for i := range st.Steps {
 					if st.Steps[i].Status == "pending" {
-						st.Steps[i].Status, st.Steps[i].Error = "skipped", "the run stops after "+firstNonEmpty(n.Title, n.ID)
+						st.Steps[i].Status, st.Steps[i].Error = "skipped", "the run stops after "+textutil.FirstNonEmpty(n.Title, n.ID)
 					}
 				}
 			})
@@ -248,7 +249,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 func walkLoop(ctx context.Context, h Host, fr *Run, n *flow.Node, body []string, g string, li flow.LoopInfo, d *flow.Data, status map[string]string, item string, stopped *bool) error {
 	f := fr.Flow
 	start := time.Now()
-	title := firstNonEmpty(n.Title, n.ID)
+	title := textutil.FirstNonEmpty(n.Title, n.ID)
 	setLoop := func(fn func(s *FlowStepState)) {
 		fr.Update(func(st *FlowRunState) {
 			if s := fr.Step(n.ID); s != nil {

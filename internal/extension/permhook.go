@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"flowwright/internal/storage"
+	"flowwright/internal/textutil"
 )
 
 // PermissionHook answers one Copilot CLI "permissionRequest" hook.
@@ -44,14 +45,14 @@ func PermissionHook(in io.Reader, out io.Writer) error {
 		return json.NewEncoder(out).Encode(map[string]any{"behavior": "allow"})
 	}
 	c := &bridgeClient{url: os.Getenv("CODEGEN_BRIDGE_URL"), tok: os.Getenv("CODEGEN_BRIDGE_TOKEN"),
-		hc: &http.Client{Timeout: 15 * time.Minute}, agent: firstNonBlank(os.Getenv("CODEGEN_AGENT_ID"), "copilot")}
+		hc: &http.Client{Timeout: 15 * time.Minute}, agent: textutil.FirstNonBlank(os.Getenv("CODEGEN_AGENT_ID"), "copilot")}
 	var ans PermissionAnswer
 	if err := c.do("POST", "/permission", PermissionRequest{Agent: c.agent, Tool: tool, Input: input}, &ans); err != nil {
 		return nil // no answer: Copilot's default (deny in -p mode)
 	}
 	res := map[string]any{"behavior": "allow"}
 	if !ans.Allow {
-		res = map[string]any{"behavior": "deny", "message": firstNonBlank(ans.Message, "The user denied this.")}
+		res = map[string]any{"behavior": "deny", "message": textutil.FirstNonBlank(ans.Message, "The user denied this.")}
 	}
 	return json.NewEncoder(out).Encode(res)
 }
@@ -123,7 +124,7 @@ func describeCopilotTool(tool string, input map[string]any) {
 	case "extensions_manage":
 		op, _ := input["operation"].(string)
 		name, _ := input["name"].(string)
-		d := "Copilot extension: " + firstNonBlank(op, "manage")
+		d := "Copilot extension: " + textutil.FirstNonBlank(op, "manage")
 		if name != "" {
 			d += " " + name
 		}

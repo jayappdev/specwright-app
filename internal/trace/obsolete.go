@@ -10,6 +10,8 @@ package trace
 
 import (
 	"errors"
+	"flowwright/internal/fsutil"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -100,7 +102,7 @@ func (t *File) Propose(p Proposal) (Proposal, error) {
 	case !markedInDoc(it.Kind):
 		return p, fmt.Errorf("%s is a %s: only requirements (FR) and success criteria (SC) can be marked obsolete", p.Item, it.Kind)
 	case !it.Active():
-		return p, fmt.Errorf("%s is already %s", p.Item, firstNonEmpty(it.Status, "removed"))
+		return p, fmt.Errorf("%s is already %s", p.Item, textutil.FirstNonEmpty(it.Status, "removed"))
 	case strings.TrimSpace(p.Reason) == "":
 		return p, errors.New("give the reason: the clarification, conflict or change that makes it obsolete")
 	}
@@ -175,7 +177,7 @@ func (t *File) SetStatus(id, status, supersededBy, reason, by string, at time.Ti
 			continue
 		}
 		if !it.Active() {
-			return *it, fmt.Errorf("%s is already %s", id, firstNonEmpty(it.Status, "removed"))
+			return *it, fmt.Errorf("%s is already %s", id, textutil.FirstNonEmpty(it.Status, "removed"))
 		}
 		it.Status, it.SupersededBy, it.Reason, it.StatusBy, it.StatusAt = status, supersededBy, reason, by, at
 		return *it, nil
@@ -226,11 +228,7 @@ func Strike(project string, f Feature, it Item) error {
 		if strings.HasSuffix(ln, "\r") {
 			lines[i] += "\r"
 		}
-		tmp := p + ".tmp"
-		if err := os.WriteFile(tmp, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
-			return err
-		}
-		return os.Rename(tmp, p)
+		return fsutil.WriteFileAtomic(p, []byte(strings.Join(lines, "\n")), 0o644)
 	}
 	return fmt.Errorf("%s is not a line of spec.md (\"- **%s**: …\"): strike it through there by hand", it.ID, it.ID)
 }

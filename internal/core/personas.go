@@ -16,6 +16,7 @@ import (
 	"flowwright/internal/bus"
 	"flowwright/internal/chat"
 	"flowwright/internal/harness"
+	"flowwright/internal/textutil"
 	"flowwright/internal/trace"
 )
 
@@ -106,7 +107,7 @@ func (h *Hub) personaPrompt(step string) (string, *harness.Persona, []consulted)
 		if rows := h.openDepartures(); len(rows) > 0 {
 			b.WriteString("\n## Departures from the enterprise standards without an approved waiver\nReport each one, first among your findings: Plan cannot be approved until a waiver is approved or the design complies.\n")
 			for _, r := range rows {
-				fmt.Fprintf(&b, "- %s: %s (%s)\n", r.Standard, r.Reason, firstNonEmpty(r.Design, "no design element named"))
+				fmt.Fprintf(&b, "- %s: %s (%s)\n", r.Standard, r.Reason, textutil.FirstNonEmpty(r.Design, "no design element named"))
 			}
 		}
 	}
@@ -223,7 +224,7 @@ func (h *Hub) searchKBs(ids, queries []string, standard bool) (string, []consult
 }
 
 func writePassage(b *strings.Builder, kb string, p chat.Passage) {
-	src := firstNonEmpty(p.Title, p.Name)
+	src := textutil.FirstNonEmpty(p.Title, p.Name)
 	if p.Heading != "" {
 		src += " › " + p.Heading
 	}
@@ -264,7 +265,7 @@ func (h *Hub) recordConsulted(step, run string, p *harness.Persona, used []consu
 			kind = "enterprise standards"
 		}
 		es = append(es, harness.Entry{Step: step, Persona: personaID(p), Run: run, Action: harness.Consulted, Item: c.KB,
-			Description: fmt.Sprintf("%s %s: %d passages, indexed %s", kind, c.Name, c.Passages, firstNonEmpty(c.Indexed, "never"))})
+			Description: fmt.Sprintf("%s %s: %d passages, indexed %s", kind, c.Name, c.Passages, textutil.FirstNonEmpty(c.Indexed, "never"))})
 	}
 	_ = harness.Append(rec, es...)
 }
@@ -359,7 +360,7 @@ func (h *Hub) DecideWaiver(standard string, approve bool, by, comment string) (H
 		return HarnessView{}, err
 	}
 	a := h.stepAssignment("plan")
-	who := firstNonEmpty(a.Waiver, a.Approver)
+	who := textutil.FirstNonEmpty(a.Waiver, a.Approver)
 	if who == "" {
 		return HarnessView{}, errors.New("name Plan's approver (and its waiver approver, if another person) first")
 	}
@@ -367,7 +368,7 @@ func (h *Hub) DecideWaiver(standard string, approve bool, by, comment string) (H
 		return HarnessView{}, fmt.Errorf("%s approves waivers for Plan (named for this step): decide as %s, or change the waiver approver", who, who)
 	}
 	e := harness.Entry{Step: "plan", Persona: harness.Architect, Person: who, Item: standard, Doc: "plan.md", Hash: rows[i].Hash,
-		Action: harness.WaiverApproved, Description: firstNonEmpty(comment, "Waiver approved: "+rows[i].Reason)}
+		Action: harness.WaiverApproved, Description: textutil.FirstNonEmpty(comment, "Waiver approved: "+rows[i].Reason)}
 	if !approve {
 		e.Action = harness.WaiverRejected
 	}

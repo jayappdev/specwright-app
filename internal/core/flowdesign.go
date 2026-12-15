@@ -15,6 +15,7 @@ import (
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // patterns compiled once (not on every call)
@@ -287,7 +288,7 @@ func designPrompt(r DesignRequest, base *flow.Flow, baseIssues []flow.Issue, too
 		fmt.Fprintf(&b, "- %s: %s", t.Name, clipText(t.Desc, 160))
 		var ps []string
 		for _, p := range t.Params {
-			s := p.Name + " " + firstNonEmpty(p.Type, "string")
+			s := p.Name + " " + textutil.FirstNonEmpty(p.Type, "string")
 			if !p.Required {
 				s += "?"
 			}
@@ -328,7 +329,7 @@ func designPrompt(r DesignRequest, base *flow.Flow, baseIssues []flow.Issue, too
 				fmt.Fprintf(&b, "- %s: %s\n", is.Level, is.Message)
 			}
 		}
-		fmt.Fprintf(&b, "\nWHAT TO IMPROVE:\n%s\n", firstNonEmpty(r.Prompt, "Fix its problems, then make it more reliable: use tools and deterministic steps where it uses AI, check results, and handle the cases it misses."))
+		fmt.Fprintf(&b, "\nWHAT TO IMPROVE:\n%s\n", textutil.FirstNonEmpty(r.Prompt, "Fix its problems, then make it more reliable: use tools and deterministic steps where it uses AI, check results, and handle the cases it misses."))
 		fmt.Fprintf(&b, `
 This is a FIX of the current flow, not a new design. Each option must be the current flow with changes:
 - keep its purpose, its inputs and its outputs; keep every step that still fits, with the same id;
@@ -389,7 +390,7 @@ func parseDesigns(text string) ([]rawDesign, error) {
 		Options []rawDesign `json:"options"`
 	}
 	if err := json.Unmarshal([]byte(firstJSON(jsonReply(text))), &got); err != nil || len(got.Options) == 0 {
-		return nil, fmt.Errorf("the agent did not return flow designs (%v)", firstNonEmpty(fmt.Sprint(err), "no options"))
+		return nil, fmt.Errorf("the agent did not return flow designs (%v)", textutil.FirstNonEmpty(fmt.Sprint(err), "no options"))
 	}
 	return got.Options, nil
 }
@@ -414,17 +415,17 @@ func (h *Hub) checkDesigns(raw []rawDesign, base *flow.Flow, tools []designTool,
 	for _, r := range raw {
 		f, fixes, err := flow.ParseDesigned(r.Flow)
 		if err != nil { // said, not silently dropped
-			*notes = append(*notes, fmt.Sprintf("The option %q could not be read as a flow and was left out: %v", firstNonEmpty(r.Title, "untitled"), err))
+			*notes = append(*notes, fmt.Sprintf("The option %q could not be read as a flow and was left out: %v", textutil.FirstNonEmpty(r.Title, "untitled"), err))
 			continue
 		}
 		fixDesign(f, known)
-		f.Name = firstNonEmpty(strings.TrimSpace(f.Name), r.Title, "Designed flow")
-		f.Description = firstNonEmpty(f.Description, r.Summary)
+		f.Name = textutil.FirstNonEmpty(strings.TrimSpace(f.Name), r.Title, "Designed flow")
+		f.Description = textutil.FirstNonEmpty(f.Description, r.Summary)
 		if base != nil {
 			f.Context, f.Skills, f.MinutesSaved, f.ReviewMinutes = base.Context, base.Skills, base.MinutesSaved, base.ReviewMinutes
 		}
 		f.Layout()
-		o := FlowOption{Title: firstNonEmpty(r.Title, f.Name), Summary: r.Summary, Why: r.Why, Flow: *f, Tools: []string{}, Test: r.Test}
+		o := FlowOption{Title: textutil.FirstNonEmpty(r.Title, f.Name), Summary: r.Summary, Why: r.Why, Flow: *f, Tools: []string{}, Test: r.Test}
 		o.Issues = h.ValidateFlow(*f)
 		if o.Issues == nil {
 			o.Issues = []flow.Issue{}
@@ -506,7 +507,7 @@ func fixDesign(f *flow.Flow, known map[string]bool) {
 		id := n.ID
 		if n.Type == "start" {
 			id = "start"
-			n.Title = firstNonEmpty(n.Title, "Inputs")
+			n.Title = textutil.FirstNonEmpty(n.Title, "Inputs")
 		} else if !nodeIDRE.MatchString(id) || id == "start" {
 			clean := func(x string) string {
 				return strings.Trim(notSlugChars.ReplaceAllString(x, "-"), "-")
@@ -570,7 +571,7 @@ func flowChanges(base, f *flow.Flow) []string {
 	for _, n := range base.Nodes {
 		old[n.ID] = n
 	}
-	label := func(n flow.Node) string { return firstNonEmpty(n.Title, n.ID) }
+	label := func(n flow.Node) string { return textutil.FirstNonEmpty(n.Title, n.ID) }
 	for _, n := range f.Nodes {
 		o, ok := old[n.ID]
 		if !ok {
@@ -634,7 +635,7 @@ func (h *Hub) designAgent(root, prompt, model string) (string, store.Usage, erro
 	var u store.Usage
 	h.mu.RLock()
 	name := h.agentName
-	model = firstNonEmpty(model, h.model)
+	model = textutil.FirstNonEmpty(model, h.model)
 	h.mu.RUnlock()
 	drv, err := h.Agents.Get(name)
 	if err != nil {
@@ -706,7 +707,7 @@ func (h *Hub) SaveFlowVersion(baseID string, f flow.Flow) (FlowState, error) {
 	if err != nil {
 		return FlowState{}, err
 	}
-	family := firstNonEmpty(base.Parent, base.ID)
+	family := textutil.FirstNonEmpty(base.Parent, base.ID)
 	rev := 2
 	if list, err := flow.List(root); err == nil {
 		for _, s := range list {

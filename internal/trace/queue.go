@@ -8,6 +8,7 @@ package trace
 // states and the rules.
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -79,7 +80,7 @@ func (t *File) AddCode(id string, files []string) bool {
 		changed := false
 		for _, f := range files {
 			f = strings.TrimPrefix(strings.TrimSpace(f), "./")
-			if f != "" && !contains(t.Items[i].Code, f) {
+			if f != "" && !slices.Contains(t.Items[i].Code, f) {
 				t.Items[i].Code = append(t.Items[i].Code, f)
 				changed = true
 			}

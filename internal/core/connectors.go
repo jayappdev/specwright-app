@@ -27,6 +27,7 @@ import (
 	"flowwright/internal/chat"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
+	"flowwright/internal/textutil"
 )
 
 // Connector is a tool set up for one data source.
@@ -152,7 +153,7 @@ func (h *Hub) SaveConnector(c Connector) (Connector, error) {
 	defer connMu.Unlock()
 	list := h.loadConnectors(root)
 	if c.ID == "" {
-		base := firstNonEmpty(flow.Slug(c.Name), "connector")
+		base := textutil.FirstNonEmpty(flow.Slug(c.Name), "connector")
 		c.ID = base
 		for n := 2; connectorIndex(list, c.ID) >= 0; n++ {
 			c.ID = fmt.Sprintf("%s-%d", base, n)
@@ -229,7 +230,7 @@ func (h *Hub) UseConnector(ctx context.Context, id string, values map[string]str
 		return "", errors.New(strings.Join(r.Problems, "; "))
 	}
 	if !r.OK {
-		return "", fmt.Errorf("%s did not run: %s", c.Name, firstNonEmpty(r.Error, clipText(r.Output, 400)))
+		return "", fmt.Errorf("%s did not run: %s", c.Name, textutil.FirstNonEmpty(r.Error, clipText(r.Output, 400)))
 	}
 	return h.Store.Redactor().String(r.Output), nil
 }

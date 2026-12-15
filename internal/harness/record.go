@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -210,7 +211,7 @@ func replay(es []Entry, doc string, approvedFn func(version string, e Entry)) Do
 				v = ver{1, 0}
 			}
 			approved = true
-			d.Version, d.Hash = v.String(), firstNonEmpty(e.Hash, d.Hash)
+			d.Version, d.Hash = v.String(), textutil.FirstNonEmpty(e.Hash, d.Hash)
 			d.ApprovedVersion, d.ApprovedBy, d.ApprovedAt, d.ApprovedHash = d.Version, e.Person, e.At, d.Hash
 			if approvedFn != nil {
 				approvedFn(d.Version, e)
@@ -296,13 +297,4 @@ func ControlTable(es []Entry, doc string) string {
 func WithControl(text, table string) string {
 	body := strings.TrimRight(withoutControl(text), "\n")
 	return body + "\n\n" + strings.TrimRight(table, "\n") + "\n"
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, v := range s {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }

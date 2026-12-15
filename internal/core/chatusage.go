@@ -10,6 +10,7 @@ import (
 	"flowwright/internal/agent"
 	"flowwright/internal/chat"
 	"flowwright/internal/store"
+	"flowwright/internal/textutil"
 )
 
 // chatMeter totals one agent run from its events. A driver that reports
@@ -80,7 +81,7 @@ func (m *chatMeter) usage(res agent.Result) chat.Usage {
 func (m *chatMeter) modelName(res agent.Result) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return firstNonEmpty(res.Model, m.model)
+	return textutil.FirstNonEmpty(res.Model, m.model)
 }
 
 // usageOf is a flow run's AI usage, as the chat counts it (nil when it

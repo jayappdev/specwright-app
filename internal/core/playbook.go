@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
 )
 
@@ -47,7 +48,7 @@ func (h *Hub) SavePlaybook(folder, name string) (string, error) {
 	if w.Folder == "" || len(w.Docs) == 0 {
 		return "", errors.New("there is no work to make a playbook from yet")
 	}
-	name = skillSlug(firstNonEmpty(strings.TrimSpace(name), "playbook-"+w.Name))
+	name = skillSlug(textutil.FirstNonEmpty(strings.TrimSpace(name), "playbook-"+w.Name))
 	if _, err := h.projectSkill(root, name); err == nil {
 		return "", fmt.Errorf("there is already a skill called %s: give the playbook another name", name)
 	}
@@ -63,9 +64,9 @@ func playbookMarkdown(w TrackWork, name string) string {
 		kind = strings.ToLower(t.Name)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "---\nname: %s\ndescription: Playbook from %s %q (%s): the approach, slices, checks and lessons to reuse on the next piece of %s like it\n---\n\n", name, kind, w.Name, firstNonEmpty(w.Verdict, "not checked"), kind)
+	fmt.Fprintf(&b, "---\nname: %s\ndescription: Playbook from %s %q (%s): the approach, slices, checks and lessons to reuse on the next piece of %s like it\n---\n\n", name, kind, w.Name, textutil.FirstNonEmpty(w.Verdict, "not checked"), kind)
 	fmt.Fprintf(&b, "# Playbook: %s\n\n", w.Name)
-	fmt.Fprintf(&b, "Made from `%s` (%s, verdict: %s). Use it for the next piece of %s like this one: follow the approach that worked, reuse its slicing and checks, and watch for the same problems. Check every point against the code as it is now: this project may have changed since.\n\n", w.Folder, kind, firstNonEmpty(w.Verdict, "not checked"), kind)
+	fmt.Fprintf(&b, "Made from `%s` (%s, verdict: %s). Use it for the next piece of %s like this one: follow the approach that worked, reuse its slicing and checks, and watch for the same problems. Check every point against the code as it is now: this project may have changed since.\n\n", w.Folder, kind, textutil.FirstNonEmpty(w.Verdict, "not checked"), kind)
 	if len(w.Slices) > 0 {
 		b.WriteString("## Slices, in the order that worked\n\n")
 		for _, s := range w.Slices {
