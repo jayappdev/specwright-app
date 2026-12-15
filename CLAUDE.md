@@ -13,7 +13,7 @@ A Go (Wails) desktop app with a React UI. Read `docs/architecture.md` first: how
 
 ## Conventions
 
-- A new UI call: a method on `App` in `app.go`, its name in `METHODS` in `frontend/src/backend.js`, and an implementation in `frontend/src/mockBackend.js`. `app_methods_test.go` checks the first two.
+- A new UI call: a method on `App` in the `app_<area>.go` file for its area, `make api` (regenerates `METHODS` and the types in `frontend/src`), and an implementation in `frontend/src/mockBackend.js`. `app_methods_test.go` checks the first two. Do not add `*_hub.go` façade methods for a new service (see `docs/architecture.md`).
 - Everything that happens is a `bus.Event`. Run events are also recorded by `internal/store`, which redacts them.
 - Paths an agent or tool gives are confined to the workspace. Secrets never go to disk or into child processes' environments unasked (`internal/safeenv`).
 - UI text: plain words, sentence case, no jargon; the person is "you".

@@ -8,7 +8,7 @@ FlowWright is one Go program with a React UI inside a Wails window. Everything t
 frontend/src (React)          the UI: views, the store (store.js), backend.js
    │  window.go.main.App.X()      ▲  "hub:event" (Wails events)
    ▼                              │
-app.go (package main)         App: one bound method per UI call, most one line
+app*.go (package main)        App: one bound method per UI call, most one line
    │                              ▲
    ▼                              │
 internal/core  ── Hub ──────► internal/bus ──► subscribers: app.go, the store's
@@ -18,14 +18,15 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 ```
 
 - **`main.go`** starts the window, or one of the helper modes the same binary has: `tool` (the agents' tool command where MCP is not available), `agentbridge` (the MCP server), `aishim`, `copilot-hook`, `browser-read`, `runner` (a window for one flow), `devserver`.
-- **`app.go`** is the Wails binding: about 380 methods on `App`, most a one-line call to the Hub. `nonnil.go` turns nil slices into empty ones for the UI. `devserver.go` serves the same methods over HTTP for the browser preview (`make devserver`).
+- **`app.go`** is the Wails binding: the `App` type, its start and its shutdown. Its methods, about 380 and most a one-line call to the Hub, are in `app_<area>.go` by area (`app_flows.go`, `app_chats.go`, `app_workflow.go`, …); put a new one in the file for its area. `App` stays in `package main` because Wails names the binding after its package (`window.go.main.App`), and moving it would change every call the page makes. `devserver_smoke_test.go` calls the read-only methods through the dev server's dispatcher on a new project. `nonnil.go` turns nil slices into empty ones for the UI. `devserver.go` serves the same methods over HTTP for the browser preview (`make devserver`).
 - **`cmd/headless`** runs Spec workflows with no window (CI, SSH) and replays runs.
 - **`internal/core`** is the Hub: the open workspace and the wiring. It is large (about 160 files); see the M8 backlog item for the plan to split it.
+- **Services and the Hub.** Some areas are services the Hub holds (`flowsService`, `resultsService`, `librariesService`, `adminService`), with a Hub method in a `*_hub.go` file for each service method. Do not add to that pattern: a service method then exists three times (service, Hub, App). For a new area, write its service in a package of its own under `internal/` with narrow interfaces for what it needs from the Hub (`internal/flowrun` is the model), and let the Hub hand `App` the service, so `App` calls it directly. The three `*_hub.go` files go when their services move out of `core` (M8 step b).
 
 ## How a call travels
 
 1. A view calls `backend.Save…(…)` (`frontend/src/backend.js`). In the desktop app that is `window.go.main.App.Save…`; in the browser preview it is the dev server over HTTP, or `mockBackend.js` when there is none. The names are listed in `METHODS` in `backend.js`; `app_methods_test.go` checks them against `App`.
-2. Wails calls the bound method on `App` (`app.go`), which calls the Hub.
+2. Wails calls the bound method on `App` (`app_<area>.go`), which calls the Hub.
 3. The Hub does the work, usually through one of the packages below, and returns. Errors come back to the view as a rejected promise.
 
 ## How events travel back
