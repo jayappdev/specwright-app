@@ -3,7 +3,7 @@
 // the app runs for them (chats, Ask AI, flows' AI steps), a timezone, and a
 // project's own preferences file shown under it.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, toast } from "../store.js";
 
 const MAX = 2000;

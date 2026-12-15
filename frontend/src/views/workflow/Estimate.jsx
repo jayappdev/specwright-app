@@ -2,7 +2,7 @@
 // requests (or dollars for Claude, from the history), as a range when a
 // step can run more than once (core/estimate.go).
 import { useEffect, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 
 export function fmtCost(e) {
   if (!e || !e.unit) return "";

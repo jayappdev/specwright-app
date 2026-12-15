@@ -1,6 +1,6 @@
 // {{ … }} auto-complete in the flow designer's fields: the pure part
 // (RefComplete.jsx shows the list).
-import { paths } from "../../schema.js";
+import { paths } from "../../lib/schema.js";
 
 // refQuery: when the text before the caret ends in an open "{{" (no "}}"
 // after it), where it starts and what has been typed after it; else null.

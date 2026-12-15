@@ -1,4 +1,4 @@
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { confirmDialog } from "../../Dialog.jsx";
 import {
   S,

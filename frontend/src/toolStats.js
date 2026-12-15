@@ -1,7 +1,7 @@
 // Tool reliability (core/toolstats.go): how each tool has done in its
 // latest calls, shared by the tool tiles, the Flow Designer and the test
 // form. Loaded at most every 30 seconds.
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update } from "./store.js";
 
 let loadedAt = 0,

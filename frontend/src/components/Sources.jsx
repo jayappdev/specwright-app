@@ -4,14 +4,14 @@
 // what is connected. intro.js sourcesBlock tells the AI about them.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLayer } from "../shortcuts.js";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, refreshExtensions } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { askText } from "../Dialog.jsx";
 import { attachBlob } from "../Attachments.jsx";
 import { openConnectTool } from "./ConnectTool.jsx";
 import { openFilePicker } from "./filePick.js";
-import { groupByCategory } from "../toolCategories.js";
+import { groupByCategory } from "../lib/toolCategories.js";
 import { loadToolCats } from "../views/tools/Finder.jsx";
 import { loadKnowledge } from "../views/Knowledge.jsx";
 import { DATA_FILES } from "../views/flows/intro.js";

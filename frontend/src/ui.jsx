@@ -1,7 +1,7 @@
 // Shared icons and small components.
 import { useEffect, useId, useRef, useState } from "react";
 import { openLayer, useLayer } from "./shortcuts.js";
-import { STEP_STATUS_LABEL } from "./labels.js";
+import { STEP_STATUS_LABEL } from "./lib/labels.js";
 export { STEP_STATUS_LABEL as STATUS_LABEL };
 const svgProps = {
   width: 18,

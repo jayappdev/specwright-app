@@ -3,7 +3,7 @@
 // feedback.go): a fact or correction for a knowledge base (what to do), a
 // rule or step for a skill (how to do). The person edits each and adds it,
 // or skips it; nothing changes until they do.
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { FileLink } from "../FileLinks.jsx";

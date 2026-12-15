@@ -2,10 +2,10 @@
 // without AI, chat afterwards, review) that opens the flow wizard, built on what the
 // conversation used (core flowintent.go). Flows › Start and Ask AI show it.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { update } from "../store.js";
 import { Icon } from "../ui.jsx";
-import { describeTrigger } from "../schedule.js";
+import { describeTrigger } from "../lib/schedule.js";
 import { SRC_ICON, srcLabel } from "./Sources.jsx";
 import { startWizardWith } from "../views/flows/FlowWizard.jsx";
 import { intentOf, checkStart } from "../views/flows/intro.js";

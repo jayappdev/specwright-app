@@ -6,7 +6,7 @@
 //   Try on an earlier run a flow version run on another version's run: only
 //                         what it changed runs again
 import { useEffect, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, putFlowRun } from "../../store.js";
 import { Icon, Modal, Skeleton } from "../../ui.jsx";
 import { LIVE, frs, openRun, showFlowRun } from "./model.jsx";

@@ -4,7 +4,7 @@
 // SetChatConnectors; a connector added mid-conversation is announced to the
 // AI with the next message.
 import { useEffect, useRef, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 

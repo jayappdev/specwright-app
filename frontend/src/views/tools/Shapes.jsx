@@ -1,7 +1,7 @@
 // Tools: data shapes — the output shape card and the JSON shape editor.
 import { useEffect, useState } from "react";
 import { update, toast } from "../../store.js";
-import { parseSchema, schemaOfText, compact, paths as schemaPaths } from "../../schema.js";
+import { parseSchema, schemaOfText, compact, paths as schemaPaths } from "../../lib/schema.js";
 
 // --- data shapes: what a tool prints, and the shape of JSON parameters ---------------
 

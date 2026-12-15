@@ -9,14 +9,14 @@ import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx
 import { registerPlace } from "../navigation.js";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { PermMode } from "../components/PermMode.jsx";
-import { PROMPT_STATUS_LABEL, RUN_KIND_LONG } from "../labels.js";
+import { PROMPT_STATUS_LABEL, RUN_KIND_LONG } from "../lib/labels.js";
 import { TimeSaved } from "../components/TimeSaved.jsx";
 import { CopyButton } from "../CopyButton.jsx";
 import { FeedbackButtons, FeedbackPanel } from "../components/AnswerFeedback.jsx";
 import { RunListBar, RunGroup, PickBox, visibleRuns, hk } from "../RunHousekeeping.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ContentView } from "../ContentView.jsx";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { EmptyState, RefreshButton, usePoll, ListHead, Modal, Skeleton } from "../ui.jsx";
 import { Pane } from "../Pane.jsx";
 import {
@@ -32,11 +32,11 @@ import {
   putFlowRun,
 } from "../store.js";
 import { Icon, Pill, Crumbs } from "../ui.jsx";
-import { mdRender } from "../markdown.js";
-import { ago } from "../time.js";
+import { mdRender } from "../lib/markdown.js";
+import { ago } from "../lib/time.js";
 import { InfoTip } from "./ChatUsage.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
-import { usePromptHistory } from "../promptHistory.js";
+import { usePromptHistory } from "../lib/promptHistory.js";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { agentLabel } from "./Setup.jsx";
 import { Linkify, FileLink } from "../FileLinks.jsx";
@@ -67,7 +67,7 @@ import { Automate } from "../components/AutomateWizard.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
-import { stepOf, linkSaved, savedFiles } from "../activity.js";
+import { stepOf, linkSaved, savedFiles } from "../lib/activity.js";
 
 // an Ask AI list row's state: a conversation's last answer, or a flow run's
 const ITEM_STATE = {

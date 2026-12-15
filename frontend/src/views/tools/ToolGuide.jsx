@@ -2,7 +2,7 @@
 // for, when and how to use it) with worked examples that run here, open as a
 // flow in the Flow designer, and show in the Flow step guide.
 import { useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { update, toast, errMsg, refreshExtensions } from "../../store.js";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { AiProgress } from "../../AiProgress.jsx";

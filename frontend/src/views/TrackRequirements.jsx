@@ -3,7 +3,7 @@
 // the open piece of work does to it and the tests that cover it
 // (core/trackreqs.go). A feature's own requirements are Requirements.jsx.
 import { useEffect } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, errMsg } from "../store.js";
 import { Icon, EmptyState, Skeleton } from "../ui.jsx";
 import { FilterChips } from "../Pager.jsx";

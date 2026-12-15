@@ -6,7 +6,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import react from "eslint-plugin-react";
 
 export default [
-  { ignores: ["dist/", ".dev/", "node_modules/", "wailsjs/", "src/*.generated.js"] },
+  { ignores: ["dist/", ".dev/", "node_modules/", "wailsjs/", "src/**/*.generated.js"] },
   js.configs.recommended,
   {
     files: ["**/*.{js,jsx,mjs}"],

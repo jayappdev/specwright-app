@@ -5,10 +5,10 @@
 import { useState } from "react";
 import { useLayer } from "../shortcuts.js";
 import { confirmDialog } from "../Dialog.jsx";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, saveProfile } from "../store.js";
 import { RichEditor } from "../RichEditor.jsx";
-import { rulesToMd, mdToRules, rulesToHtmlDoc, nextRuleId, parseFilePatterns } from "../richtext.js";
+import { rulesToMd, mdToRules, rulesToHtmlDoc, nextRuleId, parseFilePatterns } from "../lib/richtext.js";
 import { Icon } from "../ui.jsx";
 
 const ui = () => (S.rulesUi ||= { drawer: null, bulk: null });

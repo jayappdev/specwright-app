@@ -1,7 +1,7 @@
 // FlowWright's built-in agent tools: compiled into the app (nobody can edit
 // them), attached to every workflow step and playground prompt as their own
 // MCP tools. This view documents each one and lets you try it.
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { ContentView } from "../ContentView.jsx";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";

@@ -3,7 +3,7 @@
 // admin keys this computer trusts.
 import { useEffect, useState } from "react";
 import { confirmDialog, askText } from "../Dialog.jsx";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { EmptyState, LearnMore, Skeleton } from "../ui.jsx";
 import { S, update, toast, errMsg, refreshAdmin, refreshExtensions, saveText } from "../store.js";
 import { Icon, Card } from "../ui.jsx";

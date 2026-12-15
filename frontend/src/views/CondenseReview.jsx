@@ -6,12 +6,12 @@
 // one is read from its original, and condensing again redoes it.
 import { useEffect } from "react";
 import { register } from "../shortcuts.js";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon, Tabs } from "../ui.jsx";
-import { mdRender } from "../markdown.js";
+import { mdRender } from "../lib/markdown.js";
 import { FileLink } from "../FileLinks.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 import { condensedOf, startCondense } from "./KnowledgeCondense.jsx";
 
 const rv = () => S.knReview;

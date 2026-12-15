@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { outsideLink } from "./links.js";
+import { outsideLink } from "./lib/links.js";
 
 describe("outsideLink", () => {
   const here = "http://wails.localhost/#/flows";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RUN_KIND, runKind } from "../labels.js";
+import { RUN_KIND, runKind } from "../lib/labels.js";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 
 const RUN_STATE = {
@@ -9,20 +9,20 @@ const RUN_STATE = {
   cancelled: "Stopped",
   paused: "Waiting",
 };
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg, fmtK } from "../store.js";
 import { Pill, RefreshButton, usePoll, ListHead, Skeleton, EmptyState, Icon } from "../ui.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { continueInPlayground } from "./Playground.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 import { register } from "../shortcuts.js";
 import { CopyButton } from "../CopyButton.jsx";
 import { TimeSaved } from "../components/TimeSaved.jsx";
 import { registerPlace } from "../navigation.js";
 import { RunListBar, RunGroup, PickBox, RunActions, visibleRuns, hk } from "../RunHousekeeping.jsx";
 import { foldJobs } from "./runJobs.js";
-import { upTo } from "../evCache.js";
+import { upTo } from "../lib/evCache.js";
 
 let timer;
 function stop() {

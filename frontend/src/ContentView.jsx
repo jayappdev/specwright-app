@@ -4,18 +4,18 @@
 // preview" for the side panel.
 import { useState } from "react";
 import { S, update, toast, errMsg } from "./store.js";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { Icon } from "./ui.jsx";
 
 import { HtmlFrame, MdView } from "./Diagrams.jsx";
-import { highlight } from "./highlight.js";
+import { highlight } from "./lib/highlight.js";
 import { CopyButton } from "./CopyButton.jsx";
 import { FileLink, Linkify } from "./FileLinks.jsx";
 
 const EXT = { html: "html", json: "json", csv: "csv", md: "md", txt: "txt" };
 
-export { contentFormat } from "./content.js";
-import { contentFormat } from "./content.js";
+export { contentFormat } from "./lib/content.js";
+import { contentFormat } from "./lib/content.js";
 
 export const canPreview = (fmt) => ["html", "md", "json", "csv", "mermaid", "plantuml"].includes(fmt);
 

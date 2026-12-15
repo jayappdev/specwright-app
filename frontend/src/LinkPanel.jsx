@@ -4,11 +4,11 @@
 // and text, read through the person's sign-in for a signed-in site), or
 // with ⌘ / Ctrl / Shift, or Open in browser, in the person's own browser.
 import { useLayer } from "./shortcuts.js";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Icon } from "./ui.jsx";
 import { writeText } from "./CopyButton.jsx";
-import { outsideLink } from "./links.js";
+import { outsideLink } from "./lib/links.js";
 
 export { outsideLink };
 

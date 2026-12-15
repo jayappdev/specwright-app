@@ -7,7 +7,7 @@
 // tool or only this host, command start or folder (Settings › Approvals);
 // Deny tells the AI, with your note, so it can take another route.
 import { useEffect, useRef, useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Icon } from "./ui.jsx";
 import { CopyButton } from "./CopyButton.jsx";

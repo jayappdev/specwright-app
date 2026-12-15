@@ -3,7 +3,7 @@
 // item's tags; TagFilter picks a tag to show only the items that have it.
 
 import { useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { Icon } from "./ui.jsx";
 import { S, update, toast, errMsg } from "./store.js";
 

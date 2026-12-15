@@ -2,7 +2,7 @@
 // and the tools by category (a card filters the list to that category).
 import { S, update } from "../../store.js";
 import { Icon } from "../../ui.jsx";
-import { CATEGORIES } from "../../toolCategories.js";
+import { CATEGORIES } from "../../lib/toolCategories.js";
 import { EXAMPLES, newTool } from "./model.jsx";
 import { filterCategory } from "./Finder.jsx";
 import { builtinsVisible } from "../Builtins.jsx";

@@ -4,7 +4,7 @@
 // Kit's files, the specs, the code and the agent's instructions and skills
 // stay in the project. Settings › This folder shows where they are.
 import { useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, toast, errMsg } from "../store.js";
 
 // what stays where, said the same way everywhere

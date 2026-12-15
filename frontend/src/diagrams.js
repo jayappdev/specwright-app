@@ -10,7 +10,7 @@
 // Found:  <pre class="mermaid">, <div class="mermaid">, <code class="language-mermaid">
 //         (what Markdown gives a ```mermaid block), and the same with
 //         plantuml / puml; a <pre> whose text starts with @startuml.
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 
 const MERMAID_START =
   /^(graph|flowchart|sequenceDiagram|classDiagram(-v2)?|stateDiagram(-v2)?|erDiagram|gantt|pie|journey|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|xychart(-beta)?|sankey(-beta)?|block(-beta)?|packet(-beta)?|architecture(-beta)?|kanban|radar(-beta)?|treemap(-beta)?)\b/;

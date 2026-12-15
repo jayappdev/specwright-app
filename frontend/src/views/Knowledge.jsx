@@ -11,24 +11,24 @@
 //                    organisation's skill files)
 import { openConnectTool } from "../components/ConnectTool.jsx";
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
 import { Icon, EmptyState, Skeleton } from "../ui.jsx";
 import { askText, confirmDialog } from "../Dialog.jsx";
-import { ago } from "../time.js";
-import { parseGitHub, GITHUB_HINT } from "../github.js";
+import { ago } from "../lib/time.js";
+import { parseGitHub, GITHUB_HINT } from "../lib/github.js";
 import { openGitHubImport } from "../components/GitHubImport.jsx";
 import { openLibraryExport, openLibraryImport } from "../components/LibraryZip.jsx";
 import { Pager, paginate } from "../Pager.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { openFilePicker } from "../components/filePick.js";
-import { categoryOf } from "../toolCategories.js";
+import { categoryOf } from "../lib/toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
 import { KBView, openKBView } from "./KBView.jsx";
 import { CondenseReview } from "./CondenseReview.jsx";
 import { CondenseRow, loadCondense, condensedOf } from "./KnowledgeCondense.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
-import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../knowledgeSearch.js";
+import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../lib/knowledgeSearch.js";
 import { TagRow, TagFilter, loadItemTags, itemTags, tagTexts, kbTagKey, skillTagKey } from "../ItemTags.jsx";
 import { UseInSpec } from "../components/UseInSpec.jsx";
 

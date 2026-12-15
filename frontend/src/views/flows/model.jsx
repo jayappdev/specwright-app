@@ -2,9 +2,9 @@
 // what every part of the designer shares (step types, saving, undo, copy and
 // paste). No view imports: the designer's parts import this, not Flows.jsx.
 import { loadLayout } from "../../listLayout.jsx";
-import { stepRef, toolRef, isBuiltin, loopInfo, uniqueTitle } from "../../flowNames.js";
+import { stepRef, toolRef, isBuiltin, loopInfo, uniqueTitle } from "../../lib/flowNames.js";
 import { confirmDialog, askText } from "../../Dialog.jsx";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, saveText } from "../../store.js";
 import { ToolIcon } from "../../ToolTile.jsx";
 

@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { Linkify } from "../FileLinks.jsx";
 import { S, update, saveProfile, toast, call, saveText, openWorkspace } from "../store.js";
 import { newWindow, forgetFolder, folderName } from "../windows.js";
 import { Icon, Seg, Chip, Card } from "../ui.jsx";
 import { newTool, openTool } from "./tools/model.jsx";
 import { RichText } from "../RichEditor.jsx";
-import { mdToRules, rulesToMd, rulesToHtmlDoc } from "../richtext.js";
+import { mdToRules, rulesToMd, rulesToHtmlDoc } from "../lib/richtext.js";
 import { openRuleDrawer, openBulkEditor } from "./RulesEditors.jsx";
 import { PackagesCard } from "./Packages.jsx";
 import { openLibraryEditor, deleteLibrary, deleteSkillFile } from "./LibraryEditor.jsx";

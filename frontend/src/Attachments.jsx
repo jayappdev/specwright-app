@@ -3,7 +3,7 @@
 // .codegen/attachments/ by the backend so the agent can open it and pass its
 // path to a tool. `list` is an array of { path, name, size, kind, url? }.
 import { useRef, useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { update, toast, errMsg } from "./store.js";
 import { Icon } from "./ui.jsx";
 

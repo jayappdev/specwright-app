@@ -4,7 +4,7 @@
 // write your own where allowed) and send. The call waits until you answer,
 // go with the recommendations, or its time runs out.
 import { useEffect, useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Logo } from "./Logo.jsx";
 

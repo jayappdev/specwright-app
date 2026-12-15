@@ -1,8 +1,8 @@
 // Flow designer fields shared by the inspector: secret sources for inputs and
 // tool parameters, and variable chips that insert {{…}} where the cursor is.
-import { stepRef, loopInfo } from "../../flowNames.js";
+import { stepRef, loopInfo } from "../../lib/flowNames.js";
 import { useEffect, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, kcName, isWindows } from "../../store.js";
 import { askText } from "../../Dialog.jsx";
 import { Icon } from "../../ui.jsx";

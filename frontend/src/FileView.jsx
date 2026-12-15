@@ -12,9 +12,9 @@
 import { CopyButton } from "./CopyButton.jsx";
 import { useEffect, useRef, useState } from "react";
 import { register } from "./shortcuts.js";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { errMsg, update } from "./store.js";
-import { highlight } from "./highlight.js";
+import { highlight } from "./lib/highlight.js";
 import { MdView } from "./Diagrams.jsx";
 import { Icon } from "./ui.jsx";
 import { fmtSize } from "./Attachments.jsx";

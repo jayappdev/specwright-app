@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, isCopilot, fmtK } from "../../store.js";
 import { STATE_LABEL, stepState } from "./steps.jsx";
 import { Lifecycle, LifecycleStrip } from "./Lifecycle.jsx";

@@ -5,7 +5,7 @@ FlowWright is one Go program with a React UI inside a Wails window. Everything t
 ## The parts
 
 ```
-frontend/src (React)          the UI: views, the store (store.js), backend.js
+frontend/src (React)          the UI: views, the store (store.js), api/backend.js
    │  window.go.main.App.X()      ▲  "hub:event" (Wails events)
    ▼                              │
 app*.go (package main)        App: one bound method per UI call, most one line
@@ -25,7 +25,7 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 
 ## How a call travels
 
-1. A view calls `backend.Save…(…)` (`frontend/src/backend.js`). In the desktop app that is `window.go.main.App.Save…`; in the browser preview it is the dev server over HTTP, or `mockBackend.js` when there is none. The names are listed in `METHODS` in `backend.js`; `app_methods_test.go` checks them against `App`.
+1. A view calls `backend.Save…(…)` (`frontend/src/api/backend.js`). In the desktop app that is `window.go.main.App.Save…`; in the browser preview it is the dev server over HTTP, or `mockBackend.js` when there is none. The names are listed in `METHODS` in `backend.js`; `app_methods_test.go` checks them against `App`.
 2. Wails calls the bound method on `App` (`app_<area>.go`), which calls the Hub.
 3. The Hub does the work, usually through one of the packages below, and returns. Errors come back to the view as a rejected promise.
 
@@ -78,12 +78,14 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 - `frontend/src/App.jsx` holds the screens (`VIEWS`, `SECTIONS`), the sidebar and the global dialogs.
 - `store.js` is the one store: a mutable object `S`, `update()` to re-render, and the handlers of backend events.
 - `views/` are the screens; `components/` and the root hold shared pieces. There is no router and no state library.
-- `mockBackend.js` stands in for the Hub in the browser preview; it is loaded only there.
+- `api/` is the way to the backend: `backend.js`, the generated method list and types (`make api`), and `mockBackend.js` with its `mock/` data, which stands in for the Hub in the browser preview and is loaded only there.
+- `lib/` holds plain helpers, each with its test next to it. A `lib/` file imports only other `lib/` files: no store, no backend, no components.
+- The layout is moving, one area at a time (M10 in `docs/backlog/2026-12-14-whole-project-review.md`), towards `state/` (the store, a file per feature), `features/<name>/` (a screen and its parts) and `ui/` (shared components). Until then, new files go in `api/`, `lib/`, `views/` or `components/`, never the `src` root: `frontend/scripts/layout.mjs` (part of `npm run lint`) lists the files still in the root and fails on a new one.
 - Built by esbuild (`frontend/build.mjs`) into `frontend/dist`, which `main.go` embeds.
 
 ## Tests
 
 - Go: `go test ./...`; most of `internal/core`'s tests start a real Hub on a temporary folder (`newHub`).
 - End to end: `make e2e` drives the app layer with a fake `claude` (`e2e/fakeclaude`).
-- UI: Vitest (`npm --prefix frontend test`), pure logic only.
+- UI: Vitest (`npm --prefix frontend test`): mostly pure logic, plus `src/views/render.test.js`, which renders the largest screens on an empty store (server rendering, so effects do not run). `npm --prefix frontend run typecheck` checks `api/` and `lib/` against their JSDoc types and the generated `api.generated.d.ts`.
 - `make check` runs what CI runs.

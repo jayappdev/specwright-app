@@ -8,12 +8,12 @@
 //   inspector the selected step, or the flow (name, context, skills) when nothing is selected
 // Flows are saved to .codegen/flows/<id>.json (autosave). Running them comes with the executor.
 import { ModelPicker } from "../../ModelPicker.jsx";
-import { toolRef } from "../../flowNames.js";
+import { toolRef } from "../../lib/flowNames.js";
 import { useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
-import { compact } from "../../schema.js";
+import { compact } from "../../lib/schema.js";
 import { AiProgress } from "../../AiProgress.jsx";
 import { StepIcon, fl, loadList, openFlow, save, tools } from "./model.jsx";
 import { condCount } from "./Conditions.jsx";

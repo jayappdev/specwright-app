@@ -1,7 +1,7 @@
 // The flow canvas: steps, connections, selection, drag, zoom and fit, and the
 // keyboard model (move, connect, undo). Part of the Flow designer.
 import { triggerChip } from "./Triggers.jsx";
-import { loopInfo } from "../../flowNames.js";
+import { loopInfo } from "../../lib/flowNames.js";
 import { useEffect, useRef, useState } from "react";
 import { S, update } from "../../store.js";
 import { Icon } from "../../ui.jsx";

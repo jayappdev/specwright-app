@@ -9,13 +9,13 @@
 //                   Review (CondenseReview.jsx), more
 //   startCondense   asks, then condenses (new, changed and rejected ones)
 //   CondensedView   one document's condensed version, in Knowledge › View
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
-import { mdRender } from "../markdown.js";
+import { mdRender } from "../lib/markdown.js";
 import { FileLink } from "../FileLinks.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 // Ask AI, at a run's conversation (loaded on use: Playground imports
 // Knowledge through its sources menu)
 const openConversation = (id) => import("./Playground.jsx").then((m) => m.openConversation(id));

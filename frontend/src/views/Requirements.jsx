@@ -4,12 +4,12 @@
 // spec_index, with what the last step runs read against the whole.
 // docs/design/2026-12-03-spec-traceability.md (M1).
 import { useEffect } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon, EmptyState, Skeleton } from "../ui.jsx";
 import { FilterChips } from "../Pager.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 import { openPreview } from "../FileLinks.jsx";
 import { Proposals, MarkObsolete, ItemStatus, Record } from "../components/Harness.jsx";
 import { loadHarness } from "../store.js";

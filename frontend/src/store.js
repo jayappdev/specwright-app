@@ -1,10 +1,10 @@
 // App state. Server data (workspace, workflow, runs) comes from the backend;
 // UI preferences (appearance, current view, chosen agent) live in
 // localStorage. Components read `S` and call `update()` after mutating it.
-import { keepNewer } from "./flowstate.js";
+import { keepNewer } from "./lib/flowstate.js";
 import { useSyncExternalStore } from "react";
-import { backend } from "./backend.js";
-import { cached } from "./evCache.js";
+import { backend } from "./api/backend.js";
+import { cached } from "./lib/evCache.js";
 
 const PREFS_KEY = "codegen.prefs.v1";
 const loadPrefs = () => {

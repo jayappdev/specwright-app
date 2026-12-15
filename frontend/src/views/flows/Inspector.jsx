@@ -10,9 +10,9 @@ import { StepGuidance, aiStep } from "./StepGuidance.jsx";
 import { Reliability } from "../../ToolTile.jsx";
 import { TriggersEditor } from "./Triggers.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
-import { stepRef, toolRef, isBuiltin, loopInfo } from "../../flowNames.js";
+import { stepRef, toolRef, isBuiltin, loopInfo } from "../../lib/flowNames.js";
 import { useEffect, useRef, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { AttachBar, onPasteAttach } from "../../Attachments.jsx";
@@ -28,7 +28,7 @@ const GUIDE_TOOLS = {
   "builtin:dashboard": "dashboard",
   duckdb_data_query: "dataquery",
 };
-import { paths as schemaPaths, compact, typeName } from "../../schema.js";
+import { paths as schemaPaths, compact, typeName } from "../../lib/schema.js";
 import {
   FILE_PARAM,
   FORMATS,

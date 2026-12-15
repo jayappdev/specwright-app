@@ -23,8 +23,8 @@ import (
 var updateAPI = flag.Bool("update", false, "rewrite the generated API files")
 
 const (
-	methodsFile = "frontend/src/methods.generated.js"
-	typesFile   = "frontend/src/api.generated.d.ts"
+	methodsFile = "frontend/src/api/methods.generated.js"
+	typesFile   = "frontend/src/api/api.generated.d.ts"
 )
 
 func TestAPIFiles(t *testing.T) {

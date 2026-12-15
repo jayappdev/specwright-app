@@ -8,7 +8,7 @@
 // A list's page size is remembered per list (this browser); a change of
 // its filters (sig) goes back to the first page.
 import { S, update } from "./store.js";
-import { slice, regroup, pageList, countBy } from "./pager.js";
+import { slice, regroup, pageList, countBy } from "./lib/pager.js";
 
 export { countBy };
 

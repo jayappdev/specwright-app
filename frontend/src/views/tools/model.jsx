@@ -1,7 +1,7 @@
 // Tools: the tool being built or tested (S.tb), and what other screens call
 // to open, revise or reload a tool. No view imports: the views import this.
 import { genTurns, testText } from "./toolHistory.js";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { confirmDialog, askText } from "../../Dialog.jsx";
 import { loadLayout } from "../../listLayout.jsx";
 import { S, update, toast, errMsg, refreshExtensions, refreshSecrets, refreshAdmin } from "../../store.js";

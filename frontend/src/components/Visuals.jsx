@@ -2,7 +2,7 @@
 // each drawn from its saved file, with Open (the side preview) — so a
 // request for charts shows them, not only where they were saved.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { Icon } from "../ui.jsx";
 import { RenderPreview } from "../ContentView.jsx";
 import { openPreview } from "../FileLinks.jsx";

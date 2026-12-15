@@ -13,15 +13,15 @@ import {
   prepareConnectors,
 } from "../../components/Sources.jsx";
 import { Visuals } from "../../components/Visuals.jsx";
-import { linkSaved, savedFiles } from "../../activity.js";
+import { linkSaved, savedFiles } from "../../lib/activity.js";
 import { useEffect, useRef, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { PermMode } from "../../components/PermMode.jsx";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { useFileDrop } from "../../Attachments.jsx";
-import { mdRender } from "../../markdown.js";
+import { mdRender } from "../../lib/markdown.js";
 import { CopyButton } from "../../CopyButton.jsx";
 import { continueInPlayground, toolSteps, toolCalls, asksUser, QUICK_REPLIES } from "../Playground.jsx";
 import { Activity, AssistantMark, Choices } from "../../components/Activity.jsx";
@@ -30,7 +30,7 @@ import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizar
 import { SaveKnowledge } from "./SaveKnowledge.jsx";
 import { FeedbackButtons, FeedbackPanel } from "../../components/AnswerFeedback.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
-import { remember, usePromptHistory } from "../../promptHistory.js";
+import { remember, usePromptHistory } from "../../lib/promptHistory.js";
 import {
   routeOf,
   answerOf,

@@ -1,4 +1,4 @@
-import { checkSchedule } from "../../schedule.js";
+import { checkSchedule } from "../../lib/schedule.js";
 
 // The Flow designer's start page (FlowIntro.jsx): which way a request goes.
 //   answer     a question or a one-time ask: answered at once, in a chat

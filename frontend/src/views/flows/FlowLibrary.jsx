@@ -6,7 +6,7 @@ import { dragProps } from "../../listLayout.jsx";
 import { S, update } from "../../store.js";
 import { Pager, FilterChips, countBy, pageGroups } from "../../Pager.jsx";
 import { Icon, Skeleton } from "../../ui.jsx";
-import { ago } from "../../time.js";
+import { ago } from "../../lib/time.js";
 import { openTryVersion } from "../flowrun/Rerun.jsx";
 
 function FlowCard({ x, list, onOpen, onRun }) {

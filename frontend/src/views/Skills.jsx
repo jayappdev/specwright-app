@@ -5,11 +5,11 @@
 // workflow chooses, per skill, "always" or "on demand" and a version
 // (Wizard › Project skills); Flows › Start connects one from the + menu.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon, EmptyState } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 import { openGitHubImport } from "../components/GitHubImport.jsx";
 import { openLibraryEditor, deleteLibrary } from "./LibraryEditor.jsx";
 import { NeedWorkspace, SkillFiles } from "./Wizard.jsx";

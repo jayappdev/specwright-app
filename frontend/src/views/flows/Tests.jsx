@@ -3,7 +3,7 @@
 // next to the problems says how they went; its list shows what failed and
 // lets you remove a test. Runs › "Keep as a test" adds one.
 import { useEffect } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { update } from "../../store.js";
 import { Icon, usePopover } from "../../ui.jsx";
 import { changed, fl } from "./model.jsx";

@@ -2,7 +2,7 @@
 // Its tables come from the backend (HoursSavedRules), the very ones the
 // totals use; the story animates one flow run adding to the total.
 import { useEffect, useRef, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 

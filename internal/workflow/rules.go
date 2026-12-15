@@ -104,7 +104,7 @@ func codeList(ps []string) string {
 }
 
 // filesLine is the "Files:" line that starts a rule's body in rules.md
-// (the bulk editor reads it back: frontend/src/richtext.js).
+// (the bulk editor reads it back: frontend/src/lib/richtext.js).
 func filesLine(ps []string) string {
 	if len(ps) == 0 {
 		return ""

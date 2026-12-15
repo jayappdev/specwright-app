@@ -4,7 +4,7 @@
 // parameters refined without AI (Infer) or with it (Refine with AI).
 import { DateTimeField } from "../../DateTimeField.jsx";
 import { useEffect, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, fmtMs, refreshExtensions } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { ContentView } from "../../ContentView.jsx";

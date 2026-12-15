@@ -2,7 +2,7 @@
 // how much time it saved. Metrics counts it as self-reported hours saved;
 // nothing is counted until they do.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { toast, errMsg } from "../store.js";
 
 export const TIME_CHOICES = [5, 15, 30, 60];

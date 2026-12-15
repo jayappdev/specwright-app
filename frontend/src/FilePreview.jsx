@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { useLayer } from "./shortcuts.js";
 import { S, update, toast, errMsg } from "./store.js";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { Icon, Tabs } from "./ui.jsx";
 import { fmtSize } from "./Attachments.jsx";
 import { Linkify, openPreview } from "./FileLinks.jsx";

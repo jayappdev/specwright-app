@@ -4,7 +4,7 @@
 // and, in a conversation, fetch its data now into the context.
 // (core connections.go; credentials: secrets.go)
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon, Modal } from "../ui.jsx";
 

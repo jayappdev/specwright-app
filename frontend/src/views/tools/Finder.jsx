@@ -1,13 +1,13 @@
 // Tools: finding tools — search, #tags, grouping (by category, heading,
 // source or tag), and the category and tags bar of a tool.
 import { useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { EmptyState, Icon } from "../../ui.jsx";
 import { S, update, toast, errMsg } from "../../store.js";
 import { builtinsVisible, selectBuiltin } from "../Builtins.jsx";
 import { ToolTile, ToolGrid } from "../../ToolTile.jsx";
 import { newTool, openTool } from "./model.jsx";
-import { CATEGORIES, categoryOf } from "../../toolCategories.js";
+import { CATEGORIES, categoryOf } from "../../lib/toolCategories.js";
 import { Pager, FilterChips, countBy, pageGroups } from "../../Pager.jsx";
 
 // a tool's state, for the Status filter

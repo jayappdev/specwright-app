@@ -4,7 +4,7 @@
 // revisions the AI proposes to its documents (propose_revision), which a
 // person applies or declines here: nothing is written before that.
 import { useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { lineDiff, diffCount } from "../views/tools/toolHistory.js";

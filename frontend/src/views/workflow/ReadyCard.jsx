@@ -1,4 +1,4 @@
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { LinkifyExisting } from "../../FileLinks.jsx";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";

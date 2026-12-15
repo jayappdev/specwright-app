@@ -4,10 +4,10 @@
 // makes for a person to confirm. docs/design/2026-12-08-spec-personas-
 // approvals.md §0, 2, 6, 7.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 
 export const roleName = (id) => S.harness?.roles?.find((r) => r.id === id)?.name || id || "";
 

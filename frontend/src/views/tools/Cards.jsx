@@ -1,5 +1,5 @@
 // Tools: cards of the Review step — dependencies, secrets, the managed-tool banner.
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, refreshSecretsSoon } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { loadPackages, registryFor } from "../Packages.jsx";

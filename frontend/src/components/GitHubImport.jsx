@@ -3,10 +3,10 @@
 // copied into the project's skills (.codegen/skills/project/<name>/).
 //   openGitHubImport({ onDone: (libs) => … })
 import { useEffect, useRef, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon, Modal } from "../ui.jsx";
-import { parseGitHub, GITHUB_HINT } from "../github.js";
+import { parseGitHub, GITHUB_HINT } from "../lib/github.js";
 
 export function openGitHubImport(o = {}) {
   S.ghImport = { onDone: o.onDone, key: Date.now() };

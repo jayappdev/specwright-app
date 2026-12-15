@@ -5,7 +5,7 @@
 //   openLibraryExport({ kbs: [id], connectors: [id], skills: [name] }) — ticked
 //   openLibraryImport(onDone) — onDone: reload what was imported
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon, Modal } from "../ui.jsx";
 

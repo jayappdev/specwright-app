@@ -10,7 +10,7 @@
 // backend, which runs the schedules while the project is open, and picks
 // them up again when the app starts.
 import { useEffect, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";

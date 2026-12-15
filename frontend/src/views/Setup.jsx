@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, errMsg } from "../store.js";
 import { Icon, Spinner } from "../ui.jsx";
 import { Logo } from "../Logo.jsx";

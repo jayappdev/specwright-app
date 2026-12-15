@@ -1,4 +1,4 @@
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, saveWorkflow, approverName } from "../../store.js";
 
 export const OPTS = [

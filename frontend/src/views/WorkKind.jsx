@@ -4,7 +4,7 @@
 // each saying when it fits, with an example and its steps. The wizard
 // opens by itself while nothing has run yet.
 import { S, update, toast, errMsg, saveWorkflow } from "../store.js";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { Icon } from "../ui.jsx";
 import { TRACKS, trackOf, switchTrack, firstAsk } from "./workflow/tracks.jsx";
 

@@ -3,7 +3,7 @@
 // the project, so it travels with the repository and the app's Copilot runs
 // use it; its npm packages can be installed there in the same step.
 import { useEffect } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { FileLink } from "../FileLinks.jsx";

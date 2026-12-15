@@ -3,7 +3,7 @@
 // diagrams take its place as they are drawn.
 import { useEffect, useMemo, useState } from "react";
 import { hasDiagrams, renderDiagramsIn } from "./diagrams.js";
-import { mdRender } from "./markdown.js";
+import { mdRender } from "./lib/markdown.js";
 
 const done = new Map(); // source -> drawn, so a preview opened again is instant
 function useDrawn(html, page) {

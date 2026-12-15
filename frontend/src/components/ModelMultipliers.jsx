@@ -3,7 +3,7 @@
 // for a model with too few runs in the history: after 3, the estimate
 // uses what its runs cost.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { loadModels, modelsFor } from "../ModelPicker.jsx";
 import { toast, errMsg, update } from "../store.js";
 

@@ -2,12 +2,12 @@
 // worked on last, and (for a new project) how to get started. Every row
 // goes straight to the place that deals with it.
 import { useEffect } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update } from "../store.js";
 import { Icon, Pill, Skeleton } from "../ui.jsx";
-import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../labels.js";
+import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../lib/labels.js";
 import { pill } from "./flowrun/model.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 import { needsYou, runningNow } from "../attention.js";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { openNewMenu } from "../NewMenu.jsx";

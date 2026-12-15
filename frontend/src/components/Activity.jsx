@@ -4,7 +4,7 @@
 // result). Ask AI, the Start page and Chats use it (activity.js words it).
 import { useState } from "react";
 import { Icon } from "../ui.jsx";
-import { summarize } from "../activity.js";
+import { summarize } from "../lib/activity.js";
 import { Logo } from "../Logo.jsx";
 
 const ICON = {

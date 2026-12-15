@@ -6,14 +6,14 @@
 // not set in the file. Every change needs a higher version, so the record
 // tells which wording a step ran with.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon, Tabs, TabPanel, EmptyState, Skeleton } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { Editor as KBEditor } from "./Knowledge.jsx";
 import { KBView, openKBView } from "./KBView.jsx";
-import { mdRender } from "../markdown.js";
+import { mdRender } from "../lib/markdown.js";
 
 const ps = () =>
   (S.personas ||= { list: null, sel: "", draft: null, kbs: [], error: "", newFor: "", tab: "overview" });

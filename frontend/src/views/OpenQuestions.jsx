@@ -4,7 +4,7 @@
 // (as its requested changes when it waits for approval, else it runs again
 // with them). Feature has its own Clarify step instead.
 import { useEffect } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 

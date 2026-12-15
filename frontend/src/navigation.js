@@ -6,7 +6,7 @@
 // back is like clicking the view in the sidebar, so a view that saves when
 // you leave it (the Flow designer) still does.
 import { S, update, afterUpdate } from "./store.js";
-import { createHistory } from "./nav.js";
+import { createHistory } from "./lib/nav.js";
 
 const hist = createHistory(50);
 const places = {}; // view id -> { key: () => string, restore: (key) => maybe a promise }

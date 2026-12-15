@@ -3,13 +3,13 @@
 // headings, a table's rows), and a search that finds what search_knowledge
 // would (core knowledgeview.go).
 import { useEffect } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, errMsg } from "../store.js";
 import { Icon, Tabs } from "../ui.jsx";
-import { mdRender } from "../markdown.js";
-import { ago } from "../time.js";
+import { mdRender } from "../lib/markdown.js";
+import { ago } from "../lib/time.js";
 import { FileLink } from "../FileLinks.jsx";
-import { matchesQuery } from "../knowledgeSearch.js";
+import { matchesQuery } from "../lib/knowledgeSearch.js";
 import { sectionsOf } from "./kbview.js";
 import { CondensedView, toReview, setKnowledgeUse } from "./KnowledgeCondense.jsx";
 

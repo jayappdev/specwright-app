@@ -8,10 +8,11 @@
     "dev": "node build.mjs --serve",
     "themes": "node ../scripts/build-themes.mjs",
     "test": "vitest run",
-    "lint": "eslint . && node scripts/import-cycles.mjs && node scripts/dynamic-imports.mjs && node scripts/gen-guide.mjs --check",
+    "lint": "eslint . && tsc -p jsconfig.json && node scripts/import-cycles.mjs && node scripts/dynamic-imports.mjs && node scripts/layout.mjs && node scripts/gen-guide.mjs --check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "deps:age": "node scripts/package-age.mjs"
+    "deps:age": "node scripts/package-age.mjs",
+    "typecheck": "tsc -p jsconfig.json"
   },
   "dependencies": {
     "mermaid": "12.3.0",
@@ -31,6 +32,7 @@
     "eslint-plugin-react-hooks": "5.1.0",
     "globals": "15.14.0",
     "prettier": "3.3.3",
+    "typescript": "6.0.3",
     "vite": "7.3.8",
     "vitest": "5.1.0"
   },

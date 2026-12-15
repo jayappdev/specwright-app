@@ -3,10 +3,10 @@
 // flows), and the questions asked most, offered as starters.
 import { useEffect, useState } from "react";
 import { Skeleton } from "../ui.jsx";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, saveText } from "../store.js";
 import { confirmDialog } from "../Dialog.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 
 // useMemoryHints: a Chatflow's recent arguments and frequent questions
 export function useMemoryHints(flowId, when = true) {

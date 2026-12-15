@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-// The desktop app calls only the methods frontend/src/backend.js lists
+// The desktop app calls only the methods frontend/src/api/backend.js lists
 // (METHODS): a bound method missing from it is "not a function" in the app,
 // while the browser preview (mock, or the dev server by reflection) works.
 func TestFrontendListsEveryAppMethod(t *testing.T) {
-	b, err := os.ReadFile("frontend/src/methods.generated.js")
+	b, err := os.ReadFile("frontend/src/api/methods.generated.js")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestFrontendListsEveryAppMethod(t *testing.T) {
 			continue
 		}
 		if !listed[name] {
-			t.Errorf("App.%s is not in METHODS (frontend/src/methods.generated.js: run make api): the desktop app cannot call it", name)
+			t.Errorf("App.%s is not in METHODS (frontend/src/api/methods.generated.js: run make api): the desktop app cannot call it", name)
 		}
 	}
 }

@@ -4,7 +4,7 @@
 //   Project skills and scripts: anyone; saved as files in the project.
 import { useLayer } from "../shortcuts.js";
 import { confirmDialog } from "../Dialog.jsx";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { RichEditor } from "../RichEditor.jsx";

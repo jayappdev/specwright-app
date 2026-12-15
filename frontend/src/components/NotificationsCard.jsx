@@ -2,7 +2,7 @@
 // operating system while FlowWright is not the window in front
 // (internal/core/attention.go). Each change is saved at once.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { toast, errMsg } from "../store.js";
 
 const KINDS = [

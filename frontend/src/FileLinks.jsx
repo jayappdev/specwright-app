@@ -8,11 +8,11 @@
 //    handles clicks on any [data-file] element app-wide.
 //  - openPreview(path, line) shows the preview panel (FilePreview.jsx).
 import { useEffect, useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update } from "./store.js";
-import { findFileRefs, wholeFileRef } from "./filerefs.js";
+import { findFileRefs, wholeFileRef } from "./lib/filerefs.js";
 
-export { findFileRefs, wholeFileRef, parseFileRef } from "./filerefs.js";
+export { findFileRefs, wholeFileRef, parseFileRef } from "./lib/filerefs.js";
 
 // Text with file references turned into preview links.
 // keep: which paths to link (all when not given)

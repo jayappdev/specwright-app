@@ -3,7 +3,7 @@
 // its requirements and tests, the glossary, what is not covered yet, and
 // the links that lead nowhere, which can go back to Discover to fix.
 import { useEffect } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon, EmptyState } from "../ui.jsx";
 import { MdView } from "../Diagrams.jsx";

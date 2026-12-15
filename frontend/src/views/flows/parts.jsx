@@ -1,7 +1,7 @@
 // Flow designer: small pieces the inspector and its sections share (a
 // labelled field, a step's preview), so they need not import each other.
 import { HtmlFrame } from "../../Diagrams.jsx";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { update, errMsg } from "../../store.js";
 import { ancestors, fl, nodeOf, parentsOf, refreshShapes } from "./model.jsx";
 

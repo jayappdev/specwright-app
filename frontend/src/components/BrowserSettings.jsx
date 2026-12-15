@@ -3,8 +3,8 @@
 // these sites only, read-only; it never sees the cookies or the password,
 // and no tool can change this list.
 import { useEffect, useRef, useState } from "react";
-import { ago } from "../time.js";
-import { backend } from "../backend.js";
+import { ago } from "../lib/time.js";
+import { backend } from "../api/backend.js";
 import { toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";

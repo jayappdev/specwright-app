@@ -1,6 +1,6 @@
 // Run flows: fixing or improving one step with AI, and the banner of a trial run.
 import { ModelPicker } from "../../ModelPicker.jsx";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { update, toast, errMsg } from "../../store.js";
 import { AiProgress } from "../../AiProgress.jsx";
 import { LIVE, frs } from "./model.jsx";

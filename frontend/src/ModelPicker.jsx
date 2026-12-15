@@ -5,7 +5,7 @@
 // setting, or the CLI's own default. Any other name the CLI understands
 // can be typed in.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update } from "./store.js";
 
 const TIERS = [

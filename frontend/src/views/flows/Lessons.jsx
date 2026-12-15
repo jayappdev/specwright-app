@@ -4,10 +4,10 @@
 // later runs (core/lessons.go). They can be edited, turned off, deleted,
 // or added by hand.
 import { useEffect, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { toast, errMsg } from "../../store.js";
 import { fl } from "./model.jsx";
-import { ago } from "../../time.js";
+import { ago } from "../../lib/time.js";
 
 const FROM = {
   refine: "from a Refine review",

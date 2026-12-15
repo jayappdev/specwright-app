@@ -5,7 +5,7 @@
 // every tool with its script and command; imported tools land as "needs
 // approval" and no agent can call them until someone opens and saves them.
 import { useRef, useState } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, refreshExtensions, saveText } from "../../store.js";
 import { Icon, Menu } from "../../ui.jsx";
 

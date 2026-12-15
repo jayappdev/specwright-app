@@ -2,7 +2,7 @@
 // own copy of the app; a folder already open in a window brings that
 // window forward instead of opening twice. In the browser preview a new
 // window is a new tab (?folder=…).
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg, openWorkspace } from "./store.js";
 import { askText } from "./Dialog.jsx";
 

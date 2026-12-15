@@ -5,7 +5,7 @@
 // build and test; it runs them, keeps the result, and lets a person go
 // ahead without a working build, saying why.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { askText } from "../Dialog.jsx";

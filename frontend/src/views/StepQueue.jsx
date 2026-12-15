@@ -5,11 +5,11 @@
 // did; its approval waits until every item is done or waived. Open items
 // can be run apart: together, per requirement, or one per item.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, toast, errMsg, approverName } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { askText } from "../Dialog.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 
 const STATE = {
   queued: ["Open", ""],

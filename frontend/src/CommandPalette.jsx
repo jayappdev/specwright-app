@@ -6,7 +6,7 @@
 // only once two letters are typed, after everything else. ⌘1…⌘9 go straight to the
 // views in sidebar order. Both are ignored while another dialog is open.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update } from "./store.js";
 import { register, listShortcuts } from "./shortcuts.js";
 

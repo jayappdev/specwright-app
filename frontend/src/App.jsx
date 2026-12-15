@@ -5,8 +5,8 @@ import { LibraryZipDialog } from "./components/LibraryZip.jsx";
 import { useEffect, useSyncExternalStore } from "react";
 import { confirmDialog } from "./Dialog.jsx";
 import { writeText } from "./CopyButton.jsx";
-import { ago } from "./time.js";
-import { backend } from "./backend.js";
+import { ago } from "./lib/time.js";
+import { backend } from "./api/backend.js";
 import {
   S,
   update,

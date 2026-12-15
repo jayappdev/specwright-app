@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { S, update } from "../store.js";
 import { Tabs } from "../ui.jsx";
 import { resolveTheme, applyAppearance, ALL_THEMES, ALL_SKINS } from "../theme.js";
-import { FAMILIES, ANDROID_SEEDS, UI_FONTS, CODE_FONTS } from "../palettes.js";
+import { FAMILIES, ANDROID_SEEDS, UI_FONTS, CODE_FONTS } from "../lib/palettes.js";
 import { agentLabel } from "./Setup.jsx";
 import { HousekeepingCard, HistoryDBCard } from "../RunHousekeeping.jsx";
 import { NotificationsCard } from "../components/NotificationsCard.jsx";

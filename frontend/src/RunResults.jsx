@@ -3,7 +3,7 @@
 // run (Spec workflow, Playground, Run flows, History); each file opens in
 // the quick preview.
 import { useEffect } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Icon } from "./ui.jsx";
 import { FileLink } from "./FileLinks.jsx";

@@ -2,7 +2,7 @@
 // views/Playground.jsx shows S.pgFiles): Ask AI, Flows › Start and the
 // Knowledge screen use it.
 import { S, update } from "../store.js";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 
 // openFilePicker: the project's files and folders to pick from; by default
 // a pick is added to the Ask AI question (o.onPick, o.only, o.title and

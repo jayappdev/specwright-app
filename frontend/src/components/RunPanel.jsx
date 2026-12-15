@@ -18,14 +18,14 @@ import {
   fmtCredits,
   saveText,
 } from "../store.js";
-import { newestFirst } from "../runOrder.js";
-import { cached, resultsOf } from "../evCache.js";
+import { newestFirst } from "../lib/runOrder.js";
+import { cached, resultsOf } from "../lib/evCache.js";
 
 // the Activity rows drawn until the person asks for the older ones
 const ACT_SHOWN = 300;
 // placeOf: each event's place in its run
 const placeOf = cached((evs) => new Map(evs.map((e, i) => [e, i])));
-import { timeSplit } from "../timeSplit.js";
+import { timeSplit } from "../lib/timeSplit.js";
 import { Pill, Chip, Stat, Tabs, TabPanel } from "../ui.jsx";
 
 const EV_TONE = {

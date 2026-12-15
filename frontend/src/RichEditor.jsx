@@ -2,8 +2,8 @@
 // Markdown source view. value/onChange are Markdown.
 import { useEffect, useRef, useState } from "react";
 import { askText } from "./Dialog.jsx";
-import { mdToHtml, htmlToMd, sanitizeHtml } from "./richtext.js";
-import { mdRender } from "./markdown.js";
+import { mdToHtml, htmlToMd, sanitizeHtml } from "./lib/richtext.js";
+import { mdRender } from "./lib/markdown.js";
 import { Icon } from "./ui.jsx";
 
 const B = (props) => (

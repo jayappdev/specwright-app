@@ -1,7 +1,7 @@
 // Applies a theme (color variables) and a skin (layout/type) to <html>.
 import { THEMES as GITHUB } from "./themes.generated.js";
 import { SKINS as BASE_SKINS } from "./themes.generated.js";
-import { PALETTE_THEMES, materialTheme, EXTRA_SKINS, UI_FONTS, CODE_FONTS } from "./palettes.js";
+import { PALETTE_THEMES, materialTheme, EXTRA_SKINS, UI_FONTS, CODE_FONTS } from "./lib/palettes.js";
 
 // Every skin: Workbench, Console, Paper, Material and Copilot.
 export const ALL_SKINS = [...BASE_SKINS, ...EXTRA_SKINS];

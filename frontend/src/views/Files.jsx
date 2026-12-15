@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ModelPicker } from "../ModelPicker.jsx";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg, usageOf, fmtK, fmtMs, fmtCredits } from "../store.js";
 import { Icon, Pill, Chip, ListHead } from "../ui.jsx";

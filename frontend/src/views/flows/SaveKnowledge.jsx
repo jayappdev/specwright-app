@@ -7,10 +7,10 @@
 //               (core knowledgenotes.go); saving again from the same
 //               conversation replaces its notes file
 import { useEffect } from "react";
-import { backend } from "../../backend.js";
+import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg } from "../../store.js";
 import { Icon } from "../../ui.jsx";
-import { mdRender } from "../../markdown.js";
+import { mdRender } from "../../lib/markdown.js";
 import { Activity } from "../../components/Activity.jsx";
 import { addSource } from "../../components/Sources.jsx";
 import { toolSteps } from "../Playground.jsx";

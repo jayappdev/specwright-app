@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { contentFormat } from "./content.js";
+import { contentFormat } from "./lib/content.js";
 
 // The Go and JS content detectors give the same format for the same text:
 // both check testdata/content-formats.json (the Go side in

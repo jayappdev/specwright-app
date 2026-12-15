@@ -1,5 +1,5 @@
 // The Flow designer's palette: step types and tools to drag onto the canvas.
-import { toolRef } from "../../flowNames.js";
+import { toolRef } from "../../lib/flowNames.js";
 import { S, update } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { ToolIcon } from "../../ToolTile.jsx";
@@ -14,7 +14,7 @@ import {
   togglePane,
   palRail,
 } from "./model.jsx";
-import { groupByCategory } from "../../toolCategories.js";
+import { groupByCategory } from "../../lib/toolCategories.js";
 import { loadToolCats } from "../tools/Finder.jsx";
 import { useEffect } from "react";
 

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { S, update } from "../../store.js";
 import { Icon } from "../../ui.jsx";
-import { ago } from "../../time.js";
+import { ago } from "../../lib/time.js";
 import { paginate, Pager, FilterChips } from "../../Pager.jsx";
 import { WIZ_PHASES, filterSessions, phaseStep, phaseCounts } from "./wizardSessions.js";
 

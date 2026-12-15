@@ -5,7 +5,7 @@
 //   from a permission prompt; removed here.
 import { useEffect, useState } from "react";
 import { Skeleton, EmptyState } from "../ui.jsx";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { toast, errMsg } from "../store.js";
 import { PERM_MODES } from "./PermMode.jsx";
 

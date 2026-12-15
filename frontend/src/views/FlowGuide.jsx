@@ -3,14 +3,14 @@
 import { HtmlFrame, MdView } from "../Diagrams.jsx";
 import { useEffect, useRef, useState } from "react";
 import { useLayer } from "../shortcuts.js";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg } from "../store.js";
 import { GUIDE, exampleFlow, hasToolGuide, toolGuideSection } from "./flowGuide.js";
 import { StepIcon, openFlowInDesigner } from "./flows/model.jsx";
 import { RenderPreview, chartOf } from "../ContentView.jsx";
 import { Icon, ListHead, LearnMore } from "../ui.jsx";
-import { PAGES, helpFor, pageText } from "../guidePages.js";
+import { PAGES, helpFor, pageText } from "../lib/guidePages.js";
 
 // the guides of the workspace's tools (project, global, managed, Copilot)
 const toolSections = () => (S.ws?.extensions || []).filter(hasToolGuide).map(toolGuideSection);

@@ -2,7 +2,7 @@
 // ⌘N). One list, so every screen creates things the same way.
 import { useEffect, useRef, useState } from "react";
 import { openLayer } from "./shortcuts.js";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update } from "./store.js";
 import { Icon } from "./ui.jsx";
 

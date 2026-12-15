@@ -3,7 +3,7 @@
 // and each one side by side. Work done in slices can show one capability's
 // commit instead.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { openPreview } from "../FileLinks.jsx";

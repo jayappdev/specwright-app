@@ -2,7 +2,7 @@
 // "secret.request" arrives (a tool test, or an agent calling a tool during
 // a workflow step); the tool call waits until you answer or decline.
 import { useEffect, useRef, useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Icon } from "./ui.jsx";
 import { Logo } from "./Logo.jsx";

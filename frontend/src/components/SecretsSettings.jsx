@@ -4,11 +4,11 @@
 //   {{env.NAME}}             the flow's variables, then the environment
 // Values are typed in and saved; they never come back to the screen.
 import { useEffect, useState } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, toast, errMsg } from "../store.js";
 import { Icon, Skeleton } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
-import { ago } from "../time.js";
+import { ago } from "../lib/time.js";
 
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/;
 

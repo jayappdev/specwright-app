@@ -1,0 +1,18 @@
+{
+  "//": "Type checks (M11) for the parts with no components: the backend calls and the plain helpers. `npm run typecheck`, part of `npm run lint`. JSDoc types only; there is no TypeScript source.",
+  "compilerOptions": {
+    "checkJs": true,
+    "allowJs": true,
+    "noEmit": true,
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "strict": false,
+    "skipLibCheck": true,
+    "types": [],
+    "maxNodeModuleJsDepth": 0
+  },
+  "include": ["src/api/backend.js", "src/api/api.generated.d.ts", "src/lib/*.js", "types/globals.d.ts"],
+  "exclude": ["src/**/*.test.js"]
+}

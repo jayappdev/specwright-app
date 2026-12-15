@@ -1,7 +1,7 @@
 import { DateTimeField } from "../DateTimeField.jsx";
 import { useEffect, useMemo, useRef } from "react";
 import { useLayer } from "../shortcuts.js";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import {
   Frame,
   Heatmap,

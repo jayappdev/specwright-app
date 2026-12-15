@@ -8,7 +8,7 @@
 //   other     text
 import { useEffect, useRef, useState } from "react";
 import { toast } from "./store.js";
-import { mdRender } from "./markdown.js";
+import { mdRender } from "./lib/markdown.js";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

@@ -1,7 +1,7 @@
 // "Packages & proxy": where tool dependencies are downloaded from. Every
 // field overrides what this computer already uses (shown as the placeholder).
 import { useEffect } from "react";
-import { backend } from "../backend.js";
+import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Card, Icon } from "../ui.jsx";
 

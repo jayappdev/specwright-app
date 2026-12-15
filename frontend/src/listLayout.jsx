@@ -2,7 +2,7 @@
 // lists are arranged. Each list ("tools", "flows") has its own headings in
 // order and the items placed under them; nothing about a tool or a flow
 // changes. Items are placed by dragging them onto a heading.
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { askText, confirmDialog } from "./Dialog.jsx";
 import { Icon } from "./ui.jsx";

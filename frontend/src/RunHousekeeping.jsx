@@ -3,10 +3,10 @@
 // Runs are archived automatically after the days set under Settings › Runs ›
 // Housekeeping.
 import { useEffect, useState } from "react";
-import { backend } from "./backend.js";
+import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { askText } from "./Dialog.jsx";
-import { latestGroups } from "./runOrder.js";
+import { latestGroups } from "./lib/runOrder.js";
 
 // the per-list state: hk("playground") / hk("history")
 export const hk = (area) =>
