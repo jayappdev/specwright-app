@@ -67,6 +67,13 @@
   align-items: flex-start;
   max-width: 860px;
 }
+/* a long transcript: messages out of view are not laid out or painted
+   (P13); the newest stay as they are, so following the answer and keeping
+   the bottom in view are unchanged */
+.chat-msg:not(:nth-last-child(-n + 6)) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+}
 .chat-user {
   align-self: flex-end;
   flex-direction: row-reverse;

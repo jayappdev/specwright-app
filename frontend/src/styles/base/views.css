@@ -91,6 +91,13 @@
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   gap: 2px;
+  /* a long History list: rows out of view are not laid out or painted (P13) */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
+}
+/* that contains its painting, so the focus ring goes inside */
+.run-item:focus-visible {
+  outline-offset: -2px;
 }
 .run-item-top {
   display: flex;
