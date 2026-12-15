@@ -49,7 +49,7 @@ func runnerMain(args []string) error {
 		return err
 	}
 	return wails.Run(&options.App{
-		Title:            f.Name + " · Workflow Studio",
+		Title:            f.Name + " · Flow Studio",
 		Width:            1040,
 		Height:           820,
 		MinWidth:         720,

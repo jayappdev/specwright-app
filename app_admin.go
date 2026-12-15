@@ -27,7 +27,7 @@ func (a *App) UnlockAdmin(passphrase string) (core.AdminStatus, error) {
 }
 func (a *App) LockAdmin() { a.hub.LockAdmin() }
 
-// Workflow Studio's home (~/.flowwright) and the admin-only move to it
+// Flow Studio's home (~/.flowwright) and the admin-only move to it
 func (a *App) FlowWrightHome() core.HomeStatus { return a.hub.FlowWrightHome() }
 func (a *App) RequestHomeMove() (core.HomeStatus, error) {
 	return ok(a.hub.RequestHomeMove())

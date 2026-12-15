@@ -1,6 +1,6 @@
-// MCP servers in Tools. Workflow Studio starts an imported server itself
+// MCP servers in Tools. Flow Studio starts an imported server itself
 // for each call, so its tools are ordinary project tools: agents reach them
-// through Workflow Studio's bridge, its Copilot extension or the tool
+// through Flow Studio's bridge, its Copilot extension or the tool
 // command, and no agent CLI has to load an MCP server (the office laptop's
 // cannot). Servers are found in the project's and your agent CLIs' MCP
 // settings, or added by their command. Selection shares S.cx (source "mcp"),
@@ -126,7 +126,7 @@ async function removeServer(s) {
 }
 
 const HOW =
-  "Workflow Studio starts the server itself each time one of its tools is called, with the proxy and registries from Packages & proxy. " +
+  "Flow Studio starts the server itself each time one of its tools is called, with the proxy and registries from Packages & proxy. " +
   "Agents use its tools like any project tool, so no agent has to load an MCP server.";
 
 export function McpServerView() {

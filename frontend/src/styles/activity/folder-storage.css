@@ -1,4 +1,4 @@
-/* ---- where Workflow Studio keeps a folder's files (FolderStorage.jsx) ------------------ */
+/* ---- where Flow Studio keeps a folder's files (FolderStorage.jsx) ------------------ */
 .dlg.fs-ask {
   width: min(520px, calc(100vw - 32px));
 }

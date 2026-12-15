@@ -74,7 +74,7 @@ func TestReadStopsOrphanedChrome(t *testing.T) {
 	}
 }
 
-// A Chrome whose parent still runs (another Workflow Studio window) is left
+// A Chrome whose parent still runs (another Flow Studio window) is left
 // alone: the read says the browser is in use.
 func TestReadLeavesChromeInUse(t *testing.T) {
 	if testing.Short() || FindChrome() == "" {
@@ -86,7 +86,7 @@ func TestReadLeavesChromeInUse(t *testing.T) {
 	}
 	pid := startHolder(t, b.profile(), false)
 	_, err := b.Read(context.Background(), "http://localhost:1/", 0)
-	if err == nil || !strings.Contains(err.Error(), "in use by another Workflow Studio window") {
+	if err == nil || !strings.Contains(err.Error(), "in use by another Flow Studio window") {
 		t.Fatalf("%v", err)
 	}
 	if err := syscall.Kill(pid, 0); err != nil {

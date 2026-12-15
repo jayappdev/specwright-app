@@ -33,7 +33,7 @@ func TestStateStoreValues(t *testing.T) {
 	if out := state(t, b, map[string]any{"action": "list"}); !strings.Contains(out, "2 keys") || !strings.Contains(out, `owners = ["ana","bo"]`) {
 		t.Fatalf("list:\n%s", out)
 	}
-	// kept between runs: in the project's Workflow Studio folder, as JSON
+	// kept between runs: in the project's Flow Studio folder, as JSON
 	if _, err := os.Stat(filepath.Join(root, ".codegen", "state", "inbox-triage.json")); err != nil {
 		t.Fatal(err)
 	}

@@ -92,7 +92,7 @@ func (a *App) PublishFlowSkill(id string) (core.FlowSkillResult, error) {
 	return ok(a.hub.PublishFlowSkill(id))
 }
 
-// RemoveFlowSkill deletes the skills Workflow Studio wrote for a flow.
+// RemoveFlowSkill deletes the skills Flow Studio wrote for a flow.
 func (a *App) RemoveFlowSkill(id string) (core.FlowSkillResult, error) {
 	return ok(a.hub.RemoveFlowSkill(id))
 }

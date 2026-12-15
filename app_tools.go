@@ -59,7 +59,7 @@ func (a *App) RenameFlow(id, name string) (core.FlowState, error) {
 	return ok(a.hub.RenameFlow(id, name))
 }
 
-// RenameTool renames a project tool written in Workflow Studio.
+// RenameTool renames a project tool written in Flow Studio.
 func (a *App) RenameTool(old, name string) (extension.Extension, error) {
 	return ok(a.hub.RenameTool(old, name))
 }

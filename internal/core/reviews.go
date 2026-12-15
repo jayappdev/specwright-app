@@ -308,7 +308,7 @@ func (h *Hub) changedCode(f trace.Feature) []string {
 	return out
 }
 
-// reviewAgent runs a review: read-only, no Workflow Studio tools, in the
+// reviewAgent runs a review: read-only, no Flow Studio tools, in the
 // project folder.
 func (h *Hub) reviewAgent(step, prompt string) (string, error) {
 	h.mu.RLock()

@@ -236,8 +236,8 @@ type SpaceUse struct {
 	Bytes int64  `json:"bytes"`
 }
 
-// WorkAreaSpace: what Workflow Studio's folders take on disk, the open
-// project's .codegen folder by folder, and Workflow Studio's own data folder.
+// WorkAreaSpace: what Flow Studio's folders take on disk, the open
+// project's .codegen folder by folder, and Flow Studio's own data folder.
 type WorkAreaSpace struct {
 	Project []SpaceUse `json:"project"`
 	Data    SpaceUse   `json:"data"`
@@ -271,7 +271,7 @@ func (h *Hub) WorkAreaSpace() WorkAreaSpace {
 		}
 	}
 	dir := h.Store.Dir()
-	out.Data = SpaceUse{Name: "Workflow Studio data", Path: dir, Bytes: dirSize(dir)}
+	out.Data = SpaceUse{Name: "Flow Studio data", Path: dir, Bytes: dirSize(dir)}
 	out.Total += out.Data.Bytes
 	return out
 }

@@ -19,6 +19,6 @@ func processAlive(pid int) bool {
 	return code == 259 // STILL_ACTIVE
 }
 
-// appAlive reports whether pid is a running Workflow Studio (on Windows: any
+// appAlive reports whether pid is a running Flow Studio (on Windows: any
 // running process with this id).
 func appAlive(pid int) bool { return processAlive(pid) }

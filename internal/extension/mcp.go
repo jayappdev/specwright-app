@@ -150,7 +150,7 @@ func handleMCP(c *bridgeClient, req rpcReq) (any, *rpcErr) {
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "agentbridge", "version": "1.0.0"},
-			"instructions":    "Workflow Studio's workspace tools: read_file, list_directory, file_search, text_search, create_file, edit_file, run_command and get_command_output; paths are relative to the workspace root. Prefer them over shell equivalents. More tools (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications, the app's save_flow, run_flow, schedule_flow, history_search, and the project's own tools) are found with find_tools and run through extension_managed by name.",
+			"instructions":    "Flow Studio's workspace tools: read_file, list_directory, file_search, text_search, create_file, edit_file, run_command and get_command_output; paths are relative to the workspace root. Prefer them over shell equivalents. More tools (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications, the app's save_flow, run_flow, schedule_flow, history_search, and the project's own tools) are found with find_tools and run through extension_managed by name.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -198,7 +198,7 @@ func handleMCP(c *bridgeClient, req rpcReq) (any, *rpcErr) {
 		if p.Name != ToolName {
 			return nil, &rpcErr{Code: -32602, Message: "unknown tool " + p.Name}
 		}
-		if os.Getenv("CODEGEN_BRIDGE_EXT") == "0" { // no project tools: Workflow Studio's own only
+		if os.Getenv("CODEGEN_BRIDGE_EXT") == "0" { // no project tools: Flow Studio's own only
 			res, err := c.builtin(AppToolName(p.Arguments.Name), decodeArgs(p.Arguments.Arguments))
 			if err != nil {
 				return toolText(err.Error(), true), nil
@@ -318,7 +318,7 @@ type BuiltinInfo struct {
 	InputSchema map[string]any `json:"inputSchema"`
 	ReadOnly    bool           `json:"readOnly"`
 	Group       string         `json:"group"`
-	// App: one of Workflow Studio's own tools (save_flow, run_flow, …). Agents
+	// App: one of Flow Studio's own tools (save_flow, run_flow, …). Agents
 	// can also call it through extension_managed, by its name.
 	App bool `json:"app,omitempty"`
 }

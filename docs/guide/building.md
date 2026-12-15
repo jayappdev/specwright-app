@@ -31,7 +31,7 @@ Then build:
 scripts/build-mac.sh
 ```
 
-To sign an existing build without rebuilding, run `scripts/build-mac.sh --sign`. To pick a certificate yourself, set `SPECWRIGHT_SIGN_IDENTITY` to its name. After the first signed build, macOS asks one last time; old Workflow Studio entries under System Settings › Privacy & Security › Files and Folders can be removed.
+To sign an existing build without rebuilding, run `scripts/build-mac.sh --sign`. To pick a certificate yourself, set `SPECWRIGHT_SIGN_IDENTITY` to its name. After the first signed build, macOS asks one last time; old Flow Studio entries under System Settings › Privacy & Security › Files and Folders can be removed.
 
 ## Building on Windows
 

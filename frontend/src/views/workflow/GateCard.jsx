@@ -211,7 +211,7 @@ export function LoopWhy({ e }) {
 // last reply), so there is something to review before accepting it
 function LoopOutput({ evs }) {
   const files = new Map();
-  // Workflow Studio's own records (approvals, personas, its .codegen) are not the agent's work
+  // Flow Studio's own records (approvals, personas, its .codegen) are not the agent's work
   const own = /(^|\s|\/)(\.codegen\/|\.specify\/memory\/(record\.jsonl|personas\/))/;
   for (const e of evs)
     if (["fs.write", "fs.edit", "fs.delete"].includes(e.type) && !own.test(e.path || e.summary || ""))

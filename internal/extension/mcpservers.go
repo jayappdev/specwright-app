@@ -212,7 +212,7 @@ var envNameRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 const MCPStartTimeout = 90 * time.Second
 
 // mcpServerEnv is the environment a server runs with: yours without
-// secrets (safeenv), Workflow Studio's (proxy, registries, places), and
+// secrets (safeenv), Flow Studio's (proxy, registries, places), and
 // the secrets it declares.
 func mcpServerEnv(root string, decl []Secret, secrets map[string]string, extraEnv []string) []string {
 	env := append(safeenv.Clean(os.Environ()), extraEnv...)
@@ -226,7 +226,7 @@ func mcpServerEnv(root string, decl []Secret, secrets map[string]string, extraEn
 }
 
 // MCPServerArgv is the program a server's command runs, its own files
-// (under Workflow Studio's folder) made absolute.
+// (under Flow Studio's folder) made absolute.
 func MCPServerArgv(root, command string) []string {
 	return Anchor(root, SplitWords(command))
 }

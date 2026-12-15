@@ -11,7 +11,7 @@ import (
 )
 
 // Flows, knowledge bases and tools made with one folder open are there
-// with any other: they are Workflow Studio's one library, not a folder's.
+// with any other: they are Flow Studio's one library, not a folder's.
 func TestLibraryIsSharedByEveryFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLOWWRIGHT_HOME", home)

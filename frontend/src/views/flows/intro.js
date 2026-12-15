@@ -90,14 +90,14 @@ export function askOf(text = "") {
 // signedInBlock: the sites the person signed in to (Settings › Signed-in
 // sites). fetch_webpage has no sign-in, so a Confluence or intranet page
 // gives its login page: those are read with browse_page. Without MCP
-// (Copilot with Workflow Studio's extension) it is specwright_tool.
+// (Copilot with Flow Studio's extension) it is specwright_tool.
 export function signedInBlock(domains = []) {
   if (!domains.length) return "";
   return (
     "\n\n---\nSIGNED-IN SITES: pages on " +
     domains.join(", ") +
     " (and their subdomains) need the person's sign-in. Read them with browse_page (through extension_managed," +
-    ' or specwright_tool with name "browse_page" where that is how Workflow Studio\'s tools are offered), never with' +
+    ' or specwright_tool with name "browse_page" where that is how Flow Studio\'s tools are offered), never with' +
     " fetch_webpage, which gets only their login page. If browse_page says the sign-in has expired, ask the person" +
     " to sign in again in Settings › Signed-in sites."
   );
@@ -118,10 +118,10 @@ export async function signedInDomains(backend) {
 // sources: [{kind: file|folder|url|data|tool|kb|connector|skill, value}]
 //   connector: value is its id, label its name, dynamic what the AI decides
 //   skill: value is its SKILL.md, dir and files its folder and other files
-// guide: the Workflow Studio guide is connected (questions about the app)
+// guide: the Flow Studio guide is connected (questions about the app)
 // web false: no web pages but the connected ones
 export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
-  if (guide) sources = [{ kind: "guide", value: "Workflow Studio guide" }, ...sources];
+  if (guide) sources = [{ kind: "guide", value: "Flow Studio guide" }, ...sources];
   const noWeb = web
     ? ""
     : "\nDo not fetch web pages or search the web" +
@@ -154,7 +154,7 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
         skillFilesNote(x.dir, x.files),
       work: `- Spec workflow work: ${x.label || x.value} (its folder ${x.value}/). Its decisions, who made them and why, the personas that led each step and the knowledge they drew on: work_record (work "${x.value}"). The code: code_map first (the baseline's index: each unit's purpose and what is special, its requirements and tests, the glossary, and which changes touched it), then the code itself. Its documents: read_file. When a document is wrong or out of date, propose_revision (a person applies it); never edit the work's documents yourself`,
       guide:
-        "- Workflow Studio guide: this app's own documentation (app_guide); use it for any question about Workflow Studio, its concepts and screens",
+        "- Flow Studio guide: this app's own documentation (app_guide); use it for any question about Flow Studio, its concepts and screens",
     })[x.kind] || `- ${x.value}`;
   return (
     "\n\n---\nSOURCES connected to this conversation. Use them quietly whenever they help answer (no need to ask " +

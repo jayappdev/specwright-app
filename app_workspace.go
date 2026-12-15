@@ -20,7 +20,7 @@ func (a *App) OpenWorkspace(path string) (core.WorkspaceState, error) {
 }
 func (a *App) Workspace() (core.WorkspaceState, error) { return ok(a.hub.Workspace()) }
 
-// SetStorage moves the folder's Workflow Studio files: "local" (on this
+// SetStorage moves the folder's Flow Studio files: "local" (on this
 // computer) or "project" (.codegen in the folder); internal/storage.
 func (a *App) SetStorage(mode string) (core.WorkspaceState, error) { return ok(a.hub.SetStorage(mode)) }
 func (a *App) SaveProfile(p workflow.Profile) error                { return a.hub.SaveProfile(p) }

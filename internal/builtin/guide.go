@@ -1,6 +1,6 @@
 package builtin
 
-// app_guide: the Workflow Studio guide (guide/*.md, built into the app), so the
+// app_guide: the Flow Studio guide (guide/*.md, built into the app), so the
 // AI can answer questions about the app itself — concepts, screens, how to
 // do something, with examples. The guide is split into sections and
 // indexed once, on first use; a search returns the best sections.
@@ -157,7 +157,7 @@ func appGuide(_ context.Context, bx *Box, a args) (string, error) {
 	q := guideWords(a.str("query") + " " + a.str("topic"))
 	if len(q) == 0 {
 		var b strings.Builder
-		b.WriteString("The Workflow Studio guide. Pages (ask with topic for a whole page, or query to search):\n")
+		b.WriteString("The Flow Studio guide. Pages (ask with topic for a whole page, or query to search):\n")
 		for _, p := range g.order {
 			var hs []string
 			for _, s := range g.sections {
@@ -199,7 +199,7 @@ func appGuide(_ context.Context, bx *Box, a args) (string, error) {
 		}
 	}
 	if len(hits) == 0 {
-		return "Nothing in the Workflow Studio guide matches. Call app_guide with no arguments for its pages.", nil
+		return "Nothing in the Flow Studio guide matches. Call app_guide with no arguments for its pages.", nil
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
 	max := a.num("max_sections", 4, 1, 8)

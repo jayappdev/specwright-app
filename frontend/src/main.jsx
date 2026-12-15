@@ -12,7 +12,7 @@ guardLinks();
 
 // the last line of defence: never an empty window
 createRoot(document.getElementById("root")).render(
-  <ErrorBoundary name="Workflow Studio" full>
+  <ErrorBoundary name="Flow Studio" full>
     <App />
     <Splash />
   </ErrorBoundary>,

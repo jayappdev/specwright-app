@@ -117,7 +117,7 @@ type Hub struct {
 
 // Options configure New.
 type Options struct {
-	StoreDir string // default store.DefaultDir() (Workflow Studio's home, apphome.go)
+	StoreDir string // default store.DefaultDir() (Flow Studio's home, apphome.go)
 	Agent    string // default "claude"
 	// AIShimExe is this program's path, for the claude/copilot launchers
 	// that count the AI a tool uses itself (see internal/aishim). Empty
@@ -126,14 +126,14 @@ type Options struct {
 	// Runner: this app is a runner window for one flow (the flow's id):
 	// it runs and shows that flow only, and leaves the background work
 	// (schedules and triggers, archiving, marking interrupted runs) to the
-	// main Workflow Studio window.
+	// main Flow Studio window.
 	Runner string
 	// StartFolder: the folder this window opens with (a window opened with
 	// "Open in new window"); NewWindow: a window opened with New window,
 	// which does not reopen the last folder (windows.go)
 	StartFolder string
 	NewWindow   bool
-	// DataOutOfProjects: Workflow Studio's working files for a project (workflow
+	// DataOutOfProjects: Flow Studio's working files for a project (workflow
 	// progress, run results, caches, the archive) are always kept on this
 	// computer (~/.flowwright/projects), never in the project: a folder that
 	// has them inside is moved out when opened, and SetStorage does not move
@@ -493,14 +493,14 @@ type WorkspaceState struct {
 	SpecKit    bool                  `json:"specKit"` // .specify/ exists
 	SpecKitSet speckit.Info          `json:"speckit"`
 	Projects   []SpecProject         `json:"projects"` // the workspace's Spec Kit projects
-	// where Workflow Studio keeps this folder's files (internal/storage): "project"
+	// where Flow Studio keeps this folder's files (internal/storage): "project"
 	// (.codegen in the folder), "local" (on this computer) or "none" yet
 	Storage string `json:"storage"`
 	DataDir string `json:"dataDir,omitempty"` // the folder "local" keeps them in
-	// Fresh: the folder had no Workflow Studio files when it was opened (only on
+	// Fresh: the folder had no Flow Studio files when it was opened (only on
 	// OpenWorkspace's answer), so the app asks where to keep them
 	Fresh bool `json:"fresh,omitempty"`
-	// MovedOut: where the folder's Workflow Studio files went when it was opened,
+	// MovedOut: where the folder's Flow Studio files went when it was opened,
 	// from a .codegen folder in the project (DataOutOfProjects)
 	MovedOut string `json:"movedOut,omitempty"`
 	// Library: what the folder's flows, knowledge bases and tools brought
@@ -560,14 +560,14 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	if h.dataOutOfProjects && mode != storage.Local {
 		dst, err := storage.MakeLocal(abs)
 		if err != nil {
-			return WorkspaceState{}, fmt.Errorf("keeping Workflow Studio's files for %s in %s: %w", filepath.Base(abs), apphome.ProjectsDir(), err)
+			return WorkspaceState{}, fmt.Errorf("keeping Flow Studio's files for %s in %s: %w", filepath.Base(abs), apphome.ProjectsDir(), err)
 		}
 		if mode == storage.Project {
 			movedOut = dst
 		}
 	}
 	if err := storage.Repair(abs); err != nil { // its files' folder on this computer was cleared
-		return WorkspaceState{}, fmt.Errorf("Workflow Studio's folder for %s: %w", filepath.Base(abs), err)
+		return WorkspaceState{}, fmt.Errorf("Flow Studio's folder for %s: %w", filepath.Base(abs), err)
 	}
 	// its flows, knowledge bases and tools are the shared library's
 	var lib *library.Report
@@ -589,7 +589,7 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 		}
 		rep.Added += others.Added
 		rep.Renamed = append(rep.Renamed, others.Renamed...)
-		// and the folders Workflow Studio worked in before (its runs' folders,
+		// and the folders Flow Studio worked in before (its runs' folders,
 		// the folders this one is inside) whose .codegen is still in them
 		known, moved, err := h.bringInKnownFolders(abs)
 		if err != nil {
@@ -678,7 +678,7 @@ func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
 	return st, err
 }
 
-// SetStorage moves the open folder's Workflow Studio files: "local" keeps them
+// SetStorage moves the open folder's Flow Studio files: "local" keeps them
 // on this computer (the folder keeps only a link that git ignores), and
 // "project" puts them back in the folder as .codegen. Every file moves;
 // the workspace is opened again on its files' new place.
@@ -688,7 +688,7 @@ func (h *Hub) SetStorage(mode string) (WorkspaceState, error) {
 		return WorkspaceState{}, err
 	}
 	if a := h.activeRun(); a != nil {
-		return WorkspaceState{}, errors.New("finish or cancel the running step before moving Workflow Studio's files")
+		return WorkspaceState{}, errors.New("finish or cancel the running step before moving Flow Studio's files")
 	}
 	h.mu.Lock()
 	if h.stopWatch != nil { // nothing watches or schedules while the files move
@@ -698,7 +698,7 @@ func (h *Hub) SetStorage(mode string) (WorkspaceState, error) {
 	h.mu.Unlock()
 	waitTimeout(&h.sched, 5*time.Second) // as at shutdown: never hang on a stuck trigger
 	if h.dataOutOfProjects && mode == storage.Project {
-		return WorkspaceState{}, fmt.Errorf("Workflow Studio keeps its working files in %s, never in your project; "+
+		return WorkspaceState{}, fmt.Errorf("Flow Studio keeps its working files in %s, never in your project; "+
 			"Spec Kit's files, the specs, the code and the agent's instructions and skills stay in the project", apphome.ProjectsDir())
 	}
 	switch mode {
@@ -1568,8 +1568,8 @@ func (h *Hub) liveHere(id string) bool {
 }
 
 // stopStuckRun: Stop on a run this app does not run. One that nothing runs
-// any more (Workflow Studio closed or crashed during it) is ended, so it no
-// longer shows running and can be continued; one another Workflow Studio window
+// any more (Flow Studio closed or crashed during it) is ended, so it no
+// longer shows running and can be continued; one another Flow Studio window
 // runs is stopped there.
 func (h *Hub) stopStuckRun(runID string) error {
 	r, err := h.Store.GetRun(runID)
@@ -1578,11 +1578,11 @@ func (h *Hub) stopStuckRun(runID string) error {
 	}
 	if !store.Orphaned(r, h.liveHere, 0) {
 		if r.State == "running" || r.State == "paused" || r.State == "idle" {
-			return fmt.Errorf("this run belongs to another Workflow Studio window (a flow's own window): stop it there")
+			return fmt.Errorf("this run belongs to another Flow Studio window (a flow's own window): stop it there")
 		}
 		return nil // it has ended already
 	}
-	return h.Store.EndRun(r, "interrupted", "stopped: it was no longer running (Workflow Studio closed or stopped during it)", h.Bus.Publish)
+	return h.Store.EndRun(r, "interrupted", "stopped: it was no longer running (Flow Studio closed or stopped during it)", h.Bus.Publish)
 }
 
 // LiveRun describes the run in progress, if any.
@@ -1612,7 +1612,7 @@ func (h *Hub) Runs(limit int) ([]store.Run, error) {
 }
 
 // AllRuns lists the runs of every folder, newest first (Activity ›
-// History): the history is Workflow Studio's, kept in its own folder, so
+// History): the history is Flow Studio's, kept in its own folder, so
 // opening another folder does not hide the runs made in the others.
 func (h *Hub) AllRuns(limit int) ([]store.Run, error) { return h.runsOf("", limit) }
 
@@ -1622,7 +1622,7 @@ func (h *Hub) runsOf(root string, limit int) ([]store.Run, error) {
 	// crashed during it) is ended, so it can be continued
 	for i, r := range runs {
 		if store.Orphaned(r, h.liveHere, stuckGrace) {
-			if h.Store.EndRun(r, "interrupted", "it stopped without finishing: Workflow Studio closed or stopped during it", h.Bus.Publish) == nil {
+			if h.Store.EndRun(r, "interrupted", "it stopped without finishing: Flow Studio closed or stopped during it", h.Bus.Publish) == nil {
 				if fresh, e := h.Store.GetRun(r.ID); e == nil {
 					runs[i] = fresh
 				}

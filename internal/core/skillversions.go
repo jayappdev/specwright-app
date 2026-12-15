@@ -263,7 +263,7 @@ func removeEmptyDirs(dir string) {
 	}
 }
 
-// DeleteSkillVersion moves a saved version to Workflow Studio's trash. The one
+// DeleteSkillVersion moves a saved version to Flow Studio's trash. The one
 // the skill's folder holds now stays.
 func (ls *librariesService) DeleteSkillVersion(name, version string) (SkillVersionList, error) {
 	root, err := ls.ws.need()

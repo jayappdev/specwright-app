@@ -1,6 +1,6 @@
 // Package speckit sets a project up with GitHub Spec Kit.
 //
-// Workflow Studio does not ship Spec Kit. It downloads it on this computer the
+// Flow Studio does not ship Spec Kit. It downloads it on this computer the
 // first time it is needed (when proxies are first set up, or at the first
 // "Set up Spec Kit"), through the configured proxy, CA and package index,
 // by running Spec Kit's own CLI from its GitHub release:
@@ -41,7 +41,7 @@ const DefaultVersion = "1.4.0"
 // Repo is where Spec Kit comes from.
 const Repo = "github/spec-kit"
 
-// Integrations are the agent integrations Workflow Studio sets up.
+// Integrations are the agent integrations Flow Studio sets up.
 var Integrations = []string{"claude", "copilot"}
 
 // Constitution is the project constitution; Init never overwrites one

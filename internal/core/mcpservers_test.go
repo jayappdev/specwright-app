@@ -10,7 +10,7 @@ import (
 )
 
 // An imported MCP server's tools are project tools: agents can call them,
-// a flow can use one as a step, and Workflow Studio runs the server itself.
+// a flow can use one as a step, and Flow Studio runs the server itself.
 func TestImportedMCPServerIsAProjectTool(t *testing.T) {
 	usePolicy(t, "")
 	t.Setenv("FAKE_MCP", "1")

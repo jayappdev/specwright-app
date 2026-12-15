@@ -154,7 +154,7 @@ func TestFlowSecretSources(t *testing.T) {
 	h, _ := flowHub(t)
 	kc := stubKeychain(t)
 
-	// keychain: Workflow Studio's entry named after the input, or any service/account
+	// keychain: Flow Studio's entry named after the input, or any service/account
 	secretFlow(t, h, "kc", flow.Input{Source: "keychain", Required: true})
 	if _, err := runLen(t, h, "kc", FlowRunOptions{}); err == nil || !strings.Contains(err.Error(), "Keychain · SpecWright / token") {
 		t.Fatalf("missing entry: %v", err)

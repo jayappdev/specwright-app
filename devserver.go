@@ -123,7 +123,7 @@ func devServer(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "Workflow Studio dev server on http://%s\nOpen the preview with the real backend:\n  %s/#devbackend=http://%s&token=%s\n", ln.Addr(), previewOrigin, ln.Addr(), token)
+	fmt.Fprintf(os.Stderr, "Flow Studio dev server on http://%s\nOpen the preview with the real backend:\n  %s/#devbackend=http://%s&token=%s\n", ln.Addr(), previewOrigin, ln.Addr(), token)
 	return http.Serve(ln, mux)
 }
 

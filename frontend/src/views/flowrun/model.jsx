@@ -105,7 +105,7 @@ export async function loadFlow(id) {
 }
 
 // showFlowRun opens Run flows on one run (used by the status bar).
-// openRunnerWindow opens a flow in a Workflow Studio window of its own (the
+// openRunnerWindow opens a flow in a Flow Studio window of its own (the
 // desktop app starts a runner window; the browser preview a tab).
 export async function openRunnerWindow(id) {
   if (backend.kind !== "desktop") {

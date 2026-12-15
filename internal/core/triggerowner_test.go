@@ -13,7 +13,7 @@ import (
 )
 
 // otherApp starts another process of this program (so it counts as a
-// Workflow Studio) and returns its id; it is stopped when the test ends.
+// Flow Studio) and returns its id; it is stopped when the test ends.
 func otherApp(t *testing.T) *exec.Cmd {
 	t.Helper()
 	c := exec.Command(os.Args[0], "-test.run=^$")
@@ -39,7 +39,7 @@ func TestTriggerClaimGoesToOneProcess(t *testing.T) {
 	pid := other.Process.Pid
 	_ = os.WriteFile(path, []byte(strconv.Itoa(pid)), 0o644)
 	if mine, owner := takeTriggers(path); mine || owner != pid {
-		t.Fatalf("a live Workflow Studio's claim: mine %v, owner %d", mine, owner)
+		t.Fatalf("a live Flow Studio's claim: mine %v, owner %d", mine, owner)
 	}
 	old := time.Now().Add(-2 * triggerStale())
 	_ = os.Chtimes(path, old, old) // it stopped touching it: stuck, or the id was reused

@@ -206,7 +206,7 @@ const HISTORY_POLL = 30;
 export async function loadRuns(again) {
   const h = S.history;
   try {
-    h.runs = (await backend.AllRuns(500)) || []; // every folder's: the history is Workflow Studio's
+    h.runs = (await backend.AllRuns(500)) || []; // every folder's: the history is Flow Studio's
     h.loaded = true;
   } catch (e) {
     h.loaded = true;

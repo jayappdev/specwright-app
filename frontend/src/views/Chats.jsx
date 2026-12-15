@@ -446,7 +446,7 @@ function Message({ m, s, last, onAsk }) {
       <div className="chat-bubble">
         {m.role !== "user" && (
           <div className="chat-who">
-            {m.role === "note" ? "Note" : "Workflow Studio"}
+            {m.role === "note" ? "Note" : "Flow Studio"}
             {m.at && <span className="muted"> · {ago(m.at)}</span>}
             {m.role === "assistant" && <MessageUsage m={m} />}
           </div>
@@ -742,7 +742,7 @@ function Conversation({ s, f }) {
             <Avatar role="assistant" />
             <div className="chat-bubble">
               <div className="chat-who">
-                Workflow Studio <span className="muted">· {live ? "writing…" : "thinking…"}</span>
+                Flow Studio <span className="muted">· {live ? "writing…" : "thinking…"}</span>
               </div>
               <ChatActivity steps={c.liveSteps[k]} s={s} k={k + "/live"} />
               {live ? (

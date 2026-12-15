@@ -1,5 +1,5 @@
 // Package pdffonts holds the widths of the standard PDF fonts that
-// Workflow Studio's PDFs use (Helvetica and Courier, in WinAnsiEncoding): the
+// Flow Studio's PDFs use (Helvetica and Courier, in WinAnsiEncoding): the
 // PDF writer (builtin/pdf.go) wraps text by them, and the PDF reader
 // (kbfiles/pdf.go) uses them to tell a gap between words from text that
 // carries on, as these fonts' widths are not written into the file.

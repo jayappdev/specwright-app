@@ -87,7 +87,7 @@ type Request struct {
 	// AskPermission asks the person in the app whether the agent may use a
 	// tool (Copilot hosted through its SDK, in an interactive run); agentID
 	// scopes "allow for this run". AutoAllow says which calls need no
-	// question (Workflow Studio's own tools, edits inside the run's folders).
+	// question (Flow Studio's own tools, edits inside the run's folders).
 	AskPermission func(ctx context.Context, agentID, tool string, input map[string]any) (allow bool, message string)
 	AutoAllow     func(tool string, input map[string]any) bool
 	// AskUser puts the agent's question to the person (choices, or their
@@ -249,7 +249,7 @@ func toolTarget(args map[string]any) string {
 }
 
 // WithKeptFolders adds, to the folders the agent may use, where its
-// folders' Workflow Studio files are kept when they are kept on this computer:
+// folders' Flow Studio files are kept when they are kept on this computer:
 // .codegen is then a link into ~/.flowwright/projects (internal/storage),
 // and an agent that checks the real path of a file would otherwise refuse
 // the skills, rules, tools and run files there.

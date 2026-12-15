@@ -63,7 +63,7 @@ func (h *Hub) askQuestions(ctx context.Context, r builtin.AskRequest) (builtin.A
 	title := textutil.FirstNonEmpty(q.Title, fmt.Sprintf("%d question%s for you", len(q.Questions), map[bool]string{true: "", false: "s"}[len(q.Questions) == 1]))
 	h.Bus.Publish(bus.Event{Type: "question.request", RunID: q.RunID, Step: q.Step, Summary: title,
 		Data: map[string]any{"id": q.ID, "title": q.Title, "intro": q.Intro, "for": q.For, "questions": q.Questions, "deadline": q.Deadline.UTC().Format(time.RFC3339)}})
-	head := "Workflow Studio has questions for you"
+	head := "Flow Studio has questions for you"
 	if q.For != "" {
 		head = "A task for " + q.For
 	}

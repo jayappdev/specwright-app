@@ -173,7 +173,7 @@ function Group({ title, count, total, all, none, children, empty }) {
 }
 
 // SourcesCard: the knowledge bases and connectors the steps are told to
-// use (Workflow Studio's shared library: the same with any folder open)
+// use (Flow Studio's shared library: the same with any folder open)
 function SourcesCard() {
   const wf = S.wf;
   useEffect(() => {
@@ -225,7 +225,7 @@ function SourcesCard() {
       <p className="wf-desc">
         What the steps look things up in. A chosen knowledge base is searched with the search_knowledge
         built-in, a connector queried with use_connector; both are named in each step&apos;s prompt (when its
-        Tools option is on). They are Workflow Studio&apos;s shared library, in ~/.flowwright, so they work
+        Tools option is on). They are Flow Studio&apos;s shared library, in ~/.flowwright, so they work
         whichever folder the project is in.
       </p>
       {group(
@@ -511,7 +511,7 @@ const slugName = (s) =>
     .replace(/^[^a-z0-9]+|-+$/g, "")
     .slice(0, 64);
 
-// the Spec Kit download (Workflow Studio does not ship it): poll while it runs
+// the Spec Kit download (Flow Studio does not ship it): poll while it runs
 async function refreshSpecKit() {
   try {
     S.ws = { ...S.ws, speckit: await backend.SpecKitInfo() }; // the whole state: merging kept a finished download's "downloading"
@@ -722,8 +722,8 @@ function SpecKitCard() {
           <code className="inline-code" id="sk-path">
             {inFolder(where === "." ? "" : inNew ? name || "…" : where)}
           </code>
-          . Workflow Studio&apos;s own folder (<code className="inline-code">~/.flowwright</code>) is never
-          used for them.
+          . Flow Studio&apos;s own folder (<code className="inline-code">~/.flowwright</code>) is never used
+          for them.
         </p>
       )}
       <div className="sk-row">
@@ -847,7 +847,7 @@ function SpecKitCard() {
               Download it now
             </button>
             <LearnMore>
-              Workflow Studio doesn't ship Spec Kit. It downloads the latest release from{" "}
+              Flow Studio doesn't ship Spec Kit. It downloads the latest release from{" "}
               <code className="inline-code">github.com/github/spec-kit</code> through the proxy under Spec
               workflow › Setup › Packages & proxy, either when you first save the proxy settings or at the
               first setup. It runs Spec Kit's own CLI with uv, pipx or Python.
@@ -887,8 +887,8 @@ function SpecKitCard() {
           </li>
           <li>
             <b>The project context:</b> the corporate and project skills, rules, tools and diagrams chosen
-            below, in a Workflow Studio section of <code className="inline-code">{integ[2]}</code>. The rest
-            of that file is kept, and the section is refreshed before every step.
+            below, in a Flow Studio section of <code className="inline-code">{integ[2]}</code>. The rest of
+            that file is kept, and the section is refreshed before every step.
           </li>
           <li>
             <b>The workflow, ready to run:</b>{" "}

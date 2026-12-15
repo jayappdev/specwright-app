@@ -77,7 +77,7 @@ var builtinDeckStyles = []DeckStyle{
 		ChartDeep: []string{"#f2a65a", "#6cc5b0", "#8fb8de", "#e6cf6a", "#d6a3cf", "#eef1ee"},
 	},
 	{
-		Name: "plain", About: "the greys and blue of Workflow Studio's tables and dashboards, in the computer's own typeface",
+		Name: "plain", About: "the greys and blue of Flow Studio's tables and dashboards, in the computer's own typeface",
 		Colors: map[string]string{
 			"paper": "#f6f8fa", "ink": "#1f2328", "soft": "#57606a", "accent": "#0969da", "on-accent": "#ffffff", "line": "#d0d7de", "card": "#ffffff",
 			"deep": "#24292f", "on-deep": "#f6f8fa", "on-deep-soft": "#b1bac4", "accent-on-deep": "#79c0ff", "stage": "#e6eaee", "on-stage": "#424a53",
@@ -377,7 +377,7 @@ var (
 	chartColorRE = regexp.MustCompile(`"#[0-9a-fA-F]{6}"`)
 )
 
-// deckChart redraws a Workflow Studio chart (its SVG) for a slide of the tone:
+// deckChart redraws a Flow Studio chart (its SVG) for a slide of the tone:
 // no white sheet behind it, its text, grid and tiles in the slide's
 // colours, its series in the style's.
 func deckChart(svg string, s DeckStyle, tone string) string {

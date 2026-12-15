@@ -86,7 +86,7 @@ func Write(ref flow.KeychainRef, value string) error {
 	if err != nil {
 		return err
 	}
-	c, err := syscall.UTF16PtrFromString("Saved by Workflow Studio")
+	c, err := syscall.UTF16PtrFromString("Saved by Flow Studio")
 	if err != nil {
 		return err
 	}

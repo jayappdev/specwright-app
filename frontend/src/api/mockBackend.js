@@ -906,7 +906,7 @@ export function createMockBackend(methods) {
     };
   }
   const CTX_BEGIN =
-      "<!-- SPECWRIGHT:BEGIN — managed by Workflow Studio (Choose input); edits inside this block are replaced -->",
+      "<!-- SPECWRIGHT:BEGIN — managed by Flow Studio (Choose input); edits inside this block are replaced -->",
     CTX_END = "<!-- SPECWRIGHT:END -->";
   function writeAgentContext() {
     const info = skInfo();
@@ -916,7 +916,7 @@ export function createMockBackend(methods) {
       has = (l, v) => !l || l.includes(v),
       libs = libraries();
     const lines = [
-      "## Project context (from Workflow Studio)",
+      "## Project context (from Flow Studio)",
       "",
       "This project follows spec-driven development with GitHub Spec Kit (`.specify/`). Run one `speckit-*` step at a time and keep to its scope; the constitution is `.specify/memory/constitution.md` and feature specs live in `specs/`.",
       "",
@@ -945,7 +945,7 @@ export function createMockBackend(methods) {
     if (pd())
       lines.push(
         "",
-        `Workflow Studio's skills, rules and inputs live in the workspace one level up (\`../.codegen/\`); this project folder is \`${pd()}\`.`,
+        `Flow Studio's skills, rules and inputs live in the workspace one level up (\`../.codegen/\`); this project folder is \`${pd()}\`.`,
       );
     const block = CTX_BEGIN + "\n" + lines.join("\n") + "\n" + CTX_END + "\n",
       out = [];
@@ -1898,7 +1898,7 @@ export function createMockBackend(methods) {
           `This is the Spec Kit command \`${cmd}\`: read \`${skill}\` and follow it exactly, with the text after the command above as its input ($ARGUMENTS).`,
         SK_SCOPE[st.id],
         pd() &&
-          `Your working directory is the project folder \`${pd()}\` (where \`.specify/\` is): keep every spec, plan and source file inside it. Workflow Studio's skills and inputs are one level up, in \`../.codegen/\`.`,
+          `Your working directory is the project folder \`${pd()}\` (where \`.specify/\` is): keep every spec, plan and source file inside it. Flow Studio's skills and inputs are one level up, in \`../.codegen/\`.`,
         "You run without a person at the keyboard: where the command would ask and wait, use the input above or make a reasonable assumption and say so.",
       ]
         .filter(Boolean)
@@ -3024,18 +3024,18 @@ export function createMockBackend(methods) {
   const kcStore = {};
   const kcOther = {}; // other services' items, by "kind service/account"
   const kcNorm = (ref = {}, account = "") => ({
-    service: (ref?.service || "").trim() || "FlowWright",
+    service: (ref?.service || "").trim() || "SpecWright",
     account: (ref?.account || "").trim() || account,
     kind: ref?.kind === "internet" ? "internet" : "",
   });
   const kcWhere = (r) =>
     (r.kind === "internet" ? "Keychain internet password · " : "Keychain · ") + r.service + " / " + r.account;
   const kcGetRef = (r) =>
-    r.service === "FlowWright" && !r.kind
+    r.service === "SpecWright" && !r.kind
       ? kcStore[r.account]
       : kcOther[`${r.kind} ${r.service}/${r.account}`];
   const kcSetRef = (r, v) => {
-    if (r.service === "FlowWright" && !r.kind) kcStore[r.account] = v;
+    if (r.service === "SpecWright" && !r.kind) kcStore[r.account] = v;
     else kcOther[`${r.kind} ${r.service}/${r.account}`] = v;
   };
   const flowLive = new Map();
@@ -4483,7 +4483,7 @@ export function createMockBackend(methods) {
       if (!path?.trim()) throw new Error("enter a folder");
       if (/(^|\/)\.flowwright(\/|$)/.test(path.trim()))
         throw new Error(
-          `${path.trim()} is inside Workflow Studio's own folder (~/.flowwright). Open your project's folder instead.`,
+          `${path.trim()} is inside Flow Studio's own folder (~/.flowwright). Open your project's folder instead.`,
         );
       if (path !== db.root) db.root = path.trim();
       db.storage ||= {};
@@ -4503,7 +4503,7 @@ export function createMockBackend(methods) {
     },
     async SetStorage(mode) {
       if (mode !== "local")
-        throw new Error("Workflow Studio keeps its working files in ~/.flowwright, never in your project");
+        throw new Error("Flow Studio keeps its working files in ~/.flowwright, never in your project");
       (db.storage ||= {})[db.root] = mode;
       persist();
       return wsState();
@@ -5624,7 +5624,7 @@ export function createMockBackend(methods) {
           script: [["say", notes]],
         });
       }
-      if (/^Help me improve the Workflow Studio tool "/.test(q)) {
+      if (/^Help me improve the Flow Studio tool "/.test(q)) {
         const js = (q.match(/```json\n([\s\S]*?)\n```/) || [])[1];
         let d = {};
         try {
@@ -5663,7 +5663,7 @@ export function createMockBackend(methods) {
         });
       }
       if (
-        /^You are helping in Workflow Studio's file browser/.test(q) &&
+        /^You are helping in Flow Studio's file browser/.test(q) &&
         /packages|dependenc|build errors|Compile the project/i.test(req)
       ) {
         const pk = /packages|dependenc/i.test(req);
@@ -6509,7 +6509,7 @@ export function createMockBackend(methods) {
     async PrepareTracking(feature) {
       const r = (db.specReq ||= mockSpecReport());
       return api.RunPrompt(
-        `Prepare the Spec Kit feature \`${r.feature.dir}\` for Workflow Studio's traceability, without changing what it says.`,
+        `Prepare the Spec Kit feature \`${r.feature.dir}\` for Flow Studio's traceability, without changing what it says.`,
         {
           title: "Prepare " + r.feature.name + " for tracking",
         },
@@ -7045,8 +7045,7 @@ export function createMockBackend(methods) {
     },
     async PickLibraryZip() {
       const z = db.libZip;
-      if (!z)
-        throw new Error("this is not a Workflow Studio library zip (it has no manifest.json from Export)");
+      if (!z) throw new Error("this is not a Flow Studio library zip (it has no manifest.json from Export)");
       const skills = new Set((db.libraries || []).filter((l) => l.kind === "skill").map((l) => l.name));
       return {
         path: "~/Downloads/library.zip",
@@ -7577,7 +7576,7 @@ export function createMockBackend(methods) {
       } catch (e) {
         throw new Error("not a tool file: " + e.message);
       }
-      if (b.format !== "specwright-tools") throw new Error("not a Workflow Studio tool file");
+      if (b.format !== "specwright-tools") throw new Error("not a Flow Studio tool file");
       if (!b.tools?.length && !b.extensions?.length) throw new Error("the file has no tools");
       const free = (n) => {
         for (let k = 2; ; k++)
@@ -9139,7 +9138,7 @@ export function createMockBackend(methods) {
     // chart (builtin/chart.go): a PNG of a chart, saved in the project
     async ChartPNG(svg, path) {
       if (!/data-specwright-chart="1"/.test(svg || ""))
-        throw new Error("this is not a Workflow Studio chart (no chart data in it)");
+        throw new Error("this is not a Flow Studio chart (no chart data in it)");
       const title = ((svg.match(/<title>([^<]*)<\/title>/) || [])[1] || "chart")
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
@@ -9268,8 +9267,7 @@ export function createMockBackend(methods) {
         throw new Error("not a flow file: " + e.message);
       }
       const f = b.format === "specwright-flow" ? b.flow : b;
-      if (!f?.nodes || !f.name)
-        throw new Error("not a Workflow Studio flow (export one from Flows › Designer)");
+      if (!f?.nodes || !f.name) throw new Error("not a Flow Studio flow (export one from Flows › Designer)");
       f.id = uniqueFlowId(f.id || slug(f.name));
       f.updated = new Date().toISOString();
       db.flows[f.id] = f;
@@ -9581,7 +9579,7 @@ export function createMockBackend(methods) {
     async KeychainAvailable() {
       return true;
     },
-    // keychain items: Workflow Studio's own (service "SpecWright", by name) live in kcStore
+    // keychain items: Flow Studio's own (service "SpecWright", by name) live in kcStore
     async CheckKeychain(ref) {
       const r = kcNorm(ref);
       return { available: true, found: !!kcGetRef(r), where: kcWhere(r) };

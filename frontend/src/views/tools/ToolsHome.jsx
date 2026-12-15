@@ -55,7 +55,7 @@ export function ToolsHome({ exts }) {
             </button>
             <button
               className="btn secondary"
-              title="Use the tools of an MCP server program: Workflow Studio runs it, no agent loads MCP"
+              title="Use the tools of an MCP server program: Flow Studio runs it, no agent loads MCP"
               onClick={() => selectMcp(MCP_NEW)}
             >
               <Icon.link /> Import an MCP server

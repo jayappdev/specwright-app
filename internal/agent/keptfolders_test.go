@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// A project whose Workflow Studio files are kept on this computer has .codegen
+// A project whose Flow Studio files are kept on this computer has .codegen
 // as a link into ~/.flowwright/projects; the agent may use what is there.
 func TestAgentMayUseFilesKeptOnThisComputer(t *testing.T) {
 	ws := t.TempDir()

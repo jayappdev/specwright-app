@@ -1,9 +1,9 @@
-// Package aishim lets Workflow Studio count the AI that a tool uses itself.
+// Package aishim lets Flow Studio count the AI that a tool uses itself.
 //
 // A tool may call an agent CLI on its own (`claude -p …`, `copilot -p …`).
-// Those calls happen outside Workflow Studio's agent drivers, so their tokens,
+// Those calls happen outside Flow Studio's agent drivers, so their tokens,
 // cost and premium requests would be missing from the activity log and
-// the usage totals. While a tool runs, Workflow Studio puts a folder at the
+// the usage totals. While a tool runs, Flow Studio puts a folder at the
 // front of its PATH with small `claude` and `copilot` launchers that start
 // this executable as `WorkflowStudio aishim <cli> <args…>`. The shim runs the
 // real CLI with the tool's own arguments, asks it for its usage, writes

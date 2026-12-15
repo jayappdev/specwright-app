@@ -1,4 +1,4 @@
-// Package apphome decides where Workflow Studio keeps its own files, and moves
+// Package apphome decides where Flow Studio keeps its own files, and moves
 // them there from where earlier versions kept them.
 //
 // The home is fixed: $HOME/.flowwright (or $FLOWWRIGHT_HOME: another disk,
@@ -15,7 +15,7 @@
 // before anything is opened), so nothing moves under anyone by surprise. A
 // new install starts in the home.
 //
-// This is Workflow Studio's own data only; users' projects never move.
+// This is Flow Studio's own data only; users' projects never move.
 package apphome
 
 import (
@@ -39,7 +39,7 @@ var (
 	now       = time.Now
 )
 
-// Home is Workflow Studio's home folder: $FLOWWRIGHT_HOME, else ~/.flowwright.
+// Home is Flow Studio's home folder: $FLOWWRIGHT_HOME, else ~/.flowwright.
 func Home() string {
 	if v := os.Getenv("FLOWWRIGHT_HOME"); v != "" {
 		return v
@@ -92,7 +92,7 @@ func exists(p string) bool {
 	return err == nil
 }
 
-// Status says where Workflow Studio's files are and whether a move is due.
+// Status says where Flow Studio's files are and whether a move is due.
 type Status struct {
 	Home     string `json:"home"`
 	Data     string `json:"data"`     // the data folder in use
@@ -146,7 +146,7 @@ func Current() Status {
 // an admin asked.
 func RequestMove(r Request) error {
 	if !Current().Legacy {
-		return errors.New("Workflow Studio's files are already in " + Home())
+		return errors.New("Flow Studio's files are already in " + Home())
 	}
 	if err := os.MkdirAll(Home(), 0o700); err != nil {
 		return err
@@ -163,12 +163,12 @@ func CancelMove() error {
 	return nil
 }
 
-// ErrInUse: another Workflow Studio is running with the earlier folders.
-var ErrInUse = errors.New("another Workflow Studio window is open: close every Workflow Studio window, then start it again to move its files")
+// ErrInUse: another Flow Studio is running with the earlier folders.
+var ErrInUse = errors.New("another Flow Studio window is open: close every Flow Studio window, then start it again to move its files")
 
 // Move carries out a requested move; it does nothing without a request.
 // Call it at start, before the data folder is opened. inUse reports
-// whether another Workflow Studio uses the data folder (its windows' claims).
+// whether another Flow Studio uses the data folder (its windows' claims).
 // A failure leaves the earlier folders in use and the request in place,
 // and is kept for Current to show.
 func Move(inUse func(dataDir string) bool, log func(string)) error {

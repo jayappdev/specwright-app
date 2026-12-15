@@ -4,7 +4,7 @@ package core
 // skill" writes a Claude Code skill (.claude/skills/<name>/SKILL.md) and a
 // Copilot one (.github/skills/<name>/SKILL.md) that tell the agent what the
 // flow does, its inputs and outputs, and the headless command that runs it.
-// Inside Workflow Studio an agent has run_flow for the same job.
+// Inside Flow Studio an agent has run_flow for the same job.
 
 import (
 	"errors"
@@ -26,9 +26,9 @@ type FlowSkillResult struct {
 // flowSkillDirs are where each agent CLI reads a project's skills.
 var flowSkillDirs = []string{".claude/skills", ".github/skills"}
 
-// flowSkillMark is in every skill Workflow Studio writes, so it only ever
+// flowSkillMark is in every skill Flow Studio writes, so it only ever
 // replaces or removes its own.
-const flowSkillMark = "<!-- Written by Workflow Studio from the flow "
+const flowSkillMark = "<!-- Written by Flow Studio from the flow "
 
 func flowSkillName(id string) string {
 	n := "flow-" + strings.Trim(sanitizeSkill(id), "-")
@@ -68,7 +68,7 @@ func (h *Hub) FlowSkills(id string) (FlowSkillResult, error) {
 }
 
 // PublishFlowSkill writes the flow's skills for Claude Code and Copilot
-// (again, when they exist). A skill folder of that name Workflow Studio
+// (again, when they exist). A skill folder of that name Flow Studio
 // did not write is left alone.
 func (h *Hub) PublishFlowSkill(id string) (FlowSkillResult, error) {
 	root, err := h.need()
@@ -87,7 +87,7 @@ func (h *Hub) PublishFlowSkill(id string) (FlowSkillResult, error) {
 	for _, d := range flowSkillDirs {
 		p := filepath.Join(root, filepath.FromSlash(d), name, "SKILL.md")
 		if b, err := os.ReadFile(p); err == nil && !strings.Contains(string(b), flowSkillMark) {
-			return FlowSkillResult{}, fmt.Errorf("%s/%s/SKILL.md exists and was not written by Workflow Studio; rename or remove it first", d, name)
+			return FlowSkillResult{}, fmt.Errorf("%s/%s/SKILL.md exists and was not written by Flow Studio; rename or remove it first", d, name)
 		}
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return FlowSkillResult{}, err
@@ -99,7 +99,7 @@ func (h *Hub) PublishFlowSkill(id string) (FlowSkillResult, error) {
 	return h.FlowSkills(f.ID)
 }
 
-// RemoveFlowSkill deletes the skills Workflow Studio wrote for the flow.
+// RemoveFlowSkill deletes the skills Flow Studio wrote for the flow.
 func (h *Hub) RemoveFlowSkill(id string) (FlowSkillResult, error) {
 	root, err := h.need()
 	if err != nil {
@@ -120,7 +120,7 @@ func (h *Hub) RemoveFlowSkill(id string) (FlowSkillResult, error) {
 }
 
 // headlessCommand is how the skill runs headless: its full path when a
-// headless program sits next to Workflow Studio, else its name on PATH.
+// headless program sits next to Flow Studio, else its name on PATH.
 func headlessCommand() string {
 	exe, err := os.Executable()
 	if err != nil {
@@ -141,10 +141,10 @@ func flowSkillText(f *flow.Flow, name, headless string) string {
 	title := textOr(f.Name, f.ID)
 	desc := strings.Join(strings.Fields(f.Description), " ")
 	if desc == "" {
-		desc = "A Workflow Studio flow of this project."
+		desc = "A Flow Studio flow of this project."
 	}
 	fmt.Fprintf(&b, "---\nname: %s\ndescription: %s\n---\n\n", name,
-		yamlLine(fmt.Sprintf("Run the Workflow Studio flow %q of this project: %s Use it instead of redoing that work yourself.", title, strings.TrimSuffix(desc, ".")+".")))
+		yamlLine(fmt.Sprintf("Run the Flow Studio flow %q of this project: %s Use it instead of redoing that work yourself.", title, strings.TrimSuffix(desc, ".")+".")))
 	fmt.Fprintf(&b, "%s%s -->\n\n", flowSkillMark, f.ID)
 	fmt.Fprintf(&b, "# %s\n\n%s\n\n", title, desc)
 	b.WriteString("## Run it\n\nFrom the project's folder:\n\n```bash\n")
@@ -162,10 +162,10 @@ func flowSkillText(f *flow.Flow, name, headless string) string {
 	}
 	fmt.Fprintf(&b, "%s%s -approve stop -json\n```\n\n", cmd, strings.Join(inputs, ""))
 	b.WriteString("- `-input name=value` fills an input; `name=@file` reads the value from a file.\n")
-	b.WriteString("- `-approve stop` stops at a point where a person must review (exit code 3): tell the user to finish the run in Workflow Studio (Flows › Runs). Do not use `-approve auto` unless the user asks.\n")
+	b.WriteString("- `-approve stop` stops at a point where a person must review (exit code 3): tell the user to finish the run in Flow Studio (Flows › Runs). Do not use `-approve auto` unless the user asks.\n")
 	b.WriteString("- With `-json` every event is a JSON line; the last one is `{\"type\":\"flow.result\",\"status\":…,\"state\":…}` and holds the outputs (`state.outputs[].content`).\n")
 	b.WriteString("- Exit codes: 0 done; 1 it could not start (an input is missing or unknown, or a command step is not approved yet in the app); 2 the run failed or was stopped; 3 stopped for a review.\n")
-	b.WriteString("- Inside Workflow Studio (the app's own agents), use its `run_flow` tool with `flow_id` " + "`" + f.ID + "` instead.\n\n")
+	b.WriteString("- Inside Flow Studio (the app's own agents), use its `run_flow` tool with `flow_id` " + "`" + f.ID + "` instead.\n\n")
 	b.WriteString("## Inputs\n\n")
 	if len(f.Inputs) == 0 {
 		b.WriteString("None.\n\n")

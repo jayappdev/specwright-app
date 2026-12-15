@@ -316,9 +316,9 @@ func (rs *resultsService) continuationContext(parents []string) (string, error) 
 	}
 	if len(flows) > 0 {
 		b.WriteString("\n### Changing a flow\nThe flow(s) above:\n" + strings.Join(flows, "\n") +
-			"\nRead the flow's file to see it. To change it, call Workflow Studio's save_flow tool with the complete flow JSON and base_flow_id set to its id: it is checked against the Flow Designer format and saved as a new version (the original stays), and its answer lists any problems to fix (fix them and call save_flow again with update_version_id). Do NOT edit .codegen/flows/*.json directly: a file that does not fit the format breaks the flow.\n" +
-			"save_flow is Workflow Studio's tool: agentbridge-save_flow in GitHub Copilot, mcp__agentbridge__save_flow in Claude Code, specwright_save_flow from Workflow Studio's Copilot extension. When none of these is among your tools, " + builtin.HowToRun("save_flow") + "; find_tools (reached the same way) with names [\"save_flow\"] gives its arguments, as does \"$CODEGEN_TOOL\" tool save_flow --schema. Do not look for it in files, and do not search outside this project (that is refused). It needs no approval.\n" +
-			"To run a flow by itself (at a time or every so often, after another flow, or when files change), use Workflow Studio's schedule_flow tool (the same way as save_flow): action list shows its triggers, set adds or changes one, remove deletes one. It saves the trigger into the flow in place (no new version).\n" +
+			"\nRead the flow's file to see it. To change it, call Flow Studio's save_flow tool with the complete flow JSON and base_flow_id set to its id: it is checked against the Flow Designer format and saved as a new version (the original stays), and its answer lists any problems to fix (fix them and call save_flow again with update_version_id). Do NOT edit .codegen/flows/*.json directly: a file that does not fit the format breaks the flow.\n" +
+			"save_flow is Flow Studio's tool: agentbridge-save_flow in GitHub Copilot, mcp__agentbridge__save_flow in Claude Code, specwright_save_flow from Flow Studio's Copilot extension. When none of these is among your tools, " + builtin.HowToRun("save_flow") + "; find_tools (reached the same way) with names [\"save_flow\"] gives its arguments, as does \"$CODEGEN_TOOL\" tool save_flow --schema. Do not look for it in files, and do not search outside this project (that is refused). It needs no approval.\n" +
+			"To run a flow by itself (at a time or every so often, after another flow, or when files change), use Flow Studio's schedule_flow tool (the same way as save_flow): action list shows its triggers, set adds or changes one, remove deletes one. It saves the trigger into the flow in place (no new version).\n" +
 			"To see what earlier runs did (how something was fixed before, what a flow produced last time), use history_search (the same way).\n")
 	}
 	b.WriteString("\n---\n\nNow, continuing from the above:\n")
@@ -384,7 +384,7 @@ func (rs *resultsService) WriteRunResults(id string) error {
 	// keep run results out of git (they can be large and personal)
 	gi := filepath.Join(root, filepath.FromSlash(ResultsDir), ".gitignore")
 	if _, err := os.Stat(gi); err != nil {
-		_ = os.WriteFile(gi, []byte("# Workflow Studio run results (prompts, answers, outputs); delete freely\n*\n"), 0o644)
+		_ = os.WriteFile(gi, []byte("# Flow Studio run results (prompts, answers, outputs); delete freely\n*\n"), 0o644)
 	}
 	d, _ := rs.Digest(id)
 	evs, _ := rs.store.Events(id)

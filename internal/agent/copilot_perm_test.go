@@ -74,7 +74,7 @@ func TestCopilotTokenEnvAndWeb(t *testing.T) {
 	if a := c.extraArgs(ctx, "copilot", Request{}); !slices.Equal(a, []string{"--secret-env-vars=COPILOT_GITHUB_TOKEN,GH_TOKEN,GITHUB_TOKEN"}) {
 		t.Fatalf("default: %q", a)
 	}
-	// a CLI with its own ask_user: hidden, so Workflow Studio's is the one used
+	// a CLI with its own ask_user: hidden, so Flow Studio's is the one used
 	c2 := NewCopilot()
 	c2.help = "--no-ask-user --secret-env-vars"
 	c2.helpOnce.Do(func() {})

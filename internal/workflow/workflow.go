@@ -245,7 +245,7 @@ func analyzeStep(mk func(id, title, ask, ph, tpl string) Step) Step {
 	return s
 }
 
-// VerifyCmd is the Verify step's command: Workflow Studio's, not Spec Kit's.
+// VerifyCmd is the Verify step's command: Flow Studio's, not Spec Kit's.
 const VerifyCmd = "/flowwright.verify"
 
 // verifyStep runs each requirement's acceptance tests after Implement and
@@ -258,7 +258,7 @@ func verifyStep(o Options) Step {
 		Options:     o, Gate: true, Retries: 1, Status: "pending"}
 }
 
-// DocumentCmd is the Document step's command: Workflow Studio's, not Spec Kit's.
+// DocumentCmd is the Document step's command: Flow Studio's, not Spec Kit's.
 const DocumentCmd = "/flowwright.document"
 
 // documentStep writes the feature's docs set after Verify (optional), led
@@ -1026,13 +1026,13 @@ func Compose(w *Workflow, i int, p *Profile, libs []Library, tools []ToolRef, fe
 	return b.String()
 }
 
-// ContextDoc is the project context Workflow Studio keeps in the agent's
+// ContextDoc is the project context Flow Studio keeps in the agent's
 // instruction file (CLAUDE.md, .github/copilot-instructions.md), so the
 // Spec Kit commands get it however they are run: the selected corporate and
 // project skills, the chosen rules and tools, and the input diagrams.
 func ContextDoc(w *Workflow, p *Profile, libs []Library, tools []ToolRef) string {
 	var b strings.Builder
-	b.WriteString("## Project context (from Workflow Studio)\n\n")
+	b.WriteString("## Project context (from Flow Studio)\n\n")
 	b.WriteString("This project follows spec-driven development with GitHub Spec Kit (`.specify/`). Run one `speckit-*` step at a time and keep to its scope; the constitution is `.specify/memory/constitution.md` and feature specs live in `specs/`.\n")
 	fmt.Fprintf(&b, "\nLanguage: %s · build: %s\n", p.Lang, p.Build)
 	b.WriteString(contextRules(w, p))
@@ -1069,7 +1069,7 @@ func ContextDoc(w *Workflow, p *Profile, libs []Library, tools []ToolRef) string
 		}
 	}
 	if len(ext) > 0 {
-		b.WriteString("\n### Project tools\nWhen Workflow Studio runs a step they are offered through the `extension_managed` tool of the MCP server agentbridge.\n")
+		b.WriteString("\n### Project tools\nWhen Flow Studio runs a step they are offered through the `extension_managed` tool of the MCP server agentbridge.\n")
 		for _, t := range ext {
 			fmt.Fprintf(&b, "- %s: %s\n", t.Name, t.Desc)
 		}

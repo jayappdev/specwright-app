@@ -143,7 +143,7 @@ func (w *Watcher) Poll() []Change {
 }
 
 // walk visits root's files and folders like filepath.WalkDir, with each
-// one's slash-separated path relative to root; when Workflow Studio's files are
+// one's slash-separated path relative to root; when Flow Studio's files are
 // kept on this computer (.codegen is a link, internal/storage) it walks
 // the folder the link leads to as .codegen/..., so they are seen as before.
 func walk(root string, fn func(path, rel string, d fs.DirEntry) error) {

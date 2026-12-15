@@ -42,7 +42,7 @@ type librariesService struct {
 	catalog  *extension.LibraryStore // the app's corporate catalog
 	admin    *adminService           // admin key and trusted keys, for publishing and checking
 	ws       libraryWorkspace
-	trashDir string // Workflow Studio's trash
+	trashDir string // Flow Studio's trash
 }
 
 // libraryWorkspace is what the libraries service needs of the open project.
@@ -305,7 +305,7 @@ func (ls *librariesService) syncGlobalLibraries(root string, p *workflow.Profile
 	_ = os.WriteFile(filepath.Join(dir, managedMarker), append(b, '\n'), 0o644)
 	// the copies come from the app's catalog; keep them out of git
 	var gi strings.Builder
-	gi.WriteString("# Corporate skills published by a Workflow Studio admin. They are copied here\n# from the app's catalog and overwritten when they change: edit them in\n# Spec workflow › Setup in admin mode, not here.\n" + managedMarker + "\n")
+	gi.WriteString("# Corporate skills published by a Flow Studio admin. They are copied here\n# from the app's catalog and overwritten when they change: edit them in\n# Spec workflow › Setup in admin mode, not here.\n" + managedMarker + "\n")
 	for _, n := range names {
 		gi.WriteString("/" + n + "/\n")
 	}
@@ -497,7 +497,7 @@ func (ls *librariesService) SaveProjectLibrary(r LibrarySave) ([]workflow.Librar
 	return ls.Libraries()
 }
 
-// DeleteProjectLibrary moves a project skill or script to Workflow Studio's trash.
+// DeleteProjectLibrary moves a project skill or script to Flow Studio's trash.
 func (ls *librariesService) DeleteProjectLibrary(path string) ([]workflow.Library, error) {
 	root, err := ls.ws.need()
 	if err != nil {
@@ -549,7 +549,7 @@ func (ls *librariesService) removeProjectLibrary(root, rel string) error {
 	return ls.toTrash(abs)
 }
 
-// toTrash moves a file or folder into Workflow Studio's trash (recoverable).
+// toTrash moves a file or folder into Flow Studio's trash (recoverable).
 func (ls *librariesService) toTrash(abs string) error { return moveToTrash(ls.trashDir, abs) }
 
 // libsFor syncs the corporate libraries into root and lists them, without

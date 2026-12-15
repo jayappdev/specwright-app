@@ -16,7 +16,7 @@ import (
 
 // The system keychain stores secret values the user chose to keep between
 // sessions: the macOS Keychain (security), the Secret Service on Linux
-// (secret-tool, from libsecret) or Windows Credential Manager (internal/wincred). Workflow Studio's own entries use the service
+// (secret-tool, from libsecret) or Windows Credential Manager (internal/wincred). Flow Studio's own entries use the service
 // "SpecWright" (flow.DefaultKeychainService, its name from two renames ago)
 // and the secret's name as the account. A flow's secret input
 // can also read any other entry by service (or, for internet passwords, the
@@ -25,7 +25,7 @@ import (
 // the keychain is unavailable there.
 //
 // Values never appear on a command line (where other processes could list
-// them): reads print them to Workflow Studio only, and saves go through
+// them): reads print them to Flow Studio only, and saves go through
 // security's interactive mode (macOS) or secret-tool's standard input.
 
 const keychainService = flow.DefaultKeychainService
@@ -70,11 +70,11 @@ var keychainWrite = func(ref flow.KeychainRef, value string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	label := "Workflow Studio: " + ref.Account
+	label := "Flow Studio: " + ref.Account
 	switch runtime.GOOS {
 	case "darwin":
 		if ref.Kind == "internet" {
-			return errors.New("Workflow Studio saves passwords as keychain passwords (generic), not internet passwords")
+			return errors.New("Flow Studio saves passwords as keychain passwords (generic), not internet passwords")
 		}
 		// interactive mode reads the command from standard input, so the
 		// value is not in the process list; -U updates an existing entry
@@ -128,7 +128,7 @@ var keychainRemove = func(ref flow.KeychainRef) error {
 	return errors.New("the system keychain is not supported on " + runtime.GOOS)
 }
 
-// Workflow Studio's own entry for a tool secret.
+// Flow Studio's own entry for a tool secret.
 func ownRef(name string) flow.KeychainRef {
 	return flow.KeychainRef{Service: keychainService, Account: name}
 }
@@ -240,7 +240,7 @@ func (h *Hub) CheckKeychain(ref flow.KeychainRef) KeychainStatus {
 	return st
 }
 
-// SaveToKeychain stores value at ref (Workflow Studio's entries or any generic
+// SaveToKeychain stores value at ref (Flow Studio's entries or any generic
 // password the user names).
 func (h *Hub) SaveToKeychain(ref flow.KeychainRef, value string) error {
 	ref = ref.Normalized("")

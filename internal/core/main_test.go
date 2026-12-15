@@ -16,7 +16,7 @@ import (
 func TestMain(m *testing.M) {
 	// this binary is also the fake MCP server of mcpservers_test.go
 	mcptest.Serve()
-	if os.Getenv("FLOWWRIGHT_TEST_SLEEP") == "1" { // another Workflow Studio, for claim tests
+	if os.Getenv("FLOWWRIGHT_TEST_SLEEP") == "1" { // another Flow Studio, for claim tests
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}

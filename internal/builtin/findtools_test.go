@@ -26,7 +26,7 @@ func TestFindTools(t *testing.T) {
 	}
 	// names: the full description and the input schema (agent prefixes too)
 	out = call(t, b, "find_tools", map[string]any{"names": []any{"mcp__agentbridge__chart", "nope"}})
-	// how to run it, with or without Workflow Studio's MCP server
+	// how to run it, with or without Flow Studio's MCP server
 	for _, want := range []string{"## chart (built-in)", `"show_values"`, `{"name": "chart"`, "specwright_tool", `"$CODEGEN_TOOL" tool chart`, "No tool is named \"nope\""} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q:\n%s", want, out)

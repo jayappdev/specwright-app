@@ -381,15 +381,15 @@ export async function openWorkspace(path, viaPicker) {
     S.recent = [ws.root, ...(S.recent || []).filter((r) => r !== ws.root)].slice(0, 8); // windows.js
     if (ws.movedOut)
       toast(
-        `Workflow Studio's working files for ${ws.name} moved out of the project to ${ws.movedOut}. ` +
+        `Flow Studio's working files for ${ws.name} moved out of the project to ${ws.movedOut}. ` +
           "Only Spec Kit's files, the specs, the code and the agent's instructions and skills stay in the project.",
         "warn",
       );
     if (ws.library)
       toast(
-        `${ws.library.added} flows, knowledge bases, tools, connectors and skills from your projects are now in Workflow Studio's shared library (~/.flowwright/library), used by every folder` +
+        `${ws.library.added} flows, knowledge bases, tools, connectors and skills from your projects are now in Flow Studio's shared library (~/.flowwright/library), used by every folder` +
           (ws.library.from?.length
-            ? `. Workflow Studio's files were moved out of ${ws.library.from.join(", ")} to ~/.flowwright/projects, every file kept`
+            ? `. Flow Studio's files were moved out of ${ws.library.from.join(", ")} to ~/.flowwright/projects, every file kept`
             : "") +
           (ws.library.renamed?.length
             ? `. Renamed, as the library had others of the same name: ${ws.library.renamed.join("; ")}`

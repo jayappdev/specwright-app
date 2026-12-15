@@ -2,14 +2,14 @@ package core
 
 // The chat's tools (docs/design/2026-11-24-chatflows.md, step 3): each
 // branch leaving the Chat step. The chat's AI is a CLI agent that may not
-// reach Workflow Studio's MCP server (some machines do not allow MCP), so it
+// reach Flow Studio's MCP server (some machines do not allow MCP), so it
 // asks for a tool in its reply:
 //
 //	```specwright-run
 //	{"tool": "query", "args": {"query.sql": "SELECT …"}, "message": "…"}
 //	```
 //
-// Workflow Studio runs that branch as a flow (the setup steps' results reused
+// Flow Studio runs that branch as a flow (the setup steps' results reused
 // from the session, not run again), gives the result back in the same
 // conversation, and the AI answers or asks for another. Branches whose
 // steps only read run at once; the others ask the person first (Allow for
@@ -119,7 +119,7 @@ func (h *Hub) chatToolsText(f *flow.Flow, builtins string) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\nWHAT YOU CAN RUN (it runs in Workflow Studio, not on your side):\n")
+	b.WriteString("\nWHAT YOU CAN RUN (it runs in Flow Studio, not on your side):\n")
 	b.WriteString(builtins)
 	if len(tools) > 0 && builtins != "" {
 		b.WriteString("\n")

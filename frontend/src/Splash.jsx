@@ -55,7 +55,7 @@ export function Splash() {
     <div
       className={"splash" + (phase === "out" ? " is-out" : "") + (reduced() ? " is-still" : "")}
       role="status"
-      aria-label="Workflow Studio is starting"
+      aria-label="Flow Studio is starting"
       onClick={() => setPhase("out")}
     >
       <div className="sp-stage">

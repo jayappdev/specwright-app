@@ -44,7 +44,7 @@ type MCPImportResult struct {
 
 // importMCPServer starts the server, reads its tools and saves them as
 // approved project tools (you chose to import it), replacing the tools an
-// earlier import of the same server made. Workflow Studio runs the server
+// earlier import of the same server made. Flow Studio runs the server
 // for each call; no agent CLI loads it.
 func (h *Hub) importMCPServer(s extension.MCPServer) (MCPImportResult, error) {
 	root, err := h.need()

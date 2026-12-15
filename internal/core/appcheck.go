@@ -220,7 +220,7 @@ func (c *appCheck) commitCapability() string {
 	if out, _ := git(c.dir, "diff", "--cached", "--name-only"); strings.TrimSpace(string(out)) == "" {
 		return ""
 	}
-	msg := s.Capability + ": done\n\nSlices " + strings.Join(ns, ", ") + "; each built and passed the tests (checked by Workflow Studio)."
+	msg := s.Capability + ": done\n\nSlices " + strings.Join(ns, ", ") + "; each built and passed the tests (checked by Flow Studio)."
 	if _, err := git(c.dir, "commit", "-q", "-m", msg); err != nil {
 		return ""
 	}

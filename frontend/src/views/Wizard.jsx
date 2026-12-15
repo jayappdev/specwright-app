@@ -477,7 +477,7 @@ export function Wizard() {
       <header className="view-head">
         <h1>Setup</h1>
         <div className="head-controls">
-          <span className="muted">Profile saved with Workflow Studio&apos;s files for this project</span>
+          <span className="muted">Profile saved with Flow Studio&apos;s files for this project</span>
           <button
             className="btn primary"
             onClick={() => {

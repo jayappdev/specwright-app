@@ -144,7 +144,7 @@ func (a *App) SaveHousekeeping(s core.HousekeepingSettings) (core.HousekeepingSe
 	return ok(a.hub.SaveHousekeeping(s))
 }
 
-// WorkAreaSpace: what the open project's .codegen and Workflow Studio's data
+// WorkAreaSpace: what the open project's .codegen and Flow Studio's data
 // folder take on disk.
 func (a *App) WorkAreaSpace() core.WorkAreaSpace { return a.hub.WorkAreaSpace() }
 

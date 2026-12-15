@@ -184,9 +184,9 @@ func installHint(out []string) string {
 	}
 	switch {
 	case has("Failed to replace env in config"):
-		return "Your .npmrc reads a variable that is not set for programs Workflow Studio starts. Variables with TOKEN, SECRET or PASSWORD in their name are not passed on unless your machine policy lists them in keepEnvVars"
+		return "Your .npmrc reads a variable that is not set for programs Flow Studio starts. Variables with TOKEN, SECRET or PASSWORD in their name are not passed on unless your machine policy lists them in keepEnvVars"
 	case has("E401", "code E401", "401 Unauthorized", "ENEEDAUTH"):
-		return "The package registry asked for a sign-in. If your .npmrc reads the token from a variable such as NPM_TOKEN, Workflow Studio does not pass it on unless your machine policy lists it in keepEnvVars"
+		return "The package registry asked for a sign-in. If your .npmrc reads the token from a variable such as NPM_TOKEN, Flow Studio does not pass it on unless your machine policy lists it in keepEnvVars"
 	case has("E403", "403 Forbidden"):
 		return "The package registry or proxy refused the download: check the registry under Packages & proxy and that the package and version are allowed there"
 	case has("E404", "404 Not Found"):

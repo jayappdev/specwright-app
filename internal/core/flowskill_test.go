@@ -33,7 +33,7 @@ func TestPublishFlowSkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(b)
-	for _, want := range []string{"name: flow-release-notes", `description: "Run the Workflow Studio flow \"Release notes\"`, "-flow release-notes -input 'version=<version>' -input tone=plain -approve stop -json",
+	for _, want := range []string{"name: flow-release-notes", `description: "Run the Flow Studio flow \"Release notes\"`, "-flow release-notes -input 'version=<version>' -input tone=plain -approve stop -json",
 		"| `token` |", "never put it on the command line", "**Notes** (md)", "run_flow"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("SKILL.md lacks %q:\n%s", want, s)
@@ -52,7 +52,7 @@ func TestPublishFlowSkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := h.PublishFlowSkill("other"); err == nil {
-		t.Error("replaced a skill Workflow Studio did not write")
+		t.Error("replaced a skill Flow Studio did not write")
 	}
 
 	r, err = h.RemoveFlowSkill("release-notes")

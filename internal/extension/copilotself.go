@@ -1,10 +1,10 @@
 package extension
 
-// Workflow Studio's tools as a GitHub Copilot extension (copilotself.mjs), in
+// Flow Studio's tools as a GitHub Copilot extension (copilotself.mjs), in
 // the user's Copilot folder (~/.copilot/extensions/specwright). Where
-// Copilot loads extensions but not Workflow Studio's MCP server, its agents
+// Copilot loads extensions but not Flow Studio's MCP server, its agents
 // still get save_flow and the rest (as specwright_save_flow, …). Outside
-// a Workflow Studio run the extension registers nothing. Workflow Studio lists the
+// a Flow Studio run the extension registers nothing. Flow Studio lists the
 // user's extensions without it.
 
 import (
@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 )
 
-// SelfCopilotExt is the folder name of Workflow Studio's own Copilot extension.
+// SelfCopilotExt is the folder name of Flow Studio's own Copilot extension.
 const SelfCopilotExt = "specwright"
 
 //go:embed copilotself.mjs
@@ -24,11 +24,11 @@ var copilotSelfPkg = []byte(`{
   "name": "specwright-tools",
   "private": true,
   "type": "module",
-  "description": "Workflow Studio's tools for GitHub Copilot (written by Workflow Studio; changes are overwritten)"
+  "description": "Flow Studio's tools for GitHub Copilot (written by Flow Studio; changes are overwritten)"
 }
 `)
 
-// EnsureCopilotSelfExt writes (or brings up to date) Workflow Studio's Copilot
+// EnsureCopilotSelfExt writes (or brings up to date) Flow Studio's Copilot
 // extension in the user's Copilot folder; it changes nothing when it is
 // already current.
 func EnsureCopilotSelfExt() (string, error) {

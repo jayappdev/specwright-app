@@ -406,7 +406,7 @@ function Versions({ l, v }) {
                         onClick={async () => {
                           if (
                             await confirmDialog(
-                              "It moves to Workflow Studio's trash. Steps pinned to it use the current version.",
+                              "It moves to Flow Studio's trash. Steps pinned to it use the current version.",
                               {
                                 title: `Delete version ${x.version} of ${l.name}?`,
                                 ok: "Delete",

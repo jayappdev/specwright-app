@@ -51,7 +51,7 @@ func newAppWith(o core.Options) (*App, error) {
 	core.UseLoginShellPath()
 	exe, _ := os.Executable()
 	o.AIShimExe = exe
-	o.DataOutOfProjects = true // Workflow Studio's files stay out of the person's project unless they move them in
+	o.DataOutOfProjects = true // Flow Studio's files stay out of the person's project unless they move them in
 	h, err := core.New(o)
 	if err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (a *App) startup(ctx context.Context) {
 	go func() {
 		for e := range ch {
 			if e.Type == "workspace.opened" && a.hub.RunnerFlow() == "" { // the title names the folder
-				runtime.WindowSetTitle(ctx, filepath.Base(e.Summary)+" — Workflow Studio")
+				runtime.WindowSetTitle(ctx, filepath.Base(e.Summary)+" — Flow Studio")
 			}
 			runtime.EventsEmit(ctx, "hub:event", e)
 		}
@@ -93,7 +93,7 @@ func (a *App) DetectCredentials() []core.CredentialSource { return val(a.hub.Det
 func (a *App) SetAgent(name, token, model string) error   { return a.hub.SetAgent(name, token, model) }
 func (a *App) ClearToken()                                { a.hub.ClearToken() }
 
-// OpenNewWindow opens folder in a new Workflow Studio window ("" = one with no
+// OpenNewWindow opens folder in a new Flow Studio window ("" = one with no
 // folder); a folder open in another window brings that one forward.
 func (a *App) OpenNewWindow(folder string) (core.NewWindowResult, error) {
 	return ok(a.hub.OpenNewWindow(folder))
@@ -104,7 +104,7 @@ func (a *App) ChooseFolder() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a folder to open in a new window", CanCreateDirectories: true})
 }
 
-// OpenRunnerWindow opens a flow in a Workflow Studio window of its own, where
+// OpenRunnerWindow opens a flow in a Flow Studio window of its own, where
 // it can be run and watched apart from the rest of the app.
 func (a *App) OpenRunnerWindow(flowID string) error { return a.hub.OpenRunnerWindow(flowID) }
 

@@ -1,4 +1,4 @@
-// Where Workflow Studio keeps the open folder's working files (internal/storage):
+// Where Flow Studio keeps the open folder's working files (internal/storage):
 // always on this computer, in ~/.flowwright/projects, never in the project.
 // The project has only a .codegen link to them, which git ignores; Spec
 // Kit's files, the specs, the code and the agent's instructions and skills
@@ -10,8 +10,8 @@ import { S, toast, errMsg } from "../store.js";
 // what stays where, said the same way everywhere
 export const ABOUT =
   "Your code, the specs, Spec Kit's files and the agent's instructions and skills stay in your project folder. " +
-  "Workflow Studio's own working files for it (workflow progress, run results, tools, knowledge, caches and the archive) " +
-  "are kept on this computer in ~/.flowwright, never in the project: the project has only a hidden .codegen link to them, which git ignores. Elsewhere the app calls them Workflow Studio's files for this project.";
+  "Flow Studio's own working files for it (workflow progress, run results, tools, knowledge, caches and the archive) " +
+  "are kept on this computer in ~/.flowwright, never in the project: the project has only a hidden .codegen link to them, which git ignores. Elsewhere the app calls them Flow Studio's files for this project.";
 
 // Settings › This folder
 export function FolderSettings() {
@@ -25,7 +25,7 @@ export function FolderSettings() {
     );
   return (
     <div className="card fs-card">
-      <h3>Workflow Studio&apos;s working files for this project</h3>
+      <h3>Flow Studio&apos;s working files for this project</h3>
       <p className="wf-desc">
         Project folder:{" "}
         <span className="fs-path" title={ws.root}>
@@ -40,7 +40,7 @@ export function FolderSettings() {
       ) : (
         ws.storage === "project" && (
           <p className="muted fs-where">
-            This copy of Workflow Studio keeps them in the project, in{" "}
+            This copy of Flow Studio keeps them in the project, in{" "}
             <code className="inline-code">{ws.root.replace(/[\\/]+$/, "") + "/.codegen"}</code>.
           </p>
         )
@@ -51,7 +51,7 @@ export function FolderSettings() {
 }
 
 // BringIn: another folder's flows, knowledge bases, tools, connectors and
-// skills into the shared library, for a project Workflow Studio did not find by
+// skills into the shared library, for a project Flow Studio did not find by
 // itself (it brings in the folders of its runs and those this one is in)
 function BringIn() {
   const [dir, setDir] = useState(""),
@@ -82,9 +82,9 @@ function BringIn() {
     <div className="fs-bringin">
       <h4>Bring in another folder&apos;s flows, knowledge bases, tools and skills</h4>
       <p className="muted">
-        Workflow Studio brings them in from the folders it has worked in by itself. For a project it has not
-        seen, give its folder (the one that holds, or held, its .codegen): its files move to ~/.flowwright,
-        nothing is lost, and what it has joins the shared library.
+        Flow Studio brings them in from the folders it has worked in by itself. For a project it has not seen,
+        give its folder (the one that holds, or held, its .codegen): its files move to ~/.flowwright, nothing
+        is lost, and what it has joins the shared library.
       </p>
       <div className="row">
         <input

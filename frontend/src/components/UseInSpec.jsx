@@ -1,7 +1,7 @@
 // UseInSpec: a Library item's switch for the open Spec workflow (Choose
 // input): a knowledge base or connector its steps are told to use, a tool
 // they are offered, a skill they read. Flows, knowledge bases, tools,
-// connectors and skills are Workflow Studio's shared library (~/.flowwright),
+// connectors and skills are Flow Studio's shared library (~/.flowwright),
 // the same with any folder open, so loading one into the Spec workflow
 // works wherever the project is.
 import { S, update, saveWorkflow, saveProfile } from "../store.js";

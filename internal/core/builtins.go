@@ -17,7 +17,7 @@ import (
 	"workflowstudio/internal/textutil"
 )
 
-// Built-in tools are compiled into Workflow Studio: nobody can change them, and
+// Built-in tools are compiled into Flow Studio: nobody can change them, and
 // they are attached to every agent run (workflow steps and playground
 // prompts) as their own MCP tools. IT can switch individual tools off in
 // the machine policy with "disabledBuiltinTools": ["run_command", …].
@@ -110,7 +110,7 @@ func (h *Hub) BuiltinTools() []BuiltinTool {
 	return out
 }
 
-// appTools are Workflow Studio's own agent tools: how agents change, schedule
+// appTools are Flow Studio's own agent tools: how agents change, schedule
 // and run flows, read the run history and propose tools. They are offered
 // as their own MCP tools and through extension_managed.
 func (h *Hub) appTools() []extension.BuiltinInfo {
@@ -135,7 +135,7 @@ var nonSlugRE = regexp.MustCompile(`[^a-z0-9]+`)
 
 func (h *Hub) Builtins() []extension.BuiltinInfo {
 	var out []extension.BuiltinInfo
-	for _, t := range h.BuiltinTools() { // the built-ins and Workflow Studio's own (appTools)
+	for _, t := range h.BuiltinTools() { // the built-ins and Flow Studio's own (appTools)
 		if t.Enabled {
 			out = append(out, t.BuiltinInfo)
 		}
@@ -227,7 +227,7 @@ type AgentTool struct {
 	ReadOnly bool   `json:"readOnly,omitempty"`
 }
 
-// AgentTools are the built-in and Workflow Studio tools agents get here (the
+// AgentTools are the built-in and Flow Studio tools agents get here (the
 // project's own tools are listed with the tools), for the Playground.
 func (h *Hub) AgentTools() []AgentTool {
 	out := []AgentTool{}

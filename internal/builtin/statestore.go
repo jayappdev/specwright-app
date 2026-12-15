@@ -23,7 +23,7 @@ import (
 //
 // A small key-value store kept between runs, so a scheduled flow can
 // remember what it already handled ("last seen id") and work only on what
-// is new. Each store is one JSON file in the project's Workflow Studio folder
+// is new. Each store is one JSON file in the project's Flow Studio folder
 // (state/<name>.json), written atomically; values are any JSON.
 
 const (

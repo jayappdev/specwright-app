@@ -25,7 +25,7 @@ var docsSet = []struct{ file, what string }{
 
 // documentGuide is the Document step's guide.
 func (h *Hub) documentGuide(dir, project string) string {
-	g := []string{"This is Workflow Studio's Document step (after Verify): write the feature's docs set, as your persona describes, from what the workflow approved. " +
+	g := []string{"This is Flow Studio's Document step (after Verify): write the feature's docs set, as your persona describes, from what the workflow approved. " +
 		"Change no code, test, spec, plan or tasks file: only documentation."}
 	f, err := trace.Pick(dir, "")
 	if err != nil {

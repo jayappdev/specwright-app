@@ -207,7 +207,7 @@ function LockCard({ a }) {
   );
 }
 
-// HomeCard: where Workflow Studio keeps its own files (~/.flowwright), and the
+// HomeCard: where Flow Studio keeps its own files (~/.flowwright), and the
 // admin-only move there from where earlier versions kept them. The move
 // happens at the next start, before anything is opened.
 function HomeCard({ a }) {
@@ -235,7 +235,7 @@ function HomeCard({ a }) {
     <div className="card" id="admin-home">
       <div className="card-head">
         <Icon.home />
-        <h3>Workflow Studio home</h3>
+        <h3>Flow Studio home</h3>
         {h.requested ? (
           <span className="badge badge-warn">moves at next start</span>
         ) : h.legacy ? (
@@ -245,8 +245,8 @@ function HomeCard({ a }) {
         )}
       </div>
       <p className="muted">
-        Workflow Studio keeps its own files (history, settings, keys, the Spec Kit download, managed tools and
-        the projects kept on this computer only) in one folder, set when it first starts. Your projects never
+        Flow Studio keeps its own files (history, settings, keys, the Spec Kit download, managed tools and the
+        projects kept on this computer only) in one folder, set when it first starts. Your projects never
         move.
       </p>
       <dl className="kv">
@@ -275,8 +275,8 @@ function HomeCard({ a }) {
           <p>
             {h.requested.by} asked on {when(h.requested.at)} to move these files to{" "}
             <code className="inline-code">{h.home}</code>.{" "}
-            <b>Close every Workflow Studio window, then start it again.</b> The files move before anything
-            opens. The earlier folders are kept as backups.
+            <b>Close every Flow Studio window, then start it again.</b> The files move before anything opens.
+            The earlier folders are kept as backups.
           </p>
           <div className="row-actions">
             <button
@@ -291,7 +291,7 @@ function HomeCard({ a }) {
       ) : h.legacy ? (
         <>
           <p>
-            These files are still where an earlier version of Workflow Studio kept them. Moving them to{" "}
+            These files are still where an earlier version of Flow Studio kept them. Moving them to{" "}
             <code className="inline-code">{h.home}</code> copies them, checks the copy, keeps the earlier
             folders as backups and leaves a link in their place, so nothing that points there breaks.
           </p>
@@ -302,11 +302,11 @@ function HomeCard({ a }) {
               onClick={async () => {
                 if (
                   await confirmDialog(
-                    `They move to ${h.home} when Workflow Studio next starts with no other window open.`,
-                    { title: "Move Workflow Studio's files at the next start?", ok: "Move at next start" },
+                    `They move to ${h.home} when Flow Studio next starts with no other window open.`,
+                    { title: "Move Flow Studio's files at the next start?", ok: "Move at next start" },
                   )
                 )
-                  act(() => backend.RequestHomeMove(), "Workflow Studio's files move at the next start.");
+                  act(() => backend.RequestHomeMove(), "Flow Studio's files move at the next start.");
               }}
             >
               Move to {h.home} at next start
@@ -462,9 +462,9 @@ function BuiltinsCard({ a }) {
       }
     >
       <p className="wf-desc">
-        Compiled into Workflow Studio, so they cannot be modified by anyone, and attached to every workflow
-        step and playground prompt. Only admins see them here and on the Tools screen; regular users never
-        browse them, but their agents always use them. To switch one off on a computer, IT adds it to{" "}
+        Compiled into Flow Studio, so they cannot be modified by anyone, and attached to every workflow step
+        and playground prompt. Only admins see them here and on the Tools screen; regular users never browse
+        them, but their agents always use them. To switch one off on a computer, IT adds it to{" "}
         <code className="inline-code">"disabledBuiltinTools"</code> in{" "}
         <code className="inline-code">{a.policyPath}</code>, e.g.{" "}
         <code className="inline-code">["run_command", "fetch_webpage"]</code>.

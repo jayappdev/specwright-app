@@ -3,7 +3,7 @@ package builtin
 // presentation: an HTML slide deck from a list of slides (or Markdown), in
 // one of the deck styles (deckstyle.go). One self-contained page, saved
 // under out/presentations: every slide is visible on a scrolling page
-// with no script (how Workflow Studio shows it, and how it prints, a slide per
+// with no script (how Flow Studio shows it, and how it prints, a slide per
 // page); opened in a browser, Present shows one slide at a time, moved
 // with the arrow keys.
 //
@@ -799,7 +799,7 @@ var deckUnitRE = regexp.MustCompile(`(-?\d+(?:\.\d+)?)q\b`)
 var deckCSS = deckUnitRE.ReplaceAllString(deckCSSSource, "calc($1*var(--u))")
 
 // deckJS: Present (one slide at a time, full screen where allowed) for a
-// deck opened in a browser. Workflow Studio's own view runs no script and
+// deck opened in a browser. Flow Studio's own view runs no script and
 // shows the scrolling page.
 const deckJS = `<script>
 (function(){var d=document,r=d.documentElement,b=d.body,s=[].slice.call(d.querySelectorAll(".slide")),i=0;

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Watch is a "watch" trigger: every few minutes Workflow Studio runs a
+// Watch is a "watch" trigger: every few minutes Flow Studio runs a
 // read-only tool (a project tool, a connector's query, a built-in such as
 // http_request) and starts the flow when its answer shows new items (new
 // tickets, pull requests, CI runs) or when a value in it changes (a build's

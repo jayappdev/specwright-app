@@ -1,4 +1,4 @@
-// Package builtin is Workflow Studio's set of built-in agent tools: fast,
+// Package builtin is Flow Studio's set of built-in agent tools: fast,
 // workspace-confined file, search, edit, command and web operations,
 // modelled on the editor tools agents expect (read a file, edit a file,
 // search text, list a directory, …). They are compiled into the app, so no
@@ -123,7 +123,7 @@ type Config struct {
 	// Work answers work_record, code_map and propose_revision: a piece of
 	// Spec workflow work in a chat (core workrecord.go)
 	Work func(ctx context.Context, c WorkCall) (string, error)
-	// Catalog lists every tool an agent can call (built-in, Workflow Studio's
+	// Catalog lists every tool an agent can call (built-in, Flow Studio's
 	// own and the project's) for find_tools; nil: the built-ins only.
 	Catalog func() []CatalogTool
 	// Browse reads a page of a site the person signed in to, read-only and
@@ -174,7 +174,7 @@ func (b *Box) Call(ctx context.Context, name string, raw map[string]any) (string
 		return "", fmt.Errorf("unknown built-in tool %q", name)
 	}
 	if b.Root() == "" {
-		return "", errors.New("no workspace is open in Workflow Studio")
+		return "", errors.New("no workspace is open in Flow Studio")
 	}
 	if raw == nil {
 		raw = map[string]any{}
@@ -308,7 +308,7 @@ func (b *Box) resolve(p string) (abs, rel string, err error) {
 	if !within(realRoot, real) && !within(root, cand) {
 		return "", "", fmt.Errorf("%s is outside the workspace; use a path relative to the workspace root", p)
 	}
-	// Workflow Studio's files kept on this computer: .codegen is a link to its
+	// Flow Studio's files kept on this computer: .codegen is a link to its
 	// own folder (internal/storage), which counts as inside the workspace
 	inData := false
 	if within(filepath.Join(root, storage.Name), cand) {

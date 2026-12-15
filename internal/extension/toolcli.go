@@ -1,6 +1,6 @@
 package extension
 
-// Workflow Studio's tools without MCP. Where an agent's CLI does not load the
+// Flow Studio's tools without MCP. Where an agent's CLI does not load the
 // agentbridge MCP server (a company policy for MCP servers, say), the agent
 // runs them with its own shell instead:
 //
@@ -33,12 +33,12 @@ const ToolEnv = "CODEGEN_TOOL"
 func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	url, tok := os.Getenv("CODEGEN_BRIDGE_URL"), os.Getenv("CODEGEN_BRIDGE_TOKEN")
 	if url == "" || tok == "" {
-		fmt.Fprintln(stderr, "Workflow Studio tool: run it from an agent that Workflow Studio started (CODEGEN_BRIDGE_URL is not set)")
+		fmt.Fprintln(stderr, "Flow Studio tool: run it from an agent that Flow Studio started (CODEGEN_BRIDGE_URL is not set)")
 		return 2
 	}
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		fmt.Fprintln(stdout, `Usage:
-  "$CODEGEN_TOOL" tool list                       Workflow Studio's tools and the project's tools
+  "$CODEGEN_TOOL" tool list                       Flow Studio's tools and the project's tools
   "$CODEGEN_TOOL" tool <name> '<arguments JSON>'  run one (arguments: a JSON object; - reads it from stdin)`)
 		return 0
 	}
@@ -51,7 +51,7 @@ func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	bs, err := c.builtins()
 	if err != nil {
-		fmt.Fprintln(stderr, "Workflow Studio tool: the app does not answer:", err)
+		fmt.Fprintln(stderr, "Flow Studio tool: the app does not answer:", err)
 		return 2
 	}
 	if args[0] == "list" {
@@ -101,7 +101,7 @@ func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return runBuiltin(c, name, a, stdout, stderr)
 		}
 	}
-	res, err := c.call(name, a) // a project tool (or Workflow Studio's, by extension_managed's rules)
+	res, err := c.call(name, a) // a project tool (or Flow Studio's, by extension_managed's rules)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

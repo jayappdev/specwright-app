@@ -12,9 +12,9 @@ import (
 	"workflowstudio/internal/extension"
 )
 
-// Workflow Studio's own Copilot extension: written into the user's Copilot
-// folder, kept out of Workflow Studio's own lists, and, run as Copilot would
-// (the SDK stubbed), it registers Workflow Studio's tools and calls the app.
+// Flow Studio's own Copilot extension: written into the user's Copilot
+// folder, kept out of Flow Studio's own lists, and, run as Copilot would
+// (the SDK stubbed), it registers Flow Studio's tools and calls the app.
 func TestCopilotSelfExtension(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("COPILOT_HOME", home)
@@ -32,7 +32,7 @@ func TestCopilotSelfExtension(t *testing.T) {
 	}
 	for _, x := range extension.ListCopilotExts("") {
 		if x.Name == extension.SelfCopilotExt {
-			t.Fatal("Workflow Studio's own extension is listed with the user's")
+			t.Fatal("Flow Studio's own extension is listed with the user's")
 		}
 	}
 	if _, err := exec.LookPath("node"); err != nil {
@@ -52,9 +52,9 @@ func TestCopilotSelfExtension(t *testing.T) {
 		}
 		return out.String()
 	}
-	// outside Workflow Studio: no tools
+	// outside Flow Studio: no tools
 	if out := node([]string{"CODEGEN_BRIDGE_URL=", "CODEGEN_BRIDGE_TOKEN="}, "list", entry); strings.Contains(out, "specwright_") {
-		t.Fatalf("tools outside a Workflow Studio run: %s", out)
+		t.Fatalf("tools outside a Flow Studio run: %s", out)
 	}
 	h, _ := flowHub(t)
 	// an agent saving a tool is asked first (agentactions.go): yes here

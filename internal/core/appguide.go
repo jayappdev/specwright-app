@@ -1,6 +1,6 @@
 package core
 
-// The Workflow Studio guide's page about the open project's tools (app_guide,
+// The Flow Studio guide's page about the open project's tools (app_guide,
 // internal/builtin/guide.go): every tool agents can run, with its own
 // guide (what it is for, when and how to use it, worked examples) when it
 // has one, so a chat can answer "how do I use <tool>?".

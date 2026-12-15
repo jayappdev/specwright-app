@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds Workflow Studio for Windows: build\bin\WorkflowStudio.exe, and optionally an
+  Builds Flow Studio for Windows: build\bin\WorkflowStudio.exe, and optionally an
   installer and a code signature.
 
 .DESCRIPTION
@@ -104,7 +104,7 @@ if (-not $signArgs) {
   if (-not $signtool) { throw "signtool.exe was not found: install the Windows SDK (Signing Tools for Desktop Apps)" }
   $ts = if ($env:SPECWRIGHT_TIMESTAMP_URL) { $env:SPECWRIGHT_TIMESTAMP_URL } else { "http://timestamp.digicert.com" }
   foreach ($t in $targets) {
-    & $signtool sign @signArgs /fd SHA256 /tr $ts /td SHA256 /d "Workflow Studio" $t
+    & $signtool sign @signArgs /fd SHA256 /tr $ts /td SHA256 /d "Flow Studio" $t
     if ($LASTEXITCODE -ne 0) { throw "signing ${t} failed (exit $LASTEXITCODE)" }
     & $signtool verify /pa /q $t
     if ($LASTEXITCODE -ne 0) { Write-Warning "${t} is signed, but Windows does not trust the certificate yet (a self-signed one, for example)." }

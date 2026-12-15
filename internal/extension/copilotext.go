@@ -19,7 +19,7 @@ import (
 // Copilot CLI extensions: a folder holding extension.mjs (or .cjs/.js)
 // that calls joinSession() from @github/copilot-sdk with the tools it adds.
 // Your own live in ~/.copilot/extensions/<name> ($COPILOT_HOME/extensions);
-// a project's live in .github/extensions/<name>. Workflow Studio lists both and
+// a project's live in .github/extensions/<name>. Flow Studio lists both and
 // copies one of yours into the project, so everyone working on it (and the
 // app's own Copilot runs) gets the same tools.
 
@@ -113,7 +113,7 @@ func scanCopilotExts(dir, source string) []CopilotExt {
 	}
 	var out []CopilotExt
 	for _, e := range ents {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || e.Name() == SelfCopilotExt { // Workflow Studio's own (copilotself.go)
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || e.Name() == SelfCopilotExt { // Flow Studio's own (copilotself.go)
 			continue
 		}
 		if x, ok := readCopilotExt(filepath.Join(dir, e.Name()), source); ok {
@@ -367,6 +367,6 @@ func IgnoreCopilotExtPackages(root string) (bool, error) {
 		}
 		have += "\n"
 	}
-	have += "# Copilot extension packages (installed by Workflow Studio)\n" + strings.Join(add, "\n") + "\n"
+	have += "# Copilot extension packages (installed by Flow Studio)\n" + strings.Join(add, "\n") + "\n"
 	return true, os.WriteFile(p, []byte(have), 0o644)
 }

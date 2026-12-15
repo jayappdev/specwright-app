@@ -885,7 +885,7 @@ var verifyReportGuide = "For each requirement: run its tests (its test tasks bel
 const featureBaseline = "This project has a baseline (" + baselineDir + "/, written by Discover). When every requirement is verified, bring it up to date with the feature: add its requirements to " + baselineDir + "/requirements.md as EX- ids, each with the code units that do it and its tests; add its new code units to code-units/ and index.md; add its new terms to glossary.md; describe it in current-state.md; add to conventions.md only a pattern it introduced for the rest of the code to follow. Set commit.txt to the current commit when the feature is committed."
 
 func verifyGuide(dir, project string) string {
-	g := []string{"This is Workflow Studio's Verify step (after Spec Kit's Implement): it checks that every requirement of the current feature holds.", verifyReportGuide,
+	g := []string{"This is Flow Studio's Verify step (after Spec Kit's Implement): it checks that every requirement of the current feature holds.", verifyReportGuide,
 		"Read the feature's documents through `spec_index` (outline, a section, an item), not whole."}
 	if min, ok := minCoverage(dir); ok {
 		g = append(g, fmt.Sprintf("The constitution sets a minimum test coverage of %s%%: measure it with the `coverage` tool (files: the requirement's files) and report it for every requirement.", fmtPercent(min)))

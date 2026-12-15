@@ -1,7 +1,7 @@
 package core
 
-// Runner windows: a flow run in a Workflow Studio window of its own. Each is
-// another Workflow Studio process started as `WorkflowStudio runner --workspace DIR
+// Runner windows: a flow run in a Flow Studio window of its own. Each is
+// another Flow Studio process started as `WorkflowStudio runner --workspace DIR
 // --flow ID` (Wails v2 has one window per app), with the same agent and
 // model; a session token goes in its environment, not on its command line.
 // It shows that flow's Run screen only and leaves schedules, triggers and
@@ -43,7 +43,7 @@ func (h *Hub) runnerCommand(exe, flowID string) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-// OpenRunnerWindow opens flowID in a Workflow Studio window of its own.
+// OpenRunnerWindow opens flowID in a Flow Studio window of its own.
 func (h *Hub) OpenRunnerWindow(flowID string) error {
 	exe, err := os.Executable()
 	if err != nil {

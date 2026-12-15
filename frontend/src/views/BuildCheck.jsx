@@ -185,9 +185,8 @@ export function BuildCheckCard({ st }) {
       </table>
       {missing.length > 0 && (
         <p className="muted">
-          Install these in a terminal, then <b>Check again</b>. Workflow Studio does not install software
-          itself. A new terminal or a restart of Workflow Studio may be needed before it sees a newly
-          installed tool.
+          Install these in a terminal, then <b>Check again</b>. Flow Studio does not install software itself.
+          A new terminal or a restart of Flow Studio may be needed before it sees a newly installed tool.
         </p>
       )}
 

@@ -9,10 +9,10 @@ import (
 	"strings"
 )
 
-// Claim makes this Workflow Studio process the owner of path, a small file
+// Claim makes this Flow Studio process the owner of path, a small file
 // holding the owner's process id: one window per folder, one window doing
 // the housekeeping. It answers 0 when this process owns it (now or
-// already), or the id of the live Workflow Studio that does. A file left by a
+// already), or the id of the live Flow Studio that does. A file left by a
 // window that has gone is taken over.
 func Claim(path string) (owner int, err error) {
 	me := os.Getpid()
@@ -61,5 +61,5 @@ func Release(path string) {
 	}
 }
 
-// AppAlive reports whether pid is a running Workflow Studio.
+// AppAlive reports whether pid is a running Flow Studio.
 func AppAlive(pid int) bool { return appAlive(pid) }

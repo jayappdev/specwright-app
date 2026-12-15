@@ -282,7 +282,7 @@ func BenchmarkTextSearch(b *testing.B) {
 	}
 }
 
-// Workflow Studio's files kept on this computer (.codegen is a link to its own
+// Flow Studio's files kept on this computer (.codegen is a link to its own
 // folder): the tools read and write them; another link out is still refused.
 func TestCodegenLinkIsInside(t *testing.T) {
 	b, root := box(t)
@@ -298,7 +298,7 @@ func TestCodegenLinkIsInside(t *testing.T) {
 	}
 	call(t, b, "create_file", map[string]any{"path": ".codegen/notes/new.md", "content": "hi\n"})
 	if got, _ := os.ReadFile(filepath.Join(data, "notes", "new.md")); string(got) != "hi\n" {
-		t.Fatalf("written into Workflow Studio's folder: %q", got)
+		t.Fatalf("written into Flow Studio's folder: %q", got)
 	}
 	callErr(t, b, "read_file", map[string]any{"path": "elsewhere/secret.txt"})
 }

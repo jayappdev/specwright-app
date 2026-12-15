@@ -19,7 +19,7 @@ func hideWindow(*exec.Cmd) {}
 // freeProfile makes way for a Chrome on profile. Chrome refuses to start
 // while another holds the profile's SingletonLock ("host-pid"). A Chrome on
 // this profile whose parent is gone (the app or a read helper stopped
-// unexpectedly) is stopped; one a running Workflow Studio still uses is an
+// unexpectedly) is stopped; one a running Flow Studio still uses is an
 // error that says so. Anything else (the person's own Chrome, another
 // computer's lock, a stale lock) is left to Chrome.
 func freeProfile(profile string) error {
@@ -49,7 +49,7 @@ func freeProfile(profile string) error {
 		return nil // not a Chrome on this profile
 	}
 	if ppid, _ := strconv.Atoi(strings.TrimSpace(ppidS)); ppid != 1 {
-		return fmt.Errorf("the app's browser is in use by another Workflow Studio window (Chrome, process %d): wait for its page to be read, or close its sign-in window, then try again", pid)
+		return fmt.Errorf("the app's browser is in use by another Flow Studio window (Chrome, process %d): wait for its page to be read, or close its sign-in window, then try again", pid)
 	}
 	// orphaned: ask it to close, then make it
 	_ = syscall.Kill(pid, syscall.SIGTERM)

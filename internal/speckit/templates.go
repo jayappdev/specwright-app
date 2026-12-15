@@ -67,7 +67,7 @@ func EARSTemplate(core string) (string, error) {
 	return strings.TrimRight(core[:start]+earsBlock+core[end:], "\n") + "\n\n" + earsMarker + "\n", nil
 }
 
-// EARSInstalled reports whether a project's spec template is Workflow Studio's
+// EARSInstalled reports whether a project's spec template is Flow Studio's
 // EARS one.
 func EARSInstalled(root string) bool {
 	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(EARSOverride)))
@@ -159,7 +159,7 @@ func tasksTemplate(core string) (string, error) {
 	return strings.TrimRight(t, "\n") + "\n\n" + traceMarker + "\n", nil
 }
 
-// EnsureTemplates installs (or refreshes) Workflow Studio's three templates in a
+// EnsureTemplates installs (or refreshes) Flow Studio's three templates in a
 // Spec Kit project: the EARS spec, the plan with design elements, the
 // tasks tagged with requirements. A template the project overrode itself
 // is left alone. It gives the paths it wrote.
@@ -207,11 +207,11 @@ func ensureOverride(root, coreName, override, marker string, build func(string) 
 
 // ---- compatibility (design §8: Spec Kit upgrades) ----
 
-// TestedMajor is the Spec Kit major version Workflow Studio's templates are
+// TestedMajor is the Spec Kit major version Flow Studio's templates are
 // tested with.
 const TestedMajor = "1"
 
-// Compat says what, if anything, keeps Workflow Studio's templates from working
+// Compat says what, if anything, keeps Flow Studio's templates from working
 // in a project's Spec Kit: its override stack (resolve-template, which
 // reads .specify/templates/overrides/) missing, or a major version the
 // templates were not tested with. "" when all is well (or no Spec Kit).
@@ -238,7 +238,7 @@ func Compat(root string) string {
 			Version string `json:"speckit_version"`
 		}
 		if json.Unmarshal(b, &o) == nil && o.Version != "" && !strings.HasPrefix(strings.TrimPrefix(o.Version, "v"), TestedMajor+".") {
-			problems = append(problems, "Spec Kit "+o.Version+" is newer than the "+TestedMajor+".x Workflow Studio's templates were tested with: check that Specify, Plan and Tasks still follow them")
+			problems = append(problems, "Spec Kit "+o.Version+" is newer than the "+TestedMajor+".x Flow Studio's templates were tested with: check that Specify, Plan and Tasks still follow them")
 		}
 	}
 	return strings.Join(problems, "; ")
@@ -250,10 +250,10 @@ func Compat(root string) string {
 const PresetID = "flowwright-trace"
 
 // presetReadme explains the preset to a team using Spec Kit without
-// Workflow Studio.
+// Flow Studio.
 const presetReadme = `# flowwright-trace: a Spec Kit preset
 
-Spec Kit templates for requirements you can trace, made by Workflow Studio from Spec Kit %s's own templates:
+Spec Kit templates for requirements you can trace, made by Flow Studio from Spec Kit %s's own templates:
 
 - **spec-template.md**: functional requirements in EARS form, with the keywords in capitals (WHEN … THE SYSTEM SHALL …, IF …, THEN …, WHILE …, WHERE …, WITHIN … of …), keeping the FR-### ids.
 - **plan-template.md**: a Design Elements section, one ` + "`### DES-001: Name`" + ` per component, contract, data entity or decision, each saying which requirements it satisfies.
@@ -270,12 +270,12 @@ Spec Kit templates for requirements you can trace, made by Workflow Studio from 
 
 Spec Kit's ` + "`/speckit-specify`" + `, ` + "`/speckit-plan`" + ` and ` + "`/speckit-tasks`" + ` then use these templates (a project's own ` + "`.specify/templates/overrides/`" + ` still win). Remove the folder, or set ` + "`\"enabled\": false`" + `, to go back to Spec Kit's.
 
-## What needs Workflow Studio
+## What needs Flow Studio
 
-The templates work in any agent that runs Spec Kit. Workflow Studio adds what templates cannot do on their own: the EARS check (no AI), the index of a feature's documents, the traceability matrix and its gaps, tracking each requirement and task through the phases, and the Verify step.
+The templates work in any agent that runs Spec Kit. Flow Studio adds what templates cannot do on their own: the EARS check (no AI), the index of a feature's documents, the traceability matrix and its gaps, tracking each requirement and task through the phases, and the Verify step.
 `
 
-// WritePreset writes Workflow Studio's three templates as a Spec Kit preset in
+// WritePreset writes Flow Studio's three templates as a Spec Kit preset in
 // folder out (out/flowwright-trace/), built from a project's installed
 // core templates, and gives the preset's folder.
 func WritePreset(root, out string) (string, error) {

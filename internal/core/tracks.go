@@ -281,9 +281,9 @@ func findUnits(base string) string {
 }
 
 // runCmds: how the steps run commands. The agent's own shell may be
-// turned off (Workflow Studio's run_command replaces Claude's Bash); a real run
+// turned off (Flow Studio's run_command replaces Claude's Bash); a real run
 // gave up on git log when Bash was refused.
-const runCmds = "Run commands (the tests, the build, git log, git blame) with Workflow Studio's run_command tool; when your own shell tool is refused, use run_command instead, and never skip a command this step asks for because one tool was refused. " + inParallel
+const runCmds = "Run commands (the tests, the build, git log, git blame) with Flow Studio's run_command tool; when your own shell tool is refused, use run_command instead, and never skip a command this step asks for because one tool was refused. " + inParallel
 
 // inParallel: a step does at once what does not depend on each other:
 // it read one file per turn and waited out each build before reading on.

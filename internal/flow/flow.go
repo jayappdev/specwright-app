@@ -1,4 +1,4 @@
-// Package flow is Workflow Studio's flow model: user-designed pipelines that
+// Package flow is Flow Studio's flow model: user-designed pipelines that
 // string tools together. A flow has inputs (free text, files, clipboard),
 // a custom context, skill files, steps (tools, AI prompts, merges and
 // transforms) connected by edges, and one or more outputs, each with a
@@ -136,7 +136,7 @@ type Input struct {
 //	          headless runs ask when they get there)
 var SecretSources = []string{"ask", "keychain", "env", "auto", "prompt"}
 
-// DefaultKeychainService is the keychain service of Workflow Studio's entries:
+// DefaultKeychainService is the keychain service of Flow Studio's entries:
 // the app's name before it was renamed, kept so saved entries are found.
 const DefaultKeychainService = "SpecWright"
 
@@ -150,7 +150,7 @@ type KeychainRef struct {
 	Kind    string `json:"kind,omitempty"` // generic | internet
 }
 
-// Normalized fills in the defaults: Workflow Studio's service, and account as
+// Normalized fills in the defaults: Flow Studio's service, and account as
 // the account when none is given.
 func (r KeychainRef) Normalized(account string) KeychainRef {
 	r.Service, r.Account, r.Kind = strings.TrimSpace(r.Service), strings.TrimSpace(r.Account), strings.TrimSpace(r.Kind)
@@ -1488,7 +1488,7 @@ func Import(root string, data []byte) (*Flow, []string, error) {
 	if b.Format != bundleFormat || b.Flow == nil {
 		f, err := Parse(data) // a bare flow
 		if err != nil || len(f.Nodes) == 0 || f.Name == "" {
-			return nil, nil, errors.New("not a Workflow Studio flow (export one from Flows › Designer)")
+			return nil, nil, errors.New("not a Flow Studio flow (export one from Flows › Designer)")
 		}
 		b = Bundle{Flow: f}
 	}
