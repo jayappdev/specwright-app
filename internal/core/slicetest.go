@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"flowwright/internal/agent"
+	"flowwright/internal/apphome"
 )
 
 // sliceFixRounds: how many times the agent is given a failure to fix in
@@ -350,7 +351,7 @@ func treeState(dir, folder string) string {
 	if err != nil {
 		return ""
 	}
-	spec := []string{"--", ".", ":(exclude).codegen", ":(exclude).fetch", ":(exclude).specify"}
+	spec := []string{"--", ".", ":(exclude)" + apphome.ProjectDirName, ":(exclude).fetch", ":(exclude).specify"}
 	if rel, err := filepath.Rel(dir, folder); err == nil && !strings.HasPrefix(rel, "..") && rel != "." {
 		spec = append(spec, ":(exclude)"+filepath.ToSlash(rel))
 	}

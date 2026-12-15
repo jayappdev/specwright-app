@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/builtin"
 	"flowwright/internal/textutil"
 )
@@ -127,7 +128,7 @@ func kbProjectPath(root, p string) (string, string, error) {
 		return "", "", fmt.Errorf("%s is outside the project: save_knowledge adds only the project's own files", p)
 	}
 	rel = filepath.ToSlash(rel)
-	if rel == ".codegen" || strings.HasPrefix(rel, ".codegen/") {
+	if apphome.InProjectDir(rel) {
 		return "", "", fmt.Errorf("%s is the app's own folder: save notes with content instead", p)
 	}
 	fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel)))

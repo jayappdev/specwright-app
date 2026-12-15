@@ -2,6 +2,7 @@ package flow
 
 import (
 	"encoding/json"
+	"flowwright/internal/apphome"
 	"fmt"
 	"maps"
 	"strings"
@@ -300,7 +301,7 @@ func (x *dryRun) run(ids []string, d *Data, status map[string]string) string {
 		}
 		st.Output, st.Mocked = out, mocked
 		d.Steps[id] = out
-		d.Files[id] = ".codegen/runs/dry/steps/" + id + "/output.txt"
+		d.Files[id] = apphome.ProjectDirName + "/runs/dry/steps/" + id + "/output.txt"
 	}
 	return firstErr
 }
@@ -385,7 +386,7 @@ func (x *dryRun) exec(n *Node, d Data, live []string) (string, bool, error) {
 	}
 	in := strings.Join(parts, "\n\n")
 	d.Input = in
-	d.InputFile = ".codegen/runs/dry/steps/" + n.ID + "/input.txt"
+	d.InputFile = apphome.ProjectDirName + "/runs/dry/steps/" + n.ID + "/input.txt"
 	mock := func(shape *Schema, what string) string {
 		if m, ok := x.test.Mocks[n.ID]; ok {
 			if s, ok := m.(string); ok {

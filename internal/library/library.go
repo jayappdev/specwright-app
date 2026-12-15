@@ -220,8 +220,8 @@ func (j *joiner) tools() error {
 					return err
 				}
 				moved[f] = true
-				oldRel := ".codegen/tools/" + filepath.ToSlash(rel)
-				newRel := ".codegen/tools/" + filepath.ToSlash(filepath.Join(filepath.Dir(rel), nb))
+				oldRel := apphome.ProjectDirName + "/tools/" + filepath.ToSlash(rel)
+				newRel := apphome.ProjectDirName + "/tools/" + filepath.ToSlash(filepath.Join(filepath.Dir(rel), nb))
 				e.Command = strings.ReplaceAll(e.Command, oldRel, newRel)
 				if e.ScriptPath == oldRel || strings.HasPrefix(e.ScriptPath, oldRel+"/") {
 					e.ScriptPath = newRel + strings.TrimPrefix(e.ScriptPath, oldRel)
@@ -489,7 +489,7 @@ func (j *joiner) knowledge() error {
 	notes := map[string]string{}
 	var n0, n1 int
 	if err := mergeFiles(filepath.Join(src, "notes"), filepath.Join(dst, "notes"), j.suffix, func(oldName, newName string) {
-		notes[".codegen/knowledge/notes/"+oldName] = ".codegen/knowledge/notes/" + newName
+		notes[apphome.ProjectDirName+"/knowledge/notes/"+oldName] = apphome.ProjectDirName + "/knowledge/notes/" + newName
 	}, &n0, &n1); err != nil {
 		return err
 	}
@@ -559,7 +559,7 @@ func (j *joiner) fullPaths(k map[string]any) {
 		m, _ := s.(map[string]any)
 		v := strings.TrimSpace(str(m["value"]))
 		if (str(m["kind"]) != "folder" && str(m["kind"]) != "file") || v == "" || filepath.IsAbs(filepath.FromSlash(v)) ||
-			strings.HasPrefix(v, "~/") || strings.HasPrefix(path.Clean(v), ".codegen/") {
+			strings.HasPrefix(v, "~/") || strings.HasPrefix(path.Clean(v), apphome.ProjectDirName+"/") {
 			continue
 		}
 		m["value"] = filepath.Join(j.root, filepath.FromSlash(v))

@@ -21,6 +21,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"flowwright/internal/fsutil"
 	"fmt"
 	"os"
@@ -1154,10 +1155,10 @@ func label(n Node) string {
 // --- storage ----------------------------------------------------------------
 
 // Dir is where flows live in a workspace.
-const Dir = ".codegen/flows"
+const Dir = apphome.ProjectDirName + "/flows"
 
 // AssetsDir holds files that came with imported flows.
-const AssetsDir = ".codegen/flows/assets"
+const AssetsDir = apphome.ProjectDirName + "/flows/assets"
 
 // Path of a flow file.
 func Path(root, id string) string { return filepath.Join(root, filepath.FromSlash(Dir), id+".json") }

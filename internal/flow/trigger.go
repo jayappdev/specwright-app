@@ -4,8 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flowwright/internal/apphome"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -106,7 +106,7 @@ func (w FileWatch) Quiet() time.Duration {
 func (w FileWatch) Matches(rel, abs, op string) bool {
 	rel = strings.TrimPrefix(filepath.ToSlash(rel), "./")
 	abs = filepath.ToSlash(abs)
-	if rel != "" && (rel == ".codegen" || strings.HasPrefix(rel, ".codegen/")) {
+	if rel != "" && apphome.InProjectDir(rel) {
 		return false
 	}
 	if len(w.Ops) > 0 && !slices.Contains(w.Ops, op) {
@@ -147,11 +147,7 @@ func IsAbsPattern(g string) bool {
 // ExpandPattern puts the home folder for a leading ~.
 func ExpandPattern(g string) string {
 	g = strings.TrimSpace(g)
-	if g == "~" || strings.HasPrefix(g, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			g = home + g[1:]
-		}
-	}
+	g = apphome.ExpandHome(g)
 	return filepath.ToSlash(g)
 }
 

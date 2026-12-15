@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 	"flowwright/internal/textutil"
@@ -32,7 +33,7 @@ type ToolConnection struct {
 	Updated time.Time         `json:"updated"`
 }
 
-const connectionsFile = ".codegen/connections.json"
+const connectionsFile = apphome.ProjectDirName + "/connections.json"
 
 func connectionsPath(root string) string {
 	return filepath.Join(root, filepath.FromSlash(connectionsFile))
@@ -135,7 +136,7 @@ func (h *Hub) RunConnector(tool string, args map[string]string) (ConnectorData, 
 	}
 	out := h.Store.Redactor().String(r.Output)
 	ext := contentExt(out)
-	rel := filepath.ToSlash(filepath.Join(".codegen", "connections", flow.Slug(tool), time.Now().Format("20060102-150405")+"."+ext))
+	rel := filepath.ToSlash(filepath.Join(apphome.ProjectDirName, "connections", flow.Slug(tool), time.Now().Format("20060102-150405")+"."+ext))
 	abs := filepath.Join(root, filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return ConnectorData{}, err

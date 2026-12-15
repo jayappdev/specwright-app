@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/builtin"
 	"flowwright/internal/chat"
 	"flowwright/internal/extension"
@@ -47,11 +48,11 @@ type Connector struct {
 // are FlowWright's shared library (internal/library), the library's
 // .codegen/tools/connectors.json, which every folder uses.
 func connectorsPath(root string) string {
-	tools := filepath.Join(root, ".codegen", "tools")
+	tools := apphome.ProjectDir(root, "tools")
 	if fi, err := os.Lstat(tools); err == nil && (fi.Mode()&os.ModeSymlink != 0 || fi.Mode()&os.ModeIrregular != 0) {
 		return filepath.Join(tools, "connectors.json")
 	}
-	return filepath.Join(root, ".codegen", "connectors.json")
+	return apphome.ProjectDir(root, "connectors.json")
 }
 
 // connMu: every folder's saves of the connectors, which folders using the

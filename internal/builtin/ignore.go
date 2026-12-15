@@ -2,6 +2,7 @@ package builtin
 
 import (
 	"bufio"
+	"flowwright/internal/apphome"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -216,7 +217,7 @@ func (b *Box) walk(dir string, o walkOpts, fn func(abs, rel string, d os.DirEntr
 			if skipDirs[name] && !o.includeIgnored {
 				return filepath.SkipDir
 			}
-			if !o.hidden && strings.HasPrefix(name, ".") && name != ".codegen" && name != ".specify" && name != ".github" {
+			if !o.hidden && strings.HasPrefix(name, ".") && name != apphome.ProjectDirName && name != ".specify" && name != ".github" {
 				return filepath.SkipDir
 			}
 			if !o.includeIgnored && gi.ignored(rel, true) {

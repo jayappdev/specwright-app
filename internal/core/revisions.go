@@ -21,11 +21,12 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/bus"
 	"flowwright/internal/harness"
 )
 
-const revisionsDir = ".codegen/revisions"
+const revisionsDir = apphome.ProjectDirName + "/revisions"
 
 // Revision is a proposed change to a work's document.
 type Revision struct {

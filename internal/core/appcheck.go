@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"flowwright/internal/agent"
+	"flowwright/internal/apphome"
 	"flowwright/internal/workflow"
 )
 
@@ -213,7 +214,7 @@ func (c *appCheck) commitCapability() string {
 		return ""
 	}
 	// everything the slices changed, not the app's own state
-	if _, err := git(c.dir, "add", "-A", "--", ".", ":(exclude).codegen", ":(exclude).fetch"); err != nil {
+	if _, err := git(c.dir, "add", "-A", "--", ".", ":(exclude)"+apphome.ProjectDirName, ":(exclude).fetch"); err != nil {
 		return ""
 	}
 	if out, _ := git(c.dir, "diff", "--cached", "--name-only"); strings.TrimSpace(string(out)) == "" {

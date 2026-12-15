@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
@@ -202,7 +203,7 @@ func (h *Hub) ctxFiles(root string, s flow.CtxSource, d flow.Data) ([]string, st
 		for _, p := range pats {
 			hit = hit || flow.GlobMatch(p, rel)
 		}
-		if !hit || rel == ".codegen" || strings.HasPrefix(rel, ".codegen/") { // FlowWright's own files: never context
+		if !hit || apphome.InProjectDir(rel) { // FlowWright's own files: never context
 			continue
 		}
 		skip := false

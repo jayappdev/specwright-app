@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/store"
 )
 
@@ -247,7 +248,7 @@ type WorkAreaSpace struct {
 func (h *Hub) WorkAreaSpace() WorkAreaSpace {
 	var out WorkAreaSpace
 	if root := h.Root(); root != "" {
-		cg := filepath.Join(root, ".codegen")
+		cg := apphome.ProjectDir(root)
 		if real, err := filepath.EvalSymlinks(cg); err == nil { // kept on this computer
 			cg = real
 		}
@@ -256,13 +257,13 @@ func (h *Hub) WorkAreaSpace() WorkAreaSpace {
 		for _, e := range ents {
 			p := filepath.Join(cg, e.Name())
 			if e.IsDir() {
-				out.Project = append(out.Project, SpaceUse{Name: ".codegen/" + e.Name(), Path: p, Bytes: dirSize(p)})
+				out.Project = append(out.Project, SpaceUse{Name: apphome.ProjectDirName + "/" + e.Name(), Path: p, Bytes: dirSize(p)})
 			} else if fi, err := e.Info(); err == nil && e.Type().IsRegular() {
 				files += fi.Size()
 			}
 		}
 		if files > 0 {
-			out.Project = append(out.Project, SpaceUse{Name: ".codegen (files)", Path: cg, Bytes: files})
+			out.Project = append(out.Project, SpaceUse{Name: apphome.ProjectDirName + " (files)", Path: cg, Bytes: files})
 		}
 		sort.SliceStable(out.Project, func(i, j int) bool { return out.Project[i].Bytes > out.Project[j].Bytes })
 		for _, u := range out.Project {

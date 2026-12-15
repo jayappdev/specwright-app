@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/flow"
 	"flowwright/internal/store"
 	"flowwright/internal/textutil"
@@ -29,7 +30,7 @@ import (
 )
 
 const (
-	feedbackLog       = ".codegen/feedback/feedback.jsonl"
+	feedbackLog       = apphome.ProjectDirName + "/feedback/feedback.jsonl"
 	feedbackAnswerMax = 8000 // characters of the answer the AI reads
 	feedbackSkillMax  = 4000 // characters of each connected skill
 	feedbackMax       = 4    // proposals

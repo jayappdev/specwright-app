@@ -29,6 +29,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/extension"
 )
 
@@ -251,7 +252,7 @@ func (h *Hub) permissionsFile() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(root, ".codegen", "permissions.json"), nil
+	return apphome.ProjectDir(root, "permissions.json"), nil
 }
 
 // ProjectPermissions are the project's "always allow" rules.
@@ -271,7 +272,7 @@ func (h *Hub) ProjectPermissions() ([]PermissionRule, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(b, &d); err != nil {
-		return nil, errors.New(".codegen/permissions.json is not valid JSON: " + err.Error())
+		return nil, errors.New(apphome.ProjectDirName + "/permissions.json is not valid JSON: " + err.Error())
 	}
 	if d.Allow == nil {
 		d.Allow = []PermissionRule{}

@@ -22,11 +22,12 @@ import (
 	"sync"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/flow"
 )
 
 // ProjectSecretsDir holds the encrypted file, relative to the project.
-const ProjectSecretsDir = ".codegen/secrets"
+const ProjectSecretsDir = apphome.ProjectDirName + "/secrets"
 
 // ProjectSecret is what the UI sees of a project secret.
 type ProjectSecret struct {

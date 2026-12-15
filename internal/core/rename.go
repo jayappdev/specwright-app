@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 )
@@ -146,7 +147,7 @@ func (h *Hub) RenameTool(old, name string) (extension.Extension, error) {
 		return saved, err
 	}
 	// the old script (a file, or a folder for a tool with packages)
-	tools := filepath.Join(root, ".codegen", "tools") + string(filepath.Separator)
+	tools := apphome.ProjectDir(root, "tools") + string(filepath.Separator)
 	for _, rel := range []string{e.ScriptPath, e.Dir} {
 		if rel == "" || rel == saved.ScriptPath || rel == saved.Dir {
 			continue

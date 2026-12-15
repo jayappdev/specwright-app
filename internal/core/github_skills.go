@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/extension"
 	"flowwright/internal/workflow"
 )
@@ -87,7 +88,7 @@ func skillDescOf(md string) string {
 // caller removes the folder.
 func (h *Hub) fetchSkills(root string, g GitHubRef) (string, GitHubSkillList, error) {
 	list := GitHubSkillList{Source: g.String(), Skills: []GitHubSkill{}}
-	fetch := filepath.Join(root, ".codegen", "tmp")
+	fetch := apphome.ProjectDir(root, "tmp")
 	_ = os.MkdirAll(fetch, 0o755)
 	tmp, err := os.MkdirTemp(fetch, "gh-skills-")
 	if err != nil {

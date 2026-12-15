@@ -33,6 +33,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/bus"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
@@ -41,7 +42,7 @@ import (
 )
 
 // WizardDir is where wizard sessions are saved, in the workspace.
-const WizardDir = ".codegen/flow-wizard"
+const WizardDir = apphome.ProjectDirName + "/flow-wizard"
 
 // WizardSession is one wizard run.
 type WizardSession struct {

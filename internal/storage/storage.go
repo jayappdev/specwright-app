@@ -32,7 +32,7 @@ import (
 )
 
 // Name is the folder FlowWright keeps a project's files in.
-const Name = ".codegen"
+const Name = apphome.ProjectDirName
 
 // Where a folder's files live.
 const (

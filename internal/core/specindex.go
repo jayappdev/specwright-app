@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
 	"flowwright/internal/speckit"
@@ -81,7 +82,7 @@ func (h *Hub) specIndexDir(f trace.Feature) string {
 	if rel := h.specRel(); rel != "" {
 		name = strings.ReplaceAll(rel, "/", "_") + "--" + name
 	}
-	return filepath.Join(h.Root(), ".codegen", "trace", name)
+	return apphome.ProjectDir(h.Root(), "trace", name)
 }
 
 // openSpecIndex opens a feature's index, brought up to date with its
@@ -260,7 +261,7 @@ func (h *Hub) ExportPreset() (string, error) {
 	if root == "" {
 		return "", errors.New("no workspace is open")
 	}
-	dir, err := speckit.WritePreset(h.specDir(), filepath.Join(root, ".codegen", "exports"))
+	dir, err := speckit.WritePreset(h.specDir(), apphome.ProjectDir(root, "exports"))
 	if err != nil {
 		return "", err
 	}

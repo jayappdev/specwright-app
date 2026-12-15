@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/bus"
 	"flowwright/internal/workflow"
 )
@@ -23,7 +24,7 @@ func codeState(dir, docs string) string {
 		return ""
 	}
 	// the app's own folders: its state, and the persona records a run keeps
-	paths := []string{"--", ".", ":(exclude).codegen", ":(exclude).fetch", ":(exclude).specify"}
+	paths := []string{"--", ".", ":(exclude)" + apphome.ProjectDirName, ":(exclude).fetch", ":(exclude).specify"}
 	if docs != "" {
 		paths = append(paths, ":(exclude)"+docs)
 	}

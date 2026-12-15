@@ -12,6 +12,7 @@ package bigout
 
 import (
 	"encoding/json"
+	"flowwright/internal/apphome"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,7 +27,7 @@ import (
 const AgentLimit = 100 << 10
 
 // Dir is where full results are kept, relative to the workspace.
-const Dir = ".codegen/tool-output"
+const Dir = apphome.ProjectDirName + "/tool-output"
 
 // keep is how many saved results are kept (the oldest go first).
 const keep = 50

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/bus"
 	"flowwright/internal/extension"
 	"flowwright/internal/textutil"
@@ -21,7 +22,7 @@ import (
 // live in one folder.
 
 // ArchiveDir is the project folder deleted tools are moved to.
-const ArchiveDir = ".codegen/archive"
+const ArchiveDir = apphome.ProjectDirName + "/archive"
 
 // ArchiveResult says where a deleted tool went.
 type ArchiveResult struct {

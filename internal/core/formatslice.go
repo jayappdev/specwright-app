@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"flowwright/internal/agent"
+	"flowwright/internal/apphome"
 )
 
 // A build check's "format" command formats the files a slice changed: the
@@ -95,7 +96,7 @@ func shellQuote(s string) string {
 // ones too, relative to dir; not deleted ones, nor the app's folders or the
 // work's own folder (its documents are not code).
 func changedFiles(dir, folder string) []string {
-	spec := []string{"--", ".", ":(exclude).codegen", ":(exclude).fetch", ":(exclude).specify"}
+	spec := []string{"--", ".", ":(exclude)" + apphome.ProjectDirName, ":(exclude).fetch", ":(exclude).specify"}
 	if rel, err := filepath.Rel(dir, folder); err == nil && !strings.HasPrefix(rel, "..") && rel != "." {
 		spec = append(spec, ":(exclude)"+filepath.ToSlash(rel))
 	}

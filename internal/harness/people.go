@@ -3,6 +3,7 @@ package harness
 import (
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"flowwright/internal/fsutil"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ type Person struct {
 }
 
 // PeopleFile is the project's list of people (.codegen/people.json).
-func PeopleFile(root string) string { return filepath.Join(root, ".codegen", "people.json") }
+func PeopleFile(root string) string { return apphome.ProjectDir(root, "people.json") }
 
 // LoadPeople reads the project's people (none when there is no file).
 func LoadPeople(root string) ([]Person, error) {
@@ -32,7 +33,7 @@ func LoadPeople(root string) ([]Person, error) {
 	}
 	var ps []Person
 	if err := json.Unmarshal(b, &ps); err != nil {
-		return nil, errors.New(".codegen/people.json is not valid JSON: " + err.Error())
+		return nil, errors.New(apphome.ProjectDirName + "/people.json is not valid JSON: " + err.Error())
 	}
 	for i := range ps {
 		for j, r := range ps[i].Roles {

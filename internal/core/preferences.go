@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/flow"
 	"flowwright/internal/memory"
 )
@@ -23,7 +24,7 @@ import (
 const prefsMax = 2000
 
 // ProjectPrefsFile is a project's own preferences, given after the person's.
-const ProjectPrefsFile = ".codegen/preferences.md"
+const ProjectPrefsFile = apphome.ProjectDirName + "/preferences.md"
 
 // UserPreferences are the person's preferences, for every project.
 type UserPreferences struct {

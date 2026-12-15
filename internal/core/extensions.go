@@ -790,7 +790,7 @@ func (h *Hub) stageTool(root string, d extension.Extension, tr *extension.TestRe
 			return td, sp, shown, done, nil, err
 		}
 		sp = filepath.Join(tmp, d.Name+ext)
-		shown = ".codegen/tools/" + d.Name + ext
+		shown = apphome.ProjectDirName + "/tools/" + d.Name + ext
 		if err := os.WriteFile(sp, []byte(d.Script), 0o700); err != nil {
 			return td, sp, shown, done, nil, err
 		}

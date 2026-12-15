@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"flowwright/internal/apphome"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
@@ -416,7 +417,7 @@ func MockDraft(prompt string) string {
 	if todos {
 		name, param = "find-todos", "path"
 	}
-	file := ".codegen/tools/" + name
+	file := apphome.ProjectDirName + "/tools/" + name
 	var cmd, script string
 	switch lang {
 	case "Go":

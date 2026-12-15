@@ -236,11 +236,7 @@ func (h *Hub) bringInKnownFolders(open string) (library.Report, []string, error)
 // for a project FlowWright did not find by itself.
 func (h *Hub) BringInFolder(dir string) (library.Report, error) {
 	dir = strings.TrimSpace(dir)
-	if strings.HasPrefix(dir, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			dir = filepath.Join(home, dir[2:])
-		}
-	}
+	dir = apphome.ExpandHome(dir)
 	abs, err := filepath.Abs(dir)
 	if err != nil || dir == "" {
 		return library.Report{}, errors.New("give the folder's full path")
@@ -249,7 +245,7 @@ func (h *Hub) BringInFolder(dir string) (library.Report, error) {
 		return library.Report{}, fmt.Errorf("%s is not a folder", abs)
 	}
 	if storage.Mode(abs) == storage.None {
-		return library.Report{}, fmt.Errorf("%s has no FlowWright files (.codegen)", abs)
+		return library.Report{}, fmt.Errorf("%s has no FlowWright files (%s)", abs, apphome.ProjectDirName)
 	}
 	rep, _, err := h.bringInFolder(abs)
 	return rep, err

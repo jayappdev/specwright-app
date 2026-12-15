@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
 )
@@ -266,7 +267,7 @@ func (h *Hub) importTool(t extension.BundledTool, action string) (string, string
 	e := t.Extension()
 	if strings.TrimSpace(t.Script) != "" {
 		// the command runs the file Save writes; point it at that file
-		e.Command = extension.RepointScript(e.Command, t.Name, ".codegen/tools/project/"+t.Name+extension.ScriptExt(e.Lang))
+		e.Command = extension.RepointScript(e.Command, t.Name, apphome.ProjectDirName+"/tools/project/"+t.Name+extension.ScriptExt(e.Lang))
 	}
 	saved, err := h.extStore().Save(e)
 	if err != nil {

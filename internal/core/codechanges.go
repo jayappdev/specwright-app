@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/workflow"
 )
 
@@ -126,7 +127,7 @@ func recordStart(dir, kind string, start *WorkStart) {
 // isWorkDoc: the work's own documents, not code (paths from the project).
 func isWorkDoc(p, kind string) bool {
 	p = filepath.ToSlash(p)
-	for _, pre := range []string{baselineDir + "/", kind + "/", ".codegen/", ".specify/"} {
+	for _, pre := range []string{baselineDir + "/", kind + "/", apphome.ProjectDirName + "/", ".specify/"} {
 		if strings.HasPrefix(p, pre) {
 			return true
 		}

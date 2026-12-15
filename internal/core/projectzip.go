@@ -3,6 +3,7 @@ package core
 import (
 	"archive/zip"
 	"errors"
+	"flowwright/internal/apphome"
 	"fmt"
 	"io"
 	"io/fs"
@@ -35,7 +36,7 @@ var zipSkipDirs = map[string]bool{".git": true, "node_modules": true, "target": 
 	".idea": true, "__pycache__": true, ".venv": true, "venv": true, ".pytest_cache": true, ".mypy_cache": true, "bin": true, "obj": true, ".next": true, "coverage": true}
 
 // zipSkipCodegen are FlowWright's own working folders (history, caches).
-var zipSkipCodegen = []string{".codegen/runs", ".codegen/cache", ".codegen/archive", ".codegen/attachments", ".codegen/tools/project", ".codegen/tools/global"}
+var zipSkipCodegen = []string{apphome.ProjectDirName + "/runs", apphome.ProjectDirName + "/cache", apphome.ProjectDirName + "/archive", apphome.ProjectDirName + "/attachments", apphome.ProjectDirName + "/tools/project", apphome.ProjectDirName + "/tools/global"}
 
 const (
 	zipMaxFile  = 50 << 20
@@ -166,7 +167,7 @@ func (h *Hub) zipContext(walk func(string) error, add func(string) error) error 
 			return err
 		}
 	}
-	if err := walk(".codegen/rules"); err != nil {
+	if err := walk(apphome.ProjectDirName + "/rules"); err != nil {
 		return err
 	}
 	for _, d := range prof.Diagrams {

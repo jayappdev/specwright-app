@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/builtin"
 	"flowwright/internal/extension"
 	"flowwright/internal/flow"
@@ -288,7 +289,7 @@ func (fs *flowsService) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.
 	}
 	for id, v := range sample.Steps {
 		if sample.Files[id] == "" {
-			sample.Files[id] = ".codegen/runs/<date>/<run id>/steps/" + id + "/output." + contentExt(v)
+			sample.Files[id] = apphome.ProjectDirName + "/runs/<date>/<run id>/steps/" + id + "/output." + contentExt(v)
 		}
 	}
 	parents := f.Parents(n.ID)

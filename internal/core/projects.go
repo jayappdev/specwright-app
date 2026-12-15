@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/speckit"
 	"flowwright/internal/textutil"
 	"flowwright/internal/workflow"
@@ -123,7 +124,7 @@ func (h *Hub) SpecFolders() ([]SpecFolder, error) {
 		n := 0
 		ents, _ := os.ReadDir(dir)
 		for _, e := range ents {
-			if x := e.Name(); x != ".codegen" && x != ".git" && x != ".DS_Store" {
+			if x := e.Name(); x != apphome.ProjectDirName && x != ".git" && x != ".DS_Store" {
 				n++
 			}
 		}

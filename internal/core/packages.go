@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/extension"
 )
 
@@ -55,7 +56,7 @@ func (h *Hub) PackageSettings() (PackageView, error) {
 	if err != nil {
 		return PackageView{}, err
 	}
-	v := PackageView{Saved: h.packageSettings().Public(), Detected: detectedPackages(), Caches: ".codegen/cache/{npm,pip,go-mod,m2}", Tools: map[string]bool{}}
+	v := PackageView{Saved: h.packageSettings().Public(), Detected: detectedPackages(), Caches: apphome.ProjectDirName + "/cache/{npm,pip,go-mod,m2}", Tools: map[string]bool{}}
 	for _, t := range []string{"npm", "python3", "go", "mvn"} {
 		v.Tools[t] = installedBin(t)
 	}

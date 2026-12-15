@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/bigout"
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
@@ -43,7 +44,7 @@ var (
 // their question, answer and results folder become the new prompt's context.
 
 // ResultsDir is where run results live in a workspace.
-const ResultsDir = ".codegen/runs"
+const ResultsDir = apphome.ProjectDirName + "/runs"
 
 // resultsService writes and reads run results folders: it writes one when
 // a run ends, and gives a run's digest, its thread, its results and the

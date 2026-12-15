@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/watch"
 )
 
@@ -146,11 +147,7 @@ func (h *Hub) resolvePreview(p string) (string, []string, error) {
 	if strings.HasPrefix(p, "file://") {
 		p = strings.TrimPrefix(p, "file://")
 	}
-	if p == "~" || strings.HasPrefix(p, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			p = filepath.Join(home, p[1:])
-		}
-	}
+	p = apphome.ExpandHome(p)
 	exists := func(x string) bool { _, err := os.Stat(x); return err == nil }
 	if filepath.IsAbs(p) {
 		if exists(p) {
@@ -215,11 +212,7 @@ func (h *Hub) ExistingFiles(paths []string) []string {
 		if q == "" {
 			continue
 		}
-		if q == "~" || strings.HasPrefix(q, "~/") {
-			if home, err := os.UserHomeDir(); err == nil {
-				q = filepath.Join(home, q[1:])
-			}
-		}
+		q = apphome.ExpandHome(q)
 		if filepath.IsAbs(q) {
 			if exists(q) {
 				out = append(out, p)

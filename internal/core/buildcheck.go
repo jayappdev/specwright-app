@@ -26,6 +26,7 @@ import (
 	"sync"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/builtin"
 	"flowwright/internal/bus"
 	"flowwright/internal/safeenv"
@@ -122,7 +123,7 @@ var buildMu sync.Mutex // the state file, and one run at a time
 var buildRunning sync.Map // project dir → the command running now
 
 func buildStatePath(root string) string {
-	return filepath.Join(root, ".codegen", "build-check.json")
+	return apphome.ProjectDir(root, "build-check.json")
 }
 
 func loadBuildStates(root string) map[string]buildState {

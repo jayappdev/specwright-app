@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"flowwright/internal/textutil"
 	"fmt"
 	"os"
@@ -326,7 +327,7 @@ func addAnalyze(w *Workflow) {
 
 // Path returns where workflow id is saved in root.
 func Path(root, id string) string {
-	return filepath.Join(root, ".codegen", "workflows", id+".json")
+	return apphome.ProjectDir(root, "workflows", id+".json")
 }
 
 // Each Spec Kit project in a workspace has its own Spec workflow (its
@@ -572,18 +573,18 @@ func DefaultProfile() *Profile {
 	return &Profile{Lang: "Java", Build: "Maven", GlobalMode: "incremental", ProjectMode: "incremental", FoldersMode: "incremental",
 		Global: []string{}, Project: []string{}, Diagrams: map[string]string{},
 		Folders: []Folder{
-			{".codegen/rules", "Functionality rules (exportable)"},
-			{".codegen/skills/global", "Corporate skills, read-only copy"},
-			{".codegen/skills/project", "Project skills"},
-			{".codegen/scripts", "Deterministic scripts"},
-			{".codegen/tools", "Tools and extensions"},
+			{apphome.ProjectDirName + "/rules", "Functionality rules (exportable)"},
+			{apphome.ProjectDirName + "/skills/global", "Corporate skills, read-only copy"},
+			{apphome.ProjectDirName + "/skills/project", "Project skills"},
+			{apphome.ProjectDirName + "/scripts", "Deterministic scripts"},
+			{apphome.ProjectDirName + "/tools", "Tools and extensions"},
 		},
 		Rules: []Rule{}}
 }
 
 // LoadProfile reads profile.json or returns the default.
 func LoadProfile(root string) (*Profile, error) {
-	b, err := os.ReadFile(filepath.Join(root, ".codegen", "profile.json"))
+	b, err := os.ReadFile(apphome.ProjectDir(root, "profile.json"))
 	if errors.Is(err, os.ErrNotExist) { // a new workspace: its language from its build files
 		p := DefaultProfile()
 		if lang, build := DetectStack(root); lang != "" {
@@ -616,7 +617,7 @@ func SaveProfile(root string, p *Profile) error {
 	if !ok {
 		p.Build = Languages[p.Lang][0]
 	}
-	dir := filepath.Join(root, ".codegen")
+	dir := apphome.ProjectDir(root)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -658,12 +659,12 @@ type LibraryManaged struct {
 
 // Compartment folders for libraries (workspace-relative, forward slashes).
 const (
-	GlobalSkillsDir  = ".codegen/skills/global"
-	ProjectSkillsDir = ".codegen/skills/project"
-	ScriptsDir       = ".codegen/scripts"
+	GlobalSkillsDir  = apphome.ProjectDirName + "/skills/global"
+	ProjectSkillsDir = apphome.ProjectDirName + "/skills/project"
+	ScriptsDir       = apphome.ProjectDirName + "/scripts"
 	// SkillVersionsDir keeps the saved versions of project skills:
 	// <name>/<version>/ (a copy of the skill's folder) and <name>/versions.json.
-	SkillVersionsDir = ".codegen/skill-versions"
+	SkillVersionsDir = apphome.ProjectDirName + "/skill-versions"
 )
 
 // SkillVersionMeta is a project skill's versions.json.
@@ -766,9 +767,9 @@ func Libraries(root string, p *Profile) []Library {
 			out = append(out, Library{ID: scope + ":" + kind + ":" + name, Name: name, Kind: kind, Note: note, Path: path, Scope: scope})
 		}
 	}
-	add(folder(".codegen/skills/global", ".codegen/skills/global"), "skill", "global")
-	add(folder(".codegen/skills/project", ".codegen/skills/project"), "skill", "project")
-	add(folder(".codegen/scripts", ".codegen/scripts"), "script", "project")
+	add(folder(apphome.ProjectDirName+"/skills/global", apphome.ProjectDirName+"/skills/global"), "skill", "global")
+	add(folder(apphome.ProjectDirName+"/skills/project", apphome.ProjectDirName+"/skills/project"), "skill", "project")
+	add(folder(apphome.ProjectDirName+"/scripts", apphome.ProjectDirName+"/scripts"), "script", "project")
 	for i, l := range out {
 		if l.Kind != "skill" || l.Scope != "project" {
 			continue

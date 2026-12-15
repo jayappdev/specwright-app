@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"flowwright/internal/safeenv"
 	"flowwright/internal/textutil"
 	"fmt"
@@ -46,7 +47,7 @@ func ToolDir(scope, name string) string {
 	if scope != "global" {
 		scope = "project"
 	}
-	return ".codegen/tools/" + scope + "/" + name
+	return apphome.ProjectDirName + "/tools/" + scope + "/" + name
 }
 
 // DepsHint shows the dependency spelling the installer expects per language.
@@ -262,7 +263,7 @@ func Install(ctx context.Context, root, absDir string, e Extension, s PackageSet
 
 // EnsureGitignore keeps the caches and installed packages out of git.
 func EnsureGitignore(root string) {
-	p := filepath.Join(root, ".codegen", ".gitignore")
+	p := apphome.ProjectDir(root, ".gitignore")
 	if _, err := os.Stat(p); err == nil {
 		return
 	}

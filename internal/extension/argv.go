@@ -1,6 +1,7 @@
 package extension
 
 import (
+	"flowwright/internal/apphome"
 	"path/filepath"
 	"strings"
 )
@@ -82,7 +83,7 @@ func JoinWords(argv []string) string {
 // .codegen/tools/ (any extension), optionally for one tool name.
 func isToolScript(word, name string) bool {
 	w := filepath.ToSlash(word)
-	if !strings.Contains(w, ".codegen/tools/") {
+	if !strings.Contains(w, apphome.ProjectDirName+"/tools/") {
 		return false
 	}
 	if name == "" {

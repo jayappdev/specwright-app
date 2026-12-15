@@ -3,6 +3,7 @@ package core
 import (
 	"encoding/base64"
 	"errors"
+	"flowwright/internal/apphome"
 	"fmt"
 	"mime"
 	"net/http"
@@ -20,7 +21,7 @@ import (
 // The folder carries its own .gitignore so they never get committed.
 
 // AttachmentsDir is where attachments live, relative to the workspace.
-const AttachmentsDir = ".codegen/attachments"
+const AttachmentsDir = apphome.ProjectDirName + "/attachments"
 
 // MaxAttachment is the largest file accepted (after decoding).
 const MaxAttachment = 25 << 20

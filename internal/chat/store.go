@@ -16,6 +16,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -27,7 +28,7 @@ import (
 )
 
 // Dir is where sessions are kept, relative to the project.
-const Dir = ".codegen/chats"
+const Dir = apphome.ProjectDirName + "/chats"
 
 var (
 	flowRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,59}$`)

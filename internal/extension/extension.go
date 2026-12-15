@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"flowwright/internal/flow"
 	"fmt"
 	"os"
@@ -314,7 +315,7 @@ func (s *Store) Save(e Extension) (Extension, error) {
 		if e.Scope == "global" {
 			dir = "global"
 		}
-		rel := filepath.ToSlash(filepath.Join(".codegen", "tools", dir, e.Name+ext))
+		rel := filepath.ToSlash(filepath.Join(apphome.ProjectDirName, "tools", dir, e.Name+ext))
 		abs := filepath.Join(s.root, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 			return e, err
@@ -736,7 +737,7 @@ func Anchor(root string, argv []string) []string {
 }
 
 // storageName is FlowWright's folder in a workspace (internal/storage.Name).
-const storageName = ".codegen"
+const storageName = apphome.ProjectDirName
 
 func envValue(env []string, key string) string {
 	v := ""

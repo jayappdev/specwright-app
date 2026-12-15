@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/store"
 )
 
@@ -171,7 +172,7 @@ func (h *Hub) windowCommand(exe, folder string) *exec.Cmd {
 // window forward instead.
 func (h *Hub) OpenNewWindow(folder string) (NewWindowResult, error) {
 	if folder != "" {
-		abs, err := filepath.Abs(expandHome(folder))
+		abs, err := filepath.Abs(apphome.ExpandHome(folder))
 		if err != nil {
 			return NewWindowResult{}, err
 		}

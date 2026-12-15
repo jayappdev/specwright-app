@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"flowwright/internal/apphome"
 	"flowwright/internal/builtin"
 	"flowwright/internal/textutil"
 	"fmt"
@@ -226,7 +227,7 @@ func (h *Hub) InitSpecKit(project, integration string) (SpecKitSetup, error) {
 		project = h.specRel()
 	}
 	if project != "" {
-		if !ProjectNameRE.MatchString(project) || project == ".codegen" || project == ".specify" || strings.HasPrefix(project, ".") {
+		if !ProjectNameRE.MatchString(project) || project == apphome.ProjectDirName || project == ".specify" || strings.HasPrefix(project, ".") {
 			return SpecKitSetup{}, fmt.Errorf("%q is not a good project folder name: use letters, digits, - . _ (e.g. orders-service)", project)
 		}
 		if err := os.MkdirAll(filepath.Join(root, project), 0o755); err != nil {

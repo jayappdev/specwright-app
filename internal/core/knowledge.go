@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"flowwright/internal/apphome"
 	"flowwright/internal/builtin"
 	"flowwright/internal/chat"
 	"flowwright/internal/flow"
@@ -61,7 +62,7 @@ type KBStats struct {
 }
 
 const (
-	kbDir      = ".codegen/knowledge"
+	kbDir      = apphome.ProjectDirName + "/knowledge"
 	kbMaxFile  = 2 << 20
 	kbMaxBytes = 80 << 20
 	kbMaxDocs  = 5000
@@ -70,7 +71,7 @@ const (
 	kbIndexVersion = 2
 )
 
-var kbSkipDirs = map[string]bool{".git": true, "node_modules": true, ".codegen": true, "target": true, "build": true, "dist": true, ".idea": true, ".venv": true, "vendor": true}
+var kbSkipDirs = map[string]bool{".git": true, "node_modules": true, apphome.ProjectDirName: true, "target": true, "build": true, "dist": true, ".idea": true, ".venv": true, "vendor": true}
 
 func (h *Hub) kbListPath(root string) string {
 	return filepath.Join(root, filepath.FromSlash(kbDir), "knowledge.json")
@@ -256,7 +257,7 @@ func kbRel(root, p string) (string, error) {
 // library, so notes and copies kept there are the project's own.
 func kbRealBases(root, p string) []string {
 	var out []string
-	for _, d := range []string{"", ".codegen", kbDir} {
+	for _, d := range []string{"", apphome.ProjectDirName, kbDir} {
 		if d != "" && p != d && !strings.HasPrefix(p, d+"/") {
 			continue
 		}
@@ -277,11 +278,7 @@ func within(base, p string) bool {
 // or one outside it (a full path the person picked); outside reports which.
 func kbSourcePath(root, value string) (string, bool, error) {
 	v := strings.TrimSpace(value)
-	if strings.HasPrefix(v, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			v = filepath.Join(home, v[2:])
-		}
-	}
+	v = apphome.ExpandHome(v)
 	if filepath.IsAbs(v) || filepath.IsAbs(filepath.FromSlash(v)) {
 		abs := filepath.Clean(filepath.FromSlash(v))
 		if _, err := os.Stat(abs); err != nil {

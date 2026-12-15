@@ -492,7 +492,7 @@ type WorkspaceState struct {
 // extensions and starts the watcher. A main window first claims the
 // folder (windows.go): one open in another window is not opened twice.
 func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
-	abs := expandHome(root)
+	abs := apphome.ExpandHome(root)
 	if a, err := filepath.Abs(abs); err == nil {
 		abs = a
 	}
@@ -513,21 +513,8 @@ func (h *Hub) OpenWorkspace(root string) (WorkspaceState, error) {
 	return st, err
 }
 
-func expandHome(root string) string {
-	if strings.HasPrefix(root, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(home, root[2:])
-		}
-	}
-	return root
-}
-
 func (h *Hub) openWorkspace(root string) (WorkspaceState, error) {
-	if strings.HasPrefix(root, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			root = filepath.Join(home, root[2:])
-		}
-	}
+	root = apphome.ExpandHome(root)
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return WorkspaceState{}, err
@@ -824,7 +811,7 @@ func (h *Hub) BuildRules(section, mode string) (string, error) {
 		written++
 		return os.WriteFile(abs, []byte(content), 0o644)
 	}
-	rulesDir := ".codegen/rules"
+	rulesDir := apphome.ProjectDirName + "/rules"
 	for _, f := range p.Folders {
 		if strings.HasSuffix(f.Path, "rules") {
 			rulesDir = f.Path
@@ -880,7 +867,7 @@ func (h *Hub) SaveRulesDoc(format, content string) (string, error) {
 		return "", errors.New("the rules document is too large")
 	}
 	h.mu.RLock()
-	rulesDir := ".codegen/rules"
+	rulesDir := apphome.ProjectDirName + "/rules"
 	for _, f := range h.profile.Folders {
 		if strings.HasSuffix(f.Path, "rules") {
 			rulesDir = f.Path

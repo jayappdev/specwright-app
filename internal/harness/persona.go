@@ -11,6 +11,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"errors"
+	"flowwright/internal/apphome"
 	"flowwright/internal/fsutil"
 	"fmt"
 	"os"
@@ -70,7 +71,7 @@ const (
 func (p Persona) Ref() string { return fmt.Sprintf("%s@%d", p.ID, p.Version) }
 
 // PersonaDir is a project's personas folder.
-func PersonaDir(root string) string { return filepath.Join(root, ".codegen", "personas") }
+func PersonaDir(root string) string { return apphome.ProjectDir(root, "personas") }
 
 var idRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,40}$`)
 
@@ -190,7 +191,7 @@ func LoadPersonas(root string) ([]Persona, error) {
 			err = fmt.Errorf("its id is %s: name the file %s.md", p.ID, p.ID)
 		}
 		if err != nil {
-			errs = append(errs, ".codegen/personas/"+e.Name()+": "+err.Error())
+			errs = append(errs, apphome.ProjectDirName+"/personas/"+e.Name()+": "+err.Error())
 			continue
 		}
 		_, p.Builtin = all[p.ID]

@@ -7,13 +7,14 @@ package core
 import (
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 )
 
-const tagsFile = ".codegen/tags.json"
+const tagsFile = apphome.ProjectDirName + "/tags.json"
 
 // cleanTags: lower case, words joined by "-", at most 40 characters, no
 // repeats, a leading # dropped

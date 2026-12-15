@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"flowwright/internal/apphome"
 	"flowwright/internal/textutil"
 	"fmt"
 	"net/http"
@@ -74,11 +75,11 @@ func NewPackageStore(root string) *PackageStore {
 	return &PackageStore{root: root, creds: map[string]*url.Userinfo{}}
 }
 
-func (p *PackageStore) path() string { return filepath.Join(p.root, ".codegen", "packages.json") }
+func (p *PackageStore) path() string { return apphome.ProjectDir(p.root, "packages.json") }
 
 // CacheDir is the workspace-local package repository for an ecosystem
 // (npm, pip, go-mod, m2): shared by every tool, never committed.
-func CacheDir(root, eco string) string { return filepath.Join(root, ".codegen", "cache", eco) }
+func CacheDir(root, eco string) string { return apphome.ProjectDir(root, "cache", eco) }
 
 // Load returns the saved settings with in-memory proxy credentials applied.
 func (p *PackageStore) Load() (PackageSettings, error) {
@@ -259,7 +260,7 @@ func (s PackageSettings) MavenSettings(root string) (string, error) {
 		b.WriteString("  <proxies>\n" + strings.Join(proxies, "\n") + "\n  </proxies>\n")
 	}
 	b.WriteString("</settings>\n")
-	p := filepath.Join(root, ".codegen", "cache", "maven-settings.xml")
+	p := apphome.ProjectDir(root, "cache", "maven-settings.xml")
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return "", err
 	}
