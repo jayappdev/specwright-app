@@ -68,7 +68,7 @@ func (c *bridgeClient) toolsList() []any {
 			continue
 		}
 		out = append(out, map[string]any{"name": b.Name, "title": b.Title, "description": b.Description, "inputSchema": b.InputSchema,
-			"annotations": map[string]any{"readOnlyHint": b.ReadOnly, "destructiveHint": b.Name == "delete_path", "openWorldHint": b.Name == "fetch_webpage"}})
+			"annotations": map[string]any{"readOnlyHint": b.ReadOnly, "destructiveHint": b.Name == "delete_path", "openWorldHint": b.Name == "fetch_webpage" || b.Name == "html_extract"}})
 	}
 	out = append(out, map[string]any{"name": PermissionTool, "title": "Ask the user for permission",
 		"description": "Used by the CLI to ask the user whether a tool may run. Do not call it yourself.",

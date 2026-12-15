@@ -57,6 +57,7 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 | `flowrun` | Runs a flow: its state and the walk over its steps. UI-free (a `Host` interface). |
 | `flowsql` | The Query with SQL step: one read-only query over the steps before it, in a database of its own. |
 | `harness` | The Spec workflow's rules: who does and who approves each step, document versions, the approval record. |
+| `htmlsel` | CSS selectors over parsed HTML, for `html_extract`. |
 | `kbfiles` | Reads files as text for knowledge bases and `read_document`: any text file, UTF-16, PDF, Word (tables kept), Excel and PowerPoint; and the reason for each file it leaves out. |
 | `library` | The one shared library of flows, knowledge bases, tools, skills and scripts in `~/.flowwright/library`. |
 | `loop` | Notices an agent repeating itself. |

@@ -43,6 +43,7 @@ const EXAMPLES = {
   get_command_output: {},
   get_problems: {},
   fetch_webpage: { url: "https://example.com", max_chars: 4000 },
+  html_extract: { url: "https://example.com", fields: { heading: "h1", link: "a @href" } },
   git: { action: "log", max_count: 10 },
   file_compare: { a: "README.md", b: "README.md" },
   test_runner: { format: "text" },

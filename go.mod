@@ -3,11 +3,14 @@ module flowwright
 go 1.26.0
 
 require (
+	github.com/chromedp/cdproto v0.160.12
+	github.com/chromedp/chromedp v0.24.3
 	github.com/microsoft/copilot-sdk/go/v2 v2.0.1
 	github.com/wailsapp/wails/v2 v2.17.1
 	github.com/xiatechs/jsonata-go v1.8.8
 	github.com/yuin/goldmark v1.7.17
 	golang.org/x/image v0.41.0
+	golang.org/x/net v0.60.0
 	modernc.org/sqlite v1.62.0
 )
 
@@ -15,8 +18,6 @@ require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
 	github.com/bep/debounce v1.2.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/chromedp/cdproto v0.160.12 // indirect
-	github.com/chromedp/chromedp v0.24.3 // indirect
 	github.com/coder/websocket v1.8.15 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
@@ -56,7 +57,6 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
-	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 	modernc.org/libc v1.80.1 // indirect

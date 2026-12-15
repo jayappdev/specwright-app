@@ -248,7 +248,7 @@ export const BUILTINS = [
     "name": "find_tools",
     "title": "Find tools",
     "group": "read",
-    "description": "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, reports, git, tests, HTTP, web pages, data, outlines…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
+    "description": "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, reports, git, tests, web, data, documents…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1237,6 +1237,62 @@ export const BUILTINS = [
     }
   },
   {
+    "name": "html_extract",
+    "title": "Extract from a page",
+    "group": "web",
+    "description": "Take fields from a web page by CSS selector, as JSON, the same way every run (no AI): `fields` maps names to selectors (\"h1\", \".price\", \"a.next @href\": @attr takes an attribute, links made absolute; @html the inner HTML). With `items` (a selector for each repeating row, e.g. \"table.orders tr\" or \"li.result\"), fields are looked for inside each and the result is a list. The page comes from `url` (fetched like fetch_webpage), `html` (e.g. a step's output) or `path`. A selector that matches nothing fails, so a changed page is noticed; allow_empty accepts it. Pages built by JavaScript have no data in their HTML: use browse_page.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "description": "Each field gives every match as a list, not only the first",
+          "type": "boolean"
+        },
+        "allow_empty": {
+          "description": "Do not fail when a selector matches nothing (null, [] or an empty list)",
+          "type": "boolean"
+        },
+        "base_url": {
+          "description": "With html or path: the page's address, to make links absolute",
+          "type": "string"
+        },
+        "fields": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Field name → CSS selector, with @attr for an attribute (\"a @href\") or @html; \".\" with @attr is the item itself (\". @data-id\")",
+          "type": "object"
+        },
+        "html": {
+          "description": "Or: the page's HTML",
+          "type": "string"
+        },
+        "items": {
+          "description": "A selector for repeating elements (rows, cards, results): the result is a list with the fields of each",
+          "type": "string"
+        },
+        "limit": {
+          "description": "With items: at most this many (default 500, at most 5000)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "Or: an HTML file in the workspace",
+          "type": "string"
+        },
+        "url": {
+          "description": "The page to fetch (http or https)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "browse_page",
     "title": "Read a signed-in page",
     "group": "web",
@@ -1998,7 +2054,7 @@ export const BUILTINS = [
           "type": "string"
         },
         "intro": {
-          "description": "A sentence or two of context shown above the questions",
+          "description": "Context shown above the questions",
           "type": "string"
         },
         "questions": {
@@ -2050,11 +2106,11 @@ export const BUILTINS = [
           "type": "array"
         },
         "timeout_seconds": {
-          "description": "How long to wait (default 600; an agent waits at most about 10 minutes)",
+          "description": "Seconds to wait (default 600; about 10 minutes at most)",
           "type": "integer"
         },
         "title": {
-          "description": "A title for the dialog, e.g. Before I refactor the billing module",
+          "description": "The dialog's title, e.g. Before I refactor billing",
           "type": "string"
         }
       },

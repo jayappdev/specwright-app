@@ -86,6 +86,19 @@ func TestAgentLocalFetchNeedsAPersonsYes(t *testing.T) {
 	if _, err := h.RunBuiltin(context.Background(), "fetch_webpage", map[string]any{"url": "http://169.254.169.254/latest/meta-data/"}); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Fatalf("metadata address: %v", err)
 	}
+	// html_extract fetches pages too: the same question, the same guard
+	asked, answer = nil, false
+	ex := map[string]any{"url": srv.URL, "fields": map[string]any{"body": "body"}}
+	if out, err := h.RunBuiltin(context.Background(), "html_extract", ex); err == nil || len(asked) != 1 {
+		t.Fatalf("html_extract to this computer was not asked: %q %v %v", out, err, asked)
+	}
+	answer = true
+	if out, err := h.RunBuiltin(context.Background(), "html_extract", ex); err != nil || !strings.Contains(out, "local admin page") {
+		t.Fatalf("an allowed html_extract: %q %v", out, err)
+	}
+	if _, err := h.RunBuiltin(context.Background(), "html_extract", map[string]any{"url": "http://169.254.169.254/", "fields": map[string]any{"b": "body"}}); err == nil || !strings.Contains(err.Error(), "not allowed") {
+		t.Fatalf("html_extract metadata address: %v", err)
+	}
 }
 
 // Commands do not inherit the app's secrets (item 5); the policy can keep one.

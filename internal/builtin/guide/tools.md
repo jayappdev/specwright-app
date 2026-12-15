@@ -12,7 +12,7 @@ designer's palette and the Start page's + menu group tools by them.
 - **Connectors** reach systems outside the project to **fetch or post
   data**: web pages, APIs (Jira, GitHub, a CRM), databases (Postgres,
   MySQL, Snowflake, BigQuery…), files in S3. Built in: `fetch_webpage`,
-  `http_request`, `query_data`, `notify`.
+  `html_extract`, `http_request`, `query_data`, `notify`.
 - **Data transformers** turn data into another form: a diagram into text
   or text into a diagram, Markdown into HTML, rows into a table, chart or
   document. Built in: `chart`, `table`, `dashboard`, `json_report`,
@@ -45,7 +45,7 @@ or its approval.
   `file_search`, `text_search`, `find_usages`, `git`),
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
-  `test_runner`), web (`fetch_webpage`, `http_request`), data
+  `test_runner`), web (`fetch_webpage`, `html_extract`, `http_request`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
   `json_report`, `export_doc`), `notify`, `ask_user`, `app_guide`,
   `find_tools` (the index of every tool the AI can call).
@@ -195,6 +195,42 @@ taken (`if_no_answer: recommended`) or the call fails (`fail`).
 Example: `{"title": "Before I refactor billing", "questions":
 [{"question": "Which module first?", "options": ["invoices",
 "payments"], "recommended": ["invoices"], "why": "fewest callers"}]}`.
+
+## Built-in tool: html_extract
+
+Takes fields from a web page by CSS selector and gives them as JSON, the
+same way on every run and without an AI step: faster, free and
+repeatable. Use it in a flow that checks a page on a schedule (prices,
+a status page, new listings), then hand the JSON to the next step.
+
+- `fields` maps names to selectors: `"h1"`, `".price"`,
+  `"td:nth-child(2)"`. Add `@attr` for an attribute (`"a.next @href"`;
+  links and image sources are made absolute) or `@html` for the inner
+  HTML; `". @data-id"` is the item itself.
+- `items` is a selector for the repeating part (`"table.orders tr"`,
+  `"li.result"`): the result is a list with the fields of each, looked
+  for inside it. Without `items`, the result is one object with the
+  first match of each field; `all` gives every match as a list.
+- The page comes from `url` (fetched like `fetch_webpage`, with the same
+  checks), `html` (for example a step's output) or `path` (an HTML file
+  in the workspace; `base_url` makes its links absolute).
+- A selector that matches nothing fails the step, so a page whose layout
+  changed is noticed instead of quietly giving nothing. `allow_empty`
+  accepts it (null, or an empty list).
+- Selectors: type, `#id`, `.class`, attributes (`[a]`, `[a=v]`, `^=`,
+  `$=`, `*=`, `~=`, `|=`, with `i` to ignore case), the combinators
+  (space, `>`, `+`, `~`), `,`, and `:first-child`, `:last-child`,
+  `:only-child`, `:nth-child()`, `:nth-last-child()`, `:first-of-type`,
+  `:last-of-type`, `:nth-of-type()`, `:empty`, `:not()`, `:has()`, and
+  `:contains("text")`.
+- A page that builds its content with JavaScript has no data in the HTML
+  the server sends; use `browse_page` for those.
+
+Example: `{"url": "https://shop.example/orders", "items":
+"table.orders tr[data-id]", "fields": {"id": ". @data-id", "customer":
+"td:nth-child(2)", "total": ".total", "link": "a @href"}}` gives
+`[{"id": "1001", "customer": "Ann Lee", "total": "40.00", "link":
+"https://shop.example/o/1001"}, …]`.
 
 ## Built-in tool: http_request
 

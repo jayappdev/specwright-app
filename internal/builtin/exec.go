@@ -364,19 +364,10 @@ func fetchWebpage(ctx context.Context, b *Box, a args) (string, error) {
 	if format == "json" || format == "raw" {
 		limit = a.num("max_chars", fetchDataLimit, 500, fetchDataLimit)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
-	req.Header.Set("User-Agent", "FlowWright/1 (agent tool fetch_webpage)")
-	req.Header.Set("Accept", "text/html,text/plain,application/json,text/markdown;q=0.9,*/*;q=0.5")
-	tr := guardTransport(http.DefaultTransport.(*http.Transport).Clone())
-	tr.Proxy = proxyFrom(b)
-	resp, err := (&http.Client{Transport: tr, Timeout: 25 * time.Second, CheckRedirect: guardRedirect}).Do(req)
+	resp, body, err := agentGet(ctx, b, u, "fetch_webpage", "text/html,text/plain,application/json,text/markdown;q=0.9,*/*;q=0.5")
 	if err != nil {
-		return "", fmt.Errorf("fetch failed: %v", err)
+		return "", err
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, fetchDataLimit+1))
 	if format == "raw" { // the body exactly as the server sent it
 		return fetchRaw(resp, body, limit)
 	}
@@ -405,6 +396,29 @@ func fetchWebpage(ctx context.Context, b *Box, a args) (string, error) {
 		head += "\nTitle: " + title
 	}
 	return head + "\n\n" + text + more, nil
+}
+
+// agentGet is an agent tool's GET of a web page: through the network guard
+// (no link-local or cloud metadata addresses, also after redirects) and the
+// app's proxy, within 25 seconds, reading at most fetchDataLimit+1 bytes.
+func agentGet(ctx context.Context, b *Box, u *url.URL, tool, accept string) (*http.Response, []byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
+	req.Header.Set("User-Agent", "FlowWright/1 (agent tool "+tool+")")
+	req.Header.Set("Accept", accept)
+	tr := guardTransport(http.DefaultTransport.(*http.Transport).Clone())
+	tr.Proxy = proxyFrom(b)
+	resp, err := (&http.Client{Transport: tr, Timeout: 25 * time.Second, CheckRedirect: guardRedirect}).Do(req)
+	if err != nil {
+		return nil, nil, fmt.Errorf("fetch failed: %v", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, fetchDataLimit+1))
+	if err != nil && len(body) == 0 {
+		return nil, nil, fmt.Errorf("fetch failed: %v", err)
+	}
+	return resp, body, nil
 }
 
 // fetchDataLimit caps a response read for json and raw (5 MB).

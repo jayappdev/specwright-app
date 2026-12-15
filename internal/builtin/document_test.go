@@ -28,6 +28,10 @@ func TestReadDocumentRoundTrip(t *testing.T) {
 			t.Errorf("Word: missing %q in\n%s", want, doc)
 		}
 	}
+	// read_file points to read_document instead of calling it binary
+	if out := call(t, b, "read_file", map[string]any{"path": "inbox/terms.pdf"}); !strings.Contains(out, "read its text and tables with read_document") {
+		t.Fatalf("read_file on a PDF: %s", out)
+	}
 	// both in one call
 	both := call(t, b, "read_document", map[string]any{"paths": []any{"inbox/terms.pdf", "inbox/terms.docx", "README.md"}})
 	if !strings.Contains(both, "(PDF, 1 page)") || !strings.Contains(both, "(Word)") || !strings.Contains(both, "== README.md: .md files are not documents") {

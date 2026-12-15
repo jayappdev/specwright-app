@@ -87,7 +87,12 @@ func readFile(_ context.Context, b *Box, a args) (string, error) {
 			continue
 		}
 		if isBinary(data) {
-			fmt.Fprintf(&out, "== %s: binary file (%s), not shown\n", rel, human(fi.Size()))
+			switch strings.ToLower(filepath.Ext(rel)) {
+			case ".pdf", ".docx", ".docm", ".pptx", ".pptm", ".xlsx", ".xlsm":
+				fmt.Fprintf(&out, "== %s: a document (%s); read its text and tables with read_document\n", rel, human(fi.Size()))
+			default:
+				fmt.Fprintf(&out, "== %s: binary file (%s), not shown\n", rel, human(fi.Size()))
+			}
 			continue
 		}
 		lines := splitLines(string(data))

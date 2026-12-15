@@ -63,14 +63,14 @@ func (h *Hub) agentActionAllowed(ctx context.Context, name string, args map[stri
 	return nil
 }
 
-// agentNetworkAllowed asks a person before an agent's fetch_webpage or
-// http_request reaches this computer or a private network (item 4: SSRF):
+// agentNetworkAllowed asks a person before an agent's fetch_webpage,
+// http_request or html_extract reaches this computer or a private network (item 4: SSRF):
 // a page the AI read could steer it to a local admin page or an intranet
 // service. Flow steps were approved with the flow and are not asked;
 // link-local and cloud metadata addresses are refused for everyone
 // (builtin/netguard.go).
 func (h *Hub) agentNetworkAllowed(ctx context.Context, name string, args map[string]any) error {
-	if (name != "fetch_webpage" && name != "http_request") || ctx.Value(byPersonKey{}) != nil {
+	if (name != "fetch_webpage" && name != "http_request" && name != "html_extract") || ctx.Value(byPersonKey{}) != nil {
 		return nil
 	}
 	if sends, _ := builtin.SendsOut(name, args); sends {
