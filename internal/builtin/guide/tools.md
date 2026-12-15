@@ -44,7 +44,7 @@ or its approval.
   `read_document` for PDF and Office files, `list_directory`,
   `file_search`, `text_search`, `find_usages`, `git`, `secret_scan`),
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
-  `delete_path`), remember between runs (`state_store`), run (`run_command`,
+  `delete_path`, `git_commit`), remember between runs (`state_store`), run (`run_command`,
   `test_runner`, `affected_tests`, `lint_format`, `coverage`, `dependency_audit`), web (`fetch_webpage`, `html_extract`,
   `http_request`, `http_batch`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
@@ -378,6 +378,34 @@ formatter would change. `get_problems` covers compile errors only.
 - `fix` runs the tools' own fixes first (formatters rewrite only the
   files they list), then reports what is left. It changes files, so it
   needs your approval like other commands.
+
+## Built-in tool: git_commit
+
+Commits the work, starts a branch, pushes it and opens a pull request,
+so a run can end with the change ready for review. `git` only reads.
+
+- `action` `commit`: `message` is required. `files` stages those files
+  first, `all` stages every change; otherwise what is staged already is
+  committed. If the added lines hold something that looks like a secret
+  (as `secret_scan` finds), nothing is committed and the lines are named.
+- `branch`: creates `branch` (from `from`, default the current commit)
+  and switches to it, or switches to it when it exists. Uncommitted
+  changes come along.
+- `push`: pushes `branch` (default the current one) to `remote` (default
+  `origin`) and tracks it. It is never forced: when the remote has commits
+  the branch does not, it stops and says so.
+- `pull_request`: pushes, then opens a pull request with `title`, `body`,
+  `base` (default the remote's default branch) and `draft`, through `gh`,
+  GitHub's command line tool, signed in on this computer or with a token
+  from `token_secret`. Without `gh`, on GitHub it gives the link to open
+  it yourself.
+- Approval: an agent asks you before each commit or new branch (as for
+  `run_command`), and before each push or pull request (as for messages it
+  sends out). In a flow, the step is approved with the flow, and push and
+  pull request steps are listed under "Commands and messages this flow
+  sends".
+- Credentials are git's and `gh`'s own on this computer; FlowWright adds
+  none, and never asks for a password.
 
 ## Built-in tool: coverage
 

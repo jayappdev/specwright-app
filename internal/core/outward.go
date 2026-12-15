@@ -2,8 +2,8 @@ package core
 
 // Built-in tools that send data out of the computer (builtin.SendsOut):
 // http_request and http_batch with a method that changes things (POST,
-// PUT, …) and notify
-// to Slack, Teams or a webhook. Reading and desktop notifications need
+// PUT, …), notify to Slack, Teams or a webhook, and git_commit's push and
+// pull_request. Reading and desktop notifications need
 // nothing; these need a person:
 //
 //   - in a flow, the step (or an output's "call a tool" action) is
@@ -26,7 +26,7 @@ import (
 )
 
 // outwardTool says a built-in can send data out (some calls of it).
-var outwardTool = map[string]bool{"http_request": true, "http_batch": true, "notify": true}
+var outwardTool = map[string]bool{"http_request": true, "http_batch": true, "notify": true, "git_commit": true}
 
 func strArgs(m map[string]string) map[string]any {
 	out := map[string]any{}

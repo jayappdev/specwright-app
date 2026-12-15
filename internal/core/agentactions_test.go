@@ -125,3 +125,28 @@ func TestCommandsDoNotInheritSecrets(t *testing.T) {
 		t.Fatalf("policy keep: %q", out)
 	}
 }
+
+// An agent's git_commit is asked once: commit and branch as a change to
+// the repository, push and pull_request as sending data out (never both).
+func TestAgentGitCommitAskedOnce(t *testing.T) {
+	usePolicy(t, "")
+	h, _ := newHub(t)
+	var asked []string
+	h.SetPermissionAsker(func(_ context.Context, r extension.PermissionRequest) extension.PermissionAnswer {
+		asked = append(asked, r.Input["description"].(string))
+		return extension.PermissionAnswer{Allow: false, Message: "No."}
+	})
+	if _, err := h.RunBuiltin(context.Background(), "git_commit", map[string]any{"action": "commit", "message": "x", "all": true}); err == nil {
+		t.Fatal("a refused commit ran")
+	}
+	if len(asked) != 1 || !strings.Contains(asked[0], "commit or create a branch") {
+		t.Fatalf("commit asked %v", asked)
+	}
+	asked = nil
+	if _, err := h.RunBuiltin(context.Background(), "git_commit", map[string]any{"action": "push", "branch": "fix"}); err == nil {
+		t.Fatal("a refused push ran")
+	}
+	if len(asked) != 1 || !strings.Contains(asked[0], "git_commit would push fix to origin") {
+		t.Fatalf("push asked %v", asked)
+	}
+}

@@ -32,7 +32,7 @@ import (
 
 // AI action kinds a flow can pre-approve.
 const (
-	AIRunCommands = "commands" // run_command
+	AIRunCommands = "commands" // run_command; git_commit commit and branch
 	AIChangeFlows = "flows"    // save_flow, run_flow, schedule_flow, save_tool
 	AISendOut     = "send"     // HTTP calls that change things, messages
 	AILocalNet    = "network"  // this computer and private networks
@@ -43,7 +43,7 @@ var aiKinds = []string{AIRunCommands, AIChangeFlows, AISendOut, AILocalNet}
 // aiKindOf: which pre-approval covers a built-in call asked about.
 func aiKindOf(tool string) string {
 	switch tool {
-	case "run_command":
+	case "run_command", "git_commit": // a commit runs the repository's hooks
 		return AIRunCommands
 	case SaveFlowTool, RunFlowTool, ScheduleFlowTool, SaveToolTool:
 		return AIChangeFlows

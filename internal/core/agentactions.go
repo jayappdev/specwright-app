@@ -29,6 +29,8 @@ var askBefore = map[string]string{
 	RunFlowTool:      "run a flow",
 	ScheduleFlowTool: "schedule a flow",
 	SaveToolTool:     "save a tool",
+	// commit and branch; push and pull_request are asked as sending out
+	"git_commit": "commit or create a branch in the project's git repository",
 }
 
 type byPersonKey struct{}
@@ -44,6 +46,9 @@ func (h *Hub) agentActionAllowed(ctx context.Context, name string, args map[stri
 	what, ok := askBefore[name]
 	if !ok || ctx.Value(byPersonKey{}) != nil || h.preApproved(ctx, aiKindOf(name)) {
 		return nil
+	}
+	if sends, _ := builtin.SendsOut(name, args); sends {
+		return nil // agentOutwardAllowed has asked already
 	}
 	agent := h.askingAgent(ctx)
 	input := map[string]any{"description": "The AI wants to " + what}

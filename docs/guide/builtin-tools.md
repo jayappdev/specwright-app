@@ -3,11 +3,11 @@
 Agent tools compiled into the app (`internal/builtin`), so no one can modify them. Each is exposed as its own MCP tool by agentbridge, and as `"$CODEGEN_TOOL" tool <name>` where MCP is not available, and is attached to every workflow step and playground prompt. The list below is generated from the registry (`go run ./scripts/gen-builtins`).
 
 <!-- generated: builtin tools -->
-56 tools.
+57 tools.
 
 - **Read:** `read_file`, `read_outline`, `read_symbol`, `read_document`, `list_directory`, `jsonata`, `query_data`, `find_tools`, `app_guide`, `spec_index`, `spec_report`, `work_record`, `code_map`, `propose_revision`, `spec_propose_obsolete`, `search_knowledge`, `validate_data`, `data_diff`
 - **Search:** `file_search`, `text_search`, `find_usages`, `workspace_changes`, `secret_scan`, `git`, `file_compare`
-- **Edit:** `save_knowledge`, `create_file`, `create_directory`, `edit_file`, `apply_edits`, `move_path`, `delete_path`, `export_doc`, `template_render`
+- **Edit:** `save_knowledge`, `create_file`, `create_directory`, `edit_file`, `apply_edits`, `move_path`, `delete_path`, `git_commit`, `export_doc`, `template_render`
 - **Run:** `run_command`, `get_command_output`, `get_problems`, `lint_format`, `coverage`, `dependency_audit`, `test_runner`, `affected_tests`
 - **Web:** `use_connector`, `fetch_webpage`, `html_extract`, `browse_page`, `http_batch`, `http_request`, `notify`
 - **Plan:** `ask_user`, `state_store`, `todo_list`

@@ -1624,6 +1624,80 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "git_commit",
+    "title": "Commit and open a pull request",
+    "group": "edit",
+    "description": "Change the project's git repository, each step approved by the person. action: commit (message; files to stage, or all), branch (create or switch to branch, from a revision), push (branch, default the current one, to remote, default origin; never forced), pull_request (push, then open one with title, body, base, draft through gh, or give the link to open it). A commit whose changes look like they hold a secret is refused.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "commit",
+            "branch",
+            "push",
+            "pull_request"
+          ],
+          "type": "string"
+        },
+        "all": {
+          "description": "commit: stage every change first",
+          "type": "boolean"
+        },
+        "base": {
+          "description": "pull_request: the branch to merge into (default the remote's default)",
+          "type": "string"
+        },
+        "body": {
+          "description": "pull_request: its description (Markdown)",
+          "type": "string"
+        },
+        "branch": {
+          "description": "branch: its name; push, pull_request: which (default the current one)",
+          "type": "string"
+        },
+        "draft": {
+          "description": "pull_request: open it as a draft",
+          "type": "boolean"
+        },
+        "files": {
+          "description": "commit: stage these first",
+          "items": {
+            "description": "path",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "from": {
+          "description": "branch: start it here (default the current commit)",
+          "type": "string"
+        },
+        "message": {
+          "description": "commit: what changed and why",
+          "type": "string"
+        },
+        "remote": {
+          "description": "Default origin",
+          "type": "string"
+        },
+        "title": {
+          "description": "pull_request: its title",
+          "type": "string"
+        },
+        "token_secret": {
+          "description": "pull_request: a secret holding a GitHub token, if gh is not signed in",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "dependency_audit",
     "title": "Audit dependencies",
     "group": "execute",

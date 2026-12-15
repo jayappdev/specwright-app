@@ -43,6 +43,8 @@ func SendsOut(name string, a map[string]any) (bool, string) {
 		return true, m + " " + x.str("url")
 	case "http_batch":
 		return httpBatchSendsOut(x)
+	case "git_commit":
+		return gitCommitSendsOut(x)
 	case "notify":
 		ch := strings.ToLower(firstStr(strings.TrimSpace(x.str("channel")), "desktop"))
 		if ch == "desktop" {

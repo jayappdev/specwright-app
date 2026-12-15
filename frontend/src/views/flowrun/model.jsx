@@ -318,9 +318,17 @@ export function Commands() {
 // what a flow's AI steps may do without asking (each kind otherwise waits
 // for a person's yes, which a scheduled run cannot get)
 export const AI_KINDS = [
-  ["commands", "Run shell commands", "run_command in the project folder"],
+  [
+    "commands",
+    "Run shell commands and commit",
+    "run_command in the project folder; git commits and branches",
+  ],
   ["flows", "Change or run flows and tools", "save, run or schedule a flow; propose a tool"],
-  ["send", "Send data out", "HTTP calls that change things; Slack, Teams or webhook messages"],
+  [
+    "send",
+    "Send data out",
+    "HTTP calls that change things; Slack, Teams or webhook messages; git pushes and pull requests",
+  ],
   [
     "network",
     "Open local and intranet addresses",
