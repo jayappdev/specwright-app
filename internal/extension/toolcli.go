@@ -15,6 +15,7 @@ package extension
 
 import (
 	"encoding/json"
+	"flowwright/internal/builtin"
 	"fmt"
 	"io"
 	"net/http"
@@ -41,6 +42,12 @@ func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 	c := &bridgeClient{url: url, tok: tok, hc: &http.Client{Timeout: 15 * time.Minute}, agent: firstNonBlank(os.Getenv("CODEGEN_AGENT_ID"), agentID())}
+	// a call of a built-in tool goes straight to the app: asking for the
+	// whole list first (every tool's schema) cost a second round trip on
+	// every call (P16). One turned off by policy is refused by the app.
+	if len(args) > 0 && args[0] != "list" && (len(args) < 2 || args[1] != "--schema") && isBuiltin(AppToolName(args[0])) {
+		return callBuiltin(c, AppToolName(args[0]), args[1:], stdin, stdout, stderr)
+	}
 	bs, err := c.builtins()
 	if err != nil {
 		fmt.Fprintln(stderr, "FlowWright tool: the app does not answer:", err)
@@ -84,33 +91,13 @@ func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "no tool named %s (see: tool list)\n", name)
 		return 1
 	}
-	if raw == "-" {
-		b, err := io.ReadAll(io.LimitReader(stdin, 16<<20))
-		if err != nil {
-			fmt.Fprintln(stderr, err)
-			return 2
-		}
-		raw = string(b)
-	}
-	var a map[string]any
-	if strings.TrimSpace(raw) != "" {
-		if err := json.Unmarshal([]byte(raw), &a); err != nil {
-			fmt.Fprintf(stderr, "the arguments are not a JSON object: %v\n", err)
-			return 2
-		}
+	a, code := toolArgs([]string{raw}, stdin, stderr)
+	if code != 0 {
+		return code
 	}
 	for _, b := range bs {
 		if b.Name == name {
-			res, err := c.builtin(name, a)
-			if err != nil {
-				fmt.Fprintln(stderr, err)
-				return 1
-			}
-			fmt.Fprintln(stdout, res.Output)
-			if res.Error != "" {
-				return 1
-			}
-			return 0
+			return runBuiltin(c, name, a, stdout, stderr)
 		}
 	}
 	res, err := c.call(name, a) // a project tool (or FlowWright's, by extension_managed's rules)
@@ -130,6 +117,64 @@ func RunToolCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// isBuiltin: name is one of the built-in tools compiled into this binary.
+func isBuiltin(name string) bool {
+	for _, t := range builtin.Tools() {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// callBuiltin reads a built-in tool's arguments (rest: the JSON, or - for
+// stdin) and runs it.
+func callBuiltin(c *bridgeClient, name string, rest []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	a, code := toolArgs(rest, stdin, stderr)
+	if code != 0 {
+		return code
+	}
+	return runBuiltin(c, name, a, stdout, stderr)
+}
+
+func runBuiltin(c *bridgeClient, name string, a map[string]any, stdout, stderr io.Writer) int {
+	res, err := c.builtin(name, a)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	fmt.Fprintln(stdout, res.Output)
+	if res.Error != "" {
+		return 1
+	}
+	return 0
+}
+
+// toolArgs parses a call's arguments: a JSON object, "-" to read it from
+// stdin, or nothing for {}.
+func toolArgs(rest []string, stdin io.Reader, stderr io.Writer) (map[string]any, int) {
+	raw := "{}"
+	if len(rest) > 0 {
+		raw = rest[0]
+	}
+	if raw == "-" {
+		b, err := io.ReadAll(io.LimitReader(stdin, 16<<20))
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return nil, 2
+		}
+		raw = string(b)
+	}
+	var a map[string]any
+	if strings.TrimSpace(raw) != "" {
+		if err := json.Unmarshal([]byte(raw), &a); err != nil {
+			fmt.Fprintf(stderr, "the arguments are not a JSON object: %v\n", err)
+			return nil, 2
+		}
+	}
+	return a, 0
 }
 
 func firstLine(s string) string {
