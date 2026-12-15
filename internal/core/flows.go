@@ -368,7 +368,11 @@ func (fs *flowsService) PreviewFlowStep(f flow.Flow, nodeID string, sample flow.
 		// only when the flow runs.
 		preview := map[string]func(map[string]any) (string, error){
 			BuiltinPrefix + "chart": builtin.PreviewChart, BuiltinPrefix + "table": builtin.PreviewTable, BuiltinPrefix + "dashboard": builtin.PreviewDashboard,
-			BuiltinPrefix + "json_report": builtin.PreviewReport, BuiltinPrefix + "presentation": builtin.PreviewPresentation,
+			BuiltinPrefix + "json_report": builtin.PreviewReport,
+			// a deck in the person's own styles too; its pictures are named, not read
+			BuiltinPrefix + "presentation": func(raw map[string]any) (string, error) {
+				return builtin.PreviewPresentationIn(builtin.DeckEnv{StylesDir: presentationStylesDir()}, raw)
+			},
 		}[n.Tool]
 		if preview == nil {
 			return FlowPreview{Error: "tools and AI steps run when the flow runs; enter sample output for this step instead"}

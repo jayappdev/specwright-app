@@ -185,7 +185,7 @@ Makes an HTML slide deck and saves it (out/presentations/…, or `path`):
 one self-contained page. FlowWright shows every slide on one scrolling
 page. Opened in a browser, **Present** (or P) shows one slide at a time:
 arrow keys, Space and a click move, Esc leaves. Printing, or saving as
-PDF, gives a slide per page.
+PDF, gives a slide per page. In a flow it is the Presentation step.
 
 - `slides`: a list of slides. A slide's layout follows from what it
   holds, or name it with `layout`:
@@ -201,7 +201,21 @@ PDF, gives a slide per page.
   - `stats`: `stats` `[{value, label}]`: big numbers with a caption.
   - `quote`: `quote` and `by`.
   - `panel`: `panel` is an earlier step's output (a chart, a formatted
-    table, JSON rows, Markdown), as on a dashboard.
+    table, JSON rows, Markdown), as on a dashboard. A chart is redrawn
+    in the deck's colours, a table takes them too.
+  - `image`: `image` is a picture file of the project (png, jpg, gif,
+    webp, svg, at most 5 MB; written into the page) or an https link
+    (fetched when the page is opened); `image_alt` says what it shows.
+  - `columns`: `columns` is two or three of `{title, text, bullets,
+    cards, stats, panel, image}`, side by side.
+- Words beside a visual: a slide with `text`, `bullets`, `cards` or
+  `stats` and also a `panel` or an `image` puts the words on the left
+  and the visual on the right (`image_at: "left"` turns them round).
+  `image_at: "full"` puts the picture behind the slide, under a dark
+  wash, with the words over it.
+- `title`, `subtitle`, `bullets`, cards, captions, `quote` and `source`
+  take `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`;
+  bold in a title is the accent colour.
 - On any slide: `eyebrow` (a small label above the title), `source` (a
   line at the foot), `notes` (speaker notes, shown under the slide and
   never while presenting) and `tone`: paper, ink (dark) or accent
@@ -209,30 +223,56 @@ PDF, gives a slide per page.
 - `markdown` instead of, or after, `slides`: slides separated by a line
   of `---`. A heading is the slide's title (`#` opens the deck or a
   part of it), a slide that is only `> …` is a quote (`— name` under it
-  is who said it), one plain line is a statement, `Notes:` starts the
-  speaker notes and a last line `Source: …` is the footer.
+  is who said it), one plain line is a statement, a line that is only
+  `![what it shows](file.png)` is the slide's picture, lines of `|||`
+  divide the body into columns, `Notes:` starts the speaker notes and a
+  last line `Source: …` is the footer.
 - `style`: `studio` (default: off-white and deep navy with a teal
   accent, Space Grotesk headings over Inter), `midnight` (charcoal with
   an amber accent) or `plain` (the greys and blue of FlowWright's tables,
-  in the computer's own typeface). `web_fonts: true` loads the style's
-  typefaces from Google Fonts when the page is opened; without it the
-  computer's own fonts are used and nothing is fetched.
+  in the computer's own typeface), or one of your own. `accent` gives
+  the style another accent colour (`"#d4002a"`): the text on it and its
+  form on dark slides are worked out to stay readable.
+- Your own style: a `.json` file in `~/.flowwright/library/
+  presentation-styles` (shared by every folder), named after the file:
+  `{"base": "studio", "about": "Acme", "colors": {"accent": "#d4002a",
+  "paper": "#ffffff"}, "display": "Georgia, serif", "body": "Verdana,
+  sans-serif", "chart": ["#d4002a", "#333333"]}`. It takes everything it
+  leaves out from `base`. Colours (hex): paper, ink, soft, accent,
+  on-accent, line, card, deep, on-deep, on-deep-soft, accent-on-deep,
+  stage, on-stage; `chart` and `chart_deep` colour a chart's series on
+  light and dark slides. The Presentation step's style picker lists
+  them, and says why a file was not read.
+- Typefaces: the style's typefaces are written into the page
+  (`embed_fonts`, default true), so a deck looks the same on a computer
+  with neither the fonts nor a network (about 100 KB a deck, at the end
+  of the page; Latin letters only); `web_fonts: true` also links
+  them from Google Fonts. A style with typefaces of your own uses the
+  computer's.
 - `size`: 16:9 (default) or 4:3.
-- Slides do not scroll and nothing shrinks: about five bullets or four
-  cards a slide; split what does not fit.
+- Slides do not scroll and nothing shrinks. The tool estimates how full
+  each slide is: when one holds too much, or a number is too long for
+  its tile, the page starts with a comment naming it (`<!--
+  presentation: slide 4 (“…”) holds about 140% … -->`) and the scrolling
+  page says so under that slide. Split the slide and make the deck
+  again. As a guide: about five bullets or four cards a slide.
 
 Example: `{"title": "Q3 review", "subtitle": "People Ops", "slides":
-[{"eyebrow": "Q3 in numbers", "title": "Onboarding got faster", "stats":
-[{"value": "41%", "label": "faster ramp"}, {"value": "6→1", "label":
-"onboarding paths"}], "source": "People Ops survey, n=212"}, {"title":
-"What changed", "bullets": ["One path for every team", "A buddy from day
-one"]}, {"title": "Revenue by region", "panel":
-"{{chart.buffer_output}}"}, {"title": "Next: roll out to sales in Q4"}]}`.
+[{"eyebrow": "Q3 in numbers", "title": "Onboarding got **faster**",
+"stats": [{"value": "41%", "label": "faster ramp"}, {"value": "6→1",
+"label": "onboarding paths"}], "source": "People Ops survey, n=212"},
+{"title": "Revenue by region", "bullets": ["**EU** leads", "**US** is
+down"], "panel": "{{chart.buffer_output}}"}, {"title": "Before and
+after", "columns": [{"title": "Before", "bullets": ["Six paths"]},
+{"title": "After", "bullets": ["One path"]}]}, {"title": "The team",
+"image": "docs/team.jpg", "image_at": "full"}, {"title": "Next: roll out
+to sales in Q4"}]}`.
 
-Example, as Markdown: `{"style": "midnight", "markdown": "# Q3 review\n
-People Ops\n---\n## What changed\n- One path for every team\n- A buddy
-from day one\nNotes: start with the survey\n---\n> It finally feels like
-one company.\n— a new joiner"}`.
+Example, as Markdown: `{"style": "midnight", "accent": "#ffd166",
+"markdown": "# Q3 review\nPeople Ops\n---\n## What changed\n- One path
+for every team\n- A buddy from day one\nNotes: start with the
+survey\n---\n## Before and after\nSix paths\n|||\nOne path\n---\n> It
+finally feels like one company.\n— a new joiner"}`.
 
 ## Built-in tool: ask_user
 

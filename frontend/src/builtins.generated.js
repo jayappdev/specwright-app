@@ -1803,12 +1803,20 @@ export const BUILTINS = [
     "name": "presentation",
     "title": "Presentation",
     "group": "chart",
-    "description": "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). FlowWright shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slide fields, layouts, styles and examples: app_guide topic tools.",
+    "description": "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, a picture, columns, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). FlowWright shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slides do not scroll: when one holds too much, the page starts with a comment naming it (\u003c!-- presentation: slide 4 … --\u003e); split that slide and make the deck again. Slide fields, layouts, styles and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "accent": {
+          "description": "The style with another accent colour, as hex: #d4002a",
+          "type": "string"
+        },
+        "embed_fonts": {
+          "description": "Write the style's typefaces into the page, so it looks the same on any computer (default true)",
+          "type": "boolean"
+        },
         "markdown": {
-          "description": "Or the deck as Markdown: slides separated by a line of ---; a heading is the slide's title, \"Notes:\" starts its speaker notes, a last line \"Source: …\" is its footer",
+          "description": "Or the deck as Markdown: slides separated by a line of ---; a heading is the slide's title, \"Notes:\" starts its speaker notes, a last line \"Source: …\" is its footer, a line ![what it shows](file.png) is its picture, lines of ||| divide it into columns",
           "type": "string"
         },
         "path": {
@@ -1824,15 +1832,10 @@ export const BUILTINS = [
           "type": "string"
         },
         "slides": {
-          "description": "The slides, in order: [{\"title\": \"Why now\", \"bullets\": [\"One\", \"Two\"]}, {\"stats\": [{\"value\": \"41%\", \"label\": \"faster ramp\"}]}] (or its JSON text). Fields: title, eyebrow, subtitle, text (Markdown), bullets, cards [{title, text}], stats [{value, label}], quote, by, panel (an earlier step's output, e.g. {{chart.buffer_output}}), source, notes, layout, tone"
+          "description": "The slides, in order: [{\"title\": \"Why now\", \"bullets\": [\"One\", \"Two\"]}, {\"stats\": [{\"value\": \"41%\", \"label\": \"faster ramp\"}]}] (or its JSON text). Fields: title, eyebrow, subtitle, text (Markdown), bullets, cards [{title, text}], stats [{value, label}], quote, by, panel (an earlier step's output, e.g. {{chart.buffer_output}}), image (a picture file of the project, or an https link), image_at (right, left, full), columns [{title, text, bullets, cards, stats, panel, image}] (2 or 3), source, notes, layout, tone. Titles, bullets and cards take **bold**, *italic*, `code` and [links](…)"
         },
         "style": {
-          "description": "The look: studio (default; off-white and navy, teal accent), midnight (dark, amber accent) or plain (FlowWright's greys and blue, the computer's own typeface)",
-          "enum": [
-            "studio",
-            "midnight",
-            "plain"
-          ],
+          "description": "The look: studio (default; off-white and navy, teal accent), midnight (dark, amber accent), plain (FlowWright's greys and blue, the computer's own typeface), or one of the person's own styles (app_guide topic tools)",
           "type": "string"
         },
         "subtitle": {
@@ -1844,7 +1847,7 @@ export const BUILTINS = [
           "type": "string"
         },
         "web_fonts": {
-          "description": "Load the style's typefaces from Google Fonts when the page is opened (default false: the computer's own fonts, nothing fetched)",
+          "description": "Also link the style's typefaces from Google Fonts, fetched when the page is opened (default false)",
           "type": "boolean"
         }
       },
@@ -1976,5 +1979,121 @@ export const BUILTINS = [
     },
     "readOnly": true,
     "enabled": true
+  }
+];
+// the presentation tool's built-in styles
+export const DECK_STYLES = [
+  {
+    "name": "studio",
+    "about": "off-white and deep navy with a teal accent; Space Grotesk headings over Inter",
+    "colors": {
+      "accent": "#2b7a78",
+      "accent-on-deep": "#7fd1c7",
+      "card": "#ffffff",
+      "deep": "#0f2a3d",
+      "ink": "#0f2a3d",
+      "line": "#e3e6e4",
+      "on-accent": "#fbfbf8",
+      "on-deep": "#fbfbf8",
+      "on-deep-soft": "#a9bac6",
+      "on-stage": "#3a4650",
+      "paper": "#fbfbf8",
+      "soft": "#4a5568",
+      "stage": "#e9ebe6"
+    },
+    "display": "\"Space Grotesk\",\"Avenir Next\",\"Segoe UI\",system-ui,sans-serif",
+    "body": "Inter,-apple-system,\"Segoe UI\",Helvetica,Arial,sans-serif",
+    "chart": [
+      "#2b7a78",
+      "#0f2a3d",
+      "#d9793a",
+      "#7c9cbf",
+      "#c2a02a",
+      "#8a5a83"
+    ],
+    "chart_deep": [
+      "#7fd1c7",
+      "#f3b27a",
+      "#a8c4e0",
+      "#e6cf6a",
+      "#d6a3cf",
+      "#fbfbf8"
+    ],
+    "faces": [
+      "Inter",
+      "Space Grotesk"
+    ],
+    "web_fonts": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600\u0026family=Space+Grotesk:wght@500;600\u0026display=swap"
+  },
+  {
+    "name": "midnight",
+    "about": "the studio layouts on charcoal with an amber accent, for a dark room",
+    "colors": {
+      "accent": "#f2a65a",
+      "accent-on-deep": "#f2a65a",
+      "card": "#1d242d",
+      "deep": "#0d1117",
+      "ink": "#eef1ee",
+      "line": "#2b333d",
+      "on-accent": "#161b22",
+      "on-deep": "#eef1ee",
+      "on-deep-soft": "#a3adb8",
+      "on-stage": "#a3adb8",
+      "paper": "#161b22",
+      "soft": "#a3adb8",
+      "stage": "#07090c"
+    },
+    "display": "\"Space Grotesk\",\"Avenir Next\",\"Segoe UI\",system-ui,sans-serif",
+    "body": "Inter,-apple-system,\"Segoe UI\",Helvetica,Arial,sans-serif",
+    "chart": [
+      "#f2a65a",
+      "#6cc5b0",
+      "#8fb8de",
+      "#e6cf6a",
+      "#d6a3cf",
+      "#eef1ee"
+    ],
+    "chart_deep": [
+      "#f2a65a",
+      "#6cc5b0",
+      "#8fb8de",
+      "#e6cf6a",
+      "#d6a3cf",
+      "#eef1ee"
+    ],
+    "faces": [
+      "Inter",
+      "Space Grotesk"
+    ],
+    "web_fonts": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600\u0026family=Space+Grotesk:wght@500;600\u0026display=swap"
+  },
+  {
+    "name": "plain",
+    "about": "the greys and blue of FlowWright's tables and dashboards, in the computer's own typeface",
+    "colors": {
+      "accent": "#0969da",
+      "accent-on-deep": "#79c0ff",
+      "card": "#ffffff",
+      "deep": "#24292f",
+      "ink": "#1f2328",
+      "line": "#d0d7de",
+      "on-accent": "#ffffff",
+      "on-deep": "#f6f8fa",
+      "on-deep-soft": "#b1bac4",
+      "on-stage": "#424a53",
+      "paper": "#f6f8fa",
+      "soft": "#57606a",
+      "stage": "#e6eaee"
+    },
+    "display": "-apple-system,\"Segoe UI\",Helvetica,Arial,sans-serif",
+    "body": "-apple-system,\"Segoe UI\",Helvetica,Arial,sans-serif",
+    "chart_deep": [
+      "#79c0ff",
+      "#ffa657",
+      "#7ee787",
+      "#d2a8ff",
+      "#f2cc60",
+      "#ff9bce"
+    ]
   }
 ];

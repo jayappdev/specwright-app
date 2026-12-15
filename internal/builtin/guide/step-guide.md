@@ -1069,6 +1069,48 @@ Steps: Sales → Notes → Revenue tiles → Sales table → Sales dashboard
 
 The step's settings: `{"type":"tool","title":"Sales dashboard","tool":"builtin:dashboard","args":{"title":"Sales — November","intro":"Month to date, by region.","panel_1":"{{tiles.buffer_output}}","panel_2":"{{table.buffer_output}}","panel_3":"{{notes.buffer_output}}","titles":"||Notes","wide":"[1]"}}`
 
+## Presentation (step type presentation)
+
+Makes a slide deck: one HTML page in a style you pick, saved under out/presentations. FlowWright shows every slide on one scrolling page; opened in a browser, Present (or P) shows one at a time, moved with the arrow keys, and printing or saving as PDF gives a slide per page. A tool step with builtin:presentation.
+
+When to use it:
+- Turn a flow's results into slides for a meeting: the numbers, a chart, a table and what to do next.
+- Let an AI step write the deck as Markdown, then lay it out here in your style.
+- Run it on a schedule so this week's deck is ready before the review.
+
+How to use it:
+- Give slides (a list) or markdown (slides separated by a line of ---). A slide's layout follows from what it holds: a title alone is a statement; text or bullets, cards, stats, a quote, a picture, or a panel with an earlier step's chart or table.
+- Put an earlier chart or table on a slide with panel: {{<step id>.buffer_output}}. A chart is redrawn in the deck's colours. With text or bullets on the same slide, the words go on the left and the panel on the right.
+- image is a picture file of the project (written into the page) or an https link; image_at puts it right, left or full (behind the slide). columns takes two or three, each with its own title, text, bullets, cards, stats, panel or image.
+- Pick the style in the step's settings: studio, midnight, plain, or one of your own (a small .json file in the folder the picker names). accent gives any style another accent colour.
+- Slides do not scroll and nothing shrinks. When a slide holds too much, the result says which one, under the slide: split it.
+
+Settings:
+- **slides, markdown**: The slides: a list, or Markdown with --- between slides.
+- **title, subtitle**: The deck's title and the line under it: its opening slide.
+- **style, accent**: The look, and another accent colour for it (#d4002a).
+- **size**: 16:9 (default) or 4:3.
+- **embed_fonts, web_fonts**: The style's typefaces: written into the page (default), or linked from Google Fonts.
+- **path**: Where to save the page.
+
+Examples: A review deck: numbers, a chart and the next step; A deck written as Markdown.
+
+## Presentation example: A review deck: numbers, a chart and the next step
+
+The chart is drawn from the same rows, then the deck puts the numbers, the chart beside what it shows, and the next step on four slides.
+
+Steps: Sales → Revenue chart → Review deck
+
+The step's settings: `{"type":"tool","title":"Review deck","tool":"builtin:presentation","args":{"title":"Sales review","subtitle":"November, month to date","style":"studio","slides":"[{\"eyebrow\": \"In numbers\", \"title\": \"Revenue is up in two of three regions\", \"stats\": [{\"value\": \"$391k\", \"label\": \"revenue\"}, {\"value\": \"+13%\", \"label\": \"EU on last month\"}, {\"value\": \"2,882\", \"label\": \"orders\"}], \"source\": \"Source: orders database\"}, {\"title\": \"Revenue by region\", \"bullets\": [\"**EU** leads for the third month\", \"**US** is down: two large customers paused\", \"**APAC** keeps growing\"], \"panel\": \"{{chart.buffer_output}}\"}, {\"title\": \"Next: win back the two pause…`
+
+## Presentation example: A deck written as Markdown
+
+Markdown is what an AI step writes most easily: a heading per slide, --- between slides, Notes: for what to say.
+
+Steps: Draft → Deck
+
+The step's settings: `{"type":"tool","title":"Deck","tool":"builtin:presentation","args":{"style":"midnight","markdown":"{{draft.buffer_output}}"}}`
+
 ## Chat (Chatflows) (step type chat)
 
 Makes the flow a Chatflow: people chat with it on the Chats screen. The steps before the Chat step set up a session once (load data, gather documents); each path after it is a tool the chat's AI runs only when a question needs it. Sessions keep their data and their conversation, so follow-up questions do not load anything again.

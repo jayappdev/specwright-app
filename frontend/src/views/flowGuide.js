@@ -2157,6 +2157,98 @@ export const GUIDE = [
     ],
   },
   {
+    type: "presentation",
+    name: "Presentation",
+    icon: { type: "tool", tool: "builtin:presentation" },
+    summary:
+      "Makes a slide deck: one HTML page in a style you pick, saved under out/presentations. FlowWright shows every slide on one scrolling page; opened in a browser, Present (or P) shows one at a time, moved with the arrow keys, and printing or saving as PDF gives a slide per page. A tool step with builtin:presentation.",
+    when: [
+      "Turn a flow's results into slides for a meeting: the numbers, a chart, a table and what to do next.",
+      "Let an AI step write the deck as Markdown, then lay it out here in your style.",
+      "Run it on a schedule so this week's deck is ready before the review.",
+    ],
+    how: [
+      "Give slides (a list) or markdown (slides separated by a line of ---). A slide's layout follows from what it holds: a title alone is a statement; text or bullets, cards, stats, a quote, a picture, or a panel with an earlier step's chart or table.",
+      "Put an earlier chart or table on a slide with panel: {{<step id>.buffer_output}}. A chart is redrawn in the deck's colours. With text or bullets on the same slide, the words go on the left and the panel on the right.",
+      "image is a picture file of the project (written into the page) or an https link; image_at puts it right, left or full (behind the slide). columns takes two or three, each with its own title, text, bullets, cards, stats, panel or image.",
+      "Pick the style in the step's settings: studio, midnight, plain, or one of your own (a small .json file in the folder the picker names). accent gives any style another accent colour.",
+      "Slides do not scroll and nothing shrinks. When a slide holds too much, the result says which one, under the slide: split it.",
+    ],
+    settings: [
+      ["slides, markdown", "The slides: a list, or Markdown with --- between slides."],
+      ["title, subtitle", "The deck's title and the line under it: its opening slide."],
+      ["style, accent", "The look, and another accent colour for it (#d4002a)."],
+      ["size", "16:9 (default) or 4:3."],
+      [
+        "embed_fonts, web_fonts",
+        "The style's typefaces: written into the page (default), or linked from Google Fonts.",
+      ],
+      ["path", "Where to save the page."],
+    ],
+    examples: [
+      {
+        title: "A review deck: numbers, a chart and the next step",
+        text: "The chart is drawn from the same rows, then the deck puts the numbers, the chart beside what it shows, and the next step on four slides.",
+        nodes: [
+          sample(
+            "sales",
+            "Sales",
+            '[{"region": "EU", "revenue": 182400}, {"region": "US", "revenue": 161000}, {"region": "APAC", "revenue": 47250}]',
+          ),
+          {
+            id: "chart",
+            type: "tool",
+            title: "Revenue chart",
+            tool: "builtin:chart",
+            args: {
+              type: "bar",
+              unit: "$",
+              rows: "{{sales.buffer_output}}",
+              x: "region",
+              y: "revenue",
+              show_values: "true",
+            },
+          },
+          {
+            id: "deck",
+            type: "tool",
+            title: "Review deck",
+            tool: "builtin:presentation",
+            args: {
+              title: "Sales review",
+              subtitle: "November, month to date",
+              style: "studio",
+              slides:
+                '[{"eyebrow": "In numbers", "title": "Revenue is up in two of three regions", "stats": [{"value": "$391k", "label": "revenue"}, {"value": "+13%", "label": "EU on last month"}, {"value": "2,882", "label": "orders"}], "source": "Source: orders database"}, {"title": "Revenue by region", "bullets": ["**EU** leads for the third month", "**US** is down: two large customers paused", "**APAC** keeps growing"], "panel": "{{chart.buffer_output}}"}, {"title": "Next: win back the two paused US customers"}]',
+            },
+          },
+        ],
+        edges: chain("start", "sales", "chart", "deck"),
+        focus: "deck",
+      },
+      {
+        title: "A deck written as Markdown",
+        text: "Markdown is what an AI step writes most easily: a heading per slide, --- between slides, Notes: for what to say.",
+        nodes: [
+          sample(
+            "draft",
+            "Draft",
+            "# Onboarding, one path\nPeople Ops\n---\n## What changed\n- One path for every team\n- A buddy from day one\n- A check-in at 30, 60 and 90 days\nNotes: start with the survey\n---\n## Before and after\nSix team-specific paths, each kept up by hand.\n|||\n**One** path, owned by People Ops.\n---\n> It finally feels like one company.\n— a new joiner, week two\n---\nRoll out to sales in Q4",
+          ),
+          {
+            id: "deck",
+            type: "tool",
+            title: "Deck",
+            tool: "builtin:presentation",
+            args: { style: "midnight", markdown: "{{draft.buffer_output}}" },
+          },
+        ],
+        edges: chain("start", "draft", "deck"),
+        focus: "deck",
+      },
+    ],
+  },
+  {
     type: "chat",
     name: "Chat (Chatflows)",
     resultLabel: "A conversation · an example (your AI's answers will differ)",

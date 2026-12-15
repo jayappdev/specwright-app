@@ -196,11 +196,23 @@ func TestPresentationTool(t *testing.T) {
 		}
 	}
 	// every style has every token the layouts use
-	for _, st := range DeckStyles() {
-		for _, tok := range []string{"--paper:", "--ink:", "--soft:", "--accent:", "--on-accent:", "--line:", "--card:", "--deep:", "--on-deep:", "--on-deep-soft:", "--accent-on-deep:", "--stage:", "--on-stage:", "--font-display:", "--font-body:"} {
-			if !strings.Contains(st.Tokens, tok) {
-				t.Fatalf("style %s has no %s", st.Name, tok)
+	for _, st := range DeckStyles("") {
+		for _, k := range deckColorKeys {
+			if !deckHexRE.MatchString(st.Colors[k]) {
+				t.Fatalf("style %s has no colour %s", st.Name, k)
 			}
+		}
+		// text holds 4.5:1 on its background, in every tone
+		for _, tone := range []string{"paper", "ink", "accent"} {
+			bg, fg, muted, hi := st.toneColors(tone)
+			for what, c := range map[string]string{"text": fg, "quiet text": muted, "highlight": hi} {
+				if r := contrast(bg, c); r < 4.5 {
+					t.Fatalf("style %s, tone %s: %s %s on %s is %.1f:1", st.Name, tone, what, c, bg, r)
+				}
+			}
+		}
+		if st.Display == "" || st.Body == "" || !strings.Contains(st.Tokens(), "--font-body:"+st.Body) {
+			t.Fatalf("style %s has no typefaces", st.Name)
 		}
 	}
 	// the tool saves the page
@@ -212,5 +224,182 @@ func TestPresentationTool(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(b.root, "out", "deck.html")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// a 1×1 PNG
+const dotPNG = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa75\x81\x84\x00\x00\x00\x00IEND\xaeB`\x82"
+
+func TestPresentationContent(t *testing.T) {
+	b := New(Config{})
+	b.SetRoot(t.TempDir())
+	write(t, b.root, "img/team.png", dotPNG)
+	write(t, b.root, "notes.txt", "x")
+	bar, _ := parseChart(args{"type": "bar", "title": "Revenue", "labels": []any{"EU", "US"}, "values": []any{1.0, 2.0}})
+	deck := map[string]any{"path": "out/d", "slides": []any{
+		map[string]any{"title": "The **new** path", "subtitle": "See [the plan](https://example.com/plan)", "image": "img/team.png", "image_at": "full"},
+		map[string]any{"title": "1. Why", "bullets": []any{"`one` path", "a <b>buddy</b>"}, "image": "img/team.png", "image_alt": "The team", "image_at": "left"},
+		map[string]any{"title": "Revenue", "text": "Up *again*.", "panel": ChartSVG(bar, "")},
+		map[string]any{"title": "Compare", "columns": []any{
+			map[string]any{"title": "Before", "bullets": []any{"Six paths"}},
+			map[string]any{"title": "After", "stats": []any{map[string]any{"value": "1", "label": "path"}}},
+		}},
+		map[string]any{"title": "The office", "image": "https://example.com/office.jpg", "tone": "ink", "panel": ChartSVG(bar, "")},
+	}}
+	page, err := b.Call(context.Background(), "presentation", deck)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		// inline marks in titles, bullets and the line under a title; the rest as written
+		`<h1>The <strong>new</strong> path</h1>`, `<a href="https://example.com/plan">the plan</a>`, "<h2>1. Why</h2>", "<li><code>one</code> path</li>", "<li>a &lt;b&gt;buddy&lt;/b&gt;</li>",
+		// a picture behind the slide, on the dark tone
+		`class="slide l-cover tone-ink has-bg"`, `<img class="bg" src="data:image/png;base64,`, `<div class="scrim"></div>`,
+		// words beside a picture (left) and beside a chart
+		`<div class="cols" style="--n:2"><div class="col"><div class="figure"><img src="data:image/png;base64,`, `alt="The team" class="cover">`,
+		`<div class="col"><div class="body"><p>Up <em>again</em>.</p>`, `<div class="col"><div class="panel k-chart"><svg`,
+		// columns, each with its heading; tiles in a column are the narrow size
+		`<div class="col"><h3>Before</h3>`, `<div class="col"><h3>After</h3><div class="grid n1 narrow" style="--n:1">`,
+		`<img src="https://example.com/office.jpg" alt="office">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("missing %s", want)
+		}
+	}
+	// the chart is in the deck's colours: no white sheet, the style's first series colour, the slide's text colour
+	chart := page[strings.Index(page, `<div class="panel k-chart">`):]
+	chart = chart[:strings.Index(chart, "</svg>")]
+	if strings.Contains(chart, `fill="#ffffff"/>`) || strings.Contains(chart, chartPalette[0]) || !strings.Contains(chart, `fill="#2b7a78"`) || !strings.Contains(chart, `fill="#0f2a3d"`) {
+		t.Fatalf("the chart keeps its own colours: %s", chart)
+	}
+	// on the dark tone: the dark-tone series colour and light text
+	dark := page[strings.LastIndex(page, `<div class="panel k-chart">`):]
+	if !strings.Contains(dark, `fill="#7fd1c7"`) || !strings.Contains(dark, `fill="#fbfbf8"`) || strings.Contains(dark[:strings.Index(dark, "</svg>")], `"#1f2328"`) {
+		t.Fatal("the chart on a dark slide is not in its colours")
+	}
+
+	// a preview reads no file: the picture is named
+	page, err = PreviewPresentation(map[string]any{"markdown": "## Team\n![The team](img/team.png)\n- one"})
+	if err != nil || !strings.Contains(page, `<div class="figure ph"><p>team.png<br>`) || strings.Contains(page, "data:image") {
+		t.Fatal(err, "a preview names the picture")
+	}
+	// Markdown: columns
+	page, _ = PreviewPresentation(map[string]any{"markdown": "## Compare\nBefore\n|||\nAfter **now**"})
+	if !strings.Contains(page, `<div class="cols" style="--n:2"><div class="col"><div class="body"><p>Before</p>`) || !strings.Contains(page, "<p>After <strong>now</strong></p>") {
+		t.Fatal("Markdown columns")
+	}
+	for _, bad := range []map[string]any{
+		{"slides": []any{map[string]any{"title": "x", "image": "notes.txt"}}},
+		{"slides": []any{map[string]any{"title": "x", "image": "img/none.png"}}},
+		{"slides": []any{map[string]any{"title": "x", "image": "../outside.png"}}},
+		{"slides": []any{map[string]any{"title": "x", "image": "http://example.com/a.png"}}},
+		{"slides": []any{map[string]any{"title": "x", "image": "img/team.png", "image_at": "top"}}},
+		{"slides": []any{map[string]any{"title": "x", "columns": []any{"a", "b", "c", "d"}}}},
+		{"markdown": "# a", "accent": "teal"},
+	} {
+		if _, err := b.Call(context.Background(), "presentation", bad); err == nil {
+			t.Fatalf("%v should be refused", bad)
+		}
+	}
+}
+
+func TestPresentationTooFull(t *testing.T) {
+	long := strings.Repeat("A sentence that goes on for a while about the plan. ", 3)
+	var bullets []any
+	for range 12 {
+		bullets = append(bullets, long)
+	}
+	d, err := parseDeck(args{"slides": []any{
+		map[string]any{"title": "Fine", "bullets": []any{"One", "Two", "Three", "Four", "Five"}},
+		map[string]any{"title": "Too much", "bullets": bullets},
+		map[string]any{"title": "Numbers", "stats": []any{map[string]any{"value": "$1,234,567,890.00"}, map[string]any{"value": "2"}, map[string]any{"value": "3"}, map[string]any{"value": "4"}}},
+		map[string]any{"title": "Cards", "cards": []any{map[string]any{"title": "A", "text": "short"}, map[string]any{"title": "B"}, map[string]any{"title": "C"}}},
+	}}, DeckEnv{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := d.Warnings()
+	if len(w) != 2 || !strings.HasPrefix(w[0], "slide 2 (“Too much”) holds about ") || !strings.Contains(w[0], "split it") ||
+		!strings.Contains(w[1], "slide 3 (“Numbers”): the number “$1,234,567,890.00” is too long") {
+		t.Fatalf("%q", w)
+	}
+	page := DeckPage(d)
+	if !strings.HasPrefix(page, "<!doctype html>\n<!-- presentation: slide 2 (“Too much”) holds about ") || strings.Count(page, `<p class="warn">`) != 2 {
+		t.Fatal("the page says which slides to fix")
+	}
+	// a deck that fits says nothing
+	page, _ = PreviewPresentation(map[string]any{"markdown": "# Hello\n---\n## Plan\n- one\n- two"})
+	if strings.Contains(page, "<!-- presentation") || strings.Contains(page, `<p class="warn">`) {
+		t.Fatal("nothing to fix")
+	}
+}
+
+func TestDeckStyles(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "acme.json", `{"about": "Acme's red", "base": "plain", "colors": {"accent": "#D4002A", "paper": "#fff"}, "display": "Georgia, serif", "chart": ["#d4002a", "#333333"]}`)
+	write(t, dir, "Night Shift.json", `{"name": "night", "base": "midnight", "colors": {"on_accent": "#000000", "accent": "#ffd166"}}`)
+	write(t, dir, "broken.json", `{"colors": {"accent": "red"}}`)
+	write(t, dir, "inject.json", `{"body": "x;} body{display:none"}`)
+	write(t, dir, "studio.json", `{}`)
+	write(t, dir, "readme.txt", "not a style")
+	own, problems := LoadDeckStyles(dir)
+	if len(own) != 2 || own[0].Name != "acme" || own[1].Name != "night" || len(problems) != 3 {
+		t.Fatalf("%+v %q", own, problems)
+	}
+	acme := own[0]
+	if !acme.Custom || acme.Colors["accent"] != "#d4002a" || acme.Colors["paper"] != "#ffffff" || acme.Colors["ink"] != "#1f2328" || acme.Display != "Georgia, serif" ||
+		acme.Body != deckSystem || acme.Chart[0] != "#d4002a" || len(acme.Faces) != 0 {
+		t.Fatalf("%+v", acme)
+	}
+	// the text on a new accent, and the accent on the dark tone, stay readable
+	if contrast(acme.Colors["accent"], acme.Colors["on-accent"]) < 4.5 || contrast(acme.Colors["deep"], acme.Colors["accent-on-deep"]) < 4.5 {
+		t.Fatalf("%+v", acme.Colors)
+	}
+	if own[1].Colors["on-accent"] != "#000000" { // given: kept
+		t.Fatalf("%+v", own[1].Colors)
+	}
+	if all := DeckStyles(dir); len(all) != len(builtinDeckStyles)+2 || all[0].Name != "studio" {
+		t.Fatal("built-in first, then your own")
+	}
+
+	// the tool reads them; an unknown style names the choices and what was not read
+	b := New(Config{DeckStyles: func() string { return dir }})
+	b.SetRoot(t.TempDir())
+	page, err := b.Call(context.Background(), "presentation", map[string]any{"markdown": "# Hello", "style": "Acme"})
+	if err != nil || !strings.Contains(page, `data-style="acme"`) || !strings.Contains(page, "--accent:#d4002a") || !strings.Contains(page, "--font-display:Georgia, serif") {
+		t.Fatal(err)
+	}
+	_, err = b.Call(context.Background(), "presentation", map[string]any{"markdown": "# Hello", "style": "inject"})
+	if err == nil || !strings.Contains(err.Error(), "studio, midnight, plain, acme, night") || !strings.Contains(err.Error(), "inject.json") {
+		t.Fatal(err)
+	}
+	// an accent of the call's own
+	page, err = PreviewPresentation(map[string]any{"markdown": "# Hello", "accent": "#fd0"})
+	if err != nil || !strings.Contains(page, "--accent:#ffdd00;--on-accent:#0f2a3d") {
+		t.Fatal(err, "a light accent takes dark text")
+	}
+	// a sample of each style, for choosing one
+	for _, st := range DeckStyles(dir) {
+		page, err := DeckStylePreview(DeckEnv{StylesDir: dir}, st.Name)
+		if err != nil || strings.Count(page, `<section class="slide`) != 3 || strings.Contains(page, "@font-face") {
+			t.Fatal(st.Name, err)
+		}
+	}
+
+	// bundled typefaces: written into the page when their files are here, and only then
+	css := fontFaceCSS(builtinDeckStyles[0])
+	for family, f := range deckFaces {
+		_, err := deckFontFS.ReadFile("deckfonts/" + f.file)
+		if has := strings.Contains(css, `font-family:"`+family+`"`); has != (err == nil) {
+			t.Fatalf("%s: bundled %v, in the page %v", family, err == nil, has)
+		}
+	}
+	// the typefaces come last, after the slides, so the top of the page stays readable
+	if page, _ := PreviewPresentation(map[string]any{"markdown": "# Hello"}); css != "" && strings.Index(page, "@font-face") < strings.Index(page, "</main>") {
+		t.Fatal("the typefaces belong at the end of the page")
+	}
+	page, _ = PreviewPresentation(map[string]any{"markdown": "# Hello", "embed_fonts": false})
+	if strings.Contains(page, "@font-face") || fontFaceCSS(builtinDeckStyles[2]) != "" {
+		t.Fatal("no typefaces when not asked, or for a style without any")
 	}
 }

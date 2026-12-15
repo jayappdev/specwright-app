@@ -19,6 +19,7 @@ import { AttachBar, onPasteAttach } from "../../Attachments.jsx";
 import { SkillPicker } from "../../components/SkillPicker.jsx";
 import { openFlowGuide, GUIDE_TYPES } from "../FlowGuide.jsx";
 import { hasToolGuide } from "../flowGuide.js";
+import { DeckStylePick } from "./DeckStylePick.jsx";
 
 // tools with a guide section of their own
 const GUIDE_TOOLS = {
@@ -26,6 +27,7 @@ const GUIDE_TOOLS = {
   "builtin:table": "formattedtable",
   "builtin:json_report": "jsonreport",
   "builtin:dashboard": "dashboard",
+  "builtin:presentation": "presentation",
   duckdb_data_query: "dataquery",
 };
 import { paths as schemaPaths, compact, typeName } from "../../schema.js";
@@ -710,7 +712,15 @@ function ArgsEditor({ node, args, toolName, extraVars, aiFills }) {
           }
           hint={p.desc}
         >
-          {p.enum?.length ? (
+          {t.name === "builtin:presentation" && p.name === "style" ? (
+            <DeckStylePick
+              value={args.style || ""}
+              onChange={(v) => {
+                args.style = v;
+                changed();
+              }}
+            />
+          ) : p.enum?.length ? (
             <select
               value={args[p.name] || ""}
               onChange={(e) => {

@@ -254,3 +254,79 @@
 .guide-html.guide-dash {
   height: 460px;
 }
+
+/* the Presentation step's style picker: a small slide per style */
+.deck-styles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.deck-style-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.deck-style {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: max(11px, 0.85em);
+  cursor: pointer;
+}
+.deck-style:hover {
+  background: var(--hover);
+}
+.deck-style.on {
+  border-color: var(--link);
+  box-shadow: 0 0 0 1px var(--link);
+}
+.deck-style:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.deck-style-slide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 112px;
+  height: 36px;
+  border-radius: 3px;
+  overflow: hidden;
+  text-align: left;
+  line-height: 1;
+}
+.deck-style-cover,
+.deck-style-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 7px;
+  min-width: 0;
+}
+.deck-style-slide b {
+  font-size: 11px;
+  font-weight: 600;
+}
+.deck-style-slide i {
+  display: block;
+  height: 2px;
+  width: 60%;
+  border-radius: 1px;
+}
+.deck-style-body i + i {
+  width: 85%;
+  opacity: 0.5;
+}
+.deck-style-name {
+  text-align: left;
+  padding: 0 2px;
+}
+.deck-style-problem {
+  color: var(--error);
+}

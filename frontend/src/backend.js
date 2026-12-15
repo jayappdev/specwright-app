@@ -140,6 +140,7 @@ const METHODS = [
   "Tags",
   "SetTags",
   "ToolCategories",
+  "PresentationStyles",
   "KnowledgeBases",
   "KnowledgeChanged",
   "PlanCondense",

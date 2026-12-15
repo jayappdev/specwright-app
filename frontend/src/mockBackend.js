@@ -19,7 +19,7 @@ import {
   branchLabel,
   liveParents,
 } from "./flowRows.js";
-import { BUILTINS } from "./builtins.generated.js";
+import { BUILTINS, DECK_STYLES } from "./builtins.generated.js";
 import { parseGitHub, GITHUB_HINT } from "./github.js";
 import { builtinCategory, guessCategory } from "./toolCategories.js";
 import { KEY, wait, clone, now } from "./mock/util.js";
@@ -6988,6 +6988,9 @@ export function createMockBackend(methods) {
           ? { category: chosen[e.name], set: true }
           : { category: guessCategory(e.name, e.desc) };
       return out;
+    },
+    async PresentationStyles() {
+      return { styles: clone(DECK_STYLES), dir: "~/.flowwright/library/presentation-styles", problems: [] };
     },
     async SetToolCategory(tool, category) {
       if (String(tool).startsWith("builtin:")) throw new Error("a built-in tool's category is fixed");

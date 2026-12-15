@@ -1055,6 +1055,10 @@ func (a *App) DeleteKnowledgeBase(id string) error { return a.hub.DeleteKnowledg
 // transformer, Knowledge, Action), worked out or chosen.
 func (a *App) ToolCategories() map[string]core.ToolCategory { return a.hub.ToolCategories() }
 
+// PresentationStyles lists the looks a presentation can take: the built-in
+// styles and the person's own (the flow designer's style picker).
+func (a *App) PresentationStyles() core.PresentationStyles { return val(a.hub.PresentationStyles()) }
+
 // SetToolCategory chooses a project tool's category ("" works it out again).
 func (a *App) SetToolCategory(tool, category string) (map[string]core.ToolCategory, error) {
 	return ok(a.hub.SetToolCategory(tool, category))

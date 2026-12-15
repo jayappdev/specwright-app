@@ -3,11 +3,14 @@ package core
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"flowwright/internal/agent"
+	"flowwright/internal/builtin"
 	"flowwright/internal/extension"
 )
 
@@ -39,6 +42,20 @@ func TestToolCommandWithoutMCP(t *testing.T) {
 	}
 	if code, out, _ := run("echo-arg", `{"v":"hello"}`); code != 0 || strings.TrimSpace(out) != "hello" {
 		t.Fatalf("a project tool: %d %q", code, out)
+	}
+	// a built-in that makes a page: the presentation tool, its schema and a deck saved in the folder
+	if code, out, _ := run("presentation", "--schema"); code != 0 || !strings.Contains(out, "slides") || !strings.Contains(out, "accent") {
+		t.Fatalf("presentation schema: %d %s", code, out)
+	}
+	code, out, e := run("presentation", `{"title":"Q3 review","style":"midnight","path":"out/q3","embed_fonts":false,"slides":[{"title":"Plan","bullets":["One","Two"]}]}`)
+	if code != 0 || !strings.Contains(out, builtin.DeckMarker) || !strings.Contains(out, `data-style="midnight"`) || strings.Count(out, `<section class="slide`) != 2 {
+		t.Fatalf("presentation: %d %s %s", code, e, out)
+	}
+	if page, err := os.ReadFile(filepath.Join(h.Root(), "out", "q3.html")); err != nil || !strings.Contains(string(page), "<h1>Q3 review</h1>") {
+		t.Fatalf("the deck was not saved: %v", err)
+	}
+	if code, out, e := run("presentation", `{"markdown":"# a","style":"neon"}`); code == 0 || !strings.Contains(out+e, "studio, midnight, plain") {
+		t.Fatalf("an unknown style: %d %s %s", code, out, e)
 	}
 	if code, _, e := run("save_tool", "not json"); code == 0 || !strings.Contains(e, "not a JSON object") {
 		t.Fatalf("bad arguments: %d %s", code, e)

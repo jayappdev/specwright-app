@@ -77,6 +77,8 @@ type Box struct {
 	catalogFn func() []CatalogTool
 	// browse: browse_page
 	browse func(ctx context.Context, url string, wait time.Duration) (BrowsedPage, error)
+	// deckStyles: the folder of a person's own presentation styles
+	deckStyles func() string
 }
 
 // Config wires a Box to the app.
@@ -125,11 +127,14 @@ type Config struct {
 	// Browse reads a page of a site the person signed in to, read-only and
 	// on their allowlist (browse_page); nil: not available.
 	Browse func(ctx context.Context, url string, wait time.Duration) (BrowsedPage, error)
+	// DeckStyles is the folder holding a person's own presentation styles
+	// (one .json each, deckstyle.go); nil: the built-in styles only.
+	DeckStyles func() string
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, deckStyles: c.DeckStyles, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.
