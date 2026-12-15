@@ -45,7 +45,7 @@ or its approval.
   `file_search`, `text_search`, `find_usages`, `git`, `secret_scan`),
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
-  `test_runner`, `affected_tests`, `lint_format`, `dependency_audit`), web (`fetch_webpage`, `html_extract`,
+  `test_runner`, `affected_tests`, `lint_format`, `coverage`, `dependency_audit`), web (`fetch_webpage`, `html_extract`,
   `http_request`, `http_batch`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
   `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
@@ -378,6 +378,27 @@ formatter would change. `get_problems` covers compile errors only.
 - `fix` runs the tools' own fixes first (formatters rewrite only the
   files they list), then reports what is left. It changes files, so it
   needs your approval like other commands.
+
+## Built-in tool: coverage
+
+Gives the share of lines the tests run: in total, for the lines you
+changed, or for the files you name.
+
+- With no `report`, it runs the tests with coverage: Go (`go test
+  -coverprofile`), Jest or Vitest (Vitest needs `@vitest/coverage-v8`),
+  pytest (needs `pytest-cov`), Maven (JaCoCo, no set-up needed), Gradle
+  (the `jacoco` plugin with XML reports on), .NET (`coverlet.collector`)
+  and Rust (`cargo llvm-cov`). The test results come with it.
+- `report` reads a report your build already wrote instead: a Go
+  profile, `lcov.info`, Cobertura XML (`coverage.xml`) or JaCoCo XML. It
+  warns when the report is older than the code.
+- `changed` counts only the lines changed since the last commit (`since`
+  adds commits since a revision, e.g. `main`); new files count whole.
+  `files` counts only the files named: in the Spec workflow's Verify step,
+  the files a requirement's tasks changed, which gives the coverage
+  figure `spec_report` asks for.
+- The files with the lowest coverage come first, with the lines the tests
+  did not run. Code files in scope that no test loads are named.
 
 ## Built-in tool: dependency_audit
 

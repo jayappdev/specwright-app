@@ -347,7 +347,7 @@ export const BUILTINS = [
       "additionalProperties": false,
       "properties": {
         "coverage": {
-          "description": "Verify: the line coverage in percent (e.g. 84.5) of the code this requirement's tasks changed, from the project's coverage tool",
+          "description": "Verify: the line coverage in percent (e.g. 84.5) of the code this requirement's tasks changed (the coverage tool with files gives it)",
           "type": "number"
         },
         "evidence": {
@@ -1548,6 +1548,74 @@ export const BUILTINS = [
         "timeout_seconds": {
           "description": "Stop after this long (default 300)",
           "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
+    "name": "coverage",
+    "title": "Test coverage",
+    "group": "execute",
+    "description": "Line coverage from the project's tests: in total, of the lines changed since the last commit (changed; since adds commits), or of the files given (in Verify: a requirement's files, for spec_report's coverage). Runs the tests with coverage (go, Jest or Vitest, pytest-cov, JaCoCo for Maven or Gradle, dotnet, cargo llvm-cov), or reads report: a Go profile, lcov, Cobertura or JaCoCo XML. Lists the files with the lowest coverage and the lines not run.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "description": "Only the changed lines",
+          "type": "boolean"
+        },
+        "files": {
+          "description": "Only these files",
+          "items": {
+            "description": "path",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "format": {
+          "description": "text (default) or json: {total, scoped, files: [{file, covered, lines, percent, uncovered}], notInReport, tests}",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "max_files": {
+          "description": "List at most this many files (default 30)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "The project folder (default: the workspace root)",
+          "type": "string"
+        },
+        "report": {
+          "description": "Read this report instead of running the tests",
+          "type": "string"
+        },
+        "since": {
+          "description": "Also count commits since this revision, e.g. main",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "description": "Stop after this long (default 900)",
+          "type": "integer"
+        },
+        "tool": {
+          "description": "Default auto",
+          "enum": [
+            "auto",
+            "go",
+            "npm",
+            "pytest",
+            "maven",
+            "gradle",
+            "dotnet",
+            "cargo"
+          ],
+          "type": "string"
         }
       },
       "type": "object"

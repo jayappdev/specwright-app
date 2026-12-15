@@ -875,7 +875,7 @@ var specReportGuide = "For each task: build it, then run the build and the tests
 
 // verifyReportGuide: how Verify runs report each requirement.
 var verifyReportGuide = "For each requirement: run its tests (its test tasks below, and the tests of the code its tasks changed), and check its acceptance scenarios against the running behaviour where you can. " +
-	"Then report it with the `spec_report` tool (if it is not among your tools, " + builtin.HowToRun("spec_report") + "): the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results), tests (the tests you ran for it: test files or names) and coverage (the line coverage in percent of its code, from the project's coverage tool). A requirement with no tests named, or under the constitution's minimum coverage, is recorded as not verified. Change no product code, existing test or document here: you may add new test files (e.g. integration tests for a requirement that has none), and report what fails instead of fixing it."
+	"Then report it with the `spec_report` tool (if it is not among your tools, " + builtin.HowToRun("spec_report") + "): the requirement id (FR-…), outcome (done when it holds, partial, or blocked), verified (true only when its tests ran and passed) and the evidence (the commands and their results), tests (the tests you ran for it: test files or names) and coverage (the line coverage in percent of its code: the `coverage` tool with files set to the files its tasks changed gives it). A requirement with no tests named, or under the constitution's minimum coverage, is recorded as not verified. Change no product code, existing test or document here: you may add new test files (e.g. integration tests for a requirement that has none), and report what fails instead of fixing it."
 
 // verifyGuide is the Verify step's guide: every requirement with its test
 // tasks and the code its tasks changed, from the feature's trace.
@@ -888,7 +888,7 @@ func verifyGuide(dir, project string) string {
 	g := []string{"This is FlowWright's Verify step (after Spec Kit's Implement): it checks that every requirement of the current feature holds.", verifyReportGuide,
 		"Read the feature's documents through `spec_index` (outline, a section, an item), not whole."}
 	if min, ok := minCoverage(dir); ok {
-		g = append(g, fmt.Sprintf("The constitution sets a minimum test coverage of %s%%: measure it with the project's coverage tool and report it for every requirement.", fmtPercent(min)))
+		g = append(g, fmt.Sprintf("The constitution sets a minimum test coverage of %s%%: measure it with the `coverage` tool (files: the requirement's files) and report it for every requirement.", fmtPercent(min)))
 	}
 	if project != "" {
 		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is).")
