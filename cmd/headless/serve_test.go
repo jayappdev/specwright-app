@@ -57,6 +57,14 @@ func TestServeRunsTriggersAndReportsTheirRuns(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int, 1)
 	go func() { done <- serve(ctx, h, ws, &out, true) }()
+	// serve listens for events before it says it started; a run that
+	// ended before then would fire its trigger unseen (a busy machine
+	// starts the goroutine late).
+	for start := time.Now(); !strings.Contains(out.String(), `"type":"serve.started"`); time.Sleep(10 * time.Millisecond) {
+		if time.Since(start) > 10*time.Second {
+			t.Fatal("serve did not start")
+		}
+	}
 	if _, err := h.RunFlow("shout", core.FlowRunOptions{Inputs: map[string]string{"text": "hi"}, Review: "none"}); err != nil {
 		t.Fatal(err)
 	}
