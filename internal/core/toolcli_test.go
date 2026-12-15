@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/extension"
 )
 
 // Without MCP, an agent runs FlowWright's tools with its shell:

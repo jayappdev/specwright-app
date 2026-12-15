@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 func usePolicy(t *testing.T, content string) {

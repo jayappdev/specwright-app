@@ -12,8 +12,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/apphome"
-	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"os/exec"
@@ -26,9 +24,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/flow"
 
-	"flowwright/internal/aishim"
-	"flowwright/internal/safeenv"
+	"workflowstudio/internal/aishim"
+	"workflowstudio/internal/safeenv"
 )
 
 // Param is one argument the agent fills in.

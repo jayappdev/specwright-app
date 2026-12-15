@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strings"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/apphome"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/apphome"
 )
 
 // A build check's "format" command formats the files a slice changed: the

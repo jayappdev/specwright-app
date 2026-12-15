@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func decisionFlow(t *testing.T, h *Hub) {

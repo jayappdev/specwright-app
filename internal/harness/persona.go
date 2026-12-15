@@ -11,8 +11,6 @@ import (
 	"embed"
 	"encoding/hex"
 	"errors"
-	"flowwright/internal/apphome"
-	"flowwright/internal/fsutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,6 +19,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/fsutil"
 )
 
 //go:embed personas/*.md

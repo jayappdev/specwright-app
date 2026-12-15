@@ -22,7 +22,7 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/texttpl"
+	"workflowstudio/internal/texttpl"
 )
 
 const (

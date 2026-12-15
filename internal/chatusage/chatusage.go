@@ -6,10 +6,10 @@ package chatusage
 import (
 	"sync"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/chat"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 // Meter totals one agent run from its events. A driver that reports

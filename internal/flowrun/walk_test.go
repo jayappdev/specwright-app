@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // fakeHost runs steps without the app: each step's output is its id and

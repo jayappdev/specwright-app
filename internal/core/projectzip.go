@@ -3,7 +3,6 @@ package core
 import (
 	"archive/zip"
 	"errors"
-	"flowwright/internal/apphome"
 	"fmt"
 	"io"
 	"io/fs"
@@ -13,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/apphome"
 )
 
 // The finished project can be downloaded as one zip: the Spec Kit project

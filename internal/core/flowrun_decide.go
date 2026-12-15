@@ -15,9 +15,9 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 func (h *Hub) aiDecision(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, in string) ([]string, store.Usage, error) {

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // waitFlow polls a run until pred holds (or fails the test).

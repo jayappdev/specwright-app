@@ -9,10 +9,10 @@ package builtin
 import (
 	"bytes"
 	"compress/zlib"
-	"flowwright/internal/pdffonts"
 	"fmt"
 	"strings"
 	"time"
+	"workflowstudio/internal/pdffonts"
 )
 
 const (

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 // SearchHistory finds runs of the open project (all projects when none is

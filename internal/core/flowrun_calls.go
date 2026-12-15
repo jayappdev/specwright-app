@@ -6,8 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/bigout"
-	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,11 +15,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/textutil"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/extension"
-	"flowwright/internal/safeenv"
-	"flowwright/internal/store"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/safeenv"
+	"workflowstudio/internal/store"
 )
 
 func (h *Hub) flowTool(ctx context.Context, root string, fr *flowRun, step, name string, args map[string]any, timeout time.Duration, input ...flowInput) (string, error) {

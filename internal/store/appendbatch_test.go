@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 func TestAppendKeepsFileOpenAndIndexesInBatches(t *testing.T) {

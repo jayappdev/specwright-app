@@ -23,8 +23,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/store"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/store"
 )
 
 type windowState struct {

@@ -2,15 +2,15 @@ package main
 
 import (
 	"context"
-	"flowwright/internal/crashlog"
 	"os"
 	"path/filepath"
 	"sync"
+	"workflowstudio/internal/crashlog"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/core"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/core"
 )
 
 // App exposes core.Hub to the UI. Wails binds every exported method; the

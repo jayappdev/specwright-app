@@ -25,10 +25,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/memory"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/memory"
+	"workflowstudio/internal/textutil"
 )
 
 // memoryDB: the open project's memory (opened the first time it is needed;

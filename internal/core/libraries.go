@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/workflow"
 )
 
 // Development wizard libraries.

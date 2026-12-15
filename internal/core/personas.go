@@ -13,11 +13,11 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/chat"
-	"flowwright/internal/harness"
-	"flowwright/internal/textutil"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/trace"
 )
 
 // standardsSteps: the steps whose lead's standards are searched and given.

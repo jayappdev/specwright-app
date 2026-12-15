@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/apphome"
-	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,12 +13,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/textutil"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/aishim"
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/store"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/aishim"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/store"
 )
 
 // --- extension.Provider -------------------------------------------------

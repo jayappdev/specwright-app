@@ -22,8 +22,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/fsutil"
-	xl "flowwright/internal/xlsx"
+	"workflowstudio/internal/fsutil"
+	xl "workflowstudio/internal/xlsx"
 )
 
 const sheetMaxFile = 100 << 20

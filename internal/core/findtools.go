@@ -1,8 +1,8 @@
 package core
 
 import (
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
 )
 
 // toolCatalog is every tool an agent can call here, for find_tools: the

@@ -10,9 +10,9 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/textutil"
 )
 
 func (h *Hub) toolGuidePages() []builtin.GuidePage {

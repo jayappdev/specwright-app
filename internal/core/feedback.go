@@ -22,11 +22,11 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/workflow"
 )
 
 const (

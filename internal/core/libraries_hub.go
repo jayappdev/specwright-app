@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/workflow"
 )
 
 // --- the open project, as the libraries service sees it ---------------------

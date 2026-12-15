@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 func TestSuggestTrack(t *testing.T) {

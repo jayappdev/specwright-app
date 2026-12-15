@@ -3,13 +3,13 @@ package harness
 import (
 	"encoding/json"
 	"errors"
-	"flowwright/internal/apphome"
-	"flowwright/internal/fsutil"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/fsutil"
 )
 
 // Person is someone who can be responsible for a step or approve it.

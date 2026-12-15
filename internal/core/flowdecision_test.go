@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func runFlowTest(t *testing.T, h *Hub, f *flow.Flow, inputs map[string]string) (FlowRunState, map[string]FlowStepState) {

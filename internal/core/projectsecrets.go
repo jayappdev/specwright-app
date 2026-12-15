@@ -22,8 +22,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/flow"
 )
 
 // ProjectSecretsDir holds the encrypted file, relative to the project.

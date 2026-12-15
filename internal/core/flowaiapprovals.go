@@ -26,8 +26,8 @@ import (
 	"sort"
 	"sync"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // AI action kinds a flow can pre-approve.

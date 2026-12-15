@@ -48,11 +48,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
-	"flowwright/internal/watch"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/watch"
 )
 
 // maxTriggeredRuns is how many runs triggers may have going at once in a

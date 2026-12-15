@@ -32,12 +32,12 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/kbfiles"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/kbfiles"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 const (

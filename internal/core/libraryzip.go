@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // A library zip carries knowledge bases, connectors and skills to another

@@ -16,9 +16,9 @@ import (
 	"net/url"
 	"strings"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/textutil"
 )
 
 // askBefore: the built-ins an agent needs a person's yes for, and what

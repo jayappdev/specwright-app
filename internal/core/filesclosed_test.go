@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/flow"
 )
 
 // a file changed while the project was closed starts the triggers that ask

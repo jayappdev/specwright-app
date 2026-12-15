@@ -34,9 +34,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/extension"
-	"flowwright/internal/fsutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/fsutil"
 )
 
 // Shared are the folders the library holds, as named in .codegen.

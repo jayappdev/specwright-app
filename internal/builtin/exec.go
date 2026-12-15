@@ -2,13 +2,11 @@ package builtin
 
 import (
 	"encoding/json"
-	"flowwright/internal/bigout"
+	"workflowstudio/internal/bigout"
 
 	"bytes"
 	"context"
 	"errors"
-	"flowwright/internal/flow"
-	"flowwright/internal/safeenv"
 	"fmt"
 	"html"
 	"io"
@@ -21,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/safeenv"
 )
 
 const maxCmdOutput = 64 << 10

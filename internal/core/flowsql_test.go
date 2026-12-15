@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // A Query with SQL step joins the tables of the steps before it; its JSON

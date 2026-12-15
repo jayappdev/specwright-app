@@ -10,9 +10,9 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"flowwright/internal/browser"
-	"flowwright/internal/core"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/browser"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/extension"
 )
 
 // --- admin -----------------------------------------------------------------

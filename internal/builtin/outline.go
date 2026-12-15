@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/textutil"
 )
 
 // --- read_outline / read_symbol ---------------------------------------------

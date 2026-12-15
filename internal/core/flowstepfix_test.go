@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // A failed step is fixed by the AI, tried on a copy (the steps before it

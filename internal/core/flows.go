@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/flowsql"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/flowsql"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 // Flow designer: flows are pipelines of tools, AI prompts, merges and

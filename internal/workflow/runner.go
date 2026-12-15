@@ -11,13 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/apphome"
-	"flowwright/internal/bus"
-	"flowwright/internal/loop"
-	"flowwright/internal/session"
-	"flowwright/internal/store"
-	"flowwright/internal/watch"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/loop"
+	"workflowstudio/internal/session"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/watch"
 )
 
 // Runner executes workflow steps. One step runs at a time per runner.

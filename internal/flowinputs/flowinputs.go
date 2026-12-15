@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // Value checks and builds one input's value from what the runner

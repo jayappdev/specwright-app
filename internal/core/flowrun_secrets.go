@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // secretInput gets a secret input's value: what was typed in the run form

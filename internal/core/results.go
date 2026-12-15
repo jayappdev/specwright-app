@@ -13,12 +13,12 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/bigout"
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 // patterns compiled once (not on every call)

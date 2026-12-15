@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/textutil"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/workflow"
 )
 
 // A piece of work's record, from its folder (tracks.go): the impact map

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/core"
-	"flowwright/internal/crashlog"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/crashlog"
 )
 
 func newTestApp(t *testing.T) *App {

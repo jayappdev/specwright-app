@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/storage"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/storage"
+	"workflowstudio/internal/textutil"
 )
 
 // PermissionHook answers one Copilot CLI "permissionRequest" hook.

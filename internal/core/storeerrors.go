@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/workflow"
 )
 
 // reportStoreErrors makes failed history writes visible. Runs keep going when

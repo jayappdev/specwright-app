@@ -9,7 +9,6 @@ package harness
 import (
 	"encoding/json"
 	"errors"
-	"flowwright/internal/fsutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"workflowstudio/internal/fsutil"
 )
 
 // Severities, most severe first.

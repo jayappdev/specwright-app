@@ -12,7 +12,6 @@ package bigout
 
 import (
 	"encoding/json"
-	"flowwright/internal/apphome"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,6 +20,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+	"workflowstudio/internal/apphome"
 )
 
 // AgentLimit is the largest result passed to an agent as it is.

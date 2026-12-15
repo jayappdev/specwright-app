@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 func TestScheduleTrigger(t *testing.T) {

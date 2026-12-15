@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/extension"
-	"flowwright/internal/storage"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/storage"
 )
 
 // Every kind of tool whose files are kept in ~/.flowwright works on a

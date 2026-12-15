@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
 )
 
 // Exit codes of a flow run. 1 (it could not start) and 2 (bad flags) are

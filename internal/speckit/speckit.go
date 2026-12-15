@@ -20,7 +20,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/safeenv"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -33,6 +32,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/safeenv"
 )
 
 // DefaultVersion is used when the latest release cannot be looked up.

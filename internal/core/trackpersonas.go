@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"flowwright/internal/harness"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/workflow"
 )
 
 // trackLeads: the lead persona of each track step, by its command.

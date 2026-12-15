@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/speckit"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/workflow"
 )
 
 func TestSpecIndex(t *testing.T) {

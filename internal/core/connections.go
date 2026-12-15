@@ -21,10 +21,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // ToolConnection is a tool's saved parameters for the project.

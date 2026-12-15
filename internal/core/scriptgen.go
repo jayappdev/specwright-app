@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/bus"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/textutil"
 )
 
 // Project scripts (.codegen/scripts/) can be written by the AI from a plain

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // fakeApp is every service a Runner needs, with no app behind it: tools and

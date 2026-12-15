@@ -15,7 +15,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,8 +22,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/flow"
 
-	"flowwright/internal/storage"
+	"workflowstudio/internal/storage"
 )
 
 // Tool is one built-in tool.

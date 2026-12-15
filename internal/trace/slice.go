@@ -7,10 +7,10 @@ package trace
 // requirements, by id only. Never a whole document.
 
 import (
-	"flowwright/internal/textutil"
 	"fmt"
 	"slices"
 	"strings"
+	"workflowstudio/internal/textutil"
 )
 
 // Slice is the context for one item's run, and its size in tokens.

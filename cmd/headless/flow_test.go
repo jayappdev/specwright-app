@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
 )
 
 // flowWorkspace makes a workspace with two flows: "shout" (an input made

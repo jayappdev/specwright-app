@@ -16,7 +16,6 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/apphome"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +24,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/apphome"
 )
 
 // Dir is where sessions are kept, relative to the project.

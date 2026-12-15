@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/wincred"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/wincred"
 )
 
 // The system keychain stores secret values the user chose to keep between

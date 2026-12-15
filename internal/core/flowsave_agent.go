@@ -15,9 +15,9 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // SaveFlowTool is the built-in agents change flows with.

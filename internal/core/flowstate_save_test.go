@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // A running flow's whole state is published at every change, but only

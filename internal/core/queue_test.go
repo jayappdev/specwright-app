@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/trace"
 )
 
 func TestPhaseTracking(t *testing.T) {

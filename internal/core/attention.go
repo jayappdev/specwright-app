@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/textutil"
 )
 
 // NotifySettings: which waits notify, and from how long a run counts as

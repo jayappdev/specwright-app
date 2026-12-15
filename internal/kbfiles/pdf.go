@@ -13,7 +13,6 @@ import (
 	"compress/zlib"
 	"encoding/ascii85"
 	"errors"
-	"flowwright/internal/pdffonts"
 	"fmt"
 	"io"
 	"math"
@@ -22,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+	"workflowstudio/internal/pdffonts"
 )
 
 // ErrPDFEncrypted is returned for a PDF that needs a password or is

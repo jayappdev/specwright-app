@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
 )
 
 // CopilotExtensions lists your Copilot CLI extensions

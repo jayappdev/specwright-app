@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 
-	"flowwright/internal/builtin"
+	"workflowstudio/internal/builtin"
 )
 
 func main() {

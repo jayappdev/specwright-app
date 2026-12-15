@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // toolBudgetTokens caps what agentbridge's tools/list sends: the tool

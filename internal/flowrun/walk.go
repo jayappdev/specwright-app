@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // Host is what the walk over a flow's steps needs from the app: run one

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // RunFlowTool is the built-in agents start flows with.

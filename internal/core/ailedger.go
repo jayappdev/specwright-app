@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/chat"
-	"flowwright/internal/chatusage"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/chatusage"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 // The ledger's Workflow for what is not a spec workflow.

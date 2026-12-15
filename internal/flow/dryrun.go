@@ -2,11 +2,11 @@ package flow
 
 import (
 	"encoding/json"
-	"flowwright/internal/apphome"
 	"fmt"
 	"maps"
 	"strings"
 	"time"
+	"workflowstudio/internal/apphome"
 )
 
 // Dry runs: a flow is tried end to end without side effects. Tools and AI

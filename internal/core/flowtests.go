@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // RunFlowTests runs a saved flow's tests (flow.FlowTest) with the dry run:

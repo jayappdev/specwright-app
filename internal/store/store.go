@@ -19,10 +19,10 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/bus"
-	"flowwright/internal/fsutil"
-	"flowwright/internal/secretscan"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/secretscan"
 )
 
 // Run is the summary row of one recorded run.

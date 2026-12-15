@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // A flow can pre-approve what its AI steps do: the bridge matches each call

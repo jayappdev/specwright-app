@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func TestScheduleFlowTool(t *testing.T) {

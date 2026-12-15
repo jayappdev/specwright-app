@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 func TestBriefEvents(t *testing.T) {

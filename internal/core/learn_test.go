@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // D1: a reviewer's Refine feedback becomes a lesson for the step, and

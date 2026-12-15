@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/memory"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/memory"
 )
 
 // The person's preferences: stored with the app, given to flows' AI steps,

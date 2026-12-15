@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"flowwright/internal/secretscan"
+	"workflowstudio/internal/secretscan"
 )
 
 const (

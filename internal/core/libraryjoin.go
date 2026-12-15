@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/library"
-	"flowwright/internal/storage"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/library"
+	"workflowstudio/internal/storage"
+	"workflowstudio/internal/workflow"
 )
 
 // keepChoices: a project's own choices (its Spec workflow's skills,

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
+	"workflowstudio/internal/agent"
 )
 
 // files: n source files under each folder

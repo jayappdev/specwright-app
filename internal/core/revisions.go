@@ -21,9 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/bus"
-	"flowwright/internal/harness"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/harness"
 )
 
 const revisionsDir = apphome.ProjectDirName + "/revisions"

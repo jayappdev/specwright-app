@@ -14,9 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/textutil"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/workflow"
 )
 
 // autoCheck stands in front of the agent for one run of such a step.

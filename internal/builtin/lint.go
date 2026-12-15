@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/safeenv"
+	"workflowstudio/internal/safeenv"
 )
 
 // LintIssue is one problem a linter found.

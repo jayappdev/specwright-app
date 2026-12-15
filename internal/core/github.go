@@ -11,7 +11,6 @@ package core
 import (
 	"context"
 	"errors"
-	"flowwright/internal/textutil"
 	"fmt"
 	"net/url"
 	"os"
@@ -20,6 +19,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"workflowstudio/internal/textutil"
 )
 
 // GitHubRef is a parsed github.com link.

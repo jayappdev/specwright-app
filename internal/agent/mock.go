@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flowwright/internal/apphome"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"workflowstudio/internal/apphome"
 )
 
 // Mock is a scripted agent for demos, tests and machines without a CLI. It

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/aishim"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/aishim"
+	"workflowstudio/internal/extension"
 )
 
 // The test binary doubles as the shim: the launchers start it as

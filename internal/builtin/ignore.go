@@ -2,12 +2,12 @@ package builtin
 
 import (
 	"bufio"
-	"flowwright/internal/apphome"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
+	"workflowstudio/internal/apphome"
 )
 
 // Directories never walked into: version control, dependencies, builds.

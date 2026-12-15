@@ -23,12 +23,12 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/builtin"
-	"flowwright/internal/chat"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // Connector is a tool set up for one data source.

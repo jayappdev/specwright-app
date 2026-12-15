@@ -12,8 +12,8 @@ import (
 	"strings"
 	"sync"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/loop"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/loop"
 )
 
 // Discover split by module: on a project with several modules and no

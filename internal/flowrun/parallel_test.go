@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // parHost is fakeHost with a list of n items, a pause in each item's step

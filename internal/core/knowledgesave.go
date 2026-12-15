@@ -13,9 +13,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/builtin"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/textutil"
 )
 
 // saveKnowledgeForTool runs one save_knowledge call.

@@ -2,13 +2,13 @@ package core
 
 import (
 	"errors"
-	"flowwright/internal/fsutil"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"workflowstudio/internal/fsutil"
 )
 
 // A file or folder from outside the project, added to a knowledge base, is

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // A Copilot step costs its runs times what a run of its model costs:

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 // A batch the database refuses (busy, on a loaded machine) is tried again

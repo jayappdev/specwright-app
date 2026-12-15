@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/textutil"
 )
 
 // Deleting a tool from the project archives it: its files and its record

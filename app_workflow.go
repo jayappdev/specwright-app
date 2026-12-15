@@ -4,12 +4,12 @@ package main
 // itself, its start and its shutdown stay in app.go.
 
 import (
-	"flowwright/internal/bus"
-	"flowwright/internal/core"
-	"flowwright/internal/harness"
-	"flowwright/internal/library"
-	"flowwright/internal/store"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/library"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/workflow"
 )
 
 // --- workflow ------------------------------------------------------------

@@ -6,8 +6,6 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/apphome"
-	"flowwright/internal/textutil"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -18,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/textutil"
 )
 
 // patterns compiled once (not on every call)

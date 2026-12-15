@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/fsutil"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/textutil"
 )
 
 // --- state_store ----------------------------------------------------------------

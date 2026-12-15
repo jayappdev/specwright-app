@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
 )
 
 // syncBuf is a buffer serve writes to while the test reads it.

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
 )
 
 // Large setup data goes to the AI as a catalog; it queries the tables and

@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/memory"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/memory"
+	"workflowstudio/internal/textutil"
 )
 
 // WizIntent is how the person wants the work to run.

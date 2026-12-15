@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/texttpl"
+	"workflowstudio/internal/texttpl"
 )
 
 const (

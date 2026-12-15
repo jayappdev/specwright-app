@@ -19,10 +19,10 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // outwardTool says a built-in can send data out (some calls of it).

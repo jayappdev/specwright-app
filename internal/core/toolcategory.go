@@ -21,8 +21,8 @@ import (
 	"slices"
 	"strings"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
 )
 
 // The categories, in the order screens show them.

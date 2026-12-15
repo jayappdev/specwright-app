@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 func TestRenameFlowMovesFileAndReferences(t *testing.T) {

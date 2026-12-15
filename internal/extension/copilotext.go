@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/fsutil"
 	"fmt"
 	"io"
 	"io/fs"
@@ -14,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"workflowstudio/internal/fsutil"
 )
 
 // Copilot CLI extensions: a folder holding extension.mjs (or .cjs/.js)

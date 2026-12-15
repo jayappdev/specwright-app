@@ -13,9 +13,9 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // ScheduleFlowTool is the built-in agents schedule flows with.

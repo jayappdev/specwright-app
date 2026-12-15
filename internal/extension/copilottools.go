@@ -8,8 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/safeenv"
-	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,6 +15,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/safeenv"
+	"workflowstudio/internal/textutil"
 )
 
 // Copilot extension tools as FlowWright tools. Each tool an extension in

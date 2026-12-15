@@ -3,7 +3,6 @@ package core
 import (
 	"encoding/base64"
 	"errors"
-	"flowwright/internal/apphome"
 	"fmt"
 	"mime"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"workflowstudio/internal/apphome"
 )
 
 // Attachments are files the user adds to a "Test with AI" question (pasted

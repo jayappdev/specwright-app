@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/memory"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/memory"
 )
 
 // Two sessions with a Chatflow: their arguments, questions, a clicked

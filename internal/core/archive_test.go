@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 func TestArchiveTool(t *testing.T) {

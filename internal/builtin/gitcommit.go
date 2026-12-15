@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/safeenv"
-	"flowwright/internal/secretscan"
+	"workflowstudio/internal/safeenv"
+	"workflowstudio/internal/secretscan"
 )
 
 func gitCommitTool(ctx context.Context, b *Box, a args) (string, error) {

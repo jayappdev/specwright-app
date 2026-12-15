@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // Every use of the AI counts, each under its own source; only spec

@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 const (

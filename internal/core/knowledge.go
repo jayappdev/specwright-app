@@ -20,12 +20,12 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/builtin"
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/kbfiles"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/kbfiles"
+	"workflowstudio/internal/textutil"
 )
 
 // KnowledgeBase is a named, indexed set of sources.

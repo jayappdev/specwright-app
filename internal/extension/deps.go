@@ -7,9 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/apphome"
-	"flowwright/internal/safeenv"
-	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,6 +14,9 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/safeenv"
+	"workflowstudio/internal/textutil"
 )
 
 // A tool with dependencies lives in its own folder,

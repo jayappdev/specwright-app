@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/store"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/workflow"
 )
 
 func TestFeedbackProposeAndApply(t *testing.T) {

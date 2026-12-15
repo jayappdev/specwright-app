@@ -1,6 +1,6 @@
 package builtin
 
-import "flowwright/internal/flow"
+import "workflowstudio/internal/flow"
 
 // registry lists every built-in tool. Descriptions are written for the
 // model: what the tool is for, when to prefer it, and what it returns.

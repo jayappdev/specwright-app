@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/safeenv"
+	"workflowstudio/internal/safeenv"
 )
 
 const (

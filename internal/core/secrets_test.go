@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
 )
 
 func greet(secrets ...extension.Secret) extension.Extension {

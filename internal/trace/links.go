@@ -6,12 +6,12 @@ package trace
 // requirement; and the gaps.
 
 import (
-	"flowwright/internal/textutil"
 	"fmt"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
+	"workflowstudio/internal/textutil"
 )
 
 var (

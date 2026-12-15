@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // itemError is the first failed item of a loop that stops on a failure.

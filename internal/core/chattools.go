@@ -26,14 +26,14 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/chat"
-	"flowwright/internal/chatusage"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/flowsql"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/chatusage"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/flowsql"
+	"workflowstudio/internal/textutil"
 )
 
 // maxChatRuns bounds the tools one question may run.

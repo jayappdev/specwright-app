@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/workflow"
 )
 
 // The tracks for an existing project (workflow/tracks.go). Two kinds of

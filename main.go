@@ -11,20 +11,20 @@ package main
 import (
 	"embed"
 	"flag"
-	"flowwright/internal/browser"
-	"flowwright/internal/core"
-	"flowwright/internal/crashlog"
-	"flowwright/internal/store"
 	"fmt"
 	"os"
+	"workflowstudio/internal/browser"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/crashlog"
+	"workflowstudio/internal/store"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
-	"flowwright/internal/aishim"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/aishim"
+	"workflowstudio/internal/extension"
 )
 
 //go:embed all:frontend/dist

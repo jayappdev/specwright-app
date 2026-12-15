@@ -4,15 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/bigout"
-	"flowwright/internal/textutil"
 	"fmt"
 	"sort"
 	"strings"
+	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/textutil"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // A tool step can be given a free-form request instead of (or as well as)

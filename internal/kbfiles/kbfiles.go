@@ -11,7 +11,6 @@ import (
 	"bytes"
 	"encoding/xml"
 	"errors"
-	"flowwright/internal/textutil"
 	"fmt"
 	"io"
 	"os"
@@ -21,6 +20,7 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+	"workflowstudio/internal/textutil"
 )
 
 // binaryExt are extensions that are never text: left out without reading.

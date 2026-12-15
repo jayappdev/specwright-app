@@ -19,7 +19,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"flowwright/internal/htmlsel"
+	"workflowstudio/internal/htmlsel"
 )
 
 const (

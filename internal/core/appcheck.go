@@ -19,9 +19,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/apphome"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/workflow"
 )
 
 // appCheck stands in front of the agent for one run of Verify slice.

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/textutil"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/workflow"
 )
 
 // A playbook: a finished piece of work (a verified change, a fixed bug, a

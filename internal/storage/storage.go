@@ -27,8 +27,8 @@ import (
 	"regexp"
 	"strings"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/fsutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/fsutil"
 )
 
 // Name is the folder FlowWright keeps a project's files in.

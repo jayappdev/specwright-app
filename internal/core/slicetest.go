@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/apphome"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/apphome"
 )
 
 // sliceFixRounds: how many times the agent is given a failure to fix in

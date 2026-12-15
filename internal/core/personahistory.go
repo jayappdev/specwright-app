@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/harness"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/trace"
 )
 
 // PersonaVersion is one version of a persona in its history.

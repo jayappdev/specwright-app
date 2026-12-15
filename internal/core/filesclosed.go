@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"flowwright/internal/watch"
+	"workflowstudio/internal/watch"
 )
 
 func scansNS(root string) string { return "filescans:" + workspaceKey(root) }

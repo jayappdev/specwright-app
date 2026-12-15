@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
+	"workflowstudio/internal/agent"
 )
 
 // sliceAgent is an agent for one work folder: it ticks the slice it is

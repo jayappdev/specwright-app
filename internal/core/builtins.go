@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/textutil"
 )
 
 // Built-in tools are compiled into FlowWright: nobody can change them, and

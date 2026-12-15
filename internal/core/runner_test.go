@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 func TestRunnerWindowCommand(t *testing.T) {

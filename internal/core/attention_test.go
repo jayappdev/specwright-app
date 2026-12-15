@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 // recordNotify replaces osNotify for one test; the channel gets "title|message".

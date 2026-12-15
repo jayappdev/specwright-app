@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/store"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/store"
 )
 
 // HomeStatus is FlowWright's home as the Admin screen shows it.

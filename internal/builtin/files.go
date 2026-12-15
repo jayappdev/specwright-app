@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"flowwright/internal/fsutil"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+	"workflowstudio/internal/fsutil"
 )
 
 const (

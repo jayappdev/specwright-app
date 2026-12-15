@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 func TestGuessCategory(t *testing.T) {

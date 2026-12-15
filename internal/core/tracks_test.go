@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 // The Bugfix track: the project's second workflow, beside the Spec

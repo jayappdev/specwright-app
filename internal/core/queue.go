@@ -22,8 +22,6 @@ package core
 import (
 	"context"
 	"errors"
-	"flowwright/internal/harness"
-	"flowwright/internal/textutil"
 	"fmt"
 	"maps"
 	"os"
@@ -34,13 +32,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/textutil"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/speckit"
-	"flowwright/internal/trace"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/trace"
+	"workflowstudio/internal/workflow"
 )
 
 // queueState is a run of a tracked step's open items going on now: one

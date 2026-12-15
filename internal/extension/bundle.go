@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // Tool export and import.

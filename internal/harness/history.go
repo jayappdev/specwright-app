@@ -10,7 +10,6 @@ package harness
 
 import (
 	"errors"
-	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"workflowstudio/internal/textutil"
 )
 
 // VersionsDir is where a project keeps the persona versions it used.

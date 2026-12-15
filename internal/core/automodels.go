@@ -3,8 +3,8 @@ package core
 import (
 	"strings"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/workflow"
 )
 
 // stepModel: the model a step of the open workflow runs on. With Auto

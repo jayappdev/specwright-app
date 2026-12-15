@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/storage"
+	"workflowstudio/internal/storage"
 )
 
 // The move to ~/.flowwright is an admin's to ask for; each window claims

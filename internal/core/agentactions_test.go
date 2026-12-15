@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // An agent's run_command (and flow and tool changes) wait for a person's

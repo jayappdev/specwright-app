@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // Run is one flow run in progress: its state (St, guarded by Mu), the flow

@@ -633,7 +633,7 @@ func (p *covPaths) bySuffix(name string) string {
 }
 
 // readGoProfile reads go test -coverprofile output:
-// "flowwright/internal/x/a.go:12.34,14.2 3 1".
+// "workflowstudio/internal/x/a.go:12.34,14.2 3 1".
 func readGoProfile(r io.Reader, pr *covPaths) (lineCov, error) {
 	cov := lineCov{}
 	sc := bufio.NewScanner(r)

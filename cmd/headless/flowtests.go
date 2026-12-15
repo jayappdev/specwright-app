@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
 )
 
 // testFlows runs the saved tests of one flow (want: its id or name) or of

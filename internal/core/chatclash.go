@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"flowwright/internal/memory"
+	"workflowstudio/internal/memory"
 )
 
 // valueWords: words that are a preference's value rather than its subject,

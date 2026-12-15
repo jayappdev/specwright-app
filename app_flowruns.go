@@ -4,8 +4,8 @@ package main
 // itself, its start and its shutdown stay in app.go.
 
 import (
-	"flowwright/internal/core"
-	"flowwright/internal/store"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/store"
 )
 
 // --- flow runs ---

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // A secret input reaches the tools that use {{inputs.name}}, and nothing

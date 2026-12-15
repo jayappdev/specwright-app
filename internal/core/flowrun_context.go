@@ -14,12 +14,12 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
-	"flowwright/internal/watch"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/watch"
 )
 
 const (

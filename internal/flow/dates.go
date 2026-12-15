@@ -1,12 +1,12 @@
 package flow
 
 import (
-	"flowwright/internal/textutil"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"workflowstudio/internal/textutil"
 )
 
 // Date inputs. A "date" input's value is YYYY-MM-DD; a "datetime" input's

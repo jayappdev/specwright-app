@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // A run that shows running but that nothing runs (the app crashed during

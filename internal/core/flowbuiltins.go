@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/textutil"
 )
 
 // Built-in tools as flow steps. A tool step (or an output's "call a tool"

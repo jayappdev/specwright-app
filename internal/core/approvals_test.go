@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // asks: whether the request reached the person (nobody answers here)

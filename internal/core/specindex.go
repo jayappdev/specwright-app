@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/speckit"
-	"flowwright/internal/textutil"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/trace"
 )
 
 // SpecReport is a feature's requirements and documents, for the

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // A flow with a command step does not run until that command is approved

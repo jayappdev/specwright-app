@@ -6,11 +6,11 @@
 package sqlitex
 
 import (
-	"flowwright/internal/fsutil"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"workflowstudio/internal/fsutil"
 )
 
 // DSN is the driver's name for the file at path p, escaped, with the

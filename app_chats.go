@@ -4,9 +4,9 @@ package main
 // itself, its start and its shutdown stay in app.go.
 
 import (
-	"flowwright/internal/chat"
-	"flowwright/internal/core"
-	"flowwright/internal/memory"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/memory"
 )
 
 // --- Chatflows (core/chatflow.go) ---------------------------------------------

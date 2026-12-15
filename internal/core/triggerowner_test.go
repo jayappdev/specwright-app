@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 // otherApp starts another process of this program (so it counts as a

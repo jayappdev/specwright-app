@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 // Clarify asks for the later personas' questions; other steps do not.

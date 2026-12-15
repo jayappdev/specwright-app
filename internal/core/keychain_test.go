@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // stubKeychain replaces the system keychain with a map keyed by

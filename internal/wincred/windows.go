@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 var (

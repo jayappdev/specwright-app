@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/schemacheck"
+	"workflowstudio/internal/schemacheck"
 )
 
 const validateMaxErrors = 1000

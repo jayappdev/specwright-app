@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/workflow"
 )
 
 func TestOpenQuestionsIn(t *testing.T) {

@@ -4,10 +4,10 @@ package main
 // itself, its start and its shutdown stay in app.go.
 
 import (
-	"flowwright/internal/chat"
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // --- flow wizard: requirements → clarify → plan → draft flows → apply ---

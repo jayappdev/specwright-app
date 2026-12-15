@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // FlowWright's own Copilot extension: written into the user's Copilot

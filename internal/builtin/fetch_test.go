@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func TestFetchWebpageFormats(t *testing.T) {

@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/library"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/library"
 )
 
 // Flows, knowledge bases and tools made with one folder open are there

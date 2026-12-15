@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 // ItemAnswer is one entry of a PerItem AI step's result.

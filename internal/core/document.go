@@ -9,9 +9,9 @@ import (
 	"path"
 	"strings"
 
-	"flowwright/internal/harness"
-	"flowwright/internal/textutil"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/trace"
 )
 
 // docsSet are the pages of a feature's docs set, after its home page.

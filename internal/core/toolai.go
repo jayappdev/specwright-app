@@ -5,9 +5,9 @@ import (
 	"math"
 	"strings"
 
-	"flowwright/internal/aishim"
-	"flowwright/internal/bus"
-	"flowwright/internal/store"
+	"workflowstudio/internal/aishim"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/store"
 )
 
 // toolAIUsage sums the AI a tool used itself (its own claude / copilot

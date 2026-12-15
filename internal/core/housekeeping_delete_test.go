@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // Archived things are deleted for good a few days after they were archived,

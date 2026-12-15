@@ -5,10 +5,10 @@ import (
 	"sync"
 	"testing"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/chat"
-	"flowwright/internal/chatusage"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/chatusage"
+	"workflowstudio/internal/flow"
 )
 
 // soFarAgent reports usage the way a resumed Copilot session does: the

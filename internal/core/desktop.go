@@ -11,8 +11,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
 )
 
 // secretByName finds a secret's value as a project tool would (session,

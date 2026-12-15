@@ -18,13 +18,13 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/bus"
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/memory"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/memory"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 const (

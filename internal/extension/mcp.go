@@ -8,14 +8,14 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"flowwright/internal/builtin"
-	"flowwright/internal/textutil"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/textutil"
 )
 
 // ToolName is the single MCP tool the agentbridge server exposes.

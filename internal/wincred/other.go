@@ -5,7 +5,7 @@ package wincred
 import (
 	"errors"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // Windows Credential Manager exists only on Windows.

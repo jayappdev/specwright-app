@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"flowwright/internal/sqlitex"
+	"workflowstudio/internal/sqlitex"
 )
 
 // The latest recorded multiplier of each model, from Copilot's store.

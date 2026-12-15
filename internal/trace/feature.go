@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/fsutil"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/fsutil"
 )
 
 // FileName is a feature's trace, next to its spec (committed with it).

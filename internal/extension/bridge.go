@@ -6,8 +6,6 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"flowwright/internal/bigout"
-	"flowwright/internal/textutil"
 	"fmt"
 	"net"
 	"net/http"
@@ -17,6 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/textutil"
 )
 
 // Provider is what the bridge needs from the app.

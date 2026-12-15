@@ -1,9 +1,9 @@
 package extension
 
 import (
-	"flowwright/internal/apphome"
 	"path/filepath"
 	"strings"
+	"workflowstudio/internal/apphome"
 )
 
 // Command templates are stored as one string ("node .codegen/tools/x.js

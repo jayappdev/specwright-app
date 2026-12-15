@@ -4,13 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"flowwright/internal/apphome"
 	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"workflowstudio/internal/apphome"
 )
 
 // Triggers start a flow without anyone pressing Run. A trigger belongs to

@@ -15,8 +15,6 @@ package extension
 
 import (
 	"encoding/json"
-	"flowwright/internal/builtin"
-	"flowwright/internal/textutil"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,6 +22,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/textutil"
 )
 
 // ToolEnv names this program for agents: "$CODEGEN_TOOL" tool …

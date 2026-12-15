@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/flowsql"
-	"flowwright/internal/memory"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/flowsql"
+	"workflowstudio/internal/memory"
+	"workflowstudio/internal/textutil"
 )
 
 // replayRows: how many rows of a replayed query the answer shows (the

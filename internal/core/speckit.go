@@ -3,9 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"flowwright/internal/apphome"
-	"flowwright/internal/builtin"
-	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,10 +11,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/textutil"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/speckit"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/workflow"
 )
 
 // Spec Kit setup. FlowWright carries Spec Kit's project template

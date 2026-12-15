@@ -16,11 +16,11 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
 )
 
 // Secret sources (extension.Secret.Source):

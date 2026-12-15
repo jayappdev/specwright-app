@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // A project's triggers run in one place: the app's window for the folder,

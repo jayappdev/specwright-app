@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/harness"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/workflow"
 )
 
 // Every step of every existing-project track has a lead persona.

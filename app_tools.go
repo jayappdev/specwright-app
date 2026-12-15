@@ -4,11 +4,11 @@ package main
 // itself, its start and its shutdown stay in app.go.
 
 import (
-	"flowwright/internal/builtin"
+	"workflowstudio/internal/builtin"
 
-	"flowwright/internal/core"
-	"flowwright/internal/extension"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/workflow"
 )
 
 // --- extensions ----------------------------------------------------------

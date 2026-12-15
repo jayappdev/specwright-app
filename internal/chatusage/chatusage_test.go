@@ -1,9 +1,9 @@
 package chatusage
 
 import (
-	"flowwright/internal/agent"
-	"flowwright/internal/store"
 	"testing"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/store"
 )
 
 func TestChatMeter(t *testing.T) {

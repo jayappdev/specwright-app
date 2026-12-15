@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 // Only New feature's steps track a feature's items: the other tracks reuse

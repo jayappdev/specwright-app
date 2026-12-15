@@ -12,9 +12,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/bus"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/workflow"
 )
 
 // codeState fingerprints the project's changes not committed yet, the

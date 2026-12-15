@@ -13,7 +13,7 @@ import (
 	"os"
 	"os/exec"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // RunnerTokenEnv carries the session token to a runner window.

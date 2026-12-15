@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/store"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/store"
 )
 
 // Housekeeping: runs can be archived (hidden from the Playground and

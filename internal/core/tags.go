@@ -7,11 +7,11 @@ package core
 import (
 	"encoding/json"
 	"errors"
-	"flowwright/internal/apphome"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"workflowstudio/internal/apphome"
 )
 
 const tagsFile = apphome.ProjectDirName + "/tags.json"

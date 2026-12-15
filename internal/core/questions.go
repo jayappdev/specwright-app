@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/textutil"
 )
 
 // QuestionRequest is a pending ask_user call, for the dialog.

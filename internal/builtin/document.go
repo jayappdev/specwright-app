@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"flowwright/internal/kbfiles"
+	"workflowstudio/internal/kbfiles"
 )
 
 const (

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"os/exec"
@@ -13,10 +12,11 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/flow"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/safeenv"
-	"flowwright/internal/store"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/safeenv"
+	"workflowstudio/internal/store"
 )
 
 // CredentialSource is one place an agent CLI can find credentials. Only

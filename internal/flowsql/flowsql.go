@@ -13,9 +13,9 @@ import (
 	"strconv"
 	"strings"
 
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // sqlRows: how many rows a Query with SQL step gives at most

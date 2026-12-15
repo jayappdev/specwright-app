@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // noWait records the waits before retries instead of waiting.

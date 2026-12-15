@@ -3,7 +3,7 @@ package wincred
 import (
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func TestWincredBlobs(t *testing.T) {

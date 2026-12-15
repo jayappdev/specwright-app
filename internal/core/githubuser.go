@@ -13,13 +13,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/textutil"
 	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/textutil"
 )
 
 // GitHubUser is the GitHub account signed in to the GitHub CLI.

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/store"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/workflow"
 )
 
 // refuseDriver refuses one model, as Copilot does a model the account

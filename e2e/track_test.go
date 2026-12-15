@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/core"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/workflow"
 )
 
 // tinyGo is a project the build check really builds and tests with go.

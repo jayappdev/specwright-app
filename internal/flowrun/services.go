@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // What running a flow needs from the app, in small pieces. Core provides

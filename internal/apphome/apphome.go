@@ -21,7 +21,6 @@ package apphome
 import (
 	"encoding/json"
 	"errors"
-	"flowwright/internal/fsutil"
 	"fmt"
 	"io/fs"
 	"os"
@@ -30,6 +29,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"workflowstudio/internal/fsutil"
 )
 
 // test hooks

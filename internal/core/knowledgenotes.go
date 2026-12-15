@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // KnowledgeNotes is a conversation condensed into a Markdown file (the

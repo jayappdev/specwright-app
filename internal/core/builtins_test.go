@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 func TestBuiltinsOverMCP(t *testing.T) {

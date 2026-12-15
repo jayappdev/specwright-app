@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // SaveToolTool is the built-in agents propose tool revisions with.

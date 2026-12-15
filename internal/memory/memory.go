@@ -20,8 +20,8 @@ import (
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/sqlitex"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/sqlitex"
 )
 
 // File is the memory database, relative to the project.

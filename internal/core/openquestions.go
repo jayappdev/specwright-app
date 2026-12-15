@@ -10,16 +10,16 @@ package core
 
 import (
 	"errors"
-	"flowwright/internal/harness"
-	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/textutil"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/workflow"
 )
 
 // questionDocs: the document of a step that can leave open questions.

@@ -19,9 +19,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/store"
-	"flowwright/internal/textutil"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/workflow"
 )
 
 // sideTimeout: a call that takes longer is stopped (a variable for tests)

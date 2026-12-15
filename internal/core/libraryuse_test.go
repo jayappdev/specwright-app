@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/library"
-	"flowwright/internal/storage"
-	"flowwright/internal/store"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/library"
+	"workflowstudio/internal/storage"
+	"workflowstudio/internal/store"
 )
 
 // Knowledge bases, connectors, tools and skills made with one folder open

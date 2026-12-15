@@ -10,14 +10,14 @@ package trace
 
 import (
 	"errors"
-	"flowwright/internal/fsutil"
-	"flowwright/internal/textutil"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/textutil"
 )
 
 // Statuses of an item (Item.Status; "" is active).

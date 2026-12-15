@@ -14,7 +14,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // Targets lists the credential names to try for ref, in order.

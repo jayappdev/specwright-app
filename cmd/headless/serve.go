@@ -7,8 +7,8 @@ import (
 	"io"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/core"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/core"
 )
 
 // serve keeps the project open and runs its schedules and other triggers

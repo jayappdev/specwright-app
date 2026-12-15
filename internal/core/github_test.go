@@ -1,12 +1,12 @@
 package core
 
 import (
-	"flowwright/internal/flow"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"workflowstudio/internal/flow"
 )
 
 func TestParseGitHubURL(t *testing.T) {

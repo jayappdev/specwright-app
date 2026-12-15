@@ -6,10 +6,10 @@ package main
 import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"flowwright/internal/core"
-	"flowwright/internal/extension"
-	"flowwright/internal/speckit"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/workflow"
 )
 
 // --- built-in tools ----------------------------------------------------------

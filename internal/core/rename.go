@@ -14,9 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // RenameFlow gives a flow a new name and, with it, a new id (its file name

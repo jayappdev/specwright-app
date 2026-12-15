@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 var itemTagRE = regexp.MustCompile(`<item n="(\d+)">\n([^\n]*)\n</item>`)

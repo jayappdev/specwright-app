@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
 )
 
 // Create a simple flow (input → AI step → saved output), run it on the

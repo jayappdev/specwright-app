@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/workflow"
 )
 
 // usedSkill is a skill resolved for a prompt: the file to read (a saved

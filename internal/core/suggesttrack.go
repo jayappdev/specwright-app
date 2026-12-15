@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 // Which kind of work a sentence describes ("orders fail with HTTP 500",

@@ -8,9 +8,9 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/workflow"
 )
 
 // --- workspace -----------------------------------------------------------

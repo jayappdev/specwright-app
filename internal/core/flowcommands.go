@@ -12,8 +12,8 @@ import (
 	"strings"
 	"sync"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // Flow command approval.

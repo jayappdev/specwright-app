@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/chat"
+	"workflowstudio/internal/chat"
 )
 
 // read pages through what is longer than it returns at once, and together

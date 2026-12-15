@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/safeenv"
-	"flowwright/internal/textutil"
+	"workflowstudio/internal/safeenv"
+	"workflowstudio/internal/textutil"
 )
 
 const maxPlantUML = 200 << 10

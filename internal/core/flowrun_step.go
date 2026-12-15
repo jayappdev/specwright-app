@@ -5,15 +5,15 @@ package core
 
 import (
 	"encoding/json"
-	"flowwright/internal/bigout"
-	"flowwright/internal/flowinputs"
-	"flowwright/internal/textutil"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
+	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/flowinputs"
+	"workflowstudio/internal/textutil"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func (h *Hub) flowSkills(f *flow.Flow) string { return h.skillPaths(f.Skills) } // skilluse.go

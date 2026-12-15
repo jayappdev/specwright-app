@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/storage"
+	"workflowstudio/internal/storage"
 )
 
 // Change is one file created, modified or deleted.
