@@ -1,6 +1,6 @@
 # --- reference material, not part of the app -------------------------------
 # the design prototype is a reference only
-design/
+/design/
 # a local clone of the Wails repository, for reading its source (the build
 # uses the module from go.mod)
 /wails/
