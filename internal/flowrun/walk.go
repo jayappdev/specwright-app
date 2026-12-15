@@ -223,7 +223,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 			}
 		}
 		d.Steps[id] = out
-		if p := h.OutputFile(fr, id, out); p != "" {
+		if p := h.OutputFile(fr, ItemKey(id, *d), out); p != "" {
 			d.Files[id] = p // {{<step>.output_file}}
 		}
 		if d.ItemCount > 0 { // each item's result is kept too
@@ -306,18 +306,10 @@ func walkLoop(ctx context.Context, h Host, fr *Run, n *flow.Node, body []string,
 	h.Publish(fr, "flow.loop", fmt.Sprintf("%s: %d item%s", title, len(items), map[bool]string{true: "", false: "s"}[len(items) == 1]), map[string]any{"_step": n.ID, "items": len(items)})
 
 	gparents := f.Parents(g)
-	results := make([]flow.ItemResult, 0, len(items))
-	failed := 0
-	for i, it := range items {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		short := it
-		if len(short) > 60 {
-			short = short[:60] + "…"
-		}
-		setLoop(func(s *FlowStepState) { s.Iteration = i + 1 })
-		h.Publish(fr, "flow.loop", fmt.Sprintf("%s · item %d of %d: %s", title, i+1, len(items), short), map[string]any{"_step": n.ID, "item": i + 1, "items": len(items)})
+	// runItem runs the loop's steps for item i on copies of the data, so
+	// items can run side by side.
+	runItem := func(ctx context.Context, i int, stopped *bool) (flow.ItemResult, error) {
+		it := items[i]
 		di := *d
 		di.Steps, di.Files, di.Branches = maps.Clone(d.Steps), maps.Clone(d.Files), maps.Clone(d.Branches)
 		di.Steps[n.ID] = it // the loop's output, for the steps it feeds, is the item
@@ -330,12 +322,6 @@ func walkLoop(ctx context.Context, h Host, fr *Run, n *flow.Node, body []string,
 		si := maps.Clone(status)
 		si[n.ID] = "done"
 		err := Walk(ctx, h, fr, body, li, &di, si, item, stopped)
-		if errors.Is(err, ErrStopped) {
-			return err
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
 		r := flow.ItemResult{Item: it}
 		var parts []string
 		for _, p := range gparents {
@@ -344,17 +330,66 @@ func walkLoop(ctx context.Context, h Host, fr *Run, n *flow.Node, body []string,
 			}
 		}
 		r.Output = strings.Join(parts, "\n\n")
-		if err != nil {
-			r.Error = h.Redact(err.Error())
-			failed++
-			setLoop(func(s *FlowStepState) { s.Failed = failed })
-			if !n.ContinueOnError {
-				return fail(fmt.Errorf("item %d of %d (%s): %s", i+1, len(items), short, r.Error))
+		return r, err
+	}
+	shortOf := func(i int) string {
+		short := items[i]
+		if len(short) > 60 {
+			short = short[:60] + "…"
+		}
+		return short
+	}
+	announce := func(i int) {
+		h.Publish(fr, "flow.loop", fmt.Sprintf("%s · item %d of %d: %s", title, i+1, len(items), shortOf(i)), map[string]any{"_step": n.ID, "item": i + 1, "items": len(items)})
+	}
+	par := flow.ParallelOf(*n)
+	if why := f.SerialReason(body); par > 1 && why != "" {
+		par = 1
+		setLoop(func(s *FlowStepState) { s.Notes = append(s.Notes, "One item at a time: "+why+".") })
+	}
+	var results []flow.ItemResult
+	failed := 0
+	if par <= 1 {
+		for i := range items {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			setLoop(func(s *FlowStepState) { s.Iteration = i + 1 })
+			announce(i)
+			r, err := runItem(ctx, i, stopped)
+			if errors.Is(err, ErrStopped) {
+				return err
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if err != nil {
+				r.Error = h.Redact(err.Error())
+				failed++
+				setLoop(func(s *FlowStepState) { s.Failed = failed })
+				if !n.ContinueOnError {
+					return fail(fmt.Errorf("item %d of %d (%s): %s", i+1, len(items), shortOf(i), r.Error))
+				}
+			}
+			results = append(results, r)
+			if *stopped {
+				break
 			}
 		}
-		results = append(results, r)
-		if *stopped {
-			break
+	} else {
+		var err error
+		results, failed, err = runParallel(ctx, len(items), par, runItem, func(i int, started int) {
+			setLoop(func(s *FlowStepState) { s.Iteration = started })
+			announce(i)
+		}, func(nfailed int) { setLoop(func(s *FlowStepState) { s.Failed = nfailed }) }, h.Redact, n.ContinueOnError, stopped)
+		if errors.Is(err, ErrStopped) {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if ie, ok := err.(itemError); ok {
+			return fail(fmt.Errorf("item %d of %d (%s): %s", ie.i+1, len(items), shortOf(ie.i), ie.msg))
 		}
 	}
 	setLoop(func(s *FlowStepState) {

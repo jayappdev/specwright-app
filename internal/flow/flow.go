@@ -299,6 +299,9 @@ type Node struct {
 	Max             int    `json:"max,omitempty"`    // at most this many items (0 = MaxLoopItems)
 	Unique          bool   `json:"unique,omitempty"` // drop repeated items
 	ContinueOnError bool   `json:"continueOnError,omitempty"`
+	// Parallel: how many items the loop runs at once (0 or 1: one at a
+	// time; at most MaxParallel); see parallel.go
+	Parallel int `json:"parallel,omitempty"`
 	// gather uses Mode (GatherModes), Separator and Template
 
 	// decision: the paths out of it (Mode: first | all); see rows.go
@@ -801,6 +804,7 @@ func (c *validator) checkNode(n Node) {
 		c.checkOutputStep(n, parents)
 	}
 	c.checkOnError(n)
+	c.checkParallel(n)
 }
 
 // checkToolStep: a Tool step: its tool, its required parameters, and that it uses what comes before it.

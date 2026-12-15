@@ -500,7 +500,7 @@ func (x *Runner) toolStep(ctx context.Context, fr *Run, n *flow.Node, d flow.Dat
 	// $SPECWRIGHT_INPUT_FILE; written even when they printed nothing, so
 	// the path always names a real file
 	if piped {
-		if p := x.Results.InputFile(fr, n.ID, d.Input); p != "" {
+		if p := x.Results.InputFile(fr, ItemKey(n.ID, d), d.Input); p != "" {
 			d.InputFile = p
 		}
 	}

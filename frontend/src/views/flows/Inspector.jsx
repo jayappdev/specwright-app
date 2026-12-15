@@ -1155,6 +1155,21 @@ function StepInspector({ n }) {
                       />{" "}
                       Keep going when an item fails (its error is gathered)
                     </label>
+                    <Field
+                      label="Items at once"
+                      hint="Up to 8 items run side by side; results stay in order. A loop with a review, an Improve step, a loop inside it or a question for you runs one at a time."
+                    >
+                      <select
+                        value={n.parallel || 1}
+                        onChange={(e) => set("parallel", +e.target.value > 1 ? +e.target.value : undefined)}
+                      >
+                        {[1, 2, 3, 4, 6, 8].map((x) => (
+                          <option key={x} value={x}>
+                            {x === 1 ? "One at a time" : x}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
                   </>
                 );
               })()}

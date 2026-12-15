@@ -66,8 +66,9 @@ func (h *Hub) flowInputFile(fr *flowRun, step, text string) (string, func()) {
 	if err != nil {
 		return "", func() {}
 	}
+	base, _, _ := strings.Cut(step, "#") // a loop item's (flowrun.ItemKey)
 	fr.Update(func(st *FlowRunState) {
-		if s := fr.Step(step); s != nil && name == "input.txt" {
+		if s := fr.Step(base); s != nil && name == "input.txt" {
 			s.InputFile = rel
 		}
 	})
@@ -84,8 +85,9 @@ func (h *Hub) flowOutputFile(fr *flowRun, step, out string) string {
 	if err != nil {
 		return ""
 	}
+	base, _, _ := strings.Cut(step, "#") // a loop item's (flowrun.ItemKey)
 	fr.Update(func(st *FlowRunState) {
-		if s := fr.Step(step); s != nil {
+		if s := fr.Step(base); s != nil {
 			s.OutputFile = rel
 		}
 	})

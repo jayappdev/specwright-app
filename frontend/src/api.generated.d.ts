@@ -2489,6 +2489,7 @@ export interface FlowNode {
   max?: number;
   unique?: boolean;
   continueOnError?: boolean;
+  parallel?: number;
   branches?: (FlowBranch)[];
   decide?: string;
   confidence?: number;

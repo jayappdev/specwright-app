@@ -681,6 +681,10 @@ func looksCSVText(t string) bool {
 
 // stepFilesDir is where a flow step's input and output files live.
 func stepFilesDir(runID, step string) string {
+	// a step inside a loop: its files for one item (flowrun.ItemKey)
+	if base, item, ok := strings.Cut(step, "#"); ok {
+		return stepFilesDir(runID, base) + "/items/" + unsafeFile.ReplaceAllString(item, "_")
+	}
 	return runResultsDir(runID, time.Now()) + "/steps/" + unsafeFile.ReplaceAllString(step, "_")
 }
 

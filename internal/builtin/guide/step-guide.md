@@ -346,6 +346,7 @@ Settings:
 - **Keep only items matching**: A regular expression; empty keeps all.
 - **At most**: Items to run (up to 1000).
 - **Skip repeated items / Keep going**: Unique items; continue when an item fails (its error is gathered).
+- **Items at once**: Run up to 8 items side by side (results keep their order). A loop with a review, an Improve step, a loop inside it or a question for you runs one at a time.
 
 Examples: One AI prompt per line; A JSON array, filtered; Loops inside loops.
 

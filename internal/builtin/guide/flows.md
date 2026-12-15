@@ -28,6 +28,8 @@ from a chat (a chat's steps can be saved as a flow).
 - **After another flow** finishes, or **when files change**.
 - Runs can pause after AI steps for your review: accept, edit, refine
   with AI or stop.
+- A Loop can run up to 8 items at once (Items at once); results stay in
+  order.
 - An AI step can answer each item of its input on its own (lines, a JSON
   array or CSV rows), 20 items to a prompt by default, instead of a Loop
   around it; its result is a JSON array of `{"item", "answer"}`.
