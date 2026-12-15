@@ -47,6 +47,7 @@ const EXAMPLES = {
   git: { action: "log", max_count: 10 },
   file_compare: { a: "README.md", b: "README.md" },
   test_runner: { format: "text" },
+  affected_tests: { dry_run: true },
   export_doc: { path: "README.md", to: "html", out: "exports/readme.html" },
   template_render: {
     template: "# Hello {{name}}\n\n{{#each rows}}\n- {{item}}\n{{/each}}",

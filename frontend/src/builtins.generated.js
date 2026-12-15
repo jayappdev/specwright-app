@@ -1517,6 +1517,67 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "affected_tests",
+    "title": "Run affected tests",
+    "group": "execute",
+    "description": "Run only the tests the current changes can affect: quicker feedback between edits than test_runner (run that before calling work done). Changes: git's uncommitted ones, plus commits since a revision with since (e.g. main), or the files given. Go: the changed packages and those that import them; Jest/Vitest: related tests; pytest, Maven, Gradle: tests named after or mentioning a changed file. Build-file changes run everything. dry_run lists the choice without running. Results as test_runner gives them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "description": "Say which tests would run, and why, without running them",
+          "type": "boolean"
+        },
+        "files": {
+          "description": "Or: the changed files, relative to the workspace",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "filter": {
+          "description": "Only tests matching this, as in test_runner",
+          "type": "string"
+        },
+        "format": {
+          "description": "text (default) or json: {tool, changed, all, selected: [{target, why}], note, tests}",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "path": {
+          "description": "The project folder (default: the workspace root)",
+          "type": "string"
+        },
+        "since": {
+          "description": "Also count commits since the branch left this revision, e.g. main",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "description": "Stop after this long (default 600, at most 3600)",
+          "type": "integer"
+        },
+        "tool": {
+          "description": "Default auto",
+          "enum": [
+            "auto",
+            "go",
+            "maven",
+            "gradle",
+            "npm",
+            "pytest"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "export_doc",
     "title": "Export document",
     "group": "edit",

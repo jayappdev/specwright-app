@@ -161,9 +161,23 @@ func testRunner(ctx context.Context, b *Box, a args) (string, error) {
 	default:
 		return "", fmt.Errorf("tool must be go, maven, gradle, npm, pytest, cargo or dotnet, not %q", tool)
 	}
+	res, err := b.runTests(ctx, tool, argv, abs, rel, junit, timeout, start)
+	if err != nil {
+		return "", err
+	}
+	if strings.EqualFold(a.str("format"), "json") {
+		return toJSON(res), nil
+	}
+	return testText(res), nil
+}
+
+// runTests runs a test command built by test_runner or affected_tests and
+// reads its results: per test where the tool reports them (go test -json,
+// JUnit XML), else from its summary line.
+func (b *Box) runTests(ctx context.Context, tool string, argv []string, abs, rel, junit string, timeout time.Duration, start time.Time) (TestResult, error) {
 	if !strings.HasPrefix(argv[0], "./") {
 		if _, err := exec.LookPath(argv[0]); err != nil {
-			return "", fmt.Errorf("%s is not installed (needed to run the %s tests)", argv[0], tool)
+			return TestResult{}, fmt.Errorf("%s is not installed (needed to run the %s tests)", argv[0], tool)
 		}
 	}
 	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
@@ -198,7 +212,7 @@ func testRunner(ctx context.Context, b *Box, a args) (string, error) {
 		res.OK = false
 		var ee *exec.ExitError
 		if !errors.As(runErr, &ee) {
-			return "", fmt.Errorf("could not run %s: %v", argv[0], runErr)
+			return TestResult{}, fmt.Errorf("could not run %s: %v", argv[0], runErr)
 		}
 		res.Note = strings.TrimSpace(res.Note + " The command failed (exit code " + strconv.Itoa(ee.ExitCode()) + ") without a failed test: likely a build or setup error; see the output.")
 	default:
@@ -214,10 +228,7 @@ func testRunner(ctx context.Context, b *Box, a args) (string, error) {
 		}
 		res.OutputTail = strings.TrimSpace(tail)
 	}
-	if strings.EqualFold(a.str("format"), "json") {
-		return toJSON(res), nil
-	}
-	return testText(res), nil
+	return res, nil
 }
 
 func testText(r TestResult) string {

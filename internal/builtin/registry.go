@@ -332,6 +332,18 @@ var registry = []Tool{
 			"timeout_seconds": p("integer", "Stop after this long (default 600, at most 3600)"),
 			"format":          map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json (data for later steps)"},
 		})},
+	{Name: "affected_tests", Title: "Run affected tests", Group: "execute", run: affectedTests,
+		Desc: "Run only the tests the current changes can affect: quicker feedback between edits than test_runner (run that before calling work done). Changes: git's uncommitted ones, plus commits since a revision with since (e.g. main), or the files given. Go: the changed packages and those that import them; Jest/Vitest: related tests; pytest, Maven, Gradle: tests named after or mentioning a changed file. Build-file changes run everything. dry_run lists the choice without running. Results as test_runner gives them.",
+		Schema: obj(map[string]any{
+			"path":            p("string", "The project folder (default: the workspace root)"),
+			"tool":            map[string]any{"type": "string", "enum": []string{"auto", "go", "maven", "gradle", "npm", "pytest"}, "description": "Default auto"},
+			"since":           p("string", "Also count commits since the branch left this revision, e.g. main"),
+			"files":           map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Or: the changed files, relative to the workspace"},
+			"filter":          p("string", "Only tests matching this, as in test_runner"),
+			"dry_run":         p("boolean", "Say which tests would run, and why, without running them"),
+			"timeout_seconds": p("integer", "Stop after this long (default 600, at most 3600)"),
+			"format":          map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json: {tool, changed, all, selected: [{target, why}], note, tests}"},
+		})},
 	{Name: "export_doc", Title: "Export document", Group: "edit", run: exportDoc,
 		Desc: "Turn Markdown into a file to share: html (one self-contained page, light and dark), docx (Word, also opens in Pages, LibreOffice, Google Docs) or pdf (A4, standard fonts: Western European text). Headings, paragraphs, bold/italic/code, links, lists, code blocks, quotes, tables and rules carry over; raw HTML is left out and images are named, not embedded. Give the Markdown as text or as a file in the workspace; the file is written to out (default: next to the Markdown file, or exports/<title>.<ext>).",
 		Schema: obj(map[string]any{

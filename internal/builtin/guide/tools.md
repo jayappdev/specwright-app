@@ -45,7 +45,8 @@ or its approval.
   `file_search`, `text_search`, `find_usages`, `git`),
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
-  `test_runner`), web (`fetch_webpage`, `html_extract`, `http_request`), data
+  `test_runner`, `affected_tests`), web (`fetch_webpage`, `html_extract`,
+  `http_request`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
   `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
   `find_tools` (the index of every tool the AI can call).
@@ -270,6 +271,31 @@ transform).
 Example: `{"template_path": "templates/weekly.md", "data_path":
 "out/orders.csv", "data": {"week": "12"}, "to": "docx", "out":
 "reports/week-12.docx"}`.
+
+## Built-in tool: affected_tests
+
+Runs only the tests your changes can affect, for quick feedback between
+edits. Run the full `test_runner` before calling the work done: the
+choice is a good guess, not a proof.
+
+- The changes are git's uncommitted ones (new files too). `since` (a
+  branch, e.g. `main`) adds the commits made since the branch left it;
+  `files` names the changed files instead.
+- Go: the packages with changed code and every package that imports
+  them, directly or not, from `go list`. A changed test file or
+  `testdata` runs its own package's tests only.
+- Jest and Vitest (from `package.json`): the runner's own related-tests
+  mode on the changed files.
+- pytest: changed test files, tests named after a changed module
+  (`test_orders.py` for `orders.py`) and tests that import it; a changed
+  `conftest.py` runs its folder.
+- Maven and Gradle: test classes named after a changed class
+  (`OrderStoreTest`, `OrderStoreIT`…) and those that mention it.
+- A change to the build files (`go.mod`, `package.json`, `pom.xml`,
+  `pyproject.toml`…) runs everything; changes to other files (docs) run
+  nothing.
+- `dry_run` lists the tests it would run and why. The results are
+  `test_runner`'s (`format` json adds `changed` and `selected`).
 
 ## Built-in tool: http_request
 
