@@ -10515,6 +10515,90 @@ export function createMockBackend(methods) {
       if (!r) throw new Error("that request is no longer waiting");
       r({ values, remember });
     },
+    // MCP servers: one found in the preview project's .mcp.json, one remote
+    async MCPServers() {
+      const imported = {};
+      for (const e of db.exts.filter((x) => x.kind === "mcp")) {
+        (imported[e.entry] ||= {
+          name: e.entry,
+          command: e.command,
+          env: e.secrets || [],
+          source: "this project",
+          imported: true,
+          tools: [],
+        }).tools.push(e.name);
+      }
+      const found = [
+        {
+          name: "issues",
+          command: "npx -y @example/issues-mcp@1.4.0",
+          env: [{ name: "ISSUES_TOKEN", desc: "" }],
+          source: ".mcp.json",
+          imported: false,
+          tools: [],
+        },
+        {
+          name: "docs-search",
+          command: "",
+          remote: "https://mcp.example.com/mcp",
+          env: [],
+          source: "Copilot CLI",
+          imported: false,
+          tools: [],
+        },
+      ].filter((s) => !imported[s.name]);
+      return [...Object.values(imported), ...found];
+    },
+    async ImportMCPServer(s) {
+      if (!/^[a-z][a-z0-9_-]{0,39}$/.test(s.name || ""))
+        throw new Error(
+          "the server's name must start with a letter and use lowercase letters, digits, - and _ (max 40)",
+        );
+      if (!(s.command || "").trim()) throw new Error("give the command that starts the server");
+      await wait(700);
+      const defs = [
+        {
+          tool: "search_issues",
+          desc: "Search issues by text.",
+          params: [{ name: "query", type: "string", required: true, desc: "What to look for" }],
+        },
+        {
+          tool: "get_issue",
+          desc: "Read one issue.",
+          params: [{ name: "id", type: "string", required: true, desc: "The issue's key" }],
+        },
+      ];
+      db.exts = db.exts.filter((e) => !(e.kind === "mcp" && e.entry === s.name));
+      const taken = new Set([...db.exts.map((e) => e.name), ...flowBuiltins().map((b) => b.name)]);
+      const names = [];
+      for (const d of defs) {
+        const name = taken.has(d.tool) ? s.name + "-" + d.tool.replace(/_/g, "-") : d.tool;
+        taken.add(name);
+        names.push(name);
+        db.exts.push({
+          name,
+          desc: d.desc,
+          kind: "mcp",
+          scope: "project",
+          status: "untested",
+          params: d.params,
+          secrets: s.env || [],
+          perms: ["runs the MCP server " + s.name],
+          command: s.command,
+          entry: s.name,
+          tool: d.tool,
+          revision: 1,
+          approved: true,
+        });
+      }
+      return { server: s.name, tools: names };
+    },
+    async RemoveMCPServer(name) {
+      const gone = db.exts.filter((e) => e.kind === "mcp" && e.entry === name).map((e) => e.name);
+      if (!gone.length) throw new Error("no tools of the MCP server " + name + " in this project");
+      db.exts = db.exts.filter((e) => !(e.kind === "mcp" && e.entry === name));
+      return gone;
+    },
     async CopilotExtensions() {
       const user = {
         name: "html-formatter",

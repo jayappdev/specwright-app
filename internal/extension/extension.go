@@ -166,6 +166,9 @@ func (e Extension) Fingerprint() string {
 	if e.Kind == KindCopilot { // and, for a Copilot extension, all its files
 		k += "\x00" + e.Dir + "\x00" + e.Tool + "\x00" + e.Tree
 	}
+	if e.Kind == KindMCP { // and, for an MCP server's tool, its program files
+		k += "\x00" + e.Entry + "\x00" + e.Tool + "\x00" + e.Tree
+	}
 	h := sha256.Sum256([]byte(k))
 	return hex.EncodeToString(h[:12])
 }
@@ -272,6 +275,7 @@ func (s *Store) List() ([]Extension, error) {
 		exts = append(exts, Extension{Name: n.name, Desc: "npm script " + n.script + ": " + n.body, Kind: "npm", Scope: "project",
 			Status: "needs approval", Lang: "Node.js", Command: cmd, Script: n.body, Perms: []string{"runs Node.js"}, Revision: 1})
 	}
+	refreshMCP(s.root, exts)
 	return mergeCopilot(s.root, exts), nil
 }
 
@@ -530,6 +534,9 @@ func ExecInput(ctx context.Context, root string, e Extension, args map[string]an
 		if v, ok := args[p.Name]; p.Required && (!ok || fmt.Sprint(v) == "") {
 			return RunResult{Error: fmt.Sprintf("missing required argument %q", p.Name)}
 		}
+	}
+	if e.Kind == KindMCP {
+		return execMCP(ctx, root, e, args, secrets, extraEnv, timeout)
 	}
 	var argv []string
 	words := SplitWords(e.Command)

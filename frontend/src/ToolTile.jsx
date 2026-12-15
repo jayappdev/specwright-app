@@ -209,9 +209,11 @@ export function ToolIcon({ t, size = 40 }) {
         ? "npm"
         : t.kind === "copilot"
           ? "CP"
-          : t.kind === "builtin"
-            ? "SW"
-            : LANG[t.lang] || "";
+          : t.kind === "mcp"
+            ? "MCP"
+            : t.kind === "builtin"
+              ? "SW"
+              : LANG[t.lang] || "";
   return (
     <span
       className="tool-icon"

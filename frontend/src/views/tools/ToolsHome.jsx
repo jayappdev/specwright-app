@@ -6,6 +6,7 @@ import { CATEGORIES } from "../../lib/toolCategories.js";
 import { EXAMPLES, newTool } from "./model.jsx";
 import { filterCategory } from "./Finder.jsx";
 import { builtinsVisible } from "../Builtins.jsx";
+import { selectMcp, MCP_NEW } from "../McpServers.jsx";
 
 const CAT_ICON = { connector: Icon.link, transformer: Icon.redo, knowledge: Icon.book, action: Icon.run };
 
@@ -51,6 +52,13 @@ export function ToolsHome({ exts }) {
             </button>
             <button className="btn secondary" onClick={() => newTool(true)}>
               <Icon.pencil /> Write it by hand
+            </button>
+            <button
+              className="btn secondary"
+              title="Use the tools of an MCP server program: Workflow Studio runs it, no agent loads MCP"
+              onClick={() => selectMcp(MCP_NEW)}
+            >
+              <Icon.link /> Import an MCP server
             </button>
           </div>
           {!slim && (

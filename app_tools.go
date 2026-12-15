@@ -225,3 +225,15 @@ func (a *App) PreviewToolImport(data string) (core.ToolImportPreview, error) {
 func (a *App) ImportTools(data string, actions map[string]string) (core.ToolImportResult, error) {
 	return ok(a.hub.ImportTools(data, actions))
 }
+
+// MCPServers lists the project's imported MCP servers and the ones found
+// in MCP configuration files.
+func (a *App) MCPServers() []extension.MCPServer { return val(a.hub.MCPServers()) }
+
+// ImportMCPServer makes an MCP server's tools project tools.
+func (a *App) ImportMCPServer(s extension.MCPServer) (core.MCPImportResult, error) {
+	return ok(a.hub.ImportMCPServer(s))
+}
+
+// RemoveMCPServer deletes the project tools an MCP server's tools became.
+func (a *App) RemoveMCPServer(name string) ([]string, error) { return ok(a.hub.RemoveMCPServer(name)) }

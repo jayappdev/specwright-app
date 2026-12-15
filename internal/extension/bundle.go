@@ -71,6 +71,8 @@ func Exportable(e Extension) string {
 		return "it is managed by an admin (share it by publishing it)"
 	case e.Kind == KindCopilot:
 		return "it comes from a Copilot extension (share the extension folder)"
+	case e.Kind == KindMCP:
+		return "it comes from an MCP server (share the server's command: import it in the other project)"
 	case e.Kind == "npm":
 		return "it is an npm script of this project's package.json"
 	case e.Kind != "" && e.Kind != "script":

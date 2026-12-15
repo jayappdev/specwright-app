@@ -47,6 +47,8 @@ func (h *Hub) ArchiveTool(name string) (ArchiveResult, error) {
 	switch {
 	case e.Kind == "npm":
 		return ArchiveResult{}, fmt.Errorf("%s is the npm script ext:%s in package.json: delete it there and it disappears from Tools", name, name)
+	case e.Kind == extension.KindMCP:
+		return ArchiveResult{}, fmt.Errorf("%s comes from the MCP server %s: remove the server under MCP servers in Tools (its tools go with it)", name, e.Entry)
 	case e.Kind == extension.KindCopilot:
 		x, err := extension.CopilotExtOf(root, e)
 		if err != nil {

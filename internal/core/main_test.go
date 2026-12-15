@@ -7,12 +7,15 @@ import (
 	"time"
 
 	"workflowstudio/internal/extension"
+	"workflowstudio/internal/mcpclient/mcptest"
 )
 
 // A permission prompt nobody answers in a test fails it in seconds rather
 // than waiting the app's ten minutes: a test that should answer one sets an
 // asker (SetPermissionAsker).
 func TestMain(m *testing.M) {
+	// this binary is also the fake MCP server of mcpservers_test.go
+	mcptest.Serve()
 	if os.Getenv("FLOWWRIGHT_TEST_SLEEP") == "1" { // another Workflow Studio, for claim tests
 		time.Sleep(time.Minute)
 		os.Exit(0)

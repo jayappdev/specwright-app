@@ -11,6 +11,7 @@ import { Icon, ListHead } from "../ui.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { BuiltinList, BuiltinView, builtinsVisible } from "./Builtins.jsx";
 import { CopilotExtList, CopilotExtView, CopilotToolReview } from "./CopilotExts.jsx";
+import { McpServerList, McpServerView, McpToolReview } from "./McpServers.jsx";
 import { ToolTile, ToolGrid } from "../ToolTile.jsx";
 import { ManagedBanner } from "./tools/Cards.jsx";
 import { ToolsHome } from "./tools/ToolsHome.jsx";
@@ -93,6 +94,8 @@ export function Tools() {
     body = <DescribeStage tb={tb} set={set} />;
   } else if (tb.stage === "review" && d && d.kind === "copilot") {
     body = <CopilotToolReview d={d} onNext={() => set("stage", "test")} />;
+  } else if ((tb.stage === "review" || tb.stage === "save") && d && d.kind === "mcp") {
+    body = <McpToolReview d={d} onNext={() => set("stage", "test")} />;
   } else if (tb.stage === "save" && d && d.kind === "copilot") {
     body = <CopilotSaveStage d={d} set={set} />;
   } else if (tb.stage === "review" && d) {
@@ -125,7 +128,7 @@ export function Tools() {
               title={tb.direct ? "" : "Run it once (with arguments or with AI) first"}
               onClick={() => set("stage", "save")}
             >
-              {d.kind === "copilot" ? "Next" : tb.admin ? "Next: publish" : "Next: save"}
+              {d.kind === "copilot" || d.kind === "mcp" ? "Next" : tb.admin ? "Next: publish" : "Next: save"}
             </button>
           )}
         </div>
@@ -184,6 +187,7 @@ export function Tools() {
                 />
               ))}
               <CopilotExtList />
+              <McpServerList />
             </>
           )}
         </nav>
@@ -193,13 +197,15 @@ export function Tools() {
         {/* what opens slides in over what was there */}
         <div
           key={
-            S.cx?.sel ||
+            (S.cx?.sel && S.cx.source + ":" + S.cx.sel) ||
             (other && S.bt?.sel) ||
             (home ? "home" : building ? "building" : "edit:" + (tb.editing || ""))
           }
           className="fview-in"
         >
-          {S.cx?.sel ? (
+          {S.cx?.sel && S.cx.source === "mcp" ? (
+            <McpServerView />
+          ) : S.cx?.sel ? (
             <CopilotExtView />
           ) : S.bt?.sel && builtinsVisible() ? (
             <BuiltinView />
@@ -227,7 +233,11 @@ export function Tools() {
                     : tb.ro
                       ? "Managed tool · " + tb.editing
                       : tb.editing
-                        ? (d?.kind === "copilot" ? "Copilot tool · " : "Edit tool · ") + tb.editing
+                        ? (d?.kind === "copilot"
+                            ? "Copilot tool · "
+                            : d?.kind === "mcp"
+                              ? "MCP tool · "
+                              : "Edit tool · ") + tb.editing
                         : "New tool"}
                 </h1>
                 {(tb.admin || tb.ro) && (

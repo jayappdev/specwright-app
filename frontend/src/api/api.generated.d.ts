@@ -1079,6 +1079,12 @@ export interface CoreLiveRun {
   usage: StoreUsage;
 }
 
+export interface CoreMCPImportResult {
+  server: string;
+  tools: (string)[];
+  info?: string;
+}
+
 export interface CoreMapProblem {
   doc: string;
   line?: number;
@@ -2121,6 +2127,17 @@ export interface ExtensionExtension {
   entry?: string;
   tree?: string;
   managed?: ExtensionManagedInfo | null;
+}
+
+export interface ExtensionMCPServer {
+  name: string;
+  command: string;
+  env: (ExtensionSecret)[];
+  source: string;
+  remote?: string;
+  imported: boolean;
+  changed?: boolean;
+  tools: (string)[];
 }
 
 export interface ExtensionManagedInfo {
@@ -3449,6 +3466,7 @@ export interface Backend {
   ImportFlow(a1: string): Promise<CoreFlowState>;
   ImportGitHubSkills(a1: CoreGitHubSkillImport): Promise<(WorkflowLibrary)[]>;
   ImportLibraryZip(a1: string, a2: boolean): Promise<CoreLibraryImport>;
+  ImportMCPServer(a1: ExtensionMCPServer): Promise<CoreMCPImportResult>;
   ImportTools(a1: string, a2: Record<string, string>): Promise<CoreToolImportResult>;
   IndexKnowledgeBase(a1: string): Promise<CoreKnowledgeBase>;
   Info(): Promise<CoreInfo>;
@@ -3471,6 +3489,7 @@ export interface Backend {
   LoadFlow(a1: string): Promise<FlowFlow | null>;
   LockAdmin(): Promise<void>;
   LockSecretKey(): Promise<CoreSecretKeyStatus>;
+  MCPServers(): Promise<(ExtensionMCPServer)[]>;
   ManagedLibraries(): Promise<(ExtensionManagedLibrary)[]>;
   ManagedTools(): Promise<(ExtensionExtension)[]>;
   MarkObsolete(a1: string, a2: string, a3: string, a4: string, a5: string): Promise<CoreHarnessView>;
@@ -3524,6 +3543,7 @@ export interface Backend {
   RefineToolWithAI(a1: ExtensionExtension, a2: string, a3: string): Promise<CoreToolRefine>;
   RefreshChatSession(a1: string, a2: string): Promise<ChatSession>;
   RemoveCopilotExtension(a1: string): Promise<CoreArchiveResult>;
+  RemoveMCPServer(a1: string): Promise<(string)[]>;
   RemoveProjectPermission(a1: string, a2: string): Promise<void>;
   RemoveSecretFromKeychain(a1: string): Promise<void>;
   RenameChatSession(a1: string, a2: string, a3: string): Promise<ChatSession>;

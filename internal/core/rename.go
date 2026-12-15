@@ -118,6 +118,8 @@ func (h *Hub) RenameTool(old, name string) (extension.Extension, error) {
 		return e, managedRefusal(old)
 	case e.Kind == extension.KindCopilot:
 		return e, errors.New(old + " comes from a Copilot extension: its name is set in the extension's files")
+	case e.Kind == extension.KindMCP:
+		return e, errors.New(old + " comes from the MCP server " + e.Entry + ": its name is set by the server")
 	case e.Kind != "script":
 		return e, errors.New(old + " is an npm script (ext:*): rename it in package.json")
 	case e.Scope != "project":

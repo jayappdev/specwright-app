@@ -33,7 +33,8 @@ func (h *Hub) Callable() []extension.Extension {
 }
 
 // ChangedTools implements extension.ChangedTools: tools of the project's
-// Copilot extensions approved before whose files changed since.
+// Copilot extensions and MCP servers approved before whose files changed
+// since.
 func (h *Hub) ChangedTools() []extension.Extension {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -50,7 +51,7 @@ func (h *Hub) ChangedTools() []extension.Extension {
 	}
 	var out []extension.Extension
 	for _, e := range all {
-		if e.Kind == extension.KindCopilot && e.Scope == "project" && e.Approved && e.Hash != e.Fingerprint() && !managed[e.Name] {
+		if (e.Kind == extension.KindCopilot || e.Kind == extension.KindMCP) && e.Scope == "project" && e.Approved && e.Hash != e.Fingerprint() && !managed[e.Name] {
 			out = append(out, e)
 		}
 	}
@@ -248,6 +249,9 @@ func (h *Hub) SaveExtension(e extension.Extension) (extension.Extension, error) 
 	if e.Kind == extension.KindCopilot {
 		return e, errors.New(e.Name + " comes from a Copilot extension: change its files in " + e.Dir + ", then approve it again")
 	}
+	if e.Kind == extension.KindMCP {
+		return e, errors.New(e.Name + " comes from the MCP server " + e.Entry + ": import the server again to change it")
+	}
 	if e.Scope == "global" && (e.LastTest == nil || !e.LastTest.Pass) {
 		return e, errors.New("global tools must pass a test before they can be submitted")
 	}
@@ -271,6 +275,11 @@ func (h *Hub) ApproveExtension(name string) (extension.Extension, error) {
 	}
 	if h.isManagedName(name) {
 		return extension.Extension{}, managedRefusal(name)
+	}
+	if e, err := h.extStore().Get(name); err == nil && e.Kind == extension.KindMCP {
+		// approving one tool of an MCP server approves the server: its
+		// tools are read again from the server
+		return h.reimportMCP(e)
 	}
 	if e, err := h.extStore().Get(name); err == nil && e.Kind == extension.KindCopilot {
 		// approving one tool of a Copilot extension approves the extension:
