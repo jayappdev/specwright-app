@@ -188,7 +188,7 @@ func New(o Options) (*Hub, error) {
 		go h.autoArchiveLoop()
 		go h.compactLoop()
 	}
-	h.Bus.SetFilter(func(e *bus.Event) { st.Redactor().Event(e) })
+	h.Bus.SetFilter(func(e *bus.Event) { st.Redactor().Event(e); e.Redacted = true })
 	br, err := extension.StartBridge(h)
 	if err != nil {
 		cancel()

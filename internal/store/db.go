@@ -224,16 +224,70 @@ func eventText(e bus.Event) string {
 	return clip(strings.Join(parts, "\n"), 8000)
 }
 
-func (s *Store) dbIndexEvent(e bus.Event) error {
-	if s.db == nil || e.RunID == "" {
-		return nil
-	}
+// searchQueue holds events to index: they are written in one transaction
+// every searchEvery, not one autocommit each under the store's lock (P9).
+type searchQueue struct {
+	mu    sync.Mutex
+	rows  []searchRow
+	timer *time.Timer
+}
+
+type searchRow struct{ run, field, text string }
+
+const searchEvery = 150 * time.Millisecond
+
+// queueSearch adds an event's text to the next batch.
+func (s *Store) queueSearch(e bus.Event) {
 	t := eventText(e)
 	if strings.TrimSpace(t) == "" {
-		return nil
+		return
 	}
-	_, err := s.db.Exec(`INSERT INTO search(run_id, field, text) VALUES(?, ?, ?)`, e.RunID, clip(e.Type, 60), t)
-	return err
+	q := &s.search
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if s.db == nil {
+		return
+	}
+	q.rows = append(q.rows, searchRow{e.RunID, clip(e.Type, 60), t})
+	if q.timer == nil {
+		q.timer = time.AfterFunc(searchEvery, s.flushSearch)
+	}
+}
+
+// flushSearch writes the waiting events to the index now. Searches and
+// deletes call it first, so they see every event appended before them.
+func (s *Store) flushSearch() {
+	q := &s.search
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.timer != nil {
+		q.timer.Stop()
+		q.timer = nil
+	}
+	rows := q.rows
+	q.rows = nil
+	if len(rows) == 0 || s.db == nil {
+		return
+	}
+	err := func() error {
+		tx, err := s.db.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+		st, err := tx.Prepare(`INSERT INTO search(run_id, field, text) VALUES(?, ?, ?)`)
+		if err != nil {
+			return err
+		}
+		defer st.Close()
+		for _, r := range rows {
+			if _, err := st.Exec(r.run, r.field, r.text); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
+	}()
+	_ = s.reportWrite("index events for search", err)
 }
 
 // --- usage --------------------------------------------------------------------------
@@ -367,6 +421,7 @@ var ErrNoSearch = errors.New("history search is not available (the history datab
 // q (the last word may be the start of one), best matches first, for one
 // workspace ("" for all).
 func (s *Store) Search(workspace, q string, limit int) ([]Hit, error) {
+	s.flushSearch()
 	if s.db == nil {
 		return nil, ErrNoSearch
 	}
@@ -419,6 +474,7 @@ func (s *Store) Search(workspace, q string, limit int) ([]Hit, error) {
 // RunTexts is what the index holds for one run, oldest first (an agent
 // reading a past run: its inputs, steps and outputs as text).
 func (s *Store) RunTexts(id string, max int) ([]string, error) {
+	s.flushSearch()
 	if s.db == nil {
 		return nil, ErrNoSearch
 	}
@@ -535,9 +591,17 @@ func (s *Store) indexEvents(evs []bus.Event) error {
 
 // Close closes the history database.
 func (s *Store) Close() error {
+	s.flushSearch()
+	s.mu.Lock()
+	for id := range s.files {
+		s.closeRunFile(id)
+	}
+	s.mu.Unlock()
 	if s.db == nil {
 		return nil
 	}
+	s.search.mu.Lock() // no batch writes while the database closes
+	defer s.search.mu.Unlock()
 	err := s.db.Close()
 	s.db = nil
 	return err

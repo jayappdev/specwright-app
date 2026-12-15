@@ -21,6 +21,9 @@ type Event struct {
 	Type    string         `json:"type"`
 	Summary string         `json:"summary,omitempty"`
 	Data    map[string]any `json:"-"`
+	// Redacted: the bus's filter has redacted this event (it sets this), so
+	// the store need not do it again (P9)
+	Redacted bool `json:"-"`
 }
 
 // Kind returns the prefix of the event type ("model" for "model.request").
@@ -128,11 +131,16 @@ func (b *Bus) Publish(e Event) Event {
 	if e.TS.IsZero() {
 		e.TS = time.Now()
 	}
+	// the filter (redaction) runs outside the lock: a large event no
+	// longer holds up every other publisher (P9)
+	b.mu.Lock()
+	f := b.filter
+	b.mu.Unlock()
+	if f != nil {
+		f(&e)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.filter != nil {
-		b.filter(&e)
-	}
 	for _, s := range b.subs {
 		if s.match != nil && !s.match(e) {
 			continue

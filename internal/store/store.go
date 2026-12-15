@@ -133,7 +133,9 @@ type LedgerEntry struct {
 
 // Store is rooted at a directory (default: the user config dir).
 type Store struct {
-	ledgerCache ledgerCache // the parsed usage ledger (dbLedgerEntries)
+	ledgerCache ledgerCache         // the parsed usage ledger (dbLedgerEntries)
+	files       map[string]*os.File // open event files of running runs (runFile); under mu
+	search      searchQueue         // events waiting to be indexed (queueSearch)
 	dir         string
 	mu          sync.Mutex
 	red         *Redactor
@@ -289,6 +291,7 @@ func (s *Store) DeleteRun(id string) error {
 	if _, err := s.GetRun(id); err != nil {
 		return err
 	}
+	s.flushSearch() // nothing of it may be indexed after it is deleted
 	if s.db != nil {
 		tx, err := s.db.Begin()
 		if err != nil {
@@ -306,6 +309,7 @@ func (s *Store) DeleteRun(id string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.closeRunFile(id)
 	for _, p := range []string{s.runPath(id), s.metaPath(id)} {
 		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
 			return err
@@ -323,22 +327,61 @@ func (s *Store) appendEvent(e bus.Event) error {
 	if e.RunID == "" {
 		return nil
 	}
-	s.red.Event(&e)
+	if !e.Redacted { // off the bus, it already was (P9)
+		s.red.Event(&e)
+	}
 	b, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f, err := os.OpenFile(s.runPath(e.RunID), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	f, err := s.runFile(e.RunID)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 	if _, err = f.Write(append(b, '\n')); err != nil {
+		s.closeRunFile(e.RunID)
 		return err
 	}
-	return s.dbIndexEvent(e)
+	if e.Type == "run.end" {
+		s.closeRunFile(e.RunID)
+	}
+	s.queueSearch(e)
+	return nil
+}
+
+// maxOpenRunFiles: how many runs' event files stay open between appends.
+const maxOpenRunFiles = 32
+
+// runFile is the open event file of a run, opened on its first event and
+// kept until the run ends: each event reopened it before (P9). s.mu held.
+func (s *Store) runFile(id string) (*os.File, error) {
+	if f := s.files[id]; f != nil {
+		return f, nil
+	}
+	if len(s.files) >= maxOpenRunFiles {
+		for k := range s.files {
+			s.closeRunFile(k)
+		}
+	}
+	f, err := os.OpenFile(s.runPath(id), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if s.files == nil {
+		s.files = map[string]*os.File{}
+	}
+	s.files[id] = f
+	return f, nil
+}
+
+// closeRunFile closes a run's event file if it is open. s.mu held.
+func (s *Store) closeRunFile(id string) {
+	if f := s.files[id]; f != nil {
+		_ = f.Close()
+		delete(s.files, id)
+	}
 }
 
 // Events reads every event recorded for a run.
