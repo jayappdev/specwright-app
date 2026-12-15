@@ -166,6 +166,39 @@ func depsHash(e Extension, s PackageSettings) string {
 
 const marker = ".codegen-installed"
 
+// installTailLines: how many of the installer's last output lines a
+// failure carries.
+const installTailLines = 15
+
+// installHint says in plain words what the usual causes of a failed
+// install mean, from the installer's output (npm and pip codes).
+func installHint(out []string) string {
+	all := strings.Join(out, "\n")
+	has := func(ws ...string) bool {
+		for _, w := range ws {
+			if strings.Contains(all, w) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("Failed to replace env in config"):
+		return "Your .npmrc reads a variable that is not set for programs Workflow Studio starts. Variables with TOKEN, SECRET or PASSWORD in their name are not passed on unless your machine policy lists them in keepEnvVars"
+	case has("E401", "code E401", "401 Unauthorized", "ENEEDAUTH"):
+		return "The package registry asked for a sign-in. If your .npmrc reads the token from a variable such as NPM_TOKEN, Workflow Studio does not pass it on unless your machine policy lists it in keepEnvVars"
+	case has("E403", "403 Forbidden"):
+		return "The package registry or proxy refused the download: check the registry under Packages & proxy and that the package and version are allowed there"
+	case has("E404", "404 Not Found"):
+		return "A package or version was not found in the registry: check its name and version, and the registry under Packages & proxy"
+	case has("SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_GET_ISSUER_CERT", "unable to get local issuer certificate", "CERTIFICATE_VERIFY_FAILED"):
+		return "Your company's proxy certificate is not trusted: set the corporate CA bundle under Packages & proxy"
+	case has("ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "ECONNRESET"):
+		return "The registry could not be reached: check the proxy and registry under Packages & proxy"
+	}
+	return ""
+}
+
 // Installed reports whether absDir already holds e's dependencies.
 func Installed(absDir string, e Extension, s PackageSettings) bool {
 	b, err := os.ReadFile(filepath.Join(absDir, marker))
@@ -201,10 +234,14 @@ func Install(ctx context.Context, root, absDir string, e Extension, s PackageSet
 			return err
 		}
 		pw.Close()
+		var tail []string // the last lines, for the error: "exit status 1" alone says nothing
 		sc := bufio.NewScanner(pr)
 		for sc.Scan() {
 			if l := strings.TrimRight(sc.Text(), " "); l != "" {
 				log(l)
+				if tail = append(tail, textutil.Clip(l, 300)); len(tail) > installTailLines {
+					tail = tail[1:]
+				}
 			}
 		}
 		pr.Close()
@@ -212,7 +249,14 @@ func Install(ctx context.Context, root, absDir string, e Extension, s PackageSet
 			if ctx.Err() != nil {
 				return fmt.Errorf("%s timed out", name)
 			}
-			return fmt.Errorf("%s %s failed: %v", name, args[0], err)
+			msg := fmt.Sprintf("%s %s failed: %v", name, args[0], err)
+			if hint := installHint(tail); hint != "" {
+				msg += ". " + hint
+			}
+			if len(tail) > 0 {
+				msg += "\n" + strings.Join(tail, "\n")
+			}
+			return errors.New(msg)
 		}
 		return nil
 	}
