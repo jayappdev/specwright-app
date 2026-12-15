@@ -69,6 +69,7 @@ import {
   track,
 } from "./Fields.jsx";
 import { Field, Preview } from "./parts.jsx";
+import { OnErrorEditor, onErrorSummary } from "./OnError.jsx";
 export { loopFromInputs } from "./model.jsx";
 
 // --- inspector ----------------------------------------------------------------------------
@@ -808,6 +809,7 @@ function StepInspector({ n }) {
   const advancedSummary = [
     n.model && "model " + n.model,
     n.review && "pauses for review",
+    onErrorSummary(n),
     n.note && "has a note",
   ]
     .filter(Boolean)
@@ -1482,6 +1484,7 @@ function StepInspector({ n }) {
             )}
             {(n.type === "ai" || n.type === "improve") && <LessonsEditor n={n} />}
             {aiStep(n) && <StepGuidance n={n} set={set} />}
+            <OnErrorEditor n={n} set={set} />
             {n.type !== "chat" && (
               <label className="check fl-review">
                 <input

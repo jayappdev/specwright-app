@@ -27,6 +27,7 @@ Settings:
 - **Instructions**: Guidance for this step: how to answer (tone, format, limits).
 - **Skills for this step**: Skill files this step follows, with or without the flow's.
 - **Pause for review**: Stop after this step so you can check or refine the answer.
+- **If it fails (Advanced)**: Try again up to 5 times, waiting longer each time; then stop the steps after it, or go on with a fallback result ({{error}} is what went wrong).
 
 Examples: Summarise a tool's result for the team; Draft from the flow's inputs; Return JSON for the next steps.
 
@@ -168,6 +169,7 @@ Settings:
 - **Sources**: Files, text, inputs, past runs, lessons, web page; each with a name, a priority and words to focus on.
 - **Budget**: Tokens for the whole pack (about 4 characters each); default 8,000.
 - **Condense**: One AI call that turns the pack into a short brief.
+- **If it fails (Advanced)**: Try again up to 5 times, waiting longer each time; then stop the steps after it, or go on with a fallback result ({{error}} is what went wrong).
 
 Examples: A whole flow: handle a refund request.
 
@@ -436,6 +438,7 @@ Settings:
 - **Paths**: A name and a condition each, checked in order.
 - **Otherwise**: Taken when no path matches; connect a step on it, or leave it empty to stop.
 - **Input › Use instead**: Check a variable instead of the connected output.
+- **If it fails (when the AI decides)**: Try again up to 5 times, waiting longer each time; then stop the steps after it, or go on with a fallback result ({{error}} is what went wrong).
 
 Examples: Let the AI decide, and ask when unsure; Errors found, or all clear; Nested conditions; Every path that matches; On text: did the build fail?.
 

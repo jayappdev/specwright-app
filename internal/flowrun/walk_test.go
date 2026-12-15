@@ -17,6 +17,7 @@ import (
 type fakeHost struct {
 	mu       sync.Mutex
 	fail     map[string]bool
+	failN    map[string]int // fail a step's first N runs
 	branches map[string][]string
 	ran      []string // step ids, in order ("x@item" inside a loop)
 	reviewed []string
@@ -34,6 +35,10 @@ func (h *fakeHost) RunStep(ctx context.Context, r *Run, n *flow.Node, d flow.Dat
 	h.ran = append(h.ran, id)
 	if h.fail[n.ID] || h.fail[id] {
 		return "", errors.New("boom")
+	}
+	if h.failN[n.ID] > 0 {
+		h.failN[n.ID]--
+		return "", errors.New("flaky secret")
 	}
 	switch n.Type {
 	case "decision":

@@ -163,7 +163,7 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 		}
 		dd := *d
 		dd.Live = live
-		out, err := h.RunStep(ctx, fr, &n, dd, item)
+		out, err := runStep(ctx, h, fr, &n, dd, item)
 		if partner != "" { // the paired tool's last run is its result
 			fr.Mu.Lock()
 			pr, ok := fr.Paired[partner]
@@ -204,6 +204,9 @@ func Walk(ctx context.Context, h Host, fr *Run, ids []string, li flow.LoopInfo, 
 				d.Branches = map[string][]string{}
 			}
 			d.Branches[id] = bs
+		}
+		if err != nil && flow.GoesOn(n) { // the run goes on with the step's fallback result
+			out, err = carryOn(h, fr, &n, dd, err)
 		}
 		if err != nil {
 			status[id] = "failed"

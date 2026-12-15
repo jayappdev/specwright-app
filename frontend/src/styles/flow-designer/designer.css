@@ -556,3 +556,11 @@
     padding: 4px 9px;
   }
 }
+
+/* Advanced › If it fails: the retry count and wait sit in the sentence */
+.fl-field.fl-onerror .fl-trigger-every select {
+  width: auto;
+}
+.fl-field.fl-onerror .fl-trigger-every input[type="number"] {
+  width: 4.5em;
+}

@@ -29,6 +29,13 @@ const ORDERS = `[
   {"id": "A-1005", "region": "US", "customer": {"name": "Dee", "tier": "gold"}, "status": "open", "total": 310, "date": "2026-11-10", "items": [{"sku": "HD-12", "qty": 2}, {"sku": "KB-01", "qty": 1}]}
 ]`;
 
+// Advanced › If it fails, shared by the steps that call something outside
+// the flow (internal/flow/retry.go).
+const IF_FAILS = [
+  "If it fails (Advanced)",
+  "Try again up to 5 times, waiting longer each time; then stop the steps after it, or go on with a fallback result ({{error}} is what went wrong).",
+];
+
 export const GUIDE = [
   {
     type: "ai",
@@ -54,6 +61,7 @@ export const GUIDE = [
       ["Instructions", "Guidance for this step: how to answer (tone, format, limits)."],
       ["Skills for this step", "Skill files this step follows, with or without the flow's."],
       ["Pause for review", "Stop after this step so you can check or refine the answer."],
+      IF_FAILS,
     ],
     examples: [
       {
@@ -249,6 +257,7 @@ export const GUIDE = [
       ],
       ["Budget", "Tokens for the whole pack (about 4 characters each); default 8,000."],
       ["Condense", "One AI call that turns the pack into a short brief."],
+      IF_FAILS,
     ],
     examples: [
       {
@@ -739,6 +748,7 @@ export const GUIDE = [
       ["Paths", "A name and a condition each, checked in order."],
       ["Otherwise", "Taken when no path matches; connect a step on it, or leave it empty to stop."],
       ["Input › Use instead", "Check a variable instead of the connected output."],
+      ["If it fails (when the AI decides)", IF_FAILS[1]],
     ],
     examples: [
       {
@@ -2395,18 +2405,21 @@ export function toolGuideSection(t) {
     summary: g.summary || t.desc || "",
     when: g.when || [],
     how: g.how || [],
-    settings: (t.params || []).map((p) => [
-      p.name + (p.required ? " (required)" : ""),
-      [
-        p.desc,
-        p.default ? `Default: ${p.default}.` : "",
-        p.enum?.length ? `One of: ${p.enum.join(", ")}.` : "",
-      ]
-        .filter(Boolean)
-        .join(" ") ||
-        p.type ||
-        "string",
-    ]),
+    settings: [
+      ...(t.params || []).map((p) => [
+        p.name + (p.required ? " (required)" : ""),
+        [
+          p.desc,
+          p.default ? `Default: ${p.default}.` : "",
+          p.enum?.length ? `One of: ${p.enum.join(", ")}.` : "",
+        ]
+          .filter(Boolean)
+          .join(" ") ||
+          p.type ||
+          "string",
+      ]),
+      IF_FAILS,
+    ],
     resultLabel: "Result · from the guide (Run example runs the tool)",
     examples: (g.examples || []).map((ex) => ({
       title: ex.title,

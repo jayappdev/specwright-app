@@ -28,6 +28,10 @@ from a chat (a chat's steps can be saved as a flow).
 - **After another flow** finishes, or **when files change**.
 - Runs can pause after AI steps for your review: accept, edit, refine
   with AI or stop.
+- A Tool, AI, Context or AI Decision step can try again when it fails
+  (Advanced › If it fails: up to 5 retries, each wait twice the last),
+  then stop the steps after it or go on with a fallback result
+  (`{{error}}` is what went wrong).
 
 Every run writes its results to `.codegen/runs/<date>/<run id>/`
 (summary, each step's input and output, the outputs).

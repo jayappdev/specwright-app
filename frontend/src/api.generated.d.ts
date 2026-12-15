@@ -2453,6 +2453,10 @@ export interface FlowNode {
   y: number;
   note?: string;
   review?: boolean;
+  retries?: number;
+  retryDelay?: number;
+  onError?: string;
+  errorOutput?: string;
   tool?: string;
   args?: Record<string, string>;
   connector?: string;

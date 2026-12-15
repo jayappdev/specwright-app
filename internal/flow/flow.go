@@ -222,6 +222,16 @@ type Node struct {
 	// Review pauses the run after this step so the user can accept,
 	// iterate or stop.
 	Review bool `json:"review,omitempty"`
+	// What happens when the step fails (tool, ai, context and an AI
+	// decision; see retry.go): Retries runs it again up to this many times,
+	// waiting RetryDelay seconds before the first retry and twice as long
+	// before each one after it. OnError "continue" then lets the run go on
+	// with ErrorOutput (a template; {{error}} is the error) as the step's
+	// result instead of stopping the steps after it.
+	Retries     int    `json:"retries,omitempty"`
+	RetryDelay  int    `json:"retryDelay,omitempty"`
+	OnError     string `json:"onError,omitempty"`
+	ErrorOutput string `json:"errorOutput,omitempty"`
 
 	// tool
 	Tool string            `json:"tool,omitempty"`
@@ -783,6 +793,7 @@ func (c *validator) checkNode(n Node) {
 	case "output":
 		c.checkOutputStep(n, parents)
 	}
+	c.checkOnError(n)
 }
 
 // checkToolStep: a Tool step: its tool, its required parameters, and that it uses what comes before it.

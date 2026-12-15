@@ -115,6 +115,7 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
+  flex-wrap: wrap;
 }
 .fl-trigger-every input[type="number"] {
   width: 6em;
