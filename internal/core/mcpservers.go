@@ -42,11 +42,11 @@ type MCPImportResult struct {
 	Info   string   `json:"info,omitempty"` // the server's own name and version
 }
 
-// ImportMCPServer starts the server, reads its tools and saves them as
+// importMCPServer starts the server, reads its tools and saves them as
 // approved project tools (you chose to import it), replacing the tools an
 // earlier import of the same server made. Workflow Studio runs the server
 // for each call; no agent CLI loads it.
-func (h *Hub) ImportMCPServer(s extension.MCPServer) (MCPImportResult, error) {
+func (h *Hub) importMCPServer(s extension.MCPServer) (MCPImportResult, error) {
 	root, err := h.need()
 	if err != nil {
 		return MCPImportResult{}, err
@@ -92,8 +92,8 @@ func (h *Hub) ImportMCPServer(s extension.MCPServer) (MCPImportResult, error) {
 	return res, nil
 }
 
-// RemoveMCPServer deletes the project tools a server's tools became.
-func (h *Hub) RemoveMCPServer(name string) ([]string, error) {
+// removeMCPServer deletes the project tools a server's tools became.
+func (h *Hub) removeMCPServer(name string) ([]string, error) {
 	if _, err := h.need(); err != nil {
 		return nil, err
 	}

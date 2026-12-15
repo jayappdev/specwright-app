@@ -293,6 +293,64 @@ export function createMockBackend(methods) {
   // "allowed in this conversation" tools, which conversation a run is in,
   // and the live prompt run's policy
   const permRules = [];
+  // the record of approvals and admin actions (core/audit.go): newest last
+  const auditLog = [
+    {
+      at: new Date(Date.now() - 86400000).toISOString(),
+      workspace: "",
+      actor: "you",
+      action: "admin.lock",
+      subject: "the admin key",
+      decision: "locked",
+    },
+    {
+      at: new Date(Date.now() - 7200000).toISOString(),
+      workspace: "/demo",
+      actor: "you",
+      action: "tool.approved",
+      subject: "corp-sonar-gate",
+      decision: "approved",
+      detail: "script tool, fingerprint 3f2a8c1e7b3d",
+    },
+    {
+      at: new Date(Date.now() - 3600000).toISOString(),
+      workspace: "/demo",
+      actor: "you",
+      action: "permission.answered",
+      subject: "WebFetch",
+      decision: "allowed once",
+      detail: "https://example.com/api",
+      run: "20261110-142233-3f2a8c1e",
+    },
+  ];
+  const auditAdd = (action, subject, decision = "", detail = "", run = "") =>
+    auditLog.push({
+      at: new Date().toISOString(),
+      workspace: "/demo",
+      actor: "you",
+      action,
+      subject,
+      decision,
+      detail,
+      run,
+    });
+  const auditPick = (q = {}) => {
+    const since = q.since ? new Date(q.since + "T00:00") : null,
+      text = (q.text || "").toLowerCase().trim();
+    return auditLog
+      .filter(
+        (e) =>
+          (!since || new Date(e.at) >= since) &&
+          (!q.kind || e.action === q.kind || e.action.startsWith(q.kind + ".")) &&
+          (!text ||
+            [e.actor, e.action, e.subject, e.decision, e.detail, e.run]
+              .join(" ")
+              .toLowerCase()
+              .includes(text)),
+      )
+      .slice()
+      .reverse();
+  };
   const convAllowed = {};
   const runConv = {};
   let curPolicy = null;
@@ -7367,6 +7425,7 @@ export function createMockBackend(methods) {
     },
     async LockAdmin() {
       unlocked = false;
+      auditAdd("admin.lock", "the admin key", "locked");
     },
     async AdminPolicySnippet() {
       if (!adm.key) throw new Error("create an admin key first");
@@ -7559,6 +7618,7 @@ export function createMockBackend(methods) {
       const e = extensions().find((x) => x.name === name);
       if (!e) throw new Error(`no extension named "${name}"`);
       const rec = { ...e, approved: true, status: "untested", approvedAt: now() };
+      auditAdd("tool.approved", name, "approved", (e.kind || "script") + " tool");
       const k = db.exts.findIndex((x) => x.name === name);
       if (k >= 0) db.exts[k] = rec;
       else db.exts.push(rec);
@@ -9405,6 +9465,7 @@ export function createMockBackend(methods) {
     async DecideFlow(id, d) {
       const l = flowLive.get(id);
       if (!l?.decide) throw new Error("the run is not waiting for a review");
+      auditAdd("flow.review", l.flowName || id, d.action, d.prompt || d.command || "", id);
       l.decide(d);
     },
     async StopFlowRun(id) {
@@ -10782,6 +10843,18 @@ export function createMockBackend(methods) {
     async RemoveProjectPermission(tool, match) {
       const i = permRules.findIndex((r) => r.tool === tool && (r.match || "") === (match || ""));
       if (i >= 0) permRules.splice(i, 1);
+      auditAdd("permission.rule-removed", tool, "", match ? "only " + match : "any use");
+    },
+    async AuditRecord(q) {
+      await wait(60);
+      const all = auditPick(q || {});
+      return { entries: all.slice(0, q?.limit || 500), total: all.length, intact: true };
+    },
+    async ExportAudit(q, format) {
+      const es = auditPick(q || {}).reverse();
+      const path = "/Users/you/Downloads/workflow-studio-audit." + (format === "jsonl" ? "jsonl" : "csv");
+      auditAdd("audit.exported", path, "", `${es.length} entries as ${format === "jsonl" ? "jsonl" : "csv"}`);
+      return path;
     },
     async AnswerPermission(id, decision, note) {
       const r = pendingPerms.get(id);

@@ -123,15 +123,20 @@ func (h *Hub) askPermissionUI(ctx context.Context, req extension.PermissionReque
 		ev.RunID = fr
 	}
 	h.Bus.Publish(ev)
-	resolved := func(d PermissionDecision) {
+	resolved := func(d PermissionDecision, why string) {
 		h.Bus.Publish(bus.Event{Type: "permission.resolved", RunID: ev.RunID, Step: ev.Step, Summary: req.Tool + ": " + permWords[d],
 			Data: map[string]any{"id": id, "tool": req.Tool, "decision": string(d)}})
+		h.audit("permission.answered", req.Tool, permWords[d], strings.TrimSpace(textutil.ClipLine(h.Store.Redactor().String(permTarget(req.Input)), 200)+" "+why), ev.RunID)
 	}
 	t := time.NewTimer(AskPermissionTimeout)
 	defer t.Stop()
 	select {
 	case a := <-ch:
-		resolved(a.decision)
+		why := ""
+		if n := strings.TrimSpace(a.note); n != "" && a.decision == Deny {
+			why = "(" + textutil.ClipLine(n, 200) + ")"
+		}
+		resolved(a.decision, why)
 		switch a.decision {
 		case AllowForConversation:
 			if h.allowInConversation(ctx, req.Tool) {
@@ -171,10 +176,10 @@ func (h *Hub) askPermissionUI(ctx context.Context, req extension.PermissionReque
 		}
 		return extension.PermissionAnswer{Message: msg}
 	case <-t.C:
-		resolved(Deny)
+		resolved(Deny, "(no answer in time)")
 		return extension.PermissionAnswer{Message: "No answer from the user within " + AskPermissionTimeout.String() + "; " + req.Tool + " was not run."}
 	case <-ctx.Done():
-		resolved(Deny)
+		resolved(Deny, "(the run stopped before an answer)")
 		return extension.PermissionAnswer{Message: "The request was cancelled."}
 	}
 }

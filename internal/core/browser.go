@@ -19,14 +19,14 @@ import (
 // BrowserState is the allowlist, the browser found and the session.
 func (h *Hub) BrowserState() browser.State { return h.Browser.State() }
 
-// SetBrowserDomains saves the domains browse_page may read.
-func (h *Hub) SetBrowserDomains(domains []string) (browser.State, error) {
+// setBrowserDomains saves the domains browse_page may read.
+func (h *Hub) setBrowserDomains(domains []string) (browser.State, error) {
 	return h.Browser.SetDomains(domains)
 }
 
-// SetBrowserSignInHosts saves the sign-in hosts (an identity provider's)
+// setBrowserSignInHosts saves the sign-in hosts (an identity provider's)
 // reads may pass through.
-func (h *Hub) SetBrowserSignInHosts(hosts []string) (browser.State, error) {
+func (h *Hub) setBrowserSignInHosts(hosts []string) (browser.State, error) {
 	return h.Browser.SetSignInHosts(hosts)
 }
 

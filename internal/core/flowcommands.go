@@ -149,9 +149,9 @@ func (h *Hub) FlowCommands(id string) ([]FlowCommand, error) {
 	return h.flowCommands(root, f), nil
 }
 
-// ApproveFlowCommands approves the commands of these steps of a saved flow,
+// approveFlowCommands approves the commands of these steps of a saved flow,
 // as they are written now, for the open project.
-func (h *Hub) ApproveFlowCommands(id string, steps []string) ([]FlowCommand, error) {
+func (h *Hub) approveFlowCommands(id string, steps []string) ([]FlowCommand, error) {
 	root, err := h.need()
 	if err != nil {
 		return nil, err

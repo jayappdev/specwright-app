@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -99,6 +100,28 @@ func (a *App) ProjectPermissions() ([]core.PermissionRule, error) { return a.hub
 // RemoveProjectPermission removes an "always allow" rule.
 func (a *App) RemoveProjectPermission(tool, match string) error {
 	return a.hub.RemoveProjectPermission(tool, match)
+}
+
+// AuditRecord lists the record of approvals and admin actions, newest
+// first, for Settings › Approvals.
+func (a *App) AuditRecord(q core.AuditQuery) (core.AuditView, error) { return a.hub.AuditRecord(q) }
+
+// ExportAudit asks where to save the record's entries that q picks, as
+// csv or jsonl, and writes them. It gives the path ("" when the dialog
+// was cancelled).
+func (a *App) ExportAudit(q core.AuditQuery, format string) (string, error) {
+	if format != "jsonl" {
+		format = "csv"
+	}
+	name := "workflow-studio-audit-" + time.Now().Format("2006-01-02") + "." + format
+	p, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{DefaultFilename: name, Title: "Export the record of approvals and admin actions"})
+	if err != nil || p == "" {
+		return "", err
+	}
+	if _, err := a.hub.WriteAudit(p, q, format); err != nil {
+		return "", err
+	}
+	return p, nil
 }
 
 // AnswerPermission answers a "permission.request": decision is once, run,

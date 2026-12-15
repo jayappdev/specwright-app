@@ -31,8 +31,8 @@ type ArchiveResult struct {
 	Moved []string `json:"moved"` // workspace-relative paths that were moved
 }
 
-// ArchiveTool deletes a project tool by moving it to the archive.
-func (h *Hub) ArchiveTool(name string) (ArchiveResult, error) {
+// archiveTool deletes a project tool by moving it to the archive.
+func (h *Hub) archiveTool(name string) (ArchiveResult, error) {
 	root, err := h.need()
 	if err != nil {
 		return ArchiveResult{}, err

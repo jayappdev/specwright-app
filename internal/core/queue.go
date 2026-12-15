@@ -484,8 +484,8 @@ func (h *Hub) QueueItemAction(stepID, id, action, note string) (StepQueueView, e
 // at its run's gate when one waits there, else directly.
 func (h *Hub) ApproveQueue(stepID string) error { return h.ApproveQueueAs(stepID, "") }
 
-// ApproveQueueAs is ApproveQueue as a named person ("" = git's user.name).
-func (h *Hub) ApproveQueueAs(stepID, by string) error {
+// approveQueueAs is ApproveQueue as a named person ("" = git's user.name).
+func (h *Hub) approveQueueAs(stepID, by string) error {
 	v, err := h.StepQueue(stepID)
 	if err != nil {
 		return err

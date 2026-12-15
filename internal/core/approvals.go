@@ -292,9 +292,9 @@ func (h *Hub) saveProjectPermissions(rules []PermissionRule) error {
 	return os.WriteFile(f, append(b, '\n'), 0o644)
 }
 
-// AddProjectPermission saves an "always allow" rule (a rule already there
+// addProjectPermission saves an "always allow" rule (a rule already there
 // is not added twice).
-func (h *Hub) AddProjectPermission(r PermissionRule) error {
+func (h *Hub) addProjectPermission(r PermissionRule) error {
 	r.Tool = strings.TrimSpace(r.Tool)
 	if r.Tool == "" {
 		return errors.New("which tool?")
@@ -317,8 +317,8 @@ func (h *Hub) AddProjectPermission(r PermissionRule) error {
 	return h.saveProjectPermissions(append(rules, r))
 }
 
-// RemoveProjectPermission removes the rule for tool and match.
-func (h *Hub) RemoveProjectPermission(tool, match string) error {
+// removeProjectPermission removes the rule for tool and match.
+func (h *Hub) removeProjectPermission(tool, match string) error {
 	h.perms.mu.Lock()
 	defer h.perms.mu.Unlock()
 	rules, err := h.ProjectPermissions()

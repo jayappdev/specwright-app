@@ -114,9 +114,9 @@ func (h *Hub) FlowAIActions(id string) (FlowAIActions, error) {
 	return FlowAIActions{HasAI: flowHasAI(f), Allowed: allowed}, nil
 }
 
-// SetFlowAIActions sets what a saved flow's AI steps may do unasked (a
+// setFlowAIActions sets what a saved flow's AI steps may do unasked (a
 // person's choice in the app; agents cannot call it).
-func (h *Hub) SetFlowAIActions(id string, kinds []string) (FlowAIActions, error) {
+func (h *Hub) setFlowAIActions(id string, kinds []string) (FlowAIActions, error) {
 	root, err := h.need()
 	if err != nil {
 		return FlowAIActions{}, err

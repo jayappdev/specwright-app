@@ -116,9 +116,9 @@ func (h *Hub) ProjectSecrets() ([]ProjectSecret, error) {
 	return out, nil
 }
 
-// SetProjectSecret saves (or replaces) a project secret; an empty value
+// setProjectSecret saves (or replaces) a project secret; an empty value
 // keeps the value and changes only the description.
-func (h *Hub) SetProjectSecret(name, value, desc string) error {
+func (h *Hub) setProjectSecret(name, value, desc string) error {
 	root, err := h.need()
 	if err != nil {
 		return err
@@ -152,8 +152,8 @@ func (h *Hub) SetProjectSecret(name, value, desc string) error {
 	return writeProjectSecrets(root, pf)
 }
 
-// DeleteProjectSecret removes a project secret.
-func (h *Hub) DeleteProjectSecret(name string) error {
+// deleteProjectSecret removes a project secret.
+func (h *Hub) deleteProjectSecret(name string) error {
 	root, err := h.need()
 	if err != nil {
 		return err

@@ -242,3 +242,50 @@
   margin: 8px 0;
   padding-left: 18px;
 }
+/* Settings › Approvals: the record of approvals and admin actions */
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.audit-filters input[type="search"] {
+  flex: 1 1 180px;
+}
+.audit-since {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.audit-table-wrap {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.audit-table th,
+.audit-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.audit-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  font-weight: 600;
+}
+.audit-when {
+  white-space: nowrap;
+}
+.audit-detail {
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}

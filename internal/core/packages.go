@@ -65,9 +65,9 @@ func (h *Hub) PackageSettings() (PackageView, error) {
 	return v, nil
 }
 
-// SavePackageSettings stores overrides in .codegen/packages.json (proxy
+// savePackageSettings stores overrides in .codegen/packages.json (proxy
 // credentials stay in memory) and refreshes the Maven settings file.
-func (h *Hub) SavePackageSettings(s extension.PackageSettings) error {
+func (h *Hub) savePackageSettings(s extension.PackageSettings) error {
 	root, err := h.need()
 	if err != nil {
 		return err

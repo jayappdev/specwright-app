@@ -393,9 +393,9 @@ func (h *Hub) PreviewSchedule(s flow.Schedule) ([]time.Time, error) {
 	return s.Upcoming(now, now, 5), nil
 }
 
-// SaveTriggerSecrets keeps secret values for a trigger's runs, encrypted on
+// saveTriggerSecrets keeps secret values for a trigger's runs, encrypted on
 // this computer; an empty value forgets one. It returns the names saved.
-func (h *Hub) SaveTriggerSecrets(flowID, triggerID string, values map[string]string) ([]string, error) {
+func (h *Hub) saveTriggerSecrets(flowID, triggerID string, values map[string]string) ([]string, error) {
 	root, err := h.need()
 	if err != nil {
 		return nil, err

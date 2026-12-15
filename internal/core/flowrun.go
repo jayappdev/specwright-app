@@ -250,8 +250,8 @@ func (h *Hub) FlowRuns(limit int) ([]store.Run, error) {
 	return out, nil
 }
 
-// DecideFlow answers a paused run.
-func (h *Hub) DecideFlow(runID string, d FlowDecision) error {
+// decideFlow answers a paused run.
+func (h *Hub) decideFlow(runID string, d FlowDecision) error {
 	h.mu.RLock()
 	fr := h.flowRuns[runID]
 	h.mu.RUnlock()

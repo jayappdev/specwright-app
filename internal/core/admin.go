@@ -141,21 +141,50 @@ func (ad *adminService) unlocked() bool {
 
 func (h *Hub) AdminStatus() AdminStatus { return h.admin.AdminStatus() }
 func (h *Hub) CreateAdminKey(name, passphrase string) (AdminStatus, error) {
-	return h.admin.CreateAdminKey(name, passphrase)
+	st, err := h.admin.CreateAdminKey(name, passphrase)
+	if err == nil {
+		h.audit("admin.key-created", name, "", "", "", true)
+	}
+	return st, err
 }
 func (h *Hub) UnlockAdmin(passphrase string) (AdminStatus, error) {
-	return h.admin.UnlockAdmin(passphrase)
+	st, err := h.admin.UnlockAdmin(passphrase)
+	h.audit("admin.unlock", "the admin key", map[bool]string{true: "unlocked", false: "refused"}[err == nil], "", "", true)
+	return st, err
 }
-func (h *Hub) LockAdmin()                          { h.admin.LockAdmin() }
+func (h *Hub) LockAdmin() {
+	h.admin.LockAdmin()
+	h.audit("admin.lock", "the admin key", "locked", "", "", true)
+}
 func (h *Hub) AdminPolicySnippet() (string, error) { return h.admin.AdminPolicySnippet() }
 func (h *Hub) TrustAdminKey(name, publicKey string) error {
-	return h.admin.TrustAdminKey(name, publicKey)
+	err := h.admin.TrustAdminKey(name, publicKey)
+	if err == nil {
+		h.audit("admin.key-trusted", name, "trusted", "", "", true)
+	}
+	return err
 }
-func (h *Hub) UntrustAdminKey(id string) error { return h.admin.UntrustAdminKey(id) }
+func (h *Hub) UntrustAdminKey(id string) error {
+	err := h.admin.UntrustAdminKey(id)
+	if err == nil {
+		h.audit("admin.key-untrusted", id, "untrusted", "", "", true)
+	}
+	return err
+}
 func (h *Hub) SaveManagedTool(e extension.Extension) (extension.Extension, error) {
-	return h.admin.SaveManagedTool(e)
+	saved, err := h.admin.SaveManagedTool(e)
+	if err == nil {
+		h.audit("admin.managed-tool-saved", e.Name, "", "fingerprint "+shortHash(saved.Fingerprint()), "", true)
+	}
+	return saved, err
 }
-func (h *Hub) DeleteManagedTool(name string) error    { return h.admin.DeleteManagedTool(name) }
+func (h *Hub) DeleteManagedTool(name string) error {
+	err := h.admin.DeleteManagedTool(name)
+	if err == nil {
+		h.audit("admin.managed-tool-deleted", name, "", "", "", true)
+	}
+	return err
+}
 func (h *Hub) managedTools() []extension.Extension    { return h.admin.managedTools() }
 func (h *Hub) managedRunnable() []extension.Extension { return h.admin.managedRunnable() }
 func (h *Hub) isManagedName(name string) bool         { return h.admin.isManagedName(name) }

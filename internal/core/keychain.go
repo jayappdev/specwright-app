@@ -205,9 +205,9 @@ func kcForgetRef(ref flow.KeychainRef) { kc.Lock(); delete(kc.m, kcKey(ref)); kc
 
 func kcForget(name string) { kcForgetRef(ownRef(name)) }
 
-// SaveSecretToKeychain keeps a secret value in the system keychain so later
+// saveSecretToKeychain keeps a secret value in the system keychain so later
 // sessions (and flow runs) find it without asking.
-func (h *Hub) SaveSecretToKeychain(name, value string) error {
+func (h *Hub) saveSecretToKeychain(name, value string) error {
 	if strings.TrimSpace(name) == "" || value == "" {
 		return errors.New("a name and a value are needed")
 	}
@@ -216,8 +216,8 @@ func (h *Hub) SaveSecretToKeychain(name, value string) error {
 	return keychainWrite(ownRef(name), value)
 }
 
-// RemoveSecretFromKeychain deletes a stored value.
-func (h *Hub) RemoveSecretFromKeychain(name string) error {
+// removeSecretFromKeychain deletes a stored value.
+func (h *Hub) removeSecretFromKeychain(name string) error {
 	defer kcForget(name)
 	return keychainRemove(ownRef(name))
 }

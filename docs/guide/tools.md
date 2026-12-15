@@ -57,6 +57,14 @@ The list shows the servers found in the project's `.mcp.json` and `.vscode/mcp.j
 
 When Claude Code wants a tool it has no standing permission for (a write outside the project, a web fetch, a tool that is not pre-allowed), the CLI calls agentbridge's `permission_prompt` tool (`--permission-prompt-tool mcp__agentbridge__permission_prompt`), and the app asks you on top of whatever screen you are on: **Allow once**, **Allow for this run** (that tool, until the run ends) or **Deny**, optionally with a note telling the AI what to do instead. The run waits up to 10 minutes. Before this, `-p` mode denied such tools silently, so setups went wrong without anyone being asked. The headless runner asks on the terminal, or takes `-permissions allow|deny` for unattended runs. Copilot CLI has no permission callback; it runs with its own allow rules.
 
+### The record of approvals and admin actions
+
+Settings › Approvals keeps a record of who decided what, and when: each answer to a permission request (with what the tool wanted to do, and the note if you denied it), each "always allow" rule added or removed, each answer to a flow's review, each tool or MCP server approved, deleted or archived, the steps and AI actions you approved in a flow, Spec queues approved in someone's name, secrets saved or removed (their names, never their values), and the admin key's use (created, unlocked or refused, locked, keys trusted, managed tools saved or deleted, package and browser settings). The Spec records' approvals of this project's features (`record.jsonl`) are shown beside them, marked as Spec.
+
+- "Who" is the computer's user name, or the person named on an approval.
+- Filter by kind, a word or a date, this project or all of them, and **Export as CSV** or **Export as JSON lines** (everything that matches, oldest first; the export itself is recorded).
+- The record is `audit.jsonl` in the app's data folder, shared by the app and the background runner. Entries are only ever added, and each holds a check (SHA-256) of the one before it: if a line is changed or removed outside the app, Settings says which entry no longer follows. It shows that the record was changed; it cannot stop someone with access to the file from rewriting all of it.
+
 In the Playground, an answer that asks you something gets quick replies (*Yes, go ahead*, *No*, *Explain the options first*) and a reply box; every finished answer can be replied to, which continues the conversation.
 
 ## Choosing models

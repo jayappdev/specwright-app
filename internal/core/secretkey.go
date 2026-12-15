@@ -127,10 +127,10 @@ func (h *Hub) SecretKeyStatus() SecretKeyStatus {
 	return SecretKeyStatus{Store: "keychain"} // made there on first use
 }
 
-// ProtectSecretKey locks the file-kept key with a passphrase: the plain
+// protectSecretKey locks the file-kept key with a passphrase: the plain
 // file is replaced by an encrypted one, and the key stays unlocked for
 // this session.
-func (h *Hub) ProtectSecretKey(passphrase string) (SecretKeyStatus, error) {
+func (h *Hub) protectSecretKey(passphrase string) (SecretKeyStatus, error) {
 	if len(passphrase) < 10 {
 		return h.SecretKeyStatus(), errors.New("use a passphrase of at least 10 characters")
 	}

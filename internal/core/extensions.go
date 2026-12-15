@@ -268,8 +268,8 @@ func (h *Hub) SaveExtension(e extension.Extension) (extension.Extension, error) 
 	return saved, nil
 }
 
-// ApproveExtension approves an ext:* npm script at its current contents.
-func (h *Hub) ApproveExtension(name string) (extension.Extension, error) {
+// approveExtension approves an ext:* npm script at its current contents.
+func (h *Hub) approveExtension(name string) (extension.Extension, error) {
 	if _, err := h.need(); err != nil {
 		return extension.Extension{}, err
 	}
@@ -302,8 +302,8 @@ func (h *Hub) ApproveExtension(name string) (extension.Extension, error) {
 	return h.extStore().Approve(name)
 }
 
-// DeleteExtension removes an extension from extensions.json.
-func (h *Hub) DeleteExtension(name string) error {
+// deleteExtension removes an extension from extensions.json.
+func (h *Hub) deleteExtension(name string) error {
 	if _, err := h.need(); err != nil {
 		return err
 	}

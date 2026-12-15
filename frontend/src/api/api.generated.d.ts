@@ -279,6 +279,21 @@ export interface CoreAttachment {
   kind: string;
 }
 
+export interface CoreAuditQuery {
+  allProjects?: boolean;
+  since?: string;
+  kind?: string;
+  text?: string;
+  limit?: number;
+}
+
+export interface CoreAuditView {
+  entries: (StoreAuditEntry)[];
+  total: number;
+  intact: boolean;
+  problem?: string;
+}
+
 export interface CoreBaseline {
   path: string;
   exists: boolean;
@@ -3023,6 +3038,20 @@ export interface SpeckitInfo {
   error: string;
 }
 
+export interface StoreAuditEntry {
+  at: string;
+  workspace?: string;
+  actor?: string;
+  action: string;
+  subject?: string;
+  decision?: string;
+  detail?: string;
+  run?: string;
+  source?: string;
+  prev?: string;
+  hash?: string;
+}
+
 export interface StoreBackupFile {
   name: string;
   path: string;
@@ -3384,6 +3413,7 @@ export interface Backend {
   ArchiveTool(a1: string): Promise<CoreArchiveResult>;
   AssignStep(a1: string, a2: (string)[], a3: string, a4: string): Promise<CoreHarnessView>;
   AttachChatFile(a1: string, a2: string, a3: string, a4: string): Promise<ChatData>;
+  AuditRecord(a1: CoreAuditQuery): Promise<CoreAuditView>;
   BackupHistoryNow(): Promise<StoreBackupFile>;
   BringInFolder(a1: string): Promise<LibraryReport>;
   BrowserSignIn(a1: string): Promise<void>;
@@ -3453,6 +3483,7 @@ export interface Backend {
   EstimateWorkflow(): Promise<CoreWorkflowEstimate>;
   ExecutedIn(a1: (string)[]): Promise<string>;
   ExistingFiles(a1: (string)[]): Promise<(string)[]>;
+  ExportAudit(a1: CoreAuditQuery, a2: string): Promise<string>;
   ExportChangeReport(a1: string, a2: string): Promise<string>;
   ExportChatMemory(a1: string): Promise<string>;
   ExportChatSession(a1: string, a2: string): Promise<string>;
