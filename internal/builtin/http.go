@@ -41,6 +41,8 @@ func SendsOut(name string, a map[string]any) (bool, string) {
 			return false, ""
 		}
 		return true, m + " " + x.str("url")
+	case "http_batch":
+		return httpBatchSendsOut(x)
 	case "notify":
 		ch := strings.ToLower(firstStr(strings.TrimSpace(x.str("channel")), "desktop"))
 		if ch == "desktop" {
@@ -84,20 +86,24 @@ func localHost(h string) bool {
 	return h == "localhost" || h == "127.0.0.1" || h == "::1" || strings.HasSuffix(h, ".localhost")
 }
 
-func httpRequest(ctx context.Context, b *Box, a args) (string, error) {
+// prepareRequest builds one request from http_request's arguments: the
+// address and query, the method, a body or JSON, headers, and the
+// authentication from a secret (never a header the caller writes).
+// http_batch builds each of its requests with it.
+func (b *Box) prepareRequest(ctx context.Context, a args) (*http.Request, error) {
 	raw, err := a.need("url")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", errors.New("url must be an absolute http(s) address")
+		return nil, errors.New("url must be an absolute http(s) address")
 	}
 	method := strings.ToUpper(firstStr(strings.TrimSpace(a.str("method")), "GET"))
 	switch method {
 	case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS":
 	default:
-		return "", fmt.Errorf("method must be GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS, not %q", method)
+		return nil, fmt.Errorf("method must be GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS, not %q", method)
 	}
 	if q, ok := a["query"].(map[string]any); ok {
 		vals := u.Query()
@@ -113,7 +119,7 @@ func httpRequest(ctx context.Context, b *Box, a args) (string, error) {
 		j := a["json"]
 		if s, ok := j.(string); ok { // JSON given as text
 			if !json.Valid([]byte(s)) {
-				return "", errors.New("json is not valid JSON")
+				return nil, errors.New("json is not valid JSON")
 			}
 			body = strings.NewReader(s)
 		} else {
@@ -125,14 +131,11 @@ func httpRequest(ctx context.Context, b *Box, a args) (string, error) {
 		body = strings.NewReader(a.str("body"))
 	}
 	if body != nil && (method == "GET" || method == "HEAD") {
-		return "", errors.New("a GET or HEAD request has no body; use POST, PUT or PATCH")
+		return nil, errors.New("a GET or HEAD request has no body; use POST, PUT or PATCH")
 	}
-	timeout := time.Duration(a.num("timeout_seconds", 30, 1, 300)) * time.Second
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	req.Header.Set("User-Agent", "FlowWright/1 (http_request)")
 	req.Header.Set("Accept", "application/json, text/plain;q=0.9, */*;q=0.5")
@@ -142,18 +145,18 @@ func httpRequest(ctx context.Context, b *Box, a args) (string, error) {
 	if h, ok := a["headers"].(map[string]any); ok {
 		for _, k := range sortedKeys(h) {
 			if strings.EqualFold(k, "authorization") {
-				return "", errors.New("give authentication with auth_secret (the name of a secret), not as a header")
+				return nil, errors.New("give authentication with auth_secret (the name of a secret), not as a header")
 			}
 			req.Header.Set(k, fmt.Sprint(h[k]))
 		}
 	}
 	if name := strings.TrimSpace(a.str("auth_secret")); name != "" {
 		if u.Scheme != "https" && !localHost(u.Hostname()) {
-			return "", errors.New("a secret is only sent over https (or to this computer)")
+			return nil, errors.New("a secret is only sent over https (or to this computer)")
 		}
 		v, err := b.secretValue(ctx, name)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		scheme := firstStr(strings.TrimSpace(a.str("auth_scheme")), "Bearer")
 		switch {
@@ -165,6 +168,18 @@ func httpRequest(ctx context.Context, b *Box, a args) (string, error) {
 			req.Header.Set("Authorization", scheme+" "+v)
 		}
 	}
+	return req, nil
+}
+
+func httpRequest(ctx context.Context, b *Box, a args) (string, error) {
+	timeout := time.Duration(a.num("timeout_seconds", 30, 1, 300)) * time.Second
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	req, err := b.prepareRequest(ctx, a)
+	if err != nil {
+		return "", err
+	}
+	u, method := req.URL, req.Method
 	resp, err := b.client(timeout).Do(req)
 	if err != nil {
 		return "", fmt.Errorf("the request failed: %v", err)

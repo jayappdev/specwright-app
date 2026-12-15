@@ -75,6 +75,7 @@ const EXAMPLES = {
     data: { name: "Ada", rows: [{ item: "Tea" }, { item: "Cake" }] },
   },
   http_request: { url: "https://example.com", format: "json" },
+  http_batch: { url: "https://example.com/?page={{id}}", items: [{ id: 1 }, { id: 2 }], format: "text" },
   notify: { title: "Hello from FlowWright", message: "Built-in notify works" },
   state_store: { store: "example", action: "list" },
   todo_list: {

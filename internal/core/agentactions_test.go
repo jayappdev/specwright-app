@@ -99,6 +99,13 @@ func TestAgentLocalFetchNeedsAPersonsYes(t *testing.T) {
 	if _, err := h.RunBuiltin(context.Background(), "html_extract", map[string]any{"url": "http://169.254.169.254/", "fields": map[string]any{"b": "body"}}); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Fatalf("html_extract metadata address: %v", err)
 	}
+	// http_batch: every address counts, not only a url argument; one
+	// question for the batch
+	asked, answer = nil, false
+	batch := map[string]any{"requests": []any{"https://example.com/a", srv.URL + "/b", srv.URL + "/c"}}
+	if out, err := h.RunBuiltin(context.Background(), "http_batch", batch); err == nil || len(asked) != 1 || !strings.Contains(asked[0], "http_batch: The AI wants to open 127.0.0.1") {
+		t.Fatalf("http_batch to this computer was not asked once: %q %v %v", out, err, asked)
+	}
 }
 
 // Commands do not inherit the app's secrets (item 5); the policy can keep one.

@@ -68,7 +68,7 @@ export function guessCategory(name = "", desc = "") {
 }
 
 const BUILTIN = {
-  connector: ["fetch_webpage", "http_request", "query_data", "notify"],
+  connector: ["fetch_webpage", "http_request", "http_batch", "query_data", "notify"],
   transformer: [
     "chart",
     "table",

@@ -64,30 +64,51 @@ func (h *Hub) agentActionAllowed(ctx context.Context, name string, args map[stri
 }
 
 // agentNetworkAllowed asks a person before an agent's fetch_webpage,
-// http_request or html_extract reaches this computer or a private network (item 4: SSRF):
+// http_request, http_batch or html_extract reaches this computer or a
+// private network (item 4: SSRF):
 // a page the AI read could steer it to a local admin page or an intranet
 // service. Flow steps were approved with the flow and are not asked;
 // link-local and cloud metadata addresses are refused for everyone
 // (builtin/netguard.go).
 func (h *Hub) agentNetworkAllowed(ctx context.Context, name string, args map[string]any) error {
-	if (name != "fetch_webpage" && name != "http_request" && name != "html_extract") || ctx.Value(byPersonKey{}) != nil {
+	switch name {
+	case "fetch_webpage", "http_request", "http_batch", "html_extract":
+	default:
+		return nil
+	}
+	if ctx.Value(byPersonKey{}) != nil {
 		return nil
 	}
 	if sends, _ := builtin.SendsOut(name, args); sends {
 		return nil // agentOutwardAllowed has asked already
 	}
-	raw, _ := args["url"].(string)
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Hostname() == "" {
-		return nil // the tool reports the bad URL itself
+	// Every address the call opens; one question names all the private
+	// ones (a batch may hold many).
+	var private []string
+	seen := map[string]bool{}
+	for _, raw := range builtin.URLsOf(name, args) {
+		u, err := url.Parse(raw)
+		if err != nil || u.Hostname() == "" || seen[u.Host] {
+			continue // the tool reports a bad URL itself
+		}
+		seen[u.Host] = true
+		if in, _ := builtin.PrivateHost(ctx, u.Hostname()); in {
+			private = append(private, u.Host)
+		}
 	}
-	if in, _ := builtin.PrivateHost(ctx, u.Hostname()); !in || h.preApproved(ctx, AILocalNet) {
+	if len(private) == 0 || h.preApproved(ctx, AILocalNet) {
 		return nil
 	}
 	agent := h.askingAgent(ctx)
-	what := "open " + u.Host + ", an address on this computer or a private network"
-	ans := h.AskPermission(ctx, extension.PermissionRequest{Agent: agent, Tool: name,
-		Input: map[string]any{"description": "The AI wants to " + what, "url": raw}})
+	what := "open " + private[0] + ", an address on this computer or a private network"
+	if len(private) > 1 {
+		what = "open " + strings.Join(private, ", ") + ": addresses on this computer or a private network"
+	}
+	input := map[string]any{"description": "The AI wants to " + what}
+	if raw, ok := args["url"].(string); ok {
+		input["url"] = raw
+	}
+	ans := h.AskPermission(ctx, extension.PermissionRequest{Agent: agent, Tool: name, Input: input})
 	if !ans.Allow {
 		return fmt.Errorf("not allowed: %s", textutil.FirstNonEmpty(ans.Message, "the person did not let the AI "+what))
 	}

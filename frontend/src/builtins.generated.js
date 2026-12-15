@@ -1889,6 +1889,91 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "http_batch",
+    "title": "HTTP requests in a batch",
+    "group": "web",
+    "description": "Send many HTTP requests a few at a time, with a rate limit and retries (busy servers, 429 with Retry-After), and get each answer as JSON. Give requests (addresses, or {url, method, json…}) or url with {{field}} filled from each of items. Shared method, headers, query and auth_secret as in http_request; GET and HEAD run at once, others need approval. fields keeps only those parts of each JSON answer.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "auth_scheme": {
+          "description": "Bearer (default), Basic, Token or header:X-Api-Key",
+          "type": "string"
+        },
+        "auth_secret": {
+          "description": "The NAME of a secret to authenticate with, as in http_request",
+          "type": "string"
+        },
+        "concurrency": {
+          "description": "Requests at the same time (default 4, at most 16)",
+          "type": "integer"
+        },
+        "fields": {
+          "description": "Keep only these parts of each JSON answer, e.g. id, status, data.price",
+          "items": {
+            "description": "path",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "format": {
+          "description": "json (default): {count, ok, failed, results: [{index, id, url, status, ok, json or body, error, attempts}]}; text: a line each",
+          "enum": [
+            "json",
+            "text"
+          ],
+          "type": "string"
+        },
+        "headers": {
+          "description": "For every request (no Authorization: use auth_secret)",
+          "type": "object"
+        },
+        "items": {
+          "description": "With url: the values to fill it with, one request each",
+          "type": "array"
+        },
+        "json": {
+          "description": "A JSON body for every request"
+        },
+        "max_chars": {
+          "description": "Per answer (default 4000)",
+          "type": "integer"
+        },
+        "method": {
+          "description": "For every request (default GET)",
+          "type": "string"
+        },
+        "query": {
+          "description": "Query parameters for every request",
+          "type": "object"
+        },
+        "rate": {
+          "description": "At most this many requests a second",
+          "type": "number"
+        },
+        "requests": {
+          "description": "The requests: addresses, or objects with url and optionally id, method, query, headers, json, body",
+          "type": "array"
+        },
+        "retries": {
+          "description": "Tries again after a network error or a busy server (default 2)",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "description": "Per request (default 30)",
+          "type": "integer"
+        },
+        "url": {
+          "description": "Or: an address with {{field}} for each item, e.g. https://api.example.com/orders/{{id}}",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true
+  },
+  {
     "name": "http_request",
     "title": "HTTP request",
     "group": "web",

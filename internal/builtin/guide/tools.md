@@ -12,7 +12,7 @@ designer's palette and the Start page's + menu group tools by them.
 - **Connectors** reach systems outside the project to **fetch or post
   data**: web pages, APIs (Jira, GitHub, a CRM), databases (Postgres,
   MySQL, Snowflake, BigQuery…), files in S3. Built in: `fetch_webpage`,
-  `html_extract`, `http_request`, `query_data`, `notify`.
+  `html_extract`, `http_request`, `http_batch`, `query_data`, `notify`.
 - **Data transformers** turn data into another form: a diagram into text
   or text into a diagram, Markdown into HTML, rows into a table, chart or
   document. Built in: `chart`, `table`, `dashboard`, `json_report`,
@@ -46,7 +46,7 @@ or its approval.
   edit (`create_file`, `edit_file`, `apply_edits`, `move_path`,
   `delete_path`), remember between runs (`state_store`), run (`run_command`,
   `test_runner`, `affected_tests`, `lint_format`), web (`fetch_webpage`, `html_extract`,
-  `http_request`), data
+  `http_request`, `http_batch`), data
   (`query_data`), charts and reports (`chart`, `table`, `dashboard`,
   `json_report`, `export_doc`, `template_render`), `notify`, `ask_user`, `app_guide`,
   `find_tools` (the index of every tool the AI can call).
@@ -378,6 +378,30 @@ formatter would change. `get_problems` covers compile errors only.
 - `fix` runs the tools' own fixes first (formatters rewrite only the
   files they list), then reports what is left. It changes files, so it
   needs your approval like other commands.
+
+## Built-in tool: http_batch
+
+Sends many HTTP requests in one step, a few at a time: one record per id,
+every page of a list, a status check of many services.
+
+- Give `requests` (a list of addresses, or objects with `url` and
+  optionally `id`, `method`, `query`, `headers`, `json`) or `url` with
+  `{{field}}` in it and `items`, one request per item:
+  `{"url": "https://api.example.com/orders/{{id}}", "items": [{"id": 1},
+  {"id": 2}]}`.
+- `method`, `headers`, `query`, `json`, `auth_secret` and `auth_scheme`
+  apply to every request, as in `http_request` (a request's own values
+  win). Every address is checked before any is sent.
+- `concurrency` (default 4) requests run at once; `rate` limits them to
+  so many a second. A network error or a busy server (429, 502, 503,
+  504) is tried again up to `retries` times (default 2), waiting longer
+  each time or as the server's Retry-After says. POST and PATCH are
+  retried only on 429, so nothing is sent twice.
+- The result lists each request with its status and answer, in order,
+  and how many worked. `fields` keeps only parts of each JSON answer
+  (`["id", "data.price"]`), which keeps a large batch small.
+- GET and HEAD run without asking; a batch with other methods needs your
+  approval like `http_request`.
 
 ## Built-in tool: http_request
 
