@@ -48,7 +48,11 @@ const schemaVersion = 2
 func openDB(dir string) (*sql.DB, error) {
 	p := filepath.Join(dir, "history.db")
 	_ = sqlitex.Adopt(p) // saved before the path was escaped
-	db, err := sql.Open("sqlite", sqlitex.DSN(p, "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)"))
+	// _txlock=immediate: every transaction here writes. A deferred one that
+	// reads first (an FTS insert does) and then writes fails at once with
+	// SQLITE_BUSY when another writer committed in between, whatever the
+	// busy timeout; taking the write lock at BEGIN waits for it instead.
+	db, err := sql.Open("sqlite", sqlitex.DSN(p, "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_txlock=immediate"))
 	if err != nil {
 		return nil, err
 	}
@@ -231,11 +235,40 @@ type searchQueue struct {
 	mu    sync.Mutex
 	rows  []searchRow
 	timer *time.Timer
+	fails int // writes failed in a row; the rows wait for the next try
 }
 
 type searchRow struct{ run, field, text string }
 
-const searchEvery = 150 * time.Millisecond
+const (
+	searchEvery = 150 * time.Millisecond
+	// A batch that cannot be written (the database busy with another
+	// writer for longer than its busy timeout, on a loaded machine) is
+	// kept and tried again, searchEvery times the attempt later, before
+	// it is given up and reported.
+	searchTries    = 6
+	searchMaxQueue = 100000
+)
+
+// writeSearchRows writes one batch to the index; tests replace it.
+var writeSearchRows = func(s *Store, rows []searchRow) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	st, err := tx.Prepare(`INSERT INTO search(run_id, field, text) VALUES(?, ?, ?)`)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	for _, r := range rows {
+		if _, err := st.Exec(r.run, r.field, r.text); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
 
 // queueSearch adds an event's text to the next batch.
 func (s *Store) queueSearch(e bus.Event) {
@@ -270,25 +303,19 @@ func (s *Store) flushSearch() {
 	if len(rows) == 0 || s.db == nil {
 		return
 	}
-	err := func() error {
-		tx, err := s.db.Begin()
-		if err != nil {
-			return err
-		}
-		defer tx.Rollback() //nolint:errcheck // a no-op after Commit
-		st, err := tx.Prepare(`INSERT INTO search(run_id, field, text) VALUES(?, ?, ?)`)
-		if err != nil {
-			return err
-		}
-		defer st.Close()
-		for _, r := range rows {
-			if _, err := st.Exec(r.run, r.field, r.text); err != nil {
-				return err
-			}
-		}
-		return tx.Commit()
-	}()
-	_ = s.reportWrite("index events for search", err)
+	err := writeSearchRows(s, rows)
+	if err == nil {
+		q.fails = 0
+		return
+	}
+	q.fails++
+	if q.fails < searchTries && len(rows) <= searchMaxQueue {
+		q.rows = rows // nothing was added meanwhile: q.mu was held
+		q.timer = time.AfterFunc(time.Duration(q.fails)*searchEvery, s.flushSearch)
+		return
+	}
+	q.fails = 0
+	_ = s.reportWrite(fmt.Sprintf("index %d %s for search", len(rows), map[bool]string{true: "event", false: "events"}[len(rows) == 1]), err)
 }
 
 // --- usage --------------------------------------------------------------------------
