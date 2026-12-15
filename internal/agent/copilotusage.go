@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/sqlitex"
+	"workflowstudio/internal/sqlitex"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver
 )

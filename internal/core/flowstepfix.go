@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // Fixing one step from Run flows: after a run, a failed step can be fixed

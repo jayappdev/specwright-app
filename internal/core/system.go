@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"os/exec"
@@ -13,10 +12,11 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/flow"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/safeenv"
-	"flowwright/internal/store"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/safeenv"
+	"workflowstudio/internal/store"
 )
 
 // CredentialSource is one place an agent CLI can find credentials. Only
@@ -670,7 +670,7 @@ func (h *Hub) Compile() (BuildResult, error) {
 
 // classicWarn explains what happens with a classic GitHub token (ghp_…) in
 // these variables: the Copilot CLI rejects it, and it would win over the
-// `copilot` login, so FlowWright leaves it out when it starts Copilot.
+// `copilot` login, so Workflow Studio leaves it out when it starts Copilot.
 func classicWarn(names ...string) string {
 	var classic []string
 	for _, n := range names {
@@ -681,5 +681,5 @@ func classicWarn(names ...string) string {
 	if len(classic) == 0 {
 		return ""
 	}
-	return strings.Join(classic, " and ") + " holds a classic token (ghp_…), which the Copilot CLI rejects. FlowWright leaves it out when it starts Copilot, so Copilot uses your `copilot` login or a fine-grained token (github_pat_…) pasted here."
+	return strings.Join(classic, " and ") + " holds a classic token (ghp_…), which the Copilot CLI rejects. Workflow Studio leaves it out when it starts Copilot, so Copilot uses your `copilot` login or a fine-grained token (github_pat_…) pasted here."
 }

@@ -70,7 +70,7 @@ contract, data entity or decision:
 
 **Tasks** tags every task with the requirements it builds or tests
 (`[FR-001]`) and the design elements it builds (`[DES-001]`). Every
-requirement gets at least one test task. Both rules come from FlowWright's
+requirement gets at least one test task. Both rules come from Workflow Studio's
 plan and tasks templates, which are Spec Kit project overrides like the
 EARS one.
 
@@ -130,7 +130,7 @@ are tasks marked `[P]` in `tasks.md`: they touch other files and need none
 of the others. A task not marked `[P]` always runs alone, once the others
 are done.
 
-Each run has its own token for FlowWright's tools, so its reports,
+Each run has its own token for Workflow Studio's tools, so its reports,
 questions, permission prompts and reading are its own. Runs in parallel
 finish sooner but cost the same; one run for everything open costs the
 least.
@@ -140,7 +140,7 @@ kept in the feature's `trace.json`.
 
 ### Verify, code and tests
 
-**Verify** comes after Implement, a step of FlowWright's own. It runs
+**Verify** comes after Implement, a step of Workflow Studio's own. It runs
 each requirement's tests and reports the requirement with `spec_report`
 (verified, with the evidence). A requirement reported verified is done by
 itself; the step is approved when every requirement is done or waived.
@@ -196,10 +196,10 @@ estimate is in dollars, from the history only.
 
 ### A Spec Kit preset
 
-**Spec Kit preset** (Requirements › Traceability) writes FlowWright's
+**Spec Kit preset** (Requirements › Traceability) writes Workflow Studio's
 three templates (EARS spec, design elements, tagged tasks) as a Spec Kit
 preset in `.codegen/exports/flowwright-trace/`. A team that uses Spec Kit
-without FlowWright can install it in its own project:
+without Workflow Studio can install it in its own project:
 1. copy the folder to `.specify/presets/`;
 2. list it in `.specify/presets/.registry`.
 
@@ -214,7 +214,7 @@ design elements, or tasks that name no requirement. Requirements offers
 - tags the tasks;
 - changes nothing else.
 
-FlowWright also checks that the project's Spec Kit still has the template
+Workflow Studio also checks that the project's Spec Kit still has the template
 override stack its templates need, and says when its version is newer
 than the one they were tested with (1.x).
 
@@ -256,7 +256,7 @@ those steps (and on Discover) shows:
   (go.mod, .nvmrc, engines, .python-version, pom.xml, global.json…),
   which are installed, and for each missing one the command to install
   it on this computer (Homebrew, winget or apt) and its download page.
-  FlowWright does not install software itself;
+  Workflow Studio does not install software itself;
 - the commands that install the dependencies, build and test (Python in
   a `.venv`). **Change** replaces them with your own.
 - a **Format a slice's files** command, when the project has a formatter:

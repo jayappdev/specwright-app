@@ -3,11 +3,11 @@ package core
 import (
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // stubKeychain replaces the system keychain with a map keyed by
-// "service/account" (FlowWright's own entries: "SpecWright/<name>").
+// "service/account" (Workflow Studio's own entries: "SpecWright/<name>").
 func stubKeychain(t *testing.T) map[string]string {
 	t.Helper()
 	store := map[string]string{}
@@ -38,7 +38,7 @@ func TestSecurityLineQuotes(t *testing.T) {
 	}
 }
 
-// Windows Credential Manager blobs: FlowWright writes UTF-16LE (as Windows
+// Windows Credential Manager blobs: Workflow Studio writes UTF-16LE (as Windows
 // tools do) and reads that or UTF-8 (as some cross-platform tools write).
 func TestWincredBlobs(t *testing.T) {
 	for _, v := range []string{"hunter2", "pä$$wörd ✓", "x"} {

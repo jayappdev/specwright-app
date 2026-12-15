@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 var skillVersionRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$`)
@@ -263,7 +263,7 @@ func removeEmptyDirs(dir string) {
 	}
 }
 
-// DeleteSkillVersion moves a saved version to FlowWright's trash. The one
+// DeleteSkillVersion moves a saved version to Workflow Studio's trash. The one
 // the skill's folder holds now stays.
 func (ls *librariesService) DeleteSkillVersion(name, version string) (SkillVersionList, error) {
 	root, err := ls.ws.need()

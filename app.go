@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"flowwright/internal/builtin"
-	"flowwright/internal/crashlog"
 	"fmt"
 	"net/url"
 	"os"
@@ -11,22 +9,24 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/crashlog"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/browser"
-	"flowwright/internal/bus"
-	"flowwright/internal/chat"
-	"flowwright/internal/core"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/harness"
-	"flowwright/internal/library"
-	"flowwright/internal/memory"
-	"flowwright/internal/speckit"
-	"flowwright/internal/store"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/browser"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/library"
+	"workflowstudio/internal/memory"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/workflow"
 )
 
 // App exposes core.Hub to the UI. Wails binds every exported method; the
@@ -67,7 +67,7 @@ func newAppWith(o core.Options) (*App, error) {
 	core.UseLoginShellPath()
 	exe, _ := os.Executable()
 	o.AIShimExe = exe
-	o.DataOutOfProjects = true // FlowWright's files stay out of the person's project unless they move them in
+	o.DataOutOfProjects = true // Workflow Studio's files stay out of the person's project unless they move them in
 	h, err := core.New(o)
 	if err != nil {
 		return nil, err
@@ -88,7 +88,7 @@ func (a *App) startup(ctx context.Context) {
 	go func() {
 		for e := range ch {
 			if e.Type == "workspace.opened" && a.hub.RunnerFlow() == "" { // the title names the folder
-				runtime.WindowSetTitle(ctx, filepath.Base(e.Summary)+" — FlowWright")
+				runtime.WindowSetTitle(ctx, filepath.Base(e.Summary)+" — Workflow Studio")
 			}
 			runtime.EventsEmit(ctx, "hub:event", e)
 		}
@@ -109,7 +109,7 @@ func (a *App) DetectCredentials() []core.CredentialSource { return val(a.hub.Det
 func (a *App) SetAgent(name, token, model string) error   { return a.hub.SetAgent(name, token, model) }
 func (a *App) ClearToken()                                { a.hub.ClearToken() }
 
-// OpenNewWindow opens folder in a new FlowWright window ("" = one with no
+// OpenNewWindow opens folder in a new Workflow Studio window ("" = one with no
 // folder); a folder open in another window brings that one forward.
 func (a *App) OpenNewWindow(folder string) (core.NewWindowResult, error) {
 	return ok(a.hub.OpenNewWindow(folder))
@@ -120,7 +120,7 @@ func (a *App) ChooseFolder() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a folder to open in a new window", CanCreateDirectories: true})
 }
 
-// OpenRunnerWindow opens a flow in a FlowWright window of its own, where
+// OpenRunnerWindow opens a flow in a Workflow Studio window of its own, where
 // it can be run and watched apart from the rest of the app.
 func (a *App) OpenRunnerWindow(flowID string) error { return a.hub.OpenRunnerWindow(flowID) }
 
@@ -149,7 +149,7 @@ func (a *App) OpenWorkspace(path string) (core.WorkspaceState, error) {
 }
 func (a *App) Workspace() (core.WorkspaceState, error) { return ok(a.hub.Workspace()) }
 
-// SetStorage moves the folder's FlowWright files: "local" (on this
+// SetStorage moves the folder's Workflow Studio files: "local" (on this
 // computer) or "project" (.codegen in the folder); internal/storage.
 func (a *App) SetStorage(mode string) (core.WorkspaceState, error) { return ok(a.hub.SetStorage(mode)) }
 func (a *App) SaveProfile(p workflow.Profile) error                { return a.hub.SaveProfile(p) }
@@ -394,7 +394,7 @@ func (a *App) RenameFlow(id, name string) (core.FlowState, error) {
 	return ok(a.hub.RenameFlow(id, name))
 }
 
-// RenameTool renames a project tool written in FlowWright.
+// RenameTool renames a project tool written in Workflow Studio.
 func (a *App) RenameTool(old, name string) (extension.Extension, error) {
 	return ok(a.hub.RenameTool(old, name))
 }
@@ -746,7 +746,7 @@ func (a *App) SaveHousekeeping(s core.HousekeepingSettings) (core.HousekeepingSe
 	return ok(a.hub.SaveHousekeeping(s))
 }
 
-// WorkAreaSpace: what the open project's .codegen and FlowWright's data
+// WorkAreaSpace: what the open project's .codegen and Workflow Studio's data
 // folder take on disk.
 func (a *App) WorkAreaSpace() core.WorkAreaSpace { return a.hub.WorkAreaSpace() }
 
@@ -1293,7 +1293,7 @@ func (a *App) ExportProjectZip(withContext bool) (core.ZipResult, error) {
 }
 
 // BuiltinTools lists the built-in tools for the UI, in admin mode only.
-// AgentTools lists the built-in and FlowWright tools agents are offered.
+// AgentTools lists the built-in and Workflow Studio tools agents are offered.
 func (a *App) AgentTools() []core.AgentTool { return val(a.hub.AgentTools()) }
 
 func (a *App) BuiltinTools() []core.BuiltinTool {
@@ -1317,7 +1317,7 @@ func (a *App) UnlockAdmin(passphrase string) (core.AdminStatus, error) {
 }
 func (a *App) LockAdmin() { a.hub.LockAdmin() }
 
-// FlowWright's home (~/.flowwright) and the admin-only move to it
+// Workflow Studio's home (~/.flowwright) and the admin-only move to it
 func (a *App) FlowWrightHome() core.HomeStatus { return a.hub.FlowWrightHome() }
 func (a *App) RequestHomeMove() (core.HomeStatus, error) {
 	return ok(a.hub.RequestHomeMove())

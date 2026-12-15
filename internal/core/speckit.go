@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"flowwright/internal/builtin"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,13 +11,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/builtin"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/speckit"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/workflow"
 )
 
-// Spec Kit setup. FlowWright carries Spec Kit's project template
+// Spec Kit setup. Workflow Studio carries Spec Kit's project template
 // (internal/speckit) and sets a project up with it — no `specify` CLI or
 // network needed — then keeps the project ready for the Spec workflow:
 //
@@ -65,7 +65,7 @@ func (h *Hub) SpecKitInfo() speckit.Info {
 
 // --- downloading Spec Kit ---------------------------------------------------------------
 
-// FlowWright does not ship Spec Kit: it is downloaded on this computer,
+// Workflow Studio does not ship Spec Kit: it is downloaded on this computer,
 // through the configured proxy, the first time it is needed.
 
 func (h *Hub) skCache() speckit.Cache {
@@ -208,7 +208,7 @@ var ProjectNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 // already holds code, which stays where it is. "." is the workspace's own
 // folder (code that is already there, as for a bugfix or a modernization),
 // "" the folder chosen before. It installs the bundled
-// template for integration (claude | copilot; "" = the agent FlowWright
+// template for integration (claude | copilot; "" = the agent Workflow Studio
 // runs) and writes the project context for the agent.
 func (h *Hub) InitSpecKit(project, integration string) (SpecKitSetup, error) {
 	root, err := h.need()
@@ -267,14 +267,14 @@ func (h *Hub) InitSpecKit(project, integration string) (SpecKitSetup, error) {
 }
 
 const (
-	ctxBegin = "<!-- SPECWRIGHT:BEGIN — managed by FlowWright (Choose input); edits inside this block are replaced -->"
+	ctxBegin = "<!-- SPECWRIGHT:BEGIN — managed by Workflow Studio (Choose input); edits inside this block are replaced -->"
 	ctxEnd   = "<!-- SPECWRIGHT:END -->"
 )
 
 // agentFiles are the instruction files of each integration.
 var agentFiles = map[string]string{"claude": "CLAUDE.md", "copilot": ".github/copilot-instructions.md"}
 
-// writeAgentContext refreshes the FlowWright block in the instruction file
+// writeAgentContext refreshes the Workflow Studio block in the instruction file
 // of every installed integration. It does nothing for a project without
 // Spec Kit.
 func (h *Hub) writeAgentContext() ([]string, error) {
@@ -293,7 +293,7 @@ func (h *Hub) writeAgentContext() ([]string, error) {
 		libs, p := rebased(project, h.libsFor(root, prof), prof)
 		doc = workflow.ContextDoc(wf, p, libs, h.toolRefs())
 		if project != "" {
-			doc += "\nFlowWright's skills, rules and inputs live in the workspace one level up (`../.codegen/`); this project folder is `" + project + "/`.\n"
+			doc += "\nWorkflow Studio's skills, rules and inputs live in the workspace one level up (`../.codegen/`); this project folder is `" + project + "/`.\n"
 		}
 	}
 	h.mu.RUnlock()
@@ -327,7 +327,7 @@ func (h *Hub) writeAgentContext() ([]string, error) {
 // named SpecWright before the rename): a block is found by it.
 const ctxBeginPrefix = "<!-- SPECWRIGHT:BEGIN"
 
-// replaceBlocks puts block in place of the first FlowWright block of s and
+// replaceBlocks puts block in place of the first Workflow Studio block of s and
 // drops any others (a file the old marker's words left with two).
 func replaceBlocks(s, block string) (string, bool) {
 	var b strings.Builder
@@ -362,7 +362,7 @@ func replaceBlocks(s, block string) (string, bool) {
 	return b.String(), found
 }
 
-// upsertBlock puts body between the FlowWright markers of file, keeping
+// upsertBlock puts body between the Workflow Studio markers of file, keeping
 // everything else; it reports whether the file changed.
 func upsertBlock(file, body string) (bool, error) {
 	block := ctxBegin + "\n" + strings.TrimSpace(body) + "\n" + ctxEnd + "\n"
@@ -394,7 +394,7 @@ func upsertBlock(file, body string) (bool, error) {
 // stepScope is what each Spec Kit step may produce, so a step does its
 // own job only.
 var stepScope = map[string]string{
-	"constitution": "Only create or update `.specify/memory/constitution.md` (with its Sync Impact Report). Do not create specs, plans, tasks or code; list anything else as Next Actions. If the project has a minimum test coverage, state it on a line of its own as `Minimum test coverage: 80%` (your number): FlowWright's Verify step enforces it.",
+	"constitution": "Only create or update `.specify/memory/constitution.md` (with its Sync Impact Report). Do not create specs, plans, tasks or code; list anything else as Next Actions. If the project has a minimum test coverage, state it on a line of its own as `Minimum test coverage: 80%` (your number): Workflow Studio's Verify step enforces it.",
 	"specify":      "Create this feature's spec only: the feature folder under `specs/` (made by `.specify/scripts/bash/create-new-feature.sh`), its `spec.md` and requirements checklist. No plan, tasks or code.",
 	"clarify":      "Only update the current feature's `spec.md` (its Clarifications and the sections the answers touch). This run is not interactive: use the answers given above, and record any question still open in the spec instead of waiting for a reply.",
 	"plan":         "Only write the plan documents in the current feature folder: `plan.md`, `research.md`, `data-model.md`, `contracts/` and `quickstart.md`. No tasks or code.",
@@ -421,7 +421,7 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 		g = append(g, sc)
 	}
 	if project != "" {
-		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is): keep every spec, plan and source file inside it. FlowWright's skills and inputs are one level up, in `../.codegen/`.")
+		g = append(g, "Your working directory is the project folder `"+project+"/` (where `.specify/` is): keep every spec, plan and source file inside it. Workflow Studio's skills and inputs are one level up, in `../.codegen/`.")
 	}
 	if s.ID != "constitution" {
 		g = append(g, specIndexGuide(s.ID))
@@ -437,15 +437,15 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 	}
 	if s.ID == "analyze" {
 		if gs := coverageGaps(root); gs != "" {
-			g = append(g, "FlowWright's traceability check (no AI) found these gaps between requirements, design elements (DES-###) and tasks. Report them first, in your own findings, with how to close each:\n"+gs)
+			g = append(g, "Workflow Studio's traceability check (no AI) found these gaps between requirements, design elements (DES-###) and tasks. Report them first, in your own findings, with how to close each:\n"+gs)
 		} else {
-			g = append(g, "FlowWright's traceability check (no AI) found no gaps: every requirement has a design element, tasks and a test task.")
+			g = append(g, "Workflow Studio's traceability check (no AI) found no gaps: every requirement has a design element, tasks and a test task.")
 		}
 	}
 	if s.ID == "clarify" {
 		g = append(g, "In each `- Q: … → A: …` line you add under Clarifications, name the requirements it changes, e.g. `- Q: Which currency? → A: EUR only (FR-004).`, so the clarification is traced to them.")
 		if fs := earsFindings(root); fs != "" {
-			g = append(g, "The EARS check (FlowWright's, no AI) found these problems in the requirements. Resolve them first: rewrite each requirement in EARS with the keywords in capitals, or ask the person where the answer is not in the spec:\n"+fs)
+			g = append(g, "The EARS check (Workflow Studio's, no AI) found these problems in the requirements. Resolve them first: rewrite each requirement in EARS with the keywords in capitals, or ask the person where the answer is not in the spec:\n"+fs)
 		}
 	}
 	g = append(g, "You run without a person at the keyboard: where the command would ask and wait, use the input above or make a reasonable assumption and say so.")
@@ -454,7 +454,7 @@ func specKitStep(root, integration, project string, s *workflow.Step) {
 
 // obsoleteGuide: every step ignores superseded and obsolete items
 // (harness.go; design §7).
-const obsoleteGuide = "Items struck through and tagged **[OBSOLETE…]** in spec.md (e.g. `- ~~**FR-004**: …~~ **[OBSOLETE: superseded by FR-012 …]**`) are no longer valid: ignore them. Do not design, plan, build or test for them, do not link tasks or design elements to them, and never remove or reword them: they stay for the audit trail. Use the item that supersedes one instead. Leave the `## Document control` section at the end of a document as it is: FlowWright writes it."
+const obsoleteGuide = "Items struck through and tagged **[OBSOLETE…]** in spec.md (e.g. `- ~~**FR-004**: …~~ **[OBSOLETE: superseded by FR-012 …]**`) are no longer valid: ignore them. Do not design, plan, build or test for them, do not link tasks or design elements to them, and never remove or reword them: they stay for the audit trail. Use the item that supersedes one instead. Leave the `## Document control` section at the end of a document as it is: Workflow Studio writes it."
 
 // proposeGuide: the AI proposes; a person confirms (harness.go).
 var proposeGuide = "When a clarification, an answer or a conflict makes an existing requirement (FR-…) or success criterion (SC-…) wrong or replaces it, keep the old item as it is, write the new one with a new id, and propose the old one with the `spec_propose_obsolete` tool (if it is not among your tools, " + builtin.HowToRun("spec_propose_obsolete") + "): the item, the one that supersedes it (if any) and the reason. A person confirms or declines it; do not strike it through yourself."

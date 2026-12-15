@@ -23,7 +23,7 @@ func ReadablePage(ctx context.Context, raw string, limit int) (finalURL, title, 
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
-	req.Header.Set("User-Agent", "FlowWright/1 (reader)")
+	req.Header.Set("User-Agent", "WorkflowStudio/1 (reader)")
 	req.Header.Set("Accept", "text/html,text/plain,text/markdown;q=0.9,*/*;q=0.5")
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = http.ProxyFromEnvironment

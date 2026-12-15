@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // The error from the Playground: an agent wrote JSON Schema with a type

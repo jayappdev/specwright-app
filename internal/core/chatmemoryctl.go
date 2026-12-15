@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/memory"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/memory"
 )
 
 // memoryOff: whether memory is off for this Chatflow

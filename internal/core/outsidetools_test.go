@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/extension"
-	"flowwright/internal/storage"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/storage"
 )
 
 // Every kind of tool whose files are kept in ~/.flowwright works on a
@@ -45,7 +45,7 @@ func TestToolsFromFlowWrightsHomeWorkOutside(t *testing.T) {
 		t.Fatal(err)
 	}
 	if storage.Mode(ws) != storage.Local || !strings.HasPrefix(storage.Target(ws), filepath.Join(home, "projects")) {
-		t.Fatalf("FlowWright's files for the project are not in %s: %s", home, storage.Target(ws))
+		t.Fatalf("Workflow Studio's files for the project are not in %s: %s", home, storage.Target(ws))
 	}
 	seedSpecKit(t, h)
 	if _, err := h.InitSpecKit("legacy-billing", "claude"); err != nil {
@@ -69,7 +69,7 @@ func TestToolsFromFlowWrightsHomeWorkOutside(t *testing.T) {
 			t.Fatalf("%s: %v", e.Name, err)
 		}
 	}
-	// an admin's managed tool, kept in FlowWright's data folder
+	// an admin's managed tool, kept in Workflow Studio's data folder
 	if _, err := h.CreateAdminKey("Ada Admin", "correct horse battery"); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestToolsFromFlowWrightsHomeWorkOutside(t *testing.T) {
 			id++
 		}
 	}
-	// built-in tools read the code and FlowWright's files through the link
+	// built-in tools read the code and Workflow Studio's files through the link
 	in = append(in,
 		fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"legacy-billing/VERSION"}}}`, id),
 		fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"read_file","arguments":{"path":".codegen/tools/project/where_bash.sh"}}}`, id+1))

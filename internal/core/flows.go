@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // Flow designer: flows are pipelines of tools, AI prompts, merges and

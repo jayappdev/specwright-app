@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // Flow command approval.

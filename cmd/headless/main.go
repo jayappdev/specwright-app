@@ -22,12 +22,12 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/aishim"
-	"flowwright/internal/browser"
-	"flowwright/internal/bus"
-	"flowwright/internal/core"
-	"flowwright/internal/extension"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/aishim"
+	"workflowstudio/internal/browser"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/workflow"
 )
 
 type multi []string

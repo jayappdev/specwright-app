@@ -35,12 +35,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/bus"
-	"flowwright/internal/chat"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/workflow"
 )
 
 // chatState: what the app holds for live sessions (memory only).
@@ -562,7 +562,7 @@ func (h *Hub) chatSetupWait(root string, sess chat.Session, runID string, first 
 func chatPrompt(f *flow.Flow, data *chatData, s chat.Session, history []chat.Message, question, tools string, remember bool) string {
 	c := f.ChatNode()
 	var b strings.Builder
-	fmt.Fprintf(&b, "You are the assistant of the Chatflow %q in FlowWright. Answer the person's questions about the session's data below, in Markdown. Be accurate: use the data (and what you run), say when it does not answer a question, and do not make numbers up. Do not edit files or run commands yourself.\n", f.Name)
+	fmt.Fprintf(&b, "You are the assistant of the Chatflow %q in Workflow Studio. Answer the person's questions about the session's data below, in Markdown. Be accurate: use the data (and what you run), say when it does not answer a question, and do not make numbers up. Do not edit files or run commands yourself.\n", f.Name)
 	if t := strings.TrimSpace(c.Instructions); t != "" {
 		b.WriteString("\nINSTRUCTIONS:\n" + t + "\n")
 	}
@@ -1077,7 +1077,7 @@ func resultMarkdown(c string) string {
 		return b.String()
 	}
 	if strings.Contains(c, "data-specwright-chart") {
-		return "_(a chart: see the session in FlowWright)_"
+		return "_(a chart: see the session in Workflow Studio)_"
 	}
 	return "```\n" + clipText(c, 4000) + "\n```"
 }

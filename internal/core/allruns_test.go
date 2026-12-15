@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // Activity › History lists the runs of every folder: opening another

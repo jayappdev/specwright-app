@@ -1,15 +1,15 @@
 package core
 
 import (
-	"flowwright/internal/bus"
 	"strings"
 	"testing"
 	"time"
+	"workflowstudio/internal/bus"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/memory"
-	"flowwright/internal/store"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/memory"
+	"workflowstudio/internal/store"
 )
 
 // a draft that uses an ai step: wrong when it must run without AI

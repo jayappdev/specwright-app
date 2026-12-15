@@ -8,12 +8,12 @@ package core
 import (
 	"context"
 	"errors"
-	"flowwright/internal/browser"
-	"flowwright/internal/builtin"
 	"fmt"
 	"net/url"
 	"strings"
 	"time"
+	"workflowstudio/internal/browser"
+	"workflowstudio/internal/builtin"
 )
 
 // BrowserState is the allowlist, the browser found and the session.

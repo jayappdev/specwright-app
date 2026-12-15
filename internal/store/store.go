@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/bus"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/bus"
 )
 
 // Run is the summary row of one recorded run.
@@ -48,7 +48,7 @@ type Run struct {
 	Job     string `json:"job,omitempty"`
 	Results string `json:"results,omitempty"`
 	// Owner is the process running it while it is live: a run whose
-	// owner is still alive (another FlowWright window) is not interrupted
+	// owner is still alive (another Workflow Studio window) is not interrupted
 	// when this app starts (MarkInterrupted).
 	Owner int `json:"owner,omitempty"`
 	// Archived runs are hidden from the Playground and History lists until
@@ -403,7 +403,7 @@ func (s *Store) MarkInterrupted() int {
 	for _, r := range runs {
 		if liveState(r.State) {
 			if r.Owner != 0 && r.Owner != os.Getpid() && appAlive(r.Owner) {
-				continue // another FlowWright window is running it
+				continue // another Workflow Studio window is running it
 			}
 			if s.EndRun(r, "interrupted", "the app closed during the run", nil) == nil {
 				n++
@@ -413,7 +413,7 @@ func (s *Store) MarkInterrupted() int {
 	return n
 }
 
-// Orphaned reports whether r is recorded as live but no FlowWright runs it
+// Orphaned reports whether r is recorded as live but no Workflow Studio runs it
 // any more: the process that ran it is gone, or it is this one and
 // live(r.ID) is false (the run stopped without saving its end). A run
 // younger than grace is not judged: it may be starting.

@@ -22,7 +22,6 @@ package core
 import (
 	"context"
 	"errors"
-	"flowwright/internal/harness"
 	"fmt"
 	"maps"
 	"os"
@@ -33,13 +32,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"workflowstudio/internal/harness"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/speckit"
-	"flowwright/internal/trace"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/trace"
+	"workflowstudio/internal/workflow"
 )
 
 // queueState is a run of a tracked step's open items going on now: one
@@ -884,7 +884,7 @@ var verifyReportGuide = "For each requirement: run its tests (its test tasks bel
 const featureBaseline = "This project has a baseline (" + baselineDir + "/, written by Discover). When every requirement is verified, bring it up to date with the feature: add its requirements to " + baselineDir + "/requirements.md as EX- ids, each with the code units that do it and its tests; add its new code units to code-units/ and index.md; add its new terms to glossary.md; describe it in current-state.md; add to conventions.md only a pattern it introduced for the rest of the code to follow. Set commit.txt to the current commit when the feature is committed."
 
 func verifyGuide(dir, project string) string {
-	g := []string{"This is FlowWright's Verify step (after Spec Kit's Implement): it checks that every requirement of the current feature holds.", verifyReportGuide,
+	g := []string{"This is Workflow Studio's Verify step (after Spec Kit's Implement): it checks that every requirement of the current feature holds.", verifyReportGuide,
 		"Read the feature's documents through `spec_index` (outline, a section, an item), not whole."}
 	if min, ok := minCoverage(dir); ok {
 		g = append(g, fmt.Sprintf("The constitution sets a minimum test coverage of %s%%: measure it with the project's coverage tool and report it for every requirement.", fmtPercent(min)))

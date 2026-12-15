@@ -5,13 +5,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/library"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/library"
 )
 
 // Flows, knowledge bases and tools made with one folder open are there
-// with any other: they are FlowWright's one library, not a folder's.
+// with any other: they are Workflow Studio's one library, not a folder's.
 func TestLibraryIsSharedByEveryFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLOWWRIGHT_HOME", home)

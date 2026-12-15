@@ -4,21 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/bigout"
 	"fmt"
 	"sort"
 	"strings"
+	"workflowstudio/internal/bigout"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // A tool step can be given a free-form request instead of (or as well as)
 // exact arguments. Before the tool runs, the agent investigates the project
 // — schema files, migrations, models, docs — and may call the tool itself
 // to explore (for example to list a database's tables), then answers with
-// the arguments as JSON. FlowWright checks them and runs the tool with
+// the arguments as JSON. Workflow Studio checks them and runs the tool with
 // them, so the step's output is the tool's real output. Arguments the user
 // filled in stay fixed.
 

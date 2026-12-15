@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/library"
-	"flowwright/internal/storage"
-	"flowwright/internal/store"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/library"
+	"workflowstudio/internal/storage"
+	"workflowstudio/internal/store"
 )
 
 // Knowledge bases, connectors, tools and skills made with one folder open
@@ -179,7 +179,7 @@ func TestOpeningAFolderBringsInProjectsMovedOutEarlier(t *testing.T) {
 }
 
 // A project whose .codegen is still inside it, never opened by a build that
-// moves it out: opening another folder brings it in when FlowWright worked
+// moves it out: opening another folder brings it in when Workflow Studio worked
 // there (a run's folder) or when it holds the folder opened (a parent).
 func TestOpeningAFolderBringsInOldFoldersStillHoldingCodegen(t *testing.T) {
 	home := t.TempDir()
@@ -196,10 +196,10 @@ func TestOpeningAFolderBringsInOldFoldersStillHoldingCodegen(t *testing.T) {
 	m3 := filepath.Join(home, "Documents", "project", "m3")
 	mk(m3, "knowledge/knowledge.json", `[{"id":"fuse","name":"FUSE spec","sources":[{"kind":"url","value":"https://example.com/fuse"}]}]`)
 	mk(m3, "skills/project/standards/SKILL.md", "Follow the standards.\n")
-	// a folder FlowWright ran in, elsewhere
+	// a folder Workflow Studio ran in, elsewhere
 	other := filepath.Join(home, "src", "orders")
 	mk(other, "flows/nightly.json", `{"version":1,"id":"nightly","name":"Nightly","nodes":[],"edges":[]}`)
-	// a folder with no FlowWright files is left alone
+	// a folder with no Workflow Studio files is left alone
 	plain := filepath.Join(home, "src", "plain")
 	_ = os.MkdirAll(plain, 0o755)
 
@@ -243,11 +243,11 @@ func TestOpeningAFolderBringsInOldFoldersStillHoldingCodegen(t *testing.T) {
 		}
 	}
 	if _, err := os.Lstat(filepath.Join(plain, ".codegen")); err == nil {
-		t.Fatal("a folder with no FlowWright files got a .codegen")
+		t.Fatal("a folder with no Workflow Studio files got a .codegen")
 	}
 }
 
-// Settings › This folder › Bring in: a folder FlowWright never worked in
+// Settings › This folder › Bring in: a folder Workflow Studio never worked in
 func TestBringInFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLOWWRIGHT_HOME", filepath.Join(home, ".flowwright"))
@@ -267,7 +267,7 @@ func TestBringInFolder(t *testing.T) {
 	}
 	away := filepath.Join(home, "away")
 	_ = os.MkdirAll(away, 0o755)
-	if _, err := h.BringInFolder("~/away"); err == nil || !strings.Contains(err.Error(), "no FlowWright files") {
+	if _, err := h.BringInFolder("~/away"); err == nil || !strings.Contains(err.Error(), "no Workflow Studio files") {
 		t.Fatalf("a folder with no .codegen: %v", err)
 	}
 	p := filepath.Join(away, ".codegen", "knowledge", "knowledge.json")

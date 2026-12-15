@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 // startSliced opens Modernize with every step before Next slice approved

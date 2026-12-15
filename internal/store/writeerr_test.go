@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 // A failed history write is reported through the hook, not only returned

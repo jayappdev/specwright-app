@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // Review time is taken off for the net figure; the team's hours per step

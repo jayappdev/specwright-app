@@ -25,7 +25,7 @@ import (
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
 
-	"flowwright/internal/sqlitex"
+	"workflowstudio/internal/sqlitex"
 )
 
 // IndexFile is the index's name in a session's folder.

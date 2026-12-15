@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // ToolExport is an exported tool file and what the user should know about it.

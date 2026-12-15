@@ -4,7 +4,7 @@ The quickest way in: type what you want.
 
 - **A question or a one-time ask** ("What is…?") is answered at once, in
   a small chat on the page, with your preferences, memory, the
-  FlowWright guide and whatever you added with the **+** button (files,
+  Workflow Studio guide and whatever you added with the **+** button (files,
   web pages, folders, databases, tools; see Connectors and sources). Ask follow-ups;
   **Continue in Ask AI** moves the conversation there, with everything
   it used: the sources (connectors, knowledge bases, files, tools), the

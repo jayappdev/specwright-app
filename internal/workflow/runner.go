@@ -11,12 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/bus"
-	"flowwright/internal/loop"
-	"flowwright/internal/session"
-	"flowwright/internal/store"
-	"flowwright/internal/watch"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/loop"
+	"workflowstudio/internal/session"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/watch"
 )
 
 // Runner executes workflow steps. One step runs at a time per runner.
@@ -27,7 +27,7 @@ type Runner struct {
 	Workspace string
 	// MCPConfig, if set, returns a path to an MCP config for the run plus a
 	// cleanup func. The bool says whether to offer project/admin tools
-	// (extension_managed); FlowWright's built-in tools are always attached.
+	// (extension_managed); Workflow Studio's built-in tools are always attached.
 	// token, when set, is a bridge token of the run's own
 	// (StartOptions.Scope), so its tool calls say which run they come from;
 	// listTools are listed in full beside the core tools
@@ -42,7 +42,7 @@ type Runner struct {
 	// Flush is called when the agent finishes, so file changes it made just
 	// before exiting are attributed to this run (the watcher polls).
 	Flush func()
-	// ToolsReached says whether an agent reached FlowWright's tools since a
+	// ToolsReached says whether an agent reached Workflow Studio's tools since a
 	// time (the bridge's last contact): a run that never did gets a
 	// tools.unreachable event, as its CLI did not load the MCP server.
 	ToolsReached func(since time.Time) bool
@@ -191,7 +191,7 @@ type StartOptions struct {
 	Gate      bool
 	NoTools   bool // do not offer the extension_managed MCP tool
 	// Bare: a run that only reads its prompt and answers (the app's own
-	// background work, e.g. condensing a document): no FlowWright tools
+	// background work, e.g. condensing a document): no Workflow Studio tools
 	// listed (their descriptions cost tokens every call), and read-only, as
 	// an agent given no tools may otherwise use all of its own
 	Bare bool
@@ -221,7 +221,7 @@ type StartOptions struct {
 	Parallel bool
 	Scope    string
 	Key      string
-	// ListTools are FlowWright tools listed to the agent in full beside
+	// ListTools are Workflow Studio tools listed to the agent in full beside
 	// the core ones (extension.CoreTools): a Spec step's spec_index and
 	// spec_report. The others it finds with find_tools.
 	ListTools []string
@@ -365,7 +365,7 @@ func (rn *Runner) execute(ctx context.Context, run *Run, drv agent.Driver, wfID,
 	}
 	finish := func(state session.State, reason string) {
 		if offered && rn.ToolsReached != nil && !rn.ToolsReached(run.started) && ctx.Err() == nil {
-			rn.publish(run, "tools.unreachable", "FlowWright's tools did not reach "+drv.Name()+" in this run: neither its MCP server (agentbridge) nor its Copilot extension (~/.copilot/extensions/specwright) was loaded. A company policy, or the CLI, may block them. The agent can still run them with its shell (\"$CODEGEN_TOOL\" tool list), as the prompt tells it.", map[string]any{"agent": drv.Name()})
+			rn.publish(run, "tools.unreachable", "Workflow Studio's tools did not reach "+drv.Name()+" in this run: neither its MCP server (agentbridge) nor its Copilot extension (~/.copilot/extensions/specwright) was loaded. A company policy, or the CLI, may block them. The agent can still run them with its shell (\"$CODEGEN_TOOL\" tool list), as the prompt tells it.", map[string]any{"agent": drv.Name()})
 		}
 		_ = sess.To(state, reason)
 		u := run.Usage()
@@ -690,13 +690,13 @@ func appOwned(p string) bool {
 	return strings.HasPrefix(p, ".codegen/workflows/") || p == ".codegen/profile.json" || p == ".codegen/extensions.json" || p == ".codegen/tools/extensions.json"
 }
 
-// ToolCommandNote tells the agent how to reach FlowWright's tools when its
+// ToolCommandNote tells the agent how to reach Workflow Studio's tools when its
 // CLI did not load the agentbridge MCP server (extension/toolcli.go).
-const ToolCommandNote = "\n\n(FlowWright's tools — save_flow, schedule_flow, run_flow, history_search, save_tool and its built-ins such as read_file or text_search — reach you in one of three ways; use the first one you have: " +
+const ToolCommandNote = "\n\n(Workflow Studio's tools — save_flow, schedule_flow, run_flow, history_search, save_tool and its built-ins such as read_file or text_search — reach you in one of three ways; use the first one you have: " +
 	"1) as agentbridge-<name> (Claude Code: mcp__agentbridge__<name>), from its MCP server, which lists only its core tools on their own: run any other through extension_managed ({\"name\": \"<tool>\", \"arguments\": {…}}), after find_tools with names gives its arguments; " +
-	"2) as specwright_<name> and specwright_tool, from FlowWright's Copilot extension; " +
+	"2) as specwright_<name> and specwright_tool, from Workflow Studio's Copilot extension; " +
 	"3) with your shell: \"$CODEGEN_TOOL\" tool list shows them, \"$CODEGEN_TOOL\" tool <name> --schema a tool's arguments, and \"$CODEGEN_TOOL\" tool <name> '<arguments as one JSON object>' runs it (exactly that form, nothing chained to it). " +
-	"Search your tools for them if they are deferred. Never say a FlowWright tool is unavailable before trying 2 and 3.)"
+	"Search your tools for them if they are deferred. Never say a Workflow Studio tool is unavailable before trying 2 and 3.)"
 
 // newTokens: the tokens a run used, without the cached context each model
 // call sends again (counted in its input, billed at a fraction): a long

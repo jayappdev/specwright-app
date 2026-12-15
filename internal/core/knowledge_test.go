@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func TestKnowledgeBases(t *testing.T) {

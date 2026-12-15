@@ -313,7 +313,7 @@ async function run() {
         parents,
         interactive: p.ask !== false,
         // history shows the question itself, never what goes with it (the
-        // sources block, with the FlowWright guide, is sent with every turn)
+        // sources block, with the Workflow Studio guide, is sent with every turn)
         ask: prompt,
         title: prompt.split("\n")[0].slice(0, 100),
       },
@@ -440,8 +440,8 @@ export function toolSteps(evs, runId) {
 }
 
 const TOOL_GROUPS = [
-  ["flows", "FlowWright: flows and history"],
-  ["tools", "FlowWright: tools"],
+  ["flows", "Workflow Studio: flows and history"],
+  ["tools", "Workflow Studio: tools"],
   ["read", "Read"],
   ["search", "Search"],
   ["edit", "Edit"],
@@ -456,7 +456,7 @@ async function loadAgentTools() {
   update();
 }
 
-// AgentToolsList: what the agent gets in a Playground run: FlowWright's own
+// AgentToolsList: what the agent gets in a Playground run: Workflow Studio's own
 // tools (save_flow, run_flow, …), the built-ins and, with "Also offer
 // project and admin tools", the project's tools through extension_managed.
 // Names as the agent's CLI shows them, so a prompt can name them.
@@ -480,8 +480,9 @@ function AgentToolsList({ withProject }) {
       {open && (
         <div className="pg-agenttools-body">
           <p className="muted">
-            On FlowWright&apos;s agentbridge MCP server, named as {cop ? "GitHub Copilot" : "the agent"} sees
-            them. FlowWright&apos;s own tools can also be called through extension_managed by their name.
+            On Workflow Studio&apos;s agentbridge MCP server, named as {cop ? "GitHub Copilot" : "the agent"}{" "}
+            sees them. Workflow Studio&apos;s own tools can also be called through extension_managed by their
+            name.
           </p>
           {!S.agentTools && <span className="spinner" />}
           {TOOL_GROUPS.map(([g, label]) => {
@@ -749,7 +750,7 @@ function Turn({ t, last, anyRunning }) {
         <AssistantMark />
         <div className="chat-bubble">
           <div className="chat-who">
-            FlowWright
+            Workflow Studio
             {t.at && <span className="muted"> · {ago(t.at)}</span>}
             {running ? (
               <span className="muted"> · {answer ? "writing…" : "working…"}</span>

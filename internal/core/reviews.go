@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/bus"
-	"flowwright/internal/harness"
-	"flowwright/internal/store"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/trace"
 )
 
 const (
@@ -307,7 +307,7 @@ func (h *Hub) changedCode(f trace.Feature) []string {
 	return out
 }
 
-// reviewAgent runs a review: read-only, no FlowWright tools, in the
+// reviewAgent runs a review: read-only, no Workflow Studio tools, in the
 // project folder.
 func (h *Hub) reviewAgent(step, prompt string) (string, error) {
 	h.mu.RLock()

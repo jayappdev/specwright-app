@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/browser"
+	"workflowstudio/internal/browser"
 )
 
 // Test read says why a read stopped, without Chrome for these cases.

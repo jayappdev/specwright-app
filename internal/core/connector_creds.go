@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // connectorSecretName is the name a connector's own credential is kept

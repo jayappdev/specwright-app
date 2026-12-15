@@ -23,10 +23,10 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/chat"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // Connector is a tool set up for one data source.
@@ -43,7 +43,7 @@ type Connector struct {
 }
 
 // connectorsPath is .codegen/connectors.json, or, when the folder's tools
-// are FlowWright's shared library (internal/library), the library's
+// are Workflow Studio's shared library (internal/library), the library's
 // .codegen/tools/connectors.json, which every folder uses.
 func connectorsPath(root string) string {
 	tools := filepath.Join(root, ".codegen", "tools")

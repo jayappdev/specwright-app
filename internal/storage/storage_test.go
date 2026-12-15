@@ -62,16 +62,16 @@ func TestMoveBothWaysKeepsTheFiles(t *testing.T) {
 		t.Fatalf("mode = %s, want local", Mode(root))
 	}
 	if !strings.HasPrefix(dst, filepath.Join(conf, "projects")) {
-		t.Fatalf("kept at %s, not in FlowWright's folder", dst)
+		t.Fatalf("kept at %s, not in Workflow Studio's folder", dst)
 	}
 	// the app keeps using .codegen/... and finds the same file
 	if got := read(t, filepath.Join(root, Name, "flows", "a.json")); got != `{"id":"a"}` {
 		t.Fatalf("through the link: %q", got)
 	}
 	if got := read(t, filepath.Join(dst, "flows", "a.json")); got != `{"id":"a"}` {
-		t.Fatalf("in FlowWright's folder: %q", got)
+		t.Fatalf("in Workflow Studio's folder: %q", got)
 	}
-	// new files written through the link land in FlowWright's folder
+	// new files written through the link land in Workflow Studio's folder
 	write(t, filepath.Join(root, Name, "rules", "r.md"), "rule")
 	if got := read(t, filepath.Join(dst, "rules", "r.md")); got != "rule" {
 		t.Fatalf("new file: %q", got)
@@ -100,12 +100,12 @@ func TestMoveBothWaysKeepsTheFiles(t *testing.T) {
 		t.Fatal("the marker file came back into the project")
 	}
 	if _, err := os.Stat(dst); err == nil {
-		t.Fatal("FlowWright's folder is still there")
+		t.Fatal("Workflow Studio's folder is still there")
 	}
 	if Ignored(root) {
 		t.Fatal("git still ignores .codegen")
 	}
-	if got := read(t, filepath.Join(root, ".git", "info", "exclude")); strings.Contains(got, "FlowWright") {
+	if got := read(t, filepath.Join(root, ".git", "info", "exclude")); strings.Contains(got, "Workflow Studio") {
 		t.Fatalf("exclude file still names it:\n%s", got)
 	}
 }
@@ -122,7 +122,7 @@ func TestLocalForANewFolderAndRepair(t *testing.T) {
 	if Mode(root) != Local || Target(root) != dst {
 		t.Fatalf("mode %s target %s, want local %s", Mode(root), Target(root), dst)
 	}
-	// FlowWright's folder cleared: opening again recreates it
+	// Workflow Studio's folder cleared: opening again recreates it
 	if err := os.RemoveAll(dst); err != nil {
 		t.Fatal(err)
 	}

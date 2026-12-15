@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // paramNameRE is a parameter name (as JSON Schema property names go).

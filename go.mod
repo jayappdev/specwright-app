@@ -1,4 +1,4 @@
-module flowwright
+module workflowstudio
 
 go 1.26.0
 

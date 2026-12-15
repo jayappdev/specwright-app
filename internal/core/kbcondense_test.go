@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 func TestCondenseMissing(t *testing.T) {

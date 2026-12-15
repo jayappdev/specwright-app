@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/watch"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/watch"
 )
 
 // a small flow that shows its "from" input

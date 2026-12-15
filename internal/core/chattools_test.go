@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/chat"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // chatScript answers each call with the next reply, remembering the requests

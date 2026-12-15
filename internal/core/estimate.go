@@ -21,9 +21,9 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/harness"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/workflow"
 )
 
 // historyRuns: the runs of a model the history needs before its average

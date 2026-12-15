@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/workflow"
 )
 
 func TestSeveralSpecProjects(t *testing.T) {

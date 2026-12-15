@@ -146,7 +146,7 @@ export const BUILTINS = [
     "name": "find_tools",
     "title": "Find tools",
     "group": "read",
-    "description": "Find the tool for a job among all you can call: FlowWright's other built-ins (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
+    "description": "Find the tool for a job among all you can call: the app's other built-ins (charts, tables, reports, git, tests, HTTP APIs, web pages, data, notifications…), its own tools (save_flow, run_flow, schedule_flow, save_tool, history_search) and the project's tools. Those not among your own tools run by name (extension_managed, specwright_tool or the $CODEGEN_TOOL shell command). `query`: the matching tools, a line each; `names`: their full descriptions and arguments (read them before the first call); no arguments: every tool.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -174,9 +174,9 @@ export const BUILTINS = [
   },
   {
     "name": "app_guide",
-    "title": "FlowWright guide",
+    "title": "Workflow Studio guide",
     "group": "read",
-    "description": "FlowWright's guide: how the app works (flows, Chatflows, connectors, knowledge, memory, the Start page, runs, the spec workflow, a glossary), the Flow step guide (every step type, with worked examples), the built-in tools in detail with examples, and the project's tools with their guides. Use it whenever the person asks about FlowWright, a flow step or a tool. `query` searches it (the best sections); `topic` gives a whole page; no arguments lists the pages.",
+    "description": "Workflow Studio's guide: how the app works (flows, Chatflows, connectors, knowledge, memory, the Start page, runs, the spec workflow, a glossary), the Flow step guide (every step type, with worked examples), the built-in tools in detail with examples, and the project's tools with their guides. Use it whenever the person asks about Workflow Studio, a flow step or a tool. `query` searches it (the best sections); `topic` gives a whole page; no arguments lists the pages.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -864,7 +864,7 @@ export const BUILTINS = [
     "name": "delete_path",
     "title": "Delete",
     "group": "edit",
-    "description": "Delete a file or directory in the workspace. Deleted items are moved to FlowWright's trash, so they can be recovered. Non-empty directories need recursive=true.",
+    "description": "Delete a file or directory in the workspace. Deleted items are moved to Workflow Studio's trash, so they can be recovered. Non-empty directories need recursive=true.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1477,7 +1477,7 @@ export const BUILTINS = [
     "name": "chart",
     "title": "Chart",
     "group": "chart",
-    "description": "Draw a chart from data and save it as SVG (out/charts/…; format png or both also saves a PNG): bar, hbar, stacked_bar, line, area, stacked_area, scatter, pie, donut, heatmap, kpi, gauge, bullet or sparklines. Give labels and series ([{name, values}]), or rows (a JSON array of objects) with x (the label field) and y (the number field or fields). FlowWright shows the chart as a picture. What each type needs (heatmap, kpi bands, sparklines from long rows) and examples: app_guide topic tools.",
+    "description": "Draw a chart from data and save it as SVG (out/charts/…; format png or both also saves a PNG): bar, hbar, stacked_bar, line, area, stacked_area, scatter, pie, donut, heatmap, kpi, gauge, bullet or sparklines. Give labels and series ([{name, values}]), or rows (a JSON array of objects) with x (the label field) and y (the number field or fields). Workflow Studio shows the chart as a picture. What each type needs (heatmap, kpi bands, sparklines from long rows) and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1613,7 +1613,7 @@ export const BUILTINS = [
     "name": "table",
     "title": "Formatted table",
     "group": "chart",
-    "description": "Make a formatted HTML table from rows (a JSON array of objects) and save it (out/tables/…): pick and order columns, format them (number, percent, currency, date, bytes, duration_ms, bar, sparkline…), sort, add totals and colour cells or rows by bands or rules. FlowWright shows the page; format markdown returns a Markdown table instead. Column options, rules and examples: app_guide topic tools.",
+    "description": "Make a formatted HTML table from rows (a JSON array of objects) and save it (out/tables/…): pick and order columns, format them (number, percent, currency, date, bytes, duration_ms, bar, sparkline…), sort, add totals and colour cells or rows by bands or rules. Workflow Studio shows the page; format markdown returns a Markdown table instead. Column options, rules and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1670,7 +1670,7 @@ export const BUILTINS = [
     "name": "json_report",
     "title": "JSON report",
     "group": "chart",
-    "description": "Turn any JSON (an array of records, plain values or a single object) into a readable report, saved as an HTML page and a Markdown file (out/reports/…). It lays the data out by its shape: a table, a card per record, a numbered list or a document with sections; nested objects become columns like customer.name. FlowWright shows the page; format markdown returns the Markdown. How each shape is laid out, and examples: app_guide topic tools.",
+    "description": "Turn any JSON (an array of records, plain values or a single object) into a readable report, saved as an HTML page and a Markdown file (out/reports/…). It lays the data out by its shape: a table, a card per record, a numbered list or a document with sections; nested objects become columns like customer.name. Workflow Studio shows the page; format markdown returns the Markdown. How each shape is laid out, and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1731,7 +1731,7 @@ export const BUILTINS = [
     "name": "dashboard",
     "title": "Dashboard",
     "group": "chart",
-    "description": "Put several results on one HTML page and save it (out/dashboards/…): panel_1 … panel_8 are earlier outputs (charts, formatted tables, JSON rows, Markdown or text), laid out in a grid under a title and an intro. FlowWright shows the page. Layout options and examples: app_guide topic tools.",
+    "description": "Put several results on one HTML page and save it (out/dashboards/…): panel_1 … panel_8 are earlier outputs (charts, formatted tables, JSON rows, Markdown or text), laid out in a grid under a title and an intro. Workflow Studio shows the page. Layout options and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1803,7 +1803,7 @@ export const BUILTINS = [
     "name": "presentation",
     "title": "Presentation",
     "group": "chart",
-    "description": "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, a picture, columns, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). FlowWright shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slides do not scroll: when one holds too much, the page starts with a comment naming it (\u003c!-- presentation: slide 4 … --\u003e); split that slide and make the deck again. Slide fields, layouts, styles and examples: app_guide topic tools.",
+    "description": "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, a picture, columns, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). Workflow Studio shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slides do not scroll: when one holds too much, the page starts with a comment naming it (\u003c!-- presentation: slide 4 … --\u003e); split that slide and make the deck again. Slide fields, layouts, styles and examples: app_guide topic tools.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1835,7 +1835,7 @@ export const BUILTINS = [
           "description": "The slides, in order: [{\"title\": \"Why now\", \"bullets\": [\"One\", \"Two\"]}, {\"stats\": [{\"value\": \"41%\", \"label\": \"faster ramp\"}]}] (or its JSON text). Fields: title, eyebrow, subtitle, text (Markdown), bullets, cards [{title, text}], stats [{value, label}], quote, by, panel (an earlier step's output, e.g. {{chart.buffer_output}}), image (a picture file of the project, or an https link), image_at (right, left, full), columns [{title, text, bullets, cards, stats, panel, image}] (2 or 3), source, notes, layout, tone. Titles, bullets and cards take **bold**, *italic*, `code` and [links](…)"
         },
         "style": {
-          "description": "The look: studio (default; off-white and navy, teal accent), midnight (dark, amber accent), plain (FlowWright's greys and blue, the computer's own typeface), or one of the person's own styles (app_guide topic tools)",
+          "description": "The look: studio (default; off-white and navy, teal accent), midnight (dark, amber accent), plain (Workflow Studio's greys and blue, the computer's own typeface), or one of the person's own styles (app_guide topic tools)",
           "type": "string"
         },
         "subtitle": {
@@ -2069,7 +2069,7 @@ export const DECK_STYLES = [
   },
   {
     "name": "plain",
-    "about": "the greys and blue of FlowWright's tables and dashboards, in the computer's own typeface",
+    "about": "the greys and blue of Workflow Studio's tables and dashboards, in the computer's own typeface",
     "colors": {
       "accent": "#0969da",
       "accent-on-deep": "#79c0ff",

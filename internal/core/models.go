@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"flowwright/internal/agent"
+	"workflowstudio/internal/agent"
 )
 
 // AgentModels is the model list of one agent CLI, for the model pickers.

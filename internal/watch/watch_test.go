@@ -39,7 +39,7 @@ func TestPoll(t *testing.T) {
 	}
 }
 
-// FlowWright's files kept on this computer: .codegen is a link to a folder
+// Workflow Studio's files kept on this computer: .codegen is a link to a folder
 // outside the project, and its files are listed and watched as before.
 func TestCodegenLink(t *testing.T) {
 	root, data := t.TempDir(), t.TempDir()

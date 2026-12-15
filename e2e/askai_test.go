@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/core"
+	"workflowstudio/internal/core"
 )
 
 // An Ask AI turn runs on the CLI, and the run is recorded: in the run

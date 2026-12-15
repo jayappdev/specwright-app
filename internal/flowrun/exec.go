@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // Runner runs flows with the app's services. It is the walk's Host.

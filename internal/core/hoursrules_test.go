@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // The help page shows the very tables the totals use: every step that

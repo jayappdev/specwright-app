@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func TestProjectSecretsAndRefs(t *testing.T) {

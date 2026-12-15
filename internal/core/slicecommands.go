@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/workflow"
 )
 
 // SetSliceCommands turns on or off, for the open work, that Run all

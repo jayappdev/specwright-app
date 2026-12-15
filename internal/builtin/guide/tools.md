@@ -21,7 +21,7 @@ designer's palette and the Start page's + menu group tools by them.
   exact totals, lists and shapes — the AI uses it in chats on large tool
   results; flows have Transform › JSONata).
 - **Knowledge** finds and reads what the project knows: files, docs,
-  knowledge bases, the FlowWright guide. Built in: `read_file`,
+  knowledge bases, the Workflow Studio guide. Built in: `read_file`,
   `list_directory`, `file_search`, `text_search`, `find_usages`, `git`,
   `app_guide`.
 - **Actions** change the workspace or run something: edit files, run
@@ -66,7 +66,7 @@ Approve and test it, then use it in a flow step or connect it to a chat.
 ## How the AI finds tools
 
 The AI does not get every tool's full description on every turn: that
-would cost thousands of tokens each time. FlowWright's MCP server
+would cost thousands of tokens each time. Workflow Studio's MCP server
 (agentbridge) lists a **core set** with their arguments — `read_file`,
 `list_directory`, `file_search`, `text_search`, `edit_file`,
 `create_file`, `run_command`, `get_command_output`, `search_knowledge`,
@@ -87,7 +87,7 @@ again, for an agent that cannot work with the index.
 ## Built-in tool: chart
 
 Draws a chart and saves it (out/charts/…, or `path`) as SVG, which
-FlowWright shows as a picture (with Export PNG); `format` png or both
+Workflow Studio shows as a picture (with Export PNG); `format` png or both
 also saves a PNG.
 
 - Types: bar, hbar (horizontal bars, for long labels), stacked_bar, line
@@ -121,7 +121,7 @@ Example: KPI tiles, this month against last: `{"type": "kpi", "labels":
 ## Built-in tool: table
 
 Makes a formatted HTML table from `rows` (a JSON array of objects, e.g. a
-query's result) and saves it (out/tables/…, or `path`). FlowWright shows
+query's result) and saves it (out/tables/…, or `path`). Workflow Studio shows
 the page; opened in a browser, its headers sort. `format` markdown
 returns a Markdown table instead.
 
@@ -145,7 +145,7 @@ Example: `{"rows": …, "columns": ["region", {"field": "revenue",
 
 Turns any JSON into a report, saved as an HTML page and a Markdown file
 (out/reports/<title>-<time>.html and .md, or `path`). It returns the HTML
-page, which FlowWright shows in the app's colours (`format` markdown
+page, which Workflow Studio shows in the app's colours (`format` markdown
 returns the Markdown; both are saved either way).
 
 - It lays the data out by its shape: records with a few fields as a table
@@ -182,7 +182,7 @@ Example: `{"title": "Weekly sales", "panel_1": "{{chart.buffer_output}}",
 ## Built-in tool: presentation
 
 Makes an HTML slide deck and saves it (out/presentations/…, or `path`):
-one self-contained page. FlowWright shows every slide on one scrolling
+one self-contained page. Workflow Studio shows every slide on one scrolling
 page. Opened in a browser, **Present** (or P) shows one slide at a time:
 arrow keys, Space and a click move, Esc leaves. Printing, or saving as
 PDF, gives a slide per page. In a flow it is the Presentation step.
@@ -229,7 +229,7 @@ PDF, gives a slide per page. In a flow it is the Presentation step.
   last line `Source: …` is the footer.
 - `style`: `studio` (default: off-white and deep navy with a teal
   accent, Space Grotesk headings over Inter), `midnight` (charcoal with
-  an amber accent) or `plain` (the greys and blue of FlowWright's tables,
+  an amber accent) or `plain` (the greys and blue of Workflow Studio's tables,
   in the computer's own typeface), or one of your own. `accent` gives
   the style another accent colour (`"#d4002a"`): the text on it and its
   form on dark slides are worked out to stay readable.
@@ -277,7 +277,7 @@ finally feels like one company.\n— a new joiner"}`.
 ## Built-in tool: ask_user
 
 Asks a person multiple-choice questions and waits for the answers. Each
-question has `options`, the `recommended` answer and `why`; FlowWright
+question has `options`, the `recommended` answer and `why`; Workflow Studio
 shows them in a dialog with the recommendations chosen, and the person
 changes what they want (or writes their own answer, when `allowOther`)
 and sends. The answers come back as JSON (`answers[].selected`, `other`,

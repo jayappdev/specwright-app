@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/harness"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/trace"
 )
 
 func stubGitUser(t *testing.T, name string) {

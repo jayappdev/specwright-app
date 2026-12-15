@@ -6,7 +6,7 @@
 //
 // Run them with `make e2e` (go test -tags e2e -race ./e2e/...). They use
 // only exported API, spend nothing, and touch nothing outside temporary
-// folders: HOME, FlowWright's own folder and the machine policy all point
+// folders: HOME, Workflow Studio's own folder and the machine policy all point
 // into one.
 package e2e
 
@@ -20,10 +20,10 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/core"
-	"flowwright/internal/speckit"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/workflow"
 )
 
 // binDir holds the fake claude, its rules.json and its calls.jsonl.

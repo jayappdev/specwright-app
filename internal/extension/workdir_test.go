@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// A tool's files are kept with FlowWright's, in .codegen, which may be a
+// A tool's files are kept with Workflow Studio's, in .codegen, which may be a
 // link into ~/.flowwright/projects; it works in the Spec workflow's folder
 // and finds its own files from there.
 func TestToolWorksInTheSpecFolder(t *testing.T) {

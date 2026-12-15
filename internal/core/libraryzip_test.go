@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // Knowledge bases (with their files and condensed copies), connectors

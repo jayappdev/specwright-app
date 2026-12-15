@@ -79,8 +79,8 @@ export function TriggersEditor() {
       {!list.length && (
         <p className="muted fl-help">
           None: the flow runs when you press Run. A trigger runs it by itself: at a time or every so often,
-          after another flow, or when files change. Triggers work while this project is open in FlowWright;
-          schedules pick up again after the app was closed or the computer asleep.
+          after another flow, or when files change. Triggers work while this project is open in Workflow
+          Studio; schedules pick up again after the app was closed or the computer asleep.
         </p>
       )}
       {list.map((t, i) => (
@@ -669,8 +669,8 @@ function FilesFields({ t }) {
         <code className="inline-code" data-nofile>
           ~/Downloads/in
         </code>
-        ) to watch a folder outside it. FlowWright&apos;s .codegen folder never counts, nor changes made while
-        this flow runs.
+        ) to watch a folder outside it. Workflow Studio&apos;s .codegen folder never counts, nor changes made
+        while this flow runs.
       </p>
       <div className="field">
         <span className="muted">When a file is</span>
@@ -704,7 +704,8 @@ function FilesFields({ t }) {
             changed();
           }}
         />{" "}
-        Also count changes made while FlowWright was closed (they start a run when the project opens again)
+        Also count changes made while Workflow Studio was closed (they start a run when the project opens
+        again)
       </label>
       <label className="field">
         <span className="muted">Wait for quiet (seconds), so a burst of saves runs it once</span>

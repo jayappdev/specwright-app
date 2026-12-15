@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // ParamTypes and ParamFormats are the types and formats a parameter can have.

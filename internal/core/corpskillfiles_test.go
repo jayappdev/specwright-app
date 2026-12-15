@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 func TestCorporateSkillFiles(t *testing.T) {

@@ -109,7 +109,7 @@ export function SecretSourceEditor({ i }) {
           <div className="fl-row">
             {isWindows() ? (
               <p className="muted fl-help">
-                Credential Manager › Windows Credentials. FlowWright's entries are named{" "}
+                Credential Manager › Windows Credentials. Workflow Studio's entries are named{" "}
                 <code className="inline-code" data-nofile>
                   service/account
                 </code>
@@ -230,7 +230,7 @@ export function SecretPick({ args, p }) {
     }
     if (v === "+keychain") {
       askText("Keychain entry", {
-        message: `The name of FlowWright's entry in the ${kcName()} (add or check it in Settings › Secrets).`,
+        message: `The name of Workflow Studio's entry in the ${kcName()} (add or check it in Settings › Secrets).`,
         placeholder: p.name.toUpperCase(),
       }).then((n) => {
         if (n && n.trim()) {
@@ -320,7 +320,7 @@ export function SecretRefPick({ fill, label = "Stored secret…" }) {
     if (!v) return;
     if (v === "+keychain") {
       const name = await askText("Keychain entry", {
-        message: `The name of FlowWright's entry in the ${kcName()} (add or check it in Settings › Secrets).`,
+        message: `The name of Workflow Studio's entry in the ${kcName()} (add or check it in Settings › Secrets).`,
         placeholder: "DB_PASSWORD",
       });
       if (name && name.trim()) put(`{{keychain.${name.trim()}}}`);

@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"testing"
 
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
 )
 
 // A brand-new machine: an empty app store and an empty project. Nothing

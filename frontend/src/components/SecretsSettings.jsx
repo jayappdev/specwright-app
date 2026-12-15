@@ -1,6 +1,6 @@
 // Settings › Secrets: the values flow templates read from outside the flow.
 //   {{project_secret.NAME}}  encrypted in the project (this computer's key)
-//   {{keychain.NAME}}        the system keychain (FlowWright's entries, service "SpecWright")
+//   {{keychain.NAME}}        the system keychain (Workflow Studio's entries, service "SpecWright")
 //   {{env.NAME}}             the flow's variables, then the environment
 // Values are typed in and saved; they never come back to the screen.
 import { useEffect, useState } from "react";
@@ -83,9 +83,9 @@ function ProjectSecrets({ uses, reloadUses }) {
     <div className="card">
       <h3>Project secrets</h3>
       <p className="wf-desc">
-        Kept encrypted with FlowWright&apos;s files for this project (never in git) with a key that stays on
-        this computer. A step reads one as <code className="inline-code">{"{{project_secret.NAME}}"}</code>.
-        The value is hidden in results, history and the chat, and never shown again here.
+        Kept encrypted with Workflow Studio&apos;s files for this project (never in git) with a key that stays
+        on this computer. A step reads one as <code className="inline-code">{"{{project_secret.NAME}}"}</code>
+        . The value is hidden in results, history and the chat, and never shown again here.
       </p>
       {list === null ? (
         <Skeleton rows={2} />
@@ -268,7 +268,7 @@ function KeychainSecrets({ uses, reloadUses }) {
       <h3>Keychain</h3>
       <p className="wf-desc">
         Your computer's keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). A step
-        reads FlowWright's entry <i>NAME</i> (in Keychain Access it is listed under SpecWright, the app's
+        reads Workflow Studio's entry <i>NAME</i> (in Keychain Access it is listed under SpecWright, the app's
         earlier name) as <code className="inline-code">{"{{keychain.NAME}}"}</code>. Good for your own
         passwords: they stay with you, not with the project.
       </p>

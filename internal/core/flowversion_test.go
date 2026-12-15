@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // A version (saved by the AI with save_flow, which seldom repeats them)

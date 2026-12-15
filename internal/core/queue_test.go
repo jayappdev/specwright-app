@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/trace"
 )
 
 // waitType waits for an event of a type (any run).

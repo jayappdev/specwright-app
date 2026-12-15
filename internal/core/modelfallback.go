@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/workflow"
 )
 
 const unavailableFor = 7 * 24 * time.Hour

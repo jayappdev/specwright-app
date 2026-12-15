@@ -1,6 +1,6 @@
-# FlowWright at a glance
+# Workflow Studio at a glance
 
-FlowWright is a desktop app for getting work done with AI and with your own
+Workflow Studio is a desktop app for getting work done with AI and with your own
 tools. You ask questions, build **flows** that run again and again,
 **chat** with data in **Chatflows**, and turn a written spec into code. AI
 runs through the Claude Code CLI or the GitHub Copilot CLI on your
@@ -53,6 +53,6 @@ preferences are kept with the app, for every project.
 ## Asking about the app
 
 Any chat (the Start page, Ask AI, Chats) can answer questions about
-FlowWright: the AI reads this guide, the **Flow step guide** (every step
+Workflow Studio: the AI reads this guide, the **Flow step guide** (every step
 type with settings and worked examples, as in Help) and the guides of
 the project's own tools, through `app_guide`.

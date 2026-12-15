@@ -14,10 +14,10 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
-	"flowwright/internal/watch"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/watch"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 )
 
 // ctxSkipFiles are never context: lock files and minified files (and
-// FlowWright's own .codegen folder, which is not even counted).
+// Workflow Studio's own .codegen folder, which is not even counted).
 var ctxSkipFiles = []string{"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "go.sum", "Cargo.lock", "poetry.lock", "composer.lock", "Gemfile.lock",
 	"*.min.js", "*.min.css", "*.map", "*.lock"}
 
@@ -201,7 +201,7 @@ func (h *Hub) ctxFiles(root string, s flow.CtxSource, d flow.Data) ([]string, st
 		for _, p := range pats {
 			hit = hit || flow.GlobMatch(p, rel)
 		}
-		if !hit || rel == ".codegen" || strings.HasPrefix(rel, ".codegen/") { // FlowWright's own files: never context
+		if !hit || rel == ".codegen" || strings.HasPrefix(rel, ".codegen/") { // Workflow Studio's own files: never context
 			continue
 		}
 		skip := false

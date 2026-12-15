@@ -21,9 +21,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"flowwright/internal/bigout"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // How much of each text goes into a round's prompt (bytes).

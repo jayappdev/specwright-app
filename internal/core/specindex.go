@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/speckit"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/trace"
 )
 
 // SpecReport is a feature's requirements and documents, for the
@@ -33,7 +33,7 @@ type SpecReport struct {
 	Reads    []SpecRead      `json:"reads,omitempty"`  // the last step runs' reading
 	Template bool            `json:"template"`         // the EARS spec template is installed
 	Matrix   trace.Matrix    `json:"matrix"`           // traceability: each requirement's design, tasks and tests, and the gaps
-	Compat   string          `json:"compat,omitempty"` // why FlowWright's templates may not work in this Spec Kit
+	Compat   string          `json:"compat,omitempty"` // why Workflow Studio's templates may not work in this Spec Kit
 	// NeedsPrep: the feature was planned before traceability (a plan with no
 	// design elements, or tasks naming no requirement): Prepare for tracking
 	NeedsPrep bool `json:"needsPrep,omitempty"`
@@ -251,9 +251,9 @@ func (h *Hub) FixRequirementCase(feature string, ids []string) (SpecReport, erro
 	return h.SpecRequirements(f.Name)
 }
 
-// ExportPreset writes FlowWright's spec, plan and tasks templates as a Spec
+// ExportPreset writes Workflow Studio's spec, plan and tasks templates as a Spec
 // Kit preset (.codegen/exports/flowwright-trace/), for teams that use Spec
-// Kit without FlowWright, and gives its folder (relative to the workspace).
+// Kit without Workflow Studio, and gives its folder (relative to the workspace).
 func (h *Hub) ExportPreset() (string, error) {
 	root := h.Root()
 	if root == "" {
@@ -292,7 +292,7 @@ func (h *Hub) PrepareTracking(feature string) (string, error) {
 	if len(steps) == 0 {
 		return "", fmt.Errorf("%s has no plan.md or tasks.md to prepare", f.Name)
 	}
-	prompt := "Prepare the Spec Kit feature `" + at + "` for FlowWright's traceability, without changing what it says.\n\n" +
+	prompt := "Prepare the Spec Kit feature `" + at + "` for Workflow Studio's traceability, without changing what it says.\n\n" +
 		strings.Join(steps, "\n\n") + "\n\nRead the feature's documents through the `spec_index` tool (feature " + f.Name + "): its outline, then the sections you need. Change nothing but the lines above, and say what you added."
 	return h.RunPrompt(prompt, PromptOptions{Title: "Prepare " + f.Name + " for tracking"})
 }

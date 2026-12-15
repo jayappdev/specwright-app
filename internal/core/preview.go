@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"flowwright/internal/watch"
+	"workflowstudio/internal/watch"
 )
 
 // FilePreview is what the quick-preview panel shows for a file path found

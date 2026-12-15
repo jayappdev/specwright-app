@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // Permission modes of a conversation.

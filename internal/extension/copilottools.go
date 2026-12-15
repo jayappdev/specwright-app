@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/safeenv"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,9 +15,10 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/safeenv"
 )
 
-// Copilot extension tools as FlowWright tools. Each tool an extension in
+// Copilot extension tools as Workflow Studio tools. Each tool an extension in
 // .github/extensions registers becomes a project tool of kind "copilot":
 // listed in Tools, offered to agents through agentbridge (Claude too),
 // usable as a flow step and testable with AI, like any other tool. It runs

@@ -55,7 +55,7 @@ export function stepOf(tool, args = {}) {
         if (/app_guide/i.test(t))
           return {
             kind,
-            title: q ? `Looked up “${short(q, 40)}” in the guide` : "Opened the FlowWright guide",
+            title: q ? `Looked up “${short(q, 40)}” in the guide` : "Opened the Workflow Studio guide",
           };
         if (/search_knowledge/i.test(t))
           return {

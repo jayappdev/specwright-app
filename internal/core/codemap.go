@@ -11,7 +11,6 @@ package core
 import (
 	"bufio"
 	"errors"
-	"flowwright/internal/harness"
 	"fmt"
 	"os"
 	"path"
@@ -20,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"workflowstudio/internal/harness"
 )
 
 // CodeMap is the baseline's index of the code.

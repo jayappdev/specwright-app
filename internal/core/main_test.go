@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // A permission prompt nobody answers in a test fails it in seconds rather

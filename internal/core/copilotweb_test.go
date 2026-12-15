@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"flowwright/internal/agent"
+	"workflowstudio/internal/agent"
 )
 
 func TestSetCopilotWeb(t *testing.T) {

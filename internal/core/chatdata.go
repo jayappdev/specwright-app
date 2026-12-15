@@ -18,8 +18,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/chat"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/chat"
 )
 
 const (

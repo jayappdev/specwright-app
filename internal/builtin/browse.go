@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/bigout"
-	"flowwright/internal/flow"
 	"fmt"
 	"strings"
 	"time"
+	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/flow"
 )
 
 // --- browse_page -------------------------------------------------------------

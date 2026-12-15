@@ -12,7 +12,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"flowwright/internal/flow"
 	"fmt"
 	"os"
 	"os/exec"
@@ -25,9 +24,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/flow"
 
-	"flowwright/internal/aishim"
-	"flowwright/internal/safeenv"
+	"workflowstudio/internal/aishim"
+	"workflowstudio/internal/safeenv"
 )
 
 // Param is one argument the agent fills in.
@@ -193,7 +193,7 @@ type Store struct {
 	root string
 }
 
-// storeMu: every workspace's store, since workspaces that use FlowWright's
+// storeMu: every workspace's store, since workspaces that use Workflow Studio's
 // shared library (internal/library) share one extensions.json.
 var storeMu sync.Mutex
 
@@ -201,7 +201,7 @@ var storeMu sync.Mutex
 func NewStore(root string) *Store { return &Store{root: root} }
 
 // Path is <root>/.codegen/extensions.json, or, when the workspace's tools
-// are FlowWright's shared library (.codegen/tools is a link into
+// are Workflow Studio's shared library (.codegen/tools is a link into
 // ~/.flowwright/library, internal/library), the library's
 // .codegen/tools/extensions.json, which every folder uses.
 func (s *Store) Path() string {
@@ -470,7 +470,7 @@ type RunResult struct {
 	// Truncated: the tool printed more than MaxToolOutput; Output is cut
 	Truncated bool `json:"truncated,omitempty"`
 	// AI is what the tool spent on AI itself (claude / copilot calls it
-	// made), when FlowWright's AI launchers were on its PATH.
+	// made), when Workflow Studio's AI launchers were on its PATH.
 	AI []aishim.Record `json:"ai,omitempty"`
 }
 
@@ -683,7 +683,7 @@ func (l *limited) Write(p []byte) (int, error) {
 }
 
 // envValue is the last value of key in env (later entries win, as in exec).
-// Where a tool works. Its files are kept with FlowWright's (.codegen, which
+// Where a tool works. Its files are kept with Workflow Studio's (.codegen, which
 // may be a link into ~/.flowwright/projects), while it works on the code:
 // in the Spec workflow's folder, the same one the agent and the steps use.
 const (
@@ -735,7 +735,7 @@ func Anchor(root string, argv []string) []string {
 	return out
 }
 
-// storageName is FlowWright's folder in a workspace (internal/storage.Name).
+// storageName is Workflow Studio's folder in a workspace (internal/storage.Name).
 const storageName = ".codegen"
 
 func envValue(env []string, key string) string {

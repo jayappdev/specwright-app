@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/workflow"
 )
 
 // A piece of work's record, from its folder (tracks.go): the impact map
@@ -246,7 +246,7 @@ func ChangeReportMarkdown(w TrackWork, project string) string {
 	if w.Baseline.Exists {
 		fmt.Fprintf(&b, "| Baseline | %d requirements, commit %s |\n", w.Baseline.Requirements, firstNonEmpty(w.Baseline.Commit, "unknown"))
 	}
-	fmt.Fprintf(&b, "| Prepared | %s, by FlowWright |\n\n", time.Now().Format("2 January 2006"))
+	fmt.Fprintf(&b, "| Prepared | %s, by Workflow Studio |\n\n", time.Now().Format("2 January 2006"))
 	if w.Impact != nil && len(w.Impact.Requirements)+len(w.Impact.Files) > 0 {
 		b.WriteString("## Impact\n\n")
 		count := map[string]int{}

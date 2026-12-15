@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
 )
 
 func TestParseOptionsDefaults(t *testing.T) {

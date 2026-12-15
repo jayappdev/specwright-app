@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 // recordNotify replaces osNotify for one test; the channel gets "title|message".
@@ -46,7 +46,7 @@ func TestAttentionKinds(t *testing.T) {
 		title string // "" for no notification
 	}{
 		{bus.Event{Type: "flow.review", RunID: "f1", Step: "n1", Summary: "Waiting for your review of Draft"}, "A flow run is waiting for you"},
-		{bus.Event{Type: "permission.request", Summary: "Allow Bash? rm -rf build", Data: map[string]any{"id": "p1"}}, "FlowWright asks before a tool runs"},
+		{bus.Event{Type: "permission.request", Summary: "Allow Bash? rm -rf build", Data: map[string]any{"id": "p1"}}, "Workflow Studio asks before a tool runs"},
 		{bus.Event{Type: "workflow.changed", Step: "specify", Data: map[string]any{"status": "paused"}}, "A Spec workflow step waits for your approval"},
 		{bus.Event{Type: "workflow.changed", Step: "specify", Data: map[string]any{"status": "running"}}, ""},
 		{bus.Event{Type: "workflow.changed", Step: PlaygroundStep, Data: map[string]any{"status": "paused"}}, ""},

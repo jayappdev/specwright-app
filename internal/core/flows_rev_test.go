@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // An agent (or another window) changes the flow's file while it is open in

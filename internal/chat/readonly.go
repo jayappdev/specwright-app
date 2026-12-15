@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"flowwright/internal/sqlitex"
+	"workflowstudio/internal/sqlitex"
 )
 
 // OpenReadOnly opens an SQLite database file for reading only (the

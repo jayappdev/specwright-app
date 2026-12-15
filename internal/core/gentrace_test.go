@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 func TestFixRequestCarriesInstructionsAndHistory(t *testing.T) {

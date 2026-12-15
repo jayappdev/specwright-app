@@ -4,11 +4,11 @@ import (
 	"time"
 
 	"context"
-	"flowwright/internal/flow"
 	"strings"
 	"testing"
+	"workflowstudio/internal/flow"
 
-	"flowwright/internal/builtin"
+	"workflowstudio/internal/builtin"
 )
 
 // ask_user from an agent or a flow: the questions reach the app, the

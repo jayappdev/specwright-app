@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/harness"
+	"workflowstudio/internal/harness"
 )
 
 // CodeMapQuery is one code_map call.

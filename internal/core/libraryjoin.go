@@ -8,15 +8,15 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/library"
-	"flowwright/internal/storage"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/library"
+	"workflowstudio/internal/storage"
+	"workflowstudio/internal/workflow"
 )
 
 // keepChoices: a project's own choices (its Spec workflow's skills,
 // scripts and tools) follow what joining the shared library renamed, so
-// they stay chosen. data is its FlowWright folder (.codegen, or where the
+// they stay chosen. data is its Workflow Studio folder (.codegen, or where the
 // link leads).
 func keepChoices(data string, rep library.Report) {
 	if len(rep.Names) == 0 {
@@ -88,7 +88,7 @@ func editJSON(p string, edit func(map[string]any) bool) {
 	}
 }
 
-// joinKeptProjects brings into the library what every project FlowWright
+// joinKeptProjects brings into the library what every project Workflow Studio
 // keeps on this computer has not brought yet: a project whose .codegen was
 // moved out of its folder (~/.flowwright/projects, or the earlier
 // location) shares its flows, knowledge bases, tools, connectors and
@@ -146,7 +146,7 @@ func keptRoot(data string) string {
 	return filepath.Join(filepath.Dir(data), name)
 }
 
-// knownFolders: the folders FlowWright has worked in, other than open: those
+// knownFolders: the folders Workflow Studio has worked in, other than open: those
 // of its runs (Activity › History) and the folders open is inside (a
 // workspace that held the project before a subfolder was chosen).
 func (h *Hub) knownFolders(open string) []string {
@@ -179,7 +179,7 @@ func (h *Hub) knownFolders(open string) []string {
 // connectors and skills into the shared library without opening it: a
 // .codegen still inside it is first moved out to ~/.flowwright/projects
 // (every file kept, a link left that git ignores), as opening it would.
-// moved says it was. A folder with no FlowWright files is left alone.
+// moved says it was. A folder with no Workflow Studio files is left alone.
 func (h *Hub) bringInFolder(dir string) (rep library.Report, moved bool, err error) {
 	switch storage.Mode(dir) {
 	case storage.Project:
@@ -187,7 +187,7 @@ func (h *Hub) bringInFolder(dir string) (rep library.Report, moved bool, err err
 			return rep, false, err
 		}
 		if _, err := storage.MakeLocal(dir); err != nil {
-			return rep, false, fmt.Errorf("moving its FlowWright files to %s: %w", apphome.ProjectsDir(), err)
+			return rep, false, fmt.Errorf("moving its Workflow Studio files to %s: %w", apphome.ProjectsDir(), err)
 		}
 		moved = true
 	case storage.Local:
@@ -205,7 +205,7 @@ func (h *Hub) bringInFolder(dir string) (rep library.Report, moved bool, err err
 	return rep, moved, err
 }
 
-// bringInKnownFolders: bringInFolder for every folder FlowWright has
+// bringInKnownFolders: bringInFolder for every folder Workflow Studio has
 // worked in (knownFolders) whose files are not in the library yet. It
 // returns what came in, summed, and the folders whose .codegen it moved.
 func (h *Hub) bringInKnownFolders(open string) (library.Report, []string, error) {
@@ -235,7 +235,7 @@ func (h *Hub) bringInKnownFolders(open string) (library.Report, []string, error)
 
 // BringInFolder (Settings › This folder): bring another folder's flows,
 // knowledge bases, tools, connectors and skills into the shared library,
-// for a project FlowWright did not find by itself.
+// for a project Workflow Studio did not find by itself.
 func (h *Hub) BringInFolder(dir string) (library.Report, error) {
 	dir = strings.TrimSpace(dir)
 	if strings.HasPrefix(dir, "~/") {
@@ -251,7 +251,7 @@ func (h *Hub) BringInFolder(dir string) (library.Report, error) {
 		return library.Report{}, fmt.Errorf("%s is not a folder", abs)
 	}
 	if storage.Mode(abs) == storage.None {
-		return library.Report{}, fmt.Errorf("%s has no FlowWright files (.codegen)", abs)
+		return library.Report{}, fmt.Errorf("%s has no Workflow Studio files (.codegen)", abs)
 	}
 	rep, _, err := h.bringInFolder(abs)
 	return rep, err

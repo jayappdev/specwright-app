@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
 )
 
 // Permission prompts: when an agent wants a tool it has no standing

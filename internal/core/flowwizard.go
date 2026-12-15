@@ -33,10 +33,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // WizardDir is where wizard sessions are saved, in the workspace.
@@ -775,7 +775,7 @@ func (h *Hub) wizUnderstand(root string, s *WizardSession, extra string) error {
 	}
 	first := len(s.Requirements) == 0
 	var b strings.Builder
-	b.WriteString("You help a user design an automation flow in FlowWright (a pipeline of the project's tools, plain data steps and AI steps). Before anything is built, work out exactly what they need.\n\n")
+	b.WriteString("You help a user design an automation flow in Workflow Studio (a pipeline of the project's tools, plain data steps and AI steps). Before anything is built, work out exactly what they need.\n\n")
 	b.WriteString(s.brief())
 	b.WriteString("\nTHE PROJECT'S TOOLS (what is possible):\n" + toolList(h.designTools()))
 	if first && s.Intent.fromConversation() {
@@ -906,7 +906,7 @@ func designToolsText(tools []designTool) string {
 // wizPlan: the AI writes the plan document from the clarified requirements.
 func (h *Hub) wizPlan(root string, s *WizardSession, feedback string) error {
 	var b strings.Builder
-	b.WriteString("You plan an automation flow in FlowWright (a pipeline of the project's tools, plain data steps — transform, filter, aggregate, decision, loop, merge, output — and AI steps only where nothing else fits). The requirements have been clarified with the user.\n\n")
+	b.WriteString("You plan an automation flow in Workflow Studio (a pipeline of the project's tools, plain data steps — transform, filter, aggregate, decision, loop, merge, output — and AI steps only where nothing else fits). The requirements have been clarified with the user.\n\n")
 	b.WriteString(s.brief())
 	b.WriteString("\n" + designToolsText(h.designTools()))
 	if s.Plan != "" {

@@ -19,7 +19,7 @@ import (
 //	           then a slice at a time, comparing old and new
 //
 // Each project has one workflow per track (<track>@<project>), with its own
-// progress; the steps' guides are FlowWright's own (core/tracks.go).
+// progress; the steps' guides are Workflow Studio's own (core/tracks.go).
 
 // The track ids.
 const (
@@ -31,7 +31,7 @@ const (
 	TrackMigrate   = "migrate"
 )
 
-// The steps' commands: FlowWright's own, not Spec Kit's.
+// The steps' commands: Workflow Studio's own, not Spec Kit's.
 const (
 	DiscoverCmd     = "/flowwright.discover"
 	ReproduceCmd    = "/flowwright.reproduce"

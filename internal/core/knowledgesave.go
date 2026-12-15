@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flowwright/internal/builtin"
+	"workflowstudio/internal/builtin"
 )
 
 // saveKnowledgeForTool runs one save_knowledge call.

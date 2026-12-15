@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // A trial on an earlier run whose secret input is gone (secrets are never

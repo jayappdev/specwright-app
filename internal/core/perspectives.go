@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"flowwright/internal/harness"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/workflow"
 )
 
 // perspectiveFocus: what each built-in persona needs settled before its

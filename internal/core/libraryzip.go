@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // A library zip carries knowledge bases, connectors and skills to another
@@ -318,7 +318,7 @@ func openLibraryZip(p string) (*libraryZip, error) {
 	}
 	if err != nil || lz.man.Format != libraryFormat {
 		r.Close()
-		return nil, errors.New("this is not a FlowWright library zip (it has no manifest.json from Export)")
+		return nil, errors.New("this is not a Workflow Studio library zip (it has no manifest.json from Export)")
 	}
 	return lz, nil
 }

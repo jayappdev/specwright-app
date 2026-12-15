@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 // history written by an older build (files only) moves into the database

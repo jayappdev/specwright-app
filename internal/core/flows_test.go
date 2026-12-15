@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 func TestFlowDesignerHub(t *testing.T) {

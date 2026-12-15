@@ -22,8 +22,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/harness"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/workflow"
 )
 
 const addonsDir = "addons" // in lessons/

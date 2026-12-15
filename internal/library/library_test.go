@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 func write(t *testing.T, p, s string) {
@@ -27,7 +27,7 @@ func tool(name, rel, script string) extension.Extension {
 	return e
 }
 
-// a project's FlowWright folder with a tool, a flow and a knowledge base
+// a project's Workflow Studio folder with a tool, a flow and a knowledge base
 func project(t *testing.T, root, data, script, flowName string) {
 	rel := ".codegen/tools/project/report.js"
 	write(t, filepath.Join(data, "tools", "project", "report.js"), script)
@@ -54,7 +54,7 @@ func TestJoinSharesAndLosesNothing(t *testing.T) {
 	if !Linked(shop) {
 		t.Fatal("shop does not use the library")
 	}
-	// paths FlowWright and the agents use lead to the library
+	// paths Workflow Studio and the agents use lead to the library
 	if b, _ := os.ReadFile(filepath.Join(shop, "tools", "project", "report.js")); string(b) != "console.log('shop')" {
 		t.Fatalf("%q", b)
 	}

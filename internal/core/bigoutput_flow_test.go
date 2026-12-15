@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // A tool step's whole output (here ~250 KB of JSON, past the old 64 KB cut)

@@ -1,4 +1,4 @@
-// FlowWright's built-in agent tools: compiled into the app (nobody can edit
+// Workflow Studio's built-in agent tools: compiled into the app (nobody can edit
 // them), attached to every workflow step and playground prompt as their own
 // MCP tools. This view documents each one and lets you try it.
 import { backend } from "../backend.js";
@@ -14,8 +14,8 @@ const GROUPS = [
   ["web", "Web"],
   ["plan", "Plan"],
   ["chart", "Charts"],
-  ["flows", "FlowWright: flows and history"],
-  ["tools", "FlowWright: tools"],
+  ["flows", "Workflow Studio: flows and history"],
+  ["tools", "Workflow Studio: tools"],
 ];
 const EXAMPLES = {
   read_file: { path: "README.md", start_line: 1, end_line: 40 },
@@ -38,7 +38,7 @@ const EXAMPLES = {
   test_runner: { format: "text" },
   export_doc: { path: "README.md", to: "html", out: "exports/readme.html" },
   http_request: { url: "https://example.com", format: "json" },
-  notify: { title: "Hello from FlowWright", message: "Built-in notify works" },
+  notify: { title: "Hello from Workflow Studio", message: "Built-in notify works" },
   todo_list: {
     items: [
       { title: "Read the spec", status: "done" },
@@ -81,7 +81,7 @@ export function BuiltinList() {
   const list = S.builtins || [];
   return (
     <div>
-      <div className="tree-folder">Built-in · part of FlowWright · {list.length}</div>
+      <div className="tree-folder">Built-in · part of Workflow Studio · {list.length}</div>
       {GROUPS.map(([g, l]) => {
         const items = list.filter((t) => t.group === g);
         if (!items.length) return null;
@@ -154,7 +154,7 @@ export function BuiltinView() {
         </span>
       </header>
       <div className="banner admin-banner">
-        <Icon.lock /> Built into FlowWright: no one can change it, and every workflow step and playground
+        <Icon.lock /> Built into Workflow Studio: no one can change it, and every workflow step and playground
         prompt gets it as the MCP tool <code className="inline-code">mcp__agentbridge__{t.name}</code>. Paths
         are confined to the open workspace.
       </div>

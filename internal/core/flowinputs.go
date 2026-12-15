@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // A flow's inputs reach its steps as text ({{inputs.name}}), whatever the

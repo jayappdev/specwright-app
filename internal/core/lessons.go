@@ -29,7 +29,7 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // how much of a prompt lessons may take, and how many learned ones a step keeps

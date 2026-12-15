@@ -3,7 +3,7 @@ package harness
 import (
 	"fmt"
 
-	"flowwright/internal/trace"
+	"workflowstudio/internal/trace"
 )
 
 // ItemChanges are the record entries for what changed between two

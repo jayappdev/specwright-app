@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/workflow"
 )
 
 // Autopilot runs a workflow on its own as far as it safely can: steps that

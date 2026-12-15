@@ -1,4 +1,4 @@
-# FlowWright UI/UX review and design proposals
+# Workflow Studio UI/UX review and design proposals
 
 Date: 2026-11-15 · Branch reviewed: `feature/copy-paste-flow-steps` · Scope: the whole React frontend (`frontend/src`)
 
@@ -199,7 +199,7 @@ Severity: **A** blocks or misleads users, **B** slows them down daily, **C** pol
 ```
 collapsed 48 px (today)        expanded 208 px (new default ≥ 1280 px wide)
 ┌────┐                         ┌──────────────────────────┐
-│ ◧  │                         │ ◧ FlowWright          «  │
+│ ◧  │                         │ ◧ Workflow Studio          «  │
 │BUILD                         │ BUILD                    │
 │ ✎  │                         │ ✎  1 Set up project   ✓  │
 │ ▢  │                         │ ▢  2 Choose input     ✓  │

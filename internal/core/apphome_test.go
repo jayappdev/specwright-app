@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/storage"
+	"workflowstudio/internal/storage"
 )
 
 // The move to ~/.flowwright is an admin's to ask for; each window claims
@@ -47,8 +47,8 @@ func TestFlowWrightHomeIsAdminOnly(t *testing.T) {
 	}
 }
 
-// A folder opened for the first time keeps FlowWright's files on this
-// computer, and a project folder is never one of FlowWright's own.
+// A folder opened for the first time keeps Workflow Studio's files on this
+// computer, and a project folder is never one of Workflow Studio's own.
 func TestProjectFoldersStayOutOfFlowWrightsHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLOWWRIGHT_HOME", home)
@@ -68,7 +68,7 @@ func TestProjectFoldersStayOutOfFlowWrightsHome(t *testing.T) {
 	}
 	// never moved into the project
 	if _, err := h.SetStorage(storage.Project); err == nil || storage.Mode(ws) != storage.Local {
-		t.Fatalf("FlowWright's files moved into the project: %v", err)
+		t.Fatalf("Workflow Studio's files moved into the project: %v", err)
 	}
 	// a project that has them inside (an earlier version, a committed
 	// .codegen) has them moved out when opened, every file kept
@@ -93,7 +93,7 @@ func TestProjectFoldersStayOutOfFlowWrightsHome(t *testing.T) {
 	}
 	for _, own := range []string{home, filepath.Join(home, "projects", "x"), h.Store.Dir()} {
 		_ = os.MkdirAll(own, 0o755)
-		if _, err := h.OpenWorkspace(own); err == nil || !strings.Contains(err.Error(), "FlowWright's own folder") {
+		if _, err := h.OpenWorkspace(own); err == nil || !strings.Contains(err.Error(), "Workflow Studio's own folder") {
 			t.Fatalf("%s opened as a project: %v", own, err)
 		}
 	}

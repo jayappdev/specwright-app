@@ -6,9 +6,9 @@ import (
 	"sync"
 	"testing"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // scripted answers prompts in order and keeps them.

@@ -18,9 +18,9 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 // outwardTool says a built-in can send data out (some calls of it).
@@ -93,7 +93,7 @@ func (h *Hub) agentOutwardAllowed(ctx context.Context, name string, args map[str
 		return nil
 	}
 	agent := h.askingAgent(ctx)
-	input := map[string]any{"description": "FlowWright's " + name + " would " + desc}
+	input := map[string]any{"description": "Workflow Studio's " + name + " would " + desc}
 	for k, v := range args {
 		if k != "json" && k != "body" && k != "message" {
 			input[k] = v

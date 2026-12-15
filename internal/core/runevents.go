@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 // RunEventsBrief is RunEvents for a screen that shows a run, not its full

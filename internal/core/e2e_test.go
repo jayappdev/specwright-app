@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/harness"
-	"flowwright/internal/trace"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/trace"
 )
 
 // TestSpecWorkflowEndToEnd runs a feature through every step of the Spec

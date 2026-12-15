@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/harness"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/harness"
 )
 
 const revisionsDir = ".codegen/revisions"

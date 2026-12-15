@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/aishim"
+	"workflowstudio/internal/aishim"
 )
 
 func TestToolAIUsage(t *testing.T) {

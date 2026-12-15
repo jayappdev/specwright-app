@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // Hours saved that people set rather than the product: the spec workflow's

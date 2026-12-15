@@ -192,7 +192,7 @@ async function load(x, replace) {
   if (
     replace &&
     !(await confirmDialog(
-      `The project's copy of ${x.name} goes to FlowWright's trash and is replaced with yours.`,
+      `The project's copy of ${x.name} goes to Workflow Studio's trash and is replaced with yours.`,
       { title: "Update the project copy?", ok: "Replace" },
     ))
   )
@@ -404,8 +404,8 @@ export function CopilotExtView() {
             experimental: <code className="inline-code">copilot --experimental</code>).
           </li>
           <li>
-            <b>FlowWright's Copilot runs</b> (workflow steps, Ask AI, flows) load them automatically when the
-            project has any.
+            <b>Workflow Studio's Copilot runs</b> (workflow steps, Ask AI, flows) load them automatically when
+            the project has any.
           </li>
           <li>
             <b>Share it</b> by committing <code className="inline-code">{rel}</code>; installed packages are

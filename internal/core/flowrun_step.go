@@ -5,13 +5,13 @@ package core
 
 import (
 	"encoding/json"
-	"flowwright/internal/bigout"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
+	"workflowstudio/internal/bigout"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func (h *Hub) flowSkills(f *flow.Flow) string { return h.skillPaths(f.Skills) } // skilluse.go

@@ -1,6 +1,7 @@
 # Glossary: the app's words and the code's
 
-The app is **FlowWright** (it was called SpecWright). The code and the files
+The app is **Workflow Studio** (it was called FlowWright until 2026-12-14, and
+SpecWright before that). The code and the files
 it keeps on disk still use some older or different names. This page maps
 each word the app shows to where it lives in the code, so either one leads
 to the other. When you write new code, use the name in the *Code* column
@@ -14,12 +15,20 @@ and settings must keep working.
 | `.codegen/` | a project's working data, and the tool files under `~/.flowwright/projects` | existing projects keep their data |
 | `codegen.prefs.v1` | the window's saved preferences (`frontend/src/store.js`) | the app keeps people's layout and settings |
 | `<user config>/codegen` | where data lived before `~/.flowwright` (`internal/apphome`, `internal/store`) | moving out of it is an admin action |
-| keychain service `SpecWright` | FlowWright's own secrets (`flow.DefaultKeychainService`) | saved secrets are found under it |
+| keychain service `SpecWright` | Workflow Studio's own secrets (`flow.DefaultKeychainService`) | saved secrets are found under it |
 | `/Library/Application Support/SpecWright/policy.json` (Windows: `%ProgramData%\SpecWright\policy.json`) | the admin policy (`internal/core/admin.go`) | IT deploys it there |
+| `~/.flowwright` (`FLOWWRIGHT_HOME`) | Workflow Studio's home: data, projects' working files, the library (`internal/apphome`); in code `FlowWrightHome` | every install has its files there, and moving them is an admin action |
+| `<user config>/FlowWright/projects` | where projects' working files lived before `~/.flowwright` (`apphome.LegacyProjects`) | an install from then is still found |
+| `FLOWWRIGHT_WORK_DIR`, `FLOWWRIGHT_WORKSPACE`, `FLOWWRIGHT_HOME` | what a tool is told about where it runs | saved tools read them |
+| `/flowwright.*` commands, the `flowwright-trace` preset, `flowwright-library` and `specwright-flow` / `specwright-tools` formats | Spec Kit commands and presets in projects, exported files | projects and exported files from before still work |
+| keychain account `FlowWright trigger secrets key` | the key for trigger secrets (`internal/core/secretkey.go`) | the saved key is found under it |
+| macOS bundle id `com.wails.specwright` | `build/darwin/Info.plist` | macOS keeps the permissions it gave |
 | `extensions.json` | the tools of a project or the library | existing tools load |
 | `CODEGEN_*` environment variables | e.g. `CODEGEN_AGENT_TOKEN` for `cmd/headless`, `CODEGEN_BRIDGE_*` for the agent bridge | scripts and CI set them |
 
-The Go module is `flowwright` (it was `codegen` until 2026-12-13).
+The Go module is `workflowstudio` (it was `flowwright`, and `codegen` until
+2026-12-13). The binary is `WorkflowStudio`; the macOS bundle is
+`Workflow Studio.app`.
 
 ## The two kinds of workflow
 
@@ -42,7 +51,7 @@ designed flow.
 |---|---|---|
 | **Tool** | `extension.Extension` (`internal/extension`), saved in `extensions.json` | a command or script the AI can call, with parameters and secrets |
 | tool test | `extension.TestResult`, `Hub.TestExtensionWith` | asking the agent something that should make it call the tool |
-| **Built-in tools** | `internal/builtin` | file, search, edit, command and web tools that FlowWright gives the agent |
+| **Built-in tools** | `internal/builtin` | file, search, edit, command and web tools that Workflow Studio gives the agent |
 | agent bridge | `extension.ServeMCP`, `agentbridge` | the MCP server through which the agent calls the tools |
 | **Copilot extension** | `core/copilotext.go` | a tool offered to GitHub Copilot |
 | **Library** | `internal/library`, `~/.flowwright/library` | flows, knowledge bases, tools, skills and scripts shared by every project |

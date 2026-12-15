@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"flowwright/internal/chat"
+	"workflowstudio/internal/chat"
 )
 
 const (

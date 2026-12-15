@@ -381,7 +381,7 @@ export function HousekeepingCard() {
       </div>
       <label className="field">
         <span className="muted">
-          Delete run results folders (in FlowWright&apos;s files for this project)
+          Delete run results folders (in Workflow Studio&apos;s files for this project)
         </span>
         <div className="hk-days">
           <input
@@ -413,7 +413,7 @@ export function HousekeepingCard() {
       )}
       {after(
         "archiveFolderDays",
-        "Delete archived tools (in FlowWright's files for this project)",
+        "Delete archived tools (in Workflow Studio's files for this project)",
         "days after they were archived (0: never), with the packages installed for them.",
       )}
       <SpaceUsed space={space} />
@@ -447,7 +447,7 @@ const mb = (n) =>
       ? `${(n / (1 << 20)).toFixed(1)} MB`
       : `${Math.max(1, Math.round(n / 1024))} KB`;
 
-// SpaceUsed: what the open project's .codegen and FlowWright's data folder
+// SpaceUsed: what the open project's .codegen and Workflow Studio's data folder
 // take, largest first.
 function SpaceUsed({ space }) {
   if (space === false) return null;
@@ -537,7 +537,8 @@ export function HistoryDBCard() {
             </span>
           </div>
           <p className="muted fl-help" style={{ overflowWrap: "anywhere" }}>
-            Copies are in {info.folder}. To go back to one, quit FlowWright and put it in place of history.db.
+            Copies are in {info.folder}. To go back to one, quit Workflow Studio and put it in place of
+            history.db.
           </p>
         </>
       )}

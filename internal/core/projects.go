@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/speckit"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/workflow"
 )
 
 // A workspace can hold several Spec Kit projects, each in its own folder

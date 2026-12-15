@@ -284,7 +284,7 @@ func Trace(items []Item, hasPlan, hasTasks bool) Matrix {
 		}
 	}
 	if hasPlan && m.Designs == 0 {
-		gap("no-design-elements", "", "warning", "plan.md has no design elements (### DES-###): the requirements cannot be traced to their design. Run Plan again with the FlowWright template.")
+		gap("no-design-elements", "", "warning", "plan.md has no design elements (### DES-###): the requirements cannot be traced to their design. Run Plan again with the Workflow Studio template.")
 	}
 	for _, id := range ids {
 		it := byID[id]

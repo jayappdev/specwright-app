@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/memory"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/memory"
 )
 
 // prefsMax: how long the person's (or a project's) preferences may be

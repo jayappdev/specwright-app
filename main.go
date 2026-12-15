@@ -1,30 +1,30 @@
-// Command FlowWright is the desktop app: a Wails shell around core.Hub.
+// Command Workflow Studio is the desktop app: a Wails shell around core.Hub.
 //
-//	FlowWright             start the desktop app
-//	FlowWright window [--folder DIR]  another main window (File › New window)
-//	FlowWright agentbridge run the agentbridge MCP server on stdio (started by the agent CLIs)
-//	FlowWright aishim <cli> run claude/copilot for a tool and record the AI it uses
-//	FlowWright devserver   serve the real backend to the browser preview (development)
-//	FlowWright copilot-hook permission   Copilot CLI permission hook (asks in the app)
+//	WorkflowStudio         start the desktop app
+//	WorkflowStudio window [--folder DIR]  another main window (File › New window)
+//	WorkflowStudio agentbridge run the agentbridge MCP server on stdio (started by the agent CLIs)
+//	WorkflowStudio aishim <cli> run claude/copilot for a tool and record the AI it uses
+//	WorkflowStudio devserver   serve the real backend to the browser preview (development)
+//	WorkflowStudio copilot-hook permission   Copilot CLI permission hook (asks in the app)
 package main
 
 import (
 	"embed"
 	"flag"
-	"flowwright/internal/browser"
-	"flowwright/internal/core"
-	"flowwright/internal/crashlog"
-	"flowwright/internal/store"
 	"fmt"
 	"os"
+	"workflowstudio/internal/browser"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/crashlog"
+	"workflowstudio/internal/store"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
-	"flowwright/internal/aishim"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/aishim"
+	"workflowstudio/internal/extension"
 )
 
 //go:embed all:frontend/dist
@@ -50,7 +50,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "browser-read" { // one page read with Chrome (internal/browser/helper.go)
 		os.Exit(browser.HelperMain(os.Stdin, os.Stdout))
 	}
-	if len(os.Args) > 1 && os.Args[1] == "tool" { // FlowWright's tools without MCP (agents' shell)
+	if len(os.Args) > 1 && os.Args[1] == "tool" { // Workflow Studio's tools without MCP (agents' shell)
 		os.Exit(extension.RunToolCLI(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "agentbridge" {
@@ -83,7 +83,7 @@ func main() {
 	crashlog.Start(store.DefaultDir(), "app")
 	app, err := newAppWith(o)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "FlowWright:", err)
+		fmt.Fprintln(os.Stderr, "Workflow Studio:", err)
 		os.Exit(1)
 	}
 	if token := os.Getenv(core.RunnerTokenEnv); o.NewWindow && token != "" && agentName != "" {
@@ -94,7 +94,7 @@ func main() {
 	}
 	err = wails.Run(&options.App{
 		Menu:             appMenu(app),
-		Title:            "FlowWright",
+		Title:            "Workflow Studio",
 		Width:            1360,
 		Height:           880,
 		MinWidth:         900,
@@ -106,11 +106,11 @@ func main() {
 		Bind:             []interface{}{app},
 		Mac: &mac.Options{
 			TitleBar: mac.TitleBarDefault(),
-			About:    &mac.AboutInfo{Title: "FlowWright", Message: "Design, run and chat with AI flows, with Claude or GitHub Copilot. Formerly SpecWright."},
+			About:    &mac.AboutInfo{Title: "Workflow Studio", Message: "Design, run and chat with AI flows, with Claude or GitHub Copilot. Formerly FlowWright."},
 		},
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "FlowWright:", err)
+		fmt.Fprintln(os.Stderr, "Workflow Studio:", err)
 		os.Exit(1)
 	}
 }

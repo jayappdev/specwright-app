@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // recordToolCall keeps one call (best effort: history never stops a run).

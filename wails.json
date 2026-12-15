@@ -1,18 +1,18 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "FlowWright",
-  "outputfilename": "FlowWright",
+  "name": "Workflow Studio",
+  "outputfilename": "WorkflowStudio",
   "frontend:dir": "frontend",
   "frontend:install": "npm install",
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
-  "author": { "name": "FlowWright" },
+  "author": { "name": "Workflow Studio" },
   "info": {
-    "productName": "FlowWright",
-    "companyName": "FlowWright",
+    "productName": "Workflow Studio",
+    "companyName": "Workflow Studio",
     "productVersion": "0.1.0",
-    "copyright": "FlowWright",
+    "copyright": "Workflow Studio",
     "comments": "Design, run and chat with AI flows, with Claude or GitHub Copilot and your approval where it matters."
   }
 }

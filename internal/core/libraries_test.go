@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/workflow"
 )
 
 func libByID(libs []workflow.Library, id string) *workflow.Library {

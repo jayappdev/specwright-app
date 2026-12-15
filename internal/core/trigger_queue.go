@@ -11,9 +11,9 @@ package core
 import (
 	"fmt"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // triggeredLive is how many runs triggers have going (or waiting to start).

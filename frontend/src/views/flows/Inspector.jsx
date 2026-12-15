@@ -189,7 +189,7 @@ function FlowSettings() {
         {flow.id && (
           <Field
             label="Heading"
-            hint="Your own arrangement of the flow lists (you can also drag a flow onto a heading). Kept in FlowWright, not in the flow."
+            hint="Your own arrangement of the flow lists (you can also drag a flow onto a heading). Kept in Workflow Studio, not in the flow."
           >
             <HeadingPicker list="flows" id={flow.id} label="" />
           </Field>
@@ -943,7 +943,7 @@ function StepInspector({ n }) {
                 {isBuiltin(n.tool) && (
                   <p className="muted fl-builtin-desc">
                     {(tools().find((x) => x.name === n.tool)?.desc || "").replace(/^[^:]*:\s*/, "")}{" "}
-                    <span>Built into FlowWright; runs in the project without the AI.</span>
+                    <span>Built into Workflow Studio; runs in the project without the AI.</span>
                   </p>
                 )}
                 {n.tool &&

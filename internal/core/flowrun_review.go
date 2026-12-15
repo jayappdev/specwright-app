@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 func (h *Hub) reviewStep(ctx context.Context, root string, fr *flowRun, n *flow.Node, d flow.Data, item, out string) (string, error) {

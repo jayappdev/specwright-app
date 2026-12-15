@@ -34,8 +34,8 @@ import (
 	"time"
 	"unicode"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/sqlitex"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/sqlitex"
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver
 )

@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"flowwright/internal/chat"
+	"workflowstudio/internal/chat"
 )
 
 // KnowledgeInfo is a knowledge base the app gives search_knowledge: its

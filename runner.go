@@ -1,6 +1,6 @@
 package main
 
-// `FlowWright runner --workspace DIR --flow ID [--agent NAME] [--model M]`:
+// `WorkflowStudio runner --workspace DIR --flow ID [--agent NAME] [--model M]`:
 // a window of its own for one flow (core/runner.go). The main window opens
 // these with "Open in its own window".
 
@@ -14,8 +14,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
-	"flowwright/internal/core"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/core"
+	"workflowstudio/internal/flow"
 )
 
 func runnerMain(args []string) error {
@@ -49,7 +49,7 @@ func runnerMain(args []string) error {
 		return err
 	}
 	return wails.Run(&options.App{
-		Title:            f.Name + " · FlowWright",
+		Title:            f.Name + " · Workflow Studio",
 		Width:            1040,
 		Height:           820,
 		MinWidth:         720,

@@ -20,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
 )
 
 // KnowledgeBase is a named, indexed set of sources.

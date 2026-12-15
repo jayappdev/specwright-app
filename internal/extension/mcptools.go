@@ -57,7 +57,7 @@ func ToolListed(name string) bool {
 func (c *bridgeClient) toolsList() []any {
 	var out []any
 	var apps []BuiltinInfo
-	var later []string // FlowWright's tools not listed on their own
+	var later []string // Workflow Studio's tools not listed on their own
 	bs, _ := c.builtins()
 	for _, b := range bs {
 		if b.App {
@@ -77,11 +77,11 @@ func (c *bridgeClient) toolsList() []any {
 			"required": []string{"tool_name"}}})
 	var desc string
 	var names []string
-	if os.Getenv("CODEGEN_BRIDGE_EXT") == "0" { // no project tools: extension_managed runs FlowWright's other tools
+	if os.Getenv("CODEGEN_BRIDGE_EXT") == "0" { // no project tools: extension_managed runs Workflow Studio's other tools
 		if len(later) == 0 {
 			return out
 		}
-		desc = "Run one of FlowWright's tools that is not listed on its own (see the names), with its arguments as an object. Call find_tools with names first to get a tool's arguments."
+		desc = "Run one of Workflow Studio's tools that is not listed on its own (see the names), with its arguments as an object. Call find_tools with names first to get a tool's arguments."
 		names = later
 	} else {
 		tools, err := c.list()
@@ -109,10 +109,10 @@ func (c *bridgeClient) toolsList() []any {
 
 // indexManagedDesc is extension_managed's description as an index: each
 // project tool by name and a short description; find_tools gives the
-// arguments. names are the project's tools, then FlowWright's others.
+// arguments. names are the project's tools, then Workflow Studio's others.
 func indexManagedDesc(tools []ToolInfo, err error, later []string) (string, []string) {
 	var b strings.Builder
-	b.WriteString("Run a tool by name with its arguments (an object): one of the project's tools (the user approved them) or one of FlowWright's tools that is not listed on its own (charts, tables, reports, git, tests, HTTP, web pages, data, notifications, flows…). Call find_tools with names for its arguments, or a query to find one for a job.")
+	b.WriteString("Run a tool by name with its arguments (an object): one of the project's tools (the user approved them) or one of the app's tools that is not listed on its own (charts, tables, reports, git, tests, HTTP, web pages, data, notifications, flows…). Call find_tools with names for its arguments, or a query to find one for a job.")
 	var names []string
 	if err != nil {
 		b.WriteString(" (The project's tools are unavailable: " + err.Error() + ")")
@@ -132,9 +132,9 @@ func indexManagedDesc(tools []ToolInfo, err error, later []string) (string, []st
 }
 
 // fullManagedDesc is extension_managed's description with every project
-// tool's arguments and FlowWright's own tools (CODEGEN_BRIDGE_ALL_TOOLS).
+// tool's arguments and Workflow Studio's own tools (CODEGEN_BRIDGE_ALL_TOOLS).
 func fullManagedDesc(tools []ToolInfo, err error, apps []BuiltinInfo) (string, []string) {
-	desc := "Run a tool the user approved for this project, or one of FlowWright's own tools."
+	desc := "Run a tool the user approved for this project, or one of Workflow Studio's own tools."
 	var names []string
 	if err != nil {
 		desc += " (The tool list is unavailable: " + err.Error() + ")"
@@ -151,11 +151,11 @@ func fullManagedDesc(tools []ToolInfo, err error, apps []BuiltinInfo) (string, [
 		}
 		desc = b.String()
 	}
-	// FlowWright's own tools, for agents that reach tools only through
+	// Workflow Studio's own tools, for agents that reach tools only through
 	// extension_managed (a Copilot extension's, say)
 	if len(apps) > 0 {
 		var b strings.Builder
-		b.WriteString(desc + "\nFlowWright's own tools (also their own MCP tools; give their arguments as described there):\n")
+		b.WriteString(desc + "\nWorkflow Studio's own tools (also their own MCP tools; give their arguments as described there):\n")
 		for _, a := range apps {
 			names = append(names, a.Name)
 			fmt.Fprintf(&b, "- %s: %s\n", a.Name, clipDesc(a.Description, 300))

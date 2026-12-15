@@ -2,13 +2,11 @@ package builtin
 
 import (
 	"encoding/json"
-	"flowwright/internal/bigout"
+	"workflowstudio/internal/bigout"
 
 	"bytes"
 	"context"
 	"errors"
-	"flowwright/internal/flow"
-	"flowwright/internal/safeenv"
 	"fmt"
 	"html"
 	"io"
@@ -21,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/safeenv"
 )
 
 const maxCmdOutput = 64 << 10
@@ -367,7 +367,7 @@ func fetchWebpage(ctx context.Context, b *Box, a args) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
-	req.Header.Set("User-Agent", "FlowWright/1 (agent tool fetch_webpage)")
+	req.Header.Set("User-Agent", "WorkflowStudio/1 (agent tool fetch_webpage)")
 	req.Header.Set("Accept", "text/html,text/plain,application/json,text/markdown;q=0.9,*/*;q=0.5")
 	tr := guardTransport(http.DefaultTransport.(*http.Transport).Clone())
 	tr.Proxy = proxyFrom(b)

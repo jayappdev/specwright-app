@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/storage"
+	"workflowstudio/internal/storage"
 )
 
-// Moving an open folder's FlowWright files to this computer and back: the
+// Moving an open folder's Workflow Studio files to this computer and back: the
 // workspace keeps working on the same files, and the answer says where
 // they are.
 func TestSetStorage(t *testing.T) {
@@ -35,7 +35,7 @@ func TestSetStorage(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(st.DataDir, "rules", "r.md")); err != nil || string(b) != "rule\n" {
 		t.Fatalf("the rule did not move: %q %v", b, err)
 	}
-	// FlowWright reads and writes through .codegen as before
+	// Workflow Studio reads and writes through .codegen as before
 	wf, _ := h.Workflow()
 	wf.Steps[0].Input = "kept here"
 	if err := h.SaveWorkflow(*wf); err != nil {
@@ -65,7 +65,7 @@ func TestSetStorage(t *testing.T) {
 	}
 }
 
-// A folder with no FlowWright files yet opens as fresh, so the app asks.
+// A folder with no Workflow Studio files yet opens as fresh, so the app asks.
 func TestOpenFreshFolder(t *testing.T) {
 	t.Setenv("FLOWWRIGHT_HOME", t.TempDir())
 	h, ws := newHub(t)
@@ -85,6 +85,6 @@ func TestOpenFreshFolder(t *testing.T) {
 	}
 	st, _ = h.OpenWorkspace(ws)
 	if st.Fresh {
-		t.Fatal("a folder with FlowWright files is fresh")
+		t.Fatal("a folder with Workflow Studio files is fresh")
 	}
 }

@@ -1,4 +1,4 @@
-// Package storage decides where a folder's FlowWright files live.
+// Package storage decides where a folder's Workflow Studio files live.
 //
 // They always appear at <folder>/.codegen, so every part of the app (and
 // the tool commands and instructions that name .codegen/...) works the
@@ -7,10 +7,10 @@
 //   - "project": .codegen is a real folder in the project, which can be
 //     committed and shared with the team (as before).
 //   - "local": .codegen is a link (a symlink; a directory junction on
-//     Windows, which needs no admin rights) to a folder of FlowWright's
+//     Windows, which needs no admin rights) to a folder of Workflow Studio's
 //     own on this computer, and git is told to ignore it through the
 //     repository's local exclude file (.git/info/exclude), so the project
-//     is left as it was: no files of FlowWright's, no .gitignore change.
+//     is left as it was: no files of Workflow Studio's, no .gitignore change.
 //
 // Moving between the two keeps every file.
 package storage
@@ -28,21 +28,21 @@ import (
 	"regexp"
 	"strings"
 
-	"flowwright/internal/apphome"
+	"workflowstudio/internal/apphome"
 )
 
-// Name is the folder FlowWright keeps a project's files in.
+// Name is the folder Workflow Studio keeps a project's files in.
 const Name = ".codegen"
 
 // Where a folder's files live.
 const (
 	None    = "none"    // no .codegen yet
 	Project = "project" // a real folder in the project
-	Local   = "local"   // a link to this computer's FlowWright folder
+	Local   = "local"   // a link to this computer's Workflow Studio folder
 )
 
 // Home is the folder that holds the "local" project folders: the projects
-// folder of FlowWright's home (~/.flowwright/projects, or
+// folder of Workflow Studio's home (~/.flowwright/projects, or
 // $FLOWWRIGHT_HOME/projects), or where an earlier version kept them until
 // an admin moves them (internal/apphome).
 func Home() (string, error) { return apphome.ProjectsDir(), nil }
@@ -113,7 +113,7 @@ func Target(root string) string {
 	return filepath.Clean(t)
 }
 
-// KeptDirs is where root's FlowWright files really are, when kept on this
+// KeptDirs is where root's Workflow Studio files really are, when kept on this
 // computer: the folder .codegen leads to, and the folders its own links
 // lead to (flows/, knowledge/ and tools/: the shared library,
 // internal/library). Each counts as root's. Nil when .codegen is no link.
@@ -140,7 +140,7 @@ func KeptDirs(root string) []string {
 }
 
 // Repair recreates the folder a .codegen link leads to when it is gone
-// (FlowWright's folder was cleared), so the project opens with fresh files
+// (Workflow Studio's folder was cleared), so the project opens with fresh files
 // instead of failing.
 func Repair(root string) error {
 	t := Target(root)
@@ -313,8 +313,8 @@ func ignore(root string, on bool) {
 		return
 	}
 	if on {
-		keep = append(keep, "# FlowWright keeps this project's files on this computer", excludeLine)
-	} else if n := len(keep); n > 0 && strings.HasPrefix(keep[n-1], "# FlowWright keeps") {
+		keep = append(keep, "# Workflow Studio keeps this project's files on this computer", excludeLine)
+	} else if n := len(keep); n > 0 && (strings.HasPrefix(keep[n-1], "# Workflow Studio keeps") || strings.HasPrefix(keep[n-1], "# FlowWright keeps")) {
 		keep = keep[:n-1]
 	}
 	_ = os.MkdirAll(filepath.Dir(p), 0o755)

@@ -19,7 +19,7 @@ export const CATEGORIES = [
     id: "knowledge",
     label: "Knowledge",
     one: "Knowledge",
-    desc: "Find and read what the project knows: files, docs, knowledge bases, the FlowWright guide.",
+    desc: "Find and read what the project knows: files, docs, knowledge bases, the Workflow Studio guide.",
   },
   {
     id: "action",

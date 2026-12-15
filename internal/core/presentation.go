@@ -7,8 +7,8 @@ package core
 import (
 	"path/filepath"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/library"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/library"
 )
 
 // presentationStylesDir holds a person's own styles, one .json file each:

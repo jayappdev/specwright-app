@@ -76,13 +76,13 @@ export function Setup() {
           <Logo size={132} className="hero-logo" />
         </div>
         <h1 style={{ textAlign: "center" }}>
-          Welcome to <span className="brand">FlowWright</span>
+          Welcome to <span className="brand">Workflow Studio</span>
         </h1>
         <p className="wf-desc">
-          FlowWright builds and runs AI flows, chats with their data, and turns a written spec into working
-          code, using an AI coding assistant. Pick the agent, then use the credentials its CLI already has on
-          this computer, or paste a token for this session. You can change this later under Settings › Agent
-          and model.
+          Workflow Studio builds and runs AI flows, chats with their data, and turns a written spec into
+          working code, using an AI coding assistant. Pick the agent, then use the credentials its CLI already
+          has on this computer, or paste a token for this session. You can change this later under Settings ›
+          Agent and model.
         </p>
         <div
           className="setup-choices"

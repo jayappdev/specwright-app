@@ -7,9 +7,9 @@ package core
 import (
 	"sync"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/chat"
-	"flowwright/internal/store"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/store"
 )
 
 // chatMeter totals one agent run from its events. A driver that reports

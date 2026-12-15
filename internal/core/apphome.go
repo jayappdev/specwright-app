@@ -1,9 +1,9 @@
 package core
 
-// FlowWright's home (~/.flowwright): where the app keeps its own files, and
+// Workflow Studio's home (~/.flowwright): where the app keeps its own files, and
 // the admin-only move from where earlier versions kept them
 // (internal/apphome). The move runs at start, before the data folder is
-// opened, and only when no other FlowWright window uses it: each window
+// opened, and only when no other Workflow Studio window uses it: each window
 // claims windows/app-<pid>.lock in the data folder while it runs.
 
 import (
@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/apphome"
-	"flowwright/internal/store"
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/store"
 )
 
-// HomeStatus is FlowWright's home as the Admin screen shows it.
+// HomeStatus is Workflow Studio's home as the Admin screen shows it.
 type HomeStatus struct {
 	apphome.Status
 	// InUse: the data folder this app has open (another one when it was
@@ -32,13 +32,13 @@ type HomeStatus struct {
 // moveHome carries out a move an admin asked for; failures are logged and
 // shown on the Admin screen, and the app starts with the folders as they are.
 func moveHome() {
-	err := apphome.Move(dataInUse, func(l string) { log.Print("FlowWright home: " + l) })
+	err := apphome.Move(dataInUse, func(l string) { log.Print("Workflow Studio home: " + l) })
 	if err != nil {
-		log.Printf("FlowWright home: the move did not happen: %v", err)
+		log.Printf("Workflow Studio home: the move did not happen: %v", err)
 	}
 }
 
-// dataInUse: another running FlowWright has claimed the data folder.
+// dataInUse: another running Workflow Studio has claimed the data folder.
 func dataInUse(dir string) bool {
 	locks, _ := filepath.Glob(filepath.Join(dir, "windows", "*.lock"))
 	me := os.Getpid()
@@ -55,18 +55,18 @@ func (h *Hub) appClaim() string {
 	return filepath.Join(h.windowsDir(), fmt.Sprintf("app-%d.lock", os.Getpid()))
 }
 
-// FlowWrightHome says where FlowWright keeps its files and whether a move
+// FlowWrightHome says where Workflow Studio keeps its files and whether a move
 // to ~/.flowwright is due.
 func (h *Hub) FlowWrightHome() HomeStatus {
 	return HomeStatus{Status: apphome.Current(), InUse: h.Store.Dir(), CanMove: h.admin.unlocked()}
 }
 
-// RequestHomeMove asks for FlowWright's files to move to its home at the
+// RequestHomeMove asks for Workflow Studio's files to move to its home at the
 // next start (admin only).
 func (h *Hub) RequestHomeMove() (HomeStatus, error) {
 	_, name, err := h.admin.adminKey()
 	if err != nil {
-		return h.FlowWrightHome(), errors.New("unlock admin mode to move FlowWright's files")
+		return h.FlowWrightHome(), errors.New("unlock admin mode to move Workflow Studio's files")
 	}
 	if strings.TrimSpace(name) == "" {
 		name = "an admin"
@@ -85,10 +85,10 @@ func (h *Hub) CancelHomeMove() (HomeStatus, error) {
 	return h.FlowWrightHome(), apphome.CancelMove()
 }
 
-// notFlowWrightsOwn refuses a project folder inside FlowWright's own
+// notFlowWrightsOwn refuses a project folder inside Workflow Studio's own
 // folders (its home, its data folder, where earlier versions kept them):
 // the Spec workflow, its tools and the code always work in a folder of the
-// person's, never in FlowWright's.
+// person's, never in Workflow Studio's.
 func notFlowWrightsOwn(dir, dataDir string) error {
 	real := func(p string) string {
 		if r, err := filepath.EvalSymlinks(p); err == nil {
@@ -102,7 +102,7 @@ func notFlowWrightsOwn(dir, dataDir string) error {
 			continue
 		}
 		if r, err := filepath.Rel(real(own), d); err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
-			return fmt.Errorf("%s is inside FlowWright's own folder (%s), which keeps its history and settings. "+
+			return fmt.Errorf("%s is inside Workflow Studio's own folder (%s), which keeps its history and settings. "+
 				"Open your project's folder instead, or make one elsewhere (for example ~/projects/my-app); "+
 				"Spec Kit, the specs and the code go there", dir, own)
 		}

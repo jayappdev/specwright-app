@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/agent"
+	"workflowstudio/internal/agent"
 )
 
 // sliceConvoMax: the slices one conversation works on before a new one

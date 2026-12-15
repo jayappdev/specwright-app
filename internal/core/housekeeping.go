@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // Housekeeping: runs can be archived (hidden from the Playground and
@@ -235,8 +235,8 @@ type SpaceUse struct {
 	Bytes int64  `json:"bytes"`
 }
 
-// WorkAreaSpace: what FlowWright's folders take on disk, the open
-// project's .codegen folder by folder, and FlowWright's own data folder.
+// WorkAreaSpace: what Workflow Studio's folders take on disk, the open
+// project's .codegen folder by folder, and Workflow Studio's own data folder.
 type WorkAreaSpace struct {
 	Project []SpaceUse `json:"project"`
 	Data    SpaceUse   `json:"data"`
@@ -270,7 +270,7 @@ func (h *Hub) WorkAreaSpace() WorkAreaSpace {
 		}
 	}
 	dir := h.Store.Dir()
-	out.Data = SpaceUse{Name: "FlowWright data", Path: dir, Bytes: dirSize(dir)}
+	out.Data = SpaceUse{Name: "Workflow Studio data", Path: dir, Bytes: dirSize(dir)}
 	out.Total += out.Data.Bytes
 	return out
 }

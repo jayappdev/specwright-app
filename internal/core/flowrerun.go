@@ -24,8 +24,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 // RerunRequest asks to run a finished run again from one step.

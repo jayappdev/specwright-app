@@ -1,5 +1,5 @@
 // Settings › Runs › Notifications: which waits send a notification from the
-// operating system while FlowWright is not the window in front
+// operating system while Workflow Studio is not the window in front
 // (internal/core/attention.go). Each change is saved at once.
 import { useEffect, useState } from "react";
 import { backend } from "../backend.js";
@@ -43,7 +43,7 @@ export function NotificationsCard() {
       <h3>Notifications</h3>
       <p className="wf-desc">
         A notification from your computer when something waits for you while you work in another app. Nothing
-        is sent while FlowWright is the window in front: it shows them itself.
+        is sent while Workflow Studio is the window in front: it shows them itself.
       </p>
       <div className="notify-kinds" role="group" aria-label="Notify me when">
         {KINDS.map(([k, label]) => (
@@ -76,7 +76,7 @@ export function NotificationsCard() {
             checked={!!s.whenFocusedToo}
             onChange={(e) => save({ ...s, whenFocusedToo: e.target.checked })}
           />{" "}
-          Also while FlowWright is in front
+          Also while Workflow Studio is in front
         </label>
       </div>
     </div>

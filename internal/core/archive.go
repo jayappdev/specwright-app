@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
 )
 
 // Deleting a tool from the project archives it: its files and its record
@@ -199,7 +199,7 @@ func writeArchiveRecord(p string, records []extension.Extension) error {
 
 func writeArchiveNote(dir string, res ArchiveResult, what, restore string) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Archived %s\n\nDeleted from the project in FlowWright on %s.\n\n", what, time.Now().Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "# Archived %s\n\nDeleted from the project in Workflow Studio on %s.\n\n", what, time.Now().Format("2006-01-02 15:04:05"))
 	if len(res.Moved) > 0 {
 		b.WriteString("Moved here:\n\n")
 		for _, m := range res.Moved {

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/harness"
+	"workflowstudio/internal/harness"
 )
 
 func TestPersonaHistoryAndWarnings(t *testing.T) {

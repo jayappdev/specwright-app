@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"strings"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 // SaveToolTool is the built-in agents propose tool revisions with.
@@ -24,7 +24,7 @@ func saveToolInfo() extension.BuiltinInfo {
 		Name:  SaveToolTool,
 		Title: "Propose a tool revision",
 		Group: "tools",
-		Description: "Hand the user a revised FlowWright tool (or a new one): give the WHOLE tool (name, desc, lang, command, script, params, secrets, deps) and why. " +
+		Description: "Hand the user a revised Workflow Studio tool (or a new one): give the WHOLE tool (name, desc, lang, command, script, params, secrets, deps) and why. " +
 			"It is checked and shown to the user, who applies it to the tool and tests it: it is NOT saved, approved or run by this call. " +
 			"Use it instead of editing .codegen/extensions.json or the tool's files. The answer lists problems to fix (call it again with the fixed tool).",
 		InputSchema: map[string]any{

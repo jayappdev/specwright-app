@@ -17,8 +17,8 @@ import (
 	"sort"
 	"strings"
 
-	"flowwright/internal/extension"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/workflow"
 )
 
 // GitHubSkill is a skill found behind a GitHub link.

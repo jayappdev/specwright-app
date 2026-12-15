@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
-	"flowwright/internal/safeenv"
 	"fmt"
 	"io/fs"
 	"os"
@@ -25,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"workflowstudio/internal/safeenv"
 )
 
 // TestResult is what test_runner found.

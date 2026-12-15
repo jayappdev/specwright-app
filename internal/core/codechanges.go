@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/workflow"
 )
 
 // Code changes (the Change report): the code as it was when a piece of

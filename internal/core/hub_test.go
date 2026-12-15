@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flowwright/internal/speckit"
-	"flowwright/internal/workflow"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,10 +11,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"workflowstudio/internal/speckit"
+	"workflowstudio/internal/workflow"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
 )
 
 // nastyName has spaces, both quote kinds, $, &, #, parentheses and unicode.

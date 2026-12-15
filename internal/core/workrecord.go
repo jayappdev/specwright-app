@@ -22,10 +22,10 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/harness"
-	"flowwright/internal/trace"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/trace"
+	"workflowstudio/internal/workflow"
 )
 
 // workForTools answers the work tools (builtin work.go).

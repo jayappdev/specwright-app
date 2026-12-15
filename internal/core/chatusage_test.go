@@ -5,10 +5,10 @@ import (
 	"sync"
 	"testing"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/chat"
-	"flowwright/internal/flow"
-	"flowwright/internal/store"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/store"
 )
 
 func TestChatMeter(t *testing.T) {

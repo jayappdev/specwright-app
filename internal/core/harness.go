@@ -18,12 +18,12 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/harness"
-	"flowwright/internal/session"
-	"flowwright/internal/trace"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/harness"
+	"workflowstudio/internal/session"
+	"workflowstudio/internal/trace"
+	"workflowstudio/internal/workflow"
 )
 
 // HarnessStep is one step as the harness sees it.

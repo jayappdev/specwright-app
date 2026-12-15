@@ -391,7 +391,7 @@ function wailsBackend() {
   return api;
 }
 
-// The real Go backend over HTTP, for the browser preview (`FlowWright devserver`
+// The real Go backend over HTTP, for the browser preview (`WorkflowStudio devserver`
 // prints the URL to open: #devbackend=http://127.0.0.1:5174&token=…, a
 // fragment, so the token never reaches a server). The address and token are
 // kept for the browser tab's session.

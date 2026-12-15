@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/bus"
+	"workflowstudio/internal/bus"
 )
 
 func TestRedactAndReplay(t *testing.T) {

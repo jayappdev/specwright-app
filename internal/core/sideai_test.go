@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
+	"workflowstudio/internal/agent"
 )
 
 // background AI work is an Ask AI run, beside the person's own

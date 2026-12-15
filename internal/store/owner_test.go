@@ -7,21 +7,21 @@ import (
 	"time"
 )
 
-// a run another FlowWright window is running is not marked interrupted;
+// a run another Workflow Studio window is running is not marked interrupted;
 // one whose window is gone is
 func TestMarkInterruptedSkipsLiveOwners(t *testing.T) {
 	s, err := Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	// another FlowWright window: this program again
+	// another Workflow Studio window: this program again
 	cmd := exec.Command(os.Args[0], "-test.run=^TestOtherWindow$")
 	cmd.Env = append(os.Environ(), "STORE_OTHER_WINDOW=1")
 	if err := cmd.Start(); err != nil {
 		t.Skip(err)
 	}
 	defer cmd.Process.Kill()
-	// a live process that is not FlowWright: the id of a window that closed,
+	// a live process that is not Workflow Studio: the id of a window that closed,
 	// reused by the system
 	reused := exec.Command("sleep", "30")
 	if err := reused.Start(); err != nil {
@@ -58,7 +58,7 @@ func TestMarkInterruptedSkipsLiveOwners(t *testing.T) {
 	}
 }
 
-// TestOtherWindow stands in for another FlowWright window (above).
+// TestOtherWindow stands in for another Workflow Studio window (above).
 func TestOtherWindow(t *testing.T) {
 	if os.Getenv("STORE_OTHER_WINDOW") == "" {
 		t.Skip("run by TestMarkInterruptedSkipsLiveOwners")

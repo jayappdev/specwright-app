@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/flow"
-	"flowwright/internal/flowrun"
-	"flowwright/internal/store"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/flowrun"
+	"workflowstudio/internal/store"
 )
 
 var (

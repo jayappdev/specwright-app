@@ -17,7 +17,7 @@ func processAlive(pid int) bool {
 	return err == nil || err == syscall.EPERM
 }
 
-// appAlive reports whether pid is a running FlowWright: the system reuses
+// appAlive reports whether pid is a running Workflow Studio: the system reuses
 // the id of a process that ended, so a live id alone could be any program,
 // and its runs would show running for ever.
 func appAlive(pid int) bool {

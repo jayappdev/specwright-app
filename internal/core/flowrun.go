@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/bus"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
-	"flowwright/internal/flowrun"
-	"flowwright/internal/store"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/flowrun"
+	"workflowstudio/internal/store"
+	"workflowstudio/internal/workflow"
 )
 
 // Flow executor: runs a designed flow step by step.

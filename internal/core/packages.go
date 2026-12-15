@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/extension"
+	"workflowstudio/internal/extension"
 )
 
 var (

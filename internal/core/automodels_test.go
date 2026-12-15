@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/workflow"
 )
 
 // With Auto models on, each step's tier picks its model: the most capable

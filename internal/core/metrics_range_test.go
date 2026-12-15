@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 func TestMetricsInTimeRange(t *testing.T) {

@@ -1,5 +1,5 @@
 // Spec workflow › Requirements: a feature's requirements in EARS, each with
-// what FlowWright's EARS check found (core specindex.go, internal/trace),
+// what Workflow Studio's EARS check found (core specindex.go, internal/trace),
 // and the feature's documents as the AI reads them: by section, through
 // spec_index, with what the last step runs read against the whole.
 // docs/design/2026-12-03-spec-traceability.md (M1).
@@ -424,7 +424,7 @@ function FeatureRequirements() {
               <button
                 className="btn secondary"
                 onClick={exportPreset}
-                title="FlowWright's EARS, design-element and tagged-task templates as a Spec Kit preset, for teams that use Spec Kit without FlowWright"
+                title="Workflow Studio's EARS, design-element and tagged-task templates as a Spec Kit preset, for teams that use Spec Kit without Workflow Studio"
               >
                 Spec Kit preset
               </button>

@@ -23,7 +23,7 @@ func TestHookDescribesExtensionReload(t *testing.T) {
 	}
 }
 
-// FlowWright's own tools are allowed without asking (as for Claude); other
+// Workflow Studio's own tools are allowed without asking (as for Claude); other
 // tools still go to the app.
 func TestHookAllowsOwnTools(t *testing.T) {
 	var out strings.Builder

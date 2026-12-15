@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flowwright/internal/flow"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"workflowstudio/internal/flow"
 )
 
 type prov struct {

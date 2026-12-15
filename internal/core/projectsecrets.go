@@ -8,7 +8,7 @@ package core
 // of git too. Values never go back to the UI: names, descriptions and when
 // they were set only.
 //
-// {{keychain.NAME}} reads the system keychain directly (FlowWright's
+// {{keychain.NAME}} reads the system keychain directly (Workflow Studio's
 // entries), and {{env.NAME}} the flow's variables, then the environment.
 
 import (
@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/flow"
+	"workflowstudio/internal/flow"
 )
 
 // ProjectSecretsDir holds the encrypted file, relative to the project.
@@ -79,7 +79,7 @@ func writeProjectSecrets(root string, pf projectSecretFile) error {
 	}
 	ign := filepath.Join(dir, ".gitignore")
 	if _, err := os.Stat(ign); err != nil {
-		_ = os.WriteFile(ign, []byte("# project secrets (FlowWright): encrypted with this computer's key; not shared\n*\n"), 0o644)
+		_ = os.WriteFile(ign, []byte("# project secrets (Workflow Studio): encrypted with this computer's key; not shared\n*\n"), 0o644)
 	}
 	b, _ := json.MarshalIndent(pf, "", "  ")
 	tmp := projectSecretsPath(root) + ".tmp"

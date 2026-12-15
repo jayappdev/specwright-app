@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"flowwright/internal/agent"
+	"workflowstudio/internal/agent"
 )
 
 // recorder is an agent that keeps the requests it gets.

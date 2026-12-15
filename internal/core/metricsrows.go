@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/store"
+	"workflowstudio/internal/store"
 )
 
 // MetricsRow is one use of the AI (a ledger entry), its dimensions and

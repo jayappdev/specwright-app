@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"flowwright/internal/chat"
-	"flowwright/internal/extension"
-	"flowwright/internal/flow"
+	"workflowstudio/internal/chat"
+	"workflowstudio/internal/extension"
+	"workflowstudio/internal/flow"
 )
 
 func TestConnectors(t *testing.T) {

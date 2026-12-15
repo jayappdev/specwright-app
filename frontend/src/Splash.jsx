@@ -1,11 +1,12 @@
-// The launch animation: for 3 seconds while the app loads behind it, the
+// The launch animation: for 5 seconds while the app loads behind it, the
 // app icon (build/appicon.svg) is drawn stroke by stroke — the start, the
 // line to the AI step, its spark, the line to the chat, the chat's dots —
 // then the name appears and it all fades into the app. A click or a key
 // skips it; with reduced motion it is a short fade. Not in a runner window.
 import { useEffect, useState } from "react";
 
-const TOTAL = 3000;
+const TOTAL = 5000;
+const K = TOTAL / 3000; // the strokes were timed for 3 seconds: stretch them to TOTAL
 const reduced = () => {
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25,9 +26,9 @@ const runner = () => {
 const draw = (at, dur = 0.45) => ({
   pathLength: 1,
   className: "sp-draw",
-  style: { animationDelay: at + "s", animationDuration: dur + "s" },
+  style: { animationDelay: at * K + "s", animationDuration: dur * K + "s" },
 });
-const pop = (at) => ({ className: "sp-pop", style: { animationDelay: at + "s" } });
+const pop = (at) => ({ className: "sp-pop", style: { animationDelay: at * K + "s" } });
 
 export function Splash() {
   const [phase, setPhase] = useState(() => (runner() ? "gone" : "on")); // on | out | gone
@@ -54,7 +55,7 @@ export function Splash() {
     <div
       className={"splash" + (phase === "out" ? " is-out" : "") + (reduced() ? " is-still" : "")}
       role="status"
-      aria-label="FlowWright is starting"
+      aria-label="Workflow Studio is starting"
       onClick={() => setPhase("out")}
     >
       <div className="sp-stage">
@@ -143,8 +144,8 @@ export function Splash() {
           <circle cx="262" cy="700" r="14" fill="#67e8f9" filter="url(#sp-glow)" {...pop(0.55)} />
         </svg>
         <div className="sp-name">
-          {"FlowWright".split("").map((c, i) => (
-            <span key={i} style={{ animationDelay: 1.9 + i * 0.04 + "s", "--i": i }}>
+          {"Workflow\u00a0Studio".split("").map((c, i) => (
+            <span key={i} style={{ animationDelay: 1.9 * K + i * 0.04 + "s", "--i": i }}>
               {c}
             </span>
           ))}

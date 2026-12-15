@@ -26,10 +26,10 @@ import (
 	"sync"
 	"time"
 
-	"flowwright/internal/builtin"
-	"flowwright/internal/bus"
-	"flowwright/internal/safeenv"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/bus"
+	"workflowstudio/internal/safeenv"
+	"workflowstudio/internal/workflow"
 )
 
 // BuildStack is a build system found in the project.

@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"flowwright/internal/agent"
-	"flowwright/internal/workflow"
+	"workflowstudio/internal/agent"
+	"workflowstudio/internal/workflow"
 )
 
 // appCheck stands in front of the agent for one run of Verify slice.
@@ -219,7 +219,7 @@ func (c *appCheck) commitCapability() string {
 	if out, _ := git(c.dir, "diff", "--cached", "--name-only"); strings.TrimSpace(string(out)) == "" {
 		return ""
 	}
-	msg := s.Capability + ": done\n\nSlices " + strings.Join(ns, ", ") + "; each built and passed the tests (checked by FlowWright)."
+	msg := s.Capability + ": done\n\nSlices " + strings.Join(ns, ", ") + "; each built and passed the tests (checked by Workflow Studio)."
 	if _, err := git(c.dir, "commit", "-q", "-m", msg); err != nil {
 		return ""
 	}
