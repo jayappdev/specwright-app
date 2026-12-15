@@ -76,6 +76,7 @@ const BUILTIN = {
     "dashboard",
     "export_doc",
     "template_render",
+    "validate_data",
     "file_compare",
     "jsonata",
   ],

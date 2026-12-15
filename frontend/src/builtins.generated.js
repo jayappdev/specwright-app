@@ -678,7 +678,7 @@ export const BUILTINS = [
     "name": "text_search",
     "title": "Search text",
     "group": "search",
-    "description": "Search file contents across the workspace, fast (like ripgrep). Literal unless is_regex (RE2). Smart case: case-insensitive unless the query has capitals. Results are grouped by file as `line: text`, with context lines if asked.",
+    "description": "Search file contents across the workspace, fast (like ripgrep). Literal unless is_regex (RE2). Smart case: case-insensitive unless the query has capitals. Results: `line: text`, by file.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -902,7 +902,7 @@ export const BUILTINS = [
     "name": "edit_file",
     "title": "Edit file",
     "group": "edit",
-    "description": "Change part of an existing file by exact text replacement: old_text must match the file exactly (including whitespace) and once, unless replace_all is true. Send several changes at once with `edits` (applied in order, all or nothing). Alternatively replace a line range with start_line/end_line + new_text. Returns a diff of the change; on a mismatch it says where similar text is. Several files at once: apply_edits.",
+    "description": "Change part of a file: old_text must match exactly (whitespace too) and once, unless replace_all. `edits`: several changes, in order, all or nothing. Or replace lines start_line to end_line with new_text. Returns a diff; on a mismatch, where similar text is. Several files at once: apply_edits.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1616,6 +1616,51 @@ export const BUILTINS = [
       "type": "object"
     },
     "readOnly": false,
+    "enabled": true
+  },
+  {
+    "name": "validate_data",
+    "title": "Validate data",
+    "group": "read",
+    "description": "Check JSON against a JSON Schema and list every problem with where it is (\"lines/3/price: should be a number, not text\"), as a gate after an AI step: an answer in a ```json fence is read too. Data: inline, or a .json or .jsonl file (each line checked). Schema: inline or a file; $ref within it is followed. fail makes problems an error, so the step fails.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "description": "The JSON: a value, or JSON as text (such as an AI step's answer)"
+        },
+        "data_path": {
+          "description": "Or: a .json or .jsonl file in the workspace",
+          "type": "string"
+        },
+        "fail": {
+          "description": "Fail the call when the data does not fit",
+          "type": "boolean"
+        },
+        "format": {
+          "description": "text (default) or json: {valid, checked, failures: [{path, message}]}",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "type": "string"
+        },
+        "max_errors": {
+          "description": "List at most this many problems (default 50)",
+          "type": "integer"
+        },
+        "schema": {
+          "description": "The JSON Schema",
+          "type": "object"
+        },
+        "schema_path": {
+          "description": "Or: a schema file in the workspace",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true,
     "enabled": true
   },
   {

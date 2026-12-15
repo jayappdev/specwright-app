@@ -50,6 +50,14 @@ const EXAMPLES = {
   test_runner: { format: "text" },
   affected_tests: { dry_run: true },
   export_doc: { path: "README.md", to: "html", out: "exports/readme.html" },
+  validate_data: {
+    data: '{"id": 7, "price": "12,50"}',
+    schema: {
+      type: "object",
+      required: ["id", "price"],
+      properties: { id: { type: "integer" }, price: { type: "number" } },
+    },
+  },
   template_render: {
     template: "# Hello {{name}}\n\n{{#each rows}}\n- {{item}}\n{{/each}}",
     data: { name: "Ada", rows: [{ item: "Tea" }, { item: "Cake" }] },

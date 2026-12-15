@@ -16,7 +16,7 @@ designer's palette and the Start page's + menu group tools by them.
 - **Data transformers** turn data into another form: a diagram into text
   or text into a diagram, Markdown into HTML, rows into a table, chart or
   document. Built in: `chart`, `table`, `dashboard`, `json_report`,
-  `export_doc`, `template_render`, `file_compare`, `jsonata` (a JSONata expression on JSON:
+  `export_doc`, `template_render`, `validate_data`, `file_compare`, `jsonata` (a JSONata expression on JSON:
   exact totals, lists and shapes — the AI uses it in chats on large tool
   results; flows have Transform › JSONata).
 - **Knowledge** finds and reads what the project knows: files, docs,
@@ -317,6 +317,27 @@ example as a gate step before a pull request.
 - A test value or example that only looks like a secret: add
   `secret-scan: ignore` to its line.
 - `fail` makes a finding an error, so the step fails and the flow stops.
+
+## Built-in tool: validate_data
+
+Checks JSON against a JSON Schema and lists every problem, with where it
+is and what is wrong: `lines/3/price: should be a number, not text
+"12,50"`. Put it after an AI step that must answer in a fixed shape, so a
+bad answer stops the flow there instead of three steps later.
+
+- `data` is the JSON: a value, or JSON as text, such as an AI step's
+  answer (a ```json fence around it is fine; other text around it is
+  not). `data_path` reads a `.json` file, or a `.jsonl` file whose lines
+  are checked one by one.
+- `schema` or `schema_path`: a JSON Schema. The usual keywords are
+  checked: type, required, properties, additionalProperties, enum,
+  const, items, min/max lengths and values, pattern, format (date,
+  date-time, email, uri, uuid…), allOf/anyOf/oneOf/not, if/then/else.
+  `$ref` is followed inside the schema; references to other files are
+  not.
+- `fail` makes problems an error, so the step fails; without it the
+  result says Valid or Not valid. `max_errors` (default 50) limits the
+  list.
 
 ## Built-in tool: http_request
 

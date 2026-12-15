@@ -49,7 +49,7 @@ type convPolicy struct {
 
 var (
 	webToolRE  = regexp.MustCompile(`(?i)^(WebFetch|WebSearch|fetch_webpage|html_extract|web_fetch|web_search|url)$`)
-	readToolRE = regexp.MustCompile(`(?i)^(Read|Glob|Grep|LS|NotebookRead|TodoWrite|TodoRead|view|read|read_file|glob|grep|ls|list_directory|file_search|text_search|read_outline|read_symbol|read_document|secret_scan|search|find)$`)
+	readToolRE = regexp.MustCompile(`(?i)^(Read|Glob|Grep|LS|NotebookRead|TodoWrite|TodoRead|view|read|read_file|glob|grep|ls|list_directory|file_search|text_search|read_outline|read_symbol|read_document|secret_scan|validate_data|search|find)$`)
 	editToolRE = regexp.MustCompile(`(?i)^(Write|Edit|MultiEdit|NotebookEdit|create_file|edit_file|apply_edits|delete_path|move_path|write|create|edit|str_replace_editor)$`)
 	cmdToolRE  = regexp.MustCompile(`(?i)^(Bash|run_command|shell|powershell|.*_shell)$`)
 )

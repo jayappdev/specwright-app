@@ -64,6 +64,7 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 | `memory` | What Chatflows remember between sessions (`.codegen/memory.db`). |
 | `pdffonts` | The widths of the standard PDF fonts, shared by the PDF writer and the PDF reader. |
 | `safeenv` | Keeps secrets out of the environment of commands the app starts. |
+| `schemacheck` | Checks JSON against a JSON Schema and lists every failure in plain words, for `validate_data`. |
 | `secretscan` | Key- and token-shaped strings: the patterns the run store redacts and the wider set `secret_scan` reports. |
 | `session` | The state machine of one run of one step. |
 | `speckit` | Downloads GitHub Spec Kit and sets a project up with it. |
