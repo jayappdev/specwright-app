@@ -57,3 +57,21 @@ describe("the mock dashboard runs", () => {
     expect(runs[0].flows.map((f) => f.run)).toEqual(started.runs);
   });
 });
+
+describe("the build's features", () => {
+  it("the preview has every one", async () => {
+    const e = await createMockBackend(METHODS).Features();
+    expect(e.on).toEqual(e.all.map((f) => f.id));
+  });
+  it("a screen of a feature the build has not is not shown", async () => {
+    const { S, viewOn, featureOn } = await import("../store.js");
+    S.edition = { on: ["chats"], all: [] };
+    expect(viewOn("chats")).toBe(true);
+    expect(viewOn("dashboards")).toBe(false);
+    expect(viewOn("playground")).toBe(false);
+    expect(viewOn("flows")).toBe(true); // in every build
+    expect(featureOn("aidesigner")).toBe(false);
+    S.edition = null;
+    expect(featureOn("chats")).toBe(false); // nothing optional until the edition is known
+  });
+});

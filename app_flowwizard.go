@@ -6,6 +6,7 @@ package main
 import (
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/core"
+	"workflowstudio/internal/features"
 	"workflowstudio/internal/flow"
 	"workflowstudio/internal/store"
 )
@@ -13,67 +14,115 @@ import (
 // --- flow wizard: requirements → clarify → plan → draft flows → apply ---
 
 // WizardList lists the project's flow wizard sessions.
-func (a *App) WizardList() ([]core.WizardSummary, error) { return ok(a.hub.WizardList()) }
+func (a *App) WizardList() ([]core.WizardSummary, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return nil, err
+	}
+	return ok(a.hub.WizardList())
+}
 
 // WizardLoad returns one flow wizard session.
-func (a *App) WizardLoad(id string) (core.WizardSession, error) { return ok(a.hub.WizardLoad(id)) }
+func (a *App) WizardLoad(id string) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
+	return ok(a.hub.WizardLoad(id))
+}
 
 // WizardDelete removes a flow wizard session (to the trash).
-func (a *App) WizardDelete(id string) error { return a.hub.WizardDelete(id) }
+func (a *App) WizardDelete(id string) error {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return err
+	}
+	return a.hub.WizardDelete(id)
+}
 
 // WizardStart starts a session: the AI derives the requirements and asks.
 func (a *App) WizardStart(request, model string) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardStart(request, model))
 }
 
 // WizardStartWith starts a session with the start page's answers (how
 // often it runs, without AI, chat afterwards).
 func (a *App) WizardStartWith(request, model string, in core.WizIntent) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardStartWith(request, model, in))
 }
 
 // WizardUpdate saves edits (answers, requirements, plan…) without the AI.
 func (a *App) WizardUpdate(id string, e core.WizardEdit) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardUpdate(id, e))
 }
 
 // WizardClarify sends the answers to the AI, which updates the requirements.
 func (a *App) WizardClarify(id string, e core.WizardEdit) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardClarify(id, e))
 }
 
 // WizardPlan has the AI write or revise the plan.
 func (a *App) WizardPlan(id, feedback string) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardPlan(id, feedback))
 }
 
 // WizardDraft makes draft flows from the plan.
 func (a *App) WizardDraft(id string, n int, feedback string) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardDraft(id, n, feedback))
 }
 
 // WizardRevise has the AI revise one draft.
 func (a *App) WizardRevise(id, draftID, feedback string) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardRevise(id, draftID, feedback))
 }
 
 // WizardDiscard hides (or restores) a draft.
 func (a *App) WizardDiscard(id, draftID string, discard bool) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardDiscard(id, draftID, discard))
 }
 
 // WizardSaveDraftTest changes a draft's sample data and tries it again.
 func (a *App) WizardSaveDraftTest(id, draftID string, test flow.DryTest) (core.WizardSession, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.WizardSession{}, err
+	}
 	return ok(a.hub.WizardSaveDraftTest(id, draftID, test))
 }
 
 // WizardRunDraft runs a draft for real without saving it as a flow.
 func (a *App) WizardRunDraft(id, draftID string, o core.FlowRunOptions) (core.FlowRunState, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.FlowRunState{}, err
+	}
 	return ok(a.hub.WizardRunDraft(id, draftID, o))
 }
 
 // WizardApply saves a draft as a flow.
 func (a *App) WizardApply(id, draftID, name string) (core.FlowState, error) {
+	if err := gate(features.Designer, features.Automate); err != nil {
+		return core.FlowState{}, err
+	}
 	return ok(a.hub.WizardApply(id, draftID, name))
 }
 
@@ -152,10 +201,18 @@ func (a *App) WorkAreaSpace() core.WorkAreaSpace { return a.hub.WorkAreaSpace() 
 func (a *App) CleanUpNow() core.HousekeepingSettings { return a.hub.CleanUpNow() }
 
 // PlanCondense says what condensing a knowledge base would do.
-func (a *App) PlanCondense(id string) (core.CondensePlan, error) { return a.hub.PlanCondense(id) }
+func (a *App) PlanCondense(id string) (core.CondensePlan, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.CondensePlan{}, err
+	}
+	return a.hub.PlanCondense(id)
+}
 
 // CondenseKnowledgeBase starts condensing a knowledge base.
 func (a *App) CondenseKnowledgeBase(id string) (core.CondenseState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.CondenseState{}, err
+	}
 	return ok(a.hub.CondenseKnowledgeBase(id))
 }
 
@@ -165,7 +222,12 @@ func (a *App) CondenseStatus(id string) (core.CondenseState, error) {
 }
 
 // StopCondense stops a knowledge base's condensing.
-func (a *App) StopCondense(id string) error { return a.hub.StopCondense(id) }
+func (a *App) StopCondense(id string) error {
+	if err := gate(features.Knowledge); err != nil {
+		return err
+	}
+	return a.hub.StopCondense(id)
+}
 
 // CondensedDocument is one document's condensed version.
 func (a *App) CondensedDocument(id, name string) (core.CondensedDocument, error) {
@@ -174,11 +236,17 @@ func (a *App) CondensedDocument(id, name string) (core.CondensedDocument, error)
 
 // ReviewCondensed approves or rejects condensed versions ("" undoes it).
 func (a *App) ReviewCondensed(id string, names []string, verdict string) (core.CondenseState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.CondenseState{}, err
+	}
 	return ok(a.hub.ReviewCondensed(id, names, verdict))
 }
 
 // SetKnowledgeUse says what a knowledge base's search reads.
 func (a *App) SetKnowledgeUse(id, use string) (core.KnowledgeBase, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KnowledgeBase{}, err
+	}
 	return ok(a.hub.SetKnowledgeUse(id, use))
 }
 
@@ -310,11 +378,17 @@ func (a *App) ExecutedIn(runs []string) string { return a.hub.ExecutedIn(runs) }
 
 // SetChatConnectors sets the connectors a chat session can use.
 func (a *App) SetChatConnectors(flowID, id string, ids []string) (chat.Session, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Session{}, err
+	}
 	return ok(a.hub.SetChatConnectors(flowID, id, ids))
 }
 
 // SetChatSkills sets the skills added to a chat session.
 func (a *App) SetChatSkills(flowID, id string, skills []chat.Skill) (chat.Session, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Session{}, err
+	}
 	return ok(a.hub.SetChatSkills(flowID, id, skills))
 }
 
@@ -339,6 +413,9 @@ func (a *App) KnowledgeBases() ([]core.KnowledgeBase, error) { return ok(a.hub.K
 
 // SaveKnowledgeBase adds or changes a knowledge base (not indexed yet).
 func (a *App) SaveKnowledgeBase(kb core.KnowledgeBase) (core.KnowledgeBase, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KnowledgeBase{}, err
+	}
 	return ok(a.hub.SaveKnowledgeBase(kb))
 }
 
@@ -440,6 +517,9 @@ type SavedNotes struct {
 // SaveKnowledgeNotes saves a conversation's condensed notes into a
 // knowledge base (Flows › Start › Save as knowledge) and indexes it.
 func (a *App) SaveKnowledgeNotes(n core.KnowledgeNotes) (SavedNotes, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return SavedNotes{}, err
+	}
 	kb, file, err := a.hub.SaveKnowledgeNotes(n)
 	return ok(SavedNotes{kb, file}, err)
 }
@@ -450,7 +530,12 @@ func (a *App) IndexKnowledgeBase(id string) (core.KnowledgeBase, error) {
 }
 
 // DeleteKnowledgeBase removes a knowledge base and its index.
-func (a *App) DeleteKnowledgeBase(id string) error { return a.hub.DeleteKnowledgeBase(id) }
+func (a *App) DeleteKnowledgeBase(id string) error {
+	if err := gate(features.Knowledge); err != nil {
+		return err
+	}
+	return a.hub.DeleteKnowledgeBase(id)
+}
 
 // ToolCategories returns every tool's category (Connector, Data
 // transformer, Knowledge, Action), worked out or chosen.

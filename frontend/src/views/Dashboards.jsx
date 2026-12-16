@@ -5,7 +5,7 @@
 // polling. Edit works on a draft (dashboards/Editor.jsx).
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
-import { S, update, toast, errMsg } from "../store.js";
+import { S, update, toast, errMsg, featureOn } from "../store.js";
 import { EmptyState, Icon, Menu } from "../ui.jsx";
 import { askText, askFields, confirmDialog } from "../Dialog.jsx";
 import { openPreview } from "../FileLinks.jsx";
@@ -285,7 +285,9 @@ async function runAgain(tile = "") {
     toast(
       `Run ${started.id}: ${n === 1 ? "1 flow is" : n + " flows are"} running. Its runs are under ⋯ › Runs.`,
       "ok",
-      started.id ? { label: "Ask AI about it", run: () => askAIAbout(dash, started.id) } : null,
+      started.id && featureOn("askai")
+        ? { label: "Ask AI about it", run: () => askAIAbout(dash, started.id) }
+        : null,
     );
     loadView();
   } catch (e) {
@@ -757,13 +759,15 @@ export function Dashboards() {
                   Alerts{firing ? ` (${firing} on this page)` : ""}
                 </button>
               )}
-              <button
-                className="btn secondary"
-                onClick={askAboutIt}
-                title="A chat that answers from this dashboard’s data (uses AI)"
-              >
-                Ask about it
-              </button>
+              {featureOn("chats") && (
+                <button
+                  className="btn secondary"
+                  onClick={askAboutIt}
+                  title="A chat that answers from this dashboard’s data (uses AI)"
+                >
+                  Ask about it
+                </button>
+              )}
               <button className="btn secondary" onClick={startEdit}>
                 Edit
               </button>
@@ -773,12 +777,15 @@ export function Dashboards() {
                   ["Snapshot or send…", () => ((d.snapOpen = true), update())],
                   ["Runs…", () => ((d.runsOpen = true), update())],
                   ["Versions…", () => ((d.versionsOpen = true), update())],
-                  ["Ask AI to change it…", () => askAIAbout({ id: d.id, name: v?.dashboard.name || d.id })],
+                  featureOn("askai") && [
+                    "Ask AI to change it…",
+                    () => askAIAbout({ id: d.id, name: v?.dashboard.name || d.id }),
+                  ],
                   ["Pin this page to Home", () => pin(pageDesign?.id)],
                   ["New dashboard…", newDashboard],
                   ["Describe a new one…", describeIt, { disabled: !!d.drafting }],
                   ["Delete this dashboard", removeDashboard, { danger: true }],
-                ]}
+                ].filter(Boolean)}
               />
             </>
           )}

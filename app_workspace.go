@@ -5,6 +5,7 @@ package main
 
 import (
 	"os"
+	"workflowstudio/internal/features"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -72,10 +73,16 @@ func (a *App) PickFolder() (core.WorkspaceState, error) {
 // folder anywhere on this computer as a knowledge base's source ("" when
 // they cancel).
 func (a *App) PickKnowledgeFile() (string, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return "", err
+	}
 	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a file for the knowledge base"})
 }
 
 func (a *App) PickKnowledgeFolder() (string, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return "", err
+	}
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a folder for the knowledge base"})
 }
 

@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLayer } from "../shortcuts.js";
 import { backend } from "../api/backend.js";
-import { S, update, toast, refreshExtensions } from "../store.js";
+import { S, update, toast, refreshExtensions, featureOn } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { askText, askFields } from "../Dialog.jsx";
 import { attachBlob } from "../Attachments.jsx";
@@ -276,9 +276,11 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
             <button role="menuitem" onClick={act(() => addWebPage(x))}>
               <Icon.link /> Web page…
             </button>
-            <button role="menuitem" onClick={act(() => addDashboard(x))}>
-              <Icon.metrics /> Dashboard…
-            </button>
+            {featureOn("dashboards") && (
+              <button role="menuitem" onClick={act(() => addDashboard(x))}>
+                <Icon.metrics /> Dashboard…
+              </button>
+            )}
             {extra.map(([I, label, fn]) => (
               <button key={label} role="menuitem" onClick={act(fn)}>
                 <I /> {label}

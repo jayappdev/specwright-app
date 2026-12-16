@@ -13,15 +13,36 @@
 #      so macOS does not ask for keychain access again)
 # With none, the app stays ad-hoc signed and the script says so.
 #
-#   scripts/build-mac.sh            build and sign
-#   scripts/build-mac.sh --sign     sign the existing build only
+#   scripts/build-mac.sh                          build (the core app) and sign
+#   scripts/build-mac.sh --features chats,askai   with those optional features
+#   scripts/build-mac.sh --features all           every feature: the owner's
+#                                                 build, signed with the key in
+#                                                 $SPECWRIGHT_OWNER_KEY (a file)
+#   scripts/build-mac.sh --sign                   sign the existing build only
+# The features (go run ./scripts/edition -list): dashboards, knowledge,
+# chats, askai, automate, aidesigner. $SPECWRIGHT_FEATURES works too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/go/bin:$PATH"
 APP="build/bin/Flow Studio.app" # the bundle is named after "name" in wails.json
 
-if [[ "${1:-}" != "--sign" ]]; then
-  wails build -clean
+FEATURES="${SPECWRIGHT_FEATURES:-}"
+SIGN_ONLY=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --sign) SIGN_ONLY=1 ;;
+    --features) FEATURES="${2:?--features needs a list}"; shift ;;
+    --features=*) FEATURES="${1#--features=}" ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if [[ -z "$SIGN_ONLY" ]]; then
+  # which optional features this build has: fixed in the app (scripts/edition)
+  flags=$(go run ./scripts/edition -features "$FEATURES")
+  echo "> wails build -clean (features: ${FEATURES:-core only})"
+  wails build -clean -ldflags "$flags"
   touch frontend/dist/.gitkeep # the build empties frontend/dist; the placeholder is tracked
 fi
 [[ -d "$APP" ]] || { echo "no $APP: build first" >&2; exit 1; }

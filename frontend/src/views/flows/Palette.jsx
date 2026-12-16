@@ -1,6 +1,6 @@
 // The Flow designer's palette: step types and tools to drag onto the canvas.
 import { toolRef } from "../../lib/flowNames.js";
-import { S, update } from "../../store.js";
+import { S, update, featureOn } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { ToolIcon } from "../../ToolTile.jsx";
 import { openFlowGuide } from "../FlowGuide.jsx";
@@ -155,7 +155,7 @@ export function Palette() {
           update();
         }}
       />
-      {[...STEP_TYPES, ...VIZ]
+      {[...STEP_TYPES.filter((t) => t.type !== "chat" || featureOn("chats")), ...VIZ]
         .filter(
           (s) =>
             !f.q ||

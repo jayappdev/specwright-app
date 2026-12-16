@@ -13,7 +13,7 @@
 // them up again when the app starts.
 import { useEffect, useState } from "react";
 import { backend } from "../../api/backend.js";
-import { toast, errMsg } from "../../store.js";
+import { toast, errMsg, featureOn } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";
 import { fl, changed, ToolOptions } from "./model.jsx";
@@ -53,10 +53,11 @@ export function TriggersEditor() {
   // dashboard alerts that start this flow (set on the dashboard, listed here)
   const [alerts, setAlerts] = useState([]);
   const load = () => {
-    backend
-      .FlowAlertTriggers(flow.id)
-      .then((a) => setAlerts(a || []))
-      .catch(() => {});
+    if (featureOn("dashboards"))
+      backend
+        .FlowAlertTriggers(flow.id)
+        .then((a) => setAlerts(a || []))
+        .catch(() => {});
     return backend
       .FlowTriggers(flow.id)
       .then((v) => setViews(v || []))

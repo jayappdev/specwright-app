@@ -2816,6 +2816,20 @@ export interface ExtensionToolTest {
   expect: ExtensionToolExpect;
 }
 
+export interface FeaturesEdition {
+  name: string;
+  on: (string)[];
+  all: (FeaturesInfo)[];
+  signed: boolean;
+  problem: string;
+  commit: string;
+}
+
+export interface FeaturesInfo {
+  id: string;
+  label: string;
+}
+
 export interface FlowAction {
   type: string;
   path?: string;
@@ -4037,6 +4051,7 @@ export interface Backend {
   ExportTools(a1: (string)[], a2: (string)[]): Promise<CoreToolExport>;
   ExportTrace(a1: string, a2: string): Promise<string>;
   Extensions(): Promise<(ExtensionExtension)[]>;
+  Features(): Promise<FeaturesEdition>;
   FileChanges(a1: string): Promise<CoreFileDiff>;
   FileCompare(a1: string, a2: string, a3: string): Promise<CoreFileDiff>;
   FixCodeMap(): Promise<string>;

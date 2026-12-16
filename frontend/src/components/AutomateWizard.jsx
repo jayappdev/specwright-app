@@ -3,7 +3,7 @@
 // conversation used (core flowintent.go). Flows › Start and Ask AI show it.
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
-import { update } from "../store.js";
+import { update, featureOn } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { describeTrigger } from "../lib/schedule.js";
 import { SRC_ICON, srcLabel } from "./Sources.jsx";
@@ -89,8 +89,29 @@ const QUESTIONS = {
 };
 
 // stepsOf: the quick wizard's steps ("Once, now" ends it at the first: the
-// AI does it in this conversation)
-const stepsOf = () => ["often", "start", "noAI", "chat", "review"];
+// AI does it in this conversation). The results question only when this
+// build has Chats or Dashboards to offer.
+const stepsOf = () =>
+  ["often", "start", "noAI", featureOn("chats") || featureOn("dashboards") ? "chat" : "", "review"].filter(
+    Boolean,
+  );
+
+// questionOf: a question as this build asks it. The results question
+// offers only the answers this build has (store featureOn).
+function questionOf(k) {
+  const q = QUESTIONS[k];
+  if (k !== "chat") return q;
+  const chat = featureOn("chats"),
+    dash = featureOn("dashboards");
+  const keep = (v) => (v === true ? chat : v === "dashboard" ? dash : v === "both" ? chat && dash : true);
+  const ask =
+    chat && dash
+      ? q[1]
+      : chat
+        ? "Will you want to chat about the results afterwards?"
+        : "Will you want to see the results on a dashboard?";
+  return [q[0], ask, q[2], q[3].filter(([v]) => keep(v))];
+}
 
 // Automate: "Automate this as a flow" and its quick wizard, for a
 // conversation's state x (x.text, x.turns [{q, id}], x.sources, x.auto,
@@ -453,7 +474,7 @@ function StartDetails({ x, t, missing }) {
 }
 
 function Question({ k, value, onChoose }) {
-  const [, label, hint, options] = QUESTIONS[k];
+  const [, label, hint, options] = questionOf(k);
   return (
     <fieldset className="fi-q">
       <legend>{label}</legend>

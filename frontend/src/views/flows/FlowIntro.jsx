@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { backend } from "../../api/backend.js";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { PermMode } from "../../components/PermMode.jsx";
-import { S, update, toast, errMsg } from "../../store.js";
+import { S, update, toast, errMsg, featureOn } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { useFileDrop } from "../../Attachments.jsx";
 import { mdRender } from "../../lib/markdown.js";
@@ -45,11 +45,15 @@ import {
   hasDashboard,
 } from "./intro.js";
 
-const EXAMPLES = [
-  "What is the difference between a flow and a Chatflow?",
-  "Every Monday, list last week's blocking issues by file",
-  "Summarise new support tickets as they come in, and let me ask about them",
-];
+// the suggestions under the box: the chat ones only in builds with Chats
+const examples = () =>
+  featureOn("chats")
+    ? [
+        "What is the difference between a flow and a Chatflow?",
+        "Every Monday, list last week's blocking issues by file",
+        "Summarise new support tickets as they come in, and let me ask about them",
+      ]
+    : ["What can a flow do?", "Every Monday, list last week's blocking issues by file"];
 
 // the page's state survives switching screens
 const blank = () => ({
@@ -133,7 +137,8 @@ function go() {
   if (!t) return;
   remember(x.sent, t);
   const r = routeOf(t);
-  if (r === "answer") return ask(t, false);
+  // a build without "Automate this as a flow" answers every request here
+  if (r === "answer" || !featureOn("automate")) return ask(t, false);
   x.ans = r === "build" ? { often: "many" } : {};
   x.stage = "build";
   openAuto();
@@ -188,7 +193,7 @@ export function FlowIntro() {
           />
           <div className="fi-examples">
             <span className="muted">Try</span>
-            {EXAMPLES.map((e) => (
+            {examples().map((e) => (
               <button
                 key={e}
                 className="fi-chip"
@@ -234,14 +239,16 @@ export function FlowIntro() {
         </div>
       )}
       {x.stage === "answer" && <QuickChat busy={busy} />}
-      {x.stage && (
+      {x.stage && featureOn("automate") && (
         <Automate
           x={x}
           busy={busy}
           onOnce={(req) => ask(x.turns.length ? "Do it now, here: " + req : req, true)}
         />
       )}
-      {x.stage === "answer" && x.turns.length > 0 && <SaveKnowledge x={x} busy={busy} />}
+      {x.stage === "answer" && x.turns.length > 0 && featureOn("knowledge") && (
+        <SaveKnowledge x={x} busy={busy} />
+      )}
     </section>
   );
 }
@@ -365,27 +372,29 @@ function QuickChat({ busy }) {
           </small>
         </span>
         <span className="fi-card-acts">
-          <button
-            className="btn secondary btn-sm"
-            disabled={!last}
-            title="Continue on the Ask AI screen, with this conversation's sources (connectors, knowledge bases, tools…) and what ran: the tools, their inputs and outputs"
-            onClick={() =>
-              // its sources and switches, and what ran (the tools, their
-              // inputs and outputs) go along
-              continueInPlayground([last.id], {
-                sources: x.sources,
-                guide: x.guide,
-                web: x.web,
-                model: x.model,
-                perm: x.perm,
-                tools: x.allTools || x.sources.some((s) => s.kind === "tool") || undefined,
-                carry: x.turns.map((t) => t.id),
-                from: "Flows › Start",
-              })
-            }
-          >
-            Continue in Ask AI
-          </button>
+          {featureOn("askai") && (
+            <button
+              className="btn secondary btn-sm"
+              disabled={!last}
+              title="Continue on the Ask AI screen, with this conversation's sources (connectors, knowledge bases, tools…) and what ran: the tools, their inputs and outputs"
+              onClick={() =>
+                // its sources and switches, and what ran (the tools, their
+                // inputs and outputs) go along
+                continueInPlayground([last.id], {
+                  sources: x.sources,
+                  guide: x.guide,
+                  web: x.web,
+                  model: x.model,
+                  perm: x.perm,
+                  tools: x.allTools || x.sources.some((s) => s.kind === "tool") || undefined,
+                  carry: x.turns.map((t) => t.id),
+                  from: "Flows › Start",
+                })
+              }
+            >
+              Continue in Ask AI
+            </button>
+          )}
           <button className="btn secondary btn-sm" disabled={busy} onClick={reset}>
             New question
           </button>

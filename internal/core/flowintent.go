@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/features"
 
 	"workflowstudio/internal/extension"
 	"workflowstudio/internal/flow"
@@ -473,10 +474,10 @@ func (in *WizIntent) brief() string {
 	if in.NoAI {
 		l = append(l, "It must run when no AI is available: no AI steps at all (no ai, improve or context step, no Ask AI transform, no field the AI fills); tools and deterministic steps only. What needs judgement becomes a rule the user can set, or a new tool.")
 	}
-	if in.Chat {
+	if in.Chat && features.On(features.Chats) {
 		l = append(l, "After it runs, the person wants to chat about its results (a Chatflow is made from the flow when it is applied): its outputs should keep the data, not only a summary.")
 	}
-	if in.Dashboard {
+	if in.Dashboard && features.On(features.Dashboards) {
 		l = append(l, "The person wants to see its results on a dashboard (one is made from the flow when it is applied): at least one step must have \"publish\": the step whose result is the table to show (rows), and a count or total worth tracking (value).")
 	}
 	var b strings.Builder

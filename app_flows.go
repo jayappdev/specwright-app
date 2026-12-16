@@ -5,6 +5,7 @@ package main
 
 import (
 	"time"
+	"workflowstudio/internal/features"
 
 	"workflowstudio/internal/core"
 	"workflowstudio/internal/flow"
@@ -59,6 +60,9 @@ func (a *App) ParseSchema(text string) (*flow.Schema, error) { return ok(flow.Pa
 
 // DesignFlows asks the AI designer for flow options (new, or improvements of a flow).
 func (a *App) DesignFlows(r core.DesignRequest) (core.DesignResult, error) {
+	if err := gate(features.Designer); err != nil {
+		return core.DesignResult{}, err
+	}
 	return ok(a.hub.DesignFlows(r))
 }
 

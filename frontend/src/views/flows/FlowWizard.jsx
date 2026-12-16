@@ -16,7 +16,7 @@ import { DateTimeField } from "../../DateTimeField.jsx";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { backend } from "../../api/backend.js";
-import { S, update, toast, errMsg, fmtMs } from "../../store.js";
+import { S, update, toast, errMsg, fmtMs, featureOn } from "../../store.js";
 import { Icon, Pill } from "../../ui.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { WizardSessions } from "./WizardSessions.jsx";
@@ -278,18 +278,20 @@ function Start() {
         <button className="btn primary" disabled={!req.trim() || !!w.busy} onClick={start}>
           <Icon.spark /> Work out the requirements
         </button>
-        <button
-          className="link"
-          title="The one-step AI designer: flow options straight from your words, no questions"
-          onClick={() => {
-            w.open = false;
-            openDesigner("new");
-            if (req.trim()) fl().ai.prompt = req;
-            update();
-          }}
-        >
-          Quick design, no questions
-        </button>
+        {featureOn("aidesigner") && (
+          <button
+            className="link"
+            title="The one-step AI designer: flow options straight from your words, no questions"
+            onClick={() => {
+              w.open = false;
+              openDesigner("new");
+              if (req.trim()) fl().ai.prompt = req;
+              update();
+            }}
+          >
+            Quick design, no questions
+          </button>
+        )}
       </div>
       <WizardSessions
         list={w.list}
@@ -1329,11 +1331,13 @@ function IntentChips({ i }) {
   const chips = [
     i.often === "many" && ["Runs many times", "Values that change between runs become inputs"],
     i.noAI && ["Works without AI", "Drafts may not use AI steps"],
-    i.chat && ["Chat afterwards", "Applying also makes a Chatflow to ask about the results"],
-    i.dashboard && [
-      "On a dashboard",
-      "The flow publishes its results, and applying it also makes a dashboard of them",
-    ],
+    i.chat &&
+      featureOn("chats") && ["Chat afterwards", "Applying also makes a Chatflow to ask about the results"],
+    i.dashboard &&
+      featureOn("dashboards") && [
+        "On a dashboard",
+        "The flow publishes its results, and applying it also makes a dashboard of them",
+      ],
     (i.executed || i.conversation) && [
       "What ran in your conversation",
       i.executed
