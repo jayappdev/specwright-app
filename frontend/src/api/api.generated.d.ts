@@ -593,6 +593,17 @@ export interface CoreDashRunFlow {
   name: string;
   aiSteps: number;
   skip?: string;
+  inputs?: (CoreDashRunInput)[];
+}
+
+export interface CoreDashRunInput {
+  name: string;
+  label: string;
+  type: string;
+  value: string;
+  options?: (string)[];
+  required?: boolean;
+  locked?: boolean;
 }
 
 export interface CoreDashRunPlan {
@@ -634,6 +645,7 @@ export interface CoreDashboardView {
   summary?: string;
   schedule?: CoreDashSchedule | null;
   look: CoreDashboardLook;
+  filters: (DashboardFilterView)[];
 }
 
 export interface CoreDatasetInfo {
@@ -2154,6 +2166,7 @@ export interface DashboardCardView {
   title: string;
   fields: ((string)[])[];
   status?: string;
+  row?: Record<string, string>;
 }
 
 export interface DashboardClick {
@@ -2175,7 +2188,50 @@ export interface DashboardDashboard {
   pages: (DashboardPage)[];
   refresh?: DashboardRefresh | null;
   schedule?: DashboardSchedule | null;
+  filters?: (DashboardFilter)[];
+  filterBar?: string;
+  applyByButton?: boolean;
   updated?: string;
+}
+
+export interface DashboardFilter {
+  id: string;
+  label: string;
+  column?: string;
+  kind: string;
+  control?: string;
+  choices?: (string)[];
+  dependsOn?: string;
+  min?: number | null;
+  max?: number | null;
+  step?: number;
+  op?: string;
+  default?: DashboardFilterValue | null;
+  inputs?: (DashboardFilterInput)[];
+}
+
+export interface DashboardFilterInput {
+  flow: string;
+  input: string;
+}
+
+export interface DashboardFilterValue {
+  one?: string;
+  many?: (string)[];
+  lo?: number | null;
+  hi?: number | null;
+  days?: number;
+  from?: string;
+  to?: string;
+  on?: boolean | null;
+}
+
+export interface DashboardFilterView {
+  id: string;
+  control: string;
+  choices?: (string)[];
+  min?: number | null;
+  max?: number | null;
 }
 
 export interface DashboardFlowInfo {
@@ -2231,6 +2287,7 @@ export interface DashboardMark {
 export interface DashboardPage {
   id: string;
   title: string;
+  hidden?: boolean;
   tiles: (DashboardTile)[];
 }
 
@@ -2247,6 +2304,7 @@ export interface DashboardPictureView {
   shapes: (DashboardShapeStyle)[];
   marks: (DashboardMark)[];
   missing?: (string)[];
+  rows?: (Record<string, string>)[];
   statuses?: Record<string, number>;
   problem?: string;
 }
@@ -2281,6 +2339,13 @@ export interface DashboardSchedule {
   enabled: boolean;
   schedule: FlowSchedule;
   catchUp?: boolean;
+  forEach?: string;
+}
+
+export interface DashboardScope {
+  values?: Record<string, DashboardFilterValue>;
+  select?: Record<string, string>;
+  match?: Record<string, string>;
 }
 
 export interface DashboardShapeStyle {
@@ -2334,6 +2399,8 @@ export interface DashboardTile {
   fields?: (string)[];
   rules?: (DashboardStatusRule)[];
   click?: DashboardClick | null;
+  follow?: boolean;
+  compare?: string;
 }
 
 export interface DashboardTileView {
@@ -2357,6 +2424,7 @@ export interface DashboardTileView {
   number?: number | null;
   change?: number | null;
   spark?: (number)[];
+  since?: string;
   chart?: string;
   points?: (DashboardPoint)[];
   table?: DashboardRowPage | null;
@@ -3763,13 +3831,14 @@ export interface Backend {
   Connectors(): Promise<(CoreConnector)[]>;
   CopilotExtensions(): Promise<(ExtensionCopilotExt)[]>;
   CreateAdminKey(a1: string, a2: string): Promise<CoreAdminStatus>;
-  DashboardPreview(a1: DashboardDashboard, a2: string): Promise<CoreDashboardView>;
-  DashboardRows(a1: string, a2: string, a3: DashboardRowQuery): Promise<DashboardRowPage>;
-  DashboardRunAgain(a1: string, a2: string, a3: string): Promise<(string)[]>;
-  DashboardRunPlan(a1: string, a2: string, a3: string): Promise<CoreDashRunPlan>;
+  DashboardPreview(a1: DashboardDashboard, a2: string, a3: DashboardScope): Promise<CoreDashboardView>;
+  DashboardRows(a1: string, a2: string, a3: DashboardRowQuery, a4: DashboardScope): Promise<DashboardRowPage>;
+  DashboardRunAgain(a1: string, a2: string, a3: string, a4: Record<string, Record<string, string>>): Promise<(string)[]>;
+  DashboardRunFlow(a1: string, a2: string, a3: Record<string, string>): Promise<string>;
+  DashboardRunPlan(a1: string, a2: string, a3: string, a4: DashboardScope): Promise<CoreDashRunPlan>;
   DashboardRunStale(a1: string): Promise<(string)[]>;
   DashboardSnapshot(a1: string): Promise<string>;
-  DashboardView(a1: string, a2: string): Promise<CoreDashboardView>;
+  DashboardView(a1: string, a2: string, a3: DashboardScope): Promise<CoreDashboardView>;
   Dashboards(): Promise<(DashboardSummary)[]>;
   Datasets(): Promise<(CoreDatasetInfo)[]>;
   Decide(a1: string, a2: string, a3: string, a4: string): Promise<void>;

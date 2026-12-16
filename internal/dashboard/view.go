@@ -71,6 +71,8 @@ type TileView struct {
 	Number *float64  `json:"number,omitempty"`
 	Change *float64  `json:"change,omitempty"`
 	Spark  []float64 `json:"spark,omitempty"`
+	// Since: what Change is against, in words ("since the run before")
+	Since string `json:"since,omitempty"`
 	// chart
 	Chart  string  `json:"chart,omitempty"`
 	Points []Point `json:"points,omitempty"`
@@ -86,6 +88,29 @@ type TileView struct {
 	Picture *PictureView `json:"picture,omitempty"`
 	HTML    string       `json:"html,omitempty"`
 	Card    *CardView    `json:"card,omitempty"`
+}
+
+// compareWith is the result a stat's change is against, and what to call
+// it: the result before (last), the newest at least a week older (week),
+// or the oldest kept (first).
+func compareWith(hist []Record, mode string, now time.Time) (*Record, string) {
+	if len(hist) < 2 {
+		return nil, ""
+	}
+	switch mode {
+	case "week":
+		cut := hist[0].At.AddDate(0, 0, -7)
+		for i := 1; i < len(hist); i++ {
+			if !hist[i].At.After(cut) {
+				return &hist[i], "since a week before"
+			}
+		}
+		return nil, ""
+	case "first":
+		last := &hist[len(hist)-1]
+		return last, "since " + When(now, last.At)
+	}
+	return &hist[1], "since the run before"
 }
 
 // TablePageSize is how many rows a table tile shows per page, by height.
@@ -231,11 +256,11 @@ func fill(v *TileView, t Tile, in Inputs) {
 		v.Status = statusOf(t.Rules, map[string]any{"value": val})
 		if f, isNum := Num(val); isNum {
 			v.Number = &f
-			if len(in.Hist) > 1 {
-				prev, _ := Measure(&in.Hist[1], t.Value)
+			if before, since := compareWith(in.Hist, t.Compare, in.Now); before != nil {
+				prev, _ := Measure(before, t.Value)
 				if p, ok := Num(prev); ok && p != 0 {
 					c := (f - p) / math.Abs(p)
-					v.Change = &c
+					v.Change, v.Since = &c, since
 				}
 			}
 			hist := in.Hist
@@ -308,6 +333,9 @@ func fill(v *TileView, t Tile, in Inputs) {
 			return
 		}
 		c := MakeCard(rows[0], cols, t.Heading, t.Fields, t.Rules)
+		if t.Click != nil {
+			c.Row = TextRows(rows, cols, 1)[0]
+		}
 		v.Card, v.Status = &c, c.Status
 	case "text":
 		v.Text = FillText(t.Text, rec)

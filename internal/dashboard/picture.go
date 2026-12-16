@@ -108,6 +108,8 @@ type PictureView struct {
 	Shapes  []ShapeStyle `json:"shapes"`
 	Marks   []Mark       `json:"marks"`
 	Missing []string     `json:"missing,omitempty"` // rows whose shape is not in the SVG
+	// Rows: the rows as text, for layers whose click uses them (by Row)
+	Rows []map[string]string `json:"rows,omitempty"`
 	// Statuses: how many rows have each status, for the legend
 	Statuses map[string]int `json:"statuses,omitempty"`
 	Problem  string         `json:"problem,omitempty"`
@@ -118,6 +120,8 @@ type CardView struct {
 	Title  string      `json:"title"`
 	Fields [][2]string `json:"fields"`
 	Status string      `json:"status,omitempty"`
+	// Row: the row as text, for the tile's click
+	Row map[string]string `json:"row,omitempty"`
 }
 
 var tplRE = regexp.MustCompile(`\{\{\s*([^{}]+?)\s*\}\}`)
@@ -372,7 +376,26 @@ func ResolvePicture(t Tile, rows []map[string]any, cols []string, svg, image str
 			pv.Marks = append(pv.Marks, m)
 		}
 	}
+	if slices.ContainsFunc(t.Layers, func(l Layer) bool { return l.Click != nil }) {
+		pv.Rows = TextRows(rows, cols, maxClickRows)
+	}
 	return pv
+}
+
+// maxClickRows is the most rows a view sends for clicks.
+const maxClickRows = 500
+
+// TextRows is rows as text by column (the first n), for clicks.
+func TextRows(rows []map[string]any, cols []string, n int) []map[string]string {
+	out := make([]map[string]string, 0, min(len(rows), n))
+	for _, r := range rows[:min(len(rows), n)] {
+		m := make(map[string]string, len(cols))
+		for _, c := range cols {
+			m[c] = Format(r[c])
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 func firstOr(xs []string, d string) string {

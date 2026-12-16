@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"workflowstudio/internal/core"
+	"workflowstudio/internal/dashboard"
 	"workflowstudio/internal/textutil"
 )
 
@@ -64,14 +65,14 @@ func refresh(ctx context.Context, h *core.Hub, ref string, run bool, w io.Writer
 	}
 	code := 0
 	if run {
-		plan, _ := h.DashboardRunPlan(id, "", "")
+		plan, _ := h.DashboardRunPlan(id, "", "", dashboard.Scope{})
 		fmt.Fprintln(w, plan.Say)
 		for _, f := range plan.Flows {
 			if f.Skip != "" {
 				fmt.Fprintf(w, "  %s: not run, %s\n", f.Name, f.Skip)
 			}
 		}
-		runs, err := h.DashboardRunAgain(id, "", "")
+		runs, err := h.DashboardRunAgain(id, "", "", nil)
 		if err != nil {
 			return fail(err)
 		}
@@ -96,7 +97,7 @@ func refresh(ctx context.Context, h *core.Hub, ref string, run bool, w io.Writer
 		}
 	}
 	for _, p := range d.Pages {
-		v, err := h.DashboardView(id, p.ID)
+		v, err := h.DashboardView(id, p.ID, dashboard.Scope{})
 		if err != nil {
 			return fail(err)
 		}

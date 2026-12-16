@@ -75,7 +75,7 @@ func TestLookCSSAndCustomCSS(t *testing.T) {
 	}
 	d.Style = "studio"
 	css := LookCSS(root, d, "--fg:#111;", "--fg:#eee;", "")
-	for _, want := range []string{Scope(d.ID) + "{--fg:#111;}", `html[data-mode="dark"] ` + Scope(d.ID), Scope(d.ID) + " .db-stat-value{font-family:Brand}", "data:font/woff2;base64,"} {
+	for _, want := range []string{StyleScope(d.ID) + "{--fg:#111;}", `html[data-mode="dark"] ` + StyleScope(d.ID), StyleScope(d.ID) + " .db-stat-value{font-family:Brand}", "data:font/woff2;base64,"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("missing %q in\n%s", want, css)
 		}

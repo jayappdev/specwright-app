@@ -18,13 +18,13 @@ func TestDashboardRunAgainInBackground(t *testing.T) {
 	if _, err := h.SaveDashboard(*d); err != nil {
 		t.Fatal(err)
 	}
-	plan, err := h.DashboardRunPlan(d.ID, "", "")
+	plan, err := h.DashboardRunPlan(d.ID, "", "", dashboard.Scope{})
 	if err != nil || len(plan.Flows) != 1 || plan.Flows[0].Skip != "" || !strings.Contains(plan.Say, "no AI cost") {
 		t.Fatalf("plan: %+v %v", plan, err)
 	}
 	notes, unsub := h.Bus.Subscribe(16, func(e bus.Event) bool { return e.Type == "notify" })
 	defer unsub()
-	runs, err := h.DashboardRunAgain(d.ID, "", "")
+	runs, err := h.DashboardRunAgain(d.ID, "", "", nil)
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("run again: %v %v", runs, err)
 	}
@@ -59,11 +59,24 @@ func TestDashboardRunPlanSkips(t *testing.T) {
 	if _, err := h.SaveDashboard(*d); err != nil {
 		t.Fatal(err)
 	}
-	plan, _ := h.DashboardRunPlan(d.ID, "", "")
-	if len(plan.Flows) != 2 || !strings.Contains(plan.Flows[0].Skip, "no default") || plan.Flows[1].Skip != "the flow is gone" || plan.Say != "No flow can start now." {
+	plan, _ := h.DashboardRunPlan(d.ID, "", "", dashboard.Scope{})
+	// a text input is asked for in the form; a gone flow is skipped
+	if len(plan.Flows) != 2 || plan.Flows[0].Skip != "" || len(plan.Flows[0].Inputs) != 1 || !plan.Flows[0].Inputs[0].Required || plan.Flows[1].Skip != "the flow is gone" {
 		t.Fatalf("plan: %+v", plan)
 	}
-	if _, err := h.DashboardRunAgain(d.ID, "", ""); err != nil {
+	if _, err := h.DashboardRunAgain(d.ID, "", "", nil); err == nil || !strings.Contains(err.Error(), "team is needed") {
+		t.Fatalf("a required input left empty stops the flow: %v", err)
+	}
+	// a file with no default cannot be asked for here
+	f.Inputs = []flow.Input{{Name: "doc", Type: "file", Required: true}}
+	if _, err := h.SaveFlow(*f); err != nil {
+		t.Fatal(err)
+	}
+	plan, _ = h.DashboardRunPlan(d.ID, "", "", dashboard.Scope{})
+	if !strings.Contains(plan.Flows[0].Skip, "no default") || plan.Say != "No flow can start now." {
+		t.Fatalf("plan: %+v", plan)
+	}
+	if _, err := h.DashboardRunAgain(d.ID, "", "", nil); err != nil {
 		t.Fatalf("nothing to start is not an error: %v", err)
 	}
 }
@@ -89,7 +102,7 @@ func TestDashboardSchedule(t *testing.T) {
 	ts.get(dashTrigKey(d.ID)).NextRun = time.Now().Add(-time.Second)
 	ts.mu.Unlock()
 	h.checkDashboardSchedules(root)
-	v, _ := h.DashboardView(d.ID, "")
+	v, _ := h.DashboardView(d.ID, "", dashboard.Scope{})
 	if v.Schedule == nil || v.Schedule.Runs != 1 || v.Schedule.NextRun.IsZero() {
 		t.Fatalf("schedule: %+v", v.Schedule)
 	}

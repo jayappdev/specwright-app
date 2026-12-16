@@ -7,10 +7,13 @@ import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { EmptyState, Icon } from "../ui.jsx";
-import { askText, confirmDialog } from "../Dialog.jsx";
+import { askText, askFields, confirmDialog } from "../Dialog.jsx";
 import { openPreview } from "../FileLinks.jsx";
+import { Modal } from "../ui.jsx";
 import { Tile } from "./dashboards/Tiles.jsx";
 import { Editor } from "./dashboards/Editor.jsx";
+import { FilterBar, ActiveChips, emptyValue } from "./dashboards/Filters.jsx";
+import { showFlowRun } from "./flowrun/model.jsx";
 
 const st = () =>
   (S.dash ||= {
@@ -22,7 +25,34 @@ const st = () =>
     datasets: [],
     loading: false,
     error: "",
+    // what the dashboard is narrowed to (internal/dashboard Scope): the
+    // filters' values (kept per dashboard, for you), the page's selection,
+    // and the values a drill-down opened the page with
+    scope: { values: {}, select: {}, match: {} },
+    // values changed but not applied yet (a dashboard with an Apply button)
+    waiting: null,
+    // the pages a drill-down came from, for the way back
+    trail: [],
+    card: null,
   });
+
+const filterKey = (id) => "fw.dashFilters." + id;
+function loadScope(id) {
+  let values = {};
+  try {
+    values = JSON.parse(localStorage.getItem(filterKey(id)) || "{}") || {};
+  } catch {
+    /* unreadable: start with no filters */
+  }
+  return { values, select: {}, match: {} };
+}
+function saveValues(id, values) {
+  try {
+    localStorage.setItem(filterKey(id), JSON.stringify(values));
+  } catch {
+    /* private mode: kept for this session only */
+  }
+}
 
 export async function loadDashboards() {
   const d = st();
@@ -30,6 +60,10 @@ export async function loadDashboards() {
     d.list = await backend.Dashboards();
     if (!d.id && d.list.length) d.id = localStorage.getItem("fw.dashboard") || d.list[0].id;
     if (d.id && !d.list.some((x) => x.id === d.id)) d.id = d.list[0]?.id || "";
+    if (d.id && d.scopeFor !== d.id) {
+      d.scope = loadScope(d.id);
+      d.scopeFor = d.id;
+    }
   } catch (e) {
     d.list = [];
     d.error = errMsg(e);
@@ -46,7 +80,7 @@ async function loadView() {
   d.loading = true;
   update();
   try {
-    const v = await backend.DashboardView(d.id, d.page);
+    const v = await backend.DashboardView(d.id, d.page, d.scope);
     if (my !== seq) return;
     d.view = v;
     d.page = v.page.id;
@@ -66,6 +100,10 @@ function open(id) {
   d.page = "";
   d.view = null;
   d.ed = null;
+  d.scope = loadScope(id);
+  d.scopeFor = id;
+  d.trail = [];
+  d.waiting = null;
   try {
     localStorage.setItem("fw.dashboard", id);
   } catch {
@@ -97,7 +135,7 @@ function previewSoon() {
       my = ++previewSeq;
     if (!d.ed) return;
     try {
-      const v = await backend.DashboardPreview(d.ed.draft, d.page);
+      const v = await backend.DashboardPreview(d.ed.draft, d.page, d.scope);
       if (my !== previewSeq || !d.ed) return;
       d.view = { ...v, dashboard: d.view?.dashboard || v.dashboard };
       d.ed.error = "";
@@ -194,12 +232,14 @@ async function removeDashboard() {
   }
 }
 
-// Run again: starts the flows behind the dashboard in the background, once
-// the person has seen what they are and what their AI steps may cost.
-async function runAgain() {
+// Run again: starts the flows behind the dashboard (or one tile) in the
+// background, once the person has seen what they are, what their AI steps
+// may cost, and the inputs they run with (those the filters give are
+// fixed; the others can be changed).
+async function runAgain(tile = "") {
   const d = st();
   try {
-    const plan = await backend.DashboardRunPlan(d.id, "", "");
+    const plan = await backend.DashboardRunPlan(d.id, tile ? d.page : "", tile, d.scope);
     const skipped = plan.flows.filter((f) => f.skip).map((f) => `${f.name}: not run, ${f.skip}.`);
     const starting = plan.flows.filter((f) => !f.skip);
     if (!starting.length) return toast([plan.say, ...skipped].join(" "), "info");
@@ -213,19 +253,132 @@ async function runAgain() {
       "",
       "They run in the background; the tiles update as each one ends.",
     ].join("\n");
-    if (
-      !(await confirmDialog(msg, {
-        title: "Run the flows again?",
-        ok: starting.length === 1 ? "Run it" : "Run them",
-      }))
-    )
-      return;
-    const runs = await backend.DashboardRunAgain(d.id, "", "");
+    const fields = starting.flatMap((f) =>
+      (f.inputs || []).map((i) => ({
+        name: f.id + "::" + i.name,
+        label: (starting.length > 1 ? f.name + " › " : "") + i.label,
+        value: i.value,
+        options: i.options,
+        required: i.required,
+        locked: i.locked,
+        hint: i.locked ? "From the filter" : "",
+      })),
+    );
+    const ok = starting.length === 1 ? "Run it" : "Run them";
+    let inputs = null;
+    if (fields.length) {
+      const got = await askFields("Run the flows again?", { message: msg, ok, fields });
+      if (!got) return;
+      inputs = {};
+      for (const [k, v] of Object.entries(got)) {
+        const [flow, name] = k.split("::");
+        (inputs[flow] ||= {})[name] = v;
+      }
+    } else if (!(await confirmDialog(msg, { title: "Run the flows again?", ok }))) return;
+    const runs = await backend.DashboardRunAgain(d.id, tile ? d.page : "", tile, inputs);
     toast(runs.length === 1 ? "1 flow is running." : `${runs.length} flows are running.`, "ok");
     loadView();
   } catch (e) {
     toast(errMsg(e), "error");
   }
+}
+
+// filters: applied as they change, or kept until Apply
+function setFilter(id, v) {
+  const d = st(),
+    byButton = d.view?.dashboard.applyByButton && !d.ed;
+  const values = { ...(byButton ? d.waiting || d.scope.values : d.scope.values) };
+  if (v === undefined || emptyValue(v)) delete values[id];
+  else values[id] = v;
+  if (byButton) {
+    d.waiting = values;
+    return update();
+  }
+  applyValues(values);
+}
+function applyValues(values) {
+  const d = st();
+  d.scope = { ...d.scope, values };
+  d.waiting = null;
+  saveValues(d.id, values);
+  if (d.ed) previewSoon();
+  else loadView();
+}
+
+// fill a click's template ({{row.col}}) from the clicked row
+const fillRow = (tpl, row) =>
+  String(tpl || "").replace(/\{\{\s*row\.([^{}]+?)\s*\}\}/g, (m, c) => row?.[c.trim()] ?? "");
+
+// a drill-down: what a click on a bar, a row, a card or a picture's layer
+// does
+async function drill(click, row, from) {
+  const d = st();
+  if (!click || d.ed) return;
+  const col = click.column || Object.keys(row || {})[0];
+  switch (click.do) {
+    case "select": {
+      const same = d.scope.select?.[col] === row?.[col];
+      d.scope = { ...d.scope, select: same ? {} : { [col]: row?.[col] ?? "" } };
+      return loadView();
+    }
+    case "filter": {
+      const f = d.view?.dashboard.filters?.find((x) => x.id === click.filter);
+      if (!f) return;
+      const val = row?.[col] ?? "";
+      return applyValues({ ...d.scope.values, [f.id]: f.kind === "many" ? { many: [val] } : { one: val } });
+    }
+    case "page": {
+      const match = {};
+      for (const [k, tpl] of Object.entries(click.values || {})) match[k] = fillRow(tpl, row);
+      const pages = d.view?.dashboard.pages || [],
+        here = pages.find((p) => p.id === d.page);
+      d.trail = [...d.trail, { page: d.page, title: here?.title || "", scope: d.scope, from }];
+      d.page = click.page;
+      d.scope = { ...d.scope, select: {}, match };
+      return loadView();
+    }
+    case "run": {
+      const fields = Object.entries(click.values || {}).map(([k, tpl]) => ({
+        name: k,
+        label: k,
+        value: fillRow(tpl, row),
+      }));
+      const got = fields.length
+        ? await askFields(`Run ${click.flow}?`, {
+            message: "It runs in the background with these inputs; the tiles update when it ends.",
+            ok: "Run it",
+            fields,
+          })
+        : (await confirmDialog(`Run ${click.flow} in the background?`, { ok: "Run it" })) && {};
+      if (!got) return;
+      try {
+        const run = await backend.DashboardRunFlow(d.id, click.flow, got);
+        toast("The flow is running.", "ok", { label: "Open the run", run: () => showFlowRun(run) });
+      } catch (e) {
+        toast(errMsg(e), "error");
+      }
+      return;
+    }
+    case "link": {
+      const url = fillRow(click.url, row).trim();
+      if (/^(flowrun|run):/i.test(url)) return showFlowRun(url.replace(/^[a-z]+:/i, ""));
+      if (/^https?:\/\//i.test(url)) return backend.OpenURL(url).catch((e) => toast(errMsg(e), "error"));
+      if (url) return openPreview(url);
+      return;
+    }
+    case "card":
+      d.card = { title: from || "", row };
+      return update();
+  }
+}
+
+function back(i) {
+  const d = st(),
+    to = d.trail[i];
+  d.trail = d.trail.slice(0, i);
+  d.page = to.page;
+  d.scope = to.scope;
+  loadView();
 }
 
 // as a dashboard opens: the flows of old tiles run, if it says so
@@ -259,7 +412,9 @@ async function snapshot() {
 }
 
 // Page tabs, with ‹ › to step through them (PgUp / PgDn too)
-function Pages({ pages, page, onPick }) {
+function Pages({ pages: all, page, onPick, editing }) {
+  // a hidden page is opened by a click (it needs values); Edit shows it
+  const pages = editing ? all : all.filter((p) => !p.hidden || p.id === page);
   if (pages.length < 2) return null;
   const i = Math.max(
     0,
@@ -277,6 +432,7 @@ function Pages({ pages, page, onPick }) {
             onClick={() => onPick(p.id)}
           >
             {p.title}
+            {p.hidden && editing ? <span className="muted"> (hidden)</span> : null}
           </button>
         ))}
       </div>
@@ -341,6 +497,8 @@ export function Dashboards() {
   }, []);
   const pick = (page) => {
     d.page = page;
+    d.trail = [];
+    d.scope = { ...d.scope, select: {}, match: {} };
     if (d.ed) {
       d.ed.sel = "";
       previewSoon();
@@ -387,6 +545,19 @@ export function Dashboards() {
         },
   );
 
+  const side = dash?.filterBar === "left" && dash?.filters?.length > 0;
+  const bar = (
+    <FilterBar
+      filters={dash?.filters}
+      views={v?.filters}
+      values={(!ed && d.waiting) || d.scope.values}
+      onSet={setFilter}
+      byButton={dash?.applyByButton && !ed}
+      waiting={!!d.waiting}
+      onApply={() => applyValues(d.waiting)}
+      side={dash?.filterBar === "left"}
+    />
+  );
   return (
     <section
       className={"view mx-view db-view db-styled" + (ed ? " editing" : "")}
@@ -430,7 +601,7 @@ export function Dashboards() {
               </button>
               <button
                 className="btn secondary"
-                onClick={runAgain}
+                onClick={() => runAgain()}
                 title="Run the flows behind the tiles, in the background (shows the cost first)"
               >
                 <Icon.run /> Run again
@@ -461,8 +632,57 @@ export function Dashboards() {
           The style could not be used ({v.look.problem}); the dashboard follows the app’s theme.
         </p>
       )}
-      <Pages pages={pages} page={pageDesign?.id} onPick={pick} />
-      <div className="db-body">
+      <Pages pages={pages} page={pageDesign?.id} onPick={pick} editing={!!ed} />
+      {d.trail.length > 0 && !ed && (
+        <nav className="db-trail" aria-label="Where you came from">
+          {d.trail.map((x, i) => (
+            <span key={i}>
+              <button className="link" onClick={() => back(i)}>
+                {x.title}
+                {x.from ? ` (${x.from})` : ""}
+              </button>{" "}
+              ›{" "}
+            </span>
+          ))}
+          <b>
+            {pageDesign?.title}
+            {Object.values(d.scope.match || {}).length ? " " + Object.values(d.scope.match).join(", ") : ""}
+          </b>
+        </nav>
+      )}
+      {!side && bar}
+      <ActiveChips
+        filters={dash?.filters}
+        values={d.scope.values}
+        select={d.scope.select}
+        onClear={(id) => {
+          const values = { ...d.scope.values };
+          delete values[id];
+          applyValues(values);
+        }}
+        onClearSelect={() => {
+          d.scope = { ...d.scope, select: {} };
+          loadView();
+        }}
+        onClearAll={() => {
+          d.scope = { ...d.scope, select: {} };
+          applyValues({});
+        }}
+      />
+      {d.card && (
+        <Modal title={d.card.title || "Details"} onClose={() => ((d.card = null), update())}>
+          <dl className="db-card-pop">
+            {Object.entries(d.card.row || {}).map(([k, x]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{x}</dd>
+              </div>
+            ))}
+          </dl>
+        </Modal>
+      )}
+      <div className={"db-body" + (side ? " with-side" : "")}>
+        {side && bar}
         <div className="db-grid">
           {tiles.map((t) => (
             <Tile
@@ -470,6 +690,9 @@ export function Dashboards() {
               t={t}
               tile={pageDesign.tiles.find((x) => x.id === t.id)}
               dashId={d.id}
+              scope={d.scope}
+              onDrill={ed ? undefined : (click, row) => drill(click, row, t.title)}
+              onRun={ed ? undefined : () => runAgain(t.id)}
               selected={ed?.sel === t.id}
               onSelect={
                 ed

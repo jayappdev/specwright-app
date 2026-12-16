@@ -533,6 +533,22 @@ is turned on. On the command line: `headless dashboard snapshot`.
    changes. Click actions on layers are kept in the saved form but act
    from stage 5.*
 5. **Filters and flow inputs** (with variants), **drill down**, trends.
+   *Built 2026-12-16: a filter bar (top or left) with every control in
+   the table above, suggested from the kind and the number of choices;
+   choices from the column, a typed list or the flow input's options, and
+   "depends on"; active chips with × and Clear all; Apply as I change (or
+   an Apply button). A filter narrows rows (tables page through the
+   narrowed rows) and fills flow inputs: tiles show the results kept for
+   that value (the last 30 runs, by `Record.Inputs`), or say "No data for
+   Team = Search yet" with Run it. Run again asks for the inputs, the
+   filters' ones fixed. A schedule can run once for each of a filter's
+   typed choices. Clicks: select (tiles that follow the selection), set a
+   filter, open a page (hidden pages, with a way back), run a flow (only
+   flows the dashboard's clicks name), open a link (https, a run, a
+   project file), show a picture row as a card. A stat's change can be
+   against the run before, a week before, or the oldest result kept.
+   Filter values are kept per dashboard in the app (for you), not in the
+   design.*
 6. **Alerts** (and the `alert` trigger), **snapshots** (HTML, PDF, PNG,
    the snapshot step and "Send it every Monday").
 7. **Notes, Home pins, versions, Ask about it, Describe it.**

@@ -660,3 +660,204 @@
   display: block;
   margin: 2px 0 6px;
 }
+
+/* the filter bar: across the top, or a column on the left */
+.db-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: flex-end;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.db-filters.side {
+  flex-direction: column;
+  align-items: stretch;
+  align-self: start;
+  margin: 0;
+}
+.db-body.with-side {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+.db-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.db-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.db-filter-label small {
+  font-weight: 400;
+  font-size: 11px;
+}
+.db-filter select,
+.db-filter input[type="search"],
+.db-filter input[type="number"],
+.db-filter input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.db-seg,
+.db-radios {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.db-seg button,
+.db-radios button {
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.db-seg button:last-child,
+.db-radios button:last-child {
+  border-right: 0;
+}
+.db-seg button.on,
+.db-radios button.on {
+  background: var(--mx-accent);
+  color: #fff;
+}
+.db-chips,
+.db-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.db-chips .chip {
+  padding: 2px 10px;
+  font-size: 12.5px;
+}
+.db-chips .chip.on {
+  border-color: var(--mx-accent);
+  color: var(--mx-accent);
+  font-weight: 600;
+}
+.db-range,
+.db-dates,
+.db-slider,
+.db-stepper {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.db-range input {
+  width: 80px;
+}
+.db-stepper button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+.db-stepper span {
+  min-width: 3ch;
+  text-align: center;
+}
+.db-switch {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.db-rating button {
+  border: 0;
+  background: none;
+  font-size: 18px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 1px;
+}
+.db-rating button.on {
+  color: var(--warn, #9a6700);
+}
+.db-apply {
+  align-self: flex-end;
+}
+.db-active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.db-active .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 10px;
+  font-size: 12.5px;
+  cursor: default;
+}
+.db-active .chip .link {
+  padding: 0 4px;
+}
+.db-trail {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+/* things a click drills into */
+.db-table tr.pick,
+.db-card.pick,
+.db-pic .db-click,
+.db-mark.clickable {
+  cursor: pointer;
+}
+.db-table tr.pick:hover td,
+.db-table tr.pick:focus-visible td {
+  background: var(--hover);
+}
+.db-card.pick:hover {
+  outline: 1px solid var(--border);
+  border-radius: 6px;
+}
+.db-pic .db-click:hover {
+  filter: brightness(1.1);
+}
+.db-card-pop {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.db-card-pop dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.db-card-pop dd {
+  margin: 0;
+  font-weight: 600;
+}
+.db-view.editing .db-body.with-side {
+  grid-template-columns: 200px minmax(0, 1fr) 320px;
+}
+/* too narrow for a column of filters: they go across the top */
+@media (max-width: 1000px) {
+  .db-body.with-side,
+  .db-view.editing .db-body.with-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .db-filters.side {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+}

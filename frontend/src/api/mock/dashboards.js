@@ -6,6 +6,7 @@
 import { clone, now } from "./util.js";
 import { DECK_STYLES } from "../../builtins.generated.js";
 import { resolvePicture, fillHTML, makeCard, statusOf, SAMPLE_FLOOR, SAMPLE_ROOMS } from "./picture.js";
+import { narrow, wants, wantsText, choices } from "./filters.js";
 
 // a presentation style as a dashboard wears it (builtin.DashboardLook):
 // the paper tone in the light theme, the deep tone in the dark one
@@ -121,7 +122,11 @@ function sampleData() {
     }));
   return {
     flows: {
-      "weekly-tickets": { name: "Weekly tickets", last: { state: "done", at: ago(2 * 60e3) } },
+      "weekly-tickets": {
+        name: "Weekly tickets",
+        last: { state: "done", at: ago(2 * 60e3) },
+        inputs: [{ name: "since", label: "Since", type: "text", value: "this week" }],
+      },
       "ci-health": { name: "CI health", last: { state: "done", at: ago(40 * 60e3) } },
       "usage-rollup": {
         name: "Usage roll-up",
@@ -175,6 +180,10 @@ function sampleDashboard() {
     id: "ops-this-week",
     name: "Ops this week",
     updated: now(),
+    filters: [
+      { id: "team", label: "Team", column: "team", kind: "many" },
+      { id: "age", label: "Waiting at least (days)", column: "age", kind: "number", control: "slider" },
+    ],
     pages: [
       {
         id: "p1",
@@ -215,6 +224,7 @@ function sampleDashboard() {
             h: 4,
             by: "team",
             data: b("weekly-tickets", "open-tickets"),
+            click: { do: "select", column: "team" },
           },
           {
             id: "t6",
@@ -224,6 +234,8 @@ function sampleDashboard() {
             h: 4,
             columns: ["id", "title", "team", "age"],
             data: b("weekly-tickets", "open-tickets"),
+            follow: true,
+            click: { do: "page", page: "p4", values: { id: "{{row.id}}" } },
           },
           {
             id: "t7",
@@ -270,6 +282,7 @@ function sampleDashboard() {
                 kind: "fill",
                 name: "Room heat",
                 shape: "{{row.room}}",
+                click: { do: "card" },
                 rules: [
                   { when: "temp > limit + 3", status: "critical" },
                   { when: "temp > limit", status: "warning" },
@@ -305,6 +318,32 @@ function sampleDashboard() {
             h: 3,
             html: "<ul>{{#each}}<li><b>{{row.name}}</b>: {{row.temp}} °C (limit {{row.limit}})</li>{{/each}}</ul>",
             data: b("office-sensors", "rooms"),
+          },
+        ],
+      },
+      {
+        id: "p4",
+        title: "Ticket",
+        hidden: true,
+        tiles: [
+          {
+            id: "t13",
+            type: "card",
+            title: "The ticket",
+            w: 6,
+            h: 3,
+            heading: "{{row.id}}: {{row.title}}",
+            data: b("weekly-tickets", "open-tickets"),
+            rules: [{ when: "age > 20", status: "warning" }],
+          },
+          {
+            id: "t14",
+            type: "text",
+            title: "What to do",
+            w: 6,
+            h: 3,
+            text: "Waiting **{{row.age}} days** with {{row.team}}. Costs so far: ${{row.cost}}.",
+            data: b("weekly-tickets", "open-tickets"),
           },
         ],
       },
@@ -411,7 +450,7 @@ export function dashboardMethods(db, persist) {
       lastError: f.last?.error || "",
     };
   };
-  const view = (t) => {
+  const view = (t, d = {}, scope = {}) => {
     const v = {
       id: t.id,
       type: t.type,
@@ -442,9 +481,28 @@ export function dashboardMethods(db, persist) {
         action: "edit",
         note: `The flow "${t.data.flow}" is gone, so this tile has no data. Pick another dataset.`,
       };
-    const hist = [...set.records].reverse(),
+    // the results the filters' flow inputs ask for, each narrowed to the scope
+    const want = wants(d.filters, scope, t.data.flow);
+    const hist = [...set.records]
+        .reverse()
+        .filter((r) =>
+          Object.entries(want).every(
+            ([k, x]) => String(r.inputs?.[k] ?? "").toLowerCase() === x.toLowerCase(),
+          ),
+        )
+        .map((r) =>
+          r.rows ? { ...r, rows: narrow(d.filters, scope, t.follow, r.rows, set.columns || []) } : r,
+        ),
       rec = hist[0],
       a = set.attempt;
+    if (!rec && Object.keys(want).length)
+      return {
+        ...v,
+        state: "waiting",
+        tone: "info",
+        action: "run",
+        note: `No data for ${wantsText(d.filters, t.data.flow, want)} yet: ${fi.name} has not run for it.`,
+      };
     if (!rec) {
       v.state = t.missing === "hide" ? "hidden" : "waiting";
       return a
@@ -473,6 +531,7 @@ export function dashboardMethods(db, persist) {
         v.number = num(val);
         const prev = hist[1] && num(measure(set, hist[1], t.value));
         if (prev) v.change = (v.number - prev) / Math.abs(prev);
+        if (prev) v.since = "since the run before";
         v.spark = hist
           .slice(0, 12)
           .reverse()
@@ -506,6 +565,8 @@ export function dashboardMethods(db, persist) {
         cols = set.columns || ["value"];
       if (t.type === "picture") {
         v.picture = resolvePicture(t, rows, cols, /\.svg$/i.test(t.asset || "") ? SAMPLE_FLOOR : "");
+        if (t.layers?.some((l) => l.click))
+          v.picture.rows = rows.map((r) => Object.fromEntries(cols.map((c) => [c, String(r[c] ?? "")])));
         if (v.picture.missing?.length)
           Object.assign(v, {
             note: `${v.picture.missing.length} rows have no shape in the picture: ${v.picture.missing.join(", ")}`,
@@ -515,6 +576,7 @@ export function dashboardMethods(db, persist) {
       else if (!rows.length) Object.assign(v, { state: "empty", note: t.empty || "No rows." });
       else {
         v.card = makeCard(rows[0], cols, t.heading, t.fields, t.rules);
+        if (t.click) v.card.row = Object.fromEntries(cols.map((c) => [c, String(rows[0][c] ?? "")]));
         v.status = v.card.status;
       }
     } else if (t.type === "text") {
@@ -573,11 +635,11 @@ export function dashboardMethods(db, persist) {
       }
     return d;
   };
-  function pageView(d, page) {
+  function pageView(d, page, scope = {}) {
     const id = d.id,
-      p = d.pages.find((x) => x.id === page) || d.pages[0];
+      p = d.pages.find((x) => x.id === page) || d.pages.find((x) => !x.hidden) || d.pages[0];
     const tiles = p.tiles.map((t) => {
-      const v = view(t);
+      const v = view(t, d, scope);
       if (t.type === "status") {
         const ids = t.flows?.length
           ? t.flows
@@ -595,6 +657,20 @@ export function dashboardMethods(db, persist) {
         ? (behind === 1 ? "1 tile is" : behind + " tiles are") + " not from the newest run"
         : "",
       look: lookCSS(d, D().css?.[id] || ""),
+      filters: choices(
+        d.filters,
+        scope,
+        [
+          ...new Set(
+            d.pages
+              .flatMap((x) => x.tiles)
+              .filter((x) => x.data)
+              .map((x) => x.data.flow + "/" + x.data.dataset),
+          ),
+        ]
+          .map((k) => D().data.sets[k])
+          .filter(Boolean),
+      ),
       schedule: d.schedule
         ? {
             describe: (d.schedule.enabled ? "" : "Off: ") + scheduleText(d.schedule.schedule),
@@ -658,24 +734,25 @@ export function dashboardMethods(db, persist) {
       delete D().boards[id];
       persist();
     },
-    async DashboardView(id, page) {
-      return pageView(board(id), page);
+    async DashboardView(id, page, scope) {
+      return pageView(board(id), page, scope || {});
     },
-    async DashboardPreview(d, page) {
-      return pageView(normalize(clone(d)), page);
+    async DashboardPreview(d, page, scope) {
+      return pageView(normalize(clone(d)), page, scope || {});
     },
-    async DashboardRows(id, tile, q) {
-      const t = board(id)
-        .pages.flatMap((p) => p.tiles)
-        .find((x) => x.id === tile);
+    async DashboardRows(id, tile, q, scope) {
+      const d = board(id),
+        t = d.pages.flatMap((p) => p.tiles).find((x) => x.id === tile);
       if (!t?.data) throw new Error("no such table on this dashboard");
-      const set = D().data.sets[t.data.flow + "/" + t.data.dataset];
-      return rowsPage(set || {}, set?.records.at(-1), t.columns, q || {});
+      const set = D().data.sets[t.data.flow + "/" + t.data.dataset],
+        rec = set?.records.at(-1);
+      const rows = narrow(d.filters, scope || {}, t.follow, rec?.rows || [], set?.columns || []);
+      return rowsPage(set || {}, rec && { ...rec, rows }, t.columns, q || {});
     },
     async DashboardSnapshot(id) {
       const d = board(id),
         rel = `.codegen/dashboards/snapshots/${id}-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.html`;
-      const tiles = d.pages.flatMap((p) => p.tiles.map(view));
+      const tiles = d.pages.filter((p) => !p.hidden).flatMap((p) => p.tiles.map((t) => view(t, d, {})));
       const esc = (s) =>
         String(s ?? "").replace(
           /[&<>"]/g,
@@ -689,7 +766,7 @@ export function dashboardMethods(db, persist) {
       persist();
       return rel;
     },
-    async DashboardRunPlan(id, page, tile) {
+    async DashboardRunPlan(id, page, tile, scope) {
       const d = board(id),
         ids = [
           ...new Set(
@@ -702,9 +779,16 @@ export function dashboardMethods(db, persist) {
         ];
       const flows = ids.map((f) => {
         const info = D().data.flows[f];
-        return info
-          ? { id: f, name: info.name, aiSteps: f === "usage-rollup" ? 0 : 1 }
-          : { id: f, name: f, aiSteps: 0, skip: "the flow is gone" };
+        if (!info) return { id: f, name: f, aiSteps: 0, skip: "the flow is gone" };
+        const want = wants(d.filters, scope || {}, f);
+        return {
+          id: f,
+          name: info.name,
+          aiSteps: f === "usage-rollup" ? 0 : 1,
+          inputs: (info.inputs || []).map((i) =>
+            want[i.name] != null ? { ...i, value: want[i.name], locked: true } : { ...i },
+          ),
+        };
       });
       const go = flows.filter((f) => !f.skip),
         steps = go.reduce((a, f) => a + f.aiSteps, 0);
@@ -721,14 +805,29 @@ export function dashboardMethods(db, persist) {
               : " with no AI steps: no AI cost."),
       };
     },
-    async DashboardRunAgain(id, page, tile) {
-      const plan = await this.DashboardRunPlan(id, page, tile);
+    async DashboardRunAgain(id, page, tile, inputs) {
+      const plan = await this.DashboardRunPlan(id, page, tile, {});
       return plan.flows
         .filter((f) => !f.skip)
         .map((f) => {
+          const set = Object.entries(D().data.sets).find(([k]) => k.startsWith(f.id + "/"))?.[1];
+          const last = set?.records.at(-1);
+          // the run's result, kept with the inputs it ran with
+          if (last)
+            set.records.push({ ...clone(last), at: now(), run: "run-" + Date.now(), inputs: inputs?.[f.id] });
           D().data.flows[f.id].last = { state: "done", at: now() };
+          persist();
           return "run-" + f.id + "-" + Date.now();
         });
+    },
+    async DashboardRunFlow(id, flow, inputs) {
+      const d = board(id);
+      const named = d.pages
+        .flatMap((p) => p.tiles)
+        .some((t) => t.click?.flow === flow || t.layers?.some((l) => l.click?.flow === flow));
+      if (!named) throw new Error(`no click on this dashboard runs "${flow}"`);
+      if (D().data.flows[flow]) D().data.flows[flow].last = { state: "done", at: now() };
+      return "run-" + flow + "-" + Date.now() + (inputs ? "" : "");
     },
     async LoadDashboardCSS(id) {
       board(id);

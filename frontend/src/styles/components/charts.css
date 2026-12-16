@@ -150,3 +150,12 @@
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: var(--gap);
 }
+/* a bar that drills down when clicked */
+.viz-barrow.pick {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.viz-barrow.pick:hover,
+.viz-barrow.pick:focus-visible {
+  background: var(--hover);
+}

@@ -62,7 +62,7 @@ func TestDashboardFromARun(t *testing.T) {
 	}
 
 	// never run: every data tile says so, and offers to run it
-	v, err := h.DashboardView(d.ID, "")
+	v, err := h.DashboardView(d.ID, "", dashboard.Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestDashboardFromARun(t *testing.T) {
 	if st.Status != "done" {
 		t.Fatalf("run: %s %s", st.Status, st.Error)
 	}
-	v, _ = h.DashboardView(d.ID, "")
+	v, _ = h.DashboardView(d.ID, "", dashboard.Scope{})
 	stat, chart, table, status := v.Page.Tiles[0], v.Page.Tiles[1], v.Page.Tiles[2], v.Page.Tiles[3]
 	if stat.Value != "7" || stat.Note != "" || stat.Run != st.ID {
 		t.Fatalf("stat: %+v", stat)
@@ -88,7 +88,7 @@ func TestDashboardFromARun(t *testing.T) {
 	if len(status.Flows) != 1 || status.Flows[0].Name != "Weekly tickets" {
 		t.Fatalf("status: %+v", status.Flows)
 	}
-	page, err := h.DashboardRows(d.ID, table.ID, dashboard.RowQuery{Page: 1, Size: 1, Sort: "open"})
+	page, err := h.DashboardRows(d.ID, table.ID, dashboard.RowQuery{Page: 1, Size: 1, Sort: "open"}, dashboard.Scope{})
 	if err != nil || page.Total != 2 || page.Rows[0][0] != "Search" {
 		t.Fatalf("rows: %+v %v", page, err)
 	}
@@ -99,7 +99,7 @@ func TestDashboardFromARun(t *testing.T) {
 	}
 	// a second run: the stat shows the change against the first
 	st2 := runToEnd(t, h, "weekly", map[string]string{"n": "9"})
-	v, _ = h.DashboardView(d.ID, "")
+	v, _ = h.DashboardView(d.ID, "", dashboard.Scope{})
 	if v.Page.Tiles[0].Value != "11" || v.Page.Tiles[0].Change == nil {
 		t.Fatalf("second run's stat: %+v (run %s %s)", v.Page.Tiles[0], st2.Status, st2.Error)
 	}

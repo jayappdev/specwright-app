@@ -14,10 +14,10 @@ import { openFlowRunner, showFlowRun } from "../flowrun/model.jsx";
 const fmtNum = (v) => compact(v);
 
 // the action a note offers
-function NoteAction({ t, onEdit }) {
+function NoteAction({ t, onEdit, onRun }) {
   if (t.action === "run" && t.flow)
     return (
-      <button className="link" onClick={() => openFlowRunner(t.flow)}>
+      <button className="link" onClick={onRun || (() => openFlowRunner(t.flow))}>
         Run it
       </button>
     );
@@ -36,28 +36,28 @@ function NoteAction({ t, onEdit }) {
   return null;
 }
 
-function Note({ t, onEdit }) {
+function Note({ t, onEdit, onRun }) {
   if (!t.note) return null;
   const icon = t.updating ? "↻" : t.tone === "error" ? "✕" : t.tone === "warn" ? "▲" : "○";
   return (
     <div className={"db-note " + (t.tone || "info")} role="status">
       <span aria-hidden="true">{icon}</span>
       <span>
-        {t.note} <NoteAction t={t} onEdit={onEdit} />
+        {t.note} <NoteAction t={t} onEdit={onEdit} onRun={onRun} />
       </span>
     </div>
   );
 }
 
-function Change({ c }) {
+function Change({ c, since }) {
   if (c == null || !isFinite(c)) return null;
   const up = c > 0.0005,
     down = c < -0.0005,
     pct = Math.abs(c * 100);
   return (
-    <span className="db-change" title="Against the run before">
+    <span className="db-change">
       {up ? "▲ " : down ? "▼ " : ""}
-      {pct.toFixed(pct < 10 ? 1 : 0)}% since the run before
+      {pct.toFixed(pct < 10 ? 1 : 0)}% {since || "since the run before"}
     </span>
   );
 }
@@ -69,14 +69,14 @@ function StatBody({ t }) {
       <span className="db-stat-value">{t.value}</span>
       <StatusBadge s={t.status} />
       <span className="db-stat-foot">
-        <Change c={t.change} />
+        <Change c={t.change} since={t.since} />
         <Sparkline values={t.spark} />
       </span>
     </div>
   );
 }
 
-function ChartBody({ t, tile }) {
+function ChartBody({ t, tile, onDrill }) {
   if (!t.points?.length) return null;
   const what = tile?.value || "count()",
     sub = t.chart === "trend" ? "over the last runs" : tile?.by ? "by " + tile.by : "";
@@ -86,24 +86,36 @@ function ChartBody({ t, tile }) {
     short: p.label,
     value: p.value,
   }));
-  if (t.chart === "bar") return <BarList title={what} sub={sub} rows={points} fmt={fmtNum} />;
+  // a click on a bar: its row is the column it is by, with the bar's label
+  const pick =
+    onDrill && tile?.click && t.chart !== "trend"
+      ? (p) => onDrill(tile.click, { [tile.click.column || tile.by || "label"]: p.label, label: p.label })
+      : undefined;
+  if (t.chart === "bar") return <BarList title={what} sub={sub} rows={points} fmt={fmtNum} onPick={pick} />;
   if (t.chart === "column")
     return (
-      <ColumnChart title={what} sub={sub} points={points} fmt={fmtNum} height={Math.max(140, t.h * 56)} />
+      <ColumnChart
+        title={what}
+        sub={sub}
+        points={points}
+        fmt={fmtNum}
+        height={Math.max(140, t.h * 56)}
+        onPick={pick}
+      />
     );
   return <LineChart title={what} sub={sub} points={points} fmt={fmtNum} height={Math.max(140, t.h * 56)} />;
 }
 
 // TableBody: the first page comes with the tile; sorting, searching and
 // other pages ask the backend for just that page.
-function TableBody({ t, dashId }) {
+function TableBody({ t, dashId, scope, click, onDrill }) {
   const [page, setPage] = useState(t.table),
     [q, setQ] = useState({ page: 1, size: t.table?.size || 10, sort: "", desc: false, search: "" });
   useEffect(() => setPage(t.table), [t.table]);
   const ask = async (next) => {
     setQ(next);
     try {
-      setPage(await backend.DashboardRows(dashId, t.id, next));
+      setPage(await backend.DashboardRows(dashId, t.id, next, scope || {}));
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -133,7 +145,23 @@ function TableBody({ t, dashId }) {
           </thead>
           <tbody>
             {page.rows.map((r, i) => (
-              <tr key={i}>
+              <tr
+                key={i}
+                className={click && onDrill ? "pick" : undefined}
+                tabIndex={click && onDrill ? 0 : undefined}
+                onClick={
+                  click && onDrill
+                    ? () => onDrill(click, Object.fromEntries(page.columns.map((c, j) => [c, r[j]])))
+                    : undefined
+                }
+                onKeyDown={
+                  click && onDrill
+                    ? (e) =>
+                        e.key === "Enter" &&
+                        onDrill(click, Object.fromEntries(page.columns.map((c, j) => [c, r[j]])))
+                    : undefined
+                }
+              >
                 {r.map((c, j) => (
                   <td key={j} className={/^-?[\d,.]+%?$/.test(c) ? "num" : ""}>
                     {c}
@@ -230,7 +258,7 @@ function HtmlBody({ t }) {
 // PictureBody: the picture, its SVG shapes styled by the data (fill,
 // outline, level, rotate, text, show / hide, motion), and marks placed over
 // it in % of the picture. In Edit, a click on the picture says where (onPlace).
-function PictureBody({ t, onPlace, onMark }) {
+function PictureBody({ t, onPlace, onMark, canClick }) {
   const p = t.picture,
     box = useRef(null),
     gen = useRef({ p: null, n: 0 });
@@ -256,6 +284,10 @@ function PictureBody({ t, onPlace, onMark }) {
       const el = root.querySelector(`[id="${CSS.escape(s.id)}"]`);
       if (!el) return;
       if (s.hidden) el.style.display = "none";
+      if (canClick?.(s.layer)) {
+        el.classList.add("db-click");
+        el.setAttribute("data-db-shape", String(i));
+      }
       if (s.status) el.classList.add("db-shape", "st-" + s.status);
       if (s.amount != null) {
         el.style.fill = "var(--mx-accent)";
@@ -300,6 +332,9 @@ function PictureBody({ t, onPlace, onMark }) {
   }, [p]);
   if (!p) return null;
   const place = (e) => {
+    // a click on a shape whose layer drills down
+    const hit = e.target.closest?.("[data-db-shape]");
+    if (hit && onMark && !onPlace) return onMark(p.shapes[+hit.getAttribute("data-db-shape")]);
     if (!onPlace) return;
     const r = e.currentTarget.getBoundingClientRect();
     onPlace(
@@ -316,7 +351,18 @@ function PictureBody({ t, onPlace, onMark }) {
           <img src={p.image} alt={t.title || "Picture"} />
         ) : null}
         {p.marks.map((m, i) => (
-          <Mark key={i} m={m} onClick={onMark ? () => onMark(m) : undefined} />
+          <Mark
+            key={i}
+            m={m}
+            onClick={
+              onMark && !onPlace && canClick?.(m.layer)
+                ? (e) => {
+                    e.stopPropagation();
+                    onMark(m);
+                  }
+                : undefined
+            }
+          />
         ))}
       </div>
       {Object.keys(p.statuses || {}).length > 0 && (
@@ -385,11 +431,18 @@ function Mark({ m, onClick }) {
   );
 }
 
-function CardBody({ t }) {
+function CardBody({ t, click, onDrill }) {
   const c = t.card;
   if (!c) return null;
+  const go = click && onDrill && c.row ? () => onDrill(click, c.row) : undefined;
   return (
-    <div className="db-card">
+    <div
+      className={"db-card" + (go ? " pick" : "")}
+      onClick={go}
+      role={go ? "button" : undefined}
+      tabIndex={go ? 0 : undefined}
+      onKeyDown={go ? (e) => e.key === "Enter" && go() : undefined}
+    >
       <div className="db-card-title">
         <b>{c.title}</b> <StatusBadge s={c.status} />
       </div>
@@ -446,8 +499,16 @@ function StatusBody({ t }) {
 
 // Tile: one box on the page. tile is its design (for a chart's labels),
 // t its view now.
-export function Tile({ t, tile, dashId, selected, onSelect, onEdit, onPlace, onMark }) {
+export function Tile({ t, tile, dashId, scope, selected, onSelect, onEdit, onPlace, onDrill, onRun }) {
   if (t.state === "hidden" && !onSelect) return null;
+  // a picture's layer that drills down, by the layer's id
+  const layerClick = (id) => tile?.layers?.find((l) => l.id === id)?.click;
+  const onMark = onDrill
+    ? (item) => {
+        const c = layerClick(item?.layer);
+        if (c) onDrill(c, t.picture?.rows?.[item.row] || {});
+      }
+    : undefined;
   const body =
     t.state === "waiting" ? (
       <div className="db-placeholder" aria-hidden="true">
@@ -457,9 +518,9 @@ export function Tile({ t, tile, dashId, selected, onSelect, onEdit, onPlace, onM
     ) : t.type === "stat" ? (
       <StatBody t={t} />
     ) : t.type === "chart" ? (
-      <ChartBody t={t} tile={tile} />
+      <ChartBody t={t} tile={tile} onDrill={onDrill} />
     ) : t.type === "table" ? (
-      <TableBody t={t} dashId={dashId} />
+      <TableBody t={t} dashId={dashId} scope={scope} click={tile?.click} onDrill={onDrill} />
     ) : t.type === "text" ? (
       t.text ? (
         <div className="db-text">
@@ -469,9 +530,9 @@ export function Tile({ t, tile, dashId, selected, onSelect, onEdit, onPlace, onM
     ) : t.type === "status" ? (
       <StatusBody t={t} />
     ) : t.type === "picture" ? (
-      <PictureBody t={t} onPlace={onPlace} onMark={onMark} />
+      <PictureBody t={t} onPlace={onPlace} onMark={onMark} canClick={onDrill ? layerClick : undefined} />
     ) : t.type === "card" ? (
-      <CardBody t={t} />
+      <CardBody t={t} click={tile?.click} onDrill={onDrill} />
     ) : t.type === "html" ? (
       t.html ? (
         <HtmlBody t={t} />
@@ -502,7 +563,7 @@ export function Tile({ t, tile, dashId, selected, onSelect, onEdit, onPlace, onM
         {t.state === "hidden" && <span className="muted db-src">hidden now</span>}
       </header>
       {body}
-      <Note t={t} onEdit={onEdit} />
+      <Note t={t} onEdit={onEdit} onRun={onRun} />
     </section>
   );
 }

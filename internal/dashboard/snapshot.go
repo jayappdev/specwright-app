@@ -30,7 +30,7 @@ func SnapshotLook(d *Dashboard, pages []PageView, at time.Time, look string) (st
 	var b bytes.Buffer
 	if look != "" && d.Style != "" {
 		// the snapshot's own names for the colours, from the style's
-		look = Scope(d.ID) + "{--bg:var(--db-bg);--ink:var(--fg);--ink2:var(--muted);--line:var(--border);--accent:var(--mx-accent);background:var(--db-bg);color:var(--fg);font-family:var(--db-body)}" + Scope(d.ID) + " h1," + Scope(d.ID) + " .stat{font-family:var(--db-display)}" + look
+		look = StyleScope(d.ID) + "{--bg:var(--db-bg);--ink:var(--fg);--ink2:var(--muted);--line:var(--border);--accent:var(--mx-accent);background:var(--db-bg);color:var(--fg);font-family:var(--db-body)}" + StyleScope(d.ID) + " h1," + StyleScope(d.ID) + " .stat{font-family:var(--db-display)}" + look
 	}
 	err := snapshotTpl.Execute(&b, map[string]any{"D": d, "Pages": pages, "At": at.Local().Format("Mon Jan 2 2006, 15:04"),
 		"Look": template.CSS(strings.ReplaceAll(look, "</", "<\\/"))})

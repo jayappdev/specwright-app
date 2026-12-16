@@ -71,6 +71,7 @@ export const METHODS = [
   "DashboardPreview",
   "DashboardRows",
   "DashboardRunAgain",
+  "DashboardRunFlow",
   "DashboardRunPlan",
   "DashboardRunStale",
   "DashboardSnapshot",

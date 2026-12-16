@@ -24,8 +24,33 @@ type DashRunFlow struct {
 	Name    string `json:"name"`
 	AISteps int    `json:"aiSteps"`
 	// Skip: why it will not start ("" when it will): it is running, it is
-	// gone, or it needs an input that has no default
+	// gone, or it needs a file that has no default
 	Skip string `json:"skip,omitempty"`
+	// Inputs: the flow's inputs the run form asks for, those the filters
+	// fill (Locked) with their values
+	Inputs []DashRunInput `json:"inputs,omitempty"`
+}
+
+// DashRunInput is one flow input in the Run again form.
+type DashRunInput struct {
+	Name     string   `json:"name"`
+	Label    string   `json:"label"`
+	Type     string   `json:"type"`
+	Value    string   `json:"value"` // the filter's value, or the default
+	Options  []string `json:"options,omitempty"`
+	Required bool     `json:"required,omitempty"`
+	// Locked: a filter gives it (change the filter to change it)
+	Locked bool `json:"locked,omitempty"`
+}
+
+// askable says whether the Run again form can ask for an input: files,
+// the clipboard and secrets are given where the flow is run from Flows.
+func askable(in flow.Input) bool {
+	switch in.Type {
+	case "file", "files", "clipboard", "secret":
+		return false
+	}
+	return true
 }
 
 // DashRunPlan is what Run again would do and what it may cost.
@@ -56,8 +81,9 @@ func flowAISteps(f *flow.Flow) int {
 }
 
 // DashboardRunPlan says what Run again on a dashboard (page and tile ""),
-// a page, or a tile would start, and what it may cost.
-func (h *Hub) DashboardRunPlan(id, page, tile string) (DashRunPlan, error) {
+// a page or a tile would start, with the inputs the filters in scope fill,
+// and what its AI steps may cost.
+func (h *Hub) DashboardRunPlan(id, page, tile string, s dashboard.Scope) (DashRunPlan, error) {
 	root, err := h.need()
 	if err != nil {
 		return DashRunPlan{}, err
@@ -66,10 +92,10 @@ func (h *Hub) DashboardRunPlan(id, page, tile string) (DashRunPlan, error) {
 	if err != nil {
 		return DashRunPlan{}, err
 	}
-	return h.runPlan(root, d.Flows(page, tile)), nil
+	return h.runPlan(root, d.Flows(page, tile), func(f string) map[string]string { return s.Wants(d.Filters, f) }), nil
 }
 
-func (h *Hub) runPlan(root string, ids []string) DashRunPlan {
+func (h *Hub) runPlan(root string, ids []string, wants func(flowID string) map[string]string) DashRunPlan {
 	p := DashRunPlan{Flows: []DashRunFlow{}}
 	steps := 0
 	for _, id := range ids {
@@ -82,11 +108,23 @@ func (h *Hub) runPlan(root string, ids []string) DashRunPlan {
 			rf.Name, rf.Skip = f.Name, "it is running now"
 		default:
 			rf.Name, rf.AISteps = f.Name, flowAISteps(f)
+			var want map[string]string
+			if wants != nil {
+				want = wants(id)
+			}
 			for _, in := range f.Inputs {
-				if in.Required && strings.TrimSpace(in.Default) == "" && in.Type != "secret" {
-					rf.Skip = "it needs " + textutil.FirstNonEmpty(in.Label, in.Name) + ", which has no default: run it from Flows"
-					break
+				if !askable(in) {
+					if in.Required && strings.TrimSpace(in.Default) == "" && len(in.Files) == 0 && in.Type != "secret" {
+						rf.Skip = "it needs " + textutil.FirstNonEmpty(in.Label, in.Name) + ", which has no default: run it from Flows"
+						break
+					}
+					continue
 				}
+				ri := DashRunInput{Name: in.Name, Label: textutil.FirstNonEmpty(in.Label, in.Name), Type: in.Type, Value: in.Default, Options: in.Options, Required: in.Required}
+				if v, ok := want[in.Name]; ok {
+					ri.Value, ri.Locked = v, true
+				}
+				rf.Inputs = append(rf.Inputs, ri)
 			}
 			if rf.Skip == "" {
 				steps += rf.AISteps
@@ -136,7 +174,10 @@ func (h *Hub) runPlan(root string, ids []string) DashRunPlan {
 // dashboard (page and tile ""), a page or a tile, and returns the runs it
 // started. A flow that is running already, or that needs an input with no
 // default, does not start (DashboardRunPlan says which).
-func (h *Hub) DashboardRunAgain(id, page, tile string) ([]string, error) {
+//
+// inputs: each flow's input values from the Run again form ({flow:
+// {input: value}}); a flow with none runs with its defaults.
+func (h *Hub) DashboardRunAgain(id, page, tile string, inputs map[string]map[string]string) ([]string, error) {
 	root, err := h.need()
 	if err != nil {
 		return nil, err
@@ -145,18 +186,73 @@ func (h *Hub) DashboardRunAgain(id, page, tile string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return h.runDashboardFlows(root, d, d.Flows(page, tile), "Run again")
+	return h.runDashboardFlows(root, d, d.Flows(page, tile), "Run again", func(f string) map[string]string { return inputs[f] })
 }
 
-func (h *Hub) runDashboardFlows(root string, d *dashboard.Dashboard, ids []string, why string) ([]string, error) {
-	plan := h.runPlan(root, ids)
+// DashboardRunFlow runs one flow a dashboard's click names (a drill-down
+// that runs a flow with values from the clicked row), in the background.
+func (h *Hub) DashboardRunFlow(id, flowID string, inputs map[string]string) (string, error) {
+	root, err := h.need()
+	if err != nil {
+		return "", err
+	}
+	d, err := dashboard.Load(root, id)
+	if err != nil {
+		return "", err
+	}
+	if !slices.Contains(d.ClickFlows(), flowID) {
+		return "", fmt.Errorf("no click on this dashboard runs %q", flowID)
+	}
+	runs, err := h.runDashboardFlows(root, d, []string{flowID}, "a click", func(string) map[string]string { return inputs })
+	if err != nil {
+		return "", err
+	}
+	if len(runs) == 0 {
+		plan := h.runPlan(root, []string{flowID}, nil)
+		return "", fmt.Errorf("%s did not start: %s", plan.Flows[0].Name, plan.Flows[0].Skip)
+	}
+	return runs[0], nil
+}
+
+// runDashboardFlows starts the flows that can start, each with its inputs
+// (given, else the defaults): a required input left empty stops that
+// flow only.
+func (h *Hub) runDashboardFlows(root string, d *dashboard.Dashboard, ids []string, why string, inputs func(flowID string) map[string]string) ([]string, error) {
+	return h.startPlanned(d, h.runPlan(root, ids, nil), why, inputs)
+}
+
+// startPlanned starts the flows of a plan that can start.
+func (h *Hub) startPlanned(d *dashboard.Dashboard, plan DashRunPlan, why string, inputs func(flowID string) map[string]string) ([]string, error) {
 	runs := []string{}
 	var errs []string
 	for _, f := range plan.Flows {
 		if f.Skip != "" {
 			continue
 		}
-		st, err := h.RunFlow(f.ID, FlowRunOptions{Inputs: map[string]string{}, Background: true,
+		vals := map[string]string{}
+		var given map[string]string
+		if inputs != nil {
+			given = inputs(f.ID)
+		}
+		missing := ""
+		for _, in := range f.Inputs {
+			v, ok := given[in.Name]
+			if !ok {
+				v = in.Value
+			}
+			v = strings.TrimSpace(v)
+			if v == "" && in.Required && missing == "" {
+				missing = in.Label
+			}
+			if v != "" {
+				vals[in.Name] = v
+			}
+		}
+		if missing != "" {
+			errs = append(errs, f.Name+": "+missing+" is needed")
+			continue
+		}
+		st, err := h.RunFlow(f.ID, FlowRunOptions{Inputs: vals, Background: true,
 			Trigger: &RunTrigger{Kind: "dashboard", ID: "dashboard:" + d.ID, Name: d.Name + " (" + why + ")"}})
 		if err != nil {
 			errs = append(errs, f.Name+": "+err.Error())
@@ -204,7 +300,7 @@ func (h *Hub) DashboardRunStale(id string) ([]string, error) {
 	if len(stale) == 0 {
 		return []string{}, nil
 	}
-	return h.runDashboardFlows(root, d, stale, "its data was old")
+	return h.runDashboardFlows(root, d, stale, "its data was old", nil)
 }
 
 // backgroundDone tells the person how a run they did not watch ended: a
@@ -278,7 +374,7 @@ func (h *Hub) checkDashboardSchedules(root string) {
 	}
 	ts.mu.Unlock()
 	for _, d := range due {
-		runs, err := h.runDashboardFlows(root, d, d.Flows("", ""), "scheduled")
+		runs, err := h.scheduledRuns(root, d)
 		ts.mu.Lock()
 		st := ts.get(dashTrigKey(d.ID))
 		st.LastStatus, st.LastError = "running", ""
@@ -324,4 +420,39 @@ func (h *Hub) dashScheduleState(root string, d *dashboard.Dashboard) *DashSchedu
 		out.Upcoming = d.Schedule.Schedule.Upcoming(now, now, 3)
 	}
 	return out
+}
+
+// scheduledRuns starts a dashboard's flows for its schedule: once with
+// their defaults, or once for each of a filter's choices, each run with
+// the inputs that filter fills ("every Monday, for each team").
+func (h *Hub) scheduledRuns(root string, d *dashboard.Dashboard) ([]string, error) {
+	ids := d.Flows("", "")
+	var each *dashboard.Filter
+	if d.Schedule != nil && d.Schedule.ForEach != "" {
+		for i := range d.Filters {
+			if d.Filters[i].ID == d.Schedule.ForEach {
+				each = &d.Filters[i]
+			}
+		}
+	}
+	if each == nil {
+		return h.runDashboardFlows(root, d, ids, "scheduled", nil)
+	}
+	// planned once: the runs for the first choice must not stop the others
+	plan := h.runPlan(root, ids, nil)
+	var runs []string
+	var errs []string
+	for _, choice := range each.Choices {
+		s := dashboard.Scope{Values: map[string]dashboard.FilterValue{each.ID: {One: choice}}}
+		got, err := h.startPlanned(d, plan, "scheduled, "+textutil.FirstNonEmpty(each.Label, each.ID)+" = "+choice,
+			func(f string) map[string]string { return s.Wants([]dashboard.Filter{*each}, f) })
+		runs = append(runs, got...)
+		if err != nil {
+			errs = append(errs, err.Error())
+		}
+	}
+	if len(runs) == 0 && len(errs) > 0 {
+		return runs, fmt.Errorf("%s", strings.Join(errs, "; "))
+	}
+	return runs, nil
 }

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"workflowstudio/internal/dashboard"
 )
 
 func TestDashboardLookAndImports(t *testing.T) {
@@ -34,7 +36,7 @@ func TestDashboardLookAndImports(t *testing.T) {
 	if !strings.Contains(css.CSS, `url("brand-font.woff2")`) || strings.Join(css.Files, ",") != "brand-font.woff2,plan.svg" {
 		t.Fatalf("css as saved: %+v", css)
 	}
-	v, err := h.DashboardView(d.ID, "")
+	v, err := h.DashboardView(d.ID, "", dashboard.Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +49,7 @@ func TestDashboardLookAndImports(t *testing.T) {
 	}
 	d.Style = "no-such-style"
 	_, _ = h.SaveDashboard(*d)
-	if v, _ := h.DashboardView(d.ID, ""); !strings.Contains(v.Look.Problem, "unknown style") {
+	if v, _ := h.DashboardView(d.ID, "", dashboard.Scope{}); !strings.Contains(v.Look.Problem, "unknown style") {
 		t.Fatalf("a missing style says so: %+v", v.Look)
 	}
 }

@@ -7,6 +7,7 @@ import { backend } from "../../api/backend.js";
 import { TILE_ICON } from "./Tiles.jsx";
 import { ScheduleFields } from "../flows/Triggers.jsx";
 import { PictureSettings, CardSettings, HtmlSettings, Rules } from "./LayerEditor.jsx";
+import { FilterSettings, ClickSettings } from "./FilterEditor.jsx";
 
 const TYPES = [
   ["stat", "Stat", "One number, its change and a sparkline"],
@@ -82,6 +83,7 @@ export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange })
     touch();
   };
   const ds = t && datasets.find((x) => setKey(x) === dsKey(t.data));
+  const flows = [...new Map(datasets.map((x) => [x.flow, x.flowName])).entries()];
   const cols = ds?.columns || [];
   return (
     <aside className="db-editor" aria-label="Dashboard editor">
@@ -148,10 +150,32 @@ export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange })
           Run its flows on a schedule, in the background
         </label>
         {d.schedule?.enabled && <ScheduleFields t={d.schedule} onChange={touch} />}
+        {d.schedule?.enabled && (d.filters || []).some((f) => f.choices?.length && f.inputs?.length) && (
+          <label className="field">
+            <span>Run them</span>
+            <select
+              value={d.schedule.forEach || ""}
+              onChange={(e) => {
+                d.schedule.forEach = e.target.value || undefined;
+                touch();
+              }}
+            >
+              <option value="">Once, with their defaults</option>
+              {d.filters
+                .filter((f) => f.choices?.length && f.inputs?.length)
+                .map((f) => (
+                  <option key={f.id} value={f.id}>
+                    Once for each {f.label || f.id} ({f.choices.length})
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
         <small className="muted">AI steps in those flows cost as usual each time they run.</small>
       </details>
 
       <LookSettings ed={ed} touch={touch} />
+      <FilterSettings d={d} datasets={datasets} touch={touch} />
 
       <h4>Pages</h4>
       <div className="db-ed-pages">
@@ -165,6 +189,17 @@ export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange })
                 touch();
               }}
             />
+            <label className="check" title="Not in the tabs: a click that drills down opens it">
+              <input
+                type="checkbox"
+                checked={!!x.hidden}
+                onChange={(e) => {
+                  x.hidden = e.target.checked || undefined;
+                  touch();
+                }}
+              />{" "}
+              Hidden
+            </label>
             <button
               className="link"
               title="Remove this page and its tiles"
@@ -389,8 +424,36 @@ export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange })
               </small>
             </label>
           )}
+          {t.type === "stat" && (
+            <label className="field">
+              <span>Its change is against</span>
+              <select
+                value={t.compare || "last"}
+                onChange={(e) => set("compare", e.target.value === "last" ? "" : e.target.value)}
+              >
+                <option value="last">The run before</option>
+                <option value="week">A week before</option>
+                <option value="first">The oldest result kept</option>
+              </select>
+            </label>
+          )}
+          {["table", "chart", "card"].includes(t.type) && (t.type !== "chart" || t.chart !== "trend") && (
+            <ClickSettings
+              click={t.click}
+              onChange={(c) => set("click", c)}
+              d={d}
+              cols={cols}
+              flows={flows}
+            />
+          )}
+          {t.data && (d.pages.some((x) => x.tiles.some((y) => y.click?.do === "select")) || t.follow) && (
+            <label className="check">
+              <input type="checkbox" checked={!!t.follow} onChange={(e) => set("follow", e.target.checked)} />{" "}
+              Follow the page’s selection (narrow to what a click selects)
+            </label>
+          )}
           {t.type === "picture" && (
-            <PictureSettings t={t} ed={ed} view={view} cols={cols} set={set} touch={touch} />
+            <PictureSettings t={t} ed={ed} view={view} cols={cols} set={set} touch={touch} flows={flows} />
           )}
           {t.type === "card" && <CardSettings t={t} cols={cols} set={set} />}
           {t.type === "html" && <HtmlSettings t={t} set={set} />}

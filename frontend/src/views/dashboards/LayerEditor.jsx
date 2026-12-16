@@ -5,6 +5,7 @@
 import { backend } from "../../api/backend.js";
 import { toast, errMsg } from "../../store.js";
 import { STATUS } from "./Tiles.jsx";
+import { ClickSettings } from "./FilterEditor.jsx";
 
 const KINDS = [
   ["fill", "Fill a shape", "shape"],
@@ -70,7 +71,7 @@ export function Rules({ list, onChange, hint, columns }) {
 
 const svgIds = (svg) => [...new Set([...String(svg || "").matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))];
 
-export function PictureSettings({ t, ed, view, cols, set, touch }) {
+export function PictureSettings({ t, ed, view, cols, set, touch, flows }) {
   const pictures = (ed.css?.files || []).filter((f) => /\.(svg|png|jpe?g|gif|webp)$/i.test(f));
   const ids = svgIds(view?.picture?.svg);
   const isSVG = /\.svg$/i.test(t.asset || "");
@@ -306,6 +307,14 @@ export function PictureSettings({ t, ed, view, cols, set, touch }) {
               />
             </fieldset>
           )}
+          <ClickSettings
+            click={l.click}
+            onChange={(c) => put(i, "click", c)}
+            d={ed.draft}
+            cols={cols}
+            flows={flows || []}
+            picture
+          />
           <div className="db-ed-row">
             <button className="link" disabled={i === 0} onClick={() => setLayers(swap(layers, i, i - 1))}>
               ↑ Under

@@ -34,18 +34,18 @@ func (a *App) SaveDashboard(d dashboard.Dashboard) (*dashboard.Dashboard, error)
 func (a *App) DeleteDashboard(id string) error { return a.hub.DeleteDashboard(id) }
 
 // DashboardView reads one page of a dashboard with its data now.
-func (a *App) DashboardView(id, page string) (core.DashboardView, error) {
-	return ok(a.hub.DashboardView(id, page))
+func (a *App) DashboardView(id, page string, s dashboard.Scope) (core.DashboardView, error) {
+	return ok(a.hub.DashboardView(id, page, s))
 }
 
 // DashboardPreview is a page of an unsaved draft with its data now.
-func (a *App) DashboardPreview(d dashboard.Dashboard, page string) (core.DashboardView, error) {
-	return ok(a.hub.DashboardPreview(d, page))
+func (a *App) DashboardPreview(d dashboard.Dashboard, page string, s dashboard.Scope) (core.DashboardView, error) {
+	return ok(a.hub.DashboardPreview(d, page, s))
 }
 
 // DashboardRows is one page of a table tile's rows.
-func (a *App) DashboardRows(id, tile string, q dashboard.RowQuery) (dashboard.RowPage, error) {
-	return ok(a.hub.DashboardRows(id, tile, q))
+func (a *App) DashboardRows(id, tile string, q dashboard.RowQuery, s dashboard.Scope) (dashboard.RowPage, error) {
+	return ok(a.hub.DashboardRows(id, tile, q, s))
 }
 
 // DashboardSnapshot saves the dashboard as one static HTML file and
@@ -57,14 +57,20 @@ func (a *App) Datasets() ([]core.DatasetInfo, error) { return ok(a.hub.Datasets(
 
 // DashboardRunPlan says which flows Run again would start (for a whole
 // dashboard, page and tile ""; a page; or a tile) and what it may cost.
-func (a *App) DashboardRunPlan(id, page, tile string) (core.DashRunPlan, error) {
-	return ok(a.hub.DashboardRunPlan(id, page, tile))
+func (a *App) DashboardRunPlan(id, page, tile string, s dashboard.Scope) (core.DashRunPlan, error) {
+	return ok(a.hub.DashboardRunPlan(id, page, tile, s))
 }
 
 // DashboardRunAgain starts those flows in the background and returns the
 // runs it started.
-func (a *App) DashboardRunAgain(id, page, tile string) ([]string, error) {
-	return ok(a.hub.DashboardRunAgain(id, page, tile))
+func (a *App) DashboardRunAgain(id, page, tile string, inputs map[string]map[string]string) ([]string, error) {
+	return ok(a.hub.DashboardRunAgain(id, page, tile, inputs))
+}
+
+// DashboardRunFlow runs, in the background, a flow a dashboard's click
+// names, with values from the clicked row.
+func (a *App) DashboardRunFlow(id, flowID string, inputs map[string]string) (string, error) {
+	return ok(a.hub.DashboardRunFlow(id, flowID, inputs))
 }
 
 // DashboardRunStale runs, in the background, the flows of tiles whose data

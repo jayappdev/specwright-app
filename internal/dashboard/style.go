@@ -328,8 +328,8 @@ func CustomCSS(root, id string) string {
 	return string(b)
 }
 
-// Scope is the selector a dashboard's CSS is scoped to.
-func Scope(id string) string { return `.db-styled[data-dash="` + id + `"]` }
+// StyleScope is the selector a dashboard's CSS is scoped to.
+func StyleScope(id string) string { return `.db-styled[data-dash="` + id + `"]` }
 
 // LookCSS is everything a dashboard's look needs as one stylesheet: the
 // style's colours (light, and its dark tone when the app is dark) and
@@ -337,7 +337,7 @@ func Scope(id string) string { return `.db-styled[data-dash="` + id + `"]` }
 // inside. tokens, darkTokens and faces come from the presentation style
 // ("" for none: the app's own look).
 func LookCSS(root string, d *Dashboard, tokens, darkTokens, faces string) string {
-	scope := Scope(d.ID)
+	scope := StyleScope(d.ID)
 	var b strings.Builder
 	b.WriteString(faces)
 	if tokens != "" {

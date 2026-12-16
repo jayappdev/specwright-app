@@ -32,7 +32,14 @@ type Dashboard struct {
 	// Schedule: when the dashboard runs its flows by itself (in the
 	// background, as a flow's schedule trigger does)
 	Schedule *Schedule `json:"schedule,omitempty"`
-	Updated  time.Time `json:"updated,omitzero"`
+	// Filters: the filter bar, the same on every page (filter.go);
+	// FilterBar: top (the default) | left; ApplyByButton: changes wait
+	// for Apply (for flows that are slow to query) instead of applying as
+	// you change them
+	Filters       []Filter  `json:"filters,omitempty"`
+	FilterBar     string    `json:"filterBar,omitempty"`
+	ApplyByButton bool      `json:"applyByButton,omitempty"`
+	Updated       time.Time `json:"updated,omitzero"`
 }
 
 // Refresh is what an open dashboard does by itself.
@@ -54,6 +61,9 @@ type Schedule struct {
 	// CatchUp: a time missed while the app was closed runs once when it
 	// is back
 	CatchUp bool `json:"catchUp,omitempty"`
+	// ForEach: a filter whose typed choices the flows run for, once each
+	// ("every Monday, for each team"); "" runs them once with defaults
+	ForEach string `json:"forEach,omitempty"`
 }
 
 // Trigger is the schedule as a flow trigger, so the scheduler's code (its
@@ -67,7 +77,10 @@ func (s Schedule) Trigger() flow.Trigger {
 type Page struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
-	Tiles []Tile `json:"tiles"`
+	// Hidden: not in the tabs; opened by a click that drills down to it
+	// (a "Ticket" page opened with ticket = the row's id)
+	Hidden bool   `json:"hidden,omitempty"`
+	Tiles  []Tile `json:"tiles"`
 }
 
 // Tile is one box on a page.
@@ -117,6 +130,13 @@ type Tile struct {
 	Rules []StatusRule `json:"rules,omitempty"`
 	// Click: what clicking a bar, a row or the card does (drill.go)
 	Click *Click `json:"click,omitempty"`
+	// Follow: the tile narrows to the page's selection (a click that
+	// selects, on another tile)
+	Follow bool `json:"follow,omitempty"`
+	// Compare: what a stat's change is against: last (the result before,
+	// the default) | week (the newest a week older or more) | first (the
+	// oldest kept)
+	Compare string `json:"compare,omitempty"`
 }
 
 // Binding is the dataset a tile reads.
@@ -129,6 +149,7 @@ type Binding struct {
 var (
 	TileTypes     = []string{"stat", "table", "chart", "text", "status", "picture", "html", "card"}
 	ChartKinds    = []string{"bar", "column", "line", "trend"}
+	CompareModes  = []string{"last", "week", "first"}
 	MissingModes  = []string{"last-good", "message", "hide"}
 	TileWidths    = []int{3, 4, 6, 8, 12}
 	Dir           = apphome.ProjectRel("dashboards")
@@ -337,6 +358,18 @@ func Check(d *Dashboard) []string {
 			out = append(out, "The schedule: "+msg)
 		}
 	}
+	out = append(out, checkFilters(d)...)
+	if d.FilterBar != "" && d.FilterBar != "top" && d.FilterBar != "left" {
+		out = append(out, "The filter bar goes at the top or on the left.")
+	}
+	if d.Schedule != nil && d.Schedule.ForEach != "" && !slices.ContainsFunc(d.Filters, func(f Filter) bool {
+		return f.ID == d.Schedule.ForEach && len(f.Choices) > 0 && len(f.Inputs) > 0
+	}) {
+		out = append(out, "The schedule runs for each choice of a filter that has typed choices and fills a flow input.")
+	}
+	if len(d.Pages) > 0 && !slices.ContainsFunc(d.Pages, func(p Page) bool { return !p.Hidden }) {
+		out = append(out, "At least one page is shown in the tabs.")
+	}
 	if len(d.Pages) > maxPages {
 		out = append(out, fmt.Sprintf("A dashboard has at most %d pages.", maxPages))
 	}
@@ -395,13 +428,44 @@ func Check(d *Dashboard) []string {
 					}
 				}
 			}
-			if t.Click != nil && !slices.Contains(ClickActions, t.Click.Do) {
-				out = append(out, fmt.Sprintf("The tile %q: %q is not something a click can do.", name, t.Click.Do))
+			if t.Click != nil {
+				if msg := checkClick(d, *t.Click); msg != "" {
+					out = append(out, fmt.Sprintf("The tile %q: %s", name, msg))
+				}
+			}
+			for _, l := range t.Layers {
+				if l.Click != nil {
+					if msg := checkClick(d, *l.Click); msg != "" {
+						out = append(out, fmt.Sprintf("The tile %q, layer %q: %s", name, textOr(l.Name, l.Kind), msg))
+					}
+				}
+			}
+			if t.Compare != "" && !slices.Contains(CompareModes, t.Compare) {
+				out = append(out, fmt.Sprintf("The tile %q: %q is not something to compare with.", name, t.Compare))
 			}
 			for _, f := range t.Flows {
 				if !flow.IDRE.MatchString(f) {
 					out = append(out, fmt.Sprintf("The tile %q names a flow %q that cannot exist.", name, f))
 				}
+			}
+		}
+	}
+	return out
+}
+
+// ClickFlows lists the flows a dashboard's clicks run.
+func (d *Dashboard) ClickFlows() []string {
+	var out []string
+	add := func(c *Click) {
+		if c != nil && c.Do == "run" && !slices.Contains(out, c.Flow) {
+			out = append(out, c.Flow)
+		}
+	}
+	for _, p := range d.Pages {
+		for _, t := range p.Tiles {
+			add(t.Click)
+			for _, l := range t.Layers {
+				add(l.Click)
 			}
 		}
 	}
@@ -445,6 +509,12 @@ func (d *Dashboard) Flows(page, tile string) []string {
 func (d *Dashboard) Page(id string) *Page {
 	for i := range d.Pages {
 		if d.Pages[i].ID == id {
+			return &d.Pages[i]
+		}
+	}
+	// else the first page in the tabs (a hidden page needs values)
+	for i := range d.Pages {
+		if !d.Pages[i].Hidden {
 			return &d.Pages[i]
 		}
 	}
