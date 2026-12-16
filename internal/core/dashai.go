@@ -63,6 +63,17 @@ func (h *Hub) toolDashboardData(_ context.Context, a builtin.DataArgs) (string, 
 		return "", fmt.Errorf("%s has no results yet for %s", b.Flow, b.Dataset)
 	}
 	rec := hist[0]
+	if a.Run != "" { // as one of the dashboard's runs left it
+		r, err := dashboard.LoadRun(root, d.ID, a.Run)
+		if err != nil {
+			return "", err
+		}
+		got := r.RunOf(hist)
+		if got == nil {
+			return "", fmt.Errorf("%s had no results for %s when the run %s started", b.Flow, b.Dataset, r.ID)
+		}
+		rec = *got
+	}
 	switch rec.Format {
 	case "rows":
 		rows := rec.Rows

@@ -62,6 +62,7 @@ import {
   signedInDomains,
   knowledgeBrief,
   workOf,
+  hasDashboard,
 } from "./flows/intro.js";
 import { Automate } from "../components/AutomateWizard.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
@@ -94,6 +95,23 @@ const EXAMPLES = [
   "Which tests cover the order service? Run them and report failures",
   "Explain the data model in specs/ in plain language",
 ];
+
+// with a dashboard connected (askAboutDashboard): questions about it, as
+// one of its runs left it or as it is now, and a change to it
+const dashExamples = (src) =>
+  src.run
+    ? [
+        "What does this run show? Say what stands out",
+        "Did any of this run's flows fail, and what did it leave out?",
+        "What changed since the run before?",
+        "Add a chart of the biggest numbers to the dashboard",
+      ]
+    : [
+        "What does this dashboard show now? Say what stands out",
+        "Which tiles have old or missing data, and why?",
+        "Which numbers need attention?",
+        "Add a chart of the biggest numbers to the dashboard",
+      ];
 
 const pg = () =>
   (S.pg ||= {
@@ -189,6 +207,34 @@ export function continueInPlayground(ids, o = {}) {
   setTimeout(() => document.querySelector(".pg-composer textarea")?.focus(), 50);
 }
 
+// askAboutDashboard: a new conversation about a dashboard (dash {id,
+// name}), as one of its runs left it (run: its id, at: when) or as it is
+// now: the dashboard is connected as a source, so the AI reads it with
+// dashboard_design and dashboard_data, and can change it (dashboard_edit
+// keeps the old design as a version)
+export function askAboutDashboard(dash, run = "", at = "") {
+  const p = pg();
+  p.parents = [];
+  p.sel = "";
+  p.prompt = "";
+  p.carry = null;
+  const when = at
+    ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "";
+  p.fresh = true;
+  p.sources = [
+    {
+      kind: "dashboard",
+      value: dash.id,
+      label: dash.name + (run ? " · run of " + (when || run) : " · now"),
+      ...(run ? { run } : {}),
+    },
+  ];
+  S.view = "playground";
+  update();
+  setTimeout(() => document.querySelector(".pg-composer textarea")?.focus(), 50);
+}
+
 const runTitle = (id) => {
   const x = pg().runs.find((r) => r.id === id) || (S.recentRuns || []).find((r) => r.id === id);
   return x
@@ -240,12 +286,14 @@ export async function loadPast(force) {
       });
   }
   p.runs.sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  if (!p.sel && p.runs[0]) select(p.runs[0].id);
+  // a new conversation opened from elsewhere (p.fresh) stays open
+  if (!p.sel && !p.fresh && p.runs[0]) select(p.runs[0].id);
   update();
 }
 
 async function select(id) {
   const p = pg();
+  p.fresh = false;
   p.sel = id;
   update();
   const x = p.runs.find((r) => r.id === id);
@@ -310,6 +358,7 @@ async function run() {
         permissions: p.perm || "reads", // core/approvals.go
         web: p.web !== false,
         work: workOf(added), // core/workrecord.go
+        dashboard: hasDashboard(added), // core/dashaiedit.go
         parents,
         interactive: p.ask !== false,
         // history shows the question itself, never what goes with it (the
@@ -1235,7 +1284,8 @@ function AskContext({ turns, total }) {
 export function Playground() {
   const p = pg(),
     box = useRef(null),
-    end = useRef(null);
+    end = useRef(null),
+    dashSrc = (p.sources || []).find((x) => x.kind === "dashboard");
   useEffect(() => {
     loadPast();
   }, [S.ws?.root]);
@@ -1503,13 +1553,27 @@ export function Playground() {
                 <span className="ask-empty-icon" aria-hidden="true">
                   <Icon.spark />
                 </span>
-                <h3>Ask AI about this project</h3>
-                <p className="muted">
-                  The AI reads, searches and edits the project's files and runs commands, asking you before
-                  anything risky. Follow-up questions continue the same conversation.
-                </p>
+                {dashSrc ? (
+                  <>
+                    <h3>Ask AI about {dashSrc.label}</h3>
+                    <p className="muted">
+                      The AI reads the dashboard’s design and data
+                      {dashSrc.run ? " as this run left it, and how each of its flows went" : ""}. Ask it to
+                      change the dashboard and it saves the change as a new version, after asking you; the old
+                      design stays under the dashboard’s ⋯ › Versions.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3>Ask AI about this project</h3>
+                    <p className="muted">
+                      The AI reads, searches and edits the project's files and runs commands, asking you
+                      before anything risky. Follow-up questions continue the same conversation.
+                    </p>
+                  </>
+                )}
                 <div className="ask-suggest">
-                  {EXAMPLES.map((x, i) => {
+                  {(dashSrc ? dashExamples(dashSrc) : EXAMPLES).map((x, i) => {
                     const I = [Icon.search, Icon.file, Icon.tool, Icon.spark][i % 4];
                     return (
                       <button

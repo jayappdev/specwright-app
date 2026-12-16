@@ -601,6 +601,21 @@ is turned on. On the command line: `headless dashboard snapshot`.
    column (2–12 distinct words, once there is data) and the table, and
    text tiles.*
 
+   *Also built 2026-12-16: dashboard runs and Ask AI. Every Run again,
+   schedule, old-data run and click that starts flows is a dashboard run
+   (`dashboards/runs/<id>/dr-<time>-<hex>.json`, the last 50) with its flow
+   runs; ⋯ › Runs… lists them with how each went. Ask AI takes a dashboard
+   as a source (as it is now, or as a run left it: a dataset's result from
+   one of the run's flow runs, else the newest from before it started).
+   The AI reads it with `dashboard_design` (the design JSON, each dataset's
+   shape and first rows, the run, recent runs, how to change it) and
+   `dashboard_data` (with `run`), and changes it with `dashboard_edit`:
+   the whole design, checked like any save, kept as a version "Changed by
+   the AI in Ask AI: …", announced as `dashboard.saved` so an open
+   dashboard follows. Flows › Start's quick wizard asks "chat about the
+   results, or see them on a dashboard?": WizIntent.Dashboard tells the
+   drafts to publish and makes the dashboard on Apply.*
+
 ## Questions to settle
 
 - One style for decks and dashboards, or two kinds that look alike?

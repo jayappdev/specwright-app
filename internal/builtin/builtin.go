@@ -85,6 +85,9 @@ type Box struct {
 	snapshot func(ctx context.Context, a SnapshotArgs) (SnapshotResult, error)
 	// data: dashboard_data
 	data func(ctx context.Context, a DataArgs) (string, error)
+	// design, edit: dashboard_design and dashboard_edit
+	design func(ctx context.Context, a DesignArgs) (string, error)
+	edit   func(ctx context.Context, a EditArgs) (string, error)
 }
 
 // Config wires a Box to the app.
@@ -145,11 +148,17 @@ type Config struct {
 	// DashboardData reads a dataset a dashboard reads, with its filters
 	// (dashboard_data); nil: not available.
 	DashboardData func(ctx context.Context, a DataArgs) (string, error)
+	// DashboardDesign gives a dashboard's design and its data's shape, now
+	// or as one of its runs left it (dashboard_design); nil: not available.
+	DashboardDesign func(ctx context.Context, a DesignArgs) (string, error)
+	// DashboardEdit saves a new design for a dashboard, keeping the old one
+	// as a version (dashboard_edit); nil: not available.
+	DashboardEdit func(ctx context.Context, a EditArgs) (string, error)
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, shot: c.Shot, deckStyles: c.DeckStyles, snapshot: c.Snapshot, data: c.DashboardData, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, shot: c.Shot, deckStyles: c.DeckStyles, snapshot: c.Snapshot, data: c.DashboardData, design: c.DashboardDesign, edit: c.DashboardEdit, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

@@ -36,6 +36,10 @@ var SpecTools = []string{"spec_index", "spec_report"}
 // work (a "work" source in Ask AI).
 var WorkTools = []string{"work_record", "code_map", "propose_revision"}
 
+// DashboardTools are listed in full for a conversation with a dashboard
+// connected (a "dashboard" source in Ask AI): it reads it and may change it.
+var DashboardTools = []string{"dashboard_design", "dashboard_data", "dashboard_edit"}
+
 // AllToolsListed says whether every tool is listed in full
 // (CODEGEN_BRIDGE_ALL_TOOLS=1): for an agent that cannot use the index.
 func AllToolsListed() bool { return os.Getenv("CODEGEN_BRIDGE_ALL_TOOLS") == "1" }
@@ -112,7 +116,7 @@ func (c *bridgeClient) toolsList() []any {
 // arguments. names are the project's tools, then Flow Studio's others.
 func indexManagedDesc(tools []ToolInfo, err error, later []string) (string, []string) {
 	var b strings.Builder
-	b.WriteString("Run a tool by name with its arguments (an object): one of the project's tools (the user approved them) or of Flow Studio's tools not listed on their own (charts, reports, git, tests, HTTP, web pages, data, flows…). find_tools with names gives its arguments; with a query, it finds one for a job.")
+	b.WriteString("Run a tool by name with its arguments (an object): one of the project's approved tools or of Flow Studio's tools not listed here (charts, reports, git, tests, HTTP, web pages, data, flows…). find_tools with names gives its arguments; with a query, it finds one for a job.")
 	var names []string
 	if err != nil {
 		b.WriteString(" (The project's tools are unavailable: " + err.Error() + ")")

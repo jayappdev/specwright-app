@@ -1471,6 +1471,9 @@ type PromptOptions struct {
 	// Work: the conversation is about a piece of Spec workflow work (its
 	// folder): the work tools are listed to the agent in full
 	Work string `json:"work,omitempty"`
+	// Dashboard: a dashboard is connected (Ask AI's dashboard source): the
+	// dashboard tools are listed to the agent in full
+	Dashboard bool `json:"dashboard,omitempty"`
 }
 
 // RunPrompt sends a free-form prompt to the chosen agent in the workspace
@@ -1507,6 +1510,9 @@ func (h *Hub) RunPrompt(prompt string, o PromptOptions) (string, error) {
 		Title: textutil.FirstNonEmpty(o.Title, firstLine(ask)), Ask: ask, Parents: o.Parents, Interactive: o.Interactive, ReadDirs: h.readDirs(o.ReadDirs)}
 	if o.Work != "" {
 		so.ListTools = extension.WorkTools // workrecord.go
+	}
+	if o.Dashboard {
+		so.ListTools = append(slices.Clone(so.ListTools), extension.DashboardTools...) // dashaiedit.go
 	}
 	runner := h.runner
 	h.mu.RUnlock()

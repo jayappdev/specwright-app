@@ -43,6 +43,14 @@ describe("checkStart", async () => {
 describe("intentOf", () => {
   it("maps the answers, many times by default", () => {
     expect(intentOf({})).toEqual({ often: "many", noAI: false, chat: false });
+    // the results question: a chat, a dashboard, or both
+    expect(intentOf({ chat: "dashboard" })).toEqual({
+      often: "many",
+      noAI: false,
+      chat: false,
+      dashboard: true,
+    });
+    expect(intentOf({ chat: "both" })).toEqual({ often: "many", noAI: false, chat: true, dashboard: true });
     expect(intentOf({ often: "once", noAI: true, chat: true })).toEqual({
       often: "once",
       noAI: true,

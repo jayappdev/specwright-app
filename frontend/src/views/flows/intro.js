@@ -23,7 +23,13 @@ export function routeOf(text = "") {
 // them (core.WizIntent): start is what starts the flow (manual | schedule |
 // files | flow), trigger its schedule, files or flow
 export function intentOf(a = {}) {
-  const i = { often: a.often === "once" ? "once" : "many", noAI: a.noAI === true, chat: a.chat === true };
+  // the chat question's answer: true (a chat), "dashboard", "both" or false
+  const i = {
+    often: a.often === "once" ? "once" : "many",
+    noAI: a.noAI === true,
+    chat: a.chat === true || a.chat === "both",
+  };
+  if (a.chat === "dashboard" || a.chat === "both") i.dashboard = true;
   if (START_KINDS.includes(a.start)) i.start = a.start;
   if (i.start && i.start !== "manual" && a.trigger) i.trigger = { ...a.trigger, kind: i.start };
   return i;
@@ -153,6 +159,12 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
         `- Skill: ${x.value} (read it with read_file before you answer, and follow it).` +
         skillFilesNote(x.dir, x.files),
       work: `- Spec workflow work: ${x.label || x.value} (its folder ${x.value}/). Its decisions, who made them and why, the personas that led each step and the knowledge they drew on: work_record (work "${x.value}"). The code: code_map first (the baseline's index: each unit's purpose and what is special, its requirements and tests, the glossary, and which changes touched it), then the code itself. Its documents: read_file. When a document is wrong or out of date, propose_revision (a person applies it); never edit the work's documents yourself`,
+      dashboard:
+        `- Dashboard: ${x.label || x.value} (id "${x.value}"` +
+        (x.run ? `, run ${x.run}` : "") +
+        `). Read it first with dashboard_design (dashboard "${x.value}"` +
+        (x.run ? `, run "${x.run}"` : "") +
+        `): its design, its data${x.run ? " as that run left it, and how each of the run's flows went" : " now"}. Read a dataset whole with dashboard_data${x.run ? ` (run "${x.run}")` : ""}. When the person asks to change the dashboard, change it with dashboard_edit (the whole design, changed, and one line on what changed): it is kept as a new version, and the old one can be restored`,
       guide:
         "- Flow Studio guide: this app's own documentation (app_guide); use it for any question about Flow Studio, its concepts and screens",
     })[x.kind] || `- ${x.value}`;
@@ -168,6 +180,10 @@ export function sourcesBlock(sources = [], { guide = false, web = true } = {}) {
 // workOf: the work a conversation is about ("" when none): its work tools
 // are then listed to the agent in full (core PromptOptions.Work)
 export const workOf = (sources = []) => sources.find((s) => s.kind === "work")?.value || "";
+
+// hasDashboard: a dashboard is connected: the dashboard tools are listed
+// to the agent in full (core PromptOptions.Dashboard)
+export const hasDashboard = (sources = []) => sources.some((s) => s.kind === "dashboard");
 
 // kbsTogether: with several knowledge bases connected, one search_knowledge
 // call searches them all (their best passages, best first) instead of one

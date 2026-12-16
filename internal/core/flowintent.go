@@ -27,6 +27,9 @@ type WizIntent struct {
 	Often string `json:"often,omitempty"` // once | many
 	NoAI  bool   `json:"noAI,omitempty"`  // it must run when no AI is available
 	Chat  bool   `json:"chat,omitempty"`  // chat about the results afterwards
+	// Dashboard: see the results on a dashboard: the flow publishes them,
+	// and applying it makes a dashboard from them (dashfromflow.go)
+	Dashboard bool `json:"dashboard,omitempty"`
 	// Start: what starts it: "manual" (on demand), "schedule", "files" (when
 	// files change) or "flow" (after another flow); "" = not said. Trigger
 	// is the schedule, files or flow, added to the flow when it is applied.
@@ -472,6 +475,9 @@ func (in *WizIntent) brief() string {
 	}
 	if in.Chat {
 		l = append(l, "After it runs, the person wants to chat about its results (a Chatflow is made from the flow when it is applied): its outputs should keep the data, not only a summary.")
+	}
+	if in.Dashboard {
+		l = append(l, "The person wants to see its results on a dashboard (one is made from the flow when it is applied): at least one step must have \"publish\": the step whose result is the table to show (rows), and a count or total worth tracking (value).")
 	}
 	var b strings.Builder
 	if len(l) > 0 {
