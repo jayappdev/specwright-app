@@ -50,6 +50,7 @@
 @import "./styles/components/list-head.css" layer(components);
 @import "./styles/components/learn-more.css" layer(components);
 @import "./styles/components/charts.css" layer(components);
+@import "./styles/components/question-cards.css" layer(components);
 @import "./styles/components/tools-list.css" layer(components);
 @import "./styles/components/harness.css" layer(components);
 @import "./styles/components/personas.css" layer(components);

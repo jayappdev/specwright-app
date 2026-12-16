@@ -22,6 +22,12 @@ import { ModelPicker } from "../../ModelPicker.jsx";
 import { WizardSessions } from "./WizardSessions.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
 import { ContentView } from "../../ContentView.jsx";
+import {
+  QuestionsHead,
+  QuestionCard as Card,
+  AnswerTiles,
+  TextAnswer,
+} from "../../components/QuestionCards.jsx";
 import { toolRef } from "../../lib/flowNames.js";
 import { fl, loadList, openFlow, save, StepIcon, tools } from "./model.jsx";
 import { PathChips, TrialReport, openDesigner } from "./AIDesigner.jsx";
@@ -378,39 +384,22 @@ function Clarify({ s }) {
   return (
     <>
       {open.length > 0 ? (
-        <section className="fwz-asks" aria-label="Questions to clarify">
-          <header className="fwz-asks-head">
-            <div>
-              <h3>
-                {open.length === 1 ? "One thing to settle" : `${open.length} things to settle`} before the
-                plan
-              </h3>
-              <p className="muted">
-                Only what the AI cannot decide on its own. Skip any: it then goes with its suggestion.
-              </p>
-            </div>
-            <div className="fwz-asks-progress">
-              <span>
-                {filled} of {open.length} answered
-              </span>
-              <span className="fwz-meter" aria-hidden="true">
-                <i style={{ width: `${(100 * filled) / open.length}%` }} />
-              </span>
-              {canSuggest.length > 0 && (
-                <button
-                  className="link"
-                  onClick={() =>
+        <section className="qa-asks" aria-label="Questions to clarify">
+          <QuestionsHead
+            title={`${open.length === 1 ? "One thing to settle" : `${open.length} things to settle`} before the plan`}
+            sub="Only what the AI cannot decide on its own. Skip any: it then goes with its suggestion."
+            filled={filled}
+            total={open.length}
+            suggest={
+              canSuggest.length > 0
+                ? () =>
                     setAnswers({
                       ...answers,
                       ...Object.fromEntries(canSuggest.map((q) => [q.id, q.suggested])),
                     })
-                  }
-                >
-                  Use the suggestions
-                </button>
-              )}
-            </div>
-          </header>
+                : null
+            }
+          />
           {open.map((q, i) => (
             <QuestionCard
               key={q.id}
@@ -423,7 +412,7 @@ function Clarify({ s }) {
           ))}
         </section>
       ) : (
-        <div className="fwz-allclear">
+        <div className="qa-allclear">
           <Icon.check />
           <div>
             <b>Nothing left to clarify.</b>{" "}
@@ -590,114 +579,69 @@ function ReqRow({ r, set, remove }) {
 // QuestionCard: one question, its reason, and the answers as tiles.
 function QuestionCard({ n, q, req, v, set }) {
   const opts = q.options || [];
-  const picked = new Set(v.split("\n").filter(Boolean));
   const [label, TopicIcon] = TOPICS[q.topic] || TOPICS.requirement;
   const why = q.why || (req?.status === "not-clear" ? req.unclear : "");
-  const done = !!v.trim();
-  const tag = (o) => o === q.suggested && <span className="fwz-suggested">Suggested</span>;
+  const tags = { tag: (o) => o === q.suggested, tagLabel: "Suggested" };
   let field;
   if ((q.kind === "choice" || q.kind === "yesno") && opts.length) {
-    const other = v && !opts.includes(v);
+    const other = !!v && !opts.includes(v);
     field = (
-      <div
-        className={"fwz-opts" + (q.kind === "yesno" ? " yesno" : "")}
-        role="radiogroup"
-        aria-label={q.text}
-      >
-        {opts.map((o) => (
-          <button
-            key={o}
-            type="button"
-            role="radio"
-            aria-checked={v === o}
-            className={"fwz-opt" + (v === o ? " on" : "")}
-            onClick={() => set(v === o ? "" : o)}
-          >
-            <span className="fwz-radio" aria-hidden="true" />
-            <span className="fwz-opt-text">{o}</span>
-            {tag(o)}
-          </button>
-        ))}
-        {q.kind === "choice" && (
-          <label className={"fwz-opt fwz-opt-other" + (other ? " on" : "")}>
-            <span className="fwz-radio" aria-hidden="true" />
-            <input
-              value={other ? v : ""}
-              placeholder="Something else…"
-              aria-label={`Another answer to: ${q.text}`}
-              onChange={(e) => set(e.target.value)}
-            />
-          </label>
-        )}
-      </div>
+      <AnswerTiles
+        label={q.text}
+        options={opts}
+        picked={[v]}
+        pick={(o) => set(v === o ? "" : o)}
+        yesno={q.kind === "yesno"}
+        {...tags}
+        other={q.kind === "choice" ? { value: other ? v : "", on: other, set } : null}
+      />
     );
   } else if (q.kind === "multichoice" && opts.length) {
+    const picked = v.split("\n").filter(Boolean);
     field = (
-      <div className="fwz-opts" role="group" aria-label={q.text}>
-        {opts.map((o) => (
-          <label key={o} className={"fwz-opt" + (picked.has(o) ? " on" : "")}>
-            <input
-              type="checkbox"
-              className="fwz-check"
-              checked={picked.has(o)}
-              onChange={(e) => {
-                const next = new Set(picked);
-                e.target.checked ? next.add(o) : next.delete(o);
-                set(opts.filter((x) => next.has(x)).join("\n"));
-              }}
-            />
-            <span className="fwz-opt-text">{o}</span>
-            {tag(o)}
-          </label>
-        ))}
-      </div>
+      <AnswerTiles
+        label={q.text}
+        options={opts}
+        picked={picked}
+        multiple
+        pick={(o) => {
+          const next = picked.includes(o) ? picked.filter((x) => x !== o) : [...picked, o];
+          set(opts.filter((x) => next.includes(x)).join("\n"));
+        }}
+        {...tags}
+      />
     );
   } else {
-    field = (
-      <div className="fwz-text-answer">
-        <textarea
-          rows={2}
-          value={v}
-          aria-label={q.text}
-          placeholder={q.suggested ? `e.g. ${q.suggested}` : "Your answer"}
-          onChange={(e) => set(e.target.value)}
-        />
-        {q.suggested && !done && (
-          <button className="link" onClick={() => set(q.suggested)}>
-            Use the suggestion
-          </button>
-        )}
-      </div>
-    );
+    field = <TextAnswer label={q.text} value={v} set={set} suggestion={q.suggested} />;
   }
   return (
-    <article className={"fwz-card" + (done ? " done" : "")}>
-      <div className="fwz-card-head">
-        <span className="fwz-qnum" aria-hidden="true">
-          {done ? <Icon.check /> : n}
-        </span>
-        <div className="fwz-card-title">
-          <div className="fwz-card-q">{q.text}</div>
-          <div className="fwz-card-meta">
-            <span className="fwz-topic">
-              <TopicIcon /> {label}
+    <Card
+      n={n}
+      text={q.text}
+      done={!!v.trim()}
+      why={why}
+      meta={
+        <>
+          <span className="qa-topic">
+            <TopicIcon /> {label}
+          </span>
+          {req && (
+            <span className="qa-about" title={req.text}>
+              About {req.id}: {req.text}
             </span>
-            {req && (
-              <span className="fwz-about" title={req.text}>
-                About {req.id}: {req.text}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-      {why && <p className="fwz-why">{why}</p>}
+          )}
+        </>
+      }
+      assume={
+        q.suggested && (
+          <>
+            Skip it and the AI goes with <b>{q.suggested}</b>.
+          </>
+        )
+      }
+    >
       {field}
-      {!done && q.suggested && (
-        <p className="fwz-assume">
-          Skip it and the AI goes with <b>{q.suggested}</b>.
-        </p>
-      )}
-    </article>
+    </Card>
   );
 }
 
@@ -848,7 +792,7 @@ function Plan({ s }) {
   const risks = info.risks || [];
   return (
     <>
-      <header className="fwz-asks-head">
+      <header className="qa-head">
         <div>
           <h3>How the flow will work</h3>
           <p className="muted">
@@ -868,17 +812,17 @@ function Plan({ s }) {
       {parts.length > 0 && (
         <ol className="fwz-parts" aria-label="The flow's parts">
           {parts.map((c, i) => (
-            <li key={i} className="fwz-card fwz-part">
-              <span className="fwz-qnum" aria-hidden="true">
+            <li key={i} className="qa-card fwz-part">
+              <span className="qa-num" aria-hidden="true">
                 {i + 1}
               </span>
               <span className="fwz-part-icon" aria-hidden="true">
                 <StepIcon n={partNode(c)} tools={tools()} size={22} />
               </span>
-              <div className="fwz-card-title">
-                <div className="fwz-card-q">{c.name}</div>
-                <div className="fwz-card-meta">
-                  {c.kind && <span className="fwz-topic">{KINDS[c.kind] || c.kind}</span>}
+              <div className="qa-card-title">
+                <div className="qa-q">{c.name}</div>
+                <div className="qa-meta">
+                  {c.kind && <span className="qa-topic">{KINDS[c.kind] || c.kind}</span>}
                   {c.tool && <span>{toolRef(c.tool)}</span>}
                   {c.inputs?.length > 0 && <span>Driven by {c.inputs.join(", ")}</span>}
                 </div>
@@ -914,13 +858,13 @@ function Plan({ s }) {
             (the request's values are only their defaults). Create them, then build the drafts.
           </p>
           {news.map((t) => (
-            <article key={t.name} className="fwz-card fwz-newtool">
-              <div className="fwz-card-head">
+            <article key={t.name} className="qa-card fwz-newtool">
+              <div className="qa-card-head">
                 <span className="fwz-part-icon" aria-hidden="true">
                   <Icon.tool />
                 </span>
-                <div className="fwz-card-title">
-                  <div className="fwz-card-q">{t.name}</div>
+                <div className="qa-card-title">
+                  <div className="qa-q">{t.name}</div>
                   <div>{t.desc}</div>
                   {t.params?.length > 0 && (
                     <div className="fwz-params">
@@ -1003,8 +947,8 @@ function Plan({ s }) {
         <Spec s={s} editSecrets />
       </section>
 
-      <section className="fwz-card fwz-revise" aria-label="Changes to the plan">
-        <div className="fwz-card-q">Want changes?</div>
+      <section className="qa-card fwz-revise" aria-label="Changes to the plan">
+        <div className="qa-q">Want changes?</div>
         <textarea
           rows={2}
           value={fb}
