@@ -154,7 +154,7 @@ func TestStopInAskAIStopsCondense(t *testing.T) {
 	h.mu.RUnlock()
 	c := &capture{Driver: d, slow: true} // every request waits until stopped
 	h.Agents.Add(c)
-	if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+	if _, err := h.CondenseKnowledgeBase(kb.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	var run string

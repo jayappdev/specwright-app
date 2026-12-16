@@ -209,12 +209,14 @@ func (a *App) PlanCondense(id string) (core.CondensePlan, error) {
 	return a.hub.PlanCondense(id)
 }
 
-// CondenseKnowledgeBase starts condensing a knowledge base.
-func (a *App) CondenseKnowledgeBase(id string) (core.CondenseState, error) {
+// CondenseKnowledgeBase starts condensing a knowledge base. redoEdited:
+// condense the documents you edited by hand again too; otherwise they are
+// kept.
+func (a *App) CondenseKnowledgeBase(id string, redoEdited bool) (core.CondenseState, error) {
 	if err := gate(features.Knowledge); err != nil {
 		return core.CondenseState{}, err
 	}
-	return ok(a.hub.CondenseKnowledgeBase(id))
+	return ok(a.hub.CondenseKnowledgeBase(id, redoEdited))
 }
 
 // CondenseStatus is a knowledge base's condensing as it stands.
@@ -606,6 +608,38 @@ func (a *App) RedoKBSection(id, doc string, index int, stamp, note string) (core
 		return core.KBSectionRedo{}, err
 	}
 	return ok(a.hub.RedoKBSection(id, doc, index, stamp, note))
+}
+
+// MoveKBSection moves a section of a condensed copy to another place in
+// its page.
+func (a *App) MoveKBSection(id, doc string, index int, stamp string, to int) ([]core.KBSection, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return nil, err
+	}
+	return ok(a.hub.MoveKBSection(id, doc, index, stamp, to))
+}
+
+// KBPage gives a condensed page to edit whole, its sections as ## headings.
+func (a *App) KBPage(id, doc string) (core.KBPage, error) {
+	return ok(a.hub.KBPage(id, doc))
+}
+
+// SaveKBPage saves a condensed page you edited whole (or the AI's new
+// sections, with From).
+func (a *App) SaveKBPage(p core.KBPageSave) ([]core.KBSection, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return nil, err
+	}
+	return ok(a.hub.SaveKBPage(p))
+}
+
+// ResectionKBPage has the AI cut a condensed page into sections again;
+// nothing is saved until you use it (SaveKBPage).
+func (a *App) ResectionKBPage(id, doc, note string) (core.KBResection, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBResection{}, err
+	}
+	return ok(a.hub.ResectionKBPage(id, doc, note))
 }
 
 // IndexKnowledgeBase reads a knowledge base's sources and rebuilds its index.

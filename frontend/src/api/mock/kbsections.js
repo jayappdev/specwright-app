@@ -169,6 +169,51 @@ function withIndex(d, head, secs, level) {
   return [title, index, ...secs].join("\n\n") + "\n";
 }
 
+// the page as you edit it whole: no markers (they stay by title)
+const stripMarkers = (md) =>
+  md
+    .split("\n")
+    .filter((l) => !MARKER.test(l))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+const key = (t) => String(t).toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+function markersOf(md) {
+  const out = {};
+  let head = "",
+    fence = false;
+  for (const l of String(md).split("\n")) {
+    if (isFence(l)) {
+      (fence = !fence), (head = "");
+      continue;
+    }
+    if (fence) continue;
+    const h = HEADING.exec(l);
+    if (h) {
+      head = key(h[2]);
+      continue;
+    }
+    if (!l.trim()) continue;
+    if (head && MARKER.test(l) && !(head in out)) out[head] = l.trim();
+    head = "";
+  }
+  return out;
+}
+function putMarkers(md, marks) {
+  const lines = md.split("\n"),
+    out = [];
+  let fence = false;
+  lines.forEach((l, i) => {
+    out.push(l);
+    if (isFence(l)) return void (fence = !fence);
+    const h = !fence && HEADING.exec(l);
+    if (!h || h[1].length < 2 || !marks[key(h[2])]) return;
+    const next = lines.slice(i + 1).find((n) => n.trim()) || "";
+    if (!MARKER.test(next)) out.push(marks[key(h[2])]);
+  });
+  return out.join("\n");
+}
+
 export function kbSectionMethods(db, persist, wait) {
   const page = (id, name) => {
     const st = (db.condense || {})[id];
@@ -216,7 +261,10 @@ export function kbSectionMethods(db, persist, wait) {
     async SaveKBSection(e) {
       check(e);
       return change(e.kb, e.doc, e.index, e.stamp, (secs, level) => {
-        if (e.index === -1) return [...secs, compose(e, level || 2)];
+        if (e.index === -1) {
+          const at = Number.isInteger(e.at) && e.at >= 0 && e.at < secs.length ? e.at : secs.length;
+          return [...secs.slice(0, at), compose(e, level || 2), ...secs.slice(at)];
+        }
         const { subs } = parseSection(secs[e.index], level);
         secs[e.index] = compose(e, level, subs);
         return secs;
@@ -225,6 +273,71 @@ export function kbSectionMethods(db, persist, wait) {
     async RemoveKBSection(id, doc, index, st) {
       if (index < 0) throw new Error("choose the section to remove");
       return change(id, doc, index, st, (secs) => secs.filter((_, i) => i !== index));
+    },
+    async MoveKBSection(id, doc, index, st, to) {
+      if (index < 0) throw new Error("choose the section to move");
+      return change(id, doc, index, st, (secs) => {
+        if (to < 0 || to >= secs.length)
+          throw new Error("it cannot move further: it is already first or last in its page");
+        const [s] = secs.splice(index, 1);
+        secs.splice(to, 0, s);
+        return secs;
+      });
+    },
+    async KBPage(id, doc) {
+      const p = page(id, doc);
+      const md = [p.head, ...p.secs].join("\n\n");
+      return {
+        doc,
+        part: p.d.doc ? p.d.title.split(" › ").slice(1).join(" › ") : "",
+        text: stripMarkers(md),
+        stamp: stamp(md),
+      };
+    },
+    async SaveKBPage(e) {
+      if (!String(e.text || "").trim())
+        throw new Error("the page is empty: remove its sections one by one instead, or condense it again");
+      const p = page(e.kb, e.doc);
+      const md = [p.head, ...p.secs].join("\n\n");
+      if (stamp(md) !== e.stamp) throw new Error("the page changed since you opened it: open it again");
+      const marks = { ...markersOf(md), ...markersOf(e.from || "") };
+      const text = putMarkers(String(e.text).replace(/\r\n/g, "\n"), marks);
+      const sp = splitPage(text);
+      if (!sp.secs.length)
+        throw new Error("the page needs at least one section: start each with a ## heading");
+      db.files[p.d.file] = withIndex(p.d, sp.head, sp.secs, sp.level || 2);
+      p.d.edited = now();
+      p.d.size = db.files[p.d.file].length;
+      persist();
+      return clone(list(e.kb, p.d.doc || p.d.name));
+    },
+    async ResectionKBPage(id, doc, note) {
+      const p = page(id, doc);
+      const md = [p.head, ...p.secs].join("\n\n");
+      await wait(1500);
+      // the preview's "AI": each ### part becomes a section of its own
+      const secs = [];
+      for (const s of p.secs) {
+        const { sec } = parseSection(s, p.level);
+        const [top, ...parts] = sec.body.split(/\n(?=### )/);
+        secs.push(compose({ ...sec, body: top }, 2));
+        for (const part of parts) {
+          const [h, ...rest] = part.split("\n");
+          const t = h.replace(/^#+\s*/, "");
+          secs.push(
+            compose({ title: t, kind: sec.kind, type: sec.type, summary: "", body: rest.join("\n") }, 2),
+          );
+        }
+      }
+      const from = [p.head, ...secs].join("\n\n");
+      return {
+        doc,
+        text: stripMarkers(from),
+        from,
+        stamp: stamp(md),
+        sections: secs.map((s, index) => ({ ...parseSection(s, 2).sec, doc, index })),
+        lost: String(note || "").includes("shorter") ? ["02:00"] : [],
+      };
     },
     async RedoKBSection(id, doc, index, st, note) {
       const p = page(id, doc);

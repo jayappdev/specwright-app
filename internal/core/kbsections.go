@@ -27,6 +27,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -57,11 +58,13 @@ type KBSection struct {
 }
 
 // KBSectionEdit is a section as you save it. Index and Stamp name the
-// section changed; Index -1 adds a new section at the end of Doc.
+// section changed; Index -1 adds a new section to Doc, at At (its place,
+// from 0) or, without At, at the end.
 type KBSectionEdit struct {
 	KB       string   `json:"kb"`
 	Doc      string   `json:"doc"`
 	Index    int      `json:"index"`
+	At       *int     `json:"at,omitempty"`
 	Stamp    string   `json:"stamp"`
 	Title    string   `json:"title"`
 	Kind     string   `json:"kind"`
@@ -311,7 +314,11 @@ func (h *Hub) SaveKBSection(e KBSectionEdit) ([]KBSection, error) {
 	}
 	return h.changeSection(e.KB, e.Doc, e.Index, e.Stamp, func(secs []string, level int) ([]string, error) {
 		if e.Index == -1 {
-			return append(secs, composeSection(e, max(level, 2), nil)), nil
+			at := len(secs)
+			if e.At != nil && *e.At >= 0 && *e.At < len(secs) {
+				at = *e.At
+			}
+			return slices.Insert(secs, at, composeSection(e, max(level, 2), nil)), nil
 		}
 		_, subs := parseSection(e.Doc, secs[e.Index], level)
 		secs[e.Index] = composeSection(e, level, subs)
@@ -327,6 +334,22 @@ func (h *Hub) RemoveKBSection(id, doc string, index int, stamp string) ([]KBSect
 	}
 	return h.changeSection(id, doc, index, stamp, func(secs []string, _ int) ([]string, error) {
 		return append(secs[:index], secs[index+1:]...), nil
+	})
+}
+
+// MoveKBSection moves a section to another place (to, from 0) in its
+// page; the page's index and the contents follow its new order.
+func (h *Hub) MoveKBSection(id, doc string, index int, stamp string, to int) ([]KBSection, error) {
+	if index < 0 {
+		return nil, errors.New("choose the section to move")
+	}
+	return h.changeSection(id, doc, index, stamp, func(secs []string, _ int) ([]string, error) {
+		if to < 0 || to >= len(secs) {
+			return nil, errors.New("it cannot move further: it is already first or last in its page")
+		}
+		s := secs[index]
+		secs = slices.Delete(secs, index, index+1)
+		return slices.Insert(secs, to, s), nil
 	})
 }
 

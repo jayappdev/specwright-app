@@ -83,9 +83,19 @@ type CondensedDoc struct {
 	// Format: the format it was condensed in (condenseFormat); one
 	// condensed in an older format is condensed again
 	Format int `json:"format,omitempty"`
-	// Edited: when you last changed its sections (Knowledge › View);
-	// condensing again replaces it only when the original changes
+	// Edited: when you last changed its sections (Knowledge › View).
+	// Condensing again keeps it, unless you choose to condense the
+	// documents you edited again too.
 	Edited time.Time `json:"edited,omitzero"`
+	// Changed: the original changed since it was condensed; it was kept
+	// because you edited it
+	Changed bool `json:"changed,omitempty"`
+}
+
+// keptEdited: a condensed version you edited, which condensing again
+// keeps (unless you ask otherwise) though it would redo it
+func (d CondensedDoc) keptEdited(root string) bool {
+	return !d.Edited.IsZero() && d.Error == "" && fileExists(filepath.Join(root, filepath.FromSlash(d.File)))
 }
 
 // condenseFormat: the format condensed documents are written in. 1 (or
@@ -389,6 +399,9 @@ type CondensePlan struct {
 	// ("" = the model in Settings)
 	Parallel int    `json:"parallel"`
 	Model    string `json:"model,omitempty"`
+	// Edited: of ToDo, the ones you edited by hand: condensing again
+	// keeps them unless you choose otherwise
+	Edited int `json:"edited,omitempty"`
 }
 
 func (h *Hub) condenseSources(id string) ([]condenseSource, []string, error) {
@@ -470,8 +483,12 @@ func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
 	p.Documents, p.Split = len(docs), len(split)
 	var todo []condenseSource
 	for _, s := range srcs {
-		if d, ok := old[s.name]; ok && d.current(root, s) {
+		d, ok := old[s.name]
+		if ok && d.current(root, s) {
 			continue
+		}
+		if ok && d.keptEdited(root) {
+			p.Edited++
 		}
 		todo = append(todo, s)
 	}
@@ -487,7 +504,9 @@ func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
 
 // CondenseKnowledgeBase starts condensing a knowledge base in the
 // background (progress: "kb.condense" events) and returns its state.
-func (h *Hub) CondenseKnowledgeBase(id string) (CondenseState, error) {
+// redoEdited: condense the documents you edited by hand again too (their
+// edits are lost); otherwise they are kept as they are.
+func (h *Hub) CondenseKnowledgeBase(id string, redoEdited bool) (CondenseState, error) {
 	root, err := h.need()
 	if err != nil {
 		return CondenseState{}, err
@@ -521,7 +540,13 @@ func (h *Hub) CondenseKnowledgeBase(id string) (CondenseState, error) {
 	var todo []condenseSource
 	var keep []CondensedDoc
 	for _, s := range srcs {
-		if d, ok := old[s.name]; ok && d.current(root, s) {
+		d, ok := old[s.name]
+		if ok && d.current(root, s) {
+			keep = append(keep, d)
+			continue
+		}
+		if ok && !redoEdited && d.keptEdited(root) {
+			d.Changed = d.Changed || d.Stamp != s.stamp
 			keep = append(keep, d)
 			continue
 		}
