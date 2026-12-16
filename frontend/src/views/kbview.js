@@ -16,6 +16,35 @@ export function sectionsOf(passages) {
 // KINDS: the two kinds of knowledge, as people read them
 export const KINDS = { business: "Business", technical: "Technical" };
 
+// TYPES: each kind's types, in the skill's order (kbskill.Types; a test
+// keeps the two the same)
+export const TYPES = {
+  business: [
+    "capability",
+    "sub-capability",
+    "entity",
+    "concept",
+    "rule",
+    "process",
+    "role",
+    "metric",
+    "decision",
+    "glossary",
+  ],
+  technical: [
+    "system",
+    "component",
+    "api",
+    "data-model",
+    "integration",
+    "config",
+    "runbook",
+    "troubleshooting",
+    "convention",
+    "reference",
+  ],
+};
+
 // kindLabel: "Business · rule", "Technical · data model"
 export function kindLabel(kind, type) {
   if (!KINDS[kind]) return "";

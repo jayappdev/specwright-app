@@ -577,6 +577,37 @@ func (a *App) SaveKnowledgeNotes(n core.KnowledgeNotes) (SavedNotes, error) {
 	return ok(SavedNotes{kb, file}, err)
 }
 
+// KBSections lists a document's sections in its condensed copy.
+func (a *App) KBSections(id, name string) ([]core.KBSection, error) {
+	return ok(a.hub.KBSections(id, name))
+}
+
+// SaveKBSection saves a section of a condensed copy you edited (Index -1
+// adds one); the page's index, the contents and search follow.
+func (a *App) SaveKBSection(e core.KBSectionEdit) ([]core.KBSection, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return nil, err
+	}
+	return ok(a.hub.SaveKBSection(e))
+}
+
+// RemoveKBSection takes a section out of a condensed copy.
+func (a *App) RemoveKBSection(id, doc string, index int, stamp string) ([]core.KBSection, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return nil, err
+	}
+	return ok(a.hub.RemoveKBSection(id, doc, index, stamp))
+}
+
+// RedoKBSection has the AI write a section again from the original, with
+// your note; nothing is saved until you use it (SaveKBSection).
+func (a *App) RedoKBSection(id, doc string, index int, stamp, note string) (core.KBSectionRedo, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBSectionRedo{}, err
+	}
+	return ok(a.hub.RedoKBSection(id, doc, index, stamp, note))
+}
+
 // IndexKnowledgeBase reads a knowledge base's sources and rebuilds its index.
 func (a *App) IndexKnowledgeBase(id string) (core.KnowledgeBase, error) {
 	return ok(a.hub.IndexKnowledgeBase(id))

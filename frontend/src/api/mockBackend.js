@@ -39,6 +39,7 @@ import { seed } from "./mock/fixtures/seed.js";
 import { demoUsage } from "./mock/fixtures/usage.js";
 import { zipStore } from "./mock/zip.js";
 import { dashboardMethods } from "./mock/dashboards.js";
+import { kbSectionMethods, sampleKnowledge } from "./mock/kbsections.js";
 import { MOCK_BASE, mockCodeMap } from "./mock/fixtures/codemap.js";
 import { GH_SAMPLE } from "./mock/fixtures/github.js";
 import { RUNTIMES, pickRuntime, makeDraft } from "./mock/tools.js";
@@ -3024,6 +3025,10 @@ export function createMockBackend(methods) {
     }
   };
 
+  // a condensed knowledge base to try its section cards on
+  // (window.__mockKnowledge()): Knowledge › Refund policy › View
+  if (typeof window !== "undefined") window.__mockKnowledge = () => sampleKnowledge(db, persist);
+
   const pendingQs = {}; // ask_user questions waiting (browser preview)
   // the browser preview's stand-in for a flow reaching a human task
   // (window.__mockHumanTask()): the dialog as the assignee sees it
@@ -4534,6 +4539,7 @@ export function createMockBackend(methods) {
   };
   const api = {
     ...dashboardMethods(db, persist), // mock/dashboards.js
+    ...kbSectionMethods(db, persist, wait), // mock/kbsections.js
     kind: "mock",
     on(cb) {
       listeners.add(cb);

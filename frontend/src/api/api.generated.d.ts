@@ -537,6 +537,7 @@ export interface CoreCondensedDoc {
   part?: number;
   review?: string;
   format?: number;
+  edited?: string;
 }
 
 export interface CoreCondensedDocument {
@@ -553,6 +554,7 @@ export interface CoreCondensedDocument {
   part?: number;
   review?: string;
   format?: number;
+  edited?: string;
   markdown: string;
   original: string;
 }
@@ -1164,6 +1166,41 @@ export interface CoreKBHit {
   kind?: string;
   type?: string;
   version: string;
+}
+
+export interface CoreKBSection {
+  doc: string;
+  part?: string;
+  index: number;
+  level: number;
+  title: string;
+  anchor: string;
+  kind: string;
+  type: string;
+  summary?: string;
+  keywords?: (string)[];
+  guessed?: boolean;
+  body: string;
+  stamp: string;
+}
+
+export interface CoreKBSectionEdit {
+  kb: string;
+  doc: string;
+  index: number;
+  stamp: string;
+  title: string;
+  kind: string;
+  type: string;
+  summary: string;
+  keywords: (string)[];
+  body: string;
+}
+
+export interface CoreKBSectionRedo {
+  section: CoreKBSection;
+  lost?: (string)[];
+  run?: string;
 }
 
 export interface CoreKBSource {
@@ -4179,6 +4216,7 @@ export interface Backend {
   InitSpecKit(a1: string, a2: string): Promise<CoreSpecKitSetup>;
   InspectTool(a1: ExtensionExtension): Promise<CoreToolInspect>;
   KBAddons(): Promise<(CoreKBAddon)[]>;
+  KBSections(a1: string, a2: string): Promise<(CoreKBSection)[]>;
   KeepRunAsTest(a1: string, a2: string): Promise<CoreFlowState>;
   KeychainAvailable(): Promise<boolean>;
   KnowledgeBases(): Promise<(CoreKnowledgeBase)[]>;
@@ -4254,11 +4292,13 @@ export interface Backend {
   ReadLinkPage(a1: string): Promise<CoreLinkPage>;
   ReadToolFile(a1: string): Promise<(ExtensionExtension)[]>;
   RecentRuns(a1: number): Promise<(CoreRunDigest)[]>;
+  RedoKBSection(a1: string, a2: string, a3: number, a4: string, a5: string): Promise<CoreKBSectionRedo>;
   RefineToolWithAI(a1: ExtensionExtension, a2: string, a3: string): Promise<CoreToolRefine>;
   RefreshChatSession(a1: string, a2: string): Promise<ChatSession>;
   RemoveCopilotExtension(a1: string): Promise<CoreArchiveResult>;
   RemoveDashboardNote(a1: string, a2: string): Promise<void>;
   RemoveFlowSkill(a1: string): Promise<CoreFlowSkillResult>;
+  RemoveKBSection(a1: string, a2: string, a3: number, a4: string): Promise<(CoreKBSection)[]>;
   RemoveMCPServer(a1: string): Promise<(string)[]>;
   RemoveProjectPermission(a1: string, a2: string): Promise<void>;
   RemoveSecretFromKeychain(a1: string): Promise<void>;
@@ -4306,6 +4346,7 @@ export interface Backend {
   SaveFlow(a1: FlowFlow): Promise<CoreFlowState>;
   SaveFlowVersion(a1: string, a2: FlowFlow): Promise<CoreFlowState>;
   SaveHousekeeping(a1: CoreHousekeepingSettings): Promise<CoreHousekeepingSettings>;
+  SaveKBSection(a1: CoreKBSectionEdit): Promise<(CoreKBSection)[]>;
   SaveKnowledgeBase(a1: CoreKnowledgeBase): Promise<CoreKnowledgeBase>;
   SaveKnowledgeNotes(a1: CoreKnowledgeNotes): Promise<WorkflowstudioSavedNotes>;
   SaveListLayout(a1: CoreListLayout): Promise<CoreListLayout>;

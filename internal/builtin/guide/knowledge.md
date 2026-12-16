@@ -146,6 +146,31 @@ document is condensed in parts (one request each, named in Ask AI), merged
 after into one document; the card counts the requests as well as the
 documents. Tables are searched as they are.
 
+## Sections of a condensed copy
+
+In **Knowledge › View**, a document's **Condensed copy** shows each of its
+sections as a card: its title, kind and type (business or technical), its
+summary and keywords, and its text. A row of links at the top jumps to each
+one; **Show the whole page** shows the page as the AI reads it.
+
+- **Edit** changes a section: its title, kind, type, summary and keywords as
+  fields, and its text as Markdown (### headings for its parts).
+- **Remove** takes a section out. The original document keeps it.
+- **+ Add a section** adds one at the end of the page.
+- **Redo with AI** has the AI write the section again from the original
+  document, with an optional note on what to change ("shorter", "add the
+  limits"). Its new version shows under the current one, with any number,
+  ID or name the current one has and the new one lacks, and nothing changes
+  until you choose **Use the new version** (or **Edit it first**). The
+  request is in Ask AI.
+
+Each change rewrites the page's own index ("On this page"), the knowledge
+base's contents and its search, so the AI reads what you see. A change made
+while the page changed elsewhere is refused: open the document again.
+Condensing again replaces your changes only when the original document
+changes (or the copy is rejected); sections cannot be changed while the
+knowledge base is condensing.
+
 ## Business and technical knowledge
 
 Every section of a knowledge base is one of two kinds:

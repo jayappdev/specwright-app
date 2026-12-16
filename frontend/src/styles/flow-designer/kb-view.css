@@ -327,3 +327,181 @@
 .kc-strip-note {
   flex-basis: 100%;
 }
+
+/* a condensed copy section by section (views/KBSections.jsx) */
+.kbs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kbs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.kbs-bar-end {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.kbs-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kbs-toc a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--fg);
+  text-decoration: none;
+  background: var(--surface);
+}
+.kbs-toc a:hover {
+  border-color: var(--accent);
+}
+.kbs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.kbs-dot.k-business {
+  background: #257de0;
+}
+.kbs-dot.k-technical {
+  background: #6a4ce2;
+}
+.kbs-part {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+  text-transform: none;
+}
+.kbs-card {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  scroll-margin-top: 12px;
+}
+.kbs-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.kbs-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+}
+.kbs-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.kbs-title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.kbs-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.kbs-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.kbs-kw {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.kbs-body {
+  margin-top: 8px;
+}
+.kbs-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kbs-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kbs-form .field > span {
+  font-size: 12px;
+  font-weight: 600;
+}
+.kbs-f-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.kbs-f-body {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.kbs-f-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kbs-redo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.kbs-redo .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kbs-redo-note {
+  margin: 0;
+  font-size: 12.5px;
+}
+.kbs-redo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+.kbs-redo .banner code {
+  margin-right: 4px;
+}
+.kbs-new {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+:root[data-mode="dark"] .kbs-dot.k-business {
+  background: #338ced;
+}
+:root[data-mode="dark"] .kbs-dot.k-technical {
+  background: #9887ef;
+}

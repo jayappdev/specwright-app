@@ -81,6 +81,22 @@ async function openDoc(name, heading, mode = "") {
   }
   update();
 }
+// refreshCondensed: after a section changed, the condensed copy and the
+// condensing state again (its size, what it may lack), the cards kept
+async function refreshCondensed() {
+  const v = kv(),
+    { id, open } = v;
+  try {
+    const [d, st] = await Promise.all([backend.CondensedDocument(id, open), backend.CondenseStatus(id)]);
+    if (kv().id !== id || kv().open !== open) return;
+    kv().doc = d;
+    kv().cond = st;
+    update();
+  } catch {
+    /* the cards show what they saved; the next open reads it all */
+  }
+}
+
 const condOf = (v, name) =>
   (v.cond?.docs || []).find((d) => (d.name === name || d.doc === name) && (d.file || d.error));
 
@@ -352,7 +368,7 @@ export function KBView({ back = "Knowledge" } = {}) {
             <article className="kbv-doc-view" aria-live="polite">
               {v.open && v.cond?.docs?.length > 0 && <VersionBar v={v} kb={kb} />}
               {v.mode === "condensed" ? (
-                <CondensedView d={v.doc} />
+                <CondensedView d={v.doc} kb={v.id} onChanged={refreshCondensed} />
               ) : (
                 <Doc d={v.doc} at={v.at} kind={v.kind} />
               )}
