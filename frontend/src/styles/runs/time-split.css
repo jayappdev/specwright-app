@@ -7,6 +7,8 @@
   --ts-test: #00b894;
   --ts-cmd: #f2a600;
   --ts-tools: #6a4ce2;
+  --ts-flow: #ee7fac;
+  --ts-web: #008a17;
   --ts-wait: #a3a9b1;
   display: flex;
   flex-direction: column;
@@ -20,6 +22,8 @@
   --ts-test: #00a888;
   --ts-cmd: #d28e05;
   --ts-tools: #9887ef;
+  --ts-flow: #e24d8b;
+  --ts-web: #0aac23;
   --ts-wait: #6e7681;
 }
 .time-split-bar {
@@ -61,6 +65,12 @@
 }
 .ts-tools {
   background: var(--ts-tools);
+}
+.ts-flow {
+  background: var(--ts-flow);
+}
+.ts-web {
+  background: var(--ts-web);
 }
 .ts-wait {
   background: var(--ts-wait);

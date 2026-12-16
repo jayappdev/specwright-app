@@ -55,4 +55,38 @@ describe("where a step's time went", () => {
     expect(s.byApp).toBe(5000);
     expect(timeSplit([])).toEqual({ total: 0, parts: [], byApp: 0 });
   });
+
+  // Ask AI fixing a flow reran it through the extension tool for minutes:
+  // that time read as "Reading and editing".
+  it("counts a flow run and web pages as their own parts", () => {
+    const evs = [
+      { seq: 1, dt: 0, type: "run.start" },
+      { seq: 2, dt: 1000, type: "tool.call", tool: "specwright_tool", id: "f", args: { name: "run_flow" } },
+      { seq: 3, dt: 301000, type: "tool.result", tool: "specwright_tool", id: "f", duration_ms: 300000 },
+      {
+        seq: 4,
+        dt: 302000,
+        type: "tool.call",
+        tool: "specwright_tool",
+        id: "w",
+        args: { name: "browse_page" },
+      },
+      { seq: 5, dt: 322000, type: "tool.result", tool: "specwright_tool", id: "w", duration_ms: 20000 },
+      {
+        seq: 6,
+        dt: 323000,
+        type: "tool.call",
+        tool: "specwright_tool",
+        id: "r",
+        args: { name: "read_file" },
+      },
+      { seq: 7, dt: 323000, type: "tool.result", tool: "specwright_tool", id: "r", duration_ms: 100 },
+      { seq: 8, dt: 400000, type: "run.end" },
+    ];
+    const keys = Object.fromEntries(timeSplit(evs).parts.map((p) => [p.key, p.ms]));
+    expect(keys.flow).toBe(300000);
+    expect(keys.web).toBe(20000);
+    expect(keys.tools).toBe(100);
+    expect(keys.ai).toBe(400000 - 320100);
+  });
 });
