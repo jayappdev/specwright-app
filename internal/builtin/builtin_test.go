@@ -235,7 +235,8 @@ func TestRunCommand(t *testing.T) {
 		t.Fatal(out)
 	}
 	out = call(t, b, "run_command", map[string]any{"command": "pwd", "cwd": "src"})
-	if !strings.Contains(out, filepath.Join("my project (v2) & O'Brien", "src")) {
+	// slashed: on Windows the command runs in Git Bash, which prints /c/…
+	if !strings.Contains(out, "my project (v2) & O'Brien/src") {
 		t.Fatal(out)
 	}
 }

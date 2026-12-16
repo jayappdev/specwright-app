@@ -58,7 +58,7 @@ func TestSliceTestedByTheApp(t *testing.T) {
 	h, dir := startSliced(t, "## C1 Build\n- [ ] S1 a: a\n- [ ] S2 b: b\n")
 	fixed := filepath.Join(t.TempDir(), "fixed")
 	// fails until the agent has had one go at it
-	testCommands(t, h, `if [ -f '`+fixed+`' ]; then echo ok; else touch '`+fixed+`'; echo 'OrderTest failed'; exit 3; fi`)
+	testCommands(t, h, posix(`if [ -f '`+fixed+`' ]; then echo ok; else touch '`+fixed+`'; echo 'OrderTest failed'; exit 3; fi`))
 	app := sliceOnce(t, h)
 	if len(app) != 4 || !strings.Contains(app[1], "Test failed (exit 3): the agent fixes it (1 of 3)") || !strings.Contains(app[3], "S1 a: the build and the tests pass") {
 		t.Fatalf("%q", app)
@@ -77,7 +77,8 @@ func TestSliceTestedByTheApp(t *testing.T) {
 // DONE, unticked, with its changes kept.
 func TestSliceNotDoneWhenTestsKeepFailing(t *testing.T) {
 	h, dir := startSliced(t, "## C1 Build\n- [ ] S1 a: a\n- [ ] S2 b: b\n")
-	testCommands(t, h, "echo 'OrderTest failed' && exit 3")
+	// the same in sh and cmd: cmd's echo would print quotes
+	testCommands(t, h, "echo OrderTest failed && exit 3")
 	app := sliceOnce(t, h)
 	// three fixes, then one more by the most capable model, then NOT DONE
 	if len(app) != 10 || !strings.Contains(app[5], "(3 of 3)") || !strings.Contains(app[7], "one more fix by Mock best, the most capable model") ||
@@ -89,7 +90,7 @@ func TestSliceNotDoneWhenTestsKeepFailing(t *testing.T) {
 		t.Fatal("not ticked:", string(b))
 	}
 	log, _ := os.ReadFile(filepath.Join(dir, "slices-log.md"))
-	if !strings.Contains(string(log), "S1 a: NOT DONE. After 4 fixes, `echo 'OrderTest failed' && exit 3` still fails (exit 3): OrderTest failed") {
+	if !strings.Contains(string(log), "S1 a: NOT DONE. After 4 fixes, `echo OrderTest failed && exit 3` still fails (exit 3): OrderTest failed") {
 		t.Fatal(string(log))
 	}
 }
@@ -103,7 +104,7 @@ func TestSliceBuildFailuresHaveTheirOwnFixes(t *testing.T) {
 	count := func(f string, fails int, what string) string {
 		return `c=$(cat '` + f + `' 2>/dev/null || echo 0); c=$((c+1)); echo $c > '` + f + `'; if [ $c -le ` + strconv.Itoa(fails) + ` ]; then echo '` + what + ` failed'; exit 2; fi; echo ok`
 	}
-	if _, err := h.SaveBuildCommands([]CheckCommand{{ID: "build", Label: "Build", Command: count(n+"b", 2, "compile")}, {ID: "test", Label: "Test", Command: count(n+"t", 3, "OrderTest")}}); err != nil {
+	if _, err := h.SaveBuildCommands([]CheckCommand{{ID: "build", Label: "Build", Command: posix(count(n+"b", 2, "compile"))}, {ID: "test", Label: "Test", Command: posix(count(n+"t", 3, "OrderTest"))}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.SkipBuildCheck("the commands are the test's"); err != nil {

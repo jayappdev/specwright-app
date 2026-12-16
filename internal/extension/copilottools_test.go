@@ -17,7 +17,7 @@ await joinSession({
       name: "greet",
       description: "Say hello to someone.",
       parameters: { type: "object", properties: { who: { type: "string", description: "Who to greet" }, loud: { type: "boolean" } }, required: ["who"] },
-      handler: async ({ who, loud }) => { const s = "Hello, " + who + " from " + process.cwd().split("/").pop(); return loud ? s.toUpperCase() : s; },
+      handler: async ({ who, loud }) => { const s = "Hello, " + who + " from " + process.cwd().split(/[\\/]/).pop(); return loud ? s.toUpperCase() : s; },
     },
     {
       name: "fail_politely",

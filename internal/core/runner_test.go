@@ -46,6 +46,7 @@ func TestRunnerModeLeavesBackgroundWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer st.Close() // Windows does not remove an open database
 	// a run from a main window that closed while it ran (no owner recorded)
 	_ = st.SaveRun(store.Run{ID: "old", State: "running", Started: time.Now(), Owner: -1})
 	h, err := New(Options{StoreDir: dir, Agent: "mock", Runner: "report"})

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	_ "modernc.org/sqlite"
@@ -11,9 +12,15 @@ import (
 
 func TestDSNKeepsTheWholePath(t *testing.T) {
 	dir := t.TempDir()
-	a := filepath.Join(dir, "a#1 ?x", "one.db")
-	b := filepath.Join(dir, "a#1 ?x", "two.db")
-	_ = os.MkdirAll(filepath.Dir(a), 0o755)
+	name := "a#1 ?x"
+	if runtime.GOOS == "windows" {
+		name = "a#1 x" // Windows forbids ? in file names
+	}
+	a := filepath.Join(dir, name, "one.db")
+	b := filepath.Join(dir, name, "two.db")
+	if err := os.MkdirAll(filepath.Dir(a), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range []string{a, b} {
 		db, err := sql.Open("sqlite", DSN(p, "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"))
 		if err != nil {

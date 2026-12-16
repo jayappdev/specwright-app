@@ -59,7 +59,11 @@ func TestResolve(t *testing.T) {
 		{"release, all, unsigned", "all", "", "abc123", true, pub, "", false, true},
 		{"release, a typo: core", "dashbords", "", "", true, pub, "", false, true},
 	} {
-		e := resolve(c.list, c.sig, c.commit, c.production, c.key)
+		var ks [][]byte
+		if c.key != nil {
+			ks = [][]byte{c.key}
+		}
+		e := resolve(c.list, c.sig, c.commit, c.production, ks)
 		if Canonical(e.On) != c.want || e.Signed != c.signed || (e.Problem != "") != c.hasProblem {
 			t.Errorf("%s: %+v", c.name, e)
 		}

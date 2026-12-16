@@ -11,7 +11,7 @@ import (
 // A failed history write is reported through the hook, not only returned
 // (callers carry on after it).
 func TestWriteErrorsAreReported(t *testing.T) {
-	s, err := Open(t.TempDir())
+	s, err := openForTest(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

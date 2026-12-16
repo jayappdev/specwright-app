@@ -55,7 +55,7 @@ func TestSliceFormatsItsFiles(t *testing.T) {
 	writeFiles(t, root, map[string]string{"main.go": "package main\n// changed\n", "new.go": "package main\n"})
 	log := filepath.Join(t.TempDir(), "formatted")
 	if _, err := h.SaveBuildCommands([]CheckCommand{{ID: "build", Label: "Build", Command: "echo compiling"}, {ID: "test", Label: "Test", Command: "echo ok"},
-		{ID: formatID, Label: "Format", Command: "echo {files:.go,.txt,.md} > '" + log + "'"}}); err != nil {
+		{ID: formatID, Label: "Format", Command: "echo {files:.go,.txt,.md} > " + shellQuote(log)}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.SkipBuildCheck("the commands are the test's"); err != nil {
@@ -69,7 +69,7 @@ func TestSliceFormatsItsFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal("not formatted:", err)
 	}
-	got := strings.Fields(string(b))
+	got := strings.Fields(strings.ReplaceAll(string(b), `"`, "")) // cmd's echo keeps the quotes
 	if strings.Join(got, " ") != "main.go new.go" {
 		t.Fatalf("formatted %q", got)
 	}

@@ -13,7 +13,8 @@
     scripts\build-windows.ps1 -Features chats,askai   with those optional features
     scripts\build-windows.ps1 -Features all     every feature: the owner's build,
                                                signed with the key file in
-                                               $env:SPECWRIGHT_OWNER_KEY
+                                               $env:SPECWRIGHT_OWNER_KEY, or else
+                                               the owner passphrase, asked for
     scripts\build-windows.cmd ...              the same, from cmd or a double-click
 
   Without -Features the build is the core app: none of the optional

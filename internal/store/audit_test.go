@@ -9,7 +9,7 @@ import (
 
 func TestAuditChainAndRedaction(t *testing.T) {
 	dir := t.TempDir()
-	s, err := Open(dir)
+	s, err := openForTest(t, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +20,7 @@ func TestAuditChainAndRedaction(t *testing.T) {
 		}
 	}
 	// a second store on the same folder (the background runner) follows the chain
-	s2, _ := Open(dir)
+	s2, _ := openForTest(t, dir)
 	if err := s2.Audit(AuditEntry{Action: "flow.review"}); err != nil {
 		t.Fatal(err)
 	}

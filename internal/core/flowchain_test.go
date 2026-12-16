@@ -2,6 +2,7 @@ package core
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -66,7 +67,7 @@ func TestFlowToolChainStepOutputs(t *testing.T) {
 	if out["d"].Status != "done" || out["d"].Output != "" || out["d"].Args["path"] == "" {
 		t.Fatalf("d gets an (empty) input file after a silent step: %+v", out["d"])
 	}
-	if !strings.HasPrefix(out["e"].Output, "hello|") || !strings.HasSuffix(out["e"].Output, "/steps/b/output.txt") {
+	if !strings.HasPrefix(out["e"].Output, "hello|") || !strings.HasSuffix(filepath.ToSlash(out["e"].Output), "/steps/b/output.txt") {
 		t.Fatalf("e: %q", out["e"].Output)
 	}
 	if out["c"].OutputFile == "" {

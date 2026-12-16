@@ -6,7 +6,7 @@ import (
 )
 
 func TestLedgerEntriesReadsOnlyNewRows(t *testing.T) {
-	s, err := Open(t.TempDir())
+	s, err := openForTest(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
