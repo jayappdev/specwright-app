@@ -97,7 +97,7 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	if err != nil || plan.Documents != 2 || plan.ToDo != 2 || plan.Calls != 2 || plan.Parallel != 3 { // the two short documents together, the summary
 		t.Fatalf("%v %+v", err, plan)
 	}
-	if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+	if _, err := h.CondenseKnowledgeBase(kb.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	st := wait()
@@ -152,14 +152,14 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	if p, _ := h.PlanCondense(kb.ID); p.ToDo != 0 {
 		t.Fatalf("%+v", p)
 	}
-	h.CondenseKnowledgeBase(kb.ID)
+	h.CondenseKnowledgeBase(kb.ID, false)
 	if st = wait(); st.Total != 0 || len(st.Docs) != 2 || calls.Load() != 0 {
 		t.Fatalf("%d calls %+v", calls.Load(), st)
 	}
 	// one document changed (and indexed): only it, and the summary again
 	write("shipping.md", "# Shipping\n\nIslands take 2 days now. Parcels over 30 kg go by freight.\n")
 	h.IndexKnowledgeBase(kb.ID)
-	h.CondenseKnowledgeBase(kb.ID)
+	h.CondenseKnowledgeBase(kb.ID, false)
 	st = wait()
 	if st.Total != 1 || calls.Load() != 3 { // the document, a retry for what it dropped, the summary
 		t.Fatalf("%d calls %+v", calls.Load(), st)
@@ -248,7 +248,7 @@ func TestCondenseRunsThreeAtATime(t *testing.T) {
 		}
 		return "## What to do\n- Orders ship from the warehouse.", id, store.Usage{}, nil
 	}
-	if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+	if _, err := h.CondenseKnowledgeBase(kb.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 300; i++ {
@@ -402,7 +402,7 @@ func TestCondenseInSectionsAndReadOnDemand(t *testing.T) {
 	}
 	run := func() CondenseState {
 		t.Helper()
-		if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+		if _, err := h.CondenseKnowledgeBase(kb.ID, false); err != nil {
 			t.Fatal(err)
 		}
 		for i := 0; i < 300; i++ {

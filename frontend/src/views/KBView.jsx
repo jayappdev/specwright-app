@@ -411,7 +411,7 @@ function VersionBar({ v, kb }) {
       </div>
       <p className="muted kbv-ver-note">
         {cond
-          ? "You are seeing the condensed copy the AI wrote from the original. Editing its file changes what the AI reads; condensing again replaces it only when the original changes or it is rejected."
+          ? "You are seeing the condensed copy the AI wrote from the original. Your changes to it are what the AI reads; condensing again redoes a copy you have not edited when its original changes or you reject it, and asks before redoing one you edited."
           : c
             ? "You are seeing the original, as indexed from its source. To change it, edit the source file, then Index again and Condense again (only changed parts are redone)."
             : "You are seeing the original, as indexed from its source. It is not condensed."}

@@ -1,11 +1,16 @@
 // KBSections: a condensed copy section by section (Knowledge › View ›
-// Condensed copy; core kbsections.go). Each section is a card: its title,
-// kind and type, summary and keywords, and its text. You edit one (its
-// classification as fields, its text as Markdown), remove one, add one,
-// or have the AI write one again from the original, with a note on what
-// to change: its new version is shown next to the old, and saved only
-// when you use it. Every change rewrites the page's "On this page" list,
-// the knowledge base's contents and its search, on the backend.
+// Condensed copy; core kbsections.go, kbpage.go). Each section is a card:
+// its title, kind and type, summary and keywords, and its text. You edit
+// one (its classification as fields, its text as Markdown), move it up or
+// down, add one where you want it, remove one, or have the AI write one
+// again from the original, with a note on what to change: its new version
+// is shown next to the old, and saved only when you use it.
+//
+// The whole page can be cut into sections again: by hand, as one text
+// whose ## headings start the sections (their kind and type stay with
+// their titles), or by the AI, whose new sections you see before using
+// them. Every change rewrites the page's "On this page" list, the
+// knowledge base's contents and its search, on the backend.
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { toast, errMsg } from "../store.js";
@@ -18,6 +23,7 @@ import { KINDS, TYPES, kindLabel } from "./kbview.js";
 const openConversation = (id) => import("./Playground.jsx").then((m) => m.openConversation(id));
 
 const REDO_PHASES = ["Reading the original", "Writing the section again", "Checking what it kept"];
+const RESECTION_PHASES = ["Reading the page", "Choosing the sections", "Checking what it kept"];
 
 // a section as the editor holds it
 const draftOf = (s) => ({
@@ -41,6 +47,9 @@ export function KBSections({ kb, name, markdown, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [redo, setRedo] = useState(null); // the AI's new version
   const [whole, setWhole] = useState(false); // the page as it is, not as cards
+  const [addAt, setAddAt] = useState(-1); // where "add" puts the new section (-1: the end)
+  const [pageDoc, setPageDoc] = useState(""); // the page being cut into sections again
+  const [proposal, setProposal] = useState(null); // the AI's new sections
 
   useEffect(() => {
     let live = true;
@@ -58,7 +67,9 @@ export function KBSections({ kb, name, markdown, onChanged }) {
   }, [kb, name]);
 
   const keyOf = (s) => s.doc + "#" + s.index;
-  const close = () => (setOpen(""), setMode(""), setRedo(null), setNote(""));
+  const close = () => (
+    setOpen(""), setMode(""), setRedo(null), setNote(""), setPageDoc(""), setProposal(null), setAddAt(-1)
+  );
   const done = (list, msg) => {
     setSecs(list || []);
     close();
@@ -68,12 +79,16 @@ export function KBSections({ kb, name, markdown, onChanged }) {
 
   const edit = (s) => (setOpen(keyOf(s)), setMode("edit"), setDraft(draftOf(s)), setRedo(null));
   const startRedo = (s) => (setOpen(keyOf(s)), setMode("redo"), setNote(""), setRedo(null));
-  const add = () => {
-    const last = secs[secs.length - 1];
-    setOpen((last?.doc || "") + "#-1");
+  // add: a new section after s (none: at the end of the last page)
+  const add = (s) => {
+    const near = s || secs[secs.length - 1];
+    setOpen((near?.doc || "") + "#-1");
+    setAddAt(s ? s.index + 1 : -1);
     setMode("add");
-    setDraft(draftOf({ kind: last?.kind, type: last?.type }));
+    setDraft(draftOf({ kind: near?.kind, type: near?.type }));
   };
+  const editPage = (doc) => (close(), setPageDoc(doc), setMode("page"));
+  const startResection = (doc) => (close(), setPageDoc(doc), setMode("resection"));
 
   const save = async (s, d) => {
     setBusy(true);
@@ -83,6 +98,7 @@ export function KBSections({ kb, name, markdown, onChanged }) {
         doc: s.doc,
         index: s.index,
         stamp: s.stamp || "",
+        ...(s.index === -1 && s.at >= 0 ? { at: s.at } : {}),
         title: d.title,
         kind: d.kind,
         type: d.type,
@@ -113,6 +129,17 @@ export function KBSections({ kb, name, markdown, onChanged }) {
     }
   };
 
+  const move = async (s, to) => {
+    setBusy(true);
+    try {
+      setSecs((await backend.MoveKBSection(kb, s.doc, s.index, s.stamp, to)) || []);
+      onChanged?.();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+
   const runRedo = async (s) => {
     setBusy(true);
     setRedo(null);
@@ -135,6 +162,7 @@ export function KBSections({ kb, name, markdown, onChanged }) {
   if (!secs.length) return page; // a page without sections: as it is
 
   let lastPart = null;
+  const parts = new Set(secs.map((x) => x.doc)).size > 1; // a long document's parts: each its own page
   return (
     <div className="kbs">
       <div className="kbs-bar">
@@ -142,21 +170,47 @@ export function KBSections({ kb, name, markdown, onChanged }) {
           {secs.length} section{secs.length === 1 ? "" : "s"}
         </b>
         <span className="muted">
-          Edit, remove or write again any section; the page's list and search follow.
+          Edit, move, remove or write again any section; the page's list and search follow.
         </span>
         <span className="kbs-bar-end">
           <button className="btn secondary btn-sm" onClick={() => setWhole(!whole)} aria-pressed={whole}>
             {whole ? "Show as sections" : "Show the whole page"}
           </button>
           {!whole && (
-            <button className="btn secondary btn-sm" onClick={add} disabled={busy || !!mode}>
+            <button className="btn secondary btn-sm" onClick={() => add()} disabled={busy || !!mode}>
               + Add a section
             </button>
           )}
         </span>
       </div>
+      {!whole && !parts && (
+        <PageActions doc={secs[0].doc} busy={busy || !!mode} onEdit={editPage} onResection={startResection} />
+      )}
 
-      {whole ? (
+      {mode === "page" || mode === "resection" ? (
+        <section className="kbs-card on kbs-page">
+          {mode === "page" ? (
+            <PageEditor
+              kb={kb}
+              doc={pageDoc}
+              part={secs.find((x) => x.doc === pageDoc)?.part}
+              proposal={proposal}
+              onSaved={(list) => done(list, "Saved the page's sections.")}
+              onCancel={close}
+            />
+          ) : (
+            <Resection
+              kb={kb}
+              doc={pageDoc}
+              part={secs.find((x) => x.doc === pageDoc)?.part}
+              current={secs.filter((x) => x.doc === pageDoc)}
+              onUsed={(list) => done(list, "Saved the new sections.")}
+              onEdit={(p) => (setProposal(p), setMode("page"))}
+              onCancel={close}
+            />
+          )}
+        </section>
+      ) : whole ? (
         page
       ) : (
         <>
@@ -178,11 +232,26 @@ export function KBSections({ kb, name, markdown, onChanged }) {
             ))}
           </nav>
 
-          {secs.map((s) => {
+          {secs.map((s, i) => {
             const k = keyOf(s);
             const partHead =
-              s.part && s.part !== lastPart ? <h3 className="kbs-part">{(lastPart = s.part)}</h3> : null;
+              s.part && s.part !== lastPart ? (
+                <div className="kbs-part-head">
+                  <h3 className="kbs-part">{(lastPart = s.part)}</h3>
+                  {parts && (
+                    <PageActions
+                      doc={s.doc}
+                      busy={busy || !!mode}
+                      onEdit={editPage}
+                      onResection={startResection}
+                    />
+                  )}
+                </div>
+              ) : null;
             const here = open === k;
+            const prev = secs[i - 1],
+              next = secs[i + 1];
+            const adding = mode === "add" && open === s.doc + "#-1" && addAt === s.index + 1;
             return (
               <div key={k}>
                 {partHead}
@@ -204,6 +273,32 @@ export function KBSections({ kb, name, markdown, onChanged }) {
                         </button>
                         <button className="btn secondary btn-sm" onClick={() => startRedo(s)} disabled={busy}>
                           Redo with AI
+                        </button>
+                        <button
+                          className="icon-btn"
+                          title="Move up"
+                          aria-label={`Move ${s.title} up`}
+                          disabled={busy || !!mode || prev?.doc !== s.doc}
+                          onClick={() => move(s, s.index - 1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          className="icon-btn"
+                          title="Move down"
+                          aria-label={`Move ${s.title} down`}
+                          disabled={busy || !!mode || next?.doc !== s.doc}
+                          onClick={() => move(s, s.index + 1)}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          className="btn secondary btn-sm"
+                          onClick={() => add(s)}
+                          disabled={busy || !!mode}
+                          aria-label={`Add a section below ${s.title}`}
+                        >
+                          + Below
                         </button>
                         <button
                           className="btn secondary btn-sm danger-text"
@@ -234,11 +329,23 @@ export function KBSections({ kb, name, markdown, onChanged }) {
                     />
                   )}
                 </section>
+                {adding && (
+                  <section className="kbs-card on">
+                    <SectionForm
+                      draft={draft}
+                      setDraft={setDraft}
+                      busy={busy}
+                      ok="Add the section"
+                      onSave={() => save({ doc: s.doc, index: -1, stamp: "", at: addAt }, draft)}
+                      onCancel={close}
+                    />
+                  </section>
+                )}
               </div>
             );
           })}
 
-          {mode === "add" && (
+          {mode === "add" && addAt === -1 && (
             <section className="kbs-card on">
               <SectionForm
                 draft={draft}
@@ -459,6 +566,223 @@ function Redo({ s, note, setNote, busy, redo, onRun, onUse, onEdit, onCancel }) 
         </button>
         <button className="btn secondary btn-sm" onClick={onCancel} disabled={busy}>
           Keep the current one
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// PageActions: cut a page into sections again, by hand or with the AI
+function PageActions({ doc, busy, onEdit, onResection }) {
+  return (
+    <div className="kbs-page-actions">
+      <button className="btn secondary btn-sm" onClick={() => onEdit(doc)} disabled={busy}>
+        Edit the whole page
+      </button>
+      <button className="btn secondary btn-sm" onClick={() => onResection(doc)} disabled={busy}>
+        Redo the sections with AI
+      </button>
+    </div>
+  );
+}
+
+// PageEditor: the page as one text, its ## headings the sections; or the
+// AI's new sections (proposal), to change before saving them
+function PageEditor({ kb, doc, part, proposal, onSaved, onCancel }) {
+  const [p, setP] = useState(proposal ? { text: proposal.text, stamp: proposal.stamp } : null);
+  const [text, setText] = useState(proposal?.text || "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (proposal) return;
+    let live = true;
+    backend
+      .KBPage(kb, doc)
+      .then((x) => live && (setP(x), setText(x.text)))
+      .catch((e) => live && setErr(errMsg(e)));
+    return () => {
+      live = false;
+    };
+  }, [kb, doc, proposal]);
+  if (err) return <div className="banner error">{err}</div>;
+  if (!p)
+    return (
+      <p className="muted">
+        <span className="spinner" /> Loading the page…
+      </p>
+    );
+  const count = (text.match(/^##\s/gm) || []).length;
+  const save = async () => {
+    setBusy(true);
+    try {
+      onSaved(await backend.SaveKBPage({ kb, doc, stamp: p.stamp, text, from: proposal?.from || "" }));
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <form
+      className="kbs-form"
+      onSubmit={(e) => (e.preventDefault(), save())}
+      onKeyDown={(e) => e.key === "Escape" && !busy && onCancel()}
+    >
+      <div className="kbs-redo-head">
+        <b>{proposal ? "The AI's new sections" : "The whole page"}</b>
+        {part && <span className="muted">{part}</span>}
+        <span className="muted">Not saved yet.</span>
+      </div>
+      <p className="muted kbs-redo-note">
+        Each <code className="inline-code">##</code> heading starts a section and{" "}
+        <code className="inline-code">###</code> a part of it. Split, merge, move or rename sections here. A
+        section keeps its kind and type by its title; a new or renamed one gets a guess, which you can correct
+        on its card.
+      </p>
+      <label className="field">
+        <span>
+          Text <span className="muted">· {count === 1 ? "1 section" : count + " sections"}</span>
+        </span>
+        <textarea
+          className="kbs-f-body kbs-page-text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={Math.min(30, Math.max(12, text.split("\n").length + 2))}
+          spellCheck
+          autoFocus
+        />
+      </label>
+      <div className="kbs-f-actions">
+        <button type="submit" className="btn primary btn-sm" disabled={busy || !count}>
+          {busy ? <span className="spinner" /> : null} Save the page
+        </button>
+        <button type="button" className="btn secondary btn-sm" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        {!count && <span className="muted">Start each section with a ## heading.</span>}
+      </div>
+    </form>
+  );
+}
+
+// Resection: how to organize the page, then the AI's new sections, to use,
+// edit first, or leave
+function Resection({ kb, doc, part, current, onUsed, onEdit, onCancel }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [r, setR] = useState(null);
+  const run = async () => {
+    setBusy(true);
+    setR(null);
+    try {
+      setR(await backend.ResectionKBPage(kb, doc, note));
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+  const use = async () => {
+    setBusy(true);
+    try {
+      onUsed(await backend.SaveKBPage({ kb, doc, stamp: r.stamp, text: r.text, from: r.from }));
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+  if (!r)
+    return (
+      <div className="kbs-redo">
+        <div className="kbs-redo-head">
+          <b>Redo the sections with AI</b>
+          {part && <span className="muted">{part}</span>}
+        </div>
+        <label className="field">
+          <span>How should the page be organized? (optional)</span>
+          <textarea
+            rows={2}
+            value={note}
+            autoFocus
+            disabled={busy}
+            placeholder="For example: one section per product; rules first, then how-tos; split the long ones"
+            onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run();
+              if (e.key === "Escape" && !busy) onCancel();
+            }}
+          />
+        </label>
+        <p className="muted kbs-redo-note">
+          The AI reorganizes the page's {current.length} sections, keeping its facts: it can split, merge,
+          rename and reorder them. Your edits are its starting point. You see the new sections before anything
+          changes.
+        </p>
+        {busy ? (
+          <AiProgress phases={RESECTION_PHASES} />
+        ) : (
+          <div className="kbs-f-actions">
+            <button className="btn primary btn-sm" onClick={run}>
+              Redo the sections
+            </button>
+            <button className="btn secondary btn-sm" onClick={onCancel}>
+              Cancel
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  const before = current.map((s) => s.title);
+  return (
+    <div className="kbs-redo">
+      <div className="kbs-redo-head">
+        <b>The AI's new sections</b>
+        <span className="muted">
+          {before.length} → {r.sections.length} sections. Not saved yet.
+        </span>
+        {r.run && (
+          <button className="link" onClick={() => openConversation(r.run)}>
+            Open in Ask AI
+          </button>
+        )}
+      </div>
+      {r.lost?.length > 0 && (
+        <div className="banner warn">
+          <b>The page has these now, the new sections do not:</b>{" "}
+          {r.lost.map((m) => (
+            <code key={m} className="inline-code">
+              {m}
+            </code>
+          ))}
+          <span className="muted"> Check that dropping them is right, or edit before using it.</span>
+        </div>
+      )}
+      <ol className="kbs-resect">
+        {r.sections.map((n) => (
+          <li key={n.index}>
+            <details>
+              <summary>
+                <span className={"kbs-dot k-" + n.kind} aria-hidden="true" />
+                <b>{n.title}</b>
+                {KINDS[n.kind] && <span className={"kb-kind k-" + n.kind}>{kindLabel(n.kind, n.type)}</span>}
+                {!before.includes(n.title) && <span className="badge">new</span>}
+                {n.summary && <span className="muted kbs-resect-sum">{n.summary}</span>}
+              </summary>
+              <div className="rich md kbs-body" dangerouslySetInnerHTML={{ __html: mdRender(n.body) }} />
+            </details>
+          </li>
+        ))}
+      </ol>
+      <div className="kbs-f-actions">
+        <button className="btn primary btn-sm" onClick={use} disabled={busy}>
+          {busy ? <span className="spinner" /> : null} Use the new sections
+        </button>
+        <button className="btn secondary btn-sm" onClick={() => onEdit(r)} disabled={busy}>
+          Edit it first
+        </button>
+        <button className="btn secondary btn-sm" onClick={run} disabled={busy}>
+          Try again
+        </button>
+        <button className="btn secondary btn-sm" onClick={onCancel} disabled={busy}>
+          Keep the current ones
         </button>
       </div>
     </div>

@@ -37,7 +37,7 @@ func condensedKB(t *testing.T) (*Hub, string, string) {
 		}
 		return "## Returns\n<!-- kb: business rule | summary: When items come back | keywords: return, refund -->\n\n- Opened items: 30 days.\n- Over 500 EUR: finance (FIN-7).\n\n### Exceptions\n<!-- kb: business rule | summary: What is excluded -->\n\n- None.\n\n## Refund job\n<!-- kb: technical runbook | summary: The nightly job -->\n\n```sh\n## not a heading\nrefund --order <id>\n```\n\nRuns at 02:00.", "run-1", store.Usage{}, nil
 	}
-	if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+	if _, err := h.CondenseKnowledgeBase(kb.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; ; i++ {

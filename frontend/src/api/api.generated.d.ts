@@ -501,6 +501,7 @@ export interface CoreCondensePlan {
   tables: number;
   parallel: number;
   model?: string;
+  edited?: number;
 }
 
 export interface CoreCondenseState {
@@ -538,6 +539,7 @@ export interface CoreCondensedDoc {
   review?: string;
   format?: number;
   edited?: string;
+  changed?: boolean;
 }
 
 export interface CoreCondensedDocument {
@@ -555,6 +557,7 @@ export interface CoreCondensedDocument {
   review?: string;
   format?: number;
   edited?: string;
+  changed?: boolean;
   markdown: string;
   original: string;
 }
@@ -1168,6 +1171,31 @@ export interface CoreKBHit {
   version: string;
 }
 
+export interface CoreKBPage {
+  doc: string;
+  part?: string;
+  text: string;
+  stamp: string;
+}
+
+export interface CoreKBPageSave {
+  kb: string;
+  doc: string;
+  stamp: string;
+  text: string;
+  from?: string;
+}
+
+export interface CoreKBResection {
+  doc: string;
+  text: string;
+  from: string;
+  stamp: string;
+  sections: (CoreKBSection)[];
+  lost?: (string)[];
+  run?: string;
+}
+
 export interface CoreKBSection {
   doc: string;
   part?: string;
@@ -1188,6 +1216,7 @@ export interface CoreKBSectionEdit {
   kb: string;
   doc: string;
   index: number;
+  at?: number | null;
   stamp: string;
   title: string;
   kind: string;
@@ -4108,7 +4137,7 @@ export interface Backend {
   CodeMap(): Promise<CoreCodeMap>;
   Compile(): Promise<CoreBuildResult>;
   Compose(a1: string, a2: string): Promise<string>;
-  CondenseKnowledgeBase(a1: string): Promise<CoreCondenseState>;
+  CondenseKnowledgeBase(a1: string, a2: boolean): Promise<CoreCondenseState>;
   CondenseStatus(a1: string): Promise<CoreCondenseState>;
   CondensedDocument(a1: string, a2: string): Promise<CoreCondensedDocument>;
   ConfluencePage(a1: string, a2: string): Promise<CoreConfluencePageDoc>;
@@ -4216,6 +4245,7 @@ export interface Backend {
   InitSpecKit(a1: string, a2: string): Promise<CoreSpecKitSetup>;
   InspectTool(a1: ExtensionExtension): Promise<CoreToolInspect>;
   KBAddons(): Promise<(CoreKBAddon)[]>;
+  KBPage(a1: string, a2: string): Promise<CoreKBPage>;
   KBSections(a1: string, a2: string): Promise<(CoreKBSection)[]>;
   KeepRunAsTest(a1: string, a2: string): Promise<CoreFlowState>;
   KeychainAvailable(): Promise<boolean>;
@@ -4246,6 +4276,7 @@ export interface Backend {
   MetricsValue(): Promise<CoreValueSettings>;
   ModelMultipliers(): Promise<Record<string, number>>;
   Models(): Promise<(CoreAgentModels)[]>;
+  MoveKBSection(a1: string, a2: string, a3: number, a4: string, a5: number): Promise<(CoreKBSection)[]>;
   MoveToUserPreferences(a1: string, a2: string): Promise<CoreUserPreferences>;
   NewDashboard(a1: string): Promise<DashboardDashboard | null>;
   NewFlow(a1: string): Promise<FlowFlow | null>;
@@ -4309,6 +4340,7 @@ export interface Backend {
   ReportTimeSaved(a1: string, a2: number): Promise<CoreRunHours>;
   RequestHomeMove(): Promise<CoreHomeStatus>;
   RerunFromStep(a1: CoreRerunRequest): Promise<FlowrunFlowRunState>;
+  ResectionKBPage(a1: string, a2: string, a3: string): Promise<CoreKBResection>;
   ResetPersona(a1: string): Promise<(HarnessPersona)[]>;
   ResetWorkflow(): Promise<void>;
   RestoreDashboardVersion(a1: string, a2: string): Promise<DashboardDashboard | null>;
@@ -4346,6 +4378,7 @@ export interface Backend {
   SaveFlow(a1: FlowFlow): Promise<CoreFlowState>;
   SaveFlowVersion(a1: string, a2: FlowFlow): Promise<CoreFlowState>;
   SaveHousekeeping(a1: CoreHousekeepingSettings): Promise<CoreHousekeepingSettings>;
+  SaveKBPage(a1: CoreKBPageSave): Promise<(CoreKBSection)[]>;
   SaveKBSection(a1: CoreKBSectionEdit): Promise<(CoreKBSection)[]>;
   SaveKnowledgeBase(a1: CoreKnowledgeBase): Promise<CoreKnowledgeBase>;
   SaveKnowledgeNotes(a1: CoreKnowledgeNotes): Promise<WorkflowstudioSavedNotes>;

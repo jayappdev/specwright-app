@@ -7010,7 +7010,12 @@ export function createMockBackend(methods) {
           .map((d) => d.name),
       );
       const toDo = parts.filter((d) => !done.has(d.name)).length;
+      // of those, the ones you edited by hand: kept unless you choose otherwise
+      const edited = ((db.condense || {})[id]?.docs || []).filter(
+        (d) => d.edited && d.file && !done.has(d.name),
+      ).length;
       return {
+        edited,
         documents: docs.length,
         parts: parts.length,
         split: new Set(parts.filter((p) => p.doc).map((p) => p.doc)).size,
@@ -7030,12 +7035,15 @@ export function createMockBackend(methods) {
       const st = (db.condense || {})[id];
       if (st) st.stop = true;
     },
-    async CondenseKnowledgeBase(id) {
+    async CondenseKnowledgeBase(id, redoEdited) {
       const kb = (db.kbs || []).find((k) => k.id === id);
       if (!kb?.indexed) throw new Error("index it first: condensing reads its documents as indexed");
       db.condense ||= {};
       const prev = db.condense[id] || { docs: [] };
-      prev.docs = prev.docs.filter((d) => d.review !== "rejected" && d.format === 2); // done again
+      // done again, unless you edited it by hand and did not ask to redo those
+      prev.docs = prev.docs.filter(
+        (d) => (d.review !== "rejected" && d.format === 2) || (d.edited && d.file && !redoEdited),
+      );
       const have = new Set(prev.docs.map((d) => d.name));
       const todo = condenseParts(kbDocs(kb).filter((d) => d.kind !== "table")).filter(
         (d) => !have.has(d.name),

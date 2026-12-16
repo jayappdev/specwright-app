@@ -47,7 +47,7 @@ func TestCondenseInTheKnowledgeSkillFormat(t *testing.T) {
 		t.Fatal("still condensing")
 		return CondenseState{}
 	}
-	if _, err := h.CondenseKnowledgeBase(kb.ID); err != nil {
+	if _, err := h.CondenseKnowledgeBase(kb.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	st := wait()

@@ -505,3 +505,55 @@
 :root[data-mode="dark"] .kbs-dot.k-technical {
   background: #9887ef;
 }
+
+/* cutting a page into sections again (KBSections: PageActions, PageEditor, Resection) */
+.kbs-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kbs-part-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kbs-page-text {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.kbs-resect {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 4px;
+}
+.kbs-resect summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  cursor: pointer;
+  padding: 3px 0;
+}
+.kbs-resect-sum {
+  flex-basis: 100%;
+  font-size: 12px;
+  padding-left: 14px;
+}
+.kbs-resect .kbs-body {
+  margin: 4px 0 8px 14px;
+}
+.kbs-actions .icon-btn {
+  min-width: 26px;
+}
+.kbs-actions .icon-btn:disabled {
+  opacity: 0.35;
+}
+.kbs-page > .kbs-redo {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}

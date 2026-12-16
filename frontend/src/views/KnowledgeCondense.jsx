@@ -14,7 +14,7 @@
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
-import { confirmDialog } from "../Dialog.jsx";
+import { askFields, confirmDialog } from "../Dialog.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { FileLink } from "../FileLinks.jsx";
 import { ago } from "../lib/time.js";
@@ -94,8 +94,29 @@ async function start(kb) {
     { title: `Condense ${kb.name}?`, ok: "Condense" },
   );
   if (!ok) return;
+  // documents you edited by hand: kept, unless you choose to lose the edits
+  let redoEdited = false;
+  if (plan.edited) {
+    const KEEP = "Keep my edits",
+      REDO = "Condense them again (my edits are lost)";
+    const got = await askFields("Documents you edited", {
+      message: `You edited ${plan.edited === 1 ? "one document" : plan.edited + " documents"} by hand that would be condensed again (${plan.edited === 1 ? "its original changed, or you rejected it" : "their originals changed, or you rejected them"}).`,
+      ok: "Condense",
+      fields: [
+        {
+          name: "edited",
+          label: "Your edited documents",
+          options: [KEEP, REDO],
+          value: KEEP,
+          required: true,
+        },
+      ],
+    });
+    if (!got) return;
+    redoEdited = got.edited === REDO;
+  }
   try {
-    cs()[kb.id] = await backend.CondenseKnowledgeBase(kb.id);
+    cs()[kb.id] = await backend.CondenseKnowledgeBase(kb.id, redoEdited);
     update();
   } catch (e) {
     toast(errMsg(e), "error");
@@ -266,6 +287,15 @@ export function CondensedView({ d, kb, onChanged }) {
           </span>
         )}
       </div>
+      {d.changed ? (
+        <div className="banner warn">
+          The original changed since this copy was condensed. It was kept because you edited it. To pick up
+          the change, use ⋯ › Condense again and choose to condense your edited documents again, or edit the
+          sections here.
+        </div>
+      ) : d.edited ? (
+        <p className="muted">You edited this copy. Condensing again keeps it unless you choose otherwise.</p>
+      ) : null}
       {d.missing?.length > 0 ? (
         <div className="banner warn kc-missing">
           <b>In the original but not found in the condensed version:</b>

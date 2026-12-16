@@ -153,10 +153,13 @@ sections as a card: its title, kind and type (business or technical), its
 summary and keywords, and its text. A row of links at the top jumps to each
 one; **Show the whole page** shows the page as the AI reads it.
 
-- **Edit** changes a section: its title, kind, type, summary and keywords as
-  fields, and its text as Markdown (### headings for its parts).
+- **Edit** changes a section: its title (to rename it), kind, type, summary
+  and keywords as fields, and its text as Markdown (### headings for its
+  parts).
+- **↑** and **↓** move a section up or down in its page.
+- **+ Below** adds a section right under that one; **+ Add a section** adds
+  one at the end of the page.
 - **Remove** takes a section out. The original document keeps it.
-- **+ Add a section** adds one at the end of the page.
 - **Redo with AI** has the AI write the section again from the original
   document, with an optional note on what to change ("shorter", "add the
   limits"). Its new version shows under the current one, with any number,
@@ -164,12 +167,31 @@ one; **Show the whole page** shows the page as the AI reads it.
   until you choose **Use the new version** (or **Edit it first**). The
   request is in Ask AI.
 
+To change how the page is cut into sections in one go:
+
+- **Edit the whole page** opens it as one text. Each `##` heading starts a
+  section and `###` a part of it: split a section by adding a heading,
+  merge two by removing one, move text, or rename a heading. A section
+  keeps its kind and type by its title; a new or renamed one gets a guess,
+  which you correct on its card.
+- **Redo the sections with AI** has the AI reorganize the page, keeping its
+  facts, with an optional note on how ("one section per product", "rules
+  first"). It starts from the page as it is, your edits included. You see
+  the new list of sections, what each holds, and anything the page has now
+  that they lack; then **Use the new sections**, **Edit it first** (in the
+  whole-page editor), **Try again**, or keep the current ones.
+
+A long document condensed in parts has these two buttons on each part.
+
 Each change rewrites the page's own index ("On this page"), the knowledge
 base's contents and its search, so the AI reads what you see. A change made
 while the page changed elsewhere is refused: open the document again.
-Condensing again replaces your changes only when the original document
-changes (or the copy is rejected); sections cannot be changed while the
-knowledge base is condensing.
+Sections cannot be changed while the knowledge base is condensing.
+
+A copy you changed counts as edited. **Condense again** keeps it, even when
+its original changes or you reject it, unless you choose to condense your
+edited documents again too (it asks, and their edits are then lost). An
+edited copy whose original changed says so above its sections.
 
 ## Business and technical knowledge
 
