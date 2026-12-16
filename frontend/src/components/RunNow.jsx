@@ -1,7 +1,7 @@
 // RunNow: the Now tab of a step's run. One or two sentences on what the
 // agent is doing at the moment and how far it has got, rewritten as each
 // event comes in, for following a long step without reading Activity.
-import { toolPhrase, phaseOf } from "../AiProgress.jsx";
+import { toolPhrase, phaseOf } from "../lib/aiPhase.js";
 
 // 36m 15s, 1h 02m, 8s
 const dur = (ms) => {
