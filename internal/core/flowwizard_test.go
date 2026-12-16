@@ -178,3 +178,44 @@ func TestWizardRunsADraftForReal(t *testing.T) {
 		t.Fatalf("%+v", ws.Drafts[0])
 	}
 }
+
+// The AI's questions are only about what is still unclear: one about a
+// requirement it marks clear is dropped. Each carries why it is asked and a
+// suggested answer, which stands in for an answer the user skips.
+func TestWizardAsksOnlyWhatNeedsClarifying(t *testing.T) {
+	h, s := designHub(t)
+	s.replies = []string{`{"title": "Blockers", "requirements": [
+  {"id": "R1", "text": "Run the quality gate every morning at 08:00", "status": "clear"},
+  {"id": "R2", "text": "Send the report", "status": "not-clear", "unclear": "to whom?"}],
+ "questions": [
+  {"id": "Q1", "req": "R1", "topic": "constraint", "text": "What time should it run?", "kind": "text"},
+  {"id": "Q2", "req": "R2", "topic": "output", "text": "Where should the report go?", "kind": "choice", "options": ["Show it", "Email the team"], "why": "the destination decides the last step", "suggested": "email the team"},
+  {"id": "Q3", "topic": "secret", "text": "Does the gate need a token?", "kind": "yesno", "suggested": "yes"},
+  {"id": "Q4", "req": "R2", "topic": "output", "text": "Which format?", "kind": "choice", "options": ["Markdown", "HTML"], "suggested": "PDF"}],
+ "inputs": [], "outputs": [], "constraints": [], "secrets": []}`}
+	ws, err := h.WizardStart("Every morning at 8, send the gate's blockers", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ws.Questions) != 3 || ws.Questions[0].Text != "Where should the report go?" {
+		t.Fatalf("the question about a clear requirement is dropped: %+v", ws.Questions)
+	}
+	q := ws.Questions[0]
+	if q.Why != "the destination decides the last step" || q.Suggested != "Email the team" {
+		t.Fatalf("why and the suggestion, named as its option: %+v", q)
+	}
+	if ws.Questions[1].Suggested != "Yes" || ws.Questions[2].Suggested != "" {
+		t.Fatalf("yes/no suggestion %q; a suggestion that is not an option is dropped: %q", ws.Questions[1].Suggested, ws.Questions[2].Suggested)
+	}
+	if !strings.Contains(s.prompts[0], `"suggested"`) || !strings.Contains(s.prompts[0], "ONLY when you cannot reasonably decide it yourself") {
+		t.Fatal("the AI is asked for suggestions and to ask only what it cannot decide")
+	}
+	// skipped: the AI is told to take the suggestion
+	s.replies = []string{wizUnderstand2}
+	if _, err := h.WizardClarify(ws.ID, WizardEdit{Answers: map[string]string{ws.Questions[1].ID: "No"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s.prompts[1], "Where should the report go?\n  Assume: Email the team") {
+		t.Fatal("a skipped question's suggestion reaches the AI:", s.prompts[1])
+	}
+}

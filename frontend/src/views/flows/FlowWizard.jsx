@@ -341,112 +341,150 @@ function Requirements({ s }) {
   );
 }
 
-// --- 2 clarify: requirements, NOT-CLEAR ones, questions, the flow's spec ---------------
+// --- 2 clarify: the questions that still need you, then everything in one place -------
+
+const TOPICS = {
+  requirement: ["Requirement", Icon.info],
+  input: ["Input", Icon.inputs],
+  output: ["Result", Icon.upload],
+  constraint: ["Rule or limit", Icon.clock],
+  secret: ["Secret", Icon.lock],
+};
 
 function Clarify({ s }) {
   const w = wz();
   const [answers, setAnswers] = useState({});
   const [reqs, setReqs] = useState(null); // edited requirements
+  const [reopened, setReopened] = useState(() => new Set()); // answered questions being changed
   useEffect(() => {
     setAnswers(Object.fromEntries(s.questions.map((q) => [q.id, q.answer || ""])));
     setReqs(null);
+    setReopened(new Set());
   }, [s.updated]);
   const list = reqs || s.requirements;
-  const open = s.questions.filter((q) => !q.answer);
-  const answered = s.questions.filter((q) => q.answer);
-  const changed = reqs !== null || s.questions.some((q) => (answers[q.id] || "") !== (q.answer || ""));
+  const byId = Object.fromEntries(list.map((r) => [r.id, r]));
+  // Only what still needs clarifying: a question about a requirement that is
+  // clear now (the AI's or your own edit) needs no answer.
+  const needed = (q) => !(q.req && byId[q.req] && byId[q.req].status !== "not-clear");
+  const open = s.questions.filter((q) => reopened.has(q.id) || (!q.answer && needed(q)));
+  const answered = s.questions.filter((q) => q.answer && !reopened.has(q.id));
+  const val = (q) => answers[q.id] || "";
+  const filled = open.filter((q) => val(q).trim()).length;
+  const canSuggest = open.filter((q) => q.suggested && !val(q).trim());
+  const changed = reqs !== null || s.questions.some((q) => val(q) !== (q.answer || ""));
   const edit = () => ({ answers, ...(reqs ? { requirements: reqs } : {}) });
   const unclear = list.filter((r) => r.status === "not-clear").length;
-  const setReq = (i, patch) => {
-    const next = list.map((r, k) => (k === i ? { ...r, ...patch } : r));
-    setReqs(next);
-  };
+  const setAnswer = (id, v) => setAnswers({ ...answers, [id]: v });
   return (
     <>
-      <h4>
-        Requirements{" "}
-        <span className="muted u-fw-normal">
-          · {list.length - unclear} clear{unclear ? `, ${unclear} not clear` : ""}
-        </span>
-      </h4>
-      <ul className="fwz-reqs">
-        {list.map((r, i) => (
-          <li key={r.id} className={r.status === "not-clear" ? "unclear" : ""}>
-            <span className={"badge " + (r.status === "not-clear" ? "badge-warn" : "badge-ok")}>
-              {r.status === "not-clear" ? "NOT-CLEAR" : "CLEAR"}
-            </span>{" "}
-            <code className="inline-code" data-nofile>
-              {r.id}
-            </code>{" "}
-            <input
-              className="fwz-req-text"
-              value={r.text}
-              aria-label={`Requirement ${r.id}`}
-              onChange={(e) => setReq(i, { text: e.target.value })}
+      {open.length > 0 ? (
+        <section className="fwz-asks" aria-label="Questions to clarify">
+          <header className="fwz-asks-head">
+            <div>
+              <h3>
+                {open.length === 1 ? "One thing to settle" : `${open.length} things to settle`} before the
+                plan
+              </h3>
+              <p className="muted">
+                Only what the AI cannot decide on its own. Skip any: it then goes with its suggestion.
+              </p>
+            </div>
+            <div className="fwz-asks-progress">
+              <span>
+                {filled} of {open.length} answered
+              </span>
+              <span className="fwz-meter" aria-hidden="true">
+                <i style={{ width: `${(100 * filled) / open.length}%` }} />
+              </span>
+              {canSuggest.length > 0 && (
+                <button
+                  className="link"
+                  onClick={() =>
+                    setAnswers({
+                      ...answers,
+                      ...Object.fromEntries(canSuggest.map((q) => [q.id, q.suggested])),
+                    })
+                  }
+                >
+                  Use the suggestions
+                </button>
+              )}
+            </div>
+          </header>
+          {open.map((q, i) => (
+            <QuestionCard
+              key={q.id}
+              n={i + 1}
+              q={q}
+              req={byId[q.req]}
+              v={val(q)}
+              set={(v) => setAnswer(q.id, v)}
             />
-            <button
-              className="link"
-              title={r.status === "not-clear" ? "Mark it clear" : "Mark it not clear"}
-              onClick={() =>
-                setReq(
-                  i,
-                  r.status === "not-clear" ? { status: "clear", unclear: "" } : { status: "not-clear" },
-                )
-              }
-            >
-              {r.status === "not-clear" ? "Mark clear" : "Not clear"}
-            </button>
-            <button
-              className="link"
-              aria-label={`Remove ${r.id}`}
-              onClick={() => setReqs(list.filter((_, k) => k !== i))}
-            >
-              <Icon.x />
-            </button>
-            {r.status === "not-clear" && r.unclear && (
-              <div className="muted fwz-unclear">Not clear: {r.unclear}</div>
-            )}
-          </li>
-        ))}
-      </ul>
-      <button
-        className="link"
-        onClick={() => setReqs([...list, { id: "R" + (list.length + 1), text: "", status: "clear" }])}
-      >
-        + Add a requirement
-      </button>
+          ))}
+        </section>
+      ) : (
+        <div className="fwz-allclear">
+          <Icon.check />
+          <div>
+            <b>Nothing left to clarify.</b>{" "}
+            <span className="muted">Check the summary below, then continue to the plan.</span>
+          </div>
+        </div>
+      )}
 
-      {open.length > 0 && (
-        <>
-          <h4>Questions</h4>
-          <div className="fwz-questions">
-            {open.map((q) => (
-              <Question
-                key={q.id}
-                q={q}
-                v={answers[q.id] || ""}
-                set={(v) => setAnswers({ ...answers, [q.id]: v })}
+      <section className="fwz-summary" aria-label="Everything so far">
+        <h3>Everything so far</h3>
+        <div className="fwz-sum-block">
+          <h4>
+            Requirements{" "}
+            <span className="muted u-fw-normal">
+              · {list.length - unclear} clear{unclear ? `, ${unclear} to clarify` : ""}
+            </span>
+          </h4>
+          <ul className="fwz-reqs">
+            {list.map((r, i) => (
+              <ReqRow
+                key={r.id + i}
+                r={r}
+                set={(patch) => setReqs(list.map((x, k) => (k === i ? { ...x, ...patch } : x)))}
+                remove={() => setReqs(list.filter((_, k) => k !== i))}
               />
             ))}
+          </ul>
+          <button
+            className="link"
+            onClick={() =>
+              setReqs([...list, { id: "R" + (list.length + 1), text: "", status: "clear", fresh: true }])
+            }
+          >
+            + Add a requirement
+          </button>
+        </div>
+        {answered.length > 0 && (
+          <div className="fwz-sum-block">
+            <h4>Your answers</h4>
+            <dl className="fwz-answers">
+              {answered.map((q) => (
+                <div key={q.id}>
+                  <dt>{q.text}</dt>
+                  <dd>
+                    {q.answer.split("\n").join(", ")}
+                    <button
+                      className="link"
+                      onClick={() => setReopened(new Set([...reopened, q.id]))}
+                      aria-label={`Change the answer to: ${q.text}`}
+                    >
+                      Change
+                    </button>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
-        </>
-      )}
-      {answered.length > 0 && (
-        <details>
-          <summary className="muted">Answered ({answered.length})</summary>
-          <div className="fwz-questions">
-            {answered.map((q) => (
-              <Question
-                key={q.id}
-                q={q}
-                v={answers[q.id] || ""}
-                set={(v) => setAnswers({ ...answers, [q.id]: v })}
-              />
-            ))}
-          </div>
-        </details>
-      )}
-      <Spec s={s} />
+        )}
+        <Spec s={s} />
+      </section>
+
       <div className="row-actions fwz-actions">
         <button
           className="btn primary"
@@ -461,7 +499,7 @@ function Clarify({ s }) {
           disabled={!!w.busy}
           title={
             unclear || open.length
-              ? "The AI makes reasonable assumptions for what is unclear and says so in the plan"
+              ? "The AI goes with its suggestions for what is unanswered and says so in the plan"
               : "Write the plan"
           }
           onClick={() =>
@@ -496,72 +534,170 @@ function Clarify({ s }) {
   );
 }
 
-function Question({ q, v, set }) {
+// ReqRow: a requirement as a line of text; the pencil edits it.
+function ReqRow({ r, set, remove }) {
+  const [editing, setEditing] = useState(!!r.fresh);
+  const unclear = r.status === "not-clear";
+  return (
+    <li className={unclear ? "unclear" : ""}>
+      <span
+        className={"fwz-dot " + (unclear ? "warn" : "ok")}
+        title={unclear ? "To clarify" : "Clear"}
+        aria-label={unclear ? "To clarify" : "Clear"}
+      >
+        {unclear ? "?" : <Icon.check />}
+      </span>
+      <span className="fwz-req-id">{r.id}</span>
+      <div className="fwz-req-body">
+        {editing ? (
+          <input
+            className="fwz-req-text"
+            value={r.text}
+            autoFocus
+            aria-label={`Requirement ${r.id}`}
+            onChange={(e) => set({ text: e.target.value })}
+            onBlur={() => r.text.trim() && setEditing(false)}
+            onKeyDown={(e) => e.key === "Enter" && r.text.trim() && setEditing(false)}
+          />
+        ) : (
+          <span className="fwz-req-text-view">{r.text}</span>
+        )}
+        {unclear && r.unclear && <div className="fwz-req-note">To clarify: {r.unclear}</div>}
+      </div>
+      <span className="fwz-req-tools">
+        <button
+          className="icon-btn"
+          title="Edit"
+          aria-label={`Edit ${r.id}`}
+          onClick={() => setEditing(true)}
+        >
+          <Icon.pencil />
+        </button>
+        <button
+          className="link"
+          onClick={() => set(unclear ? { status: "clear", unclear: "" } : { status: "not-clear" })}
+        >
+          {unclear ? "Mark clear" : "Not clear"}
+        </button>
+        <button className="icon-btn" title="Remove" aria-label={`Remove ${r.id}`} onClick={remove}>
+          <Icon.x />
+        </button>
+      </span>
+    </li>
+  );
+}
+
+// QuestionCard: one question, its reason, and the answers as tiles.
+function QuestionCard({ n, q, req, v, set }) {
   const opts = q.options || [];
   const picked = new Set(v.split("\n").filter(Boolean));
+  const [label, TopicIcon] = TOPICS[q.topic] || TOPICS.requirement;
+  const why = q.why || (req?.status === "not-clear" ? req.unclear : "");
+  const done = !!v.trim();
+  const tag = (o) => o === q.suggested && <span className="fwz-suggested">Suggested</span>;
   let field;
   if ((q.kind === "choice" || q.kind === "yesno") && opts.length) {
     const other = v && !opts.includes(v);
     field = (
-      <div className="chips" role="radiogroup" aria-label={q.text}>
+      <div
+        className={"fwz-opts" + (q.kind === "yesno" ? " yesno" : "")}
+        role="radiogroup"
+        aria-label={q.text}
+      >
         {opts.map((o) => (
           <button
             key={o}
             type="button"
             role="radio"
             aria-checked={v === o}
-            className={"chip" + (v === o ? " on" : "")}
+            className={"fwz-opt" + (v === o ? " on" : "")}
             onClick={() => set(v === o ? "" : o)}
           >
-            {o}
+            <span className="fwz-radio" aria-hidden="true" />
+            <span className="fwz-opt-text">{o}</span>
+            {tag(o)}
           </button>
         ))}
         {q.kind === "choice" && (
-          <input
-            className="fwz-other"
-            value={other ? v : ""}
-            placeholder="Something else…"
-            aria-label={`Another answer to: ${q.text}`}
-            onChange={(e) => set(e.target.value)}
-          />
+          <label className={"fwz-opt fwz-opt-other" + (other ? " on" : "")}>
+            <span className="fwz-radio" aria-hidden="true" />
+            <input
+              value={other ? v : ""}
+              placeholder="Something else…"
+              aria-label={`Another answer to: ${q.text}`}
+              onChange={(e) => set(e.target.value)}
+            />
+          </label>
         )}
       </div>
     );
   } else if (q.kind === "multichoice" && opts.length) {
     field = (
-      <div className="mc-list" role="group" aria-label={q.text}>
+      <div className="fwz-opts" role="group" aria-label={q.text}>
         {opts.map((o) => (
-          <label key={o} className="check">
+          <label key={o} className={"fwz-opt" + (picked.has(o) ? " on" : "")}>
             <input
               type="checkbox"
+              className="fwz-check"
               checked={picked.has(o)}
               onChange={(e) => {
                 const next = new Set(picked);
                 e.target.checked ? next.add(o) : next.delete(o);
                 set(opts.filter((x) => next.has(x)).join("\n"));
               }}
-            />{" "}
-            {o}
+            />
+            <span className="fwz-opt-text">{o}</span>
+            {tag(o)}
           </label>
         ))}
       </div>
     );
   } else {
-    field = <textarea rows={2} value={v} aria-label={q.text} onChange={(e) => set(e.target.value)} />;
+    field = (
+      <div className="fwz-text-answer">
+        <textarea
+          rows={2}
+          value={v}
+          aria-label={q.text}
+          placeholder={q.suggested ? `e.g. ${q.suggested}` : "Your answer"}
+          onChange={(e) => set(e.target.value)}
+        />
+        {q.suggested && !done && (
+          <button className="link" onClick={() => set(q.suggested)}>
+            Use the suggestion
+          </button>
+        )}
+      </div>
+    );
   }
   return (
-    <div className="fwz-q">
-      <div>
-        <b>{q.text}</b>{" "}
-        {q.req && (
-          <code className="inline-code" data-nofile>
-            {q.req}
-          </code>
-        )}{" "}
-        {q.topic && q.topic !== "requirement" && <span className="badge">{q.topic}</span>}
+    <article className={"fwz-card" + (done ? " done" : "")}>
+      <div className="fwz-card-head">
+        <span className="fwz-qnum" aria-hidden="true">
+          {done ? <Icon.check /> : n}
+        </span>
+        <div className="fwz-card-title">
+          <div className="fwz-card-q">{q.text}</div>
+          <div className="fwz-card-meta">
+            <span className="fwz-topic">
+              <TopicIcon /> {label}
+            </span>
+            {req && (
+              <span className="fwz-about" title={req.text}>
+                About {req.id}: {req.text}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
+      {why && <p className="fwz-why">{why}</p>}
       {field}
-    </div>
+      {!done && q.suggested && (
+        <p className="fwz-assume">
+          Skip it and the AI goes with <b>{q.suggested}</b>.
+        </p>
+      )}
+    </article>
   );
 }
 

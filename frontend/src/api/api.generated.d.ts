@@ -2147,6 +2147,8 @@ export interface CoreWizQuestion {
   text: string;
   kind?: string;
   options?: (string)[];
+  why?: string;
+  suggested?: string;
   answer?: string;
   round?: number;
 }

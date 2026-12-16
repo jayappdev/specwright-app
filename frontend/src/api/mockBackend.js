@@ -2623,6 +2623,7 @@ export function createMockBackend(methods) {
         unclear: "where the result goes and in which format",
       });
       const last = s.requirements[s.requirements.length - 1].id;
+      // only what the request leaves open, each with why and a suggestion
       s.questions = [
         {
           id: "Q1",
@@ -2631,6 +2632,8 @@ export function createMockBackend(methods) {
           text: "Where should the result go?",
           kind: "choice",
           options: ["Show it in the app", "Save it as a file", "Copy it to the clipboard"],
+          why: "It decides the flow's last step.",
+          suggested: /send|team|mail/.test(q) ? "Save it as a file" : "Show it in the app",
           round,
         },
         {
@@ -2640,6 +2643,8 @@ export function createMockBackend(methods) {
           text: "Which format do you want?",
           kind: "choice",
           options: ["Markdown", "HTML", "JSON", "CSV"],
+          why: "Readers and other tools need different formats.",
+          suggested: "Markdown",
           round,
         },
         {
@@ -2648,18 +2653,21 @@ export function createMockBackend(methods) {
           text: "Does any tool need a password, token or API key?",
           kind: "yesno",
           options: ["Yes", "No"],
-          round,
-        },
-        {
-          id: "Q4",
-          topic: "constraint",
-          text: /every|daily|morning|week/.test(q)
-            ? "What time should it run?"
-            : "Anything it must not do, or a limit on how much it reports?",
-          kind: "text",
+          why: "A secret is asked for safely when the flow runs, never saved in it.",
+          suggested: "No",
           round,
         },
       ];
+      if (/every|daily|morning|week/.test(q) && !/\d/.test(q))
+        s.questions.push({
+          id: "Q4",
+          topic: "constraint",
+          text: "What time should it run?",
+          kind: "text",
+          why: "The request says how often, not when.",
+          suggested: "08:00 on weekdays",
+          round,
+        });
       s.spec = {
         inputs: /ticket|jira/.test(q)
           ? [{ name: "ticket", type: "text", description: "The ticket key", required: true }]

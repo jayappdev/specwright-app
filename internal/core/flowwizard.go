@@ -91,8 +91,12 @@ type WizQuestion struct {
 	Text    string   `json:"text"`
 	Kind    string   `json:"kind,omitempty"` // text | choice | multichoice | yesno
 	Options []string `json:"options,omitempty"`
-	Answer  string   `json:"answer,omitempty"`
-	Round   int      `json:"round,omitempty"` // the clarify round that asked it
+	// Why: what the AI cannot decide without the answer, in a line.
+	Why string `json:"why,omitempty"`
+	// Suggested: the AI's best guess, used when the question is skipped.
+	Suggested string `json:"suggested,omitempty"`
+	Answer    string `json:"answer,omitempty"`
+	Round     int    `json:"round,omitempty"` // the clarify round that asked it
 }
 
 // WizSpec is what the flow takes and gives, and its constraints.
@@ -746,11 +750,15 @@ func (s *WizardSession) brief() string {
 	var open []string
 	for _, q := range s.Questions {
 		if q.Answer == "" {
-			open = append(open, fmt.Sprintf("- %s: %s", q.ID, q.Text))
+			line := fmt.Sprintf("- %s: %s", q.ID, q.Text)
+			if q.Suggested != "" {
+				line += "\n  Assume: " + q.Suggested
+			}
+			open = append(open, line)
 		}
 	}
 	if len(open) > 0 {
-		b.WriteString("\nQUESTIONS NOT ANSWERED YET (the user skipped them; make a reasonable assumption and say so):\n" + strings.Join(open, "\n") + "\n")
+		b.WriteString("\nQUESTIONS NOT ANSWERED YET (the user skipped them; take the assumption given, or a reasonable one, and say so):\n" + strings.Join(open, "\n") + "\n")
 	}
 	sp, _ := json.Marshal(s.Spec)
 	fmt.Fprintf(&b, "\nINPUTS, OUTPUTS, CONSTRAINTS AND SECRETS SO FAR:\n%s\n", sp)
@@ -773,7 +781,7 @@ func toolList(tools []designTool) string {
 const wizUnderstandFormat = `Reply with ONLY this JSON, no explanation and no code fences:
 {"title": "<a short name for the flow>",
  "requirements": [{"id": "R1", "text": "<one requirement, plain words>", "status": "clear|not-clear", "unclear": "<when not-clear: what is missing or ambiguous>"}],
- "questions": [{"id": "Q1", "req": "<the requirement id it clarifies, if any>", "topic": "requirement|input|output|constraint|secret", "text": "<the question>", "kind": "text|choice|multichoice|yesno", "options": ["<for choice and multichoice>"]}],
+ "questions": [{"id": "Q1", "req": "<the requirement id it clarifies, if any>", "topic": "requirement|input|output|constraint|secret", "text": "<the question>", "kind": "text|choice|multichoice|yesno", "options": ["<for choice and multichoice>"], "why": "<one short line: what you cannot decide without the answer>", "suggested": "<your best answer; for choice and yesno one of the options>"}],
  "inputs": [{"name": "<input name: letters, digits, _>", "type": "text|multiline|secret|number|boolean|date|datetime|choice|multichoice|file|files|clipboard", "description": "...", "required": true}],
  "outputs": [{"name": "...", "type": "md|txt|html|csv|json", "description": "...", "destination": "show|save to <path>|call <tool>|clipboard"}],
  "constraints": ["<limits, rules, performance, what must not happen>"],
@@ -797,11 +805,11 @@ This flow repeats work the user ALREADY DID in a conversation (above: their ques
 `)
 	} else if first {
 		b.WriteString(`
-Derive the requirements from what the user wants: one per line, specific and testable. Mark a requirement "not-clear" when something needed to build it is missing or ambiguous (which data, how much, what format, where it goes, when it should stop, what counts as success…), and say what in "unclear". Ask questions (at most 8) for every not-clear requirement and for what the flow needs to take as input, give as output, its constraints, and any passwords, tokens or API keys it needs — prefer choice / yesno questions with good options when you can guess them. Propose the inputs, outputs, constraints and secrets you can already see.
+Derive the requirements from what the user wants: one per line, specific and testable. Mark a requirement "not-clear" when something needed to build it is missing or ambiguous (which data, how much, what format, where it goes, when it should stop, what counts as success…), and say what in "unclear". Ask a question ONLY when you cannot reasonably decide it yourself and a wrong guess would build the wrong flow: for anything with a sensible default (a format, a limit, a name), decide it, mark the requirement "clear" and say what you decided in its text. Every question clarifies a not-clear requirement (give its id in "req") or a missing input, output, constraint or secret the flow cannot work without; never ask about something the request already says. At most 5 questions, the most important first; an empty list when nothing is open. Prefer choice / yesno questions with good options, say in "why" what you cannot decide without the answer, and give your best answer in "suggested". Propose the inputs, outputs, constraints and secrets you can already see.
 `)
 	} else {
 		b.WriteString(`
-Update the requirements with the user's answers: keep the ids, mark a requirement "clear" once the answers settle it, reword it to include what was decided, add requirements the answers reveal. Ask NEW questions only for what is still not clear (at most 6, none already answered; an empty list when everything is clear). Update the inputs, outputs, constraints and secrets.
+Update the requirements with the user's answers: keep the ids, mark a requirement "clear" once the answers settle it, reword it to include what was decided, add requirements the answers reveal. Ask NEW questions only for what is still not clear and you cannot reasonably decide yourself (at most 4, none already answered, each with "why" and "suggested"; an empty list when everything is clear). Update the inputs, outputs, constraints and secrets.
 `)
 	}
 	if extra != "" {
@@ -857,9 +865,16 @@ Update the requirements with the user's answers: keep the ids, mark a requiremen
 		}
 	}
 	s.Questions = kept
+	clear := map[string]bool{}
+	for _, r := range s.Requirements {
+		clear[r.ID] = r.Status == ReqClear
+	}
 	for _, q := range got.Questions {
 		if strings.TrimSpace(q.Text) == "" || seen[strings.ToLower(q.Text)] {
 			continue
+		}
+		if q.Req != "" && clear[q.Req] {
+			continue // about a requirement the AI itself marks clear: nothing to clarify
 		}
 		n++
 		q.ID = fmt.Sprintf("Q%d", n)
@@ -871,6 +886,10 @@ Update the requirements with the user's answers: keep the ids, mark a requiremen
 		}
 		if q.Kind == "yesno" {
 			q.Options = []string{"Yes", "No"}
+		}
+		q.Why, q.Suggested = clipText(q.Why, 200), clipText(strings.TrimSpace(q.Suggested), 300)
+		if q.Kind == "choice" || q.Kind == "yesno" {
+			q.Suggested = optionNamed(q.Options, q.Suggested) // a suggestion the buttons can show, or none
 		}
 		s.Questions = append(s.Questions, q)
 	}
@@ -1241,4 +1260,15 @@ func (h *Hub) retryDraft(d *WizDraft) {
 			d.Issues = append(d.Issues, flow.Issue{Level: "error", Message: "Trial run with sample data failed"})
 		}
 	}
+}
+
+// optionNamed is the option that v names, ignoring case ("" when none
+// does).
+func optionNamed(opts []string, v string) string {
+	for _, o := range opts {
+		if strings.EqualFold(o, v) {
+			return o
+		}
+	}
+	return ""
 }
