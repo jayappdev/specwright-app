@@ -267,16 +267,70 @@
 .fwz-actions {
   flex-wrap: wrap;
 }
+/* Drafts: one card per draft flow, in the order they were made */
 .fwz-drafts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
   gap: 10px;
 }
 .fwz-draft.discarded {
   opacity: 0.6;
+  border-left-color: var(--border);
 }
-.fwz-draft.applied {
-  border-color: var(--ok);
+.fwz-draft.trouble {
+  border-left-color: var(--warn);
+}
+.fwz-draft-body {
+  display: grid;
+  gap: 8px;
+  padding-left: 34px;
+  min-width: 0;
+}
+.fwz-draft-body p {
+  margin: 0;
+}
+.fwz-draft-body .row-actions {
+  margin: 2px 0 0;
+}
+.fwz-draft-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+.fwz-draft-facts dt {
+  color: var(--muted);
+}
+.fwz-draft-facts dd {
+  margin: 0;
+}
+.fwz-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fwz-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.fwz-state.ok {
+  color: var(--ok);
+}
+.fwz-state.warn {
+  color: var(--warn);
+}
+/* run, revise or apply one draft: a panel inside its card */
+.fwz-inset {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
 }
 .fwz-run summary {
   cursor: pointer;
