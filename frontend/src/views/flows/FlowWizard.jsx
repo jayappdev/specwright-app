@@ -22,6 +22,12 @@ import { ModelPicker } from "../../ModelPicker.jsx";
 import { WizardSessions } from "./WizardSessions.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
 import { ContentView } from "../../ContentView.jsx";
+import {
+  QuestionsHead,
+  QuestionCard as Card,
+  AnswerTiles,
+  TextAnswer,
+} from "../../components/QuestionCards.jsx";
 import { toolRef } from "../../lib/flowNames.js";
 import { fl, loadList, openFlow, save, StepIcon, tools } from "./model.jsx";
 import { PathChips, TrialReport, openDesigner } from "./AIDesigner.jsx";
@@ -378,39 +384,22 @@ function Clarify({ s }) {
   return (
     <>
       {open.length > 0 ? (
-        <section className="fwz-asks" aria-label="Questions to clarify">
-          <header className="fwz-asks-head">
-            <div>
-              <h3>
-                {open.length === 1 ? "One thing to settle" : `${open.length} things to settle`} before the
-                plan
-              </h3>
-              <p className="muted">
-                Only what the AI cannot decide on its own. Skip any: it then goes with its suggestion.
-              </p>
-            </div>
-            <div className="fwz-asks-progress">
-              <span>
-                {filled} of {open.length} answered
-              </span>
-              <span className="fwz-meter" aria-hidden="true">
-                <i style={{ width: `${(100 * filled) / open.length}%` }} />
-              </span>
-              {canSuggest.length > 0 && (
-                <button
-                  className="link"
-                  onClick={() =>
+        <section className="qa-asks" aria-label="Questions to clarify">
+          <QuestionsHead
+            title={`${open.length === 1 ? "One thing to settle" : `${open.length} things to settle`} before the plan`}
+            sub="Only what the AI cannot decide on its own. Skip any: it then goes with its suggestion."
+            filled={filled}
+            total={open.length}
+            suggest={
+              canSuggest.length > 0
+                ? () =>
                     setAnswers({
                       ...answers,
                       ...Object.fromEntries(canSuggest.map((q) => [q.id, q.suggested])),
                     })
-                  }
-                >
-                  Use the suggestions
-                </button>
-              )}
-            </div>
-          </header>
+                : null
+            }
+          />
           {open.map((q, i) => (
             <QuestionCard
               key={q.id}
@@ -423,7 +412,7 @@ function Clarify({ s }) {
           ))}
         </section>
       ) : (
-        <div className="fwz-allclear">
+        <div className="qa-allclear">
           <Icon.check />
           <div>
             <b>Nothing left to clarify.</b>{" "}
@@ -590,114 +579,69 @@ function ReqRow({ r, set, remove }) {
 // QuestionCard: one question, its reason, and the answers as tiles.
 function QuestionCard({ n, q, req, v, set }) {
   const opts = q.options || [];
-  const picked = new Set(v.split("\n").filter(Boolean));
   const [label, TopicIcon] = TOPICS[q.topic] || TOPICS.requirement;
   const why = q.why || (req?.status === "not-clear" ? req.unclear : "");
-  const done = !!v.trim();
-  const tag = (o) => o === q.suggested && <span className="fwz-suggested">Suggested</span>;
+  const tags = { tag: (o) => o === q.suggested, tagLabel: "Suggested" };
   let field;
   if ((q.kind === "choice" || q.kind === "yesno") && opts.length) {
-    const other = v && !opts.includes(v);
+    const other = !!v && !opts.includes(v);
     field = (
-      <div
-        className={"fwz-opts" + (q.kind === "yesno" ? " yesno" : "")}
-        role="radiogroup"
-        aria-label={q.text}
-      >
-        {opts.map((o) => (
-          <button
-            key={o}
-            type="button"
-            role="radio"
-            aria-checked={v === o}
-            className={"fwz-opt" + (v === o ? " on" : "")}
-            onClick={() => set(v === o ? "" : o)}
-          >
-            <span className="fwz-radio" aria-hidden="true" />
-            <span className="fwz-opt-text">{o}</span>
-            {tag(o)}
-          </button>
-        ))}
-        {q.kind === "choice" && (
-          <label className={"fwz-opt fwz-opt-other" + (other ? " on" : "")}>
-            <span className="fwz-radio" aria-hidden="true" />
-            <input
-              value={other ? v : ""}
-              placeholder="Something else…"
-              aria-label={`Another answer to: ${q.text}`}
-              onChange={(e) => set(e.target.value)}
-            />
-          </label>
-        )}
-      </div>
+      <AnswerTiles
+        label={q.text}
+        options={opts}
+        picked={[v]}
+        pick={(o) => set(v === o ? "" : o)}
+        yesno={q.kind === "yesno"}
+        {...tags}
+        other={q.kind === "choice" ? { value: other ? v : "", on: other, set } : null}
+      />
     );
   } else if (q.kind === "multichoice" && opts.length) {
+    const picked = v.split("\n").filter(Boolean);
     field = (
-      <div className="fwz-opts" role="group" aria-label={q.text}>
-        {opts.map((o) => (
-          <label key={o} className={"fwz-opt" + (picked.has(o) ? " on" : "")}>
-            <input
-              type="checkbox"
-              className="fwz-check"
-              checked={picked.has(o)}
-              onChange={(e) => {
-                const next = new Set(picked);
-                e.target.checked ? next.add(o) : next.delete(o);
-                set(opts.filter((x) => next.has(x)).join("\n"));
-              }}
-            />
-            <span className="fwz-opt-text">{o}</span>
-            {tag(o)}
-          </label>
-        ))}
-      </div>
+      <AnswerTiles
+        label={q.text}
+        options={opts}
+        picked={picked}
+        multiple
+        pick={(o) => {
+          const next = picked.includes(o) ? picked.filter((x) => x !== o) : [...picked, o];
+          set(opts.filter((x) => next.includes(x)).join("\n"));
+        }}
+        {...tags}
+      />
     );
   } else {
-    field = (
-      <div className="fwz-text-answer">
-        <textarea
-          rows={2}
-          value={v}
-          aria-label={q.text}
-          placeholder={q.suggested ? `e.g. ${q.suggested}` : "Your answer"}
-          onChange={(e) => set(e.target.value)}
-        />
-        {q.suggested && !done && (
-          <button className="link" onClick={() => set(q.suggested)}>
-            Use the suggestion
-          </button>
-        )}
-      </div>
-    );
+    field = <TextAnswer label={q.text} value={v} set={set} suggestion={q.suggested} />;
   }
   return (
-    <article className={"fwz-card" + (done ? " done" : "")}>
-      <div className="fwz-card-head">
-        <span className="fwz-qnum" aria-hidden="true">
-          {done ? <Icon.check /> : n}
-        </span>
-        <div className="fwz-card-title">
-          <div className="fwz-card-q">{q.text}</div>
-          <div className="fwz-card-meta">
-            <span className="fwz-topic">
-              <TopicIcon /> {label}
+    <Card
+      n={n}
+      text={q.text}
+      done={!!v.trim()}
+      why={why}
+      meta={
+        <>
+          <span className="qa-topic">
+            <TopicIcon /> {label}
+          </span>
+          {req && (
+            <span className="qa-about" title={req.text}>
+              About {req.id}: {req.text}
             </span>
-            {req && (
-              <span className="fwz-about" title={req.text}>
-                About {req.id}: {req.text}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-      {why && <p className="fwz-why">{why}</p>}
+          )}
+        </>
+      }
+      assume={
+        q.suggested && (
+          <>
+            Skip it and the AI goes with <b>{q.suggested}</b>.
+          </>
+        )
+      }
+    >
       {field}
-      {!done && q.suggested && (
-        <p className="fwz-assume">
-          Skip it and the AI goes with <b>{q.suggested}</b>.
-        </p>
-      )}
-    </article>
+    </Card>
   );
 }
 
@@ -838,60 +782,181 @@ function Plan({ s }) {
         </button>
       </>
     );
+  const info = s.planInfo || {};
+  // The flow's parts: the components when the AI gave them, else its steps.
+  const parts = info.components?.length
+    ? info.components
+    : (info.steps || []).map((x) => ({ name: x, kind: "" }));
+  const used = info.tools || [];
+  const news = info.newTools || [];
+  const risks = info.risks || [];
   return (
     <>
-      {s.notes?.length > 0 && <div className="banner">{s.notes.join(" ")}</div>}
-      {s.planInfo?.tools?.length > 0 && (
-        <div className="fwz-tools">
-          <span className="muted">Tools in context:</span>{" "}
-          {s.planInfo.tools.map((t) => (
-            <span key={t.name} className="chip" title={t.why}>
-              <StepIcon n={{ type: "tool", tool: t.name }} tools={tools()} size={16} /> {toolRef(t.name)}
-            </span>
-          ))}
+      <header className="qa-head">
+        <div>
+          <h3>How the flow will work</h3>
+          <p className="muted">
+            {parts.length ? `${parts.length} part${parts.length === 1 ? "" : "s"}` : "The plan"}
+            {used.length ? `, using ${used.length} of your tool${used.length === 1 ? "" : "s"}` : ""}
+            {news.length ? `, and ${news.length} tool${news.length === 1 ? "" : "s"} to create first` : ""}.
+            Read it, change what you like, then build drafts to try.
+          </p>
+        </div>
+      </header>
+      {s.notes?.length > 0 && (
+        <div className="fwz-note">
+          <Icon.info /> <span>{s.notes.join(" ")}</span>
         </div>
       )}
-      <Components info={s.planInfo} />
-      <div className="row-actions">
-        <button className="link" onClick={() => setEdit(!edit)}>
-          {edit ? "Show the plan" : "Edit the plan"}
-        </button>
-      </div>
-      {edit ? (
-        <>
-          <textarea
-            rows={18}
-            className="fwz-plan-edit"
-            value={text}
-            aria-label="The plan"
-            onChange={(e) => setText(e.target.value)}
-          />
-          <div className="row-actions">
-            <button
-              className="btn primary"
-              disabled={text === s.plan}
-              onClick={async () => {
-                await call("", () => backend.WizardUpdate(s.id, { plan: text }));
-                setEdit(false);
-              }}
-            >
-              Save the plan
-            </button>
-          </div>
-        </>
-      ) : (
-        <ContentView title="Plan" text={s.plan} format="md" />
+
+      {parts.length > 0 && (
+        <ol className="fwz-parts" aria-label="The flow's parts">
+          {parts.map((c, i) => (
+            <li key={i} className="qa-card fwz-part">
+              <span className="qa-num" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span className="fwz-part-icon" aria-hidden="true">
+                <StepIcon n={partNode(c)} tools={tools()} size={22} />
+              </span>
+              <div className="qa-card-title">
+                <div className="qa-q">{c.name}</div>
+                <div className="qa-meta">
+                  {c.kind && <span className="qa-topic">{KINDS[c.kind] || c.kind}</span>}
+                  {c.tool && <span>{toolRef(c.tool)}</span>}
+                  {c.inputs?.length > 0 && <span>Driven by {c.inputs.join(", ")}</span>}
+                </div>
+                {c.why && <p className="fwz-part-why">{c.why}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
       )}
-      <Spec s={s} editSecrets />
-      <div className="fwz-iter">
+
+      {used.length > 0 && (
+        <section className="fwz-sum-block">
+          <h4>Your tools it uses</h4>
+          <div className="fwz-tool-tiles">
+            {used.map((t) => (
+              <div key={t.name} className="fwz-tool-tile">
+                <StepIcon n={{ type: "tool", tool: t.name }} tools={tools()} size={22} />
+                <div>
+                  <b>{toolRef(t.name)}</b>
+                  {t.why && <div className="muted">{t.why}</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {news.length > 0 && (
+        <section className="fwz-sum-block">
+          <h4>Tools to create first</h4>
+          <p className="muted fl-help">
+            The project has no tool for these yet. Each is planned for general use, driven by its parameters
+            (the request's values are only their defaults). Create them, then build the drafts.
+          </p>
+          {news.map((t) => (
+            <article key={t.name} className="qa-card fwz-newtool">
+              <div className="qa-card-head">
+                <span className="fwz-part-icon" aria-hidden="true">
+                  <Icon.tool />
+                </span>
+                <div className="qa-card-title">
+                  <div className="qa-q">{t.name}</div>
+                  <div>{t.desc}</div>
+                  {t.params?.length > 0 && (
+                    <div className="fwz-params">
+                      {t.params.map((p) => (
+                        <span key={p.name} className="fwz-param" title={p.desc || ""}>
+                          <b>{p.name}</b>
+                          {p.required ? "" : "?"} <span className="muted">{p.type || "string"}</span>
+                          {p.default ? <span className="muted"> = {p.default}</span> : null}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {t.output && <div className="muted">Prints: {t.output}</div>}
+                </div>
+                <button className="btn secondary small" onClick={() => createTool(t)}>
+                  <Icon.spark /> Create this tool
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {risks.length > 0 && (
+        <section className="fwz-risks" aria-label="Watch out for">
+          <h4>
+            <Icon.warn /> Watch out for
+          </h4>
+          <ul>
+            {risks.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="fwz-summary" aria-label="The plan in full">
+        <div className="fwz-sum-head">
+          <h3>The plan in full</h3>
+          {!edit && (
+            <button className="btn secondary small" onClick={() => setEdit(true)}>
+              <Icon.pencil /> Edit the plan
+            </button>
+          )}
+        </div>
+        {edit ? (
+          <>
+            <textarea
+              rows={18}
+              className="fwz-plan-edit"
+              value={text}
+              aria-label="The plan"
+              onChange={(e) => setText(e.target.value)}
+            />
+            <div className="row-actions">
+              <button
+                className="btn primary"
+                disabled={text === s.plan}
+                onClick={async () => {
+                  await call("", () => backend.WizardUpdate(s.id, { plan: text }));
+                  setEdit(false);
+                }}
+              >
+                Save the plan
+              </button>
+              <button
+                className="link"
+                onClick={() => {
+                  setText(s.plan || "");
+                  setEdit(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <ContentView title="Plan" text={s.plan} format="md" />
+        )}
+        <Spec s={s} editSecrets />
+      </section>
+
+      <section className="qa-card fwz-revise" aria-label="Changes to the plan">
+        <div className="qa-q">Want changes?</div>
         <textarea
           rows={2}
           value={fb}
-          placeholder="Ask for changes to the plan, e.g. read the token from an environment variable in CI; send the report to the team channel"
+          placeholder="e.g. read the token from an environment variable in CI; send the report to the team channel"
           aria-label="Changes to the plan"
           onChange={(e) => setFb(e.target.value)}
         />
-        <div className="row-actions fwz-actions">
+        <div>
           <button
             className="btn secondary"
             disabled={!fb.trim() || !!w.busy}
@@ -899,100 +964,38 @@ function Plan({ s }) {
           >
             <Icon.spark /> Revise the plan
           </button>
-          <label className="muted">
-            Drafts{" "}
-            <select value={n} onChange={(e) => setN(+e.target.value)} aria-label="How many drafts">
-              {[1, 2, 3, 4].map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          <button
-            className="btn primary"
-            disabled={!!w.busy}
-            onClick={() => call("drafts", () => backend.WizardDraft(s.id, n, ""))}
-          >
-            Build draft flows from the plan →
-          </button>
         </div>
+      </section>
+
+      <div className="row-actions fwz-actions">
+        <button
+          className="btn primary"
+          disabled={!!w.busy}
+          onClick={() => call("drafts", () => backend.WizardDraft(s.id, n, ""))}
+        >
+          Build draft flows from the plan →
+        </button>
+        <label className="muted">
+          Drafts{" "}
+          <select value={n} onChange={(e) => setN(+e.target.value)} aria-label="How many drafts">
+            {[1, 2, 3, 4].map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </label>
       </div>
     </>
   );
 }
 
-// Components: the planned flow in small parts with the inputs that drive
-// them, and the tools to create (general, with parameters).
-function Components({ info }) {
-  const comps = info?.components || [],
-    news = info?.newTools || [];
-  if (!comps.length && !news.length) return null;
-  return (
-    <div className="fwz-spec">
-      {comps.length > 0 && (
-        <div className="u-span-all">
-          <h4>Reusable components</h4>
-          <ul>
-            {comps.map((c, i) => (
-              <li key={i}>
-                <b>{c.name}</b> {c.kind && <span className="badge">{c.kind}</span>}{" "}
-                {c.tool && (
-                  <code className="inline-code" data-nofile>
-                    {toolRef(c.tool)}
-                  </code>
-                )}
-                {c.inputs?.length > 0 && (
-                  <span className="muted">
-                    {" "}
-                    · driven by{" "}
-                    {c.inputs.map((x) => (
-                      <code key={x} className="inline-code" data-nofile>
-                        {x}{" "}
-                      </code>
-                    ))}
-                  </span>
-                )}
-                {c.why && <div className="muted">{c.why}</div>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {news.length > 0 && (
-        <div className="u-span-all">
-          <h4>Tools to create</h4>
-          <p className="muted fl-help">
-            The project has no tool for these yet. Each is planned for general use, driven by its parameters
-            (the request's values are only their defaults). Create them, then build the drafts.
-          </p>
-          <ul>
-            {news.map((t) => (
-              <li key={t.name}>
-                <code className="inline-code" data-nofile>
-                  {t.name}
-                </code>{" "}
-                {t.desc}
-                {t.params?.length > 0 && (
-                  <div className="muted">
-                    Parameters:{" "}
-                    {t.params
-                      .map(
-                        (p) =>
-                          `${p.name}${p.required ? "*" : ""} (${p.type}${p.default ? `, default ${p.default}` : ""})`,
-                      )
-                      .join(", ")}
-                  </div>
-                )}
-                {t.output && <div className="muted">Prints: {t.output}</div>}
-                <button className="btn secondary small" onClick={() => createTool(t)}>
-                  <Icon.spark /> Create this tool
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
+// the kinds of a plan's parts, in plain words
+const KINDS = { tool: "Your tool", "new tool": "Tool to create", step: "Data step", ai: "AI step" };
+
+// partNode: a plan part as a step, for its icon
+function partNode(c) {
+  if (c.kind === "tool" || c.kind === "new tool" || c.tool) return { type: "tool", tool: c.tool || c.name };
+  if (c.kind === "ai") return { type: "ai" };
+  return { type: "transform" };
 }
 
 // createTool opens Tools › New with the planned tool described, for the AI

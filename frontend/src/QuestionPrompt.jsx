@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Logo } from "./Logo.jsx";
+import { QuestionsHead, QuestionCard, AnswerTiles, TextAnswer } from "./components/QuestionCards.jsx";
 
 // a question answered in words only
 const textOnly = (q) => q.allowOther && !(q.options || []).length;
@@ -75,10 +76,13 @@ export function QuestionPrompt() {
     done();
   };
   const set = (q, a) => setAns({ ...ans, [q.id]: { ...(ans[q.id] || { selected: [] }), ...a } });
-  const unanswered = (req.questions || []).filter((q) => {
+  const qs = req.questions || [];
+  const isAnswered = (q) => {
     const a = ans[q.id];
-    return !q.optional && (!a || (!a.selected.length && !(a.useOther && a.other.trim())));
-  });
+    return !!a && (a.selected.length > 0 || !!(a.useOther && a.other.trim()));
+  };
+  const unanswered = qs.filter((q) => !q.optional && !isAnswered(q));
+  const optionalLeft = qs.filter((q) => q.optional && !isAnswered(q)).length;
   const flow = S.flowRuns[req.run];
   return (
     <div className="modal-scrim" role="presentation">
@@ -131,8 +135,13 @@ export function QuestionPrompt() {
           )}
         </p>
         {req.intro && <p>{req.intro}</p>}
-        <div className="qp-list">
-          {(req.questions || []).map((q, i) => {
+        <div className="qa-asks">
+          <QuestionsHead
+            title={qs.length === 1 ? "One question" : `${qs.length} questions`}
+            filled={qs.length - unanswered.length - optionalLeft}
+            total={qs.length}
+          />
+          {qs.map((q, i) => {
             const a = ans[q.id] || { selected: [], other: "", useOther: false };
             const pick = (o) => {
               if (q.multiple)
@@ -142,75 +151,54 @@ export function QuestionPrompt() {
               else set(q, { selected: [o], useOther: false });
             };
             return (
-              <fieldset key={q.id} className="qp-q">
-                <legend>
-                  <span className="qp-n">{i + 1}</span> {q.question}
-                  {q.multiple && <span className="muted"> · choose any</span>}
-                </legend>
-                {(q.options || []).map((o) => {
-                  const rec = (q.recommended || []).includes(o);
-                  return (
-                    <label key={o} className={"qp-opt" + (a.selected.includes(o) ? " on" : "")}>
-                      <input
-                        type={q.multiple ? "checkbox" : "radio"}
-                        name={"qp-" + req.id + "-" + q.id}
-                        checked={a.selected.includes(o)}
-                        onChange={() => pick(o)}
-                      />
-                      <span>{o}</span>
-                      {rec && <span className="badge badge-ok">Recommended</span>}
-                    </label>
-                  );
-                })}
-                {q.why && (
-                  <p className="muted qp-why">
-                    <b>Why the recommendation:</b> {q.why}
-                  </p>
-                )}
-                {textOnly(q) && (
-                  <textarea
-                    className="qp-text"
-                    rows={2}
-                    value={a.other || ""}
-                    aria-label={q.question}
-                    placeholder={q.optional ? "Optional" : "Your answer"}
-                    onChange={(e) => set(q, { other: e.target.value, useOther: true, selected: [] })}
+              <QuestionCard
+                key={q.id}
+                n={i + 1}
+                text={q.question}
+                done={isAnswered(q)}
+                meta={
+                  [q.multiple && "Choose any", q.optional && !/optional/i.test(q.question) && "Optional"]
+                    .filter(Boolean)
+                    .join(" · ") || null
+                }
+                why={q.why && <>Why the recommendation: {q.why}</>}
+              >
+                {(q.options || []).length > 0 && (
+                  <AnswerTiles
+                    label={q.question}
+                    options={q.options}
+                    picked={a.selected}
+                    pick={pick}
+                    multiple={q.multiple}
+                    tag={(o) => (q.recommended || []).includes(o)}
+                    tagLabel={req.for ? "Default" : "Recommended"}
+                    other={
+                      q.allowOther
+                        ? {
+                            value: a.other || "",
+                            on: !!a.useOther,
+                            toggle: () => set(q, { useOther: !a.useOther }),
+                            set: (t) =>
+                              set(q, { other: t, useOther: true, ...(q.multiple ? {} : { selected: [] }) }),
+                          }
+                        : null
+                    }
                   />
                 )}
-                {q.allowOther && !textOnly(q) && (
-                  <label className="qp-opt qp-other">
-                    <input
-                      type={q.multiple ? "checkbox" : "radio"}
-                      name={"qp-" + req.id + "-" + q.id}
-                      checked={!!a.useOther}
-                      onChange={() =>
-                        set(q, q.multiple ? { useOther: !a.useOther } : { useOther: true, selected: [] })
-                      }
-                    />
-                    <span>Other:</span>
-                    <input
-                      type="text"
-                      value={a.other || ""}
-                      placeholder="Your own answer"
-                      aria-label={"Your own answer to: " + q.question}
-                      onChange={(e) =>
-                        set(q, {
-                          other: e.target.value,
-                          useOther: true,
-                          ...(q.multiple ? {} : { selected: [] }),
-                        })
-                      }
-                    />
-                  </label>
+                {textOnly(q) && (
+                  <TextAnswer
+                    label={q.question}
+                    value={a.other || ""}
+                    placeholder={q.optional ? "Optional" : "Your answer"}
+                    set={(t) => set(q, { other: t, useOther: true, selected: [] })}
+                  />
                 )}
-              </fieldset>
+              </QuestionCard>
             );
           })}
         </div>
         {unanswered.length > 0 && (
-          <p className="muted">
-            Not answered yet: {unanswered.map((q) => (req.questions || []).indexOf(q) + 1).join(", ")}
-          </p>
+          <p className="muted">Not answered yet: {unanswered.map((q) => qs.indexOf(q) + 1).join(", ")}</p>
         )}
         <div className="row-actions">
           <button className="btn primary" type="submit" disabled={busy || unanswered.length > 0}>

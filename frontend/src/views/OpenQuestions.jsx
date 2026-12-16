@@ -6,7 +6,8 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { QuestionsHead, QuestionCard, AnswerTiles, TextAnswer } from "../components/QuestionCards.jsx";
+import { splitOptions } from "../lib/questionOptions.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -61,13 +62,12 @@ export function OpenQuestionsCard({ st, waiting, autopilot }) {
     }
   };
   return (
-    <section className="card wf-open-q" aria-label="Open questions">
-      <header>
-        <Icon.warn />
-        <div>
-          <b>{plural(qs.length, "open question", "open questions")}</b>
-          <p className="muted">
-            {st.title} could not settle {qs.length === 1 ? "this" : "these"} without you
+    <section className="wf-open-q qa-asks" aria-label="Open questions">
+      <QuestionsHead
+        title={`${st.title} needs you on ${plural(qs.length, "open question", "open questions")}`}
+        sub={
+          <>
+            It could not settle {qs.length === 1 ? "this" : "these"} on its own
             {oq.doc ? (
               <>
                 {" "}
@@ -76,24 +76,32 @@ export function OpenQuestionsCard({ st, waiting, autopilot }) {
             ) : null}
             . Answer what you can: {waiting ? "the step updates its document" : "the step runs again"} with
             your answers{autopilot && st.status === "done" ? ". Autopilot waits for them" : ""}.
-          </p>
-        </div>
-      </header>
-      <ol>
-        {qs.map((q) => (
-          <li key={q}>
-            <label className="field">
-              <span>{q}</span>
-              <textarea
-                rows={2}
-                value={answers[q] || ""}
-                placeholder="Your answer"
-                onChange={(e) => ((answers[q] = e.target.value), update())}
+          </>
+        }
+        filled={n}
+        total={qs.length}
+      />
+      {qs.map((q, i) => {
+        const { text, options } = splitOptions(q);
+        const v = answers[q] || "";
+        const set = (x) => ((answers[q] = x), update());
+        const other = !!v && !options.includes(v);
+        return (
+          <QuestionCard key={q} n={i + 1} text={text} done={!!v.trim()}>
+            {options.length ? (
+              <AnswerTiles
+                label={text}
+                options={options}
+                picked={[v]}
+                pick={(o) => set(v === o ? "" : o)}
+                other={{ value: other ? v : "", on: other, set }}
               />
-            </label>
-          </li>
-        ))}
-      </ol>
+            ) : (
+              <TextAnswer label={text} value={v} set={set} />
+            )}
+          </QuestionCard>
+        );
+      })}
       <div className="wf-open-q-actions">
         <button className="btn primary" disabled={!n || oq.busy} onClick={send}>
           {oq.busy

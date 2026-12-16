@@ -1,0 +1,215 @@
+/* Questions for you, as cards: the same look wherever the app asks
+   (the flow wizard, an agent's questions, a step's open questions). Each
+   card holds the question, why it is asked, and the answers as tiles. */
+.qa-asks {
+  display: grid;
+  gap: 12px;
+}
+.qa-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px 16px;
+}
+.qa-head h3,
+.fwz-summary h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.qa-head p {
+  margin: 2px 0 0;
+}
+.qa-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.qa-meter {
+  width: 90px;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+  overflow: hidden;
+}
+.qa-meter i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  transition: width 0.2s ease;
+}
+.qa-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid color-mix(in srgb, var(--link) 70%, var(--border));
+  border-radius: var(--radius, 10px);
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.qa-card.done {
+  border-left-color: var(--ok);
+}
+.qa-card-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.qa-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--link);
+  background: color-mix(in srgb, var(--link) 14%, transparent);
+}
+.qa-card.done .qa-num {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.qa-card-title {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.qa-q {
+  font-weight: 600;
+  font-size: 14px;
+}
+.qa-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+.qa-topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.qa-topic svg {
+  width: 13px;
+  height: 13px;
+}
+.qa-about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.qa-why {
+  margin: 0;
+  padding-left: 34px;
+  color: var(--muted);
+}
+.qa-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  padding-left: 34px;
+}
+.qa-opts.yesno {
+  grid-template-columns: repeat(2, minmax(0, 160px));
+}
+.qa-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.qa-opt:hover {
+  border-color: color-mix(in srgb, var(--btn-bg) 60%, var(--border));
+}
+.qa-opt.on {
+  border-color: var(--btn-bg);
+  background: color-mix(in srgb, var(--btn-bg) 12%, var(--bg));
+}
+.qa-opt:focus-visible,
+.qa-opt:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.qa-opt-text {
+  flex: 1;
+  min-width: 0;
+}
+.qa-radio {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+}
+.qa-opt.on .qa-radio {
+  border: 4px solid var(--btn-bg);
+}
+.qa-check {
+  flex: none;
+  margin: 0;
+  accent-color: var(--btn-bg);
+}
+.qa-opt-other input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.qa-opt-other input:focus {
+  outline: none;
+}
+.qa-tag {
+  flex: none;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.qa-text-answer {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding-left: 34px;
+}
+.qa-text-answer textarea {
+  width: 100%;
+}
+.qa-assume {
+  margin: 0;
+  padding-left: 34px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.qa-allclear {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--border));
+  border-radius: var(--radius, 10px);
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
+}
+.qa-allclear > svg {
+  color: var(--ok);
+  flex: none;
+}

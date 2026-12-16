@@ -93,9 +93,10 @@ type Hub struct {
 	tools     *builtin.Box      // built-in agent tools (read_file, edit_file, …)
 	aiShimDir string            // claude/copilot launchers put first on tools' PATH ("" = off)
 	// Chatflow memory: the open project's .codegen/memory.db (chatmemory.go)
-	memMu   sync.Mutex
-	mem     *memory.DB
-	memRoot string
+	memMu     sync.Mutex
+	mem       *memory.DB
+	memRoot   string
+	memClosed bool // the hub is closed: memory is not opened again
 	// sessions being compacted (chatcompact.go)
 	compactMu  sync.Mutex
 	compacting map[string]bool

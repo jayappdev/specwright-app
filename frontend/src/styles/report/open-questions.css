@@ -1,34 +1,7 @@
-/* A track step's open questions (OpenQuestions.jsx) */
+/* A track step's open questions (OpenQuestions.jsx): the shared question
+   cards (components/question-cards.css) with the send button below */
 .wf-open-q {
-  border-left: 3px solid var(--warn);
   margin: 10px 0;
-}
-.wf-open-q header {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-.wf-open-q header svg {
-  color: var(--warn);
-  flex: none;
-  margin-top: 2px;
-}
-.wf-open-q header p {
-  margin: 2px 0 0;
-}
-.wf-open-q ol {
-  margin: 10px 0;
-  padding-left: 22px;
-}
-.wf-open-q li + li {
-  margin-top: 10px;
-}
-.wf-open-q label.field > span {
-  display: block;
-  margin-bottom: 4px;
-}
-.wf-open-q textarea {
-  width: 100%;
 }
 .wf-open-q-actions {
   display: flex;
