@@ -62,7 +62,7 @@
       "type": "text",
       "required": true,
       "default": "CONFLUENCE_AUTH",
-      "description": "The name of a secret (Settings › Secrets) holding your-email:your-api-token"
+      "description": "The secret's name, not the token: keep CONFLUENCE_AUTH and put your-email:your-api-token in a secret of that name under Settings › Secrets"
     }
   ],
   "context": {},
