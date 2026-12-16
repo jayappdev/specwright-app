@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/textutil"
 )
 
@@ -456,7 +457,7 @@ func Save(root string, w *Workflow) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return fsutil.Replace(tmp, p)
 }
 
 // Rule is one functionality rule.

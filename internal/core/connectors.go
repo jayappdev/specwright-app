@@ -28,6 +28,7 @@ import (
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/extension"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/textutil"
 )
 
@@ -94,7 +95,7 @@ func (h *Hub) saveConnectors(root string, list []Connector) error {
 	if err := os.WriteFile(p+".tmp", b, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(p+".tmp", p)
+	return fsutil.Replace(p+".tmp", p)
 }
 
 // Connectors lists the project's connectors.

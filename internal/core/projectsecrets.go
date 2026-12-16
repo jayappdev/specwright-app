@@ -24,6 +24,7 @@ import (
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 )
 
 // ProjectSecretsDir holds the encrypted file, relative to the project.
@@ -87,7 +88,7 @@ func writeProjectSecrets(root string, pf projectSecretFile) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, projectSecretsPath(root))
+	return fsutil.Replace(tmp, projectSecretsPath(root))
 }
 
 // ProjectSecrets lists the project's secrets (never their values).

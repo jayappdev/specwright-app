@@ -48,6 +48,7 @@ import (
 	"sync/atomic"
 	"time"
 	"workflowstudio/internal/features"
+	"workflowstudio/internal/fsutil"
 
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/flow"
@@ -237,7 +238,7 @@ func (ts *triggerStore) save() error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, ts.path)
+	return fsutil.Replace(tmp, ts.path)
 }
 
 // --- encryption --------------------------------------------------------------------

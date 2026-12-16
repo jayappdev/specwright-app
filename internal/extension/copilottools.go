@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/safeenv"
 	"workflowstudio/internal/textutil"
 )
@@ -52,7 +53,7 @@ func CopilotShimPath() (string, error) {
 	if err := os.WriteFile(tmp, copilotShim, 0o644); err != nil {
 		return "", err
 	}
-	return p, os.Rename(tmp, p)
+	return p, fsutil.Replace(tmp, p)
 }
 
 // CopilotToolDef is a tool as the extension registers it.

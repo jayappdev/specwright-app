@@ -19,6 +19,7 @@ import (
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/extension"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/store"
 	"workflowstudio/internal/textutil"
 )
@@ -276,7 +277,7 @@ func UseLoginShellPath() <-chan struct{} {
 		if sp != string(kept) {
 			_ = os.MkdirAll(filepath.Dir(file), 0o700)
 			if os.WriteFile(file+".tmp", []byte(sp), 0o600) == nil {
-				_ = os.Rename(file+".tmp", file)
+				_ = fsutil.Replace(file+".tmp", file)
 			}
 		}
 	}

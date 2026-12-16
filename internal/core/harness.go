@@ -20,6 +20,7 @@ import (
 
 	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/bus"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/harness"
 	"workflowstudio/internal/session"
 	"workflowstudio/internal/textutil"
@@ -262,7 +263,7 @@ func writeControl(p string, es []harness.Entry, doc string) error {
 	if err := os.WriteFile(tmp, []byte(out), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return fsutil.Replace(tmp, p)
 }
 
 func (h *Hub) stepTitle(step string) string {

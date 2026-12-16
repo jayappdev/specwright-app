@@ -28,6 +28,7 @@ import (
 
 	"workflowstudio/internal/extension"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 )
 
 // AI action kinds a flow can pre-approve.
@@ -149,7 +150,7 @@ func (h *Hub) setFlowAIActions(id string, kinds []string) (FlowAIActions, error)
 	tmp := h.aiApprovalsPath() + ".tmp"
 	err = os.WriteFile(tmp, b, 0o600)
 	if err == nil {
-		err = os.Rename(tmp, h.aiApprovalsPath())
+		err = fsutil.Replace(tmp, h.aiApprovalsPath())
 	}
 	aiApprovalsMu.Unlock()
 	if err != nil {

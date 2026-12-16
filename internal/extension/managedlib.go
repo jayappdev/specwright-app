@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"workflowstudio/internal/fsutil"
 )
 
 // Managed libraries are the corporate (global) skills an admin publishes for
@@ -142,7 +144,7 @@ func (s *LibraryStore) write(ls []ManagedLibrary) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	return fsutil.Replace(tmp, s.path)
 }
 
 // Limits for a skill's files in the catalog.

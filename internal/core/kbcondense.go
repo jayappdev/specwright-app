@@ -37,6 +37,7 @@ import (
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/kbfiles"
 	"workflowstudio/internal/kbskill"
 	"workflowstudio/internal/store"
@@ -261,7 +262,7 @@ func saveCondensed(root string, st CondenseState) error {
 		werr = os.Chmod(f.Name(), 0o644)
 	}
 	if werr == nil {
-		werr = os.Rename(f.Name(), filepath.Join(d, "condensed.json"))
+		werr = fsutil.Replace(f.Name(), filepath.Join(d, "condensed.json"))
 	}
 	if werr != nil {
 		_ = os.Remove(f.Name())

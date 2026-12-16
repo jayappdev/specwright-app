@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"workflowstudio/internal/extension"
+	"workflowstudio/internal/fsutil"
 )
 
 // A library zip carries knowledge bases, connectors and skills to another
@@ -257,7 +258,7 @@ func (h *Hub) ExportLibraryZip(dest string, sel LibrarySelection) (LibraryExport
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(tmp.Name(), dest)
+		err = fsutil.Replace(tmp.Name(), dest)
 	}
 	if err != nil {
 		os.Remove(tmp.Name())

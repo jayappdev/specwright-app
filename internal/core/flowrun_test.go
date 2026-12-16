@@ -302,8 +302,12 @@ func TestFlowToolStepDescribedInWords(t *testing.T) {
 	}
 	// a value the user filled in stays fixed
 	f.Nodes[1].Args["v"] = "exactly this"
-	_, _ = h.SaveFlow(*f)
-	run, _ = h.RunFlow("ask", FlowRunOptions{Review: "none", Inputs: map[string]string{"who": "Ada"}})
+	if _, err := h.SaveFlow(*f); err != nil {
+		t.Fatal(err)
+	}
+	if run, err = h.RunFlow("ask", FlowRunOptions{Review: "none", Inputs: map[string]string{"who": "Ada"}}); err != nil {
+		t.Fatal(err)
+	}
 	fs = waitFlow(t, h, run.ID, func(s FlowRunState) bool { return s.Status == "done" || s.Status == "failed" })
 	if fs.Steps[1].Args["v"] != "exactly this" {
 		t.Fatalf("%+v", fs.Steps[1].Args)

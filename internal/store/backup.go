@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"workflowstudio/internal/fsutil"
 )
 
 // KeepBackups is how many daily copies are kept.
@@ -59,7 +61,7 @@ func (s *Store) Backup() (BackupFile, error) {
 		return BackupFile{}, err
 	}
 	_ = os.Chmod(tmp, 0o600)
-	if err := os.Rename(tmp, p); err != nil {
+	if err := fsutil.Replace(tmp, p); err != nil {
 		return BackupFile{}, err
 	}
 	s.pruneBackups()
