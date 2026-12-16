@@ -636,6 +636,7 @@ func (s *Store) indexEvents(evs []bus.Event) error {
 func (s *Store) Close() error {
 	s.flushSearch()
 	s.mu.Lock()
+	s.closed = true
 	for id := range s.files {
 		s.closeRunFile(id)
 	}

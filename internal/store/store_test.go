@@ -51,3 +51,25 @@ func TestRunsAndInterrupted(t *testing.T) {
 		t.Fatalf("%+v", rs)
 	}
 }
+
+// An event that reaches the store after Close (one still queued on the
+// bus) is dropped: writing it reopened its run's file and left it open,
+// which on Windows kept the folder from being removed.
+func TestAppendAfterClose(t *testing.T) {
+	s, err := openForTest(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(bus.Event{RunID: "r1", Type: "run.start"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(bus.Event{RunID: "r1", Type: "results.saved"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.files) != 0 {
+		t.Fatalf("a run file was opened after Close: %v", s.files)
+	}
+}
