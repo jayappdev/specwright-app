@@ -1,0 +1,258 @@
+{
+  "format": "specwright-flow",
+  "version": 1,
+  "exported": "2026-12-16T00:00:00Z",
+  "flow": {
+    "version": 1,
+    "id": "confluence-write",
+    "name": "Confluence: write a knowledge page",
+    "description": "Turns a document from the project into a Confluence Cloud page in the knowledge skill's format (page properties, an index of its sections, business or technical sections), then creates the page or updates the one it made before.",
+    "group": "Knowledge",
+    "tags": [
+      "confluence",
+      "knowledge"
+    ],
+    "inputs": [
+      {
+        "name": "site",
+        "label": "Confluence site",
+        "type": "text",
+        "required": true,
+        "description": "Your Atlassian site, e.g. yourcompany.atlassian.net"
+      },
+      {
+        "name": "space",
+        "label": "Space key",
+        "type": "text",
+        "required": true,
+        "description": "The key of the space to write in, e.g. KB"
+      },
+      {
+        "name": "title",
+        "label": "Page title",
+        "type": "text",
+        "required": true,
+        "description": "A page this flow made before, with this title, is updated; otherwise a new page is made"
+      },
+      {
+        "name": "source",
+        "label": "Write it from",
+        "type": "file",
+        "required": true,
+        "accept": ".md,.txt,.markdown",
+        "description": "A Markdown or text document in the project, e.g. a condensed knowledge document"
+      },
+      {
+        "name": "kind",
+        "label": "Kind of knowledge",
+        "type": "choice",
+        "default": "auto",
+        "options": [
+          "auto",
+          "business",
+          "technical"
+        ],
+        "description": "auto: the AI decides from what the document is about"
+      },
+      {
+        "name": "parent_id",
+        "label": "Put it under page id",
+        "type": "text",
+        "description": "Optional: the id of the parent page (in its address, /pages/\u003cid\u003e/). Used only when the page is new."
+      },
+      {
+        "name": "secret",
+        "label": "Secret with your Confluence login",
+        "type": "text",
+        "required": true,
+        "default": "CONFLUENCE_AUTH",
+        "description": "The name of a secret (Settings › Secrets) holding your-email:your-api-token"
+      }
+    ],
+    "context": {},
+    "skills": [
+      {
+        "path": "skills/confluence-knowledge/SKILL.md",
+        "name": "Confluence knowledge"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "title": "Inputs",
+        "x": 40,
+        "y": 160
+      },
+      {
+        "id": "read",
+        "type": "tool",
+        "title": "Read the document",
+        "x": 260,
+        "y": 60,
+        "tool": "builtin:read_file",
+        "args": {
+          "path": "{{inputs.source}}"
+        }
+      },
+      {
+        "id": "page",
+        "type": "ai",
+        "title": "Write the page",
+        "x": 480,
+        "y": 60,
+        "review": true,
+        "prompt": "Write the Confluence page \"{{inputs.title}}\" from the document in the input (it was read with line numbers: leave them out), following the skill's \"Writing a page\": the page properties, the \"On this page\" index, then the sections in the order of the page format for its kind and type. Kind: {{inputs.kind}} (auto: choose the kind from what the document is about). Keep every fact; add nothing the document does not say. Reply with the JSON below; storage is the page body in Confluence storage format, without the title.",
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "the page's kind",
+              "enum": [
+                "business",
+                "technical"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "description": "the page's type, e.g. capability, entity, system, component"
+            },
+            "summary": {
+              "type": "string",
+              "description": "what the page is about, in one sentence"
+            },
+            "storage": {
+              "type": "string",
+              "description": "the page body in Confluence storage format (XHTML)"
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "storage"
+          ]
+        }
+      },
+      {
+        "id": "lookup",
+        "type": "transform",
+        "title": "Which page to look for",
+        "x": 260,
+        "y": 260,
+        "op": "jsonata",
+        "expr": "{\"spaceKey\": $inputs.space, \"title\": $inputs.title, \"expand\": \"version,metadata.labels\"}",
+        "source": "{}"
+      },
+      {
+        "id": "existing",
+        "type": "tool",
+        "title": "Look for the page",
+        "x": 480,
+        "y": 260,
+        "retries": 2,
+        "retryDelay": 5,
+        "tool": "builtin:http_request",
+        "args": {
+          "auth_scheme": "Basic",
+          "auth_secret": "{{inputs.secret}}",
+          "format": "json",
+          "method": "GET",
+          "query": "{{lookup.buffer_output}}",
+          "url": "https://{{inputs.site}}/wiki/rest/api/content"
+        }
+      },
+      {
+        "id": "request",
+        "type": "transform",
+        "title": "Create or update",
+        "x": 720,
+        "y": 160,
+        "op": "jsonata",
+        "expr": "(\n  $found := existing.json.results[0];\n  $managed := \"kb-managed\" in $found.metadata.labels.results.name;\n  $type := $lowercase($replace(page.type, /[^A-Za-z0-9]+/, \"-\"));\n  $labels := [\n    {\"prefix\": \"global\", \"name\": \"kb-managed\"},\n    {\"prefix\": \"global\", \"name\": \"kb-kind-\" \u0026 page.kind},\n    {\"prefix\": \"global\", \"name\": \"kb-type-\" \u0026 $type}\n  ];\n  $not(existing.ok) ? $error(\"Confluence answered \" \u0026 $string(existing.status) \u0026 \" when looking for the page: check the site, the space key and the secret\") :\n  ($found and $not($managed)) ? $error(\"A page named \\\"\" \u0026 $inputs.title \u0026 \"\\\" is already in \" \u0026 $inputs.space \u0026 \" and was not made by this flow (it has no kb-managed label): give another title, or add the label kb-managed to that page to let the flow update it\") :\n  {\n    \"method\": $found ? \"PUT\" : \"POST\",\n    \"url\": \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content\" \u0026 ($found ? \"/\" \u0026 $found.id : \"\"),\n    \"body\": $merge([\n      {\n        \"type\": \"page\",\n        \"title\": $inputs.title,\n        \"space\": {\"key\": $inputs.space},\n        \"body\": {\"storage\": {\"value\": page.storage, \"representation\": \"storage\"}},\n        \"metadata\": {\"labels\": $labels}\n      },\n      $found ? {\"version\": {\"number\": $found.version.number + 1, \"message\": \"Updated by the Confluence knowledge flow\"}} : {},\n      ($inputs.parent_id and $not($found)) ? {\"ancestors\": [{\"id\": $inputs.parent_id}]} : {}\n    ])\n  }\n)",
+        "source": "{\"page\": {{page.buffer_output}}, \"existing\": {{existing.buffer_output}}}"
+      },
+      {
+        "id": "send",
+        "type": "tool",
+        "title": "Save it in Confluence",
+        "x": 940,
+        "y": 160,
+        "tool": "builtin:http_request",
+        "args": {
+          "auth_scheme": "Basic",
+          "auth_secret": "{{inputs.secret}}",
+          "format": "json",
+          "json": "{{request.buffer_output.json.body}}",
+          "method": "{{request.buffer_output.json.method}}",
+          "timeout_seconds": "60",
+          "url": "{{request.buffer_output.json.url}}"
+        }
+      },
+      {
+        "id": "result",
+        "type": "transform",
+        "title": "The saved page",
+        "x": 1160,
+        "y": 160,
+        "op": "jsonata",
+        "expr": "ok ? {\"link\": \"https://\" \u0026 $inputs.site \u0026 \"/wiki\" \u0026 json._links.webui, \"version\": json.version.number} : $error(\"Confluence did not save the page (\" \u0026 $string(status) \u0026 \"): \" \u0026 $substring($string(json ? json : body), 0, 400))"
+      },
+      {
+        "id": "report",
+        "type": "output",
+        "title": "Done",
+        "x": 1380,
+        "y": 160,
+        "template": "# Saved to Confluence\n\n[{{inputs.title}}]({{result.buffer_output.json.link}}), version {{result.buffer_output.json.version}}: a {{page.buffer_output.json.kind}} {{page.buffer_output.json.type}} page, labelled kb-managed.\n\n{{page.buffer_output.json.summary}}",
+        "format": "md",
+        "actions": [
+          {
+            "type": "show"
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "read"
+      },
+      {
+        "from": "read",
+        "to": "page"
+      },
+      {
+        "from": "start",
+        "to": "lookup"
+      },
+      {
+        "from": "lookup",
+        "to": "existing"
+      },
+      {
+        "from": "page",
+        "to": "request"
+      },
+      {
+        "from": "existing",
+        "to": "request"
+      },
+      {
+        "from": "request",
+        "to": "send"
+      },
+      {
+        "from": "send",
+        "to": "result"
+      },
+      {
+        "from": "result",
+        "to": "report"
+      }
+    ]
+  },
+  "files": {
+    "skills/confluence-knowledge/SKILL.md": "LS0tCm5hbWU6IGNvbmZsdWVuY2Uta25vd2xlZGdlCmRlc2NyaXB0aW9uOiBSZWFkIENvbmZsdWVuY2UgQ2xvdWQgcGFnZXMgaW50byBrbm93bGVkZ2UsIGFuZCB3cml0ZSBrbm93bGVkZ2UgdG8gQ29uZmx1ZW5jZSBwYWdlcywgYXMgYnVzaW5lc3Mgb3IgdGVjaG5pY2FsIGtub3dsZWRnZSB3aXRoIHBhZ2UgcHJvcGVydGllcyBhbmQgYSBzZWN0aW9uIGluZGV4LgotLS0KCiMgS25vd2xlZGdlIHNraWxsOiB0aGUgY29yZQoKWW91IHdyaXRlIGtub3dsZWRnZSB0aGF0IHR3byByZWFkZXJzIHVzZTogYSBwZXJzb24gcmVhZGluZyBhIHBhZ2UsIGFuZCBhbiBBSQp0aGF0IHNlYXJjaGVzIGl0IGFuZCByZWFkcyBvbmx5IHdoYXQgaXQgbmVlZHMuIEJvdGggbmVlZCB0aGUgc2FtZSB0aGluZ3M6Cm9uZSB0b3BpYyBwZXIgc2VjdGlvbiwgdGhlIHN1YmplY3QgbmFtZWQgaW4gZXZlcnkgc2VjdGlvbiwgYW5kIGV2ZXJ5IGZhY3QKa2VwdCBleGFjdGx5LgoKIyMgVHdvIGtpbmRzIG9mIGtub3dsZWRnZQoKRXZlcnkgc2VjdGlvbiBpcyBlaXRoZXIgKipidXNpbmVzcyoqIGtub3dsZWRnZSBvciAqKnRlY2huaWNhbCoqIGtub3dsZWRnZS4KRGVjaWRlIGZvciBlYWNoIHNlY3Rpb24sIG5vdCBmb3IgdGhlIHdob2xlIGRvY3VtZW50LgoKLSAqKkJ1c2luZXNzKiogKGFsc28gY2FsbGVkIHNlbWFudGljIGtub3dsZWRnZSk6IHdoYXQgdGhlIG9yZ2FuaXNhdGlvbiBkb2VzCiAgYW5kIHdoeSwgaW4gaXRzIG93biB3b3Jkcy4gQ2FwYWJpbGl0aWVzLCBidXNpbmVzcyBlbnRpdGllcywgY29uY2VwdHMgYW5kCiAgdGVybXMsIGJ1c2luZXNzIHJ1bGVzIGFuZCBwb2xpY2llcywgcHJvY2Vzc2VzLCByb2xlcywgbWV0cmljcywgZGVjaXNpb25zLgogIFRlc3Q6IGEgYnVzaW5lc3MgcGVyc29uIGNvdWxkIHN0YXRlIGl0IHdpdGhvdXQga25vd2luZyBhbnkgc3lzdGVtLgotICoqVGVjaG5pY2FsKio6IGhvdyB0aGUgc3lzdGVtcyBkbyBpdC4gU3lzdGVtcywgY29tcG9uZW50cywgQVBJcywgZGF0YQogIG1vZGVscywgY29uZmlndXJhdGlvbiwgaW50ZWdyYXRpb25zLCBydW5ib29rcywgY29udmVudGlvbnMsCiAgdHJvdWJsZXNob290aW5nLiBUZXN0OiBpdCBuZWVkcyBrbm93bGVkZ2Ugb2YgYSBzeXN0ZW0sIGNvZGUsIGRhdGEgb3IKICBpbmZyYXN0cnVjdHVyZSB0byBzdGF0ZSBvciB1c2UuCi0gQSBzZWN0aW9uIHRoYXQgbWl4ZXMgYm90aCBpcyBzcGxpdCBpbnRvIHR3byBzZWN0aW9uczogdGhlIGJ1c2luZXNzIHJ1bGUgaW4KICBvbmUsIGhvdyBhIHN5c3RlbSBlbmZvcmNlcyBpdCBpbiB0aGUgb3RoZXIsIGVhY2ggbmFtaW5nIHRoZSBvdGhlci4KClVzZSB0aGUgYnVzaW5lc3Mgc2tpbGwgZm9yIGJ1c2luZXNzIHNlY3Rpb25zIGFuZCB0aGUgdGVjaG5pY2FsIHNraWxsIGZvcgp0ZWNobmljYWwgb25lczogdGhleSBnaXZlIGVhY2gga2luZCBpdHMgaGllcmFyY2h5LCBpdHMgdHlwZXMgYW5kIHRoZSBmb3JtYXQKb2YgaXRzIHBhZ2VzIGFuZCBzZWN0aW9ucy4KCiMjIFdyaXRpbmcgYSBzZWN0aW9uCgotIE9uZSB0b3BpYyBwZXIgc2VjdGlvbi4gVGhlIGhlYWRpbmcgbmFtZXMgdGhlIHRvcGljIGluIHRoZSB3b3JkcyBhIHJlYWRlcgogIHdvdWxkIHNlYXJjaCB3aXRoICgiUmVmdW5kIHdpdGhpbiAzMCBkYXlzIiwgbm90ICJOb3RlcyIgb3IgIk90aGVyIikuCi0gVGhlIGZpcnN0IHNlbnRlbmNlIHNheXMgd2hhdCB0aGUgc2VjdGlvbiBpcyBhYm91dCwgbmFtaW5nIGl0cyBzdWJqZWN0LgogIE5ldmVyICJzZWUgYWJvdmUiLCAiYXMgbWVudGlvbmVkIiwgInRoaXMiLCAiaXQiIHdpdGhvdXQgdGhlIG5vdW46IGEKICBzZWN0aW9uIGlzIHJlYWQgb24gaXRzIG93bi4KLSBLZWVwIGV2ZXJ5IGZhY3QgZXhhY3RseSBhcyB0aGUgc291cmNlIGhhcyBpdDogZWFjaCBudW1iZXIsIGFtb3VudCwKICBwZXJjZW50YWdlLCBkYXRlLCBsaW1pdCwgbmFtZSwgSUQsIGNvZGUsIGNvbW1hbmQsIFNRTCwgcGF0aCBhbmQgVVJMLCBldmVyeQogIGNvbmRpdGlvbiBhbmQgZXZlcnkgZXhjZXB0aW9uLiBSZW1vdmUgb25seSByZXBldGl0aW9uLCBmaWxsZXIgYW5kCiAgYm9pbGVycGxhdGUuIEFkZCBub3RoaW5nIHRoYXQgaXMgbm90IGluIHRoZSBzb3VyY2U7IGRvIG5vdCBnZW5lcmFsaXNlLgotIENvbXBhcmlzb25zIGFuZCBzZXRzIG9mIHJ1bGVzIGdvIGluIE1hcmtkb3duIHRhYmxlczsgc3RlcHMgaW4gbnVtYmVyZWQKICBsaXN0czsgY29kZSwgY29tbWFuZHMsIFNRTCBhbmQgY29uZmlndXJhdGlvbiBpbiBmZW5jZWQgY29kZSBibG9ja3Mgd2l0aAogIHRoZWlyIGxhbmd1YWdlLCB1bmNoYW5nZWQuCi0gTmV2ZXIgd3JpdGUgc2VjcmV0cyAocGFzc3dvcmRzLCB0b2tlbnMsIGtleXMpLCBldmVuIHdoZW4gdGhlIHNvdXJjZSBoYXMKICB0aGVtOiB3cml0ZSAiKHNlY3JldCwgbm90IGNvcGllZCkiLgoKIyMgVGhlIHNlY3Rpb24gbWFya2VyCgpQdXQgYSBtYXJrZXIgb24gdGhlIGxpbmUgcmlnaHQgYWZ0ZXIgZWFjaCBzZWN0aW9uJ3MgaGVhZGluZyAoIyMgb3IgIyMjKToKCiAgICA8IS0tIGtiOiA8YnVzaW5lc3N8dGVjaG5pY2FsPiA8dHlwZT4gfCBzdW1tYXJ5OiA8b25lIHNlbnRlbmNlPiB8IGtleXdvcmRzOiA8d29yZHM+IC0tPgoKLSBUaGUgdHlwZSBpcyBvbmUgb2YgdGhlIHR5cGVzIG9mIHRoYXQga2luZCdzIHNraWxsLgotIHN1bW1hcnk6IG9uZSBzZW50ZW5jZSBvZiBhdCBtb3N0IDIwIHdvcmRzOiB3aGF0IGEgcmVhZGVyIGxlYXJucyB0aGVyZS4KLSBrZXl3b3JkczogMyB0byA4LCBjb21tYSBzZXBhcmF0ZWQ6IHRoZSBzZWN0aW9uJ3Mga2V5IHRlcm1zIGFuZCB0aGUgb3RoZXIKICB3b3JkcyBwZW9wbGUgYXNrIHdpdGggKHN5bm9ueW1zLCBhYmJyZXZpYXRpb25zLCB0aGUgYnVzaW5lc3Mgd29yZCBmb3IgYQogIHRlY2huaWNhbCBuYW1lIGFuZCB0aGUgcmV2ZXJzZSkuCgpUaGUgbWFya2VyIGlzIGhpZGRlbiB3aGVuIHRoZSBwYWdlIGlzIHNob3duLiBUaGUgYXBwIHJlYWRzIGl0IHRvIGJ1aWxkIGVhY2gKcGFnZSdzIGluZGV4LCB0byBsYWJlbCBzZWN0aW9ucyBCdXNpbmVzcyBvciBUZWNobmljYWwsIGFuZCB0byBzZWFyY2ggYnkKa2luZCBhbmQgdHlwZS4KCiMjIFdoYXQgdGhlIGFwcCB3cml0ZXMsIG5vdCB5b3UKCkVhY2ggcGFnZSdzICJQYWdlIHByb3BlcnRpZXMiIGFuZCAiT24gdGhpcyBwYWdlIiBpbmRleCwgdGhlIGxpc3Qgb2YgaXRzCmNoaWxkIHBhZ2VzIGFuZCB0aGUgbWFzdGVyIGluZGV4IGFyZSBidWlsdCBieSB0aGUgYXBwIGZyb20gdGhlIG1hcmtlcnMgYW5kCnRoZSBwYWdlIHRyZWUuIERvIG5vdCB3cml0ZSB0aGVtIHlvdXJzZWxmLgoKLS0tCgojIEtub3dsZWRnZSBza2lsbDogYnVzaW5lc3Mga25vd2xlZGdlCgpCdXNpbmVzcyAoc2VtYW50aWMpIGtub3dsZWRnZSBzYXlzIHdoYXQgdGhlIG9yZ2FuaXNhdGlvbiBkb2VzLCBpbiBpdHMgb3duCndvcmRzLCBzbyB0aGF0IGEgcGVyc29uIG5ldyB0byBpdCwgb3IgYW4gQUksIGNhbiBhbnN3ZXIgIndoYXQgaXMgaXQiLCAid2hhdAphcmUgdGhlIHJ1bGVzIiBhbmQgIndobyBkZWNpZGVzIi4KCiMjIEhpZXJhcmNoeQoKICAgIEJ1c2luZXNzCiAgICDilJTilIDilIAgRG9tYWluICAgICAgICAgICAgICAgICBhIGJyb2FkIGFyZWEgKFBheW1lbnRzLCBDdXN0b21lcnMsIFN1cHBseSkKICAgICAgICDilJTilIDilIAgQ2FwYWJpbGl0eSAgICAgICAgIHdoYXQgdGhlIGJ1c2luZXNzIGlzIGFibGUgdG8gZG8gKFJlZnVuZHMpCiAgICAgICAgICAgIOKUlOKUgOKUgCBTdWItY2FwYWJpbGl0eSBvciBidXNpbmVzcyBlbnRpdHkgICAoUmVmdW5kIHJlcXVlc3QsIFJlZnVuZCBtZXRob2QpCiAgICAgICAgICAgICAgICDilJTilIDilIAgU2VjdGlvbnM6IHJ1bGVzLCBjb25jZXB0cywgcHJvY2Vzc2VzLCBtZXRyaWNz4oCmCgotIEVhY2ggY2FwYWJpbGl0eSBpcyBhIHBhZ2UuIEVhY2ggb2YgaXRzIHN1Yi1jYXBhYmlsaXRpZXMgYW5kIGJ1c2luZXNzCiAgZW50aXRpZXMgaXMgYSBwYWdlIG9mIGl0cyBvd24gdW5kZXIgaXQuIFRoZWlyIHJ1bGVzIGFyZSBzZWN0aW9ucyBvZiB0aG9zZQogIHBhZ2VzLgotIEEgY2FwYWJpbGl0eSBiZWxvbmdzIHRvIG9uZSBkb21haW4uIEEgY29uY2VwdCB1c2VkIGFjcm9zcyBjYXBhYmlsaXRpZXMKICBsaXZlcyB3aGVyZSBpdCBpcyBkZWZpbmVkLCBhbmQgb3RoZXJzIGxpbmsgdG8gaXQuCgojIyBUeXBlcwoKfCBUeXBlIHwgVXNlIGl0IGZvciB8CnwtLS18LS0tfAp8IGNhcGFiaWxpdHkgfCBhIGNhcGFiaWxpdHkgcGFnZSdzIG92ZXJ2aWV3OiBwdXJwb3NlLCBzY29wZSwgYWN0b3JzIHwKfCBzdWItY2FwYWJpbGl0eSB8IGEgcGFydCBvZiBhIGNhcGFiaWxpdHkgd2l0aCBpdHMgb3duIHJ1bGVzIHwKfCBlbnRpdHkgfCBhIGJ1c2luZXNzIGVudGl0eSAoT3JkZXIsIEN1c3RvbWVyLCBSZWZ1bmQgcmVxdWVzdCk6IHdoYXQgaXQgaXMsIGl0cyBhdHRyaWJ1dGVzLCBpdHMgc3RhdGVzIHwKfCBjb25jZXB0IHwgYSB0ZXJtIG9yIGlkZWEgYW5kIHdoYXQgaXQgbWVhbnMgfAp8IHJ1bGUgfCBhIGJ1c2luZXNzIHJ1bGUgb3IgcG9saWN5OiB3aGF0IG11c3Qgb3IgbXVzdCBub3QgaGFwcGVuIHwKfCBwcm9jZXNzIHwgYSBidXNpbmVzcyBwcm9jZXNzOiBzdGVwcywgd2hvIGRvZXMgZWFjaCB8Cnwgcm9sZSB8IGEgcm9sZSBvciB0ZWFtOiB3aGF0IGl0IGlzIHJlc3BvbnNpYmxlIGZvciwgd2hhdCBpdCBtYXkgZGVjaWRlIHwKfCBtZXRyaWMgfCBhIG1lYXN1cmUgb3IgS1BJOiBkZWZpbml0aW9uLCBmb3JtdWxhLCB1bml0LCB0YXJnZXQgfAp8IGRlY2lzaW9uIHwgYSBkZWNpc2lvbiB0YWtlbjogd2hhdCwgd2hlbiwgd2h5LCB3aGF0IGVsc2Ugd2FzIGNvbnNpZGVyZWQgfAp8IGdsb3NzYXJ5IHwgYSBsaXN0IG9mIHRlcm1zIHdpdGggdGhlaXIgbWVhbmluZ3MgYW5kIHN5bm9ueW1zIHwKCiMjIEEgY2FwYWJpbGl0eSBwYWdlCgpTZWN0aW9ucywgaW4gdGhpcyBvcmRlciwgbGVhdmluZyBvdXQgdGhvc2UgdGhlIHNvdXJjZSBoYXMgbm90aGluZyBmb3I6CgoxLiAqKlB1cnBvc2UqKiAoY2FwYWJpbGl0eSk6IHdoYXQgdGhlIGNhcGFiaWxpdHkgaXMgZm9yLCBpbiB0d28gb3IgdGhyZWUKICAgc2VudGVuY2VzLCBhbmQgd2hvIGl0IHNlcnZlcy4KMi4gKipTY29wZSoqIChjYXBhYmlsaXR5KTogd2hhdCBpcyBpbiBpdCBhbmQsIGFzIHBsYWlubHksIHdoYXQgaXMgbm90LgozLiAqKkFjdG9ycyBhbmQgcm9sZXMqKiAocm9sZSk6IHdobyB0YWtlcyBwYXJ0IGFuZCB3aGF0IGVhY2ggbWF5IGRlY2lkZS4KNC4gKipLZXkgdGVybXMqKiAoZ2xvc3NhcnkpOiBhIHRhYmxlLCBUZXJtIHwgTWVhbmluZyB8IEFsc28gY2FsbGVkLgo1LiAqKkJ1c2luZXNzIHJ1bGVzKiogKHJ1bGUpOiB0aGUgcnVsZXMgdGhhdCBhcHBseSB0byB0aGUgd2hvbGUKICAgY2FwYWJpbGl0eSAocnVsZXMgb2Ygb25lIGVudGl0eSBvciBzdWItY2FwYWJpbGl0eSBnbyBvbiBpdHMgcGFnZSkuCjYuICoqUHJvY2VzcyoqIChwcm9jZXNzKTogdGhlIG1haW4gZmxvdywgbnVtYmVyZWQsIHdpdGggdGhlIGFjdG9yIG9mIGVhY2gKICAgc3RlcC4KNy4gKipNZXRyaWNzKiogKG1ldHJpYykuCjguICoqRGVjaXNpb25zKiogKGRlY2lzaW9uKS4KCiMjIEEgc3ViLWNhcGFiaWxpdHkgb3IgYnVzaW5lc3MgZW50aXR5IHBhZ2UKCjEuICoqRGVmaW5pdGlvbioqIChlbnRpdHkgb3Igc3ViLWNhcGFiaWxpdHkpOiB3aGF0IGl0IGlzLCBpbiBvbmUgcGFyYWdyYXBoLgoyLiAqKkF0dHJpYnV0ZXMqKiAoZW50aXR5KTogYSB0YWJsZSwgQXR0cmlidXRlIHwgTWVhbmluZyB8IEFsbG93ZWQgdmFsdWVzLgozLiAqKlN0YXRlcyoqIChlbnRpdHkpOiBpdHMgbGlmZWN5Y2xlLCBhcyBhIHRhYmxlIFN0YXRlIHwgTWVhbmluZyB8IE5leHQKICAgc3RhdGVzLCB3aGVuIGl0IGhhcyBvbmUuCjQuIE9uZSBzZWN0aW9uIHBlciBydWxlIChydWxlKSwgZWFjaCB3cml0dGVuIGFzOgoKICAgICAgICAjIyMgPFRoZSBydWxlLCBuYW1lZCBpbiBhIGZldyB3b3Jkcz4KICAgICAgICA8IS0tIGtiOiBidXNpbmVzcyBydWxlIHwgc3VtbWFyeTog4oCmIHwga2V5d29yZHM6IOKApiAtLT4KICAgICAgICAqKlJ1bGU6KiogPHdoYXQgbXVzdCBvciBtdXN0IG5vdCBoYXBwZW4sIG9uZSBzZW50ZW5jZSwgd2l0aCBpdHMgbnVtYmVycz4KICAgICAgICAqKkFwcGxpZXMgd2hlbjoqKiA8dGhlIGNvbmRpdGlvbnM+CiAgICAgICAgKipFeGNlcHRpb25zOioqIDxlYWNoIGV4Y2VwdGlvbiwgb3IgIk5vbmUgc3RhdGVkIj4KICAgICAgICAqKkV4YW1wbGU6KiogPGFuIGV4YW1wbGUgZnJvbSB0aGUgc291cmNlLCB3aGVuIGl0IGhhcyBvbmU+Cgo1LiBQcm9jZXNzZXMsIG1ldHJpY3MgYW5kIGRlY2lzaW9ucyBzcGVjaWZpYyB0byBpdCwgYXMgb24gYSBjYXBhYmlsaXR5CiAgIHBhZ2UuCgojIyBUaGUgbWFzdGVyIGluZGV4CgpUaGUgYXBwIGJ1aWxkcyBvbmUgbWFzdGVyIGluZGV4IHBhZ2UgZnJvbSB0aGUgcGFnZSB0cmVlOiBhIHJvdyBwZXIKY2FwYWJpbGl0eSB3aXRoIGl0cyBkb21haW4sIHB1cnBvc2UsIGtleSB0ZXJtcywgaXRzIHN1Yi1jYXBhYmlsaXRpZXMgYW5kCmVudGl0aWVzLCBhbmQgdGhlIHRlY2huaWNhbCBzeXN0ZW1zIHRoYXQgaW1wbGVtZW50IGl0LiBHaXZlIGV2ZXJ5CmNhcGFiaWxpdHkgYSBvbmUtbGluZSBwdXJwb3NlIGFuZCBpdHMga2V5IHRlcm1zIHNvIHRoYXQgcm93IHJlYWRzIHdlbGwuCgotLS0KCiMgS25vd2xlZGdlIHNraWxsOiB0ZWNobmljYWwga25vd2xlZGdlCgpUZWNobmljYWwga25vd2xlZGdlIHNheXMgaG93IHRoZSBzeXN0ZW1zIHdvcmssIHNvIHRoYXQgYW4gZW5naW5lZXIsIG9yIGFuCkFJLCBjYW4gZmluZCB0aGUgcmlnaHQgY29tcG9uZW50LCBjYWxsIGl0cyBpbnRlcmZhY2VzLCBjb25maWd1cmUgaXQgYW5kIGZpeAppdC4KCiMjIEhpZXJhcmNoeQoKICAgIFRlY2huaWNhbAogICAg4pSU4pSA4pSAIFN5c3RlbSAgICAgICAgICAgICAgICAgYW4gYXBwbGljYXRpb24gb3IgcGxhdGZvcm0gKEJpbGxpbmcgcGxhdGZvcm0pCiAgICAgICAg4pSU4pSA4pSAIENvbXBvbmVudCAgICAgICAgICBhIHNlcnZpY2UsIG1vZHVsZSwgam9iIG9yIGRhdGFiYXNlIChSZWZ1bmQgc2VydmljZSkKICAgICAgICAgICAg4pSU4pSA4pSAIFNlY3Rpb25zOiBpbnRlcmZhY2VzLCBkYXRhLCBjb25maWd1cmF0aW9uLCBydW5ib29rc+KApgoKLSBFYWNoIHN5c3RlbSBpcyBhIHBhZ2U7IGVhY2ggb2YgaXRzIGNvbXBvbmVudHMgaXMgYSBwYWdlIG9mIGl0cyBvd24gdW5kZXIKICBpdDsgdGhlaXIgZGV0YWlscyBhcmUgc2VjdGlvbnMgb2YgdGhvc2UgcGFnZXMuCi0gQSBzeXN0ZW0gb3IgY29tcG9uZW50IG5hbWVzIHRoZSBidXNpbmVzcyBjYXBhYmlsaXRpZXMgaXQgaW1wbGVtZW50cywgc28KICBhIGJ1c2luZXNzIHF1ZXN0aW9uIHJlYWNoZXMgdGhlIHN5c3RlbSB0aGF0IGFuc3dlcnMgaXQsIGFuZCB0aGUgcmV2ZXJzZS4KCiMjIFR5cGVzCgp8IFR5cGUgfCBVc2UgaXQgZm9yIHwKfC0tLXwtLS18Cnwgc3lzdGVtIHwgYSBzeXN0ZW0gcGFnZSdzIG92ZXJ2aWV3OiBwdXJwb3NlLCBjYXBhYmlsaXRpZXMgc2VydmVkLCBvd25lcnMgfAp8IGNvbXBvbmVudCB8IGEgY29tcG9uZW50J3Mgb3ZlcnZpZXc6IHdoYXQgaXQgZG9lcywgd2hlcmUgaXQgcnVucywgaXRzIGNvZGUgfAp8IGFwaSB8IGFuIGludGVyZmFjZTogZW5kcG9pbnRzLCBvcGVyYXRpb25zLCBldmVudHMsIHRoZWlyIGlucHV0cyBhbmQgb3V0cHV0cyB8CnwgZGF0YS1tb2RlbCB8IHRhYmxlcywgZmllbGRzLCBtZXNzYWdlcywgZmlsZXMgYW5kIHdoYXQgZWFjaCBob2xkcyB8CnwgaW50ZWdyYXRpb24gfCBob3cgaXQgY29ubmVjdHMgdG8gYW5vdGhlciBzeXN0ZW06IGRpcmVjdGlvbiwgcHJvdG9jb2wsIGRhdGEgfAp8IGNvbmZpZyB8IHNldHRpbmdzOiBuYW1lLCBtZWFuaW5nLCBkZWZhdWx0LCB3aGVyZSBzZXQgfAp8IHJ1bmJvb2sgfCBob3cgdG8gZG8gYW4gb3BlcmF0aW9uYWwgdGFzaywgc3RlcCBieSBzdGVwIHwKfCB0cm91Ymxlc2hvb3RpbmcgfCBzeW1wdG9tcywgY2F1c2VzIGFuZCBmaXhlcyB8CnwgY29udmVudGlvbiB8IGNvZGluZywgbmFtaW5nIG9yIGRlc2lnbiBydWxlcyB0byBmb2xsb3cgfAp8IHJlZmVyZW5jZSB8IG90aGVyIHRlY2huaWNhbCBmYWN0cyB8CgojIyBBIHN5c3RlbSBwYWdlCgoxLiAqKlB1cnBvc2UqKiAoc3lzdGVtKTogd2hhdCB0aGUgc3lzdGVtIGRvZXMsIGluIHR3byBvciB0aHJlZSBzZW50ZW5jZXMuCjIuICoqQ2FwYWJpbGl0aWVzIHNlcnZlZCoqIChzeXN0ZW0pOiB0aGUgYnVzaW5lc3MgY2FwYWJpbGl0aWVzIGl0CiAgIGltcGxlbWVudHMsIGJ5IG5hbWUuCjMuICoqRW52aXJvbm1lbnRzKiogKHJlZmVyZW5jZSk6IGEgdGFibGUsIEVudmlyb25tZW50IHwgVVJMIG9yIGxvY2F0aW9uIHwKICAgTm90ZXMuCjQuICoqSW50ZWdyYXRpb25zKiogKGludGVncmF0aW9uKTogYSB0YWJsZSwgU3lzdGVtIHwgRGlyZWN0aW9uIHwgUHJvdG9jb2wgfAogICBEYXRhLgo1LiAqKk93bmVycyBhbmQgY29udGFjdHMqKiAocmVmZXJlbmNlKS4KCiMjIEEgY29tcG9uZW50IHBhZ2UKCjEuICoqUHVycG9zZSoqIChjb21wb25lbnQpOiB3aGF0IGl0IGRvZXMsIHdoZXJlIGl0IHJ1bnMsIHdoZXJlIGl0cyBjb2RlIGlzCiAgIChwYXRocyBhbmQgcmVwb3NpdG9yaWVzIGluIGJhY2t0aWNrcykuCjIuICoqSW50ZXJmYWNlcyoqIChhcGkpOiBhIHRhYmxlLCBNZXRob2QgfCBQYXRoIG9yIG5hbWUgfCBXaGF0IGl0IGRvZXMsCiAgIHRoZW4gYSBzZWN0aW9uIGZvciBlYWNoIGludGVyZmFjZSB0aGF0IG5lZWRzIG1vcmU6IGl0cyBpbnB1dHMsIG91dHB1dHMsCiAgIGVycm9ycyBhbmQgYW4gZXhhbXBsZSByZXF1ZXN0IGluIGEgY29kZSBibG9jay4KMy4gKipEYXRhKiogKGRhdGEtbW9kZWwpOiBhIHRhYmxlLCBGaWVsZCB8IFR5cGUgfCBNZWFuaW5nLgo0LiAqKkNvbmZpZ3VyYXRpb24qKiAoY29uZmlnKTogYSB0YWJsZSwgU2V0dGluZyB8IE1lYW5pbmcgfCBEZWZhdWx0Lgo1LiAqKkhvdyB0byoqIChydW5ib29rKTogb25lIHNlY3Rpb24gcGVyIHRhc2ssIG51bWJlcmVkIHN0ZXBzLCBjb21tYW5kcyBpbgogICBjb2RlIGJsb2NrcyB3aXRoIHRoZWlyIGxhbmd1YWdlLgo2LiAqKlRyb3VibGVzaG9vdGluZyoqICh0cm91Ymxlc2hvb3RpbmcpOiBhIHRhYmxlLCBTeW1wdG9tIHwgQ2F1c2UgfCBGaXguCjcuICoqQ29udmVudGlvbnMqKiAoY29udmVudGlvbikuCgojIyBXcml0aW5nIHRlY2huaWNhbCBzZWN0aW9ucwoKLSBOYW1lcyBvZiBjb2RlLCBwYXRocywgc2V0dGluZ3MsIHRhYmxlcyBhbmQgZW5kcG9pbnRzIGV4YWN0bHksIGluCiAgYmFja3RpY2tzLgotIENvbW1hbmRzLCBjb2RlLCBTUUwgYW5kIGNvbmZpZ3VyYXRpb24gdW5jaGFuZ2VkLCBpbiBmZW5jZWQgY29kZSBibG9ja3MKICB3aXRoIHRoZWlyIGxhbmd1YWdlLgotIFZlcnNpb25zIGFuZCBlbnZpcm9ubWVudHMgc3RhdGVkIHdoZXJlIHRoZSBzb3VyY2UgZ2l2ZXMgdGhlbS4KCi0tLQoKIyBLbm93bGVkZ2Ugc2tpbGw6IENvbmZsdWVuY2UgcGFnZXMKClRoaXMgcGFydCBhcHBsaWVzIHdoZW4geW91IHJlYWQga25vd2xlZGdlIGZyb20gQ29uZmx1ZW5jZSBDbG91ZCBwYWdlcyBvcgp3cml0ZSBrbm93bGVkZ2UgdG8gdGhlbS4gRXZlcnl0aGluZyBhYm92ZSBzdGlsbCBob2xkczogb25lIHRvcGljIHBlcgpzZWN0aW9uLCBlYWNoIHNlY3Rpb24gYnVzaW5lc3Mgb3IgdGVjaG5pY2FsIHdpdGggaXRzIHR5cGUsIGV2ZXJ5IGZhY3Qga2VwdApleGFjdGx5LiBIZXJlIHlvdSBhbHNvIHdyaXRlIHdoYXQgdGhlIGFwcCB3b3VsZCBvdGhlcndpc2UgYWRkIGl0c2VsZjogdGhlCnBhZ2UgcHJvcGVydGllcyBhbmQgdGhlIGluZGV4IG9mIHNlY3Rpb25zLgoKIyMgUmVhZGluZyBhIHBhZ2UgaW50byBrbm93bGVkZ2UKCllvdSBhcmUgZ2l2ZW4gcGFnZXMgYXMgQ29uZmx1ZW5jZSByZXR1cm5zIHRoZW06IGEgdGl0bGUsIGFuIGlkLCBhIGxpbmssIHRoZQpwYWdlJ3MgYW5jZXN0b3JzIGFuZCBpdHMgYm9keSBpbiBDb25mbHVlbmNlIHN0b3JhZ2UgZm9ybWF0IChYSFRNTCkuIFdyaXRlCmVhY2ggcGFnZSBhcyBvbmUgTWFya2Rvd24ga25vd2xlZGdlIGRvY3VtZW50OgoKMS4gYCMgPHBhZ2UgdGl0bGU+YCBvbiB0aGUgZmlyc3QgbGluZSwgdGhlbiB0aGUgcGFnZSBtYXJrZXI6CiAgIGA8IS0tIGtiLXBhZ2U6IDxraW5kPiA8dHlwZT4gfCBpZDogPHNsdWcgb2YgdGhlIHRpdGxlPiB8IHBhcmVudDogPHNsdWcgb2YgdGhlIHBhcmVudCBwYWdlLCBpZiBpdCBpcyBrbm93bGVkZ2UgdG9vPiAtLT5gLgogICBDaG9vc2UgdGhlIHBhZ2UncyBraW5kIGFuZCB0eXBlIGZyb20gd2hhdCBtb3N0IG9mIGl0IGlzIGFib3V0LgoyLiBBIHByb3BlcnRpZXMgdGFibGUsIGB8IFBhZ2UgcHJvcGVydHkgfCBWYWx1ZSB8YCwgd2l0aCBhdCBsZWFzdAogICAqKlNvdXJjZSoqICh0aGUgcGFnZSdzIGxpbmspLCAqKkNvbmZsdWVuY2UgaWQqKiwgKipTcGFjZSoqLCAqKkxhc3QKICAgdmVyc2lvbioqIChpdHMgdmVyc2lvbiBudW1iZXIgYW5kIGRhdGUpLCAqKktpbmQqKiwgKipUeXBlKiosIGFuZAogICAqKlBhcnQgb2YqKiAodGhlIHBhcmVudCBwYWdlJ3MgdGl0bGUpLgozLiBFYWNoIHRvcGljIGFzIGEgYCMjYCBzZWN0aW9uIChgIyMjYCB1bmRlciBpdCBmb3IgcGFydHMpLCBlYWNoIGhlYWRpbmcKICAgZm9sbG93ZWQgYXQgb25jZSBieSBpdHMgc2VjdGlvbiBtYXJrZXIsIHdpdGggYSBvbmUtbGluZSBzdW1tYXJ5IGFuZCB0aGUKICAga2V5d29yZHMgcGVvcGxlIHNlYXJjaCB3aXRoLiBBIGxvbmcgcGFnZSB3aXRoIHNldmVyYWwgdG9waWNzIGJlY29tZXMKICAgc2V2ZXJhbCBzZWN0aW9uczsgYSBoZWFkaW5nIHRoYXQgaG9sZHMgdHdvIHRvcGljcyBpcyBzcGxpdC4KNC4gQ29udmVydCB0aGUgYm9keSwgbG9zaW5nIG5vdGhpbmc6CiAgIC0gaGVhZGluZ3MsIHBhcmFncmFwaHMsIGxpc3RzIGFuZCB0YWJsZXMgYXMgTWFya2Rvd247CiAgIC0gdGhlIGNvZGUgbWFjcm8gYXMgYSBmZW5jZWQgYmxvY2sgd2l0aCBpdHMgbGFuZ3VhZ2U7CiAgIC0gaW5mbywgbm90ZSwgd2FybmluZyBhbmQgdGlwIHBhbmVscyBhcyBhIGJsb2NrcXVvdGUgc3RhcnRpbmcgd2l0aAogICAgICoqTm90ZToqKiwgKipXYXJuaW5nOioqIG9yICoqVGlwOioqOwogICAtIGV4cGFuZCBtYWNyb3M6IHRoZWlyIGNvbnRlbnQsIGluIHBsYWNlOwogICAtIGxpbmtzIHRvIG90aGVyIHBhZ2VzIChgYWM6bGlua2Agd2l0aCBgcmk6cGFnZWApIGFzIHRoZSBwYWdlIHRpdGxlIGluCiAgICAgYm9sZDsgd2ViIGxpbmtzIGFzIE1hcmtkb3duIGxpbmtzOwogICAtIGltYWdlcyBhbmQgYXR0YWNobWVudHMgYXMgYFtpbWFnZTogPGZpbGUgbmFtZT5dYCBvcgogICAgIGBbYXR0YWNobWVudDogPGZpbGUgbmFtZT5dYDsKICAgLSBKaXJhIGlzc3VlIG1hY3JvcyBhcyB0aGUgaXNzdWUga2V5OwogICAtIHRoZSB0YWJsZSBvZiBjb250ZW50cywgcGFnZSB0cmVlLCBjaGlsZHJlbiBhbmQgb3RoZXIgbmF2aWdhdGlvbgogICAgIG1hY3JvczogbGVhdmUgdGhlbSBvdXQgKHRoZXkgaG9sZCBubyBrbm93bGVkZ2UpLgo1LiBJZiB0aGUgcGFnZSBhbHJlYWR5IGZvbGxvd3MgdGhpcyBza2lsbCAoaXQgaGFzIGEgcGFnZSBwcm9wZXJ0aWVzIHRhYmxlCiAgIGFuZCBhbiAiT24gdGhpcyBwYWdlIiB0YWJsZSksIGtlZXAgaXRzIGtpbmRzLCB0eXBlcywgc3VtbWFyaWVzIGFuZAogICBrZXl3b3JkcywgYW5kIGRyb3AgdGhlIGluZGV4IHRhYmxlIGl0c2VsZjogdGhlIGFwcCBtYWtlcyBpdHMgb3duLgoKRG8gbm90IHN1bW1hcmlzZSBhd2F5IG51bWJlcnMsIG5hbWVzLCBJRHMsIGNvZGVzLCBsaW5rcywgbGltaXRzLCBkYXRlcyBvcgpjb25kaXRpb25zLiBJZiB0aGUgcGFnZSBzYXlzIG5vdGhpbmcgdXNlZnVsIChhbiBlbXB0eSBwYWdlLCBhIHBhZ2Ugb2YKbGlua3Mgb25seSksIHNheSBzbyBpbiBvbmUgbGluZSB1bmRlciB0aGUgdGl0bGUuCgojIyBXcml0aW5nIGEgcGFnZQoKV3JpdGUgdGhlIHBhZ2UgYm9keSBpbiBDb25mbHVlbmNlIHN0b3JhZ2UgZm9ybWF0LiBVc2Ugb25seSB0aGVzZSBlbGVtZW50cywKc28gdGhhdCBpdCByZW5kZXJzIGFzIHdyaXR0ZW4gYW5kIENvbmZsdWVuY2UgYWNjZXB0cyBpdDoKCi0gYDxoMj5gLCBgPGgzPmAsIGA8aDQ+YCBmb3Igc2VjdGlvbnMgKHRoZSB0aXRsZSBpcyB0aGUgcGFnZSdzIG93biwgc28gbm8KICBgPGgxPmApOyBgPHA+YCwgYDx1bD5gLCBgPG9sPmAsIGA8bGk+YCwgYDxzdHJvbmc+YCwgYDxlbT5gLCBgPGNvZGU+YCwKICBgPGJyIC8+YCwgYDxhIGhyZWY9IuKApiI+YDsKLSBgPHRhYmxlPjx0Ym9keT48dHI+PHRoPuKApjwvdGg+PC90cj48dHI+PHRkPuKApjwvdGQ+PC90cj48L3Rib2R5PjwvdGFibGU+YDsKLSBjb2RlOiBgPGFjOnN0cnVjdHVyZWQtbWFjcm8gYWM6bmFtZT0iY29kZSI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJsYW5ndWFnZSI+c3FsPC9hYzpwYXJhbWV0ZXI+PGFjOnBsYWluLXRleHQtYm9keT48IVtDREFUQVvigKZdXT48L2FjOnBsYWluLXRleHQtYm9keT48L2FjOnN0cnVjdHVyZWQtbWFjcm8+YDsKLSBhIG5vdGU6IGA8YWM6c3RydWN0dXJlZC1tYWNybyBhYzpuYW1lPSJpbmZvIj48YWM6cmljaC10ZXh0LWJvZHk+PHA+4oCmPC9wPjwvYWM6cmljaC10ZXh0LWJvZHk+PC9hYzpzdHJ1Y3R1cmVkLW1hY3JvPmAKICAob3IgYG5vdGVgLCBgd2FybmluZ2AsIGB0aXBgKTsKLSBhbiBhbmNob3Igb24gZWFjaCBzZWN0aW9uIGhlYWRpbmcsIHNvIHRoZSBpbmRleCBjYW4gbGluayB0byBpdDoKICBgPGgyPjxhYzpzdHJ1Y3R1cmVkLW1hY3JvIGFjOm5hbWU9ImFuY2hvciI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSIiPnJlZnVuZC13aW5kb3c8L2FjOnBhcmFtZXRlcj48L2FjOnN0cnVjdHVyZWQtbWFjcm8+UmVmdW5kIHdpbmRvdzwvaDI+YDsKLSBhIGxpbmsgdG8gYW5vdGhlciBwYWdlOiBgPGFjOmxpbms+PHJpOnBhZ2Ugcmk6Y29udGVudC10aXRsZT0iUmVmdW5kIHJlcXVlc3QiIC8+PC9hYzpsaW5rPmAuCgpFc2NhcGUgYCZgLCBgPGAgYW5kIGA+YCBpbiB0ZXh0IChgJmFtcDtgLCBgJmx0O2AsIGAmZ3Q7YCksIGNsb3NlIGV2ZXJ5CmVsZW1lbnQsIGFuZCB3cml0ZSBubyBIVE1MIGNvbW1lbnRzOiBDb25mbHVlbmNlIGRyb3BzIHRoZW0sIHNvIHNlY3Rpb24KbWFya2VycyBhcmUgbm90IHVzZWQgb24gYSBDb25mbHVlbmNlIHBhZ2UuIEluc3RlYWQgdGhlIHBhZ2UgY2FycmllcyB0aGVtCmluIHR3byB0YWJsZXMgYXQgdGhlIHRvcDoKCjEuICoqUGFnZSBwcm9wZXJ0aWVzKio6IGEgYGRldGFpbHNgIG1hY3JvIGhvbGRpbmcgYSB0d28tY29sdW1uIHRhYmxlCiAgIChLaW5kLCBUeXBlLCBEb21haW4gb3IgU3lzdGVtLCBQYXJ0IG9mLCBQdXJwb3NlLCBLZXkgdGVybXMsIEltcGxlbWVudHMKICAgb3IgSW1wbGVtZW50ZWQgYnksIE93bmVyLCBMYXN0IHJldmlld2VkKToKICAgYDxhYzpzdHJ1Y3R1cmVkLW1hY3JvIGFjOm5hbWU9ImRldGFpbHMiPjxhYzpyaWNoLXRleHQtYm9keT48dGFibGU+4oCmPC90YWJsZT48L2FjOnJpY2gtdGV4dC1ib2R5PjwvYWM6c3RydWN0dXJlZC1tYWNybz5gLgoyLiAqKk9uIHRoaXMgcGFnZSoqOiBgPHA+PHN0cm9uZz5PbiB0aGlzIHBhZ2U8L3N0cm9uZz48L3A+YCBhbmQgYSB0YWJsZQogICB3aXRoIHRoZSBjb2x1bW5zIFNlY3Rpb24sIEtpbmQsIFR5cGUsIFN1bW1hcnksIEtleXdvcmRzOiBvbmUgcm93IHBlcgogICBzZWN0aW9uLCBpdHMgbmFtZSBsaW5raW5nIHRvIHRoZSBzZWN0aW9uJ3MgYW5jaG9yCiAgIChgPGFjOmxpbmsgYWM6YW5jaG9yPSJyZWZ1bmQtd2luZG93Ij48YWM6cGxhaW4tdGV4dC1saW5rLWJvZHk+PCFbQ0RBVEFbUmVmdW5kIHdpbmRvd11dPjwvYWM6cGxhaW4tdGV4dC1saW5rLWJvZHk+PC9hYzpsaW5rPmApLAogICBhIHN1Yi1zZWN0aW9uJ3MgbmFtZSBzdGFydGluZyB3aXRoIOKGsy4KClRoZW4gdGhlIHNlY3Rpb25zLCBpbiB0aGUgb3JkZXIgdGhlIGtpbmQncyBwYWdlIGZvcm1hdCBnaXZlcyAoYSBjYXBhYmlsaXR5CnBhZ2U6IFB1cnBvc2UsIFNjb3BlLCBBY3RvcnMgYW5kIHJvbGVzLCBLZXkgdGVybXMsIEJ1c2luZXNzIHJ1bGVzLCBQcm9jZXNzLApNZXRyaWNzLCBEZWNpc2lvbnM7IGEgc3lzdGVtIHBhZ2U6IFB1cnBvc2UsIENvbXBvbmVudHMsIEludGVyZmFjZXMsIERhdGEsCkNvbmZpZ3VyYXRpb24sIE9wZXJhdGlvbnMpLiBFYWNoIHNlY3Rpb24gc3RhcnRzIHdpdGggaXRzIHN1YmplY3QgbmFtZWQsIHNvCml0IGNhbiBiZSByZWFkIGFsb25lLiBLZWVwIGV2ZXJ5IGZhY3QgZnJvbSB0aGUgc291cmNlOyBhZGQgbm90aGluZyBpdCBkb2VzCm5vdCBzYXkuIFdoZXJlIHRoZSBzb3VyY2UgaXMgc2lsZW50IG9uIGEgc2VjdGlvbiB0aGUgZm9ybWF0IGFza3MgZm9yLApsZWF2ZSB0aGUgc2VjdGlvbiBvdXQgcmF0aGVyIHRoYW4gaW52ZW50IGl0LgoKTGFiZWwgdGhlIHBhZ2UgYGtiLW1hbmFnZWRgLCBga2Ita2luZC08a2luZD5gIGFuZCBga2ItdHlwZS08dHlwZT5gLCBzbyB0aGUKdGVhbSBhbmQgdGhlIEFJIGNhbiBmaW5kIGl0IHdpdGggYSBsYWJlbCBzZWFyY2guCg=="
+  }
+}

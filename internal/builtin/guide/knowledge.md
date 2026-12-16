@@ -203,6 +203,39 @@ your computer). `--dry-run` shows what it would do. It creates the pages
 in order, under the index, and updates them when you publish again; it
 changes only pages it made (labelled `kb-managed`).
 
+## Reading and writing Confluence with a flow
+
+Two ready-made flows read Confluence Cloud pages into knowledge and write
+knowledge to Confluence pages, both in the format above. They are in the
+repository's `examples/flows` folder; bring one in with **⋯ › Import a
+flow…** in Flows. Each carries a skill, *Confluence knowledge*, that every
+AI step in it follows.
+
+First, once: make an API token at id.atlassian.com (Security › API
+tokens), then in **Settings › Secrets** add a secret named
+`CONFLUENCE_AUTH` whose value is your email, a colon and the token
+(`you@company.com:token`). The flows send it only to your Confluence site,
+over https; it is never in the flow file or shown to the AI.
+
+- **Confluence: read pages into knowledge**
+  (`confluence-read.flow.json`): give the site
+  (`yourcompany.atlassian.net`), the space key, words to find (or none, for
+  the space's latest pages) and a folder. It finds the pages, and the AI
+  writes each one as a knowledge document (business or technical
+  sections, page properties, the page's link and version) into the folder.
+  Add the folder to a knowledge base and index it to search them.
+- **Confluence: write a knowledge page** (`confluence-write.flow.json`):
+  give the site, the space key, a page title and a Markdown or text file
+  from the project (a condensed document works well). The AI writes the
+  page in Confluence's format, with its properties and an index of its
+  sections, and the run stops for you to check it. Then the flow creates
+  the page, under the parent page you name if any, or updates the page of
+  that title it made before. It never changes a page it did not make (one
+  without the `kb-managed` label), and saving asks for your approval like
+  any change outside this computer.
+
+To publish a whole knowledge base at once, use Prepare for Confluence.
+
 ## Tags and folding
 
 Tag knowledge bases and skills to find them again: type in **+ add tags**

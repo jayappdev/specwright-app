@@ -84,6 +84,19 @@ func Prompt(kinds ...string) string {
 	return strings.Join(parts, "\n\n---\n\n")
 }
 
+// ConfluenceSkillName is the skill the Confluence flows in
+// examples/flows carry.
+const ConfluenceSkillName = "confluence-knowledge"
+
+// ConfluenceSkill is the whole skill, with how to read and write Confluence
+// pages, as a SKILL.md: the importable Confluence flows carry it, so the
+// pages they read and write follow the same format as the app's own.
+func ConfluenceSkill() string {
+	return "---\nname: " + ConfluenceSkillName + "\n" +
+		"description: Read Confluence Cloud pages into knowledge, and write knowledge to Confluence pages, as business or technical knowledge with page properties and a section index.\n" +
+		"---\n\n" + Prompt() + "\n\n---\n\n" + page("confluence") + "\n"
+}
+
 // ---- section markers ----
 
 // Class is a section's classification.

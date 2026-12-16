@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "id": "confluence-write",
+  "name": "Confluence: write a knowledge page",
+  "description": "Turns a document from the project into a Confluence Cloud page in the knowledge skill's format (page properties, an index of its sections, business or technical sections), then creates the page or updates the one it made before.",
+  "group": "Knowledge",
+  "tags": ["confluence", "knowledge"],
+  "inputs": [
+    {"name": "site", "label": "Confluence site", "type": "text", "required": true, "description": "Your Atlassian site, e.g. yourcompany.atlassian.net"},
+    {"name": "space", "label": "Space key", "type": "text", "required": true, "description": "The key of the space to write in, e.g. KB"},
+    {"name": "title", "label": "Page title", "type": "text", "required": true, "description": "A page this flow made before, with this title, is updated; otherwise a new page is made"},
+    {"name": "source", "label": "Write it from", "type": "file", "required": true, "accept": ".md,.txt,.markdown", "description": "A Markdown or text document in the project, e.g. a condensed knowledge document"},
+    {"name": "kind", "label": "Kind of knowledge", "type": "choice", "options": ["auto", "business", "technical"], "default": "auto", "description": "auto: the AI decides from what the document is about"},
+    {"name": "parent_id", "label": "Put it under page id", "type": "text", "description": "Optional: the id of the parent page (in its address, /pages/<id>/). Used only when the page is new."},
+    {"name": "secret", "label": "Secret with your Confluence login", "type": "text", "required": true, "default": "CONFLUENCE_AUTH", "description": "The name of a secret (Settings › Secrets) holding your-email:your-api-token"}
+  ],
+  "context": {},
+  "skills": [],
+  "nodes": [
+    {"id": "start", "type": "start", "title": "Inputs", "x": 40, "y": 160},
+    {"id": "read", "type": "tool", "title": "Read the document", "x": 260, "y": 60,
+     "tool": "builtin:read_file", "args": {"path": "{{inputs.source}}"}},
+    {"id": "page", "type": "ai", "title": "Write the page", "x": 480, "y": 60, "review": true,
+     "prompt": "Write the Confluence page \"{{inputs.title}}\" from the document in the input (it was read with line numbers: leave them out), following the skill's \"Writing a page\": the page properties, the \"On this page\" index, then the sections in the order of the page format for its kind and type. Kind: {{inputs.kind}} (auto: choose the kind from what the document is about). Keep every fact; add nothing the document does not say. Reply with the JSON below; storage is the page body in Confluence storage format, without the title.",
+     "outputSchema": {"type": "object", "properties": {
+       "kind": {"type": "string", "enum": ["business", "technical"], "description": "the page's kind"},
+       "type": {"type": "string", "description": "the page's type, e.g. capability, entity, system, component"},
+       "summary": {"type": "string", "description": "what the page is about, in one sentence"},
+       "storage": {"type": "string", "description": "the page body in Confluence storage format (XHTML)"}
+     }, "required": ["kind", "type", "storage"]}},
+    {"id": "lookup", "type": "transform", "title": "Which page to look for", "x": 260, "y": 260,
+     "op": "jsonata", "source": "{}",
+     "expr": "{\"spaceKey\": $inputs.space, \"title\": $inputs.title, \"expand\": \"version,metadata.labels\"}"},
+    {"id": "existing", "type": "tool", "title": "Look for the page", "x": 480, "y": 260,
+     "tool": "builtin:http_request", "retries": 2, "retryDelay": 5,
+     "args": {
+       "method": "GET",
+       "url": "https://{{inputs.site}}/wiki/rest/api/content",
+       "query": "{{lookup.buffer_output}}",
+       "auth_secret": "{{inputs.secret}}",
+       "auth_scheme": "Basic",
+       "format": "json"
+     }},
+    {"id": "request", "type": "transform", "title": "Create or update", "x": 720, "y": 160,
+     "op": "jsonata",
+     "source": "{\"page\": {{page.buffer_output}}, \"existing\": {{existing.buffer_output}}}",
+     "expr": "(\n  $found := existing.json.results[0];\n  $managed := \"kb-managed\" in $found.metadata.labels.results.name;\n  $type := $lowercase($replace(page.type, /[^A-Za-z0-9]+/, \"-\"));\n  $labels := [\n    {\"prefix\": \"global\", \"name\": \"kb-managed\"},\n    {\"prefix\": \"global\", \"name\": \"kb-kind-\" & page.kind},\n    {\"prefix\": \"global\", \"name\": \"kb-type-\" & $type}\n  ];\n  $not(existing.ok) ? $error(\"Confluence answered \" & $string(existing.status) & \" when looking for the page: check the site, the space key and the secret\") :\n  ($found and $not($managed)) ? $error(\"A page named \\\"\" & $inputs.title & \"\\\" is already in \" & $inputs.space & \" and was not made by this flow (it has no kb-managed label): give another title, or add the label kb-managed to that page to let the flow update it\") :\n  {\n    \"method\": $found ? \"PUT\" : \"POST\",\n    \"url\": \"https://\" & $inputs.site & \"/wiki/rest/api/content\" & ($found ? \"/\" & $found.id : \"\"),\n    \"body\": $merge([\n      {\n        \"type\": \"page\",\n        \"title\": $inputs.title,\n        \"space\": {\"key\": $inputs.space},\n        \"body\": {\"storage\": {\"value\": page.storage, \"representation\": \"storage\"}},\n        \"metadata\": {\"labels\": $labels}\n      },\n      $found ? {\"version\": {\"number\": $found.version.number + 1, \"message\": \"Updated by the Confluence knowledge flow\"}} : {},\n      ($inputs.parent_id and $not($found)) ? {\"ancestors\": [{\"id\": $inputs.parent_id}]} : {}\n    ])\n  }\n)"},
+    {"id": "send", "type": "tool", "title": "Save it in Confluence", "x": 940, "y": 160,
+     "tool": "builtin:http_request",
+     "args": {
+       "method": "{{request.buffer_output.json.method}}",
+       "url": "{{request.buffer_output.json.url}}",
+       "json": "{{request.buffer_output.json.body}}",
+       "auth_secret": "{{inputs.secret}}",
+       "auth_scheme": "Basic",
+       "format": "json",
+       "timeout_seconds": "60"
+     }},
+    {"id": "result", "type": "transform", "title": "The saved page", "x": 1160, "y": 160,
+     "op": "jsonata",
+     "expr": "ok ? {\"link\": \"https://\" & $inputs.site & \"/wiki\" & json._links.webui, \"version\": json.version.number} : $error(\"Confluence did not save the page (\" & $string(status) & \"): \" & $substring($string(json ? json : body), 0, 400))"},
+    {"id": "report", "type": "output", "title": "Done", "x": 1380, "y": 160, "format": "md",
+     "template": "# Saved to Confluence\n\n[{{inputs.title}}]({{result.buffer_output.json.link}}), version {{result.buffer_output.json.version}}: a {{page.buffer_output.json.kind}} {{page.buffer_output.json.type}} page, labelled kb-managed.\n\n{{page.buffer_output.json.summary}}",
+     "actions": [{"type": "show"}]}
+  ],
+  "edges": [
+    {"from": "start", "to": "read"},
+    {"from": "read", "to": "page"},
+    {"from": "start", "to": "lookup"},
+    {"from": "lookup", "to": "existing"},
+    {"from": "page", "to": "request"},
+    {"from": "existing", "to": "request"},
+    {"from": "request", "to": "send"},
+    {"from": "send", "to": "result"},
+    {"from": "result", "to": "report"}
+  ]
+}

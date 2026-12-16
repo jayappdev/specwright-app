@@ -403,7 +403,8 @@ func transformShape(n *Node, in *Schema, out map[string]StepShape) *Schema {
 		return in
 	case "template":
 		return templateShape(n.Template, out)
-	case "ai", "command":
+	case "ai", "command", "jsonata":
+		// a JSONata expression can build any shape: learned from a run
 		return nil
 	}
 	return &Schema{Type: "string"}

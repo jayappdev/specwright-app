@@ -443,6 +443,7 @@ function transformShape(n, inp, out) {
       return templateShape(n.template, out);
     case "ai":
     case "command":
+    case "jsonata": // it can build any shape: learned from a run
       return null;
   }
   return { type: "string" };

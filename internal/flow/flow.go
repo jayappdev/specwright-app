@@ -197,6 +197,11 @@ var EnvRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // PasswordParamRE: a tool parameter that most likely takes a password.
 var PasswordParamRE = regexp.MustCompile(`(?i)(pass(word|wd|phrase)?|secret|token|api[_-]?key|private[_-]?key|credential|auth)`)
 
+// builtinSecretNames: built-in tool parameters that match PasswordParamRE
+// but never hold a password: the name of a secret (auth_secret), or how it
+// is sent (auth_scheme). A flow writes them as plain text.
+var builtinSecretNames = map[string]bool{"auth_secret": true, "auth_scheme": true, "token_secret": true, "webhook_secret": true}
+
 // Context is text and files every AI step and tool in the flow is given.
 type Context struct {
 	Text  string   `json:"text,omitempty"`
@@ -1092,7 +1097,7 @@ func secretIssues(f *Flow) []Issue {
 			}
 			for k, v := range n.Args {
 				v = strings.TrimSpace(v)
-				if v != "" && PasswordParamRE.MatchString(k) && !varRE.MatchString(v) {
+				if v != "" && PasswordParamRE.MatchString(k) && !varRE.MatchString(v) && !(strings.HasPrefix(n.Tool, "builtin:") && builtinSecretNames[k]) {
 					is = append(is, Issue{Node: n.ID, Level: "warning", Message: fmt.Sprintf("%s › %s: this looks like a password typed into the flow file. Use a Secret input (asked when the flow runs, or read from the Keychain) and put {{inputs.<name>}} here.", label(n), k)})
 				}
 			}

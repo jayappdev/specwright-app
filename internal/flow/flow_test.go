@@ -234,3 +234,35 @@ func TestWarnsOptionalInputWithoutDefault(t *testing.T) {
 		t.Fatal("a default is enough")
 	}
 }
+
+// A built-in's auth_scheme or auth_secret is not a password typed into the
+// flow; a tool's client_secret is.
+func TestSecretIssuesBuiltinSecretNames(t *testing.T) {
+	f := New("t", "T")
+	f.Nodes = append(f.Nodes,
+		Node{ID: "get", Type: "tool", Tool: "builtin:http_request", Args: map[string]string{"url": "https://x.example", "auth_scheme": "Basic", "auth_secret": "CONFLUENCE_AUTH"}},
+		Node{ID: "own", Type: "tool", Tool: "my-tool", Args: map[string]string{"client_secret": "s3cr3t", "auth_scheme": "Basic"}})
+	var got []string
+	for _, is := range secretIssues(f) {
+		got = append(got, is.Node+": "+is.Message)
+	}
+	if len(got) != 2 || !strings.HasPrefix(got[0], "own: ") || !strings.HasPrefix(got[1], "own: ") {
+		t.Fatal(got)
+	}
+}
+
+// A JSONata step can build any shape, so the steps after it may read any
+// field of it without a warning until a run shows what it gives.
+func TestJSONataShapeIsLearned(t *testing.T) {
+	f := New("t", "T")
+	f.Nodes = append(f.Nodes,
+		Node{ID: "j", Type: "transform", Op: "jsonata", Source: "{}", Expr: `{"url": "x"}`},
+		Node{ID: "o", Type: "output", Format: "md", Template: "{{j.buffer_output.json.url}}"})
+	f.Edges = []Edge{{From: "start", To: "j"}, {From: "j", To: "o"}}
+	for _, is := range f.checkPaths(f.Shapes(ShapeHints{})) {
+		t.Fatal(is)
+	}
+	if s := f.Shapes(ShapeHints{Samples: map[string]string{"j": `{"url": "x"}`}})["j"]; s.Source != "sample" {
+		t.Fatal(s)
+	}
+}
