@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -302,6 +303,18 @@ func TestCopilotJSONParserCases(t *testing.T) {
 		}
 		if !slices.Equal(stops, []any{"end_turn", "end_turn", "tool_use"}) {
 			t.Fatalf("%v", stops)
+		}
+	})
+	// A reasoning model splits one reply into chunks: one response per call.
+	t.Run("chunks of one reply are one response", func(t *testing.T) {
+		var col collector
+		p := newP(&col)
+		for i := 0; i < 4; i++ {
+			p.line(fmt.Sprintf(`{"type":"assistant.message","data":{"content":"","chunkIndex":%d,"chunkCount":5}}`, i))
+		}
+		p.line(`{"type":"assistant.message","data":{"content":"","chunkIndex":4,"chunkCount":5,"toolRequests":[{"toolCallId":"1","name":"shell","arguments":{"command":"ls"}}]}}`)
+		if n := col.count("model.response"); n != 1 {
+			t.Fatalf("%d responses: %v", n, col.evs)
 		}
 	})
 	t.Run("tool errors become the output", func(t *testing.T) {

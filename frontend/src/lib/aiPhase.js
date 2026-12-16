@@ -17,6 +17,8 @@ export function toolPhrase(e) {
   const file = base(
     a.path || a.file_path || a.filePath || a.from || (Array.isArray(a.paths) ? a.paths[0] : ""),
   );
+  // run_flow is reached directly or by name through the extension tool
+  if (t === "run_flow" || (/extension_managed$/.test(t) && a.name === "run_flow")) return "Running the flow";
   if (/extension_managed$/.test(t)) return "Using " + short(a.name || "a project tool");
   if (/^(read_file|Read|view|NotebookRead)$/i.test(t))
     return file ? "Reading " + short(file) : "Reading files";
@@ -34,7 +36,6 @@ export function toolPhrase(e) {
       .split(/\s+/)[0];
     return w ? "Running " + short(base(w), 18) : "Running a command";
   }
-  if (t === "run_flow") return "Running the flow";
   if (/^(get_command_output)$/i.test(t)) return "Watching a command";
   if (/^(get_problems)$/i.test(t)) return "Compiling";
   if (/^(fetch_webpage|WebFetch|web_fetch|WebSearch)$/i.test(t)) return "Browsing the web";

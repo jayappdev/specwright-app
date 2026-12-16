@@ -17,6 +17,11 @@ describe("phaseOf", () => {
     expect(phaseOf([call, sec, { type: "secret.resolved", id: "s1" }])).toBe("Running the flow");
   });
 
+  it("names a flow run reached through the extension tool", () => {
+    const viaExt = { type: "tool.call", tool: "specwright_tool", args: { name: "run_flow" } };
+    expect(phaseOf([viaExt])).toBe("Running the flow");
+  });
+
   it("still waits for a second, open request", () => {
     const evs = [call, ask, { type: "permission.resolved", id: "p1" }, { type: "secret.request", id: "s2" }];
     expect(phaseOf(evs)).toBe("Waiting for you");

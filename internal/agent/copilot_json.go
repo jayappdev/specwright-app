@@ -114,6 +114,8 @@ func (p *copilotJSON) line(l string) {
 		var d struct {
 			Content      string `json:"content"`
 			Model        string `json:"model"`
+			ChunkIndex   *int   `json:"chunkIndex"`
+			ChunkCount   *int   `json:"chunkCount"`
 			ToolRequests []struct {
 				ID        string          `json:"toolCallId"`
 				Name      string          `json:"name"`
@@ -126,7 +128,14 @@ func (p *copilotJSON) line(l string) {
 		if len(d.ToolRequests) > 0 {
 			stop = "tool_use"
 		}
-		p.emit(Event{Type: "model.response", Summary: "Response · " + stop, Data: map[string]any{"output_tokens": 0, "stop_reason": stop}})
+		// A reasoning model's reply comes as several messages, one per
+		// reasoning boundary; only the last one ends the model call. Each
+		// chunk used to show as its own "Response · end_turn", so one call
+		// looked like five and the run looked busier than it was.
+		last := d.ChunkIndex == nil || d.ChunkCount == nil || *d.ChunkIndex >= *d.ChunkCount-1
+		if last || len(d.ToolRequests) > 0 {
+			p.emit(Event{Type: "model.response", Summary: "Response · " + stop, Data: map[string]any{"output_tokens": 0, "stop_reason": stop}})
+		}
 		if t := strings.TrimSpace(d.Content); t != "" && t != p.lastTxt {
 			p.lastTxt = t
 			p.res.Text = t
