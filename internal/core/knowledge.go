@@ -358,7 +358,7 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 		return kb, err
 	}
 	x.Classify = true // business or technical, section by section (kbskill)
-	_ = x.Bulk() // a throwaway copy until it is swapped in: no syncing, no journal
+	_ = x.Bulk()      // a throwaway copy until it is swapped in: no syncing, no journal
 	st := KBStats{}
 	seen := map[string]bool{}
 	count := func(e chat.Entry) {
