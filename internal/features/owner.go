@@ -17,7 +17,20 @@ import (
 // the build scripts but not the key, and against unlocking a build without
 // rebuilding it. It cannot stop someone who changes the source: they can
 // remove the check. Keep the repository private for that.
-var ownerKey = mustKey(ownerPublicKey)
+//
+// Two keys can be set: the key file's (ownerkey.go) and the passphrase's
+// (ownerpass.go). A signature from either makes an owner build.
+var ownerKeys = keys(ownerPublicKey, ownerPassphraseKey)
+
+func keys(pubs ...string) [][]byte {
+	var out [][]byte
+	for _, p := range pubs {
+		if k := mustKey(p); k != nil {
+			out = append(out, k)
+		}
+	}
+	return out
+}
 
 func mustKey(s string) []byte {
 	s = strings.TrimSpace(s)
@@ -67,20 +80,32 @@ func PublicOf(private string) (string, error) {
 	return base64.StdEncoding.EncodeToString(pub), nil
 }
 
-// Verify checks sig against the owner's public key.
-func Verify(pub []byte, list, commit, sig string) error {
-	if len(pub) != ed25519.PublicKeySize {
+// Verify checks sig against the owner's public keys: one must match.
+func Verify(pubs [][]byte, list, commit, sig string) error {
+	if len(pubs) == 0 {
 		return errors.New("no owner key is set in this source")
 	}
 	if strings.TrimSpace(sig) == "" {
 		return errors.New("no signature")
 	}
 	s, err := base64.StdEncoding.DecodeString(sig)
-	if err != nil || !ed25519.Verify(pub, Message(list, commit), s) {
-		return errors.New("the signature does not match")
+	if err == nil {
+		for _, pub := range pubs {
+			if len(pub) == ed25519.PublicKeySize && ed25519.Verify(pub, Message(list, commit), s) {
+				return nil
+			}
+		}
 	}
-	return nil
+	return errors.New("the signature does not match")
 }
 
-// OwnerKey is the owner's public key set in this source (nil: none yet).
-func OwnerKey() []byte { return ownerKey }
+// IsOwnerKey reports whether pub (base64) is one of the owner keys set in
+// this source.
+func IsOwnerKey(pub string) bool {
+	for _, k := range ownerKeys {
+		if base64.StdEncoding.EncodeToString(k) == pub {
+			return true
+		}
+	}
+	return false
+}

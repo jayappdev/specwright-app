@@ -78,6 +78,30 @@ SPECWRIGHT_OWNER_KEY=~/flow-studio-owner.key scripts/build-mac.sh --features all
 $env:SPECWRIGHT_OWNER_KEY = "$HOME\flow-studio-owner.key"; scripts\build-windows.ps1 -Features all
 ```
 
+#### Or a passphrase
+
+Instead of a key file, or as well as one, you can sign owner builds with a passphrase: nothing to copy between your laptops and no file to lose. Set it once, from the repository's folder:
+
+```bash
+go run ./scripts/edition -new-passphrase
+```
+
+Type it twice; nothing shows while you type. It writes the passphrase's public key and salt into `internal/features/ownerpass.go`; commit that file. Then build with `--features all` and no key file: the build asks for the passphrase.
+
+```bash
+scripts/build-mac.sh --features all
+```
+
+```bash
+wails build -clean -platform windows/amd64 -ldflags "$(go run ./scripts/edition -features all)"
+```
+
+- **Make it long and random.** The public key is in the repository, so anyone who can read it can try guesses offline. The tool asks for at least 24 characters; five or six words a password manager picks are safe; a phrase you would think up is not. Each guess is slowed down on purpose (Argon2id, about a second and 256 MiB).
+- **It is only ever typed**, never given as an option or a variable, so it stays out of your shell's history. A build without a terminal (a CI job) needs the key file.
+- **Spacing does not count**: the same words with extra spaces give the same key. Letter case does.
+- **Forgotten?** It cannot be recovered. Run `-new-passphrase` again and commit the file: builds you already made keep their features, new owner builds use the new passphrase.
+- Both a key file and a passphrase can be set; either one signs. `-key` (or `$SPECWRIGHT_OWNER_KEY`) uses the file; with neither, the build asks for the passphrase.
+
 The signature covers the feature list and the commit being built, so it cannot be copied from one owner build into a build of other source.
 
 **What this protects, and what it does not.** It stops someone who has only the app, or the build scripts without the key, from getting the owner's build, by setting an option or editing the app's files. It cannot stop someone who changes the source code: they can take the check out. Keep the repository private, and give builds, not source, to people who should have fewer features.

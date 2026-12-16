@@ -81,7 +81,7 @@ func Current() Edition {
 	if t != nil {
 		return editionOf(*t, false, "")
 	}
-	once.Do(func() { cur = resolve(list, sig, commit, production, ownerKey) })
+	once.Do(func() { cur = resolve(list, sig, commit, production, ownerKeys) })
 	return cur
 }
 
@@ -165,7 +165,7 @@ func Canonical(on []string) string {
 // production build, an empty list means every feature (development); in
 // one, it means none. An all-features production build needs the owner's
 // signature over the list and the commit.
-func resolve(list, sig, commit string, production bool, key []byte) Edition {
+func resolve(list, sig, commit string, production bool, keys [][]byte) Edition {
 	if !production && strings.TrimSpace(list) == "" {
 		e := editionOf(ids(), false, commit)
 		e.Name = "Development"
@@ -178,7 +178,7 @@ func resolve(list, sig, commit string, production bool, key []byte) Edition {
 		return e
 	}
 	if production && IsAll(on) {
-		if err := Verify(key, Canonical(on), commit, sig); err != nil {
+		if err := Verify(keys, Canonical(on), commit, sig); err != nil {
 			e := editionOf(nil, false, commit)
 			e.Problem = "This build names every feature but is not signed with the owner's key (" + err.Error() + "), so it has the core app only."
 			return e
