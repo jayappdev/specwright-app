@@ -20,6 +20,7 @@ import { canRerun, openRerun, RerunPanel, openEdit, EditStepPanel } from "./Reru
 import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../../lib/labels.js";
 import { LIVE, decide, frs, pill } from "./model.jsx";
 import { RunSimple } from "./RunSimple.jsx";
+import { Closable } from "../../components/Closable.jsx";
 import { openChatSession } from "../Chats.jsx";
 import { confirmDialog } from "../../Dialog.jsx";
 
@@ -864,9 +865,18 @@ export function RunView({ st }) {
           then.
         </div>
       )}
-      {st.trial && <TrialBanner st={st} />}
+      {st.trial && (
+        <Closable
+          id={st.id + ":trial"}
+          summary={st.trial.applied ? "The trial's change is saved." : "Trial of a change, not saved yet."}
+        >
+          <TrialBanner st={st} />
+        </Closable>
+      )}
       {details && st.error && st.status !== "done" && (
-        <div className={"banner " + (st.status === "stopped" ? "" : "error")}>{st.error}</div>
+        <Closable id={st.id + ":error"} error={st.status !== "stopped"} summary={st.error}>
+          <div className={"banner " + (st.status === "stopped" ? "" : "error")}>{st.error}</div>
+        </Closable>
       )}
       {!live && <ResultsLink id={st.id} ended />}
       {st.changes?.length > 0 && (

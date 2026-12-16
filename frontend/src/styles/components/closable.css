@@ -1,0 +1,27 @@
+/* components/Closable.jsx: the Close button in a box's corner, and the box folded to one line */
+.closable {
+  position: relative;
+}
+.closable > .banner {
+  padding-right: 40px;
+}
+.closable-x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.closable-folded {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 12.5px;
+}
+.closable-folded > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
