@@ -144,7 +144,7 @@ export function Splash() {
           <circle cx="262" cy="700" r="14" fill="#67e8f9" filter="url(#sp-glow)" {...pop(0.55)} />
         </svg>
         <div className="sp-name">
-          {"Workflow\u00a0Studio".split("").map((c, i) => (
+          {"Flow\u00a0Studio".split("").map((c, i) => (
             <span key={i} style={{ animationDelay: 1.9 * K + i * 0.04 + "s", "--i": i }}>
               {c}
             </span>

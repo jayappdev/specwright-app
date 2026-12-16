@@ -69,13 +69,14 @@
   transform: translateY(8px);
   animation: sp-rise 0.4s ease-out forwards;
   background: linear-gradient(90deg, #67e8f9, #c4b5fd, #f9a8d4);
-  background-size: 1500% 100%;
+  /* One gradient spread over the whole name: 11 letters in "Flow Studio". */
+  background-size: 1100% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 .sp-name span {
-  background-position: calc(var(--i, 0) * 7.14%) 0;
+  background-position: calc(var(--i, 0) * 10%) 0;
 }
 .sp-tag {
   font-size: 13px;
