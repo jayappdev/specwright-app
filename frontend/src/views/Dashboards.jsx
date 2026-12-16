@@ -90,9 +90,22 @@ async function newDashboard() {
 async function startEdit() {
   const d = st();
   try {
-    const [draft, datasets] = await Promise.all([backend.LoadDashboard(d.id), backend.Datasets()]);
+    const [draft, datasets, css, styles] = await Promise.all([
+      backend.LoadDashboard(d.id),
+      backend.Datasets(),
+      backend.LoadDashboardCSS(d.id).catch(() => null),
+      backend.PresentationStyles().catch(() => null),
+    ]);
     d.datasets = datasets;
-    d.ed = { draft, sel: "", dirty: false, saving: false, error: "" };
+    d.ed = {
+      draft,
+      sel: "",
+      dirty: false,
+      saving: false,
+      error: "",
+      css: css ? { text: css.css, files: css.files, classes: css.classes, dirty: false } : null,
+      styles: styles?.styles || [],
+    };
   } catch (e) {
     toast(errMsg(e), "error");
   }
@@ -107,8 +120,17 @@ async function saveEdit() {
   update();
   try {
     ed.draft = await backend.SaveDashboard(ed.draft);
+    let removed = [];
+    if (ed.css && ed.css.dirty) {
+      const r = await backend.SaveDashboardCSS(ed.draft.id, ed.css.text);
+      ed.css = { ...ed.css, text: r.css, dirty: false, files: r.files };
+      removed = r.removed || [];
+    }
     ed.dirty = false;
-    toast("Dashboard saved", "ok");
+    toast(
+      removed.length ? "Dashboard saved. Taken out of your CSS: " + removed.join("; ") : "Dashboard saved",
+      removed.length ? "info" : "ok",
+    );
     loadDashboards(); // the name in the list, and the tiles as saved
   } catch (e) {
     ed.error = errMsg(e);
@@ -342,7 +364,12 @@ export function Dashboards() {
   );
 
   return (
-    <section className={"view mx-view db-view" + (ed ? " editing" : "")}>
+    <section
+      className={"view mx-view db-view db-styled" + (ed ? " editing" : "")}
+      data-dash={d.id}
+      data-style={v?.look?.style || undefined}
+    >
+      {v?.look?.css ? <style>{v.look.css}</style> : null}
       <header className="db-head">
         <select aria-label="Dashboard" value={d.id} onChange={(e) => open(e.target.value)} disabled={!!ed}>
           {d.list.map((x) => (
@@ -405,6 +432,11 @@ export function Dashboards() {
         </span>
       </header>
       {d.error && <p className="db-note error">{d.error}</p>}
+      {v?.look?.problem && !d.error && (
+        <p className="db-note warn">
+          The style could not be used ({v.look.problem}); the dashboard follows the app’s theme.
+        </p>
+      )}
       <Pages pages={pages} page={pageDesign?.id} onPick={pick} />
       <div className="db-body">
         <div className="db-grid">

@@ -516,6 +516,11 @@ is turned on. On the command line: `headless dashboard snapshot`.
    Triggers screen), `headless -refresh [-run]`. Dashboard runs start at
    once, one per flow; they do not wait in the trigger queue.*
 3. **Look.** Styles shared with presentations, custom CSS import, fonts.
+   *Built 2026-12-16: one style for both (a presentation style's paper tone
+   in the light theme, its deep tone in the dark), CSS of the dashboard's
+   own (cleaned on save, scoped when shown), CSS and font import with the
+   files a CSS names; snapshots wear the same look. Styles stay in
+   `presentation-styles`; there is no separate `dashboard-styles` folder.*
 4. **Pictures and overlays**, HTML and Card tiles.
 5. **Filters and flow inputs** (with variants), **drill down**, trends.
 6. **Alerts** (and the `alert` trigger), **snapshots** (HTML, PDF, PNG,

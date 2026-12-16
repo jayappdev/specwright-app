@@ -4,6 +4,10 @@ package main
 // internal/core/dashboards.go).
 
 import (
+	"fmt"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
 	"workflowstudio/internal/core"
 	"workflowstudio/internal/dashboard"
 )
@@ -61,3 +65,35 @@ func (a *App) DashboardRunAgain(id, page, tile string) ([]string, error) {
 // DashboardRunStale runs, in the background, the flows of tiles whose data
 // is old, when the dashboard says to as it opens.
 func (a *App) DashboardRunStale(id string) ([]string, error) { return ok(a.hub.DashboardRunStale(id)) }
+
+// LoadDashboardCSS reads a dashboard's own CSS, its files and the class
+// names it can style.
+func (a *App) LoadDashboardCSS(id string) (core.DashboardCSS, error) {
+	return ok(a.hub.LoadDashboardCSS(id))
+}
+
+// SaveDashboardCSS cleans and keeps a dashboard's own CSS, and says what
+// it removed.
+func (a *App) SaveDashboardCSS(id, css string) (core.DashboardCSS, error) {
+	return ok(a.hub.SaveDashboardCSS(id, css))
+}
+
+// PickDashboardFile lets the person choose a file to take into a dashboard:
+// kind css (added to its own CSS, with the fonts and pictures it names),
+// font, or picture. A zero result means they cancelled.
+func (a *App) PickDashboardFile(id, kind string) (core.ImportedFile, error) {
+	filters := map[string]runtime.FileFilter{
+		"css":     {DisplayName: "Style sheets", Pattern: "*.css"},
+		"font":    {DisplayName: "Fonts", Pattern: "*.woff2;*.woff;*.ttf;*.otf"},
+		"picture": {DisplayName: "Pictures", Pattern: "*.svg;*.png;*.jpg;*.jpeg;*.gif;*.webp"},
+	}
+	f, ok := filters[kind]
+	if !ok {
+		return core.ImportedFile{}, fmt.Errorf("%q is not a kind of file a dashboard takes", kind)
+	}
+	p, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a file for the dashboard", Filters: []runtime.FileFilter{f}})
+	if err != nil || p == "" {
+		return core.ImportedFile{}, err
+	}
+	return a.hub.ImportDashboardFile(id, p)
+}

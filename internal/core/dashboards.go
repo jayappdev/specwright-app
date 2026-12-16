@@ -205,6 +205,8 @@ type DashboardView struct {
 	Summary string    `json:"summary,omitempty"`
 	// Schedule: the dashboard's own schedule and how it went (nil: none)
 	Schedule *DashSchedule `json:"schedule,omitempty"`
+	// Look: the dashboard's style and own CSS as one stylesheet
+	Look DashboardLook `json:"look"`
 }
 
 // DashboardView reads one page's data (page "" is the first page).
@@ -222,7 +224,7 @@ func (h *Hub) DashboardView(id, page string) (DashboardView, error) {
 		return DashboardView{}, errors.New("the dashboard has no pages")
 	}
 	pv := h.pageView(root, p, newFlowCache(h, root))
-	return DashboardView{Dashboard: d, Page: pv, Read: time.Now(), Summary: pageSummary(pv), Schedule: h.dashScheduleState(root, d)}, nil
+	return DashboardView{Dashboard: d, Page: pv, Read: time.Now(), Summary: pageSummary(pv), Schedule: h.dashScheduleState(root, d), Look: dashboardLook(root, d)}, nil
 }
 
 func pageSummary(pv dashboard.PageView) string {
@@ -350,7 +352,7 @@ func (h *Hub) SnapshotHTML(id string) (string, error) {
 		}
 		pages = append(pages, pv)
 	}
-	return dashboard.Snapshot(d, pages, time.Now())
+	return dashboard.SnapshotLook(d, pages, time.Now(), dashboardLook(root, d).CSS)
 }
 
 // flowCache looks each flow up once per view: its name, whether it

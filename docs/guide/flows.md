@@ -142,6 +142,8 @@ Pages hold more tiles than fit on one screen; step through them with the tabs, �
 
 **Run in background.** In Flows › Runs, **Run in background** starts a run and keeps you on the form. Such a run pauses only at steps marked for review, shows in Runs and the status bar, and ends with a note: "Weekly tickets finished", or "Weekly tickets failed: …" with **Open the run**. Runs that dashboards start are background runs too, tagged "dashboard" in Runs.
 
+**Look.** In **Edit › Look**, pick a **style**: the same styles presentations use (yours too, from `~/.flowwright/library/presentation-styles`), so a deck and its dashboard look alike; light and dark follow the app. **Your own CSS** applies inside the dashboard only: every rule is put under the dashboard, and saving takes out what would reach outside it (`@import`, links to other sites, `position: fixed`, script-like values) and says what it took out. **Import a CSS file…** adds a file's rules, and the fonts and pictures it names next to it; **Add a font…** adds a font file for `@font-face`. They are kept in the dashboard's folder (`dashboards/assets/<id>/`) and put inside the page and its snapshots, so nothing loads from the internet. "Names you can style" lists the class names (`.db-tile`, `.db-stat-value`, `[data-tile="t1"]`, …).
+
 **Snapshot** saves the whole dashboard, every page and table, as one HTML file with no scripts under `dashboards/snapshots/` in the project's Flow Studio folder, to keep or send. From a terminal:
 
 ```bash

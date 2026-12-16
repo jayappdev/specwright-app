@@ -2,7 +2,8 @@
 // tiles of the page shown (add, order, remove), and the chosen tile's
 // settings: its dataset, size, what it shows, and what to do when its data
 // is missing. It edits a draft; Save checks and stores it.
-import { update } from "../../store.js";
+import { update, toast, errMsg } from "../../store.js";
+import { backend } from "../../api/backend.js";
 import { TILE_ICON } from "./Tiles.jsx";
 import { ScheduleFields } from "../flows/Triggers.jsx";
 
@@ -144,6 +145,8 @@ export function Editor({ ed, page, datasets, onSave, onCancel }) {
         {d.schedule?.enabled && <ScheduleFields t={d.schedule} onChange={touch} />}
         <small className="muted">AI steps in those flows cost as usual each time they run.</small>
       </details>
+
+      <LookSettings ed={ed} touch={touch} />
 
       <h4>Pages</h4>
       <div className="db-ed-pages">
@@ -444,5 +447,96 @@ export function Editor({ ed, page, datasets, onSave, onCancel }) {
         </div>
       )}
     </aside>
+  );
+}
+
+// the dashboard's look: a presentation style (one style for decks and
+// dashboards), and CSS of your own, cleaned and kept inside the dashboard
+function LookSettings({ ed, touch }) {
+  const d = ed.draft,
+    c = ed.css;
+  const take = async (kind) => {
+    try {
+      const r = await backend.PickDashboardFile(d.id, kind);
+      if (!r?.name) return;
+      const now = await backend.LoadDashboardCSS(d.id);
+      ed.css = { ...ed.css, text: kind === "css" ? now.css : ed.css.text, files: now.files };
+      toast(
+        (kind === "css" ? "Added to your CSS" : `Added ${r.name}`) +
+          (r.removed?.length ? ". Taken out: " + r.removed.join("; ") : ""),
+        "ok",
+      );
+      update();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
+  return (
+    <details className="db-ed-settings">
+      <summary>Look</summary>
+      <label className="field">
+        <span>Style</span>
+        <select
+          value={d.style || ""}
+          onChange={(e) => {
+            d.style = e.target.value || undefined;
+            touch();
+          }}
+        >
+          <option value="">Follow the app’s theme</option>
+          {ed.styles.map((s) => (
+            <option key={s.name} value={s.name}>
+              {s.name}
+              {s.custom ? " (yours)" : ""}
+            </option>
+          ))}
+        </select>
+        <small className="muted">
+          The same styles as presentations, so a deck and its dashboard look alike. Light and dark follow the
+          app.
+        </small>
+      </label>
+      {c && (
+        <>
+          <label className="field">
+            <span>Your own CSS</span>
+            <textarea
+              className="mono"
+              rows={6}
+              value={c.text}
+              placeholder={".db-stat-value { color: #0b6; }\n.db-tile { border-radius: 4px; }"}
+              onChange={(e) => {
+                c.text = e.target.value;
+                c.dirty = true;
+                touch();
+              }}
+            />
+            <small className="muted">
+              It applies inside this dashboard only. Nothing is loaded from the internet: @import and links to
+              other sites are taken out when you save.
+            </small>
+          </label>
+          <div className="db-ed-row">
+            <button className="link" onClick={() => take("css")}>
+              Import a CSS file…
+            </button>
+            <button className="link" onClick={() => take("font")}>
+              Add a font…
+            </button>
+          </div>
+          {c.files?.length > 0 && <small className="muted">Files it can use: {c.files.join(", ")}</small>}
+          <details className="db-ed-classes">
+            <summary className="muted">Names you can style</summary>
+            <ul>
+              {(c.classes || []).map(([sel, what]) => (
+                <li key={sel}>
+                  <code>{sel}</code> {what}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+    </details>
   );
 }

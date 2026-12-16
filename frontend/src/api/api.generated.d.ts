@@ -614,12 +614,26 @@ export interface CoreDashSchedule {
   upcoming: (string)[];
 }
 
+export interface CoreDashboardCSS {
+  css: string;
+  removed?: (string)[];
+  files: (string)[];
+  classes: ((string)[])[];
+}
+
+export interface CoreDashboardLook {
+  style?: string;
+  css?: string;
+  problem?: string;
+}
+
 export interface CoreDashboardView {
   dashboard: DashboardDashboard | null;
   page: DashboardPageView;
   read: string;
   summary?: string;
   schedule?: CoreDashSchedule | null;
+  look: CoreDashboardLook;
 }
 
 export interface CoreDatasetInfo {
@@ -975,6 +989,13 @@ export interface CoreImpactReq {
   text: string;
   files: (string)[];
   tests: (string)[];
+}
+
+export interface CoreImportedFile {
+  name: string;
+  kind: string;
+  removed?: (string)[];
+  ids?: (string)[];
 }
 
 export interface CoreInfo {
@@ -2134,6 +2155,7 @@ export interface DashboardDashboard {
   id: string;
   name: string;
   description?: string;
+  style?: string;
   pages: (DashboardPage)[];
   refresh?: DashboardRefresh | null;
   schedule?: DashboardSchedule | null;
@@ -3749,6 +3771,7 @@ export interface Backend {
   Live(): Promise<CoreLiveRun | null>;
   LoadCopilotExtension(a1: string, a2: boolean, a3: boolean): Promise<CoreCopilotLoadResult>;
   LoadDashboard(a1: string): Promise<DashboardDashboard | null>;
+  LoadDashboardCSS(a1: string): Promise<CoreDashboardCSS>;
   LoadFlow(a1: string): Promise<FlowFlow | null>;
   LockAdmin(): Promise<void>;
   LockSecretKey(): Promise<CoreSecretKeyStatus>;
@@ -3780,6 +3803,7 @@ export interface Backend {
   PersonaHistory(a1: string): Promise<(CorePersonaVersion)[]>;
   Personas(): Promise<(HarnessPersona)[]>;
   PickCAFile(): Promise<string>;
+  PickDashboardFile(a1: string, a2: string): Promise<CoreImportedFile>;
   PickDiagram(a1: string): Promise<string>;
   PickFolder(): Promise<CoreWorkspaceState>;
   PickKnowledgeFile(): Promise<string>;
@@ -3850,6 +3874,7 @@ export interface Backend {
   SaveChatMemorySettings(a1: CoreChatMemorySettings): Promise<CoreChatMemorySettings>;
   SaveConnector(a1: CoreConnector): Promise<CoreConnector>;
   SaveDashboard(a1: DashboardDashboard): Promise<DashboardDashboard | null>;
+  SaveDashboardCSS(a1: string, a2: string): Promise<CoreDashboardCSS>;
   SaveExtension(a1: ExtensionExtension): Promise<ExtensionExtension>;
   SaveFlow(a1: FlowFlow): Promise<CoreFlowState>;
   SaveFlowVersion(a1: string, a2: FlowFlow): Promise<CoreFlowState>;

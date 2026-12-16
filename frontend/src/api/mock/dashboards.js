@@ -4,6 +4,93 @@
 // (internal/dashboard/view.go), with their notes for missing, old or
 // failed data.
 import { clone, now } from "./util.js";
+import { DECK_STYLES } from "../../builtins.generated.js";
+
+// a presentation style as a dashboard wears it (builtin.DashboardLook):
+// the paper tone in the light theme, the deep tone in the dark one
+const mix = (a, b, t) => {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return (
+    "#" +
+    x
+      .map((v, i) =>
+        Math.round(v + (y[i] - v) * t)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
+};
+const lum = (h) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(h.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+function lookCSS(d, custom) {
+  const scope = `.db-styled[data-dash="${d.id}"]`,
+    s = DECK_STYLES.find((x) => x.name === d.style);
+  let css = "";
+  if (d.style && !s) return { style: d.style, css: "", problem: `unknown style "${d.style}"` };
+  if (s) {
+    const c = s.colors,
+      vars = (bg, surface, fg, muted, line, accent) =>
+        `--db-bg:${bg};--surface:${surface};--fg:${fg};--muted:${muted};--border:${line};--mx-accent:${accent};--viz-1:${accent};--hover:${mix(surface, fg, 0.06)};--db-display:${s.display};--db-body:${s.body};` +
+        (lum(bg) < 0.4
+          ? "--warn:#d29922;--error:#f85149;--ok:#3fb950;"
+          : "--warn:#9a6700;--error:#cf222e;--ok:#1a7f37;");
+    css += `${scope}{${vars(c.paper, c.card, c.ink, c.soft, c.line, c.accent)}}`;
+    css += `html[data-mode="dark"] ${scope}{${vars(c.deep, mix(c.deep, c["on-deep"], 0.07), c["on-deep"], c["on-deep-soft"], mix(c.deep, c["on-deep"], 0.18), c["accent-on-deep"])}}`;
+  }
+  if (custom)
+    css += custom.replace(
+      /(^|})\s*([^{}@]+)\{/g,
+      (m, end, sel) =>
+        end +
+        sel
+          .split(",")
+          .map((x) => (/^\s*(body|html|:root)\s*$/.test(x) ? scope : scope + " " + x.trim()))
+          .join(",") +
+        "{",
+    );
+  return { style: d.style || "", css };
+}
+const cleanCSS = (css) => {
+  const removed = [];
+  const out = css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(
+      /@import[^;]*;?/gi,
+      () => (removed.push("@import (the dashboard loads nothing from elsewhere)"), ""),
+    )
+    .replace(
+      /url\(\s*['"]?(https?:|\/\/)[^)]*\)/gi,
+      () => (removed.push("links to files outside the dashboard"), "none"),
+    )
+    .replace(
+      /position\s*:\s*fixed/gi,
+      () => (removed.push("position: fixed (made absolute, inside the dashboard)"), "position: absolute"),
+    )
+    .trim();
+  return { css: out, removed: [...new Set(removed)] };
+};
+const CLASSES = [
+  [".db-tile", "every tile"],
+  [
+    ".db-t-stat, .db-t-table, .db-t-chart, .db-t-text, .db-t-picture, .db-t-html, .db-t-card, .db-t-status",
+    "tiles of one kind",
+  ],
+  ['[data-tile="t1"]', "one tile, by its id"],
+  [".db-tile-head h3", "a tile's title"],
+  [".db-stat-value", "a stat's number"],
+  [".db-change", "a stat's change since the run before"],
+  [".db-table th, .db-table td", "table headings and cells"],
+  [".db-text", "a text tile's words"],
+  [".db-note", "the line that says why data is missing or old"],
+  [".db-pages", "the page tabs"],
+];
 
 const H = 3600e3;
 const ago = (ms) => new Date(Date.now() - ms).toISOString();
@@ -468,6 +555,7 @@ export function dashboardMethods(db, persist) {
         summary: behind
           ? (behind === 1 ? "1 tile is" : behind + " tiles are") + " not from the newest run"
           : "",
+        look: lookCSS(d, D().css?.[id] || ""),
         schedule: d.schedule
           ? {
               describe: (d.schedule.enabled ? "" : "Off: ") + scheduleText(d.schedule.schedule),
@@ -544,6 +632,36 @@ export function dashboardMethods(db, persist) {
           D().data.flows[f.id].last = { state: "done", at: now() };
           return "run-" + f.id + "-" + Date.now();
         });
+    },
+    async LoadDashboardCSS(id) {
+      board(id);
+      return { css: D().css?.[id] || "", files: Object.keys(D().files?.[id] || {}), classes: CLASSES };
+    },
+    async SaveDashboardCSS(id, css) {
+      board(id);
+      const c = cleanCSS(css || "");
+      (D().css ||= {})[id] = c.css;
+      persist();
+      return { ...c, files: Object.keys(D().files?.[id] || {}), classes: CLASSES };
+    },
+    async PickDashboardFile(id, kind) {
+      board(id);
+      // the browser preview has no file dialog: it takes in a sample file
+      const files = (D().files ||= {})[id] || (D().files[id] = {});
+      if (kind === "css") {
+        const r = await this.SaveDashboardCSS(
+          id,
+          (D().css?.[id] || "") +
+            "\n.db-tile { border-radius: 4px }\n.db-stat-value { letter-spacing: -0.02em }",
+        );
+        return { name: "custom.css", kind, removed: r.removed };
+      }
+      const name = kind === "font" ? "brand.woff2" : "floor-2.svg";
+      files[name] = kind;
+      persist();
+      return kind === "picture"
+        ? { name, kind, ids: ["room-201", "room-202", "room-203", "room-204", "server-room"] }
+        : { name, kind };
     },
     async DashboardRunStale() {
       return [];

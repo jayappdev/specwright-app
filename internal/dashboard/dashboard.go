@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -22,7 +23,10 @@ type Dashboard struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
-	Pages       []Page `json:"pages"`
+	// Style: a presentation style's name (its colours and typefaces); ""
+	// follows the app's theme
+	Style string `json:"style,omitempty"`
+	Pages []Page `json:"pages"`
 	// Refresh: what the dashboard does by itself while it is open
 	Refresh *Refresh `json:"refresh,omitempty"`
 	// Schedule: when the dashboard runs its flows by itself (in the
@@ -117,6 +121,7 @@ var (
 	maxTiles      = 60
 	maxPages      = 20
 	dashboardIDRE = flow.IDRE
+	styleNameRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 )
 
 // Path of a dashboard file.
@@ -296,6 +301,9 @@ func Check(d *Dashboard) []string {
 	}
 	if d.Name == "" {
 		out = append(out, "A dashboard needs a name.")
+	}
+	if d.Style != "" && !styleNameRE.MatchString(d.Style) {
+		out = append(out, fmt.Sprintf("%q is not a style's name.", d.Style))
 	}
 	if d.Refresh != nil && (d.Refresh.Every < 0 || d.Refresh.Every > 1440) {
 		out = append(out, "Read again every 1 to 1,440 minutes (0: only when a run starts or ends).")

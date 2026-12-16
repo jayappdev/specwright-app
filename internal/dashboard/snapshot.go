@@ -21,8 +21,19 @@ type PageView struct {
 // script and nothing it loads from elsewhere, so it opens anywhere and
 // can be attached to a message. html/template escapes every value.
 func Snapshot(d *Dashboard, pages []PageView, at time.Time) (string, error) {
+	return SnapshotLook(d, pages, at, "")
+}
+
+// SnapshotLook is Snapshot in the dashboard's look (LookCSS): its style's
+// colours and typefaces and its own CSS, inside the file.
+func SnapshotLook(d *Dashboard, pages []PageView, at time.Time, look string) (string, error) {
 	var b bytes.Buffer
-	err := snapshotTpl.Execute(&b, map[string]any{"D": d, "Pages": pages, "At": at.Local().Format("Mon Jan 2 2006, 15:04")})
+	if look != "" && d.Style != "" {
+		// the snapshot's own names for the colours, from the style's
+		look = Scope(d.ID) + "{--bg:var(--db-bg);--ink:var(--fg);--ink2:var(--muted);--line:var(--border);--accent:var(--mx-accent);background:var(--db-bg);color:var(--fg);font-family:var(--db-body)}" + Scope(d.ID) + " h1," + Scope(d.ID) + " .stat{font-family:var(--db-display)}" + look
+	}
+	err := snapshotTpl.Execute(&b, map[string]any{"D": d, "Pages": pages, "At": at.Local().Format("Mon Jan 2 2006, 15:04"),
+		"Look": template.CSS(strings.ReplaceAll(look, "</", "<\\/"))})
 	return b.String(), err
 }
 
@@ -103,7 +114,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;co
 .src{font-size:11.5px;color:var(--ink2);margin-top:6px}
 footer{margin-top:24px;color:var(--ink2);font-size:12px}
 @media (max-width:700px){.tile{grid-column:span 12 !important}}
-</style></head><body><main>
+</style>{{if .Look}}<style>{{.Look}}</style>{{end}}</head><body><main class="db-styled snapshot" data-dash="{{.D.ID}}">
 <h1>{{.D.Name}}</h1>
 <div class="sub">Snapshot of {{.At}}{{with .D.Description}} · {{.}}{{end}}</div>
 {{range .Pages}}<h2>{{.Title}}</h2><div class="grid">

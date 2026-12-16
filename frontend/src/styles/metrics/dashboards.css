@@ -396,3 +396,30 @@
 .db-editor .check input {
   margin-top: 3px;
 }
+
+/* a dashboard in a style (core/dashlook.go): its background and typefaces;
+   the colours come as the variables the tiles already use */
+.db-styled[data-style] {
+  background: var(--db-bg, transparent);
+  color: var(--fg);
+  font-family: var(--db-body, inherit);
+}
+.db-styled[data-style] .db-tile-head h3,
+.db-styled[data-style] .db-stat-value {
+  font-family: var(--db-display, inherit);
+}
+.db-ed-classes ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+.db-ed-classes code {
+  font-size: 11.5px;
+}
+.db-styled[data-style] select,
+.db-styled[data-style] input,
+.db-styled[data-style] textarea {
+  color: var(--fg);
+  background: var(--surface);
+  border-color: var(--border);
+}
