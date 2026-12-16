@@ -778,6 +778,16 @@ export function Setup() {
             <Icon.workflow /> {r.opts.startAt ? "Schedule run" : "Run flow"}
           </button>
         )}
+        {!isChatflow(f) && !r.opts.startAt && (
+          <button
+            className="btn secondary"
+            disabled={(r.cmds || []).some((c) => !c.approved)}
+            title="Starts the run and keeps you here. It pauses only at steps marked for review, and you get a note when it ends."
+            onClick={() => start("background")}
+          >
+            Run in background
+          </button>
+        )}
         {(r.cmds || []).some((c) => !c.approved) && (
           <span id="fr-why" className="muted run-why">
             Needed first: approve the commands above.

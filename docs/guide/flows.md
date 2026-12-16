@@ -138,11 +138,14 @@ Pages hold more tiles than fit on one screen; step through them with the tabs, �
 
 **When data is missing or old**, a tile says so in one line, with what to do: "No data yet: Weekly tickets has not run. Run it", "Updating: Weekly tickets started 2 min ago", "From yesterday 16:38. The last run of Usage roll-up failed at Fetch usage: … Open the run", or "3 days old: Weekly tickets has not run since" once the data is older than the tile's "Say how old after" hours. A tile whose newest run gave nothing keeps its last good data and says so; set it to show only the note, or to hide. A summary next to "Read" counts the tiles that are not from the newest run.
 
-**Up to date.** A dashboard reads its data again whenever a flow's run starts or ends, and when you choose **Read again** (which runs nothing).
+**Up to date.** A dashboard reads its data again whenever a flow's run starts or ends, and when you choose **Read again** (which runs nothing). **Run again** starts the flows behind the tiles in the background; first it lists them and what their AI steps may cost ("about 3 premium requests"), and says which cannot start (one that is running, or that needs an input with no default). In **Edit › Refresh and schedule** a dashboard can read again every few minutes while it is open (for a wall screen), run the flows of old tiles when it opens, and run its flows on a schedule of its own (once, every so often, daily or weekly, with catch-up), while the app or `headless -serve` has the project.
+
+**Run in background.** In Flows › Runs, **Run in background** starts a run and keeps you on the form. Such a run pauses only at steps marked for review, shows in Runs and the status bar, and ends with a note: "Weekly tickets finished", or "Weekly tickets failed: …" with **Open the run**. Runs that dashboards start are background runs too, tagged "dashboard" in Runs.
 
 **Snapshot** saves the whole dashboard, every page and table, as one HTML file with no scripts under `dashboards/snapshots/` in the project's Flow Studio folder, to keep or send. From a terminal:
 
 ```bash
 headless -workspace ~/src/shop -dashboards                         # the dashboards, and the datasets each one reads
 headless -workspace ~/src/shop -snapshot "Ops this week" -out ops.html   # -out - writes it to the terminal
+headless -workspace ~/src/shop -refresh "Ops this week" -run      # run its flows, wait, then print each tile
 ```

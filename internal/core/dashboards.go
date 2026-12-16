@@ -203,6 +203,8 @@ type DashboardView struct {
 	// data ("2 tiles are from an earlier run")
 	Read    time.Time `json:"read"`
 	Summary string    `json:"summary,omitempty"`
+	// Schedule: the dashboard's own schedule and how it went (nil: none)
+	Schedule *DashSchedule `json:"schedule,omitempty"`
 }
 
 // DashboardView reads one page's data (page "" is the first page).
@@ -220,7 +222,7 @@ func (h *Hub) DashboardView(id, page string) (DashboardView, error) {
 		return DashboardView{}, errors.New("the dashboard has no pages")
 	}
 	pv := h.pageView(root, p, newFlowCache(h, root))
-	return DashboardView{Dashboard: d, Page: pv, Read: time.Now(), Summary: pageSummary(pv)}, nil
+	return DashboardView{Dashboard: d, Page: pv, Read: time.Now(), Summary: pageSummary(pv), Schedule: h.dashScheduleState(root, d)}, nil
 }
 
 func pageSummary(pv dashboard.PageView) string {

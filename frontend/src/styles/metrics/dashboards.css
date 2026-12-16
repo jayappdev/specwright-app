@@ -308,6 +308,7 @@
 }
 .db-ed-row input {
   flex: 1;
+  min-width: 0;
 }
 .db-ed-add {
   display: flex;
@@ -366,4 +367,32 @@
   .db-tile.db-t-stat {
     grid-column: span 3;
   }
+}
+
+/* the editor's Refresh and schedule settings: the schedule's choices wrap
+   in the narrow panel, and a long check box label starts at its box */
+.db-ed-settings {
+  margin: 6px 0 10px;
+}
+.db-ed-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.db-ed-settings .seg {
+  display: flex;
+}
+.db-ed-settings .seg button {
+  flex: 1 1 auto;
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.db-editor .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.db-editor .check input {
+  margin-top: 3px;
 }

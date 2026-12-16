@@ -45,3 +45,19 @@ func (a *App) DashboardSnapshot(id string) (string, error) { return a.hub.Dashbo
 
 // Datasets lists the datasets the project's flows publish.
 func (a *App) Datasets() ([]core.DatasetInfo, error) { return ok(a.hub.Datasets()) }
+
+// DashboardRunPlan says which flows Run again would start (for a whole
+// dashboard, page and tile ""; a page; or a tile) and what it may cost.
+func (a *App) DashboardRunPlan(id, page, tile string) (core.DashRunPlan, error) {
+	return ok(a.hub.DashboardRunPlan(id, page, tile))
+}
+
+// DashboardRunAgain starts those flows in the background and returns the
+// runs it started.
+func (a *App) DashboardRunAgain(id, page, tile string) ([]string, error) {
+	return ok(a.hub.DashboardRunAgain(id, page, tile))
+}
+
+// DashboardRunStale runs, in the background, the flows of tiles whose data
+// is old, when the dashboard says to as it opens.
+func (a *App) DashboardRunStale(id string) ([]string, error) { return ok(a.hub.DashboardRunStale(id)) }

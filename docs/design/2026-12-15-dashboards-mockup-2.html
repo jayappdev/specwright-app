@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Dashboards: overlays, inputs and the rest (mockup)</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --surface:#fff; --line:#e3e6eb; --ink:#1d2330; --ink-2:#5b6474; --ink-3:#8a93a3;
+    --accent:#2a78d6; --viz-1:#2a78d6; --sel:#d6e6fa;
+    --good:#1f8a4c; --warn:#b26b00; --crit:#c2362f; --good-bg:#e7f5ec; --warn-bg:#fdf3e1; --crit-bg:#fbe9e8;
+    --note:#fff7d6; --note-line:#e8d27a;
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --surface:#1d2128; --line:#2d333d; --ink:#e7eaf0; --ink-2:#a7afbd; --ink-3:#7c8595;
+      --accent:#5a9de8; --viz-1:#3987e5; --sel:#1f3552; --good:#4cc07a; --warn:#e0a23a; --crit:#ef6b62;
+      --good-bg:#16301f; --warn-bg:#33270f; --crit-bg:#3a1a18; --note:#3a3317; --note-line:#6b5d22; }
+  }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); }
+  button { font:inherit; color:inherit; background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.link { border:0; background:none; color:var(--accent); padding:0 2px; }
+  select, input, textarea { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  .wrap { display:grid; grid-template-columns:210px minmax(0,1fr); gap:16px; max-width:1500px; margin:0 auto; padding:14px 16px 40px; }
+  nav.scenes { position:sticky; top:14px; align-self:start; display:grid; gap:4px; }
+  nav.scenes button { text-align:left; border-color:transparent; background:none; }
+  nav.scenes button.on { background:var(--surface); border-color:var(--line); font-weight:600; }
+  nav.scenes small { color:var(--ink-3); display:block; padding:8px 10px 0; font-size:12px; }
+  h2 { margin:0 0 2px; font-size:19px; } .lead { margin:0 0 12px; color:var(--ink-2); max-width:900px; }
+  .cols { display:grid; gap:12px; } .c3 { grid-template-columns:200px minmax(0,1fr) 290px; } .c2 { grid-template-columns:minmax(0,1fr) 340px; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .panel h4 { margin:0 0 8px; font-size:11.5px; text-transform:uppercase; letter-spacing:.4px; color:var(--ink-3); }
+  .field { margin-bottom:10px; } .field > label { display:block; font-size:12px; color:var(--ink-2); margin-bottom:3px; }
+  .field select, .field input, .field textarea { width:100%; }
+  .hint { font-size:12px; color:var(--ink-3); margin-top:3px; }
+  .mono { font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  .sample { font-family:ui-monospace,Menlo,monospace; font-size:11.5px; background:var(--bg); border-radius:6px; padding:6px 8px; color:var(--ink-2); }
+  .badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:1px 7px; border-radius:10px; }
+  .b-good { color:var(--good); background:var(--good-bg); } .b-warn { color:var(--warn); background:var(--warn-bg); } .b-crit { color:var(--crit); background:var(--crit-bg); }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; } .seg button { border:0; border-radius:0; } .seg button.on { background:var(--ink); color:var(--surface); }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; position:relative; }
+  .tile h3 { margin:0 0 6px; font-size:13px; font-weight:600; color:var(--ink-2); display:flex; gap:6px; align-items:center; }
+  .tile h3 .r { margin-left:auto; font-weight:400; color:var(--ink-3); font-size:12px; }
+  .soft { font-size:12px; color:var(--ink-2); background:var(--bg); border-radius:6px; padding:6px 8px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-weight:600; color:var(--ink-2); border-bottom:1px solid var(--line); padding:5px 6px; }
+  td { border-bottom:1px solid var(--line); padding:5px 6px; } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:var(--bg); } tr.on td { background:var(--sel); }
+  svg text { fill:var(--ink-2); font-size:11px; }
+  .bar { fill:var(--viz-1); cursor:pointer; } .bar.dim { opacity:.35; }
+  .gridline { stroke:var(--line); }
+  .toast { position:fixed; right:18px; bottom:18px; background:var(--ink); color:var(--surface); padding:10px 14px; border-radius:10px; max-width:340px; font-size:13px; box-shadow:0 6px 24px rgb(0 0 0/.2); z-index:9; }
+  .toast b { display:block; } .toast button { margin-top:6px; color:var(--surface); background:none; border-color:color-mix(in srgb,var(--surface) 40%,transparent); }
+  dialog { border:1px solid var(--line); border-radius:12px; padding:18px 20px; width:460px; background:var(--surface); color:var(--ink); }
+  dialog::backdrop { background:rgb(0 0 0/.3); } .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  .chip { display:inline-flex; gap:4px; align-items:center; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:1px 8px; font-size:12px; }
+
+  /* overlays */
+  .pic { position:relative; user-select:none; }
+  .pic svg { width:100%; display:block; }
+  .room { stroke:var(--surface); stroke-width:3; transition:fill .2s; }
+  .s-good { fill:var(--good-bg); } .s-warn { fill:var(--warn-bg); } .s-crit { fill:var(--crit-bg); } .s-none { fill:var(--bg); }
+  .layer { position:absolute; transform:translate(-50%,-50%); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+  .layer.pin { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; color:#fff; box-shadow:0 0 0 2px var(--surface); }
+  .layer.label { background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:1px 6px; }
+  .layer.card { transform:translate(0,-50%); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-weight:400; box-shadow:0 4px 14px rgb(0 0 0/.12); }
+  .layer.html { transform:translate(0,0); background:linear-gradient(90deg,var(--crit-bg),transparent); border-left:3px solid var(--crit); padding:3px 8px; font-weight:400; }
+  .layer.sel { outline:2px solid var(--accent); outline-offset:2px; }
+  .editing .pic { cursor:crosshair; }
+  .editing .pic::after { content:"Click the picture to place a new layer"; position:absolute; left:8px; bottom:8px; font-size:11px; color:var(--ink-3); }
+  .layers div { display:flex; gap:6px; align-items:center; padding:5px 6px; border-radius:6px; cursor:pointer; font-size:13px; }
+  .layers div.on { background:var(--sel); } .layers small { color:var(--ink-3); margin-left:auto; }
+  .rule { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; margin-bottom:6px; }
+
+  /* filters */
+  .fbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:12px; }
+  .fbar label { font-size:12px; color:var(--ink-2); display:flex; gap:6px; align-items:center; }
+  .fbar .kind { font-size:11px; color:var(--ink-3); }
+  .map td, .map th { font-size:12.5px; }
+  .crumb { font-size:13px; color:var(--ink-2); margin-bottom:10px; } .crumb b { color:var(--ink); }
+
+  /* chat */
+  .msg { margin:8px 0; } .msg.me { text-align:right; } .msg .b { display:inline-block; padding:7px 10px; border-radius:10px; background:var(--bg); max-width:92%; text-align:left; }
+  .msg.me .b { background:var(--sel); }
+  .src { font-size:11.5px; color:var(--ink-3); margin-top:4px; }
+
+  /* notes / home */
+  .note { background:var(--note); border:1px solid var(--note-line); border-radius:8px; padding:6px 8px; font-size:12.5px; }
+  .note small { color:var(--ink-3); display:block; }
+  .notedot { position:absolute; top:10px; right:10px; width:20px; height:20px; border-radius:50%; background:var(--note); border:1px solid var(--note-line); display:grid; place-items:center; font-size:11px; cursor:pointer; }
+  .home { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .ver div { display:grid; grid-template-columns:auto 1fr auto; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:13px; align-items:baseline; }
+  .ver small { color:var(--ink-3); }
+  .flowline { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .flowline .n { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--surface); font-size:13px; }
+  .flowline .a { color:var(--ink-3); }
+  @media (max-width:1150px) { .c3, .c2 { grid-template-columns:1fr; } .wrap { grid-template-columns:1fr; } nav.scenes { position:static; grid-auto-flow:column; overflow:auto; } nav.scenes small { display:none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="scenes" id="scenes">
+    <small>Mockup for docs/design/2026-12-15-dashboards.md. Made-up data; nothing runs.</small>
+    <button data-s="ov" class="on">1 · Pictures with overlays</button>
+    <button data-s="in">2 · Filters and flow inputs</button>
+    <button data-s="dd">3 · Drill down</button>
+    <button data-s="al">4 · Alerts</button>
+    <button data-s="ch">5 · Ask about it</button>
+    <button data-s="sn">6 · Snapshots and sending</button>
+    <button data-s="nv">7 · Notes, Home pins, versions</button>
+  </nav>
+
+  <main>
+  <!-- 1 OVERLAYS -->
+  <section data-scene="ov">
+    <h2>Pictures with overlays</h2>
+    <p class="lead">A picture (PNG, JPG or SVG) with <b>layers</b> on it. A layer is placed one of three ways: at a <b>fixed point</b> (in % of the picture, so it stays put when the tile resizes), <b>from the data</b> (each row's x/y columns), or <b>on an SVG shape</b> by its id. Click a layer to edit it; in Edit, click the picture to add one.</p>
+    <div style="margin-bottom:10px" class="seg"><button id="ovView">View</button><button id="ovEdit" class="on">Edit layers</button></div>
+    <div class="cols c3 editing" id="ovCols">
+      <div class="panel">
+        <h4>Layers</h4>
+        <div class="layers" id="layerList"></div>
+        <button style="width:100%;margin-top:8px" id="addLayer">+ Add a layer</button>
+        <h4 style="margin-top:14px">Picture</h4>
+        <div class="sample">assets/floor-2.svg<br>600 × 330 · 5 shapes with ids<br>(room-201 … room-205)</div>
+        <button style="width:100%;margin-top:6px">Replace picture…</button>
+        <div class="hint">SVGs are cleaned when added: no scripts, no on… attributes, no links out.</div>
+      </div>
+
+      <div class="tile">
+        <h3>Floor 2: room status <span class="r">Room sensors · 10 min ago</span></h3>
+        <div class="pic" id="pic">
+          <svg viewBox="0 0 600 330" role="img" aria-label="Floor plan, rooms coloured by status">
+            <rect x="4" y="4" width="592" height="322" rx="8" fill="none" stroke="var(--line)" stroke-width="2"/>
+            <rect class="room" id="room-201" x="12" y="12" width="180" height="140" rx="4"/>
+            <rect class="room" id="room-202" x="196" y="12" width="180" height="140" rx="4"/>
+            <rect class="room" id="room-203" x="380" y="12" width="208" height="140" rx="4"/>
+            <rect class="room" id="room-204" x="12" y="186" width="260" height="132" rx="4"/>
+            <rect class="room" id="room-205" x="276" y="186" width="312" height="132" rx="4"/>
+            <text x="22" y="32">201 · Meeting</text><text x="206" y="32">202 · Team</text><text x="390" y="32">203 · Server room</text>
+            <text x="22" y="206">204 · Lab</text><text x="286" y="206">205 · Open office</text>
+          </svg>
+          <div id="layerHost"></div>
+        </div>
+        <div style="display:flex;gap:12px;font-size:12px;color:var(--ink-2);margin-top:6px"><span>✓ Good</span><span>▲ Warning</span><span>✕ Critical</span><span style="margin-left:auto">Hover a shape or pin for its row</span></div>
+      </div>
+
+      <div class="panel" id="insp"></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h4>The data behind it (dataset <span class="mono">rooms</span> of the flow Room sensors)</h4>
+      <table><thead><tr><th>room</th><th>name</th><th class="num">temp</th><th class="num">limit</th><th>status</th><th class="num">x</th><th class="num">y</th></tr></thead><tbody id="roomRows"></tbody></table>
+      <div class="hint">x / y: where a "from the data" layer goes, in % of the picture. Rows can come with them (a map, a rack) or the layer can use a fixed point.</div>
+    </div>
+  </section>
+
+  <!-- 2 FILTERS / INPUTS -->
+  <section data-scene="in" hidden>
+    <h2>Filters and flow inputs</h2>
+    <p class="lead">A filter does one or both of two things. <b>Narrow</b>: show only the rows that match (free, at once). <b>Run for it</b>: pass the value to a flow's input, so the flow makes data for that value. Each set of input values keeps its own data, so switching Team back is instant.</p>
+    <div class="fbar">
+      <label>Team <select id="fTeam"><option>All teams</option><option>Payments</option><option>Search</option></select><span class="kind">narrows · input <i>team</i></span></label>
+      <label>Since <select><option>This week</option><option>Last 30 days</option><option>Pick dates…</option></select><span class="kind">narrows · input <i>since</i></span></label>
+      <label>Only mine <input type="checkbox" /><span class="kind">narrows (assignee = you)</span></label>
+      <span style="flex:1"></span><button id="fRun">▶ Run again…</button>
+    </div>
+    <div class="cols c2">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start">
+        <div class="tile"><h3>Open tickets <span class="r" id="fSrc">Weekly tickets · team = all</span></h3>
+          <div id="fStat" style="font-size:30px;font-weight:650">58</div>
+          <div id="fSoft" class="soft" hidden>No data for <b>Team = Search</b> yet: <i>Weekly tickets</i> has not run for it. Showing nothing rather than another team's numbers. <button class="link" id="fRunSearch">Run it for Search</button></div>
+        </div>
+        <div class="tile"><h3>Builds passing <span class="r">CI health · not tied to Team</span></h3>
+          <div style="font-size:30px;font-weight:650">96%</div><div class="hint">This flow has no team input, so the filter only narrows it when its rows have a team column. They don't: unchanged, and the tile says "all teams".</div></div>
+        <div class="tile" style="grid-column:span 2"><h3>Variants kept for <i>Weekly tickets</i></h3>
+          <table><thead><tr><th>Inputs</th><th>Last run</th><th>Rows</th></tr></thead><tbody id="variants">
+            <tr><td>team = all, since = this week</td><td>Mon 9:00</td><td class="num">58</td></tr>
+            <tr><td>team = Payments, since = this week</td><td>Mon 9:02</td><td class="num">17</td></tr>
+          </tbody></table>
+          <div class="hint">Kept per input values (up to 10 a flow, oldest dropped). A schedule can run several: "every Monday for each team".</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h4>Filter: Team (settings)</h4>
+        <div class="field"><label>Kind</label><select><option>One choice</option><option>Several choices</option><option>Text</option><option>Date range</option><option>Number range</option><option>Yes / no</option></select></div>
+        <div class="field"><label>Choices from</label><select><option>The values in a column: open-tickets.team</option><option>A list I type</option><option>The flow input's own choices</option></select></div>
+        <div class="field"><label>Default</label><select><option>All teams</option><option>The last one I picked</option></select></div>
+        <h4 style="margin-top:12px">What it does, tile by tile and flow by flow</h4>
+        <table class="map"><thead><tr><th>Flow / tile</th><th>Narrow by</th><th>Pass to input</th></tr></thead><tbody>
+          <tr><td>Weekly tickets</td><td>team</td><td>team ✓</td></tr>
+          <tr><td>CI health</td><td>—</td><td>—</td></tr>
+          <tr><td>Usage roll-up</td><td>—</td><td>—</td></tr>
+          <tr><td>Tile: Oldest tickets</td><td>team</td><td>(its flow's)</td></tr>
+        </tbody></table>
+        <div class="hint">"All teams" passes nothing: the input's own default is used.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 DRILL DOWN -->
+  <section data-scene="dd" hidden>
+    <h2>Drill down</h2>
+    <p class="lead">Every chart mark and table row can do one thing when clicked. Here a bar <b>selects</b> a team: the table narrows to it and the card shows it. A row <b>opens a page</b> about that ticket. The page's <b>breadcrumb</b> goes back.</p>
+    <div class="crumb" id="crumb"><b>Overview</b></div>
+    <div class="cols c2">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start">
+        <div class="tile"><h3>Open tickets by team <span class="r">click a bar</span></h3><div id="ddChart"></div></div>
+        <div class="tile" id="ddCard"><h3>Team <span class="r">Card · follows the selection</span></h3><div class="soft">Click a bar to pick a team.</div></div>
+        <div class="tile" style="grid-column:span 2"><h3>Open tickets <span class="r" id="ddTblSrc">all teams · click a row</span></h3>
+          <table><thead><tr><th>Ticket</th><th>Title</th><th>Team</th><th class="num">Age</th></tr></thead><tbody id="ddRows"></tbody></table></div>
+      </div>
+      <div class="panel">
+        <h4>Click on a bar (tile: Open tickets by team)</h4>
+        <div class="field"><label>Does</label><select><option>Select it (other tiles on this page follow)</option><option>Set a filter: Team = the bar's team</option><option>Open a page with it</option><option>Run a flow with it</option><option>Open a link</option><option>Nothing</option></select></div>
+        <div class="hint">Selection is {{selected.team}} on this page; tiles choose to follow it.</div>
+        <h4 style="margin-top:14px">Click on a row (tile: Open tickets)</h4>
+        <div class="field"><label>Does</label><select><option>Open a page with it: "Ticket"</option></select></div>
+        <div class="field"><label>The page gets</label><input value="ticket = {{row.id}}" class="mono"/></div>
+        <h4 style="margin-top:14px">Run a flow with it (another choice)</h4>
+        <div class="sample">Flow: Triage ticket<br>input ticket ← {{row.id}}<br>asks first · runs in the background</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 ALERTS -->
+  <section data-scene="al" hidden>
+    <h2>Alerts</h2>
+    <p class="lead">A rule on a tile's data, checked each time new data arrives (when a run ends), and every hour for "too old". It notifies once, then stays quiet until the value is back to normal. It can also start a flow (post to Slack, open a ticket).</p>
+    <div class="cols c2">
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="tile"><h3>Open tickets <span class="r">Weekly tickets</span></h3>
+          <div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:30px;font-weight:650">58</span><span class="badge b-warn">▲ Over 50 since Mon 9:00</span></div>
+          <div class="hint">The tile carries the alert's state: an icon and words, not colour alone.</div></div>
+        <div class="panel"><h4>Alerts on this dashboard</h4>
+          <table><thead><tr><th>Rule</th><th>State</th><th>Last</th><th></th></tr></thead><tbody>
+            <tr><td>Open tickets above 50</td><td><span class="badge b-warn">▲ Firing</span></td><td>Mon 9:00</td><td><button class="link">Snooze 1 day</button></td></tr>
+            <tr><td>Any room is critical</td><td><span class="badge b-crit">✕ Firing</span></td><td>08:42</td><td><button class="link">Acknowledge</button></td></tr>
+            <tr><td>Builds passing below 90%</td><td><span class="badge b-good">✓ Normal</span></td><td>—</td><td></td></tr>
+            <tr><td>Usage roll-up older than 2 days</td><td><span class="badge b-good">✓ Normal</span></td><td>—</td><td></td></tr>
+          </tbody></table>
+          <button style="margin-top:8px" id="fire">Show the notification it sends</button></div>
+      </div>
+      <div class="panel">
+        <h4>Rule</h4>
+        <div class="field"><label>Watch</label><select><option>Tile: Open tickets (value count)</option><option>Tile: Floor 2 (any row)</option><option>Freshness of a tile</option></select></div>
+        <div class="field"><label>When</label><div style="display:flex;gap:6px"><select style="width:auto"><option>is above</option><option>is below</option><option>changes by more than</option><option>any row matches</option><option>is older than</option></select><input value="50" style="width:80px"/></div></div>
+        <div class="field"><label>For</label><select><option>The first time (then quiet until normal)</option><option>Two runs in a row</option></select></div>
+        <div class="field"><label>How serious</label><select><option>▲ Warning</option><option>✕ Critical</option><option>i Note</option></select></div>
+        <div class="field"><label>Then</label>
+          <label style="display:flex;gap:6px"><input type="checkbox" checked/> Notify me in the app</label>
+          <label style="display:flex;gap:6px"><input type="checkbox" checked/> Start the flow <b>Post to #ops</b> with {{alert.text}}</label></div>
+        <div class="field"><label>Quiet hours</label><input value="20:00–08:00, weekends" /></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 CHAT -->
+  <section data-scene="ch" hidden>
+    <h2>Ask about it</h2>
+    <p class="lead">A chat beside the dashboard that answers from its datasets (the tables it can see are listed, with the filters in force). It reads; it does not run flows unless you say so. An answer's chart or table can be added as a tile.</p>
+    <div class="cols c2">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;opacity:.85">
+        <div class="tile"><h3>Open tickets</h3><div style="font-size:30px;font-weight:650">58</div></div>
+        <div class="tile"><h3>Builds passing</h3><div style="font-size:30px;font-weight:650">96%</div></div>
+        <div class="tile" style="grid-column:span 2"><h3>Open tickets by team</h3><div id="chChart"></div></div>
+      </div>
+      <div class="panel" style="display:flex;flex-direction:column">
+        <h4>Ask about Ops this week</h4>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px"><span class="chip">open-tickets · 58 rows</span><span class="chip">builds · 221</span><span class="chip">usage · 7</span><span class="chip">Team: All</span></div>
+        <div class="msg me"><span class="b">Why did open tickets go up this week?</span></div>
+        <div class="msg"><span class="b">Up 9 since last Monday. 7 of the 9 are Payments, all titled "Refund stuck", opened Tue–Wed. The rest are spread out.
+          <svg viewBox="0 0 260 70" style="width:100%;margin-top:6px"><line class="gridline" x1="0" x2="260" y1="60" y2="60"/>
+            <path class="bar" d="M20,60 V22 q0,-4 4,-4 h16 q4,0 4,4 V60Z"/><path class="bar" d="M80,60 V50 q0,-4 4,-4 h16 q4,0 4,4 V60Z"/><path class="bar" d="M140,60 V54 q0,-4 4,-4 h16 q4,0 4,4 V60Z"/><path class="bar" d="M200,60 V56 q0,-4 4,-4 h16 q4,0 4,4 V60Z"/>
+            <text x="22" y="14">+7 Payments</text></svg>
+          <div class="src">From open-tickets (this week vs last run) · 1 AI request</div>
+          <div style="margin-top:6px;display:flex;gap:6px"><button>+ Add as a tile</button><button>Add a note on the tile</button></div></span></div>
+        <div style="margin-top:auto;display:flex;gap:6px"><input style="flex:1" placeholder="Ask about this dashboard"/><button class="primary">Ask</button></div>
+        <div class="hint">Works without the app's AI too? No: this one needs AI. It says so, with the cost, before the first question.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 SNAPSHOTS -->
+  <section data-scene="sn" hidden>
+    <h2>Snapshots and sending</h2>
+    <p class="lead">A snapshot is the dashboard as it is now, as one file with its data, pictures, fonts and style inside: HTML (opens anywhere, charts still have tooltips and table views) or PDF. A flow can make one, so "send it every Monday" is a flow, set up in one step.</p>
+    <div class="cols c2">
+      <div class="panel">
+        <h4>Snapshot</h4>
+        <div class="field"><label>Format</label><div class="seg"><button class="on">HTML</button><button>PDF</button><button>PNG (one page)</button></div></div>
+        <div class="field"><label>Pages</label><label style="display:flex;gap:6px"><input type="checkbox" checked/>Overview</label><label style="display:flex;gap:6px"><input type="checkbox" checked/>Tickets</label><label style="display:flex;gap:6px"><input type="checkbox"/>Building</label></div>
+        <div class="field"><label>Filters</label><div class="sample">Team: All teams · Since: This week (as they are now)</div></div>
+        <div class="field"><label style="display:flex;gap:6px"><input type="checkbox" checked/> Include notes</label><label style="display:flex;gap:6px"><input type="checkbox" checked/> A footer saying how old each tile's data is</label></div>
+        <div class="row" style="justify-content:flex-start"><button class="primary">Save snapshot…</button><button id="sendWeekly">Send it every Monday…</button></div>
+        <h4 style="margin-top:16px">Footer of a snapshot</h4>
+        <div class="sample">Ops this week · snapshot Mon 15 Dec 2026 09:05 · Team: All<br>Open tickets: Weekly tickets, Mon 09:00 · AI spend: Usage roll-up, Mon 09:00 (today's run failed)</div>
+      </div>
+      <div class="panel" id="sendPanel">
+        <h4>Send it every Monday: the flow it makes</h4>
+        <div class="flowline"><span class="n">⏰ Every Monday 09:05</span><span class="a">→</span><span class="n">▶ Run again: Ops this week<br><small style="color:var(--ink-3)">waits for its flows</small></span><span class="a">→</span><span class="n">▣ Dashboard snapshot<br><small style="color:var(--ink-3)">HTML · pages 1–2</small></span><span class="a">→</span><span class="n">✉ Email<br><small style="color:var(--ink-3)">ops-leads@…</small></span></div>
+        <div class="hint" style="margin-top:10px">A normal flow, "Send Ops this week", in the flow library: the person can change it (Slack instead of email, attach a PDF, skip when nothing changed).</div>
+        <h4 style="margin-top:14px">On the command line (no MCP needed)</h4>
+        <div class="sample">headless dashboard snapshot ops --pages 1,2 --out ops.html<br>headless dashboard snapshot ops --pdf --team Payments</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 NOTES / HOME / VERSIONS -->
+  <section data-scene="nv" hidden>
+    <h2>Notes, Home pins and versions</h2>
+    <p class="lead">A <b>note</b> sits on a tile or on one point of a chart, with who wrote it and when; it can end on a date. <b>Pin</b> a tile or a page to Home. Every save keeps a <b>version</b> you can look at and restore.</p>
+    <div class="cols c2">
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="tile"><h3>Open tickets, last 8 runs <span class="r">⌂ Pinned to Home</span></h3>
+          <span class="notedot" title="1 note">1</span>
+          <svg viewBox="0 0 520 150" style="width:100%">
+            <line class="gridline" x1="20" x2="520" y1="130" y2="130"/><line class="gridline" x1="20" x2="520" y1="80" y2="80"/><line class="gridline" x1="20" x2="520" y1="30" y2="30"/>
+            <polyline fill="none" stroke="var(--viz-1)" stroke-width="2" points="30,110 100,105 170,108 240,96 310,100 380,60 450,52 510,40"/>
+            <line x1="380" x2="380" y1="20" y2="130" stroke="var(--note-line)" stroke-dasharray="3 3"/>
+            <circle cx="380" cy="60" r="5" fill="var(--viz-1)" stroke="var(--surface)" stroke-width="2"/>
+            <text x="386" y="20">migration</text>
+          </svg>
+          <div class="note">The jump on Dec 1 is the billing migration: Payments tickets, expected to clear by Dec 19.<small>You · Dec 2 · on the point Dec 1 · ends Dec 19</small></div>
+          <div style="margin-top:6px;display:flex;gap:6px"><button>+ Note on the tile</button><button>+ Note on a point (click the chart)</button></div>
+        </div>
+        <div class="panel"><h4>Home (pinned)</h4>
+          <div class="home">
+            <div class="tile"><h3>Open tickets <span class="r">Ops</span></h3><div style="font-size:24px;font-weight:650">58 <span class="badge b-warn">▲</span></div></div>
+            <div class="tile"><h3>Builds passing <span class="r">Ops</span></h3><div style="font-size:24px;font-weight:650">96%</div></div>
+            <div class="tile"><h3>Ops this week <span class="r">page</span></h3><div class="hint" style="margin:0">Overview · 6 tiles · 1 alert<br><button class="link">Open</button></div></div>
+          </div>
+          <div class="hint">Pins are live: they update as runs end, with the same soft messages.</div></div>
+      </div>
+      <div class="panel ver">
+        <h4>Versions of Ops this week</h4>
+        <div><b>Now</b><span>Added the alert "Any room is critical"</span><small>today 09:40</small></div>
+        <div><span>v7</span><span>Chart "Open tickets by team": bar → stacked bar</span><small>Dec 12 · <button class="link">Restore</button></small></div>
+        <div><span>v6</span><span>New page "Building" (3 tiles), style Team blue</span><small>Dec 10 · <button class="link">Restore</button></small></div>
+        <div><span>v5</span><span>Filter Team passes to Weekly tickets' input</span><small>Dec 8 · <button class="link">Restore</button></small></div>
+        <div><span>v4</span><span>Removed tile "Old backlog"</span><small>Dec 3 · <button class="link">Restore</button></small></div>
+        <div class="hint">Each line says what changed. Restore makes a new version, so nothing is lost. The last 20 are kept; notes are not versioned with the design.</div>
+      </div>
+    </div>
+  </section>
+  </main>
+</div>
+
+<dialog id="runDlg">
+  <b>Run again for Team = <span id="dlgTeam">Search</span></b>
+  <table style="margin-top:10px"><thead><tr><th>Flow</th><th>Inputs</th><th>Cost</th></tr></thead><tbody>
+    <tr><td>Weekly tickets</td><td><span class="chip">team = <span id="dlgTeam2">Search</span></span> <span class="chip">since = this week</span></td><td>free</td></tr>
+    <tr><td>Usage roll-up</td><td><div style="font-size:12px">Needs <b>month</b> (no filter gives it):</div><input value="2026-12" style="width:90px"/></td><td>≈ 1 premium request</td></tr>
+  </tbody></table>
+  <div class="hint">Inputs the filters give are filled in and locked; the others are asked here, with the flow's defaults.</div>
+  <div class="row"><button id="dlgCancel">Cancel</button><button class="primary" id="dlgGo">Run in background</button></div>
+</dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// scenes
+$$("#scenes button").forEach((b) => b.onclick = () => {
+  $$("#scenes button").forEach((x) => x.classList.toggle("on", x === b));
+  $$("[data-scene]").forEach((s) => s.hidden = s.dataset.scene !== b.dataset.s);
+});
+function toast(html, ms = 4200) { const t = $("#toast"); t.innerHTML = html; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => t.hidden = true, ms); }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// ---------- 1 overlays ----------
+const rooms = [
+  { room: "room-201", name: "Meeting", temp: 21, limit: 27, x: 17, y: 28 },
+  { room: "room-202", name: "Team", temp: 22, limit: 27, x: 48, y: 28 },
+  { room: "room-203", name: "Server room", temp: 31, limit: 27, x: 81, y: 28 },
+  { room: "room-204", name: "Lab", temp: 26, limit: 27, x: 24, y: 76 },
+  { room: "room-205", name: "Open office", temp: 22, limit: 27, x: 72, y: 76 },
+];
+const statusOf = (r) => r.temp > r.limit ? "crit" : r.temp >= r.limit - 1 ? "warn" : "good";
+const ICON = { good: "✓", warn: "▲", crit: "✕" }, WORD = { good: "Good", warn: "Warning", crit: "Critical" };
+$("#roomRows").innerHTML = rooms.map((r) => `<tr><td class="mono">${r.room}</td><td>${r.name}</td><td class="num">${r.temp}</td><td class="num">${r.limit}</td><td>${WORD[statusOf(r)]}</td><td class="num">${r.x}</td><td class="num">${r.y}</td></tr>`).join("");
+let layers = [
+  { id: "fill", kind: "SVG fill", place: "shape", desc: "Colour each room by status", element: "{{row.room}}" },
+  { id: "temps", kind: "Label", place: "data", desc: "Temperature per room", text: "{{status.icon}} {{row.temp}} °C" },
+  { id: "alarm", kind: "Card", place: "fixed", x: 60, y: 70, desc: "Server room card", text: "Server room · 31 °C" },
+  { id: "banner", kind: "HTML", place: "fixed", x: 64, y: 47, desc: "Warning strip", text: "<b>Cooling down</b> since 08:42" },
+];
+let selLayer = "temps", ovEditing = true, newCount = 0;
+function drawOverlay() {
+  rooms.forEach((r) => { const el = $("#" + r.room); el.setAttribute("class", "room " + (layers.some((l) => l.id === "fill") ? "s-" + statusOf(r) : "s-none")); el.innerHTML = `<title>${r.name}: ${r.temp} °C (${WORD[statusOf(r)]})</title>`; });
+  const host = $("#layerHost"); host.innerHTML = "";
+  for (const l of layers) {
+    if (l.kind === "SVG fill") continue;
+    const put = (x, y, cls, html, title, st = "") => { const d = document.createElement("div"); d.className = "layer " + cls + (l.id === selLayer ? " sel" : ""); d.style.left = x + "%"; d.style.top = y + "%"; d.innerHTML = html; d.title = title; d.style.cssText += st; d.onclick = (e) => { e.stopPropagation(); selLayer = l.id; drawOverlay(); }; host.appendChild(d); };
+    if (l.place === "data") rooms.forEach((r) => { const s = statusOf(r); put(r.x, r.y + 12, "label", `<span style="color:var(--${s === "good" ? "good" : s === "warn" ? "warn" : "crit"})">${ICON[s]} ${r.temp} °C</span>`, `${r.name}: ${r.temp} °C, limit ${r.limit}`); });
+    else if (l.kind === "Card") put(l.x, l.y, "card", `<span class="badge b-crit">✕ Critical</span><br><b>Server room</b><br>31 °C · limit 27<br><button class="link">FAC-1182</button>`, "Card layer");
+    else if (l.kind === "HTML") put(l.x, l.y, "html", l.text, "HTML layer (no scripts)");
+    else if (l.kind === "Pin") put(l.x, l.y, "pin", "!", l.desc, "background:var(--accent)");
+  }
+  $("#layerList").innerHTML = layers.map((l) => `<div data-l="${l.id}" class="${l.id === selLayer ? "on" : ""}">${{ "SVG fill": "◧", Label: "T", Card: "▭", HTML: "⟨⟩", Pin: "●" }[l.kind]} ${esc(l.desc)}<small>${l.place === "shape" ? "shapes" : l.place === "data" ? "data" : "fixed"}</small></div>`).join("");
+  $$("#layerList div").forEach((d) => d.onclick = () => { selLayer = d.dataset.l; drawOverlay(); });
+  drawInsp();
+}
+function drawInsp() {
+  const l = layers.find((x) => x.id === selLayer) || layers[0];
+  const placeSel = `<div class="field"><label>Placed</label><select id="iPlace">
+    <option value="fixed" ${l.place === "fixed" ? "selected" : ""}>At a fixed point</option>
+    <option value="data" ${l.place === "data" ? "selected" : ""}>From the data: columns x, y</option>
+    <option value="shape" ${l.place === "shape" ? "selected" : ""}>On an SVG shape, by id</option></select></div>`;
+  let where = "";
+  if (l.place === "fixed") where = `<div class="field"><label>Point (% of the picture)</label><div style="display:flex;gap:6px"><input value="${l.x}" style="width:70px"/> <input value="${l.y}" style="width:70px"/></div><div class="hint">Drag the layer, or type.</div></div>`;
+  if (l.place === "data") where = `<div class="field"><label>One per row of</label><select><option>rooms (5 rows)</option></select></div><div class="field"><label>x / y columns</label><div style="display:flex;gap:6px"><select><option>x</option></select><select><option>y</option></select></div><div class="hint">Or: centre of the SVG shape whose id is in column <span class="mono">room</span>.</div></div>`;
+  if (l.place === "shape") where = `<div class="field"><label>Shape id</label><input class="mono" value="${esc(l.element || "")}"/><div class="hint">Matched shapes: 5 of 5. A row without a shape is listed under the picture.</div></div>`;
+  const what = l.kind === "SVG fill"
+    ? `<div class="field"><label>Colour rules (first match wins)</label>
+        <div class="rule"><input class="mono" value="temp > limit"/><span class="badge b-crit">✕ Critical</span></div>
+        <div class="rule"><input class="mono" value="temp >= limit - 1"/><span class="badge b-warn">▲ Warning</span></div>
+        <div class="rule"><input class="mono" value="otherwise"/><span class="badge b-good">✓ Good</span></div>
+        <div class="hint">Status colours only, and each shape's tooltip says the word.</div></div>`
+    : `<div class="field"><label>Shows</label><textarea rows="2" class="mono">${esc(l.text || "")}</textarea><div class="hint">Values from the row: {{row.temp}}. HTML is escaped; an HTML layer may use tags but never scripts.</div></div>
+       <div class="field"><label>On click</label><select><option>Show the row as a card</option><option>Open a page with it</option><option>Run a flow with it</option><option>Nothing</option></select></div>
+       <div class="field"><label>Show only when</label><input class="mono" placeholder="e.g. status != 'good'" /></div>`;
+  $("#insp").innerHTML = `<h4>Layer: ${esc(l.desc)}</h4>
+    <div class="field"><label>Kind</label><select><option ${l.kind === "Label" ? "selected" : ""}>Label</option><option ${l.kind === "Pin" ? "selected" : ""}>Pin</option><option ${l.kind === "Card" ? "selected" : ""}>Card</option><option ${l.kind === "HTML" ? "selected" : ""}>HTML</option><option ${l.kind === "SVG fill" ? "selected" : ""}>SVG fill</option></select></div>
+    ${placeSel}${where}${what}<button id="delLayer">Remove the layer</button>`;
+  $("#iPlace").onchange = (e) => { l.place = e.target.value; if (l.place === "fixed" && l.x == null) { l.x = 50; l.y = 50; } drawOverlay(); };
+  $("#delLayer").onclick = () => { layers = layers.filter((x) => x !== l); selLayer = layers[0]?.id; drawOverlay(); };
+}
+$("#pic").addEventListener("click", (e) => {
+  if (!ovEditing) return;
+  const b = $("#pic").getBoundingClientRect();
+  const x = Math.round(((e.clientX - b.left) / b.width) * 100), y = Math.round(((e.clientY - b.top) / b.height) * 100);
+  const id = "pin" + ++newCount; layers.push({ id, kind: "Pin", place: "fixed", x, y, desc: `New pin at ${x}%, ${y}%`, text: "" }); selLayer = id; drawOverlay();
+});
+$("#addLayer").onclick = () => { const id = "pin" + ++newCount; layers.push({ id, kind: "Pin", place: "fixed", x: 50, y: 50, desc: "New pin", text: "" }); selLayer = id; drawOverlay(); };
+$("#ovEdit").onclick = () => { ovEditing = true; $("#ovCols").classList.add("editing"); $("#ovEdit").classList.add("on"); $("#ovView").classList.remove("on"); $("#ovCols").style.gridTemplateColumns = ""; $$("#ovCols > .panel").forEach((p) => p.hidden = false); };
+$("#ovView").onclick = () => { ovEditing = false; selLayer = null; $("#ovCols").classList.remove("editing"); $("#ovView").classList.add("on"); $("#ovEdit").classList.remove("on"); $$("#ovCols > .panel").forEach((p) => p.hidden = true); $("#ovCols").style.gridTemplateColumns = "1fr"; drawOverlay(); };
+drawOverlay();
+
+// ---------- charts shared ----------
+const teams = [["Payments", 17], ["Search", 12], ["Mobile", 15], ["Platform", 8], ["Data", 6]];
+function bars(sel, onClick) {
+  const W = 420, H = 190, L = 26, B = 20, max = 20, bw = 24, step = (W - L) / teams.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%">`;
+  for (const g of [0, 10, 20]) { const y = H - B - (g / max) * (H - B - 10); s += `<line class="gridline" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${g}</text>`; }
+  teams.forEach(([t, n], i) => { const h = (n / max) * (H - B - 10), x = L + i * step + step / 2 - bw / 2, y = H - B - h;
+    s += `<g data-team="${t}" style="cursor:pointer"><rect x="${L + i * step}" y="0" width="${step}" height="${H - B}" fill="transparent"/><path class="bar ${sel && sel !== t ? "dim" : ""}" d="M${x},${H - B} V${y + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${H - B} Z"><title>${t}: ${n} open</title></path></g><text x="${L + i * step + step / 2}" y="${H - 5}" text-anchor="middle">${t}</text>`; });
+  return s + "</svg>";
+}
+$("#chChart").innerHTML = bars();
+
+// ---------- 2 filters ----------
+const variants = { "All teams": 58, Payments: 17 };
+function drawFilter() {
+  const t = $("#fTeam").value, v = variants[t];
+  $("#fSrc").textContent = "Weekly tickets · team = " + (t === "All teams" ? "all" : t);
+  $("#fStat").hidden = v == null; $("#fSoft").hidden = v != null; if (v != null) $("#fStat").textContent = v;
+}
+$("#fTeam").onchange = drawFilter;
+const dlg = $("#runDlg");
+function openRun() { const t = $("#fTeam").value; $("#dlgTeam").textContent = $("#dlgTeam2").textContent = t === "All teams" ? "all" : t; dlg.showModal(); }
+$("#fRun").onclick = openRun; $("#fRunSearch").onclick = openRun;
+$("#dlgCancel").onclick = () => dlg.close();
+$("#dlgGo").onclick = () => {
+  dlg.close(); const t = $("#fTeam").value;
+  toast("<b>Running in the background</b>Weekly tickets for team = " + esc(t) + ". The tile updates when it ends.", 2500);
+  setTimeout(() => { variants[t] = 12; $("#variants").insertAdjacentHTML("beforeend", `<tr><td>team = ${esc(t)}, since = this week</td><td>just now</td><td class="num">12</td></tr>`); drawFilter(); toast("<b>Weekly tickets finished</b>12 open tickets for " + esc(t) + "."); }, 2600);
+};
+
+// ---------- 3 drill down ----------
+const words = ["Refund stuck", "Slow search on EU", "Crash on launch", "Wrong currency", "Timeout in export", "Push not delivered"];
+const tickets = Array.from({ length: 18 }, (_, i) => ({ id: "OPS-" + (401 + i * 5), title: words[i % 6], team: teams[(i * 3) % 5][0], age: (i * 11) % 23 + 1 }));
+let ddSel = null, ddTicket = null;
+function drawDD() {
+  $("#ddChart").innerHTML = bars(ddSel);
+  $$("#ddChart [data-team]").forEach((g) => g.onclick = () => { ddSel = ddSel === g.dataset.team ? null : g.dataset.team; ddTicket = null; drawDD(); });
+  const rows = tickets.filter((r) => !ddSel || r.team === ddSel).slice(0, 6);
+  $("#ddRows").innerHTML = rows.map((r) => `<tr class="click ${ddTicket === r.id ? "on" : ""}" data-id="${r.id}"><td>${r.id}</td><td>${r.title}</td><td>${r.team}</td><td class="num">${r.age}</td></tr>`).join("");
+  $$("#ddRows tr").forEach((tr) => tr.onclick = () => { ddTicket = tr.dataset.id; drawDD(); });
+  $("#ddTblSrc").textContent = (ddSel ? "team = " + ddSel : "all teams") + " · click a row";
+  const n = ddSel && teams.find((t) => t[0] === ddSel)[1];
+  $("#ddCard").innerHTML = ddSel ? `<h3>${ddSel} <span class="r">Card · follows the selection</span></h3><div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px"><span style="color:var(--ink-2)">Open</span><span>${n}</span><span style="color:var(--ink-2)">Oldest</span><span>${Math.max(...tickets.filter((r) => r.team === ddSel).map((r) => r.age))} days</span><span style="color:var(--ink-2)">Lead</span><span>(from the team list)</span></div><button class="link" style="margin-top:6px">Set Team = ${ddSel} for the whole dashboard</button>` : `<h3>Team <span class="r">Card · follows the selection</span></h3><div class="soft">Click a bar to pick a team.</div>`;
+  $("#crumb").innerHTML = ddTicket ? `<button class="link" id="back">Overview</button>${ddSel ? " (Team " + ddSel + ")" : ""} › <b>Ticket ${ddTicket}</b> <span style="color:var(--ink-3)">· a page opened with ticket = ${ddTicket}</span>` : `<b>Overview</b>${ddSel ? ' · selected: <span class="chip">' + ddSel + ' <button class="link" id="clr">×</button></span>' : ""}`;
+  $("#back") && ($("#back").onclick = () => { ddTicket = null; drawDD(); });
+  $("#clr") && ($("#clr").onclick = () => { ddSel = null; drawDD(); });
+}
+drawDD();
+
+// ---------- 4 alerts ----------
+$("#fire").onclick = () => toast('<b>▲ Ops this week: open tickets above 50</b>58 now (52 on the run before). Started the flow "Post to #ops".<br><button>Open the dashboard</button> <button>Snooze 1 day</button>', 6000);
+// ---------- 6 send ----------
+$("#sendWeekly").onclick = () => { $("#sendPanel").animate([{ outline: "2px solid var(--accent)" }, { outline: "2px solid transparent" }], 1200); toast("<b>Flow drafted: Send Ops this week</b>Review it in Flows before it is saved; nothing is sent until you turn its schedule on."); };
+</script>
+</body>
+</html>

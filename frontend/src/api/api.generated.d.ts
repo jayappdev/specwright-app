@@ -588,11 +588,38 @@ export interface CoreCredentialSource {
   warn?: string;
 }
 
+export interface CoreDashRunFlow {
+  id: string;
+  name: string;
+  aiSteps: number;
+  skip?: string;
+}
+
+export interface CoreDashRunPlan {
+  flows: (CoreDashRunFlow)[];
+  unit: string;
+  low: number;
+  high: number;
+  basis?: string;
+  say: string;
+}
+
+export interface CoreDashSchedule {
+  describe: string;
+  nextRun?: string;
+  lastRun?: string;
+  lastError?: string;
+  runs: number;
+  missed: number;
+  upcoming: (string)[];
+}
+
 export interface CoreDashboardView {
   dashboard: DashboardDashboard | null;
   page: DashboardPageView;
   read: string;
   summary?: string;
+  schedule?: CoreDashSchedule | null;
 }
 
 export interface CoreDatasetInfo {
@@ -2108,6 +2135,8 @@ export interface DashboardDashboard {
   name: string;
   description?: string;
   pages: (DashboardPage)[];
+  refresh?: DashboardRefresh | null;
+  schedule?: DashboardSchedule | null;
   updated?: string;
 }
 
@@ -2145,6 +2174,11 @@ export interface DashboardPoint {
   value: number;
 }
 
+export interface DashboardRefresh {
+  runWhenStale?: boolean;
+  every?: number;
+}
+
 export interface DashboardRowPage {
   columns: (string)[];
   rows: ((string)[])[];
@@ -2159,6 +2193,12 @@ export interface DashboardRowQuery {
   sort?: string;
   desc?: boolean;
   search?: string;
+}
+
+export interface DashboardSchedule {
+  enabled: boolean;
+  schedule: FlowSchedule;
+  catchUp?: boolean;
 }
 
 export interface DashboardSummary {
@@ -2905,6 +2945,7 @@ export interface FlowrunFlowRunOptions {
   reuse?: Record<string, FlowrunReusedStep>;
   saveSecrets?: (string)[];
   chat?: FlowrunFlowRunChat | null;
+  background?: boolean;
 }
 
 export interface FlowrunFlowRunState {
@@ -3610,6 +3651,9 @@ export interface Backend {
   CopilotExtensions(): Promise<(ExtensionCopilotExt)[]>;
   CreateAdminKey(a1: string, a2: string): Promise<CoreAdminStatus>;
   DashboardRows(a1: string, a2: string, a3: DashboardRowQuery): Promise<DashboardRowPage>;
+  DashboardRunAgain(a1: string, a2: string, a3: string): Promise<(string)[]>;
+  DashboardRunPlan(a1: string, a2: string, a3: string): Promise<CoreDashRunPlan>;
+  DashboardRunStale(a1: string): Promise<(string)[]>;
   DashboardSnapshot(a1: string): Promise<string>;
   DashboardView(a1: string, a2: string): Promise<CoreDashboardView>;
   Dashboards(): Promise<(DashboardSummary)[]>;

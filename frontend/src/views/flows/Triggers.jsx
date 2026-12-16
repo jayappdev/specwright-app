@@ -18,6 +18,8 @@ import { Icon } from "../../ui.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";
 import { fl, changed, ToolOptions } from "./model.jsx";
 
+const flowChanged = changed;
+
 const MODES = [
   ["once", "Once"],
   ["every", "Every…"],
@@ -307,8 +309,11 @@ function TriggerCard({ t, v, remove, reload }) {
   );
 }
 
-// a schedule: when it runs, when it ends, and its next run times
-function ScheduleFields({ t }) {
+// a schedule: when it runs, when it ends, and its next run times. t has
+// schedule and catchUp (a flow trigger, or a dashboard's schedule);
+// onChange is called after each change (default: the flow designer's).
+export function ScheduleFields({ t, onChange }) {
+  const changed = onChange || flowChanged;
   const s = (t.schedule ||= { mode: "daily", time: "09:00" });
   const [preview, setPreview] = useState({ times: [], error: "" });
   const set = (k, val) => {

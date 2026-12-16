@@ -13,6 +13,7 @@
 //	headless -workspace . -flows      list the flows and their inputs
 //	headless -workspace . -dashboards list the dashboards and the datasets they read
 //	headless -workspace . -snapshot ops -out ops.html   a dashboard as one static HTML file
+//	headless -workspace . -refresh ops [-run]   a dashboard's tiles now (after running its flows)
 //	headless -workspace . -serve      run the project's schedules and triggers until stopped
 //	headless -workspace . -test all   run the flows' saved tests (no tools, no AI): for CI
 //	headless -runs                    list recorded runs
@@ -73,7 +74,8 @@ type options struct {
 	skInit, skProject, track                        string
 	flow, review, each, test                        string
 	listFlows, serve, listDash                      bool
-	snapshot, out                                   string
+	snapshot, out, refresh                          string
+	runFlows                                        bool
 	timeout                                         int
 	inputs                                          multi
 }
@@ -106,6 +108,8 @@ func parseOptions(args []string) (*options, error) {
 	fs.BoolVar(&o.listFlows, "flows", false, "list the workspace's flows and their inputs, and exit")
 	fs.BoolVar(&o.listDash, "dashboards", false, "list the workspace's dashboards and the datasets they read, and exit")
 	fs.StringVar(&o.snapshot, "snapshot", "", "write a dashboard (its id or name), every page with its data now, as one static HTML file, and exit")
+	fs.StringVar(&o.refresh, "refresh", "", "print a dashboard's tiles (its id or name) with their data now, and exit")
+	fs.BoolVar(&o.runFlows, "run", false, "with -refresh: first run the dashboard's flows (AI steps cost as usual) and wait for them")
 	fs.StringVar(&o.out, "out", "", "with -snapshot: the file to write (default: <id>.html; - for standard output)")
 	fs.StringVar(&o.review, "review", "", "with -flow: pause for review after none | marked | ai | each steps (default: none with -approve auto or stop, ai with prompt)")
 	fs.StringVar(&o.each, "each", "", "with -flow: run once per item of an input, as <name>[:lines|json|csv]")
@@ -167,6 +171,9 @@ func run(args []string) int {
 	}
 	if o.listDash {
 		return listDashboards(h, os.Stdout)
+	}
+	if o.refresh != "" {
+		return refresh(ctx, h, o.refresh, o.runFlows, os.Stdout)
 	}
 	if o.snapshot != "" {
 		return snapshot(h, o.snapshot, o.out, os.Stdout)

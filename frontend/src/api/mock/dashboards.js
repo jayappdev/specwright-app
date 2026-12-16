@@ -230,6 +230,15 @@ function rowsPage(set, rec, cols, q) {
 }
 const fmtCell = (v) => (v == null ? "" : String(v));
 
+const scheduleText = (s) =>
+  s.mode === "weekly"
+    ? `Every ${(s.days || []).join(", ")} at ${s.time}`
+    : s.mode === "daily"
+      ? `Every day at ${s.time}`
+      : s.mode === "every"
+        ? `Every ${s.every} ${s.unit}`
+        : `Once at ${s.at}`;
+
 export function dashboardMethods(db, persist) {
   db.dash ||= { data: sampleData(), boards: { "ops-this-week": sampleDashboard() } };
   const D = () => db.dash;
@@ -459,6 +468,15 @@ export function dashboardMethods(db, persist) {
         summary: behind
           ? (behind === 1 ? "1 tile is" : behind + " tiles are") + " not from the newest run"
           : "",
+        schedule: d.schedule
+          ? {
+              describe: (d.schedule.enabled ? "" : "Off: ") + scheduleText(d.schedule.schedule),
+              nextRun: d.schedule.enabled ? new Date(Date.now() + 20 * H).toISOString() : "",
+              runs: 0,
+              missed: 0,
+              upcoming: [],
+            }
+          : undefined,
       };
     },
     async DashboardRows(id, tile, q) {
@@ -485,6 +503,50 @@ export function dashboardMethods(db, persist) {
           .join("");
       persist();
       return rel;
+    },
+    async DashboardRunPlan(id, page, tile) {
+      const d = board(id),
+        ids = [
+          ...new Set(
+            d.pages
+              .filter((p) => !page || p.id === page)
+              .flatMap((p) => p.tiles)
+              .filter((t) => t.data && (!tile || t.id === tile))
+              .map((t) => t.data.flow),
+          ),
+        ];
+      const flows = ids.map((f) => {
+        const info = D().data.flows[f];
+        return info
+          ? { id: f, name: info.name, aiSteps: f === "usage-rollup" ? 0 : 1 }
+          : { id: f, name: f, aiSteps: 0, skip: "the flow is gone" };
+      });
+      const go = flows.filter((f) => !f.skip),
+        steps = go.reduce((a, f) => a + f.aiSteps, 0);
+      return {
+        flows,
+        unit: steps ? "premium" : "",
+        low: steps,
+        high: steps,
+        say: !go.length
+          ? "No flow can start now."
+          : `Runs ${go.length === 1 ? "1 flow" : go.length + " flows"}` +
+            (steps
+              ? ` with ${steps} AI step${steps === 1 ? "" : "s"}: about ${steps} premium request${steps === 1 ? "" : "s"}.`
+              : " with no AI steps: no AI cost."),
+      };
+    },
+    async DashboardRunAgain(id, page, tile) {
+      const plan = await this.DashboardRunPlan(id, page, tile);
+      return plan.flows
+        .filter((f) => !f.skip)
+        .map((f) => {
+          D().data.flows[f.id].last = { state: "done", at: now() };
+          return "run-" + f.id + "-" + Date.now();
+        });
+    },
+    async DashboardRunStale() {
+      return [];
     },
     async Datasets() {
       return Object.entries(D().data.sets).map(([key, s]) => {

@@ -18,12 +18,45 @@ import (
 
 // Dashboard is a saved design: pages of tiles, each tile showing a dataset.
 type Dashboard struct {
-	Version     int       `json:"version"`
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description,omitempty"`
-	Pages       []Page    `json:"pages"`
-	Updated     time.Time `json:"updated,omitzero"`
+	Version     int    `json:"version"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Pages       []Page `json:"pages"`
+	// Refresh: what the dashboard does by itself while it is open
+	Refresh *Refresh `json:"refresh,omitempty"`
+	// Schedule: when the dashboard runs its flows by itself (in the
+	// background, as a flow's schedule trigger does)
+	Schedule *Schedule `json:"schedule,omitempty"`
+	Updated  time.Time `json:"updated,omitzero"`
+}
+
+// Refresh is what an open dashboard does by itself.
+type Refresh struct {
+	// RunWhenStale: on open, run the flows of tiles whose data is older
+	// than the tile's FreshHours (in the background; reading again is
+	// always done)
+	RunWhenStale bool `json:"runWhenStale,omitempty"`
+	// Every: read again this many minutes apart while it is open (for a
+	// wall screen); 0: only when a run starts or ends
+	Every int `json:"every,omitempty"`
+}
+
+// Schedule runs a dashboard's flows at set times. It is a flow schedule
+// (flow.Schedule), so it has the same modes, catch-up and limits.
+type Schedule struct {
+	Enabled  bool          `json:"enabled"`
+	Schedule flow.Schedule `json:"schedule"`
+	// CatchUp: a time missed while the app was closed runs once when it
+	// is back
+	CatchUp bool `json:"catchUp,omitempty"`
+}
+
+// Trigger is the schedule as a flow trigger, so the scheduler's code (its
+// state, next time and catch-up) is the same for both.
+func (s Schedule) Trigger() flow.Trigger {
+	sc := s.Schedule
+	return flow.Trigger{ID: "schedule", Kind: "schedule", Enabled: s.Enabled, Schedule: &sc, CatchUp: s.CatchUp}
 }
 
 // Page is one screen of a dashboard, its tiles in reading order.
@@ -264,6 +297,14 @@ func Check(d *Dashboard) []string {
 	if d.Name == "" {
 		out = append(out, "A dashboard needs a name.")
 	}
+	if d.Refresh != nil && (d.Refresh.Every < 0 || d.Refresh.Every > 1440) {
+		out = append(out, "Read again every 1 to 1,440 minutes (0: only when a run starts or ends).")
+	}
+	if d.Schedule != nil && d.Schedule.Enabled {
+		if msg := d.Schedule.Schedule.Check(); msg != "" {
+			out = append(out, "The schedule: "+msg)
+		}
+	}
 	if len(d.Pages) > maxPages {
 		out = append(out, fmt.Sprintf("A dashboard has at most %d pages.", maxPages))
 	}
@@ -309,6 +350,26 @@ func (d *Dashboard) Datasets() []Binding {
 		for _, t := range p.Tiles {
 			if t.Data != nil && !slices.Contains(out, *t.Data) {
 				out = append(out, *t.Data)
+			}
+		}
+	}
+	return out
+}
+
+// Flows lists the flows whose datasets a dashboard's tiles read, once
+// each: of one tile, of one page, or (both "") of every page.
+func (d *Dashboard) Flows(page, tile string) []string {
+	var out []string
+	for _, p := range d.Pages {
+		if page != "" && p.ID != page {
+			continue
+		}
+		for _, t := range p.Tiles {
+			if tile != "" && t.ID != tile {
+				continue
+			}
+			if t.Data != nil && !slices.Contains(out, t.Data.Flow) {
+				out = append(out, t.Data.Flow)
 			}
 		}
 	}

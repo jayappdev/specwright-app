@@ -51,6 +51,7 @@ async function loadView() {
     d.view = v;
     d.page = v.page.id;
     d.error = "";
+    runStaleOnce(d.id);
   } catch (e) {
     if (my === seq) d.error = errMsg(e);
   } finally {
@@ -149,6 +150,60 @@ async function removeDashboard() {
   }
 }
 
+// Run again: starts the flows behind the dashboard in the background, once
+// the person has seen what they are and what their AI steps may cost.
+async function runAgain() {
+  const d = st();
+  try {
+    const plan = await backend.DashboardRunPlan(d.id, "", "");
+    const skipped = plan.flows.filter((f) => f.skip).map((f) => `${f.name}: not run, ${f.skip}.`);
+    const starting = plan.flows.filter((f) => !f.skip);
+    if (!starting.length) return toast([plan.say, ...skipped].join(" "), "info");
+    const msg = [
+      plan.say,
+      "",
+      ...starting.map(
+        (f) => `• ${f.name}${f.aiSteps ? ` (${f.aiSteps} AI step${f.aiSteps === 1 ? "" : "s"})` : ""}`,
+      ),
+      ...(skipped.length ? ["", ...skipped] : []),
+      "",
+      "They run in the background; the tiles update as each one ends.",
+    ].join("\n");
+    if (
+      !(await confirmDialog(msg, {
+        title: "Run the flows again?",
+        ok: starting.length === 1 ? "Run it" : "Run them",
+      }))
+    )
+      return;
+    const runs = await backend.DashboardRunAgain(d.id, "", "");
+    toast(runs.length === 1 ? "1 flow is running." : `${runs.length} flows are running.`, "ok");
+    loadView();
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+// as a dashboard opens: the flows of old tiles run, if it says so
+const staleChecked = new Set();
+function runStaleOnce(id) {
+  if (staleChecked.has(id)) return;
+  staleChecked.add(id);
+  backend
+    .DashboardRunStale(id)
+    .then((runs) => {
+      if (runs?.length)
+        toast(
+          `Some tiles were old: ${runs.length === 1 ? "1 flow is" : runs.length + " flows are"} running to update them.`,
+          "info",
+        );
+    })
+    .catch(() => {});
+}
+
+const timeText = (t) =>
+  t ? new Date(t).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
+
 async function snapshot() {
   try {
     const rel = await backend.DashboardSnapshot(st().id);
@@ -213,6 +268,15 @@ export function Dashboards() {
   useEffect(() => {
     if (S.dashTick && d.id && !d.ed) loadView();
   }, [S.dashTick]);
+  // a wall screen: read again every few minutes
+  const every = d.view?.dashboard.refresh?.every || 0;
+  useEffect(() => {
+    if (!every) return;
+    const h = setInterval(() => {
+      if (!st().ed) loadView();
+    }, every * 60e3);
+    return () => clearInterval(h);
+  }, [every, d.id]);
   useEffect(() => {
     const onKey = (e) => {
       const pages = d.ed ? d.ed.draft.pages : d.view?.dashboard.pages;
@@ -294,6 +358,14 @@ export function Dashboards() {
               ? "Read " + new Date(v.read).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
               : ""}
           {v?.summary && !ed ? <b className="db-behind"> · {v.summary}</b> : null}
+          {v?.schedule && !ed ? (
+            <span title={v.schedule.lastError || ""}>
+              {" "}
+              · Runs its flows {v.schedule.describe.replace(/^./, (c) => c.toLowerCase())}
+              {v.schedule.nextRun ? ", next " + timeText(v.schedule.nextRun) : ""}
+              {v.schedule.lastError ? " ▲" : ""}
+            </span>
+          ) : null}
         </span>
         <span className="db-head-acts">
           {!ed && (
@@ -304,6 +376,13 @@ export function Dashboards() {
                 title="Read the newest data again (free: no flow runs)"
               >
                 <Icon.refresh /> Read again
+              </button>
+              <button
+                className="btn secondary"
+                onClick={runAgain}
+                title="Run the flows behind the tiles, in the background (shows the cost first)"
+              >
+                <Icon.run /> Run again
               </button>
               <button
                 className="btn secondary"

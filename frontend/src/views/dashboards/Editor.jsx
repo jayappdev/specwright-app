@@ -4,6 +4,7 @@
 // is missing. It edits a draft; Save checks and stores it.
 import { update } from "../../store.js";
 import { TILE_ICON } from "./Tiles.jsx";
+import { ScheduleFields } from "../flows/Triggers.jsx";
 
 const TYPES = [
   ["stat", "Stat", "One number, its change and a sparkline"],
@@ -101,6 +102,48 @@ export function Editor({ ed, page, datasets, onSave, onCancel }) {
           }}
         />
       </label>
+
+      <details className="db-ed-settings">
+        <summary>Refresh and schedule</summary>
+        <label className="field">
+          <span>While it is open, read again every (minutes; empty: only when a run starts or ends)</span>
+          <input
+            type="number"
+            min="0"
+            max="1440"
+            value={d.refresh?.every || ""}
+            onChange={(e) => {
+              d.refresh = { ...d.refresh, every: Math.max(0, Math.min(1440, +e.target.value || 0)) };
+              touch();
+            }}
+          />
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!d.refresh?.runWhenStale}
+            onChange={(e) => {
+              d.refresh = { ...d.refresh, runWhenStale: e.target.checked };
+              touch();
+            }}
+          />{" "}
+          When it opens, run the flows of tiles whose data is old (tiles with “Say how old after”)
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!d.schedule?.enabled}
+            onChange={(e) => {
+              d.schedule = d.schedule || { schedule: { mode: "weekly", time: "08:00", days: ["mon"] } };
+              d.schedule.enabled = e.target.checked;
+              touch();
+            }}
+          />{" "}
+          Run its flows on a schedule, in the background
+        </label>
+        {d.schedule?.enabled && <ScheduleFields t={d.schedule} onChange={touch} />}
+        <small className="muted">AI steps in those flows cost as usual each time they run.</small>
+      </details>
 
       <h4>Pages</h4>
       <div className="db-ed-pages">

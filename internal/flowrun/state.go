@@ -106,6 +106,10 @@ type FlowRunOptions struct {
 	// AskSecrets: secret inputs asked in a dialog once the run has started
 	// (never saved)
 	AskSecrets []flow.Input `json:"-"`
+	// Background: a person started it but does not watch it (Run in
+	// background, a dashboard's Run again). It pauses only at steps marked
+	// for review, and says how it ended as a notification.
+	Background bool `json:"background,omitempty"`
 }
 
 // FlowRunChat says how a run belongs to a Chatflow.

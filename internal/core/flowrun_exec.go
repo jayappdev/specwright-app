@@ -119,6 +119,7 @@ func (s flowServices) Finish(fr *flowRun, final, reason string) {
 	h.mu.Unlock()
 	h.saveDatasets(root, fr.Flow, st, final, reason) // what dashboards show (dashboards.go)
 	go h.onFlowFinished(root, st)                    // flows that start after this one (triggers.go)
+	h.backgroundDone(st, final, reason)              // dashruns.go
 }
 
 // --- ToolRunner

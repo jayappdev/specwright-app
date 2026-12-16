@@ -154,7 +154,9 @@ export async function openRun(id) {
 export const isChatflow = (f) => !!f?.nodes?.some((n) => n.type === "chat");
 
 // start runs the flow; for a Chatflow it starts a chat (its setup as a run
-// that hands over to a chat session), or with mode "setup-only" its setup alone
+// that hands over to a chat session), or with mode "setup-only" its setup
+// alone. Mode "background" starts it and stays on the form: the run pauses
+// only at steps marked for review, and a note says how it ended.
 export async function start(mode) {
   const r = frs(),
     f = r.flow,
@@ -192,6 +194,7 @@ export async function start(mode) {
       max: +o.forEach.max || 100,
     };
   if (o.startAt) opts.startAt = new Date(o.startAt).toISOString();
+  if (mode === "background") opts.background = true;
   if (isChatflow(f)) {
     opts.chat = { role: mode === "setup-only" ? "setup-only" : "setup" };
     delete opts.startAt; // a chat starts now, once, with its whole setup
@@ -205,7 +208,12 @@ export async function start(mode) {
     putFlowRun(st);
     S.loaded[st.id] = true;
     S.events[st.id] ||= [];
-    r.runId = st.id;
+    if (mode === "background")
+      toast(`${f.name} is running in the background. You get a note when it ends.`, "ok", {
+        label: "Open the run",
+        run: () => showFlowRun(st.id),
+      });
+    else r.runId = st.id;
     r.decision = {};
     if (saveSecrets.length) {
       for (const n of saveSecrets) {
