@@ -71,11 +71,18 @@ const QUESTIONS = {
     ],
   ],
   chat: [
-    "Chat",
-    "Will you want to chat about the results afterwards?",
+    "Results",
+    "Will you want to chat about the results afterwards, or see them on a dashboard?",
     "",
     [
       [true, "Yes, let me ask about them", "Also make a Chatflow over the results", Icon.chat],
+      [
+        "dashboard",
+        "Show them on a dashboard",
+        "The flow keeps its results, and a dashboard shows them",
+        Icon.metrics,
+      ],
+      ["both", "Both", "A dashboard, and a Chatflow to ask about the results", Icon.spark],
       [false, "No, the results are enough", "A report, a file or a message", Icon.check],
     ],
   ],
@@ -199,8 +206,18 @@ function QuickWizard({ x, onOnce }) {
                 {a.noAI ? <Icon.tool /> : <Icon.spark />} {a.noAI ? "Works without AI" : "AI may help"}
               </li>
               <li>
-                {a.chat ? <Icon.chat /> : <Icon.check />}{" "}
-                {a.chat ? "Also a Chatflow to ask about the results" : "Results only"}
+                {a.chat === "dashboard" || a.chat === "both" ? (
+                  <Icon.metrics />
+                ) : a.chat ? (
+                  <Icon.chat />
+                ) : (
+                  <Icon.check />
+                )}{" "}
+                {{
+                  true: "Also a Chatflow to ask about the results",
+                  dashboard: "Also a dashboard that shows the results",
+                  both: "Also a dashboard that shows the results, and a Chatflow to ask about them",
+                }[a.chat] || "Results only"}
               </li>
               {x.turns.length > 0 && (
                 <li>

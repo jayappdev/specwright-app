@@ -7,7 +7,7 @@ import { useLayer } from "../shortcuts.js";
 import { backend } from "../api/backend.js";
 import { S, update, toast, refreshExtensions } from "../store.js";
 import { Icon } from "../ui.jsx";
-import { askText } from "../Dialog.jsx";
+import { askText, askFields } from "../Dialog.jsx";
 import { attachBlob } from "../Attachments.jsx";
 import { openConnectTool } from "./ConnectTool.jsx";
 import { openFilePicker } from "./filePick.js";
@@ -53,6 +53,7 @@ export const SRC_ICON = {
   connector: Icon.tool,
   skill: Icon.spark,
   work: Icon.workflow,
+  dashboard: Icon.metrics,
 };
 export const srcLabel = (x) =>
   x.label ||
@@ -82,6 +83,67 @@ export function connectTool(x, name) {
       if (data) addSource(x, data.kind, data.path, name + " data");
     },
   });
+}
+
+// addDashboard: one of the project's dashboards, as it is now or as one of
+// its runs left it (the AI reads it, and may change it when asked)
+async function addDashboard(x) {
+  const list = (await backend.Dashboards?.().catch(() => [])) || [];
+  if (!list.length)
+    return toast("The project has no dashboards yet: make one in Flows › Dashboards.", "error");
+  const names = list.map((d) => d.name);
+  const got = await askFields("Connect a dashboard", {
+    message:
+      "The AI reads its design and data, and can change it when you ask (the old design is kept as a version).",
+    ok: "Next",
+    fields: [{ name: "dash", label: "Dashboard", options: names, value: names[0], required: true }],
+  });
+  const d = got && list.find((x) => x.name === got.dash);
+  if (!d) return;
+  const runs = (await backend.DashboardRuns?.(d.id).catch(() => [])) || [];
+  let run = null;
+  if (runs.length) {
+    const label = (r) =>
+      new Date(r.at).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }) +
+      " · " +
+      r.why +
+      " · " +
+      r.status +
+      " · " +
+      r.id;
+    const now = "As it is now";
+    const pick = await askFields("Which data?", {
+      message: "The dashboard as it is now, or as one of its runs left it.",
+      ok: "Connect",
+      fields: [
+        { name: "run", label: "Data", options: [now, ...runs.map(label)], value: now, required: true },
+      ],
+    });
+    if (!pick) return;
+    run = runs.find((r) => label(r) === pick.run) || null;
+  }
+  const at = run
+    ? new Date(run.at).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
+  x.sources = x.sources.filter((s) => !(s.kind === "dashboard" && s.value === d.id));
+  addSource(
+    x,
+    "dashboard",
+    d.id,
+    d.name + (run ? " · run of " + at : " · now"),
+    null,
+    run ? { run: run.id } : {},
+  );
 }
 
 async function addWebPage(x) {
@@ -213,6 +275,9 @@ export function Sources({ x, switches = SWITCHES, extra = [] }) {
             </button>
             <button role="menuitem" onClick={act(() => addWebPage(x))}>
               <Icon.link /> Web page…
+            </button>
+            <button role="menuitem" onClick={act(() => addDashboard(x))}>
+              <Icon.metrics /> Dashboard…
             </button>
             {extra.map(([I, label, fn]) => (
               <button key={label} role="menuitem" onClick={act(fn)}>

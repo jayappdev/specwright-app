@@ -26,3 +26,34 @@ describe("the mock backend", () => {
     expect(extra).toEqual([]);
   });
 });
+
+describe("the mock flow wizard", () => {
+  it("makes a dashboard when the results go on one", async () => {
+    const api = createMockBackend(METHODS);
+    let s = await api.WizardStartWith("List the open TODOs by folder", "", {
+      often: "many",
+      noAI: false,
+      chat: false,
+      dashboard: true,
+    });
+    s = await api.WizardDraft(s.id, 1, "");
+    const d = s.drafts[0];
+    expect(d.flow.nodes.some((n) => n.publish?.name)).toBe(true);
+    await api.WizardApply(s.id, d.id, "TODO board");
+    s = await api.WizardLoad(s.id);
+    const id = s.applied[0].dashboard;
+    expect(id).toBeTruthy();
+    expect((await api.Dashboards()).some((x) => x.id === id)).toBe(true);
+  }, 20000);
+});
+
+describe("the mock dashboard runs", () => {
+  it("keeps a run with an id for each Run again", async () => {
+    const api = createMockBackend(METHODS);
+    const started = await api.DashboardRunAgain("ops-this-week", "", "", null);
+    expect(started.id).toMatch(/^dr-\d{8}-\d{6}-[0-9a-f]{4}$/);
+    const runs = await api.DashboardRuns("ops-this-week");
+    expect(runs[0].id).toBe(started.id);
+    expect(runs[0].flows.map((f) => f.run)).toEqual(started.runs);
+  });
+});

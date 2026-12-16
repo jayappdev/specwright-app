@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"workflowstudio/internal/bus"
 	"workflowstudio/internal/dashboard"
 	"workflowstudio/internal/flow"
 	"workflowstudio/internal/textutil"
@@ -177,16 +178,51 @@ func (h *Hub) runPlan(root string, ids []string, wants func(flowID string) map[s
 //
 // inputs: each flow's input values from the Run again form ({flow:
 // {input: value}}); a flow with none runs with its defaults.
-func (h *Hub) DashboardRunAgain(id, page, tile string, inputs map[string]map[string]string) ([]string, error) {
+func (h *Hub) DashboardRunAgain(id, page, tile string, inputs map[string]map[string]string) (DashRunStarted, error) {
 	root, err := h.need()
 	if err != nil {
-		return nil, err
+		return DashRunStarted{}, err
 	}
 	d, err := dashboard.Load(root, id)
 	if err != nil {
-		return nil, err
+		return DashRunStarted{}, err
 	}
-	return h.runDashboardFlows(root, d, d.Flows(page, tile), "Run again", func(f string) map[string]string { return inputs[f] })
+	runs, err := h.runDashboardFlows(root, d, d.Flows(page, tile), "Run again", func(f string) map[string]string { return inputs[f] })
+	if err != nil {
+		return DashRunStarted{Runs: runs}, err
+	}
+	return DashRunStarted{ID: h.recordRun(root, d, "Run again", page, tile, runs), Runs: runs}, nil
+}
+
+// DashRunStarted is what Run again started: the dashboard run (its id)
+// and its flow runs.
+type DashRunStarted struct {
+	ID   string   `json:"id"`
+	Runs []string `json:"runs"`
+}
+
+// recordRun keeps a dashboard run for the flow runs it started (none: no
+// run) and says so on the bus. It returns the run's id ("" when none).
+func (h *Hub) recordRun(root string, d *dashboard.Dashboard, why, page, tile string, runs []string) string {
+	if len(runs) == 0 {
+		return ""
+	}
+	now := time.Now()
+	r := dashboard.Run{ID: dashboard.NewRunID(now), Dashboard: d.ID, At: now, Why: why, Page: page, Tile: tile}
+	for _, id := range runs {
+		rf := dashboard.RunFlow{Run: id}
+		if st, err := h.FlowRun(id); err == nil {
+			rf.Flow, rf.Name = st.FlowID, textutil.FirstNonEmpty(st.FlowName, st.FlowID)
+		}
+		r.Flows = append(r.Flows, rf)
+	}
+	if err := dashboard.SaveRun(root, r); err != nil {
+		slog.Warn("dashboard run not kept", "dashboard", d.ID, "err", err)
+		return ""
+	}
+	h.Bus.Publish(bus.Event{Type: "dashboard.run", Summary: fmt.Sprintf("%s: run %s started %s (%s)", d.Name, r.ID, countWord(len(runs), "1 flow", fmt.Sprintf("%d flows", len(runs))), why),
+		Data: map[string]any{"dashboard": d.ID, "id": r.ID, "runs": runs}})
+	return r.ID
 }
 
 // DashboardRunFlow runs one flow a dashboard's click names (a drill-down
@@ -207,6 +243,7 @@ func (h *Hub) DashboardRunFlow(id, flowID string, inputs map[string]string) (str
 	if err != nil {
 		return "", err
 	}
+	h.recordRun(root, d, "a click", "", "", runs)
 	if len(runs) == 0 {
 		plan := h.runPlan(root, []string{flowID}, nil)
 		return "", fmt.Errorf("%s did not start: %s", plan.Flows[0].Name, plan.Flows[0].Skip)
@@ -300,7 +337,9 @@ func (h *Hub) DashboardRunStale(id string) ([]string, error) {
 	if len(stale) == 0 {
 		return []string{}, nil
 	}
-	return h.runDashboardFlows(root, d, stale, "its data was old", nil)
+	runs, err := h.runDashboardFlows(root, d, stale, "its data was old", nil)
+	h.recordRun(root, d, "its data was old", "", "", runs)
+	return runs, err
 }
 
 // backgroundDone tells the person how a run they did not watch ended: a
@@ -436,7 +475,9 @@ func (h *Hub) scheduledRuns(root string, d *dashboard.Dashboard) ([]string, erro
 		}
 	}
 	if each == nil {
-		return h.runDashboardFlows(root, d, ids, "scheduled", nil)
+		runs, err := h.runDashboardFlows(root, d, ids, "scheduled", nil)
+		h.recordRun(root, d, "its schedule", "", "", runs)
+		return runs, err
 	}
 	// planned once: the runs for the first choice must not stop the others
 	plan := h.runPlan(root, ids, nil)
@@ -451,8 +492,65 @@ func (h *Hub) scheduledRuns(root string, d *dashboard.Dashboard) ([]string, erro
 			errs = append(errs, err.Error())
 		}
 	}
+	h.recordRun(root, d, "its schedule, for each "+textutil.FirstNonEmpty(each.Label, each.ID), "", "", runs)
 	if len(runs) == 0 && len(errs) > 0 {
 		return runs, fmt.Errorf("%s", strings.Join(errs, "; "))
 	}
 	return runs, nil
+}
+
+// DashRunView is one of a dashboard's runs, with how its flow runs went.
+type DashRunView struct {
+	ID   string    `json:"id"`
+	At   time.Time `json:"at"`
+	Why  string    `json:"why"`
+	Page string    `json:"page,omitempty"`
+	Tile string    `json:"tile,omitempty"`
+	// Status: running (a flow run is not over), failed (one failed) or done
+	Status string            `json:"status"`
+	Flows  []DashRunFlowView `json:"flows"`
+}
+
+// DashRunFlowView is one flow run of a dashboard run, and how it went.
+type DashRunFlowView struct {
+	Flow   string `json:"flow"`
+	Name   string `json:"name"`
+	Run    string `json:"run"`
+	Status string `json:"status"` // the flow run's, or "gone" when it is no longer kept
+	Error  string `json:"error,omitempty"`
+}
+
+// DashboardRuns lists a dashboard's runs, newest first: each time it ran
+// its flows (Run again, its schedule, old data, a click).
+func (h *Hub) DashboardRuns(id string) ([]DashRunView, error) {
+	root, err := h.need()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := dashboard.Load(root, id); err != nil {
+		return nil, err
+	}
+	out := []DashRunView{}
+	for _, r := range dashboard.Runs(root, id) {
+		out = append(out, h.runView(r))
+	}
+	return out, nil
+}
+
+func (h *Hub) runView(r dashboard.Run) DashRunView {
+	v := DashRunView{ID: r.ID, At: r.At, Why: r.Why, Page: r.Page, Tile: r.Tile, Status: "done", Flows: []DashRunFlowView{}}
+	for _, f := range r.Flows {
+		fv := DashRunFlowView{Flow: f.Flow, Name: f.Name, Run: f.Run, Status: "gone"}
+		if st, err := h.FlowRun(f.Run); err == nil {
+			fv.Status, fv.Error = st.Status, st.Error
+		}
+		switch {
+		case fv.Status == "running" || fv.Status == "review" || fv.Status == "scheduled":
+			v.Status = "running"
+		case fv.Status != "done" && fv.Status != "gone" && v.Status != "running":
+			v.Status = "failed"
+		}
+		v.Flows = append(v.Flows, fv)
+	}
+	return v
 }

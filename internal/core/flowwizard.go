@@ -193,10 +193,12 @@ type WizLogEntry struct {
 
 // WizApplied is a draft that became a flow.
 type WizApplied struct {
-	Draft string    `json:"draft"`
-	Flow  string    `json:"flow"`
-	Chat  string    `json:"chat,omitempty"` // the Chatflow made from it (Intent.Chat)
-	At    time.Time `json:"at"`
+	Draft string `json:"draft"`
+	Flow  string `json:"flow"`
+	Chat  string `json:"chat,omitempty"` // the Chatflow made from it (Intent.Chat)
+	// Dashboard: the dashboard made from it (Intent.Dashboard)
+	Dashboard string    `json:"dashboard,omitempty"`
+	At        time.Time `json:"at"`
 }
 
 // WizardSummary is a session in the list.
@@ -644,6 +646,14 @@ func (h *Hub) WizardApply(id, draftID, name string) (FlowState, error) {
 			s.Notes = appendOnce(s.Notes, "The Chatflow could not be made: "+err.Error())
 		} else {
 			summary += ", and the Chatflow " + ap.Chat + " to chat about its results"
+		}
+	}
+	if s.Intent != nil && s.Intent.Dashboard { // flowintent.go: see its results on a dashboard
+		if d, err := h.DashboardFromFlow(st.Flow.ID); err != nil {
+			s.Notes = appendOnce(s.Notes, "The dashboard could not be made: "+err.Error()+".")
+		} else {
+			ap.Dashboard = d.ID
+			summary += ", and the dashboard " + d.Name + " to see its results"
 		}
 	}
 	s.Applied = append(s.Applied, ap)

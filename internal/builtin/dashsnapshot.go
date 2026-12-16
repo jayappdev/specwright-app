@@ -96,6 +96,9 @@ type DataArgs struct {
 	Dashboard string         // its id or name
 	Dataset   string         // flow/name, or the name alone
 	Filters   map[string]any // as dashboard_snapshot takes them
+	// Run: a dashboard run's id (dr-…): the data as that run left it
+	// ("": the newest)
+	Run string
 }
 
 // dashboardData gives a dataset a dashboard reads, narrowed by the
@@ -116,7 +119,7 @@ func dashboardData(ctx context.Context, b *Box, a args) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return b.data(ctx, DataArgs{Dashboard: strings.TrimSpace(ref), Dataset: strings.TrimSpace(ds), Filters: filters})
+	return b.data(ctx, DataArgs{Dashboard: strings.TrimSpace(ref), Dataset: strings.TrimSpace(ds), Filters: filters, Run: strings.TrimSpace(a.str("run"))})
 }
 
 // filterArg reads the filters argument: an object, or its JSON text.
@@ -136,4 +139,62 @@ func filterArg(a args) (map[string]any, error) {
 		return nil, errors.New("filters must be an object such as {\"team\": \"Ops\"}")
 	}
 	return out, nil
+}
+
+// DesignArgs is what dashboard_design asks the app for.
+type DesignArgs struct {
+	Dashboard string // its id or name
+	Run       string // a dashboard run's id ("": the data as it is now)
+}
+
+// dashboardDesign gives a dashboard's design and what its data holds, as
+// it is now or as one of its runs left it: what the AI reads before it
+// talks about a dashboard or changes it.
+func dashboardDesign(ctx context.Context, b *Box, a args) (string, error) {
+	if b.design == nil {
+		return "", errors.New("dashboards are not available here")
+	}
+	ref, err := a.need("dashboard")
+	if err != nil {
+		return "", err
+	}
+	return b.design(ctx, DesignArgs{Dashboard: strings.TrimSpace(ref), Run: strings.TrimSpace(a.str("run"))})
+}
+
+// EditArgs is what dashboard_edit asks the app for.
+type EditArgs struct {
+	Dashboard string          // its id or name
+	Design    json.RawMessage // the whole new design, as dashboard_design gave it
+	Change    string          // what changed and why, in one line
+}
+
+// dashboardEdit saves a new design for a dashboard: the app checks it,
+// saves it and keeps the old one as a version.
+func dashboardEdit(ctx context.Context, b *Box, a args) (string, error) {
+	if b.edit == nil {
+		return "", errors.New("dashboards cannot be changed here")
+	}
+	ref, err := a.need("dashboard")
+	if err != nil {
+		return "", err
+	}
+	change, err := a.need("change")
+	if err != nil {
+		return "", err
+	}
+	var design json.RawMessage
+	switch v := a["design"].(type) {
+	case nil:
+		return "", errors.New("design is needed: the whole dashboard, as dashboard_design gave it, with your changes")
+	case string:
+		design = json.RawMessage(v)
+	default:
+		if design, err = json.Marshal(v); err != nil {
+			return "", err
+		}
+	}
+	if !json.Valid(design) {
+		return "", errors.New("design must be the dashboard as a JSON object")
+	}
+	return b.edit(ctx, EditArgs{Dashboard: strings.TrimSpace(ref), Design: design, Change: strings.TrimSpace(change)})
 }

@@ -91,7 +91,7 @@ func (a *App) DashboardRunPlan(id, page, tile string, s dashboard.Scope) (core.D
 
 // DashboardRunAgain starts those flows in the background and returns the
 // runs it started.
-func (a *App) DashboardRunAgain(id, page, tile string, inputs map[string]map[string]string) ([]string, error) {
+func (a *App) DashboardRunAgain(id, page, tile string, inputs map[string]map[string]string) (core.DashRunStarted, error) {
 	return ok(a.hub.DashboardRunAgain(id, page, tile, inputs))
 }
 
@@ -104,6 +104,11 @@ func (a *App) DashboardRunFlow(id, flowID string, inputs map[string]string) (str
 // DashboardRunStale runs, in the background, the flows of tiles whose data
 // is old, when the dashboard says to as it opens.
 func (a *App) DashboardRunStale(id string) ([]string, error) { return ok(a.hub.DashboardRunStale(id)) }
+
+// DashboardRuns lists a dashboard's runs, newest first, with how each went.
+func (a *App) DashboardRuns(id string) ([]core.DashRunView, error) {
+	return ok(a.hub.DashboardRuns(id))
+}
 
 // LoadDashboardCSS reads a dashboard's own CSS, its files and the class
 // names it can style.

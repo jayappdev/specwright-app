@@ -611,6 +611,14 @@ export interface CoreDashRunFlow {
   inputs?: (CoreDashRunInput)[];
 }
 
+export interface CoreDashRunFlowView {
+  flow: string;
+  name: string;
+  run: string;
+  status: string;
+  error?: string;
+}
+
 export interface CoreDashRunInput {
   name: string;
   label: string;
@@ -628,6 +636,21 @@ export interface CoreDashRunPlan {
   high: number;
   basis?: string;
   say: string;
+}
+
+export interface CoreDashRunStarted {
+  id: string;
+  runs: (string)[];
+}
+
+export interface CoreDashRunView {
+  id: string;
+  at: string;
+  why: string;
+  page?: string;
+  tile?: string;
+  status: string;
+  flows: (CoreDashRunFlowView)[];
 }
 
 export interface CoreDashSchedule {
@@ -1409,6 +1432,7 @@ export interface CorePromptOptions {
   permissions?: string;
   web?: boolean | null;
   work?: string;
+  dashboard?: boolean;
 }
 
 export interface CoreQuestionAnswer {
@@ -1971,6 +1995,7 @@ export interface CoreWizApplied {
   draft: string;
   flow: string;
   chat?: string;
+  dashboard?: string;
   at: string;
 }
 
@@ -2016,6 +2041,7 @@ export interface CoreWizIntent {
   often?: string;
   noAI?: boolean;
   chat?: boolean;
+  dashboard?: boolean;
   start?: string;
   trigger?: FlowTrigger | null;
   sources?: (CoreWizSource)[];
@@ -3962,10 +3988,11 @@ export interface Backend {
   DashboardPins(): Promise<(CorePinView)[]>;
   DashboardPreview(a1: DashboardDashboard, a2: string, a3: DashboardScope): Promise<CoreDashboardView>;
   DashboardRows(a1: string, a2: string, a3: DashboardRowQuery, a4: DashboardScope): Promise<DashboardRowPage>;
-  DashboardRunAgain(a1: string, a2: string, a3: string, a4: Record<string, Record<string, string>>): Promise<(string)[]>;
+  DashboardRunAgain(a1: string, a2: string, a3: string, a4: Record<string, Record<string, string>>): Promise<CoreDashRunStarted>;
   DashboardRunFlow(a1: string, a2: string, a3: Record<string, string>): Promise<string>;
   DashboardRunPlan(a1: string, a2: string, a3: string, a4: DashboardScope): Promise<CoreDashRunPlan>;
   DashboardRunStale(a1: string): Promise<(string)[]>;
+  DashboardRuns(a1: string): Promise<(CoreDashRunView)[]>;
   DashboardSnapshot(a1: string, a2: CoreSnapshotOptions): Promise<string>;
   DashboardVersions(a1: string): Promise<(DashboardVersion)[]>;
   DashboardView(a1: string, a2: string, a3: DashboardScope): Promise<CoreDashboardView>;

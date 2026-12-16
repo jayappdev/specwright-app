@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 	"workflowstudio/internal/bus"
+	"workflowstudio/internal/dashboard"
 
 	"workflowstudio/internal/extension"
 	"workflowstudio/internal/flow"
@@ -351,5 +352,44 @@ func TestWizardIntentStart(t *testing.T) {
 	m := WizIntent{Start: "manual", Trigger: daily}
 	if g := (flow.Flow{}); m.applyStart(&g) != "" || len(g.Triggers) != 0 || !strings.Contains(m.startBrief(), "on demand") {
 		t.Fatal("on demand adds no trigger")
+	}
+}
+
+// a draft whose scan step publishes its result for dashboards
+const wizDraftPublishes = `{"options": [{"title": "Blockers board", "summary": "Lists the blockers", "why": "tools", "flow": {"name": "Blockers",
+  "nodes": [{"id": "start", "type": "start"}, {"id": "scan", "type": "tool", "tool": "gate-scan", "publish": {"name": "blockers", "format": "rows"}},
+    {"id": "out", "type": "output", "format": "md", "template": "{{scan.buffer_output}}", "actions": [{"type": "show"}]}],
+  "edges": [{"from": "start", "to": "scan"}, {"from": "scan", "to": "out"}]},
+  "test": {"mocks": {"scan": [{"file": "a.go", "rule": "x"}]}, "expect": [{"step": "out", "notEmpty": true}]}}]}`
+
+func TestWizardIntentDashboard(t *testing.T) {
+	h, s := designHub(t)
+	s.replies = []string{wizUnderstand1}
+	ws, err := h.WizardStartWith("Show the quality gate's blockers", "", WizIntent{Often: "many", Dashboard: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s.prompts[0], "results on a dashboard") || !strings.Contains(s.prompts[0], `"publish"`) {
+		t.Fatalf("the AI is told to publish the results:\n%s", s.prompts[0])
+	}
+	s.replies = []string{wizDraftPublishes}
+	ws, err = h.WizardDraft(ws.ID, 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.WizardApply(ws.ID, ws.Drafts[0].ID, "Gate blockers"); err != nil {
+		t.Fatal(err)
+	}
+	ws, _ = h.WizardLoad(ws.ID)
+	id := ws.Applied[0].Dashboard
+	if id == "" {
+		t.Fatalf("no dashboard: %+v %v", ws.Applied, ws.Notes)
+	}
+	v, err := h.DashboardView(id, "", dashboard.Scope{})
+	if err != nil || v.Dashboard.Name != "Gate blockers" || len(v.Page.Tiles) == 0 {
+		t.Fatalf("%v %+v", err, v)
+	}
+	if !strings.Contains(ws.Log[len(ws.Log)-1].Summary, "the dashboard Gate blockers") {
+		t.Fatal(ws.Log[len(ws.Log)-1].Summary)
 	}
 }

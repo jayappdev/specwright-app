@@ -641,6 +641,18 @@ export function onHubEvent(e) {
   // a flow run started or ended, or published data: an open dashboard reads again
   if (e.type === "dashboard.data" || e.type === "run.start" || e.type === "run.end")
     S.dashTick = (S.dashTick || 0) + 1;
+  // the AI changed a dashboard (Ask AI's dashboard_edit): its list and an
+  // open view follow, and you are told, with the way back
+  if (e.type === "dashboard.saved") {
+    S.dashTick = (S.dashTick || 0) + 1;
+    const id = e.dashboard;
+    import("./views/Dashboards.jsx").then((m) => m.loadDashboards());
+    if (e.by === "ai" && id)
+      toast(e.summary + " Undo it from the dashboard’s ⋯ › Versions.", "ok", {
+        label: "Open the dashboard",
+        run: () => import("./views/Dashboards.jsx").then((m) => m.showDashboard(id)),
+      });
+  }
   // slices.md written or ticked: the slice count follows
   if ((e.type === "fs.write" || e.type === "fs.edit") && /(^|\/)slices\.md$/.test(e.path || "")) loadSlices();
   switch (e.type) {
