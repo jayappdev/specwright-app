@@ -52,7 +52,7 @@ func KeepVersion(root string, before, d *Dashboard, author, change string, now t
 		return err
 	}
 	// two saves in one millisecond: the later one takes the next free id
-	id := now.UTC().Format("20060102-150405.000")
+	var id string
 	for t := now; ; t = t.Add(time.Millisecond) {
 		id = t.UTC().Format("20060102-150405.000")
 		if _, err := os.Stat(filepath.Join(dir, id+".json")); os.IsNotExist(err) {
