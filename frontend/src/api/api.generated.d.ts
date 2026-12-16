@@ -155,6 +155,8 @@ export interface ChatPassage {
   title: string;
   heading?: string;
   text: string;
+  kind?: string;
+  type?: string;
 }
 
 export interface ChatRememberItem {
@@ -518,6 +520,7 @@ export interface CoreCondenseState {
   run?: string;
   calls: number;
   callsPlan: number;
+  oldFormat?: number;
 }
 
 export interface CoreCondensedDoc {
@@ -533,6 +536,7 @@ export interface CoreCondensedDoc {
   doc?: string;
   part?: number;
   review?: string;
+  format?: number;
 }
 
 export interface CoreCondensedDocument {
@@ -548,8 +552,60 @@ export interface CoreCondensedDocument {
   doc?: string;
   part?: number;
   review?: string;
+  format?: number;
   markdown: string;
   original: string;
+}
+
+export interface CoreConfluencePageDoc {
+  id: string;
+  title: string;
+  parent?: string;
+  kind: string;
+  type: string;
+  domain?: string;
+  purpose?: string;
+  keywords?: (string)[];
+  implements?: (string)[];
+  owner?: string;
+  sources?: (string)[];
+  stamp?: string;
+  file?: string;
+  missing?: (string)[];
+  error?: string;
+  markdown: string;
+  storage: string;
+}
+
+export interface CoreConfluencePlan {
+  source: string;
+  business: number;
+  technical: number;
+  oldFormat?: number;
+  pages: number;
+  model?: string;
+}
+
+export interface CoreConfluenceState {
+  kb: string;
+  kinds: (string)[];
+  running: boolean;
+  done: number;
+  total: number;
+  doing?: string;
+  started?: string;
+  finished?: string;
+  error?: string;
+  source?: string;
+  sections: number;
+  tree: KbpagesTree;
+  unplaced?: number;
+  usage: StoreUsage;
+  conversation?: string;
+  run?: string;
+  calls: number;
+  callsPlan: number;
+  planned?: (string)[];
 }
 
 export interface CoreConnector {
@@ -1105,6 +1161,8 @@ export interface CoreKBHit {
   title: string;
   heading?: string;
   text: string;
+  kind?: string;
+  type?: string;
   version: string;
 }
 
@@ -3520,6 +3578,29 @@ export interface HarnessTrackStepLead {
   tracks: (string)[];
 }
 
+export interface KbpagesPage {
+  id: string;
+  title: string;
+  parent?: string;
+  kind: string;
+  type: string;
+  domain?: string;
+  purpose?: string;
+  keywords?: (string)[];
+  implements?: (string)[];
+  owner?: string;
+  sources?: (string)[];
+  stamp?: string;
+  file?: string;
+  missing?: (string)[];
+  error?: string;
+}
+
+export interface KbpagesTree {
+  name: string;
+  pages: (KbpagesPage)[];
+}
+
 export interface LibraryReport {
   added?: number;
   same?: number;
@@ -3991,6 +4072,8 @@ export interface Backend {
   CondenseKnowledgeBase(a1: string): Promise<CoreCondenseState>;
   CondenseStatus(a1: string): Promise<CoreCondenseState>;
   CondensedDocument(a1: string, a2: string): Promise<CoreCondensedDocument>;
+  ConfluencePage(a1: string, a2: string): Promise<CoreConfluencePageDoc>;
+  ConfluenceStatus(a1: string): Promise<CoreConfluenceState>;
   ConnectorCredentials(a1: string, a2: string): Promise<(CoreConnectorCredential)[]>;
   Connectors(): Promise<(CoreConnector)[]>;
   CopilotExtensions(): Promise<(ExtensionCopilotExt)[]>;
@@ -4044,6 +4127,7 @@ export interface Backend {
   ExportChangeReport(a1: string, a2: string): Promise<string>;
   ExportChatMemory(a1: string): Promise<string>;
   ExportChatSession(a1: string, a2: string): Promise<string>;
+  ExportConfluence(a1: string): Promise<string>;
   ExportFlow(a1: string): Promise<string>;
   ExportLibraryZip(a1: CoreLibrarySelection): Promise<CoreLibraryExport>;
   ExportPreset(): Promise<string>;
@@ -4147,7 +4231,9 @@ export interface Backend {
   PickLibraryZip(): Promise<CoreLibraryPreview>;
   PinDashboard(a1: CorePin): Promise<void>;
   PlanCondense(a1: string): Promise<CoreCondensePlan>;
+  PlanConfluence(a1: string): Promise<CoreConfluencePlan>;
   PlanRerun(a1: string, a2: string): Promise<CoreRerunPlan>;
+  PrepareConfluence(a1: string, a2: (string)[]): Promise<CoreConfluenceState>;
   PrepareConnectors(a1: (string)[]): Promise<(CoreConnectorCheck)[]>;
   PrepareTracking(a1: string): Promise<string>;
   PresentationStyles(): Promise<CorePresentationStyles>;
@@ -4248,7 +4334,7 @@ export interface Backend {
   SaveUserPreferences(a1: CoreUserPreferences): Promise<CoreUserPreferences>;
   SaveWorkflow(a1: WorkflowWorkflow): Promise<void>;
   SearchHistory(a1: string, a2: number): Promise<(StoreHit)[]>;
-  SearchKnowledgeBase(a1: string, a2: string): Promise<(CoreKBHit)[]>;
+  SearchKnowledgeBase(a1: string, a2: string, a3: string): Promise<(CoreKBHit)[]>;
   SecretInfo(a1: (ExtensionSecret)[]): Promise<(CoreSecretState)[]>;
   SecretKeyStatus(): Promise<CoreSecretKeyStatus>;
   SecretRefUses(): Promise<(CoreSecretRefUse)[]>;
@@ -4296,6 +4382,7 @@ export interface Backend {
   StepQueue(a1: string): Promise<CoreStepQueueView>;
   StopChatMessage(a1: string, a2: string): Promise<void>;
   StopCondense(a1: string): Promise<void>;
+  StopConfluence(a1: string): Promise<void>;
   StopFlowRun(a1: string): Promise<void>;
   StopQueue(a1: string): Promise<void>;
   StopSliceLoop(): Promise<WorkflowWorkflow | null>;

@@ -213,7 +213,7 @@ func (h *Hub) DeleteKnowledgeBase(id string) error {
 		return fmt.Errorf("no knowledge base %q", id)
 	}
 	_ = h.StopCondense(id)
-	for _, d := range []string{h.kbIndexDir(root, id), kbCopyDir(root, id), condenseDir(root, id)} {
+	for _, d := range []string{h.kbIndexDir(root, id), kbCopyDir(root, id), condenseDir(root, id), confluenceDir(root, id)} {
 		if dirExists(d) {
 			if err := h.toTrash(d); err != nil {
 				return err

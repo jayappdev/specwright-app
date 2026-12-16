@@ -1,0 +1,167 @@
+/* Knowledge: business or technical labels, and Prepare for Confluence
+   (views/KnowledgeConfluence.jsx) */
+.kb-kind {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--kind-c) 45%, transparent);
+  background: color-mix(in srgb, var(--kind-c) 14%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  vertical-align: middle;
+  --kind-c: var(--muted);
+}
+.kb-kind.k-business {
+  --kind-c: #257de0;
+}
+.kb-kind.k-technical {
+  --kind-c: #f47230;
+}
+/* the same blue and orange as the metrics palette, stepped for dark mode */
+:root[data-mode="dark"] .kb-kind.k-business {
+  --kind-c: #338ced;
+}
+:root[data-mode="dark"] .kb-kind.k-technical {
+  --kind-c: #e76624;
+}
+.kbv-sec-head .kb-kind {
+  font-size: 11px;
+}
+.kbv-kind {
+  width: auto;
+}
+.kbv-kind-note {
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+.kbv-conf-btn.on {
+  border-color: var(--ok);
+}
+.kconf {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kconf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.kconf-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.kconf-intro,
+.kconf-src,
+.kconf-sum {
+  margin: 0;
+  font-size: 13px;
+}
+.kconf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.kconf-kinds {
+  display: flex;
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.kconf-run {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.kconf-body {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) 1fr;
+  gap: 12px;
+  min-height: 240px;
+}
+.kconf-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 520px;
+  overflow: auto;
+}
+.kconf-page {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.kconf-page:hover {
+  background: color-mix(in srgb, var(--border) 40%, transparent);
+}
+.kconf-page.on {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--border) 55%, transparent);
+}
+.kconf-page-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kconf-page .kb-kind {
+  margin-left: 0;
+  font-size: 10px;
+  line-height: 16px;
+}
+.kconf-warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+.kconf-view {
+  min-width: 0;
+  max-height: 520px;
+  overflow: auto;
+  border-left: 1px solid var(--border);
+  padding-left: 12px;
+}
+.kconf-view-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.kconf-xml {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+}
+@media (max-width: 960px) {
+  .kconf-body {
+    grid-template-columns: 1fr;
+  }
+  .kconf-view {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .kconf-tree {
+    max-height: 200px;
+  }
+}

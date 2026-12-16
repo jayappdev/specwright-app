@@ -10,8 +10,9 @@ import { mdRender } from "../lib/markdown.js";
 import { ago } from "../lib/time.js";
 import { FileLink } from "../FileLinks.jsx";
 import { matchesQuery } from "../lib/knowledgeSearch.js";
-import { sectionsOf } from "./kbview.js";
+import { sectionsOf, kindLabel, stripMarkers, KINDS } from "./kbview.js";
 import { CondensedView, toReview, setKnowledgeUse } from "./KnowledgeCondense.jsx";
+import { ConfluencePanel, loadConfluence } from "./KnowledgeConfluence.jsx";
 
 const kv = () =>
   (S.knView ||= { id: "", docs: null, doc: null, open: "", q: "", filter: "", hits: null, err: "" });
@@ -30,6 +31,8 @@ export function openKBView(id, { review = false } = {}) {
     err: "",
     review,
     mode: "",
+    kind: "", // business | technical: only those sections ("" all)
+    panel: "", // "confluence": Prepare for Confluence
   };
   update();
   backend
@@ -123,7 +126,7 @@ async function search() {
   v.hits = "busy";
   update();
   try {
-    v.hits = await backend.SearchKnowledgeBase(v.id, q);
+    v.hits = await backend.SearchKnowledgeBase(v.id, q, v.kind || "");
   } catch (e) {
     v.hits = { error: errMsg(e) };
   }
@@ -172,6 +175,19 @@ export function KBView({ back = "Knowledge" } = {}) {
                   : ""} · {kb.stats.passages} passages
               </p>
             )}
+            {kb?.indexed && (
+              <button
+                className={"btn secondary btn-sm kbv-conf-btn" + (v.panel === "confluence" ? " on" : "")}
+                aria-expanded={v.panel === "confluence"}
+                onClick={() => {
+                  v.panel = v.panel === "confluence" ? "" : "confluence";
+                  if (v.panel) loadConfluence(v.id);
+                  update();
+                }}
+              >
+                <Icon.file /> Prepare for Confluence
+              </button>
+            )}
             {kb && v.cond?.docs?.length > 0 && (
               <label className="kbv-reads">
                 <span>
@@ -191,6 +207,8 @@ export function KBView({ back = "Knowledge" } = {}) {
           </div>
         </header>
 
+        {v.panel === "confluence" && kb && <ConfluencePanel kb={kb} />}
+
         <div className="kbv-search">
           <input
             type="search"
@@ -201,6 +219,21 @@ export function KBView({ back = "Knowledge" } = {}) {
             onChange={(e) => ((v.q = e.target.value), e.target.value.trim() || (v.hits = null), update())}
             onKeyDown={(e) => e.key === "Enter" && search()}
           />
+          <select
+            className="kbv-kind"
+            aria-label="Which knowledge"
+            title="Business knowledge says what the business does and its rules; technical knowledge says how the systems do it"
+            value={v.kind}
+            onChange={(e) => {
+              v.kind = e.target.value;
+              update();
+              if (v.q.trim()) search();
+            }}
+          >
+            <option value="">All knowledge</option>
+            <option value="business">Business</option>
+            <option value="technical">Technical</option>
+          </select>
           <button className="btn secondary" disabled={!v.q.trim()} onClick={search}>
             Search
           </button>
@@ -235,8 +268,12 @@ export function KBView({ back = "Knowledge" } = {}) {
                 )}
                 <b>{h.title}</b>
                 {h.heading && <span className="muted"> › {h.heading}</span>}
+                {KINDS[h.kind] && <span className={"kb-kind k-" + h.kind}>{kindLabel(h.kind, h.type)}</span>}
                 <span className="kbv-hit-text">
-                  {h.text.length > 280 ? h.text.slice(0, 280) + "…" : h.text}
+                  {(() => {
+                    const t = stripMarkers(h.text);
+                    return t.length > 280 ? t.slice(0, 280) + "…" : t;
+                  })()}
                 </span>
               </button>
             ))}
@@ -314,7 +351,11 @@ export function KBView({ back = "Knowledge" } = {}) {
             </nav>
             <article className="kbv-doc-view" aria-live="polite">
               {v.open && v.cond?.docs?.length > 0 && <VersionBar v={v} kb={kb} />}
-              {v.mode === "condensed" ? <CondensedView d={v.doc} /> : <Doc d={v.doc} at={v.at} />}
+              {v.mode === "condensed" ? (
+                <CondensedView d={v.doc} />
+              ) : (
+                <Doc d={v.doc} at={v.at} kind={v.kind} />
+              )}
             </article>
           </div>
         )}
@@ -363,7 +404,7 @@ function VersionBar({ v, kb }) {
   );
 }
 
-function Doc({ d, at }) {
+function Doc({ d, at, kind }) {
   if (!d)
     return (
       <p className="muted">
@@ -405,17 +446,41 @@ function Doc({ d, at }) {
           </div>
         </>
       ) : (
-        sectionsOf(d.passages).map((s, i) => (
-          <section key={i} className="kbv-sec" id={at && s.heading === at ? "kbv-at" : undefined}>
-            {s.heading && <h3 className="kbv-sec-head">{s.heading}</h3>}
-            {isMarkdown(d.name) ? (
-              <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(s.text) }} />
-            ) : (
-              <pre className="kbv-pre">{s.text}</pre>
-            )}
-          </section>
-        ))
+        <Sections d={d} at={at} kind={kind} />
       )}
+    </>
+  );
+}
+
+// Sections: a text document's sections, each labelled business or
+// technical; kind shows only those of one kind
+function Sections({ d, at, kind }) {
+  const all = sectionsOf(d.passages);
+  const shown = kind ? all.filter((s) => s.kind === kind) : all;
+  const hidden = all.length - shown.length;
+  return (
+    <>
+      {hidden > 0 && (
+        <p className="muted kbv-kind-note">
+          Showing its {shown.length} {KINDS[kind].toLowerCase()} section{shown.length === 1 ? "" : "s"};{" "}
+          {hidden} other{hidden === 1 ? " is" : "s are"} hidden. Choose All knowledge to see every section.
+        </p>
+      )}
+      {shown.map((s, i) => (
+        <section key={i} className="kbv-sec" id={at && s.heading === at ? "kbv-at" : undefined}>
+          {(s.heading || KINDS[s.kind]) && (
+            <h3 className="kbv-sec-head">
+              {s.heading}
+              {KINDS[s.kind] && <span className={"kb-kind k-" + s.kind}>{kindLabel(s.kind, s.type)}</span>}
+            </h3>
+          )}
+          {isMarkdown(d.name) ? (
+            <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(s.text) }} />
+          ) : (
+            <pre className="kbv-pre">{s.text}</pre>
+          )}
+        </section>
+      ))}
     </>
   );
 }

@@ -364,14 +364,50 @@ function list(lines, i, out) {
 // mdRender: Markdown → safe HTML for display. Should the renderer fail on
 // some input, the text is shown as it is rather than nothing (or an error
 // in place of a whole view).
+// dropComments: HTML comments are hidden, as Markdown viewers hide them
+// (a knowledge page's markers, <!-- kb: … -->, among them); those in code
+// blocks are code and stay
+export function dropComments(lines) {
+  const out = [];
+  let fence = false,
+    open = false;
+  for (const l of lines) {
+    if (!open && /^\s*(```|~~~)/.test(l)) fence = !fence;
+    if (fence) {
+      out.push(l);
+      continue;
+    }
+    let t = l;
+    if (open) {
+      const end = t.indexOf("-->");
+      if (end < 0) continue;
+      t = t.slice(end + 3);
+      open = false;
+    }
+    t = t.replace(/<!--[\s\S]*?-->/g, "");
+    const start = t.indexOf("<!--");
+    if (start >= 0) {
+      t = t.slice(0, start);
+      open = true;
+    }
+    // a line that held only a comment goes, not leaving a blank that
+    // would end a table or a list
+    if (t.trim() === "" && l.trim() !== "") continue;
+    out.push(t);
+  }
+  return out;
+}
+
 export function mdRender(md = "") {
   const text = String(md ?? "");
   try {
     return blocks(
-      text
-        .replace(/\r\n?/g, "\n")
-        .replace(/^\ufeff/, "")
-        .split("\n"),
+      dropComments(
+        text
+          .replace(/\r\n?/g, "\n")
+          .replace(/^\ufeff/, "")
+          .split("\n"),
+      ),
     );
   } catch (e) {
     console.warn("markdown: shown as plain text:", e);

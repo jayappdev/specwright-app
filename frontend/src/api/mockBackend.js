@@ -4357,13 +4357,158 @@ export function createMockBackend(methods) {
     }
     return out;
   };
+  // a sample page tree for Prepare for Confluence
+  const mockConfluencePages = () => [
+    {
+      id: "refunds",
+      title: "Refunds",
+      kind: "business",
+      type: "capability",
+      domain: "Payments",
+      purpose: "Give customers their money back for orders they return.",
+      keywords: ["refund", "money back", "return"],
+    },
+    {
+      id: "refund-request",
+      title: "Refund request",
+      parent: "refunds",
+      kind: "business",
+      type: "entity",
+      domain: "Payments",
+      purpose: "A customer's ask for money back, and its rules.",
+      keywords: ["claim", "refund request"],
+      missing: ["FIN-7"],
+    },
+    {
+      id: "refund-approval",
+      title: "Refund approval",
+      parent: "refunds",
+      kind: "business",
+      type: "sub-capability",
+      domain: "Payments",
+      purpose: "Who approves which refunds.",
+      keywords: ["approval", "finance"],
+    },
+    {
+      id: "billing-platform",
+      title: "Billing platform",
+      kind: "technical",
+      type: "system",
+      domain: "Billing platform",
+      purpose: "Bills customers and pays refunds.",
+      keywords: ["billing"],
+      implements: ["refunds"],
+    },
+    {
+      id: "refund-service",
+      title: "Refund service",
+      parent: "billing-platform",
+      kind: "technical",
+      type: "component",
+      domain: "Billing platform",
+      purpose: "Creates and pays refunds.",
+      keywords: ["refund api"],
+      implements: ["refunds"],
+    },
+  ];
+  const kindWord = { business: "Business", technical: "Technical" };
+  const mdLink = (p) => `[${p.title}](${p.id}.md)`;
+  const mockMasterIndex = (t) => {
+    const top = (k) => t.pages.filter((p) => !p.parent && p.kind === k);
+    const kids = (id) => t.pages.filter((p) => p.parent === id);
+    const by = (id) => t.pages.filter((p) => (p.implements || []).includes(id));
+    let md = `# ${t.name}: knowledge index\n\nStart here. Each business capability and each technical system has a page; the pages under it hold its sub-capabilities, business entities or components, and their rules and details are sections of those pages.\n\n`;
+    if (top("business").length)
+      md +=
+        "## Business capabilities\n\n| Capability | Domain | Purpose | Key terms | Sub-capabilities and entities | Implemented by |\n|---|---|---|---|---|---|\n" +
+        top("business")
+          .map(
+            (p) =>
+              `| ${mdLink(p)} | ${p.domain} | ${p.purpose} | ${p.keywords.join(", ")} | ${kids(p.id).map(mdLink).join(", ")} | ${by(p.id).map(mdLink).join(", ")} |`,
+          )
+          .join("\n") +
+        "\n\n";
+    if (top("technical").length)
+      md +=
+        "## Technical systems\n\n| System | Purpose | Key terms | Components | Implements |\n|---|---|---|---|---|\n" +
+        top("technical")
+          .map(
+            (p) =>
+              `| ${mdLink(p)} | ${p.purpose} | ${p.keywords.join(", ")} | ${kids(p.id).map(mdLink).join(", ")} | ${(
+                p.implements || []
+              )
+                .map((i) => t.pages.find((q) => q.id === i))
+                .filter(Boolean)
+                .map(mdLink)
+                .join(", ")} |`,
+          )
+          .join("\n") +
+        "\n";
+    return md;
+  };
+  const mockPageMarkdown = (t, p) => {
+    if (!p) return "";
+    const parent = t.pages.find((q) => q.id === p.parent);
+    const secs =
+      p.kind === "business"
+        ? [
+            ["Definition", "entity", "What it is."],
+            ["Refund within 30 days", "rule", "The 30-day limit."],
+          ]
+        : [
+            ["Purpose", "component", "What it does."],
+            ["Interfaces", "api", "Its endpoints."],
+          ];
+    return (
+      `# ${p.title}\n\n<!-- kb-index -->\n| Page property | Value |\n|---|---|\n| Kind | ${kindWord[p.kind]} |\n| Type | ${p.type} |\n` +
+      (parent ? `| Part of | ${mdLink(parent)} |\n` : "") +
+      `| Purpose | ${p.purpose} |\n| Key terms | ${p.keywords.join(", ")} |\n\n**On this page**\n\n| Section | Kind | Type | Summary | Keywords |\n|---|---|---|---|---|\n` +
+      secs
+        .map(
+          ([h, ty, sum]) =>
+            `| [${h}](#${h.toLowerCase().replace(/ /g, "-")}) | ${kindWord[p.kind]} | ${ty} | ${sum} | |`,
+        )
+        .join("\n") +
+      `\n<!-- /kb-index -->\n\n` +
+      (p.kind === "business"
+        ? `## Definition\n<!-- kb: business entity -->\n${p.purpose}\n\n## Refund within 30 days\n<!-- kb: business rule -->\n**Rule:** A customer must ask within 30 days of delivery.\n**Applies when:** the order was delivered.\n**Exceptions:** Gift cards are never refunded.\n`
+        : "## Purpose\n<!-- kb: technical component -->\n" +
+          p.purpose +
+          "\n\n## Interfaces\n<!-- kb: technical api -->\n| Method | Path | What it does |\n|---|---|---|\n| POST | `/v1/refunds` | Creates a refund |\n")
+    );
+  };
+  const mockStorage = (md) =>
+    md
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/^# .*\n/, "")
+      .replace(
+        /^## (.*)$/gm,
+        (m, h) =>
+          `<h2><ac:structured-macro ac:name="anchor"><ac:parameter ac:name="">${h.toLowerCase().replace(/ /g, "-")}</ac:parameter></ac:structured-macro>${h}</h2>`,
+      )
+      .trim();
+  // mockKind: a passage's kind and type (core kbskill classifies by a
+  // marker, else by its words; the preview guesses roughly)
+  const mockKind = (t) => {
+    const m = t.match(/<!--\s*kb:\s*(business|technical)\s+([a-z-]+)/);
+    if (m) return { kind: m[1], type: m[2] };
+    if (/```|`[^`]+`|\b(api|endpoint|table|column|config|deploy|service|server|json|sql)\b/i.test(t))
+      return {
+        kind: "technical",
+        type: /\b(GET|POST|PUT|DELETE)\s+\/|endpoint/i.test(t) ? "api" : "reference",
+      };
+    return {
+      kind: "business",
+      type: /\b(must|never|always|within \d+|only if)\b/i.test(t) ? "rule" : "concept",
+    };
+  };
   const kbPassages = (name, title, text) => {
     const out = [],
       heads = [];
     let cur = [];
     const flush = () => {
       const t = cur.join("\n").trim();
-      if (t) out.push({ name, title, heading: heads.map((h) => h[1]).join(" › "), text: t });
+      if (t) out.push({ name, title, heading: heads.map((h) => h[1]).join(" › "), text: t, ...mockKind(t) });
       cur = [];
     };
     let fence = false;
@@ -6846,7 +6991,9 @@ export function createMockBackend(methods) {
       const docs = kbDocs(kb).filter((d) => d.kind !== "table");
       const parts = condenseParts(docs);
       const done = new Set(
-        ((db.condense || {})[id]?.docs || []).filter((d) => d.review !== "rejected").map((d) => d.name),
+        ((db.condense || {})[id]?.docs || [])
+          .filter((d) => d.review !== "rejected" && d.format === 2)
+          .map((d) => d.name),
       );
       const toDo = parts.filter((d) => !done.has(d.name)).length;
       return {
@@ -6861,7 +7008,9 @@ export function createMockBackend(methods) {
       };
     },
     async CondenseStatus(id) {
-      return clone((db.condense || {})[id] || { kb: id, docs: [] });
+      const st = clone((db.condense || {})[id] || { kb: id, docs: [] });
+      st.oldFormat = (st.docs || []).filter((d) => d.file && d.format !== 2).length;
+      return st;
     },
     async StopCondense(id) {
       const st = (db.condense || {})[id];
@@ -6872,7 +7021,7 @@ export function createMockBackend(methods) {
       if (!kb?.indexed) throw new Error("index it first: condensing reads its documents as indexed");
       db.condense ||= {};
       const prev = db.condense[id] || { docs: [] };
-      prev.docs = prev.docs.filter((d) => d.review !== "rejected"); // done again
+      prev.docs = prev.docs.filter((d) => d.review !== "rejected" && d.format === 2); // done again
       const have = new Set(prev.docs.map((d) => d.name));
       const todo = condenseParts(kbDocs(kb).filter((d) => d.kind !== "table")).filter(
         (d) => !have.has(d.name),
@@ -6916,7 +7065,12 @@ export function createMockBackend(methods) {
           });
           await wait(500);
           for (let i = 0; live && i < 100; i++) await wait(200);
-          const md = `## What to do\n- ${d.title}: the facts and rules, in short.\n\n## How to do\n1. The steps, in order.`;
+          const md =
+            `# ${d.title}\n\n<!-- kb-index -->\n| Page property | Value |\n|---|---|\n| Condensed from | ${d.doc || d.name} |\n| Holds | Business and technical |\n\n` +
+            `**On this page**\n\n| Section | Kind | Type | Summary | Keywords |\n|---|---|---|---|---|\n` +
+            `| [Rules](#rules) | Business | rule | The rules, in short. | ${d.title.toLowerCase()} |\n| [How it is done](#how-it-is-done) | Technical | runbook | The steps, in order. | steps |\n<!-- /kb-index -->\n\n` +
+            `## Rules\n<!-- kb: business rule | summary: The rules, in short. -->\n- ${d.title}: the facts and rules, in short.\n\n` +
+            `## How it is done\n<!-- kb: technical runbook | summary: The steps, in order. -->\n1. The steps, in order.`;
           const file = d.doc
             ? `.codegen/knowledge/condensed/${id}/docs/${slug(d.doc)}/${String(d.part).padStart(2, "0")}-${slug(d.name.split("#")[1])}.md`
             : `.codegen/knowledge/condensed/${id}/docs/${slug(d.name)}.md`;
@@ -6932,6 +7086,7 @@ export function createMockBackend(methods) {
             size: Math.round(d.text.length * 0.45),
             missing: st.docs.length === 1 ? ["FIN-7", "2 days"] : [],
             at: now(),
+            format: 2,
           });
           st.done++;
         }
@@ -7056,13 +7211,115 @@ export function createMockBackend(methods) {
       persist();
       return { kind: "knowledge", target: id, name: kb?.name || p.targetName, file };
     },
-    async SearchKnowledgeBase(id, q) {
+    // preparing pages for Confluence (core kbconfluence.go): the preview
+    // makes a sample tree of business and technical pages
+    async PlanConfluence(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb?.indexed) throw new Error("index it first");
+      const ps = kbDocs(kb)
+        .filter((d) => d.kind === "text")
+        .flatMap((d) => kbPassages(d.name, d.title, d.text));
+      const cond = (db.condense || {})[id]?.docs || [];
+      return {
+        source: cond.length && cond.every((d) => d.format === 2) ? "condensed" : "original",
+        business: ps.filter((p) => p.kind === "business").length,
+        technical: ps.filter((p) => p.kind === "technical").length,
+        oldFormat: cond.filter((d) => d.file && d.format !== 2).length,
+        pages: ((db.confluence || {})[id]?.tree?.pages || []).length,
+        model: "gpt-5-mini",
+      };
+    },
+    async ConfluenceStatus(id) {
+      return clone(
+        (db.confluence || {})[id] || { kb: id, kinds: [], tree: { name: "", pages: [] }, sections: 0 },
+      );
+    },
+    async StopConfluence(id) {
+      const st = (db.confluence || {})[id];
+      if (st) st.stop = true;
+    },
+    async PrepareConfluence(id, kinds) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb?.indexed)
+        throw new Error("index it first: the pages are written from its documents as indexed");
+      kinds = (kinds || []).length ? kinds : ["business", "technical"];
+      const all = mockConfluencePages().filter((p) => kinds.includes(p.kind));
+      db.confluence ||= {};
+      const st = (db.confluence[id] = {
+        kb: id,
+        kinds,
+        running: true,
+        done: 0,
+        total: all.length,
+        started: now(),
+        source: "original",
+        sections: all.length * 3,
+        tree: { name: kb.name, pages: [] },
+        calls: 0,
+        callsPlan: all.length + 1,
+      });
+      (async () => {
+        await wait(600);
+        for (const p of all) {
+          if (st.stop) break;
+          emit({
+            type: "kb.confluence",
+            summary: "Write the Confluence page " + p.title,
+            kb: id,
+            done: st.done,
+            total: st.total,
+            running: true,
+            calls: st.done + 1,
+            callsPlan: st.callsPlan,
+          });
+          await wait(350);
+          st.tree.pages.push({ ...p, file: `.codegen/knowledge/confluence/${id}/pages/${p.id}.md` });
+          st.done++;
+        }
+        st.running = false;
+        st.finished = now();
+        if (st.stop) st.error = "stopped: the rest of the pages are not written";
+        delete st.stop;
+        persist();
+        emit({
+          type: "kb.confluence",
+          summary: "done",
+          kb: id,
+          done: st.done,
+          total: st.total,
+          running: false,
+        });
+      })();
+      return clone(st);
+    },
+    async ConfluencePage(id, page) {
+      const st = (db.confluence || {})[id];
+      const t = st?.tree || { name: id, pages: [] };
+      const md =
+        page === "index"
+          ? mockMasterIndex(t)
+          : mockPageMarkdown(
+              t,
+              t.pages.find((p) => p.id === page),
+            );
+      if (!md) throw new Error("no page " + page);
+      const p = t.pages.find((x) => x.id === page) || { id: "index", title: t.name + ": knowledge index" };
+      return { ...clone(p), markdown: md, storage: mockStorage(md) };
+    },
+    async ExportConfluence(id) {
+      const st = (db.confluence || {})[id];
+      if (!st?.tree?.pages?.length) throw new Error("no pages are prepared yet");
+      await wait(300);
+      return `~/Downloads/${slug(st.tree.name || id)}-confluence.zip`;
+    },
+    async SearchKnowledgeBase(id, q, kind = "") {
       const kb = (db.kbs || []).find((k) => k.id === id);
       if (!kb) throw new Error("no knowledge base " + id);
       const words = q.toLowerCase().match(/[a-z0-9]{3,}/g) || [];
       return kbDocs(kb)
         .filter((d) => d.kind === "text")
         .flatMap((d) => kbPassages(d.name, d.title, d.text))
+        .filter((p) => !kind || p.kind === kind)
         .map((p) => [p, words.filter((w) => (p.heading + " " + p.text).toLowerCase().includes(w)).length])
         .filter(([, n]) => n > 0)
         .sort((a, b) => b[1] - a[1])

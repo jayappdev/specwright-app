@@ -1,6 +1,7 @@
 // Condense a knowledge base (core kbcondense.go): the AI rewrites each
-// document concisely, as "What to do" and "How to do", keeping every
-// number, ID, code and link; what it may have dropped is listed for
+// document concisely, one section per topic, each labelled business or
+// technical (the app's knowledge skill), keeping every number, ID, code
+// and link; what it may have dropped is listed for
 // review. A summary (topics, key terms, the questions it answers) helps the
 // AI pick what to search. The person chooses what search reads: the
 // originals, the condensed versions, or both.
@@ -78,7 +79,7 @@ async function start(kb) {
     (plan.split
       ? `${plan.split === 1 ? "One long document is" : plan.split + " long documents are"} condensed in sections cut at ${plan.split === 1 ? "its" : "their"} headings, side by side, so ${plan.split === 1 ? "it" : "they"} can be read part by part and only changed sections are done again. `
       : "") +
-      `The AI rewrites ${plan.toDo} of its ${plan.parts || plan.documents} ${plan.split ? "documents and sections" : "documents"} concisely, as “What to do” and “How to do”, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
+      `The AI rewrites ${plan.toDo} of its ${plan.parts || plan.documents} ${plan.split ? "documents and sections" : "documents"} concisely, one section per topic, each labelled business or technical, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
       ` That is about ${plan.calls} AI request${plan.calls === 1 ? "" : "s"} (short documents go several to a request), ${plan.parallel || 1} at a time, with ` +
       (plan.model ? `the agent's fast model (${plan.model})` : "the agent and model in Settings") +
       (plan.toDo < (plan.parts || plan.documents)
@@ -159,7 +160,7 @@ export function CondenseRow({ kb, busy }) {
         <button
           className="btn secondary btn-sm"
           disabled={busy}
-          title="Have the AI rewrite its documents concisely, losing nothing, as What to do and How to do"
+          title="Have the AI rewrite its documents concisely, losing nothing, each section labelled business or technical"
           onClick={() => start(kb)}
         >
           <Icon.spark /> Condense…
@@ -216,7 +217,7 @@ export function CondenseRow({ kb, busy }) {
         </summary>
         <div className="kc-menu" role="menu">
           <button role="menuitem" disabled={busy} onClick={() => start(kb)}>
-            Condense again <span className="muted">new, changed and rejected</span>
+            Condense again <span className="muted">new, changed, rejected and old-format</span>
           </button>
           {st.conversation && (
             <button role="menuitem" onClick={() => openConversation(st.run || st.conversation)}>
@@ -225,6 +226,13 @@ export function CondenseRow({ kb, busy }) {
           )}
         </div>
       </details>
+      {st.oldFormat > 0 && (
+        <p className="muted kc-note kc-strip-note">
+          {st.oldFormat} condensed {st.oldFormat === 1 ? "copy is" : "copies are"} in the old format (What to
+          do, How to do). Condense again to move {st.oldFormat === 1 ? "it" : "them"} to the new one, with
+          each section labelled business or technical.
+        </p>
+      )}
       {st.error && <p className="muted kc-note kc-strip-note">{st.error}</p>}
     </div>
   );

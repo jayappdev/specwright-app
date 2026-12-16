@@ -67,15 +67,18 @@ quick and to the point:
 ## Condensing a knowledge base
 
 **Condense…** on a knowledge base's card has the AI rewrite each of its
-documents to be concise and precise, losing nothing, in two parts (a
-document over about 16,000 characters is done in sections cut at its
-headings: they run side by side, an edit redoes only its section, and
-Knowledge › View shows the sections joined back as one document):
-
-- **What to do**: the facts, rules, policies, definitions, limits and
-  decisions, as short points under the document's topics;
-- **How to do**: the procedures, as numbered steps, with commands, code
-  and SQL unchanged.
+documents to be concise and precise, losing nothing (a document over
+about 16,000 characters is done in sections cut at its headings: they run
+side by side, an edit redoes only its section, and Knowledge › View shows
+the sections joined back as one document). Each condensed document has
+one section per topic, each labelled **business** or **technical** with
+its type (a rule, an entity, an API, a runbook…), a one-line summary and
+its keywords, and starts with its properties and an index of its sections
+(see [Business and technical knowledge](#business-and-technical-knowledge)).
+Facts and rules become short points, procedures numbered steps, and
+commands, code and SQL stay unchanged. Documents condensed by an older
+version of the app are counted on the card and redone the next time you
+condense.
 
 It also writes a **summary** of the whole: its topics, its key terms with
 the other words people ask with (these help the AI pick which knowledge
@@ -140,8 +143,65 @@ Ask AI questions keep their tools). Each works in an empty folder of its own,
 not in the project, and one that takes more than 6 minutes is stopped: its
 document is listed to review, and condensing again retries it. A long
 document is condensed in parts (one request each, named in Ask AI), merged
-after into one "What to do" and one "How to do"; the card counts the
-requests as well as the documents. Tables are searched as they are.
+after into one document; the card counts the requests as well as the
+documents. Tables are searched as they are.
+
+## Business and technical knowledge
+
+Every section of a knowledge base is one of two kinds:
+
+- **Business** knowledge: what the business does and why, in its own
+  words. Its capabilities, the entities it works with (an order, a
+  refund), their rules, processes, roles, metrics, decisions and terms.
+- **Technical** knowledge: how the systems do it. Systems, components,
+  APIs, data models, integrations, configuration, runbooks,
+  troubleshooting and conventions.
+
+Indexing labels each section with its kind and type: a label the document
+gives it wins, then the heading it sits under, then its words. Knowledge ›
+View shows the label on each section and each search result, and the list
+next to the search box searches only business or only technical
+knowledge. The AI can do the same: `search_knowledge` takes a `kind`
+("business", "technical", or with a type, "business rule").
+
+Business knowledge is arranged by capability: a capability (Refunds), the
+sub-capabilities and entities under it (Refund request, Refund approval),
+and their rules as sections. Technical knowledge is arranged by system: a
+system (Billing platform), its components, and their APIs, data and
+runbooks as sections. Condensing and Prepare for Confluence both follow
+this, so the same question finds the same place.
+
+## Prepare for Confluence
+
+**Prepare for Confluence** in Knowledge › View turns a knowledge base into
+pages for a Confluence Cloud space, written for people and for the AI:
+
+- a **knowledge index**: every business capability and technical system,
+  with what it is for, its key terms, and links to its pages;
+- a page for each **capability**, with a page under it for each of its
+  sub-capabilities and business entities, and their rules as sections;
+- a page for each **system**, with a page under it for each component.
+
+Every page starts with its properties (kind, type, what it is part of, its
+key terms, what implements it) and an index of its sections, each with its
+kind, type, summary and keywords, so a search lands on the right section.
+
+Choose business pages, technical pages or both, then **Prepare pages**.
+It reads the condensed versions when every document has been condensed in
+the current format, and the originals otherwise. The AI plans the page
+tree in one request, then writes each page from the sections given to it
+(one request per page, more for a large one); every number, name and link
+must still be there, as when condensing. Preparing again rewrites only the
+pages whose sections changed. Pick a page to read it, or to see it in
+Confluence's own format.
+
+**Save as zip** saves the pages, a manifest and a script that publishes
+them. To publish, unzip it and follow its README: the script needs Node.js
+18 or later, your Confluence site, the space key, and your email and an
+API token in `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` (they stay on
+your computer). `--dry-run` shows what it would do. It creates the pages
+in order, under the index, and updates them when you publish again; it
+changes only pages it made (labelled `kb-managed`).
 
 ## Tags and folding
 

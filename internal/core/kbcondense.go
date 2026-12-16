@@ -183,8 +183,12 @@ func (h *Hub) jobAI(ctx context.Context, kb KnowledgeBase, job *condenseJob, mod
 			conv = job.state.Conversation
 			condenseMu.Unlock()
 		}
-		c := sideCall{Title: "Condense the knowledge base " + kb.Name, Ask: ask, Parent: conv, Model: model,
-			Ledger: ledgerKnowledge, LedgerStep: kb.Name, Job: "Condense " + kb.Name, Started: func(id string) {
+		title, jobName := "Condense the knowledge base "+kb.Name, "Condense "+kb.Name
+		if job.title != "" {
+			title, jobName = job.title, job.title
+		}
+		c := sideCall{Title: title, Ask: ask, Parent: conv, Model: model,
+			Ledger: ledgerKnowledge, LedgerStep: kb.Name, Job: jobName, Started: func(id string) {
 				condenseMu.Lock()
 				if job.state.Conversation == "" {
 					job.state.Conversation = id
@@ -212,6 +216,10 @@ func (h *Hub) jobAI(ctx context.Context, kb KnowledgeBase, job *condenseJob, mod
 type condenseJob struct {
 	cancel context.CancelFunc
 	state  *CondenseState
+	// another job using the same AI calls (preparing pages for
+	// Confluence): its Ask AI title, and its own progress event
+	title    string
+	progress func(msg string)
 }
 
 var (
@@ -539,6 +547,10 @@ func (h *Hub) CondenseKnowledgeBase(id string) (CondenseState, error) {
 }
 
 func (h *Hub) condenseProgress(job *condenseJob, msg string) {
+	if job.progress != nil {
+		job.progress(msg)
+		return
+	}
 	condenseMu.Lock()
 	st := *job.state
 	condenseMu.Unlock()

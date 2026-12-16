@@ -69,6 +69,7 @@
 @import "./styles/flow-designer/kb-view.css" layer(flow-designer);
 @import "./styles/flow-designer/condense-review.css" layer(flow-designer);
 @import "./styles/flow-designer/kb-versions.css" layer(flow-designer);
+@import "./styles/flow-designer/kb-confluence.css" layer(flow-designer);
 @import "./styles/flow-designer/export-import.css" layer(flow-designer);
 @import "./styles/flow-designer/designer-folding.css" layer(flow-designer);
 @import "./styles/flow-designer/start-motion.css" layer(flow-designer);

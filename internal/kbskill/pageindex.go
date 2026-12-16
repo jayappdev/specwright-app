@@ -12,6 +12,10 @@ type Heading struct {
 	Title  string `json:"title"`
 	Anchor string `json:"anchor"` // its link target in the page ("#" + Anchor)
 	Class  Class  `json:"class"`
+	// Path: its heading and those above it ("Refunds › Limits")
+	Path string `json:"path,omitempty"`
+	// Text: the section's own text, up to the next heading (markers in it)
+	Text string `json:"-"`
 }
 
 var reHeading = regexp.MustCompile(`^(#{1,6})\s+(.+?)\s*#*\s*$`)
@@ -67,6 +71,8 @@ func Outline(doc, md string) []Heading {
 	}
 	for i, c := range ClassifyDoc(doc, secs) {
 		out[i].Class = c
+		out[i].Path = secs[i].Heading
+		out[i].Text = strings.TrimSpace(secs[i].Text)
 	}
 	return out
 }

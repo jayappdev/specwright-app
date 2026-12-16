@@ -56,3 +56,15 @@ describe("workspace files in answers", () => {
     expect(localRef("mailto:a@b.c")).toBe(null);
   });
 });
+
+describe("comments", () => {
+  it("hides HTML comments, a knowledge page's markers among them, but not in code", () => {
+    const h = mdRender(
+      "## Refunds\n<!-- kb: business rule | summary: x -->\nText\n\n<!-- kb-index -->\n| a | b |\n|---|---|\n| 1 | 2 |\n<!-- /kb-index -->\n\n```html\n<!-- keep -->\n```",
+    );
+    expect(h).not.toContain("kb: business");
+    expect(h).not.toContain("kb-index");
+    expect(h).toContain("<table>");
+    expect(h).toContain("&lt;!-- keep --&gt;");
+  });
+});

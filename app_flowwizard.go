@@ -4,6 +4,7 @@ package main
 // itself, its start and its shutdown stay in app.go.
 
 import (
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/core"
 	"workflowstudio/internal/features"
@@ -248,6 +249,58 @@ func (a *App) SetKnowledgeUse(id, use string) (core.KnowledgeBase, error) {
 		return core.KnowledgeBase{}, err
 	}
 	return ok(a.hub.SetKnowledgeUse(id, use))
+}
+
+// PlanConfluence says what preparing a knowledge base's pages for
+// Confluence would read.
+func (a *App) PlanConfluence(id string) (core.ConfluencePlan, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.ConfluencePlan{}, err
+	}
+	return a.hub.PlanConfluence(id)
+}
+
+// PrepareConfluence starts preparing a knowledge base's pages for
+// Confluence: kinds are business, technical or both.
+func (a *App) PrepareConfluence(id string, kinds []string) (core.ConfluenceState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.ConfluenceState{}, err
+	}
+	return ok(a.hub.PrepareConfluence(id, kinds))
+}
+
+// ConfluenceStatus is a knowledge base's pages for Confluence as they
+// stand.
+func (a *App) ConfluenceStatus(id string) (core.ConfluenceState, error) {
+	return ok(a.hub.ConfluenceStatus(id))
+}
+
+// StopConfluence stops preparing a knowledge base's pages.
+func (a *App) StopConfluence(id string) error {
+	if err := gate(features.Knowledge); err != nil {
+		return err
+	}
+	return a.hub.StopConfluence(id)
+}
+
+// ConfluencePage is one prepared page ("index": the master index), as
+// Markdown and in Confluence's storage format.
+func (a *App) ConfluencePage(id, page string) (core.ConfluencePageDoc, error) {
+	return ok(a.hub.ConfluencePage(id, page))
+}
+
+// ExportConfluence asks where to save the prepared pages as a zip and
+// writes it. An empty path means the dialog was cancelled.
+func (a *App) ExportConfluence(id string) (string, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return "", err
+	}
+	p, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{DefaultFilename: a.hub.ConfluenceZipName(id), Title: "Save the pages for Confluence",
+		Filters: []runtime.FileFilter{{DisplayName: "Zip archive (*.zip)", Pattern: "*.zip"}}})
+	if err != nil || p == "" {
+		return "", err
+	}
+	return a.hub.ExportConfluence(id, p)
 }
 
 // ProposeFeedback turns feedback on an answer into proposals.

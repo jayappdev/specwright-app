@@ -57,6 +57,10 @@ designed flow.
 | **Library** | `internal/library`, `~/.flowwright/library` | flows, knowledge bases, tools, skills and scripts shared by every project |
 | skill, script | `workflow.Library` (`Kind`: `skill` or `script`) | files given to the AI as instructions or helpers |
 | **Knowledge base** | `core/knowledge*.go` | documents the AI reads from, condensed and searchable |
+| **Business knowledge**, **technical knowledge** | `internal/kbskill` (`Business`, `Technical`, `Types`, `ClassifyDoc`) | the two kinds of section in a knowledge base: what the business does and why (capabilities, entities, rules), and how the systems do it (systems, components, APIs, runbooks) |
+| **Knowledge skill** | `internal/kbskill/skills/*.md` (`kbskill.Prompt`) | the app's own instructions for writing knowledge, given to the AI when it condenses or prepares pages; not shown in Skills |
+| **Section marker**, **page index** | `kbskill.Marker`, `kbskill.WithIndex` | the `<!-- kb: … -->` comment that labels a section, and the properties and section table at the top of a condensed document or page |
+| **Knowledge index** (Confluence) | `internal/kbpages` (`MasterIndex`), `core/kbconfluence.go` | the top page that Prepare for Confluence writes: every business capability and technical system, with links to their pages |
 
 ## People and approvals
 
