@@ -248,39 +248,44 @@ function Start() {
     });
   return (
     <>
-      <p className="wf-desc">
-        Describe the flow in your own words. The AI lists the requirements it understood, marks what is not
-        clear and asks about it; then it writes a plan, and builds draft flows you can try before anything is
-        added to your flows.
-      </p>
-      <textarea
-        rows={4}
-        value={req}
-        aria-label="What should the flow do?"
-        placeholder={"e.g. " + EXAMPLES[0]}
-        onChange={(e) => {
-          setReq(e.target.value);
-          w.draftReq = e.target.value;
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && req.trim()) start();
-        }}
+      <QuestionsHead
+        title="What should the flow do?"
+        sub="Describe it in your own words. The AI lists the requirements it understood and asks only about what is not clear; then it writes a plan and builds draft flows you can try before anything is added to your flows."
       />
-      {!req && (
-        <div className="chips">
-          {EXAMPLES.map((x) => (
-            <button key={x} type="button" className="chip" onClick={() => setReq(x)}>
-              {x.split(" ").slice(0, 7).join(" ")}…
-            </button>
-          ))}
+      <section className="qa-card fwz-request" aria-label="Your request">
+        <textarea
+          rows={4}
+          value={req}
+          aria-label="What should the flow do?"
+          placeholder={"e.g. " + EXAMPLES[0]}
+          onChange={(e) => {
+            setReq(e.target.value);
+            w.draftReq = e.target.value;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && req.trim()) start();
+          }}
+        />
+        {!req && (
+          <div className="fwz-examples">
+            <span className="muted">Or start from an example</span>
+            <div className="qa-opts fwz-example-tiles">
+              {EXAMPLES.map((x) => (
+                <button key={x} type="button" className="qa-opt" onClick={() => setReq(x)}>
+                  <Icon.spark />
+                  <span className="qa-opt-text">{x}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="ai-model fwz-model">
+          <span className="muted">Model</span>
+          <ModelPicker value={model} onChange={setModel} label="Model for the flow wizard" />
+          <small className="muted">Default: the app's model.</small>
         </div>
-      )}
-      <div className="ai-model">
-        <span className="muted">Model</span>
-        <ModelPicker value={model} onChange={setModel} label="Model for the flow wizard" />
-        <small className="muted">Default: the app's model.</small>
-      </div>
-      <div className="row-actions">
+      </section>
+      <div className="row-actions fwz-actions">
         <button className="btn primary" disabled={!req.trim() || !!w.busy} onClick={start}>
           <Icon.spark /> Work out the requirements
         </button>
@@ -315,23 +320,32 @@ function Start() {
 function Requirements({ s }) {
   const w = wz();
   const [req, setReq] = useState(s.request);
+  const changed = req.trim() !== (s.request || "").trim();
   return (
     <>
-      <p className="wf-desc">
-        What you asked for. Change it and work the requirements out again if you like.
-      </p>
-      <textarea rows={4} value={req} aria-label="Your request" onChange={(e) => setReq(e.target.value)} />
-      <div className="row-actions">
+      <QuestionsHead
+        title="What you asked for"
+        sub="Change it and the AI works the requirements out from it again."
+      />
+      <section className="qa-card fwz-request" aria-label="Your request">
+        <textarea rows={4} value={req} aria-label="Your request" onChange={(e) => setReq(e.target.value)} />
+        <div className="fwz-sum-head">
+          <span className="muted">
+            {s.requirements.length} requirement{s.requirements.length === 1 ? "" : "s"} worked out from it
+          </span>
+        </div>
+      </section>
+      <div className="row-actions fwz-actions">
         <button
           className="btn primary"
-          disabled={!req.trim() || !!w.busy}
+          disabled={!req.trim() || !changed || !!w.busy}
           onClick={() =>
             call("start", () =>
               backend.WizardClarify(s.id, { request: req, requirements: [] }).then((x) => x),
             )
           }
         >
-          Work the requirements out again
+          <Icon.spark /> Work the requirements out again
         </button>
         <button
           className="btn secondary"
@@ -1431,72 +1445,95 @@ function RunStatus({ id, count }) {
 // --- 5 apply --------------------------------------------------------------------------
 
 function Applied({ s }) {
+  const list = s.applied || [];
+  const go = (fn) => () => {
+    wz().open = false;
+    fn();
+  };
   return (
     <>
-      {(s.applied || []).length ? (
-        <ul className="fwz-list">
-          {s.applied.map((a, i) => {
+      <QuestionsHead
+        title={
+          list.length
+            ? `${list.length === 1 ? "One flow" : `${list.length} flows`} added to your flows`
+            : "Nothing applied yet"
+        }
+        sub={
+          list.length
+            ? "Open one to check its steps, then run it. This session stays, so you can come back and apply another draft."
+            : "Choose a draft and apply it: it is added to your flows and opens in the designer."
+        }
+      />
+      {list.length > 0 && (
+        <ol className="fwz-drafts" aria-label="Applied flows">
+          {list.map((a, i) => {
             const d = s.drafts.find((x) => x.id === a.draft);
             return (
-              <li key={i}>
-                <b>{d ? `${d.title} v${d.version}` : a.draft}</b> → flow{" "}
-                <button
-                  className="link"
-                  onClick={async () => {
-                    wz().open = false;
-                    await loadList();
-                    await openFlow(a.flow);
-                  }}
-                >
-                  {a.flow}
-                </button>{" "}
-                {a.chat && (
-                  <>
-                    and the Chatflow{" "}
+              <li key={i} className="qa-card done">
+                <div className="qa-card-head">
+                  <span className="qa-num" aria-hidden="true">
+                    <Icon.check />
+                  </span>
+                  <div className="qa-card-title">
+                    <div className="qa-q">
+                      {(fl().list || []).find((x) => x.id === a.flow)?.name || a.flow}
+                    </div>
+                    <div className="qa-meta">
+                      <span>From the draft {d ? `${d.title} v${d.version}` : a.draft}</span>
+                      <time dateTime={a.at}>{new Date(a.at).toLocaleString()}</time>
+                    </div>
+                  </div>
+                </div>
+                <div className="fwz-draft-body">
+                  {d?.summary && <p>{d.summary}</p>}
+                  <div className="row-actions">
                     <button
-                      className="link"
-                      title="Start a chat about its results (Flows › Runs)"
-                      onClick={() => {
-                        wz().open = false;
-                        openFlowRunner(a.chat);
-                      }}
+                      className="btn primary"
+                      onClick={go(async () => {
+                        await loadList();
+                        await openFlow(a.flow);
+                      })}
                     >
-                      {a.chat}
-                    </button>{" "}
-                  </>
-                )}
-                {a.dashboard && (
-                  <>
-                    and the dashboard{" "}
-                    <button
-                      className="link"
-                      title="Open it (Flows › Dashboards)"
-                      onClick={() => {
-                        wz().open = false;
-                        import("../Dashboards.jsx").then((m) => m.showDashboard(a.dashboard));
-                      }}
-                    >
-                      {a.dashboard}
-                    </button>{" "}
-                  </>
-                )}
-                <span className="muted">{new Date(a.at).toLocaleString()}</span>
+                      Open the flow
+                    </button>
+                    {a.chat && (
+                      <button
+                        className="btn secondary"
+                        title={`The Chatflow ${a.chat}: a chat about its results (Flows › Runs)`}
+                        onClick={go(() => openFlowRunner(a.chat))}
+                      >
+                        Chat about its results
+                      </button>
+                    )}
+                    {a.dashboard && (
+                      <button
+                        className="btn secondary"
+                        title={`The dashboard ${a.dashboard} (Flows › Dashboards)`}
+                        onClick={go(() =>
+                          import("../Dashboards.jsx").then((m) => m.showDashboard(a.dashboard)),
+                        )}
+                      >
+                        Open the dashboard
+                      </button>
+                    )}
+                  </div>
+                </div>
               </li>
             );
           })}
-        </ul>
-      ) : (
-        <p className="muted">Nothing applied yet: choose a draft and Apply it.</p>
+        </ol>
       )}
-      <button
-        className="btn secondary"
-        onClick={() => {
-          wz().view = "drafts";
-          update();
-        }}
-      >
-        Back to the drafts
-      </button>
+      <div className="row-actions fwz-actions">
+        <button
+          className="btn secondary"
+          onClick={() => {
+            wz().view = "drafts";
+            update();
+          }}
+        >
+          Back to the drafts
+        </button>
+      </div>
     </>
   );
 }

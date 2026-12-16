@@ -463,3 +463,29 @@
 .fwz-revise textarea {
   width: 100%;
 }
+
+/* Start and Requirements: your request in a card, examples as tiles */
+.fwz-request textarea {
+  width: 100%;
+}
+.fwz-examples {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.fwz-example-tiles {
+  padding-left: 0;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+.fwz-example-tiles .qa-opt {
+  align-items: flex-start;
+  font-size: 13px;
+}
+.fwz-example-tiles .qa-opt > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--link);
+}
+.fwz-model {
+  margin: 0;
+}
