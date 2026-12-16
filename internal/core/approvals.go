@@ -24,6 +24,7 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -31,6 +32,7 @@ import (
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/extension"
+	"workflowstudio/internal/fsutil"
 )
 
 // Permission modes of a conversation.
@@ -155,10 +157,7 @@ func (h *Hub) insideProject(p string) bool {
 	if err != nil || strings.TrimSpace(p) == "" {
 		return false
 	}
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(root, p)
-	}
-	rel, err := filepath.Rel(root, filepath.Clean(p))
+	rel, err := filepath.Rel(root, fsutil.Under(root, p))
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
@@ -218,11 +217,13 @@ func scopeOf(tool string, in map[string]any) *PermissionScope {
 		m := strings.Join(f, " ")
 		return &PermissionScope{Match: m, Kind: "prefix", Label: "only commands starting “" + m + "”"}
 	case "edit", "read":
-		d := filepath.Dir(t)
+		// Slashed on every system: agents give paths with / on Windows
+		// too, and a rule saved with \ never matched them.
+		d := path.Dir(filepath.ToSlash(t))
 		if d == "." || d == "/" {
 			return nil
 		}
-		return &PermissionScope{Match: d + string(filepath.Separator), Kind: "prefix", Label: "only in " + d + "/"}
+		return &PermissionScope{Match: d + "/", Kind: "prefix", Label: "only in " + d + "/"}
 	}
 	return nil
 }
@@ -243,6 +244,9 @@ func (r PermissionRule) allows(tool string, in map[string]any) bool {
 		host := strings.ToLower(u.Hostname())
 		m := strings.ToLower(r.Match)
 		return host == m || strings.HasSuffix(host, "."+m)
+	}
+	if k := permKind(tool); k == "edit" || k == "read" {
+		return strings.HasPrefix(filepath.ToSlash(t), filepath.ToSlash(r.Match))
 	}
 	return strings.HasPrefix(t, r.Match)
 }

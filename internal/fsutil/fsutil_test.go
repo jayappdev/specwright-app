@@ -142,3 +142,26 @@ func TestWriteJSON(t *testing.T) {
 		t.Error("a value JSON cannot hold should fail")
 	}
 }
+
+func TestUnder(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "proj")
+	if got := Under(root, "src/a.go"); got != filepath.Join(root, "src", "a.go") {
+		t.Fatal(got)
+	}
+	abs := filepath.Join(t.TempDir(), "x")
+	if got := Under(root, abs); got != abs {
+		t.Fatal(got)
+	}
+	// a rooted path is never inside the folder (on Windows: on its drive)
+	if got := Under(root, "/etc/hosts"); strings.HasPrefix(got, root) {
+		t.Fatal(got)
+	}
+}
+
+func TestRooted(t *testing.T) {
+	for p, want := range map[string]bool{"/etc/passwd": true, `\etc\passwd`: true, "src/a.go": false, "a/../b": false} {
+		if Rooted(p) != want {
+			t.Errorf("Rooted(%q) = %v", p, !want)
+		}
+	}
+}

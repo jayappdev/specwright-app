@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 
 	"workflowstudio/internal/storage"
 )
@@ -298,12 +299,7 @@ func (b *Box) resolve(p string) (abs, rel string, err error) {
 	if p == "" || p == "." || p == "/" {
 		p = "."
 	}
-	var cand string
-	if filepath.IsAbs(p) {
-		cand = filepath.Clean(p)
-	} else {
-		cand = filepath.Join(root, filepath.FromSlash(p))
-	}
+	cand := fsutil.Under(root, p)
 	realRoot, _ := filepath.EvalSymlinks(root)
 	if realRoot == "" {
 		realRoot = root

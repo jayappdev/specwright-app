@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,8 @@ func TestGitHubUser(t *testing.T) {
 		calls++
 		home := false
 		for _, kv := range env {
-			home = home || strings.HasPrefix(kv, "HOME=")
+			// gh on Windows reads the user's folder, not HOME
+			home = home || strings.HasPrefix(kv, "HOME=") || (runtime.GOOS == "windows" && strings.HasPrefix(strings.ToUpper(kv), "USERPROFILE="))
 		}
 		if !home {
 			return nil, errors.New("no HOME: gh finds no sign-in")

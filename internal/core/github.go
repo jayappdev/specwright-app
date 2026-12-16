@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 	"workflowstudio/internal/textutil"
@@ -117,6 +118,11 @@ func (h *Hub) fetchGitHub(g GitHubRef, dest string) (string, error) {
 	defer cancel()
 	env := h.cliEnv("GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never") // HOME: git's sign-in (credential helper)
 	run := func(dir string, args ...string) (string, error) {
+		if runtime.GOOS == "windows" {
+			// the clone sits deep in the project's folder: without this, git
+			// for Windows cannot write a file past 260 characters
+			args = append([]string{"-c", "core.longpaths=true"}, args...)
+		}
 		c := exec.CommandContext(ctx, "git", args...)
 		c.Dir, c.Env = dir, env
 		out, err := c.CombinedOutput()

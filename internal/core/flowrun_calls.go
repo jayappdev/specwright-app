@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/textutil"
 
 	"workflowstudio/internal/agent"
@@ -223,7 +224,7 @@ func (h *Hub) flowCommand(ctx context.Context, root string, fr *flowRun, step, c
 	h.flowPublish(fr, "tool.call", "$ "+command, map[string]any{"_step": step, "tool": "command", "args": map[string]any{"command": command}, "id": id})
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd", "/C", command)
+		cmd = builtin.CmdShell(ctx, command)
 	} else {
 		cmd = exec.CommandContext(ctx, "/bin/sh", "-c", command)
 	}

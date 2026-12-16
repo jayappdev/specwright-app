@@ -40,7 +40,7 @@ func TestSkillVersions(t *testing.T) {
 	if read(".codegen/skill-versions/api/v2/scripts/lint.sh") != "echo one\n" || read(".codegen/skill-versions/api/v1/SKILL.md") != "# API\none\n" {
 		t.Fatal("version copies")
 	}
-	if fi, err := os.Stat(filepath.Join(ws, ".codegen", "skill-versions", "api", "v2", "scripts", "lint.sh")); err != nil || fi.Mode()&0o111 == 0 {
+	if fi, err := os.Stat(filepath.Join(ws, ".codegen", "skill-versions", "api", "v2", "scripts", "lint.sh")); err != nil || !executable(fi) {
 		t.Fatal("a script stays executable", err)
 	}
 

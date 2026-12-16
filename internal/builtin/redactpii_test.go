@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -42,7 +43,8 @@ func TestRedactPII(t *testing.T) {
 	if r.Text != "[EMAIL_2] and [EMAIL_1]" || r.Counts["email"] != 2 {
 		t.Errorf("%s", out2)
 	}
-	if st, _ := os.Stat(filepath.Join(root, ".pii", "map.json")); st == nil || st.Mode().Perm()&0o077 != 0 {
+	// Windows has no Unix modes: there the file is private through the user's folder.
+	if st, _ := os.Stat(filepath.Join(root, ".pii", "map.json")); st == nil || (runtime.GOOS != "windows" && st.Mode().Perm()&0o077 != 0) {
 		t.Errorf("the mapping file should be private: %v", st)
 	}
 	// only some kinds

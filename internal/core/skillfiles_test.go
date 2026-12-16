@@ -36,7 +36,7 @@ func TestSkillFolderFiles(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 	fi, err := os.Stat(filepath.Join(ws, ".codegen/skills/project/orders/scripts/gen.sh"))
-	if err != nil || fi.Mode()&0o100 == 0 {
+	if err != nil || !executable(fi) {
 		t.Fatalf("script must be executable: %v %v", fi, err)
 	}
 	// nested scripts are part of the skill, not separate libraries

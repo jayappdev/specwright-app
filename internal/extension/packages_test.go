@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -55,7 +56,9 @@ func TestPackageSettingsCredsStayInMemory(t *testing.T) {
 			t.Fatalf("maven settings missing %s:\n%s", want, x)
 		}
 	}
-	if fi, _ := os.Stat(xml); fi.Mode().Perm() != 0o600 {
+	// Windows has no Unix modes: the file is private there through the
+	// user's folder.
+	if fi, _ := os.Stat(xml); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("maven settings with credentials must be private: %v", fi.Mode())
 	}
 	if err := ps.Save(PackageSettings{Npm: struct {
@@ -67,9 +70,13 @@ func TestPackageSettingsCredsStayInMemory(t *testing.T) {
 
 func TestRunCommandLayout(t *testing.T) {
 	e := Extension{Name: "q", Params: []Param{{Name: "sql"}, {Name: "limit"}}}
+	exe := "" // a Go tool is built as q.exe on Windows
+	if runtime.GOOS == "windows" {
+		exe = ".exe"
+	}
 	for lang, want := range map[string]string{
 		"Node.js": "node '/a b/q/index.js' {{sql}} {{limit}}",
-		"Go":      "'/a b/q/bin/q' {{sql}} {{limit}}",
+		"Go":      "'/a b/q/bin/q" + exe + "' {{sql}} {{limit}}",
 		"Java":    "java -cp '/a b/q/lib/*' '/a b/q/Tool.java' {{sql}} {{limit}}",
 	} {
 		e.Lang = lang

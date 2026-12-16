@@ -41,7 +41,8 @@ func TestInitFromDownload(t *testing.T) {
 	if res.Version != "1.4.0" || !slices.Contains(res.Created, ".claude/skills/speckit-plan/SKILL.md") || !slices.Contains(res.Created, Constitution) {
 		t.Fatalf("%+v", res)
 	}
-	if fi, _ := os.Stat(filepath.Join(root, ".specify/scripts/bash/common.sh")); fi.Mode()&0o111 == 0 {
+	// Windows has no executable bit to keep.
+	if fi, _ := os.Stat(filepath.Join(root, ".specify/scripts/bash/common.sh")); runtime.GOOS != "windows" && fi.Mode()&0o111 == 0 {
 		t.Fatal("scripts must be executable")
 	}
 	st := Status(root)

@@ -184,7 +184,7 @@ func TestOpeningAFolderBringsInProjectsMovedOutEarlier(t *testing.T) {
 func TestOpeningAFolderBringsInOldFoldersStillHoldingCodegen(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLOWWRIGHT_HOME", filepath.Join(home, ".flowwright"))
-	t.Setenv("HOME", home)
+	setHome(t, home)
 	mk := func(root, rel, body string) {
 		p := filepath.Join(root, ".codegen", filepath.FromSlash(rel))
 		_ = os.MkdirAll(filepath.Dir(p), 0o755)
@@ -251,7 +251,7 @@ func TestOpeningAFolderBringsInOldFoldersStillHoldingCodegen(t *testing.T) {
 func TestBringInFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLOWWRIGHT_HOME", filepath.Join(home, ".flowwright"))
-	t.Setenv("HOME", home)
+	setHome(t, home)
 	h, err := New(Options{StoreDir: filepath.Join(home, ".flowwright", "data"), Agent: "mock", DataOutOfProjects: true})
 	if err != nil {
 		t.Fatal(err)

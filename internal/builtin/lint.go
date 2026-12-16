@@ -354,6 +354,10 @@ func detectLinters(dir string) []linter {
 // relTo makes a tool's path relative to the project folder, slashed.
 func relTo(p, dir string) string {
 	p = strings.TrimSpace(p)
+	// Compared slashed: tools on Windows print either separator.
+	if d := strings.TrimSuffix(filepath.ToSlash(dir), "/"); d != "" && strings.HasPrefix(filepath.ToSlash(p), d+"/") {
+		return path.Clean(filepath.ToSlash(p)[len(d)+1:])
+	}
 	if filepath.IsAbs(p) {
 		if r, err := filepath.Rel(dir, p); err == nil {
 			p = r

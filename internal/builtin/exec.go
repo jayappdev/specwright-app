@@ -73,7 +73,7 @@ type proc struct {
 
 func shellCmd(ctx context.Context, command string) *exec.Cmd {
 	if runtime.GOOS == "windows" {
-		return exec.CommandContext(ctx, "cmd", "/C", command)
+		return CmdShell(ctx, command)
 	}
 	sh := os.Getenv("SHELL")
 	if sh == "" || strings.HasSuffix(sh, "fish") {

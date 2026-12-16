@@ -332,10 +332,16 @@ func TestToolWithDepsTestSaveAndRun(t *testing.T) {
 func TestToolPathsWithSpecialCharacters(t *testing.T) {
 	h, ws := newHub(t)
 	// a file the tool must read, itself with an awkward name
-	dir := filepath.Join(ws, "my docs", `it's "here"`)
-	_ = os.MkdirAll(dir, 0o755)
+	quoted := `it's "here"`
+	if runtime.GOOS == "windows" {
+		quoted = `it's 'here'` // Windows forbids " in file names
+	}
+	dir := filepath.Join(ws, "my docs", quoted)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	_ = os.WriteFile(filepath.Join(dir, "a b.txt"), []byte("TODO: fix me\n"), 0o644)
-	arg := "my docs/it's \"here\"/a b.txt"
+	arg := "my docs/" + quoted + "/a b.txt"
 	for _, lang := range Runtimes() {
 		var cmd, script string
 		switch lang {

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // CopyFile copies the file at from to a new file at to, with permissions
@@ -109,4 +110,26 @@ func WriteJSON(path string, v any, perm fs.FileMode) error {
 		return err
 	}
 	return WriteFileAtomic(path, append(b, '\n'), perm)
+}
+
+// Under is the absolute path p names when read from folder root: p itself
+// when absolute, else p joined to root. On Windows a path such as \etc\x
+// (or /etc/x) is not absolute, having no drive, but it still means the
+// root of root's drive, not a folder inside root; joining it to root would
+// make a path outside the folder look inside it.
+func Under(root, p string) string {
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	if vol := filepath.VolumeName(root); vol != "" && Rooted(p) {
+		return filepath.Clean(vol + filepath.FromSlash(p))
+	}
+	return filepath.Join(root, filepath.FromSlash(p))
+}
+
+// Rooted reports whether p is absolute or starts at a drive's root (/x or
+// \x, which Windows does not count as absolute): never a path relative to
+// a folder.
+func Rooted(p string) bool {
+	return filepath.IsAbs(p) || strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`)
 }

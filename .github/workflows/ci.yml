@@ -32,9 +32,6 @@ jobs:
   # with backslashes) that the Linux jobs never compile or run.
   windows:
     runs-on: windows-latest
-    # Until this job has passed once: its tests have never run on Windows,
-    # and a first failure should be read, not block every push.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
