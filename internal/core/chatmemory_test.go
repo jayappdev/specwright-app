@@ -2,10 +2,13 @@ package core
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/flow"
 	"workflowstudio/internal/memory"
@@ -310,5 +313,26 @@ func TestChatCompaction(t *testing.T) {
 	}
 	if hint := recipeHint(db, "sales-qa", "What is the weather today?"); hint != "" {
 		t.Fatalf("a weak match was used: %s", hint)
+	}
+}
+
+// A chat that finishes after the hub is closed must not open memory.db
+// again: nothing would close it, and on Windows the open file stops the
+// project folder from being removed.
+func TestMemoryStaysClosedAfterClose(t *testing.T) {
+	h, ws := newHub(t)
+	if err := os.MkdirAll(apphome.ProjectDir(ws), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if h.memoryDB(ws) == nil {
+		t.Fatal("memory did not open")
+	}
+	h.Close()
+	if db := h.memoryDB(ws); db != nil {
+		db.Close()
+		t.Fatal("memory opened again after Close")
+	}
+	if err := os.Remove(filepath.Join(ws, memory.File)); err != nil {
+		t.Fatalf("memory.db still in use: %v", err)
 	}
 }

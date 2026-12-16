@@ -36,6 +36,12 @@ import (
 func (h *Hub) memoryDB(root string) *memory.DB {
 	h.memMu.Lock()
 	defer h.memMu.Unlock()
+	if h.memClosed {
+		// A chat still finishing after Close would open the file again and
+		// keep it open for good, which on Windows stops the folder from
+		// being removed. Without memory the chat carries on as usual.
+		return nil
+	}
 	if h.mem != nil && h.memRoot == root {
 		return h.mem
 	}
@@ -54,6 +60,7 @@ func (h *Hub) memoryDB(root string) *memory.DB {
 func (h *Hub) closeMemory() {
 	h.memMu.Lock()
 	defer h.memMu.Unlock()
+	h.memClosed = true
 	if h.mem != nil {
 		h.mem.Close()
 		h.mem, h.memRoot = nil, ""
