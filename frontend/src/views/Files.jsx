@@ -414,9 +414,8 @@ function Assistant({ onHide }) {
               <button
                 className="link"
                 onClick={() => {
-                  S.pg ||= { prompt: "", tools: true, model: "", runs: [], sel: "", loaded: false };
-                  S.pg.loaded = false;
-                  S.pg.sel = a.runId;
+                  // Ask AI fills in the rest of its state when it opens
+                  Object.assign((S.pg ||= {}), { loaded: false, sel: a.runId });
                   S.view = "playground";
                   update();
                 }}

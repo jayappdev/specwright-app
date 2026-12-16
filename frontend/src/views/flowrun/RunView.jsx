@@ -798,9 +798,8 @@ export function RunView({ st }) {
             <button
               className="btn secondary"
               onClick={() => {
-                S.pg ||= { prompt: "", tools: true, model: "", runs: [], sel: "", loaded: false };
-                S.pg.loaded = false;
-                S.pg.sel = st.id;
+                // Ask AI fills in the rest of its state when it opens
+                Object.assign((S.pg ||= {}), { loaded: false, sel: st.id });
                 S.view = "playground";
                 update();
               }}
