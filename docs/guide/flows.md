@@ -152,10 +152,12 @@ Pages hold more tiles than fit on one screen; step through them with the tabs, â
 
 **Drill down.** A table row, a chart's bar, a card or a picture's layer can do one thing when clicked (**When clicked** in the tile's settings): select it (tiles that **follow the selection** narrow to it), set a filter, open a page with values from the row (often a **hidden** page such as "Ticket", with a way back above it), run a flow with values from the row (it asks first and runs in the background), open a link (a web address, a project file or a run), or show the row as a card. A stat's change can be against the run before, a week before, or the oldest result kept.
 
-**Snapshot** saves the whole dashboard, every page and table, as one HTML file with no scripts under `dashboards/snapshots/` in the project's Flow Studio folder, to keep or send. From a terminal:
+**Alerts.** In Edit, choose a tile with data and **Add an alert**: when its data goes above or below a number, changes by more than a percentage since the run before, has rows that match a condition (`temp > 30`), or is older than some hours. Choose how serious it is (note, warning, critical), whether it must hold for one run or two in a row, and what it does: **Tell me** (a notification; choosing it opens the dashboard) and/or **start a flow**, whose inputs can use `{{alert.text}}`, `{{alert.value}}`, `{{alert.tile}}` and `{{alert.dashboard}}`. Alerts are checked when a run that feeds the tile saves its data ("older than" every hour). An alert fires once, then stays quiet until the data is back to normal. The tile shows a badge (Warning, Critical) and **Alerts** lists every rule with its state and history, with **I have seen it**, **Snooze 1 hour** and **Snooze 1 day**. **Quiet hours** (in Edit, once the dashboard has an alert) hold notifications until they end; flows still start. A flow's **Triggers** list the dashboard alerts that start it.
+
+**Snapshot** saves the dashboard as one file under `dashboards/snapshots/` in the project's Flow Studio folder, to keep or send: a **PDF**, a **picture** (PNG) or a **web page** (HTML with no scripts). Choose the pages, and whether to use the filters you have on now. **Send it every week instead** makes a flow for you to check: a weekly schedule (off until you turn it on), a **Dashboard snapshot** step (the built-in tool `dashboard_snapshot`), then a message to Slack, Teams, a webhook or this computer. From a terminal:
 
 ```bash
 headless -workspace ~/src/shop -dashboards                         # the dashboards, and the datasets each one reads
-headless -workspace ~/src/shop -snapshot "Ops this week" -out ops.html   # -out - writes it to the terminal
+headless -workspace ~/src/shop -snapshot "Ops this week" -out ops.html   # .pdf or .png for a PDF or a picture; -out - writes it to the terminal
 headless -workspace ~/src/shop -refresh "Ops this week" -run      # run its flows, wait, then print each tile
 ```

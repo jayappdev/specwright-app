@@ -43,7 +43,7 @@ func TestDashboardLookAndImports(t *testing.T) {
 	if v.Look.Problem != "" || !strings.Contains(v.Look.CSS, `.db-styled[data-dash="branded"] .db-tile{border-radius:0}`) || !strings.Contains(v.Look.CSS, "--db-bg:") {
 		t.Fatalf("look: %+v", v.Look)
 	}
-	html, _ := h.SnapshotHTML(d.ID)
+	html, _ := h.SnapshotHTML(d.ID, SnapshotOptions{})
 	if !strings.Contains(html, `data-dash="branded"`) || !strings.Contains(html, "--db-bg:") || strings.Contains(html, "<script") {
 		t.Fatalf("snapshot look:\n%s", html)
 	}

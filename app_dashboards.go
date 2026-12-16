@@ -48,9 +48,37 @@ func (a *App) DashboardRows(id, tile string, q dashboard.RowQuery, s dashboard.S
 	return ok(a.hub.DashboardRows(id, tile, q, s))
 }
 
-// DashboardSnapshot saves the dashboard as one static HTML file and
-// returns its project path.
-func (a *App) DashboardSnapshot(id string) (string, error) { return a.hub.DashboardSnapshot(id) }
+// DashboardSnapshot saves the dashboard as one file (HTML, PDF or PNG) in
+// the project's dashboards/snapshots folder and returns its path.
+func (a *App) DashboardSnapshot(id string, o core.SnapshotOptions) (string, error) {
+	return ok(a.hub.DashboardSnapshot(id, o))
+}
+
+// DraftSendFlow makes a flow that sends the dashboard's snapshot on a
+// schedule (off until you turn it on) and returns the flow's id.
+func (a *App) DraftSendFlow(id string, p core.SendPlan) (string, error) {
+	return ok(a.hub.DraftSendFlow(id, p))
+}
+
+// DashboardAlerts lists a dashboard's alerts with their state and history.
+func (a *App) DashboardAlerts(id string) ([]core.AlertView, error) {
+	return ok(a.hub.DashboardAlerts(id))
+}
+
+// SnoozeDashboardAlert quiets an alert for a number of minutes (0 ends it).
+func (a *App) SnoozeDashboardAlert(id, alertID string, minutes int) error {
+	return a.hub.SnoozeDashboardAlert(id, alertID, minutes)
+}
+
+// AckDashboardAlert says you have seen a firing alert.
+func (a *App) AckDashboardAlert(id, alertID string) error {
+	return a.hub.AckDashboardAlert(id, alertID)
+}
+
+// FlowAlertTriggers lists the dashboard alerts that start a flow.
+func (a *App) FlowAlertTriggers(flowID string) ([]core.AlertRef, error) {
+	return ok(a.hub.FlowAlertTriggers(flowID))
+}
 
 // Datasets lists the datasets the project's flows publish.
 func (a *App) Datasets() ([]core.DatasetInfo, error) { return ok(a.hub.Datasets()) }

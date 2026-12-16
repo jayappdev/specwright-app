@@ -8,14 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/dashboard"
 	"workflowstudio/internal/flow"
@@ -77,6 +74,7 @@ func (h *Hub) saveDatasets(root string, f *flow.Flow, st FlowRunState, final, re
 	}
 	h.Bus.Publish(bus.Event{Type: "dashboard.data", RunID: st.ID, Summary: "New data for dashboards from " + f.Name,
 		Data: map[string]any{"flow": f.ID, "datasets": names}})
+	h.checkAlertsFor(root, f.ID, st.ID) // dashalerts.go
 }
 
 func runStep(st FlowRunState, id string) *FlowStepState {
@@ -321,6 +319,7 @@ func tilesAre(n int) string {
 func (h *Hub) pageView(root string, d *dashboard.Dashboard, p *dashboard.Page, fc *flowCache, s dashboard.Scope) dashboard.PageView {
 	dashID := d.ID
 	pv := dashboard.PageView{ID: p.ID, Title: p.Title, Tiles: []dashboard.TileView{}}
+
 	now := time.Now()
 	pictures := map[string][3]string{}
 	picture := func(asset string) (string, string, error) {
@@ -373,6 +372,10 @@ func (h *Hub) pageView(root string, d *dashboard.Dashboard, p *dashboard.Page, f
 		}
 		pv.Tiles = append(pv.Tiles, dashboard.Resolve(t, in))
 	}
+	alerts := tileAlerts(root, d) // dashalerts.go
+	for i := range pv.Tiles {
+		pv.Tiles[i].Alert = alerts[pv.Tiles[i].ID]
+	}
 	return pv
 }
 
@@ -395,55 +398,6 @@ func (h *Hub) DashboardRows(id, tile string, q dashboard.RowQuery, s dashboard.S
 		return dashboard.Rows(nil, t.Columns, q), nil
 	}
 	return dashboard.Rows(&hist[0], t.Columns, q), nil
-}
-
-// DashboardSnapshot writes the whole dashboard, every page, as one static
-// HTML file in the project's Flow Studio folder (dashboards/snapshots) and returns its
-// project path, to preview or send.
-func (h *Hub) DashboardSnapshot(id string) (string, error) {
-	root, err := h.need()
-	if err != nil {
-		return "", err
-	}
-	html, err := h.SnapshotHTML(id)
-	if err != nil {
-		return "", err
-	}
-	name := id + "-" + time.Now().Format("2006-01-02-1504") + ".html"
-	rel := apphome.ProjectRel("dashboards", "snapshots", name)
-	abs := filepath.Join(root, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return "", err
-	}
-	return rel, os.WriteFile(abs, []byte(html), 0o644)
-}
-
-// SnapshotHTML is a dashboard, every page, as one static HTML page.
-func (h *Hub) SnapshotHTML(id string) (string, error) {
-	root, err := h.need()
-	if err != nil {
-		return "", err
-	}
-	d, err := dashboard.Load(root, id)
-	if err != nil {
-		return "", err
-	}
-	fc := newFlowCache(h, root)
-	var pages []dashboard.PageView
-	for i := range d.Pages {
-		if d.Pages[i].Hidden {
-			continue // opened only by a click, with values a snapshot does not have
-		}
-		pv := h.pageView(root, d, &d.Pages[i], fc, dashboard.Scope{})
-		for j, t := range pv.Tiles { // a snapshot shows more of each table than one page
-			if t.Table != nil {
-				p := dashboard.Rows(dashboard.Latest(root, d.Pages[i].Tiles[j].Data.Flow, d.Pages[i].Tiles[j].Data.Dataset), d.Pages[i].Tiles[j].Columns, dashboard.RowQuery{Page: 1, Size: 200})
-				pv.Tiles[j].Table = &p
-			}
-		}
-		pages = append(pages, pv)
-	}
-	return dashboard.SnapshotLook(d, pages, time.Now(), dashboardLook(root, d).CSS)
 }
 
 // flowCache looks each flow up once per view: its name, whether it

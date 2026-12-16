@@ -84,6 +84,8 @@ type TileView struct {
 	Flows []FlowInfo `json:"flows,omitempty"`
 	// Status: a stat's or a card's status from its rules
 	Status string `json:"status,omitempty"`
+	// Alert: the worst alert firing on it (nil: none)
+	Alert *TileAlert `json:"alert,omitempty"`
 	// picture, html, card
 	Picture *PictureView `json:"picture,omitempty"`
 	HTML    string       `json:"html,omitempty"`

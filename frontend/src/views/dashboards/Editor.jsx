@@ -8,6 +8,7 @@ import { TILE_ICON } from "./Tiles.jsx";
 import { ScheduleFields } from "../flows/Triggers.jsx";
 import { PictureSettings, CardSettings, HtmlSettings, Rules } from "./LayerEditor.jsx";
 import { FilterSettings, ClickSettings } from "./FilterEditor.jsx";
+import { AlertSettings, QuietHoursSettings } from "./Alerts.jsx";
 
 const TYPES = [
   ["stat", "Stat", "One number, its change and a sparkline"],
@@ -176,6 +177,7 @@ export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange })
 
       <LookSettings ed={ed} touch={touch} />
       <FilterSettings d={d} datasets={datasets} touch={touch} />
+      {d.alerts?.length > 0 && <QuietHoursSettings draft={d} onChange={touch} />}
 
       <h4>Pages</h4>
       <div className="db-ed-pages">
@@ -205,7 +207,9 @@ export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange })
               title="Remove this page and its tiles"
               disabled={d.pages.length < 2}
               onClick={() => {
+                const gone = new Set(x.tiles.map((y) => y.id));
                 d.pages.splice(i, 1);
+                if (d.alerts) d.alerts = d.alerts.filter((a) => !gone.has(a.tile));
                 touch();
               }}
             >
@@ -264,6 +268,7 @@ export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange })
               className="link danger"
               onClick={() => {
                 p.tiles.splice(p.tiles.indexOf(t), 1);
+                if (d.alerts) d.alerts = d.alerts.filter((a) => a.tile !== t.id);
                 ed.sel = "";
                 touch();
               }}
@@ -497,6 +502,7 @@ export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange })
               </div>
             </fieldset>
           )}
+          {t.data && <AlertSettings draft={d} tile={t} onChange={touch} />}
           {t.type !== "status" && (
             <>
               <h4>When the data is missing or old</h4>

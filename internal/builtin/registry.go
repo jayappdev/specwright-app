@@ -665,6 +665,17 @@ var registry = []Tool{
 			"wide":    map[string]any{"description": "Panel numbers that take a whole row, e.g. [3]"},
 			"path":    p("string", "Where to save the page (default out/dashboards/<title>-<time>.html)"),
 		}, "panel_1")},
+	{Name: "dashboard_snapshot", Title: "Dashboard snapshot", Group: "chart", ReadOnly: false, run: dashboardSnapshot,
+		Desc: "Save one of the project's dashboards (the Dashboards screen) as a file in the workspace, with its data now: a PDF (default), a PNG picture or one HTML page. Choose pages and filters to send only part of it. Use it in a scheduled flow before notify, e.g. to send the Monday report.",
+		Schema: obj(map[string]any{
+			"dashboard": p("string", "The dashboard's id or name"),
+			"format":    map[string]any{"type": "string", "enum": []string{"pdf", "png", "html"}, "description": "The file's kind (default pdf)"},
+			"pages":     map[string]any{"description": "Only these pages: their ids or titles, a list or separated by commas (default every page)"},
+			"filters":   map[string]any{"description": "Filter values by filter id or label, e.g. {\"team\": \"Ops\", \"region\": [\"EU\", \"US\"]}"},
+			"dark":      p("boolean", "Use the dark colours (pdf and png)"),
+			"path":      p("string", "Where to save it (default out/dashboards/<id>-<time>.<format>)"),
+			"output":    map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json: {path, bytes, format}"},
+		}, "dashboard")},
 	{Name: "presentation", Title: "Presentation", Group: "chart", run: presentationTool,
 		Desc: "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, a picture, columns, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). Flow Studio shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slides do not scroll: when one holds too much, the page starts with a comment naming it (<!-- presentation: slide 4 … -->); split that slide and make the deck again. Slide fields, layouts, styles and examples: app_guide topic tools.",
 		Schema: obj(map[string]any{

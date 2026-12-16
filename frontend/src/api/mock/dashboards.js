@@ -184,6 +184,27 @@ function sampleDashboard() {
       { id: "team", label: "Team", column: "team", kind: "many" },
       { id: "age", label: "Waiting at least (days)", column: "age", kind: "number", control: "slider" },
     ],
+    alerts: [
+      {
+        id: "a1",
+        name: "Too many open tickets",
+        tile: "t1",
+        when: "above",
+        value: 50,
+        severity: "warning",
+        notify: true,
+      },
+      {
+        id: "a2",
+        tile: "t3",
+        when: "above",
+        value: 400,
+        severity: "critical",
+        notify: true,
+        flow: "weekly-tickets",
+      },
+    ],
+    quietHours: { from: "22:00", to: "07:00" },
     pages: [
       {
         id: "p1",
@@ -430,13 +451,53 @@ const scheduleText = (s) =>
         ? `Every ${s.every} ${s.unit}`
         : `Once at ${s.at}`;
 
+function sampleAlertStates() {
+  const ago = (h) => new Date(Date.now() - h * H).toISOString();
+  return {
+    a1: {
+      firing: true,
+      since: ago(5),
+      checked: ago(1),
+      value: "58",
+      text: "Open tickets is 58, above 50.",
+      history: [
+        { at: ago(5), kind: "fired", text: "Open tickets is 58, above 50." },
+        { at: ago(30), kind: "cleared", text: "Back to normal." },
+        { at: ago(52), kind: "fired", text: "Open tickets is 61, above 50." },
+      ],
+    },
+    a2: { firing: false, checked: ago(1), value: "312", history: [] },
+  };
+}
+
+// alertName is what an alert is called: its name, or what it watches.
+const alertName = (a, t) => {
+  if (a.name) return a.name;
+  const what = t?.title || "The tile";
+  return {
+    above: `${what} above ${a.value}`,
+    below: `${what} below ${a.value}`,
+    changes: `${what} changes by ${a.value}%`,
+    matches: `${what}: rows where ${a.match}`,
+    older: `${what} older than ${a.value} hours`,
+  }[a.when];
+};
+
 export function dashboardMethods(db, persist) {
   db.dash ||= {
     data: sampleData(),
     boards: { "ops-this-week": sampleDashboard() },
     files: { "ops-this-week": { "floor-2.svg": "picture" } },
   };
+  db.dash.alerts ||= { "ops-this-week": sampleAlertStates() };
   const D = () => db.dash;
+  const alertState = (id, alertID) => {
+    const d = board(id);
+    if (!(d.alerts || []).some((a) => a.id === alertID)) throw new Error("no such alert on this dashboard");
+    D().alerts ||= {};
+    D().alerts[id] ||= {};
+    return (D().alerts[id][alertID] ||= { firing: false, history: [] });
+  };
   const flowInfo = (id) => {
     const f = D().data.flows[id];
     if (!f) return { id, name: id, exists: false };
@@ -648,6 +709,19 @@ export function dashboardMethods(db, persist) {
       }
       return v;
     });
+    const states = D().alerts?.[id] || {},
+      rank = { note: 1, warning: 2, critical: 3 };
+    for (const a of d.alerts || []) {
+      const st = states[a.id],
+        v = tiles.find((t) => t.id === a.tile);
+      if (!st?.firing || !v || (v.alert && rank[v.alert.severity] >= rank[a.severity])) continue;
+      v.alert = {
+        severity: a.severity,
+        text: st.text,
+        acked: !!st.acked,
+        snoozed: !!st.snoozed && new Date(st.snoozed) > new Date(),
+      };
+    }
     const behind = tiles.filter((t) => t.tone === "warn").length;
     return {
       dashboard: clone(d),
@@ -749,10 +823,15 @@ export function dashboardMethods(db, persist) {
       const rows = narrow(d.filters, scope || {}, t.follow, rec?.rows || [], set?.columns || []);
       return rowsPage(set || {}, rec && { ...rec, rows }, t.columns, q || {});
     },
-    async DashboardSnapshot(id) {
+    async DashboardSnapshot(id, o = {}) {
       const d = board(id),
-        rel = `.codegen/dashboards/snapshots/${id}-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.html`;
-      const tiles = d.pages.filter((p) => !p.hidden).flatMap((p) => p.tiles.map((t) => view(t, d, {})));
+        format = o.format || "html";
+      if (!["html", "pdf", "png"].includes(format))
+        throw new Error(`a snapshot is html, pdf or png, not "${format}"`);
+      const pages = d.pages.filter((p) => (o.pages?.length ? o.pages.includes(p.id) : !p.hidden));
+      if (!pages.length) throw new Error("the snapshot has no pages");
+      const rel = `.codegen/dashboards/snapshots/${id}-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${format}`;
+      const tiles = pages.flatMap((p) => p.tiles.map((t) => view(t, d, o.scope || {})));
       const esc = (s) =>
         String(s ?? "").replace(
           /[&<>"]/g,
@@ -765,6 +844,124 @@ export function dashboardMethods(db, persist) {
           .join("");
       persist();
       return rel;
+    },
+    async DraftSendFlow(id, plan = {}) {
+      const d = board(id),
+        format = plan.format || "pdf",
+        channel = plan.channel || "desktop";
+      if (!["desktop", "slack", "teams", "webhook"].includes(channel))
+        throw new Error(`a message goes to desktop, slack, teams or webhook, not "${channel}"`);
+      db.flows ||= {};
+      const base = "send-" + id;
+      let fid = base;
+      for (let i = 2; db.flows[fid]; i++) fid = base + "-" + i;
+      const args = { dashboard: id, format, output: "json" };
+      if (plan.pages?.length) args.pages = plan.pages.join(", ");
+      if (plan.filters) args.filters = plan.filters;
+      const path = "{{snapshot.buffer_output.json.path}}";
+      db.flows[fid] = {
+        version: 1,
+        id: fid,
+        name: "Send " + d.name,
+        description: "Sends a snapshot of the " + d.name + " dashboard.",
+        inputs: [],
+        context: { text: "", files: [] },
+        skills: [],
+        nodes: [
+          { id: "start", type: "start", title: "Inputs", x: 40, y: 120 },
+          {
+            id: "snapshot",
+            type: "tool",
+            tool: "builtin:dashboard_snapshot",
+            title: "Snapshot of " + d.name,
+            x: 300,
+            y: 120,
+            args,
+          },
+          {
+            id: "send",
+            type: "tool",
+            tool: "builtin:notify",
+            title: "Send it",
+            x: 560,
+            y: 120,
+            args: { channel, title: d.name, message: d.name + " as of today: " + path, link: path },
+          },
+        ],
+        edges: [
+          { from: "start", to: "snapshot" },
+          { from: "snapshot", to: "send" },
+        ],
+        triggers: [
+          {
+            id: "weekly",
+            kind: "schedule",
+            name: "Every week",
+            enabled: false,
+            schedule: {
+              mode: "weekly",
+              days: plan.days?.length ? plan.days : ["mon"],
+              time: plan.time || "08:00",
+            },
+          },
+        ],
+        updated: now(),
+      };
+      persist();
+      return fid;
+    },
+    async DashboardAlerts(id) {
+      const d = board(id),
+        states = D().alerts?.[id] || {};
+      return (d.alerts || []).map((a) => {
+        const t = d.pages.flatMap((p) => p.tiles).find((x) => x.id === a.tile),
+          st = states[a.id] || { firing: false };
+        return {
+          alert: { ...a, name: alertName(a, t) },
+          tileTitle: t?.title || a.tile,
+          state: clone(st),
+          snoozed: !!st.snoozed && new Date(st.snoozed) > new Date(),
+        };
+      });
+    },
+    async SnoozeDashboardAlert(id, alertID, minutes) {
+      const st = alertState(id, alertID),
+        at = now();
+      if (minutes > 0) {
+        st.snoozed = new Date(Date.now() + Math.min(minutes, 7 * 24 * 60) * 60000).toISOString();
+        st.history = [
+          { at, kind: "snoozed", text: "Snoozed until " + new Date(st.snoozed).toLocaleString() + "." },
+          ...(st.history || []),
+        ];
+      } else {
+        st.snoozed = "";
+        st.history = [{ at, kind: "snoozed", text: "Snooze ended." }, ...(st.history || [])];
+      }
+      persist();
+    },
+    async AckDashboardAlert(id, alertID) {
+      const st = alertState(id, alertID);
+      if (st.firing && !st.acked) {
+        st.acked = true;
+        st.history = [{ at: now(), kind: "acknowledged", text: "Acknowledged." }, ...(st.history || [])];
+        persist();
+      }
+    },
+    async FlowAlertTriggers(flowID) {
+      return Object.values(D().boards).flatMap((d) =>
+        (d.alerts || [])
+          .filter((a) => a.flow === flowID)
+          .map((a) => ({
+            dashboard: d.id,
+            dashboardName: d.name,
+            alert: a.id,
+            name: alertName(
+              a,
+              d.pages.flatMap((p) => p.tiles).find((x) => x.id === a.tile),
+            ),
+            severity: a.severity,
+          })),
+      );
     },
     async DashboardRunPlan(id, page, tile, scope) {
       const d = board(id),

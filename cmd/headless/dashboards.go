@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -125,21 +126,26 @@ func refresh(ctx context.Context, h *core.Hub, ref string, run bool, w io.Writer
 	return code
 }
 
-// snapshot writes a dashboard as one static HTML file (or to stdout).
+// snapshot writes a dashboard as one file (or to stdout): HTML, or a PDF
+// or PNG when out ends in .pdf or .png.
 func snapshot(h *core.Hub, ref, out string, stdout io.Writer) int {
 	id := dashboardID(h, ref)
-	html, err := h.SnapshotHTML(id)
+	format := "html"
+	if ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(out), ".")); ext == "pdf" || ext == "png" {
+		format = ext
+	}
+	b, _, err := h.SnapshotBytes(context.Background(), id, core.SnapshotOptions{Format: format})
 	if err != nil {
 		return fail(err)
 	}
 	if out == "-" {
-		_, _ = io.WriteString(stdout, html)
+		_, _ = stdout.Write(b)
 		return 0
 	}
 	if out == "" {
 		out = id + ".html"
 	}
-	if err := os.WriteFile(out, []byte(html), 0o644); err != nil {
+	if err := os.WriteFile(out, b, 0o644); err != nil {
 		return fail(err)
 	}
 	fmt.Fprintln(stdout, "Wrote", out)

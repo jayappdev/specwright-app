@@ -81,6 +81,8 @@ type Box struct {
 	shot func(ctx context.Context, url string, o ShotRequest) ([]byte, error)
 	// deckStyles: the folder of a person's own presentation styles
 	deckStyles func() string
+	// snapshot: dashboard_snapshot
+	snapshot func(ctx context.Context, a SnapshotArgs) (SnapshotResult, error)
 }
 
 // Config wires a Box to the app.
@@ -135,11 +137,14 @@ type Config struct {
 	// DeckStyles is the folder holding a person's own presentation styles
 	// (one .json each, deckstyle.go); nil: the built-in styles only.
 	DeckStyles func() string
+	// Snapshot makes a file of one of the project's dashboards
+	// (dashboard_snapshot); nil: not available.
+	Snapshot func(ctx context.Context, a SnapshotArgs) (SnapshotResult, error)
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, shot: c.Shot, deckStyles: c.DeckStyles, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, shot: c.Shot, deckStyles: c.DeckStyles, snapshot: c.Snapshot, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

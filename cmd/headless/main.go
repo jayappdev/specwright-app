@@ -110,7 +110,7 @@ func parseOptions(args []string) (*options, error) {
 	fs.StringVar(&o.snapshot, "snapshot", "", "write a dashboard (its id or name), every page with its data now, as one static HTML file, and exit")
 	fs.StringVar(&o.refresh, "refresh", "", "print a dashboard's tiles (its id or name) with their data now, and exit")
 	fs.BoolVar(&o.runFlows, "run", false, "with -refresh: first run the dashboard's flows (AI steps cost as usual) and wait for them")
-	fs.StringVar(&o.out, "out", "", "with -snapshot: the file to write (default: <id>.html; - for standard output)")
+	fs.StringVar(&o.out, "out", "", "with -snapshot: the file to write; .pdf or .png makes a PDF or a picture (default: <id>.html; - for standard output)")
 	fs.StringVar(&o.review, "review", "", "with -flow: pause for review after none | marked | ai | each steps (default: none with -approve auto or stop, ai with prompt)")
 	fs.StringVar(&o.each, "each", "", "with -flow: run once per item of an input, as <name>[:lines|json|csv]")
 	fs.IntVar(&o.timeout, "timeout", 0, "with -flow: stop the run after this many minutes (0: no limit)")

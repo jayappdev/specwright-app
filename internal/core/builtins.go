@@ -59,6 +59,7 @@ func (h *Hub) newToolbox() *builtin.Box {
 		Work:          h.workForTools,        // work_record, code_map, propose_revision (workrecord.go)
 		Browse:        h.browsePage,          // browse_page (browser.go)
 		Shot:          h.pageShot,            // page_screenshot (browser.go)
+		Snapshot:      h.toolSnapshot,        // dashboard_snapshot (dashsnapshot.go)
 		DeckStyles:    presentationStylesDir, // presentation's own styles (presentation.go)
 		Problems: func(ctx context.Context) (string, string, error) {
 			res, err := h.Compile()

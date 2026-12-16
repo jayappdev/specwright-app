@@ -36,10 +36,14 @@ type Dashboard struct {
 	// FilterBar: top (the default) | left; ApplyByButton: changes wait
 	// for Apply (for flows that are slow to query) instead of applying as
 	// you change them
-	Filters       []Filter  `json:"filters,omitempty"`
-	FilterBar     string    `json:"filterBar,omitempty"`
-	ApplyByButton bool      `json:"applyByButton,omitempty"`
-	Updated       time.Time `json:"updated,omitzero"`
+	Filters       []Filter `json:"filters,omitempty"`
+	FilterBar     string   `json:"filterBar,omitempty"`
+	ApplyByButton bool     `json:"applyByButton,omitempty"`
+	// Alerts: rules on tiles' data (alert.go); QuietHours hold their
+	// notifications
+	Alerts     []Alert     `json:"alerts,omitempty"`
+	QuietHours *QuietHours `json:"quietHours,omitempty"`
+	Updated    time.Time   `json:"updated,omitzero"`
 }
 
 // Refresh is what an open dashboard does by itself.
@@ -359,6 +363,7 @@ func Check(d *Dashboard) []string {
 		}
 	}
 	out = append(out, checkFilters(d)...)
+	out = append(out, checkAlerts(d)...)
 	if d.FilterBar != "" && d.FilterBar != "top" && d.FilterBar != "left" {
 		out = append(out, "The filter bar goes at the top or on the left.")
 	}

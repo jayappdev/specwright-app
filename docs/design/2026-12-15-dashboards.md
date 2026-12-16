@@ -551,6 +551,26 @@ is turned on. On the command line: `headless dashboard snapshot`.
    design.*
 6. **Alerts** (and the `alert` trigger), **snapshots** (HTML, PDF, PNG,
    the snapshot step and "Send it every Monday").
+   *Built 2026-12-16: alert rules per tile (above, below, changes by %,
+   rows match a condition, older than N hours) with a severity and "two
+   runs in a row"; checked when a run that feeds the tile saves its data,
+   and every hour for "older than". An alert fires once, notifies (the
+   notification opens the dashboard) and/or starts a flow with
+   `{{alert.text}}` and friends in its inputs; Snooze (1 hour, 1 day) and
+   "I have seen it"; quiet hours hold notifications, not flows. The state
+   and history are kept in `dashboards/alerts/<id>.json`. Tiles show a
+   badge with the severity in words; the Alerts list has each rule's
+   state and history; a flow's Triggers screen lists the alerts that start
+   it (the `alert` trigger is not a kind of trigger the flow saves).
+   Snapshots: HTML, PDF or PNG (the browser renders the same page, with
+   every network request blocked), chosen pages, the filters on now;
+   `dashboard_snapshot` is a built-in tool rather than a new step kind.
+   "Send it every week" drafts a flow (a weekly schedule, off; the
+   snapshot; notify to Slack, Teams, a webhook or this computer). There
+   is no email channel, and the drafted flow does not run the
+   dashboard's flows first. `headless -snapshot … -out x.pdf` makes a
+   PDF or PNG from the extension. Notes in or out and the age footer are
+   left for stage 7, with notes.*
 7. **Notes, Home pins, versions, Ask about it, Describe it.**
 
 ## Questions to settle

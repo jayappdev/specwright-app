@@ -2,6 +2,7 @@
 // (internal/dashboard/view.go): a stat, a chart, a paged table, text, the
 // flows' status, and under any of them the one-line note that says why
 // the data is missing, old or not from the newest run, with one action.
+import { AlertBadge } from "./Alerts.jsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HtmlFrame } from "../../Diagrams.jsx";
 import { backend } from "../../api/backend.js";
@@ -499,7 +500,19 @@ function StatusBody({ t }) {
 
 // Tile: one box on the page. tile is its design (for a chart's labels),
 // t its view now.
-export function Tile({ t, tile, dashId, scope, selected, onSelect, onEdit, onPlace, onDrill, onRun }) {
+export function Tile({
+  t,
+  tile,
+  dashId,
+  scope,
+  selected,
+  onSelect,
+  onEdit,
+  onPlace,
+  onDrill,
+  onRun,
+  onAlerts,
+}) {
   if (t.state === "hidden" && !onSelect) return null;
   // a picture's layer that drills down, by the layer's id
   const layerClick = (id) => tile?.layers?.find((l) => l.id === id)?.click;
@@ -561,6 +574,7 @@ export function Tile({ t, tile, dashId, scope, selected, onSelect, onEdit, onPla
           </span>
         )}
         {t.state === "hidden" && <span className="muted db-src">hidden now</span>}
+        <AlertBadge alert={t.alert} onOpen={onAlerts} />
       </header>
       {body}
       <Note t={t} onEdit={onEdit} onRun={onRun} />

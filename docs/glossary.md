@@ -77,4 +77,6 @@ designed flow.
 | results folder | `core/results.go` (`WriteRunResults`) | a run's prompt, answer, tool calls and outputs as files |
 | **Dashboard**, tile, page | `internal/dashboard` (`Dashboard`, `Tile`, `Resolve`), `core/dashboards.go` | pages of tiles that show what flows published |
 | **Dataset** | `flow.Publish`, `dashboard.Record` | a step's result, kept from each run under a name, for dashboards |
+| **Alert** (on a dashboard) | `dashboard.Alert`, `core/dashalerts.go` | a rule on a tile's data that tells you or starts a flow when it holds |
+| **Snapshot** | `core/dashsnapshot.go`, the `dashboard_snapshot` tool | a dashboard with its data now, as one HTML, PDF or PNG file |
 | **Runner window** | `Hub.OpenRunnerWindow`, `RunnerFlow` | a window that runs a single flow |

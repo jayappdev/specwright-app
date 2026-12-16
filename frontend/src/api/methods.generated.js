@@ -1,6 +1,7 @@
 // Generated from App (app.go) by `make api`. Do not edit.
 // Every method the UI may call on the backend.
 export const METHODS = [
+  "AckDashboardAlert",
   "AddFlowLesson",
   "AddKBAddon",
   "AdminPolicySnippet",
@@ -68,6 +69,7 @@ export const METHODS = [
   "Connectors",
   "CopilotExtensions",
   "CreateAdminKey",
+  "DashboardAlerts",
   "DashboardPreview",
   "DashboardRows",
   "DashboardRunAgain",
@@ -101,6 +103,7 @@ export const METHODS = [
   "DetectCredentials",
   "DismissFinding",
   "DownloadSpecKit",
+  "DraftSendFlow",
   "EstimateWorkflow",
   "ExecutedIn",
   "ExistingFiles",
@@ -121,6 +124,7 @@ export const METHODS = [
   "FixFlowStep",
   "FixRequirementCase",
   "FlowAIActions",
+  "FlowAlertTriggers",
   "FlowBuiltinTools",
   "FlowCommands",
   "FlowCredentials",
@@ -342,6 +346,7 @@ export const METHODS = [
   "SkillVersions",
   "SkipBuildCheck",
   "SliceProgress",
+  "SnoozeDashboardAlert",
   "SpecAttention",
   "SpecFolders",
   "SpecHarness",

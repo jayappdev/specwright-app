@@ -14,6 +14,8 @@ import { Tile } from "./dashboards/Tiles.jsx";
 import { Editor } from "./dashboards/Editor.jsx";
 import { FilterBar, ActiveChips, emptyValue } from "./dashboards/Filters.jsx";
 import { showFlowRun } from "./flowrun/model.jsx";
+import { AlertsList, SnapshotDialog } from "./dashboards/Alerts.jsx";
+import { openFlowInDesigner } from "./flows/model.jsx";
 
 const st = () =>
   (S.dash ||= {
@@ -401,14 +403,12 @@ function runStaleOnce(id) {
 const timeText = (t) =>
   t ? new Date(t).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
 
-async function snapshot() {
-  try {
-    const rel = await backend.DashboardSnapshot(st().id);
-    toast("Snapshot saved: " + rel, "ok");
-    openPreview(rel);
-  } catch (e) {
-    toast(errMsg(e), "error");
-  }
+// showDashboard opens a dashboard on the Dashboards screen (a notification
+// of one of its alerts links here).
+export function showDashboard(id) {
+  S.view = "dashboards";
+  if (st().id !== id || !st().view) open(id);
+  update();
 }
 
 // Page tabs, with ‹ › to step through them (PgUp / PgDn too)
@@ -545,6 +545,7 @@ export function Dashboards() {
         },
   );
 
+  const firing = tiles.filter((t) => t.alert && !t.alert.acked && !t.alert.snoozed).length;
   const side = dash?.filterBar === "left" && dash?.filters?.length > 0;
   const bar = (
     <FilterBar
@@ -608,11 +609,20 @@ export function Dashboards() {
               </button>
               <button
                 className="btn secondary"
-                onClick={snapshot}
-                title="Save the whole dashboard as one HTML file, to keep or send"
+                onClick={() => ((d.snapOpen = true), update())}
+                title="Save the dashboard as a PDF, a picture or a page, or send it every week"
               >
                 Snapshot
               </button>
+              {v?.dashboard.alerts?.length > 0 && (
+                <button
+                  className={"btn secondary" + (firing ? " db-alerts-btn firing" : "")}
+                  onClick={() => ((d.alertsOpen = true), update())}
+                  title="The dashboard’s alerts, what they found and when"
+                >
+                  Alerts{firing ? ` (${firing} on this page)` : ""}
+                </button>
+              )}
               <button className="btn secondary" onClick={startEdit}>
                 Edit
               </button>
@@ -669,6 +679,35 @@ export function Dashboards() {
           applyValues({});
         }}
       />
+      {d.alertsOpen && v && (
+        <AlertsList
+          id={d.id}
+          onClose={() => ((d.alertsOpen = false), loadView())}
+          onEdit={() => {
+            d.alertsOpen = false;
+            startEdit();
+          }}
+        />
+      )}
+      {d.snapOpen && v && (
+        <SnapshotDialog
+          dash={v.dashboard}
+          page={pageDesign?.id}
+          scope={d.scope}
+          onClose={() => ((d.snapOpen = false), update())}
+          onSaved={(rel) => {
+            d.snapOpen = false;
+            update();
+            toast("Snapshot saved: " + rel, "ok");
+            openPreview(rel);
+          }}
+          onDrafted={(fid) => {
+            d.snapOpen = false;
+            toast("A flow that sends it is ready to check. Its schedule is off until you turn it on.", "ok");
+            openFlowInDesigner(fid);
+          }}
+        />
+      )}
       {d.card && (
         <Modal title={d.card.title || "Details"} onClose={() => ((d.card = null), update())}>
           <dl className="db-card-pop">
@@ -693,6 +732,7 @@ export function Dashboards() {
               scope={d.scope}
               onDrill={ed ? undefined : (click, row) => drill(click, row, t.title)}
               onRun={ed ? undefined : () => runAgain(t.id)}
+              onAlerts={ed ? undefined : () => ((d.alertsOpen = true), update())}
               selected={ed?.sel === t.id}
               onSelect={
                 ed

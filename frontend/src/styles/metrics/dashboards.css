@@ -861,3 +861,164 @@
     align-items: flex-end;
   }
 }
+
+/* Alerts (Alerts.jsx): a firing alert on a tile says its severity in
+   words, with a mark, not only in colour. Seen or snoozed ones are quieter. */
+.db-alert-badge,
+.db-alert-sev {
+  --sev: var(--warn, #9a6700);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sev);
+  white-space: nowrap;
+}
+.sev-note {
+  --sev: var(--accent, #0969da);
+}
+.sev-critical {
+  --sev: var(--error, #cf222e);
+}
+.db-alert-badge {
+  margin-left: auto;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--sev) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sev) 12%, transparent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.db-alert-badge.quiet {
+  background: transparent;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.db-alerts-btn.firing {
+  color: var(--error, #cf222e);
+}
+.db-alerts-dlg {
+  width: min(640px, 92vw);
+}
+.db-alerts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.db-alert {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.db-alert.firing {
+  border-left: 4px solid var(--sev, var(--warn));
+}
+.db-alert-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.db-alert-state {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.db-alert .row-actions {
+  flex-wrap: wrap;
+}
+.db-alert-history {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  display: grid;
+  gap: 2px;
+}
+.db-ed-alerts,
+.db-ed-quiet {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 10px 0;
+  display: grid;
+  gap: 8px;
+}
+.db-ed-alerts legend,
+.db-ed-quiet legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.db-ed-alert {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border);
+}
+.db-ed-alert label:not(.check) {
+  display: grid;
+  gap: 2px;
+}
+.db-ed-alert-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+.db-ed-alert-rule input,
+.db-ed-alert-rule select {
+  min-width: 0;
+  max-width: 100%;
+}
+.db-ed-alert-rule input[type="number"] {
+  width: 7em;
+}
+.db-ed-alert .link.danger {
+  justify-self: start;
+}
+.db-snap-dlg {
+  width: min(520px, 92vw);
+}
+.db-snap-dlg fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.db-snap-dlg legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+  width: 100%;
+}
+.db-snap-dlg > .check {
+  display: block;
+  margin: 6px 0;
+}
+.db-snap-send {
+  margin-top: 12px !important;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.db-snap-plan {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.db-snap-plan label {
+  display: grid;
+  gap: 2px;
+}
+.fl-trigger-alerts ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+.db-snap-plan .db-ed-alert-rule {
+  align-items: start;
+}
