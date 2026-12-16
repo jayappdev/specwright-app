@@ -12,6 +12,7 @@ import { ColumnChart, LineChart, BarList, compact } from "../../components/Chart
 import { Sparkline } from "../../components/MetricsCharts.jsx";
 import { RenderPreview } from "../../ContentView.jsx";
 import { openFlowRunner, showFlowRun } from "../flowrun/model.jsx";
+import { words, measureWords } from "../../lib/words.js";
 
 const fmtNum = (v) => compact(v);
 
@@ -82,8 +83,9 @@ function ChartBody({ t, tile, onDrill }) {
   if (!t.points?.length) return null;
   // a note about one point: a dashed line there, its words on hover
   const noteOn = new Map((t.notes || []).filter((n) => n.point).map((n) => [n.point, n.text]));
-  const what = tile?.value || "count()",
-    sub = t.chart === "trend" ? "over the last runs" : tile?.by ? "by " + tile.by : "";
+  // in words: "Total open by team", not "sum(open)" and a column's id
+  const what = measureWords(tile?.value),
+    sub = t.chart === "trend" ? "over the last runs" : tile?.by ? "by " + words(tile.by).toLowerCase() : "";
   const points = t.points.map((p, i) => ({
     key: i + ":" + p.label,
     label: p.label,
@@ -141,7 +143,7 @@ function TableBody({ t, dashId, scope, click, onDrill }) {
                     className="link db-sort"
                     onClick={() => ask({ ...q, page: 1, sort: c, desc: q.sort === c ? !q.desc : false })}
                   >
-                    {c}
+                    {words(c)}
                     {q.sort === c ? (q.desc ? " ▾" : " ▴") : ""}
                   </button>
                 </th>
@@ -454,7 +456,7 @@ function CardBody({ t, click, onDrill }) {
       <dl>
         {c.fields.map(([k, v]) => (
           <div key={k}>
-            <dt>{k}</dt>
+            <dt>{words(k)}</dt>
             <dd>{v}</dd>
           </div>
         ))}
@@ -549,6 +551,7 @@ export function Tile({
   onNote,
   onRemoveNote,
   onPin,
+  onRename,
 }) {
   if (t.state === "hidden" && !onSelect) return null;
   // a picture's layer that drills down, by the layer's id
@@ -612,11 +615,15 @@ export function Tile({
         )}
         {t.state === "hidden" && <span className="muted db-src">hidden now</span>}
         <AlertBadge alert={t.alert} onOpen={onAlerts} />
-        {(onNote || onPin) && t.state !== "waiting" && (
+        {(onNote || onPin || onRename) && (
           <Menu
             label={"More for " + (t.title || t.type)}
             className="db-tile-menu"
-            items={[onNote && ["Add a note…", () => onNote(t)], onPin && ["Pin to Home", () => onPin(t)]]}
+            items={[
+              onRename && ["Rename…", () => onRename(t)],
+              onNote && t.state !== "waiting" && ["Add a note…", () => onNote(t)],
+              onPin && t.state !== "waiting" && ["Pin to Home", () => onPin(t)],
+            ]}
           />
         )}
       </header>
