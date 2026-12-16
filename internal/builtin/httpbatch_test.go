@@ -137,3 +137,20 @@ func TestHTTPBatchSendsOut(t *testing.T) {
 		t.Fatalf("%v", u)
 	}
 }
+
+// A secret typed where its name belongs must not come back in the error,
+// which is shown and saved with the run.
+func TestSecretValueNeverEchoesABadName(t *testing.T) {
+	b := &Box{secret: func(_ context.Context, name string) (string, error) { return "x", nil }}
+	token := "Nz" + "EyODQ3MjE3OTY4OmMw/7m74+5e"
+	_, err := b.secretValue(context.Background(), token)
+	if err == nil {
+		t.Fatal("a token in place of a name was accepted")
+	}
+	if strings.Contains(err.Error(), token) || strings.Contains(err.Error(), "EyODQ3") {
+		t.Fatalf("the error repeats what was given: %v", err)
+	}
+	if !strings.Contains(err.Error(), "name of a secret") {
+		t.Fatalf("the error does not say what to give: %v", err)
+	}
+}

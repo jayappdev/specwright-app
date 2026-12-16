@@ -60,7 +60,9 @@ func (b *Box) secretValue(ctx context.Context, name string) (string, error) {
 		return "", errors.New("secrets are not available here")
 	}
 	if !secretNameRE.MatchString(name) {
-		return "", fmt.Errorf("%q is not a secret name (letters, digits, _)", name)
+		// Never repeat what was given: it is often the secret itself, typed
+		// where its name belongs, and the error is shown and saved with the run.
+		return "", errors.New("give the name of a secret (letters, digits, _), not the secret itself: add it under Settings › Secrets and use its name, e.g. MY_API_TOKEN")
 	}
 	v, err := b.secret(ctx, name)
 	if err != nil {
