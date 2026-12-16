@@ -248,39 +248,44 @@ function Start() {
     });
   return (
     <>
-      <p className="wf-desc">
-        Describe the flow in your own words. The AI lists the requirements it understood, marks what is not
-        clear and asks about it; then it writes a plan, and builds draft flows you can try before anything is
-        added to your flows.
-      </p>
-      <textarea
-        rows={4}
-        value={req}
-        aria-label="What should the flow do?"
-        placeholder={"e.g. " + EXAMPLES[0]}
-        onChange={(e) => {
-          setReq(e.target.value);
-          w.draftReq = e.target.value;
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && req.trim()) start();
-        }}
+      <QuestionsHead
+        title="What should the flow do?"
+        sub="Describe it in your own words. The AI lists the requirements it understood and asks only about what is not clear; then it writes a plan and builds draft flows you can try before anything is added to your flows."
       />
-      {!req && (
-        <div className="chips">
-          {EXAMPLES.map((x) => (
-            <button key={x} type="button" className="chip" onClick={() => setReq(x)}>
-              {x.split(" ").slice(0, 7).join(" ")}…
-            </button>
-          ))}
+      <section className="qa-card fwz-request" aria-label="Your request">
+        <textarea
+          rows={4}
+          value={req}
+          aria-label="What should the flow do?"
+          placeholder={"e.g. " + EXAMPLES[0]}
+          onChange={(e) => {
+            setReq(e.target.value);
+            w.draftReq = e.target.value;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && req.trim()) start();
+          }}
+        />
+        {!req && (
+          <div className="fwz-examples">
+            <span className="muted">Or start from an example</span>
+            <div className="qa-opts fwz-example-tiles">
+              {EXAMPLES.map((x) => (
+                <button key={x} type="button" className="qa-opt" onClick={() => setReq(x)}>
+                  <Icon.spark />
+                  <span className="qa-opt-text">{x}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="ai-model fwz-model">
+          <span className="muted">Model</span>
+          <ModelPicker value={model} onChange={setModel} label="Model for the flow wizard" />
+          <small className="muted">Default: the app's model.</small>
         </div>
-      )}
-      <div className="ai-model">
-        <span className="muted">Model</span>
-        <ModelPicker value={model} onChange={setModel} label="Model for the flow wizard" />
-        <small className="muted">Default: the app's model.</small>
-      </div>
-      <div className="row-actions">
+      </section>
+      <div className="row-actions fwz-actions">
         <button className="btn primary" disabled={!req.trim() || !!w.busy} onClick={start}>
           <Icon.spark /> Work out the requirements
         </button>
@@ -315,23 +320,32 @@ function Start() {
 function Requirements({ s }) {
   const w = wz();
   const [req, setReq] = useState(s.request);
+  const changed = req.trim() !== (s.request || "").trim();
   return (
     <>
-      <p className="wf-desc">
-        What you asked for. Change it and work the requirements out again if you like.
-      </p>
-      <textarea rows={4} value={req} aria-label="Your request" onChange={(e) => setReq(e.target.value)} />
-      <div className="row-actions">
+      <QuestionsHead
+        title="What you asked for"
+        sub="Change it and the AI works the requirements out from it again."
+      />
+      <section className="qa-card fwz-request" aria-label="Your request">
+        <textarea rows={4} value={req} aria-label="Your request" onChange={(e) => setReq(e.target.value)} />
+        <div className="fwz-sum-head">
+          <span className="muted">
+            {s.requirements.length} requirement{s.requirements.length === 1 ? "" : "s"} worked out from it
+          </span>
+        </div>
+      </section>
+      <div className="row-actions fwz-actions">
         <button
           className="btn primary"
-          disabled={!req.trim() || !!w.busy}
+          disabled={!req.trim() || !changed || !!w.busy}
           onClick={() =>
             call("start", () =>
               backend.WizardClarify(s.id, { request: req, requirements: [] }).then((x) => x),
             )
           }
         >
-          Work the requirements out again
+          <Icon.spark /> Work the requirements out again
         </button>
         <button
           className="btn secondary"
@@ -1025,34 +1039,52 @@ function Drafts({ s }) {
   const [showGone, setShowGone] = useState(false);
   const live = s.drafts.filter((d) => !d.discarded);
   const gone = s.drafts.length - live.length;
+  const tried = live.filter((d) => d.trial?.ok).length;
   return (
     <>
-      {s.notes?.length > 0 && <div className="banner">{s.notes.join(" ")}</div>}
-      <p className="wf-desc">
-        Temporary flows: not in your flows until you apply one. Each was checked and tried with sample data
-        (tools and AI mocked, every other step run for real). Run one for real with your inputs, ask for a
-        revision, then apply the one you want.
-      </p>
-      {!live.length && <p className="muted">No drafts{gone ? " (all discarded)" : ""}.</p>}
-      <div className="fwz-drafts">
-        {lineage(showGone ? s.drafts : live).map((d) => (
-          <DraftCard key={d.id} s={s} d={d} />
-        ))}
-      </div>
-      {gone > 0 && (
-        <button className="link" onClick={() => setShowGone(!showGone)}>
-          {showGone ? "Hide" : "Show"} discarded drafts ({gone})
-        </button>
+      <QuestionsHead
+        title={
+          live.length ? `${live.length} draft${live.length === 1 ? "" : "s"} to try` : "No drafts to try"
+        }
+        sub={
+          <>
+            Temporary flows: not in your flows until you apply one.{" "}
+            {tried ? `${tried === live.length ? "Each" : tried} was` : "They are"} checked and tried with
+            sample data (tools and AI mocked, every other step run for real). Run one for real with your
+            inputs, ask for a revision, then apply the one you want.
+          </>
+        }
+      />
+      {s.notes?.length > 0 && (
+        <div className="fwz-note">
+          <Icon.info /> <span>{s.notes.join(" ")}</span>
+        </div>
       )}
-      <div className="fwz-iter">
+      {!live.length && gone > 0 && <p className="muted">All the drafts were discarded.</p>}
+      {(showGone ? s.drafts : live).length > 0 && (
+        <ol className="fwz-drafts" aria-label="Draft flows">
+          {lineage(showGone ? s.drafts : live).map((d, i) => (
+            <DraftCard key={d.id} n={i + 1} s={s} d={d} />
+          ))}
+        </ol>
+      )}
+      {gone > 0 && (
+        <div>
+          <button className="link" onClick={() => setShowGone(!showGone)}>
+            {showGone ? "Hide" : "Show"} discarded drafts ({gone})
+          </button>
+        </div>
+      )}
+      <section className="qa-card fwz-revise" aria-label="More drafts">
+        <div className="qa-q">Want other drafts?</div>
         <textarea
           rows={2}
           value={fb}
-          placeholder="More drafts — anything to do differently? e.g. without AI steps; save the report as HTML"
+          placeholder="Anything to do differently? e.g. without AI steps; save the report as HTML"
           aria-label="What the new drafts should do differently"
           onChange={(e) => setFb(e.target.value)}
         />
-        <div className="row-actions">
+        <div>
           <button
             className="btn secondary"
             disabled={!!w.busy}
@@ -1061,7 +1093,7 @@ function Drafts({ s }) {
             <Icon.spark /> More drafts
           </button>
         </div>
-      </div>
+      </section>
     </>
   );
 }
@@ -1088,175 +1120,205 @@ function lineage(drafts) {
   return order.flatMap((r) => groups[r].slice().sort((a, b) => b.version - a.version));
 }
 
-function DraftCard({ s, d }) {
+function DraftCard({ n, s, d }) {
   const w = wz();
   const [mode, setMode] = useState(""); // run | revise | apply
   const [fb, setFb] = useState("");
   const [name, setName] = useState(d.flow.name || d.title);
   const errs = (d.issues || []).filter((i) => i.level === "error");
   const parent = d.parent && s.drafts.find((x) => x.id === d.parent);
+  const secrets = (d.flow.inputs || []).filter((i) => i.type === "secret");
   return (
-    <div
-      className={"ai-option fwz-draft" + (d.discarded ? " discarded" : "") + (d.applied ? " applied" : "")}
+    <li
+      className={
+        "qa-card fwz-draft" +
+        (d.applied ? " done applied" : "") +
+        (d.discarded ? " discarded" : "") +
+        (errs.length || d.trial?.ok === false ? " trouble" : "")
+      }
     >
-      <div className="ai-option-head">
-        <b>
-          {d.title} <span className="muted">v{d.version}</span>
-        </b>
-        {d.recommended && d.version === 1 && <span className="badge badge-ok">Recommended</span>}
-        <span className={"badge " + (d.aiSteps ? "badge-warn" : "badge-info")}>
-          {d.aiSteps ? `AI in ${d.aiSteps} step${d.aiSteps === 1 ? "" : "s"}` : "No AI"}
+      <div className="qa-card-head">
+        <span className="qa-num" aria-hidden="true">
+          {d.applied ? <Icon.check /> : n}
         </span>
-        {d.trial && (
-          <span className={"badge " + (d.trial.ok ? "badge-ok" : "badge-warn")}>
-            {d.trial.ok ? "✓ Tried" : "✗ Trial failed"}
-          </span>
-        )}
-        {errs.length > 0 && (
-          <span className="badge badge-warn" title={errs.map((i) => i.message).join("\n")}>
-            {errs.length} problem{errs.length === 1 ? "" : "s"}
-          </span>
-        )}
-        {d.applied && <span className="badge badge-ok">Applied</span>}
+        <div className="qa-card-title">
+          <div className="qa-q">
+            {d.title} <span className="muted u-fw-normal">v{d.version}</span>
+          </div>
+          <div className="qa-meta">
+            {d.recommended && d.version === 1 && <span className="qa-tag">Recommended</span>}
+            <span className="qa-topic">
+              {d.aiSteps ? (
+                <>
+                  <Icon.spark /> AI in {d.aiSteps} step{d.aiSteps === 1 ? "" : "s"}
+                </>
+              ) : (
+                "No AI"
+              )}
+            </span>
+            {d.trial && (
+              <span className={"fwz-state " + (d.trial.ok ? "ok" : "warn")}>
+                {d.trial.ok ? "Tried with sample data" : "The trial failed"}
+              </span>
+            )}
+            {errs.length > 0 && (
+              <span className="fwz-state warn" title={errs.map((i) => i.message).join("\n")}>
+                {errs.length} problem{errs.length === 1 ? "" : "s"}
+              </span>
+            )}
+            {d.applied && <span className="fwz-state ok">Applied</span>}
+            {d.discarded && <span>Discarded</span>}
+            {parent && (
+              <span>
+                Revision of {parent.title} v{parent.version}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
-      {parent && (
-        <p className="muted fl-help">
-          Revision of {parent.title} v{parent.version}
-          {d.feedback ? ` — you asked: “${d.feedback}”` : ""}
-        </p>
-      )}
-      <p>{d.summary}</p>
-      {d.why && <p className="muted fl-help">{d.why}</p>}
-      <PathChips flow={d.flow} />
-      {d.tools?.length > 0 && (
-        <div className="muted fl-help">
-          Uses:{" "}
-          {d.tools.map((t) => (
-            <code key={t} className="inline-code" data-nofile>
-              {toolRef(t)}{" "}
-            </code>
-          ))}
-        </div>
-      )}
-      {d.changes?.length > 0 && d.parent && (
-        <ul className="ai-changes">
-          {d.changes.map((c, i) => (
-            <li key={i}>{c}</li>
-          ))}
-        </ul>
-      )}
-      {d.flow.inputs?.some((i) => i.type === "secret") && (
-        <div className="muted fl-help">
-          Secrets:{" "}
-          {d.flow.inputs
-            .filter((i) => i.type === "secret")
-            .map(
-              (i) => `${i.label || i.name} (${SECRET_SOURCES.find(([v]) => v === (i.source || "ask"))?.[1]})`,
-            )
-            .join(", ")}
-        </div>
-      )}
-      {errs.length > 0 && <div className="banner error">{errs.map((i) => i.message).join(" ")}</div>}
-      {d.trial && <TrialReport t={d.trial} />}
-      {(d.runs || []).length > 0 && <RunStatus id={d.runs[d.runs.length - 1]} count={d.runs.length} />}
-      {!d.discarded && !d.applied && (
-        <div className="row-actions">
-          <button
-            className="btn secondary"
-            disabled={!!w.busy || errs.length > 0}
-            onClick={() => setMode(mode === "run" ? "" : "run")}
-          >
-            ▶ Run for real
-          </button>
-          <button
-            className="btn secondary"
-            disabled={!!w.busy}
-            onClick={() => setMode(mode === "revise" ? "" : "revise")}
-          >
-            <Icon.spark /> Revise
-          </button>
-          <button
-            className="btn primary"
-            disabled={!!w.busy}
-            onClick={() => setMode(mode === "apply" ? "" : "apply")}
-          >
-            Apply…
-          </button>
-          <button className="link" onClick={() => call("", () => backend.WizardDiscard(s.id, d.id, true))}>
-            Discard
-          </button>
-        </div>
-      )}
-      {d.discarded && (
-        <button className="link" onClick={() => call("", () => backend.WizardDiscard(s.id, d.id, false))}>
-          Restore
-        </button>
-      )}
-      {mode === "run" && <RunForm s={s} d={d} done={() => setMode("")} />}
-      {mode === "revise" && (
-        <div className="fwz-iter">
-          <textarea
-            rows={2}
-            value={fb}
-            placeholder="What should change? e.g. it found nothing: the filter is too strict; also save the report"
-            aria-label={`What to change in ${d.title}`}
-            onChange={(e) => setFb(e.target.value)}
-          />
-          <small className="muted">
-            The AI also gets how its last real run went. The revision is a new draft; this one stays.
-          </small>
+      <div className="fwz-draft-body">
+        <p className="fwz-draft-sum">{d.summary}</p>
+        {d.why && <p className="muted">{d.why}</p>}
+        {parent && d.feedback && <p className="muted">You asked: “{d.feedback}”</p>}
+        <PathChips flow={d.flow} />
+        {(d.tools?.length > 0 || secrets.length > 0) && (
+          <dl className="fwz-draft-facts">
+            {d.tools?.length > 0 && (
+              <>
+                <dt>Uses</dt>
+                <dd className="fwz-params">
+                  {d.tools.map((t) => (
+                    <code key={t} className="fwz-param" data-nofile>
+                      {toolRef(t)}
+                    </code>
+                  ))}
+                </dd>
+              </>
+            )}
+            {secrets.length > 0 && (
+              <>
+                <dt>Secrets</dt>
+                <dd>
+                  {secrets
+                    .map(
+                      (i) =>
+                        `${i.label || i.name} (${SECRET_SOURCES.find(([v]) => v === (i.source || "ask"))?.[1]})`,
+                    )
+                    .join(", ")}
+                </dd>
+              </>
+            )}
+          </dl>
+        )}
+        {d.changes?.length > 0 && d.parent && (
+          <ul className="ai-changes">
+            {d.changes.map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ul>
+        )}
+        {errs.length > 0 && <div className="banner error">{errs.map((i) => i.message).join(" ")}</div>}
+        {d.trial && <TrialReport t={d.trial} />}
+        {(d.runs || []).length > 0 && <RunStatus id={d.runs[d.runs.length - 1]} count={d.runs.length} />}
+        {!d.discarded && !d.applied && (
           <div className="row-actions">
+            <button
+              className="btn secondary"
+              disabled={!!w.busy || errs.length > 0}
+              onClick={() => setMode(mode === "run" ? "" : "run")}
+            >
+              ▶ Run for real
+            </button>
+            <button
+              className="btn secondary"
+              disabled={!!w.busy}
+              onClick={() => setMode(mode === "revise" ? "" : "revise")}
+            >
+              <Icon.spark /> Revise
+            </button>
             <button
               className="btn primary"
               disabled={!!w.busy}
-              onClick={() =>
-                call("revise", () => backend.WizardRevise(s.id, d.id, fb)).then(() => setMode(""))
-              }
+              onClick={() => setMode(mode === "apply" ? "" : "apply")}
             >
-              <Icon.spark /> Revise this draft
+              Apply…
+            </button>
+            <button className="link" onClick={() => call("", () => backend.WizardDiscard(s.id, d.id, true))}>
+              Discard
             </button>
           </div>
-        </div>
-      )}
-      {mode === "apply" && (
-        <div className="fwz-iter">
-          <label className="field">
-            <span className="muted">Name of the flow</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          {errs.length > 0 && (
-            <div className="banner">
-              This draft still has {errs.length} problem{errs.length === 1 ? "" : "s"}: it opens in the
-              designer, where you can fix {errs.length === 1 ? "it" : "them"} (or revise it here first).
-            </div>
-          )}
-          <small className="muted">
-            It is added to your flows and opens in Flows › Designer; the clarified requirements become its
-            custom context. The wizard session stays, so you can come back and apply another draft.
-          </small>
-          <div className="row-actions">
-            <button
-              className="btn primary"
-              disabled={!name.trim()}
-              onClick={async () => {
-                try {
-                  const st = await backend.WizardApply(s.id, d.id, name);
-                  toast(`Added the flow ${st.flow.name}. Check the steps, then Run it.`);
-                  wz().open = false;
-                  if (fl().dirty) await save();
-                  await loadList();
-                  await openFlow(st.flow.id);
-                } catch (e) {
-                  toast(errMsg(e), "error");
+        )}
+        {d.discarded && (
+          <button className="link" onClick={() => call("", () => backend.WizardDiscard(s.id, d.id, false))}>
+            Restore
+          </button>
+        )}
+        {mode === "run" && <RunForm s={s} d={d} done={() => setMode("")} />}
+        {mode === "revise" && (
+          <div className="fwz-iter fwz-inset">
+            <textarea
+              rows={2}
+              value={fb}
+              placeholder="What should change? e.g. it found nothing: the filter is too strict; also save the report"
+              aria-label={`What to change in ${d.title}`}
+              onChange={(e) => setFb(e.target.value)}
+            />
+            <small className="muted">
+              The AI also gets how its last real run went. The revision is a new draft; this one stays.
+            </small>
+            <div className="row-actions">
+              <button
+                className="btn primary"
+                disabled={!!w.busy}
+                onClick={() =>
+                  call("revise", () => backend.WizardRevise(s.id, d.id, fb)).then(() => setMode(""))
                 }
-              }}
-            >
-              Apply as a new flow
-            </button>
+              >
+                <Icon.spark /> Revise this draft
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+        {mode === "apply" && (
+          <div className="fwz-iter fwz-inset">
+            <label className="field">
+              <span className="muted">Name of the flow</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            {errs.length > 0 && (
+              <div className="banner">
+                This draft still has {errs.length} problem{errs.length === 1 ? "" : "s"}: it opens in the
+                designer, where you can fix {errs.length === 1 ? "it" : "them"} (or revise it here first).
+              </div>
+            )}
+            <small className="muted">
+              It is added to your flows and opens in Flows › Designer; the clarified requirements become its
+              custom context. The wizard session stays, so you can come back and apply another draft.
+            </small>
+            <div className="row-actions">
+              <button
+                className="btn primary"
+                disabled={!name.trim()}
+                onClick={async () => {
+                  try {
+                    const st = await backend.WizardApply(s.id, d.id, name);
+                    toast(`Added the flow ${st.flow.name}. Check the steps, then Run it.`);
+                    wz().open = false;
+                    if (fl().dirty) await save();
+                    await loadList();
+                    await openFlow(st.flow.id);
+                  } catch (e) {
+                    toast(errMsg(e), "error");
+                  }
+                }}
+              >
+                Apply as a new flow
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </li>
   );
 }
 
@@ -1268,7 +1330,7 @@ function RunForm({ s, d, done }) {
   );
   const [busy, setBusy] = useState(false);
   return (
-    <div className="fwz-iter">
+    <div className="fwz-iter fwz-inset">
       <small className="muted">
         Runs the draft with your project's tools and the AI (no reviews; you see the steps below). Nothing is
         saved as a flow.
@@ -1383,72 +1445,95 @@ function RunStatus({ id, count }) {
 // --- 5 apply --------------------------------------------------------------------------
 
 function Applied({ s }) {
+  const list = s.applied || [];
+  const go = (fn) => () => {
+    wz().open = false;
+    fn();
+  };
   return (
     <>
-      {(s.applied || []).length ? (
-        <ul className="fwz-list">
-          {s.applied.map((a, i) => {
+      <QuestionsHead
+        title={
+          list.length
+            ? `${list.length === 1 ? "One flow" : `${list.length} flows`} added to your flows`
+            : "Nothing applied yet"
+        }
+        sub={
+          list.length
+            ? "Open one to check its steps, then run it. This session stays, so you can come back and apply another draft."
+            : "Choose a draft and apply it: it is added to your flows and opens in the designer."
+        }
+      />
+      {list.length > 0 && (
+        <ol className="fwz-drafts" aria-label="Applied flows">
+          {list.map((a, i) => {
             const d = s.drafts.find((x) => x.id === a.draft);
             return (
-              <li key={i}>
-                <b>{d ? `${d.title} v${d.version}` : a.draft}</b> → flow{" "}
-                <button
-                  className="link"
-                  onClick={async () => {
-                    wz().open = false;
-                    await loadList();
-                    await openFlow(a.flow);
-                  }}
-                >
-                  {a.flow}
-                </button>{" "}
-                {a.chat && (
-                  <>
-                    and the Chatflow{" "}
+              <li key={i} className="qa-card done">
+                <div className="qa-card-head">
+                  <span className="qa-num" aria-hidden="true">
+                    <Icon.check />
+                  </span>
+                  <div className="qa-card-title">
+                    <div className="qa-q">
+                      {(fl().list || []).find((x) => x.id === a.flow)?.name || a.flow}
+                    </div>
+                    <div className="qa-meta">
+                      <span>From the draft {d ? `${d.title} v${d.version}` : a.draft}</span>
+                      <time dateTime={a.at}>{new Date(a.at).toLocaleString()}</time>
+                    </div>
+                  </div>
+                </div>
+                <div className="fwz-draft-body">
+                  {d?.summary && <p>{d.summary}</p>}
+                  <div className="row-actions">
                     <button
-                      className="link"
-                      title="Start a chat about its results (Flows › Runs)"
-                      onClick={() => {
-                        wz().open = false;
-                        openFlowRunner(a.chat);
-                      }}
+                      className="btn primary"
+                      onClick={go(async () => {
+                        await loadList();
+                        await openFlow(a.flow);
+                      })}
                     >
-                      {a.chat}
-                    </button>{" "}
-                  </>
-                )}
-                {a.dashboard && (
-                  <>
-                    and the dashboard{" "}
-                    <button
-                      className="link"
-                      title="Open it (Flows › Dashboards)"
-                      onClick={() => {
-                        wz().open = false;
-                        import("../Dashboards.jsx").then((m) => m.showDashboard(a.dashboard));
-                      }}
-                    >
-                      {a.dashboard}
-                    </button>{" "}
-                  </>
-                )}
-                <span className="muted">{new Date(a.at).toLocaleString()}</span>
+                      Open the flow
+                    </button>
+                    {a.chat && (
+                      <button
+                        className="btn secondary"
+                        title={`The Chatflow ${a.chat}: a chat about its results (Flows › Runs)`}
+                        onClick={go(() => openFlowRunner(a.chat))}
+                      >
+                        Chat about its results
+                      </button>
+                    )}
+                    {a.dashboard && (
+                      <button
+                        className="btn secondary"
+                        title={`The dashboard ${a.dashboard} (Flows › Dashboards)`}
+                        onClick={go(() =>
+                          import("../Dashboards.jsx").then((m) => m.showDashboard(a.dashboard)),
+                        )}
+                      >
+                        Open the dashboard
+                      </button>
+                    )}
+                  </div>
+                </div>
               </li>
             );
           })}
-        </ul>
-      ) : (
-        <p className="muted">Nothing applied yet: choose a draft and Apply it.</p>
+        </ol>
       )}
-      <button
-        className="btn secondary"
-        onClick={() => {
-          wz().view = "drafts";
-          update();
-        }}
-      >
-        Back to the drafts
-      </button>
+      <div className="row-actions fwz-actions">
+        <button
+          className="btn secondary"
+          onClick={() => {
+            wz().view = "drafts";
+            update();
+          }}
+        >
+          Back to the drafts
+        </button>
+      </div>
     </>
   );
 }

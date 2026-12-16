@@ -26,6 +26,7 @@ import (
 	"time"
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 
 	"workflowstudio/internal/aishim"
 	"workflowstudio/internal/safeenv"
@@ -244,7 +245,7 @@ func (s *Store) write(exts []Extension) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.Path())
+	return fsutil.Replace(tmp, s.Path())
 }
 
 // List returns saved script extensions merged with the workspace's ext:*

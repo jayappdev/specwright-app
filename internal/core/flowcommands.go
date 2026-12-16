@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/textutil"
 )
 
@@ -97,7 +98,7 @@ func (h *Hub) approveCommandTexts(root string, cmds []string) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, h.approvalsPath())
+	return fsutil.Replace(tmp, h.approvalsPath())
 }
 
 // flowCommands lists the command steps of f with their approval for the project.

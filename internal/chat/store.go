@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/fsutil"
 )
 
 // Dir is where sessions are kept, relative to the project.
@@ -269,7 +270,7 @@ func (s *Store) write(d string, sess Session) error {
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(d, "session.json"))
+	return fsutil.Replace(tmp, filepath.Join(d, "session.json"))
 }
 
 // Get reads a session.

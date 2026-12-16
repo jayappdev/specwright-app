@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/fsutil"
 )
 
 // The finished project can be downloaded as one zip: the Spec Kit project
@@ -206,7 +207,7 @@ func (h *Hub) ExportProjectZip(dest string, withContext bool) (ZipResult, error)
 		os.Remove(tmp.Name())
 		return res, err
 	}
-	if err := os.Rename(tmp.Name(), dest); err != nil {
+	if err := fsutil.Replace(tmp.Name(), dest); err != nil {
 		os.Remove(tmp.Name())
 		return res, err
 	}

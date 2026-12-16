@@ -33,6 +33,7 @@ import (
 	"strings"
 	"time"
 	"workflowstudio/internal/features"
+	"workflowstudio/internal/fsutil"
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/bus"
@@ -265,7 +266,7 @@ func (h *Hub) wizSave(root string, s *WizardSession) error {
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return fsutil.Replace(tmp, p)
 }
 
 func (s *WizardSession) normalize() {

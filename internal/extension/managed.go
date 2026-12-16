@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"workflowstudio/internal/fsutil"
 )
 
 // Managed tools are tools an admin publishes for the whole app: they are
@@ -162,7 +164,7 @@ func (s *ManagedStore) write(ts []ManagedTool) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.Path())
+	return fsutil.Replace(tmp, s.Path())
 }
 
 // Put signs and stores e (a new version if it exists).

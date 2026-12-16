@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"workflowstudio/internal/fsutil"
 )
 
 // ListLayout is the arrangement of the Tools and Flows lists.
@@ -72,7 +74,7 @@ func (h *Hub) SaveLayout(l ListLayout) (ListLayout, error) {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return l, err
 	}
-	return l, os.Rename(tmp, p)
+	return l, fsutil.Replace(tmp, p)
 }
 
 func tidyLayout(l ListLayout) ListLayout {

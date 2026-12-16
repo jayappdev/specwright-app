@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 )
 
 const triggerKeyAccount = "FlowWright trigger secrets key"
@@ -168,7 +169,7 @@ func (h *Hub) protectSecretKey(passphrase string) (SecretKeyStatus, error) {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return h.SecretKeyStatus(), err
 	}
-	if err := os.Rename(tmp, h.lockedKeyPath()); err != nil {
+	if err := fsutil.Replace(tmp, h.lockedKeyPath()); err != nil {
 		return h.SecretKeyStatus(), err
 	}
 	// overwrite, then remove the plain copy
