@@ -1276,6 +1276,21 @@ function Applied({ s }) {
                     </button>{" "}
                   </>
                 )}
+                {a.dashboard && (
+                  <>
+                    and the dashboard{" "}
+                    <button
+                      className="link"
+                      title="Open it (Flows › Dashboards)"
+                      onClick={() => {
+                        wz().open = false;
+                        import("../Dashboards.jsx").then((m) => m.showDashboard(a.dashboard));
+                      }}
+                    >
+                      {a.dashboard}
+                    </button>{" "}
+                  </>
+                )}
                 <span className="muted">{new Date(a.at).toLocaleString()}</span>
               </li>
             );
@@ -1315,6 +1330,10 @@ function IntentChips({ i }) {
     i.often === "many" && ["Runs many times", "Values that change between runs become inputs"],
     i.noAI && ["Works without AI", "Drafts may not use AI steps"],
     i.chat && ["Chat afterwards", "Applying also makes a Chatflow to ask about the results"],
+    i.dashboard && [
+      "On a dashboard",
+      "The flow publishes its results, and applying it also makes a dashboard of them",
+    ],
     (i.executed || i.conversation) && [
       "What ran in your conversation",
       i.executed

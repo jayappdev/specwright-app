@@ -16,6 +16,7 @@ import { FilterBar, ActiveChips, emptyValue } from "./dashboards/Filters.jsx";
 import { showFlowRun } from "./flowrun/model.jsx";
 import { AlertsList, SnapshotDialog } from "./dashboards/Alerts.jsx";
 import { VersionsDialog } from "./dashboards/Versions.jsx";
+import { RunsDialog, askAIAbout } from "./dashboards/Runs.jsx";
 import { openFlowInDesigner } from "./flows/model.jsx";
 
 const st = () =>
@@ -278,8 +279,14 @@ async function runAgain(tile = "") {
         (inputs[flow] ||= {})[name] = v;
       }
     } else if (!(await confirmDialog(msg, { title: "Run the flows again?", ok }))) return;
-    const runs = await backend.DashboardRunAgain(d.id, tile ? d.page : "", tile, inputs);
-    toast(runs.length === 1 ? "1 flow is running." : `${runs.length} flows are running.`, "ok");
+    const started = await backend.DashboardRunAgain(d.id, tile ? d.page : "", tile, inputs);
+    const n = started.runs.length,
+      dash = { id: d.id, name: d.view?.dashboard.name || d.id };
+    toast(
+      `Run ${started.id}: ${n === 1 ? "1 flow is" : n + " flows are"} running. Its runs are under ⋯ › Runs.`,
+      "ok",
+      started.id ? { label: "Ask AI about it", run: () => askAIAbout(dash, started.id) } : null,
+    );
     loadView();
   } catch (e) {
     toast(errMsg(e), "error");
@@ -764,7 +771,9 @@ export function Dashboards() {
                 label="More for this dashboard"
                 items={[
                   ["Snapshot or send…", () => ((d.snapOpen = true), update())],
+                  ["Runs…", () => ((d.runsOpen = true), update())],
                   ["Versions…", () => ((d.versionsOpen = true), update())],
+                  ["Ask AI to change it…", () => askAIAbout({ id: d.id, name: v?.dashboard.name || d.id })],
                   ["Pin this page to Home", () => pin(pageDesign?.id)],
                   ["New dashboard…", newDashboard],
                   ["Describe a new one…", describeIt, { disabled: !!d.drafting }],
@@ -836,6 +845,12 @@ export function Dashboards() {
             d.versionsOpen = false;
             loadDashboards().then(() => loadView());
           }}
+        />
+      )}
+      {d.runsOpen && v && (
+        <RunsDialog
+          dash={{ id: d.id, name: v.dashboard.name }}
+          onClose={() => ((d.runsOpen = false), update())}
         />
       )}
       {d.drafting && <p className="db-note">The AI is drafting your dashboard…</p>}

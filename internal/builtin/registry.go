@@ -682,7 +682,21 @@ var registry = []Tool{
 			"dashboard": p("string", "The dashboard's id or name"),
 			"dataset":   p("string", "The dataset as flow/name (or its name alone)"),
 			"filters":   map[string]any{"description": "Filter values by filter id or label, e.g. {\"team\": \"Ops\"}"},
+			"run":       p("string", "A dashboard run's id (dr-…): the data as that run left it (default the newest)"),
 		}, "dashboard", "dataset")},
+	{Name: "dashboard_design", Title: "Dashboard design", Group: "chart", ReadOnly: true, run: dashboardDesign,
+		Desc: "Read one of the project's dashboards (the Dashboards screen): its whole design as JSON (pages, tiles, filters, alerts), the datasets its tiles read with their columns and newest values, how to change it, and with run (dr-…) one of its runs: when it ran, why, how each flow run went, and the data as that run left it. Read-only. Read it before you talk about a dashboard or change it with dashboard_edit.",
+		Schema: obj(map[string]any{
+			"dashboard": p("string", "The dashboard's id or name"),
+			"run":       p("string", "A dashboard run's id (dr-…): the data as that run left it (default as it is now)"),
+		}, "dashboard")},
+	{Name: "dashboard_edit", Title: "Change a dashboard", Group: "chart", ReadOnly: false, run: dashboardEdit,
+		Desc: "Change one of the project's dashboards: give its whole new design (the JSON dashboard_design gave, with your changes) and one line saying what you changed and why. The app checks it, saves it and keeps the design it replaces as a version, so the person can restore it from the dashboard's Versions. Change only what the person asked for; keep the ids of tiles you keep.",
+		Schema: obj(map[string]any{
+			"dashboard": p("string", "The dashboard's id or name"),
+			"design":    map[string]any{"description": "The whole new design: the dashboard object from dashboard_design (or its JSON text), changed"},
+			"change":    p("string", "What you changed and why, in one line, e.g. \"Added a chart of open tickets by team\""),
+		}, "dashboard", "design", "change")},
 	{Name: "presentation", Title: "Presentation", Group: "chart", run: presentationTool,
 		Desc: "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, a picture, columns, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). Flow Studio shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slides do not scroll: when one holds too much, the page starts with a comment naming it (<!-- presentation: slide 4 … -->); split that slide and make the deck again. Slide fields, layouts, styles and examples: app_guide topic tools.",
 		Schema: obj(map[string]any{

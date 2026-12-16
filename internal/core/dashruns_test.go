@@ -24,11 +24,18 @@ func TestDashboardRunAgainInBackground(t *testing.T) {
 	}
 	notes, unsub := h.Bus.Subscribe(16, func(e bus.Event) bool { return e.Type == "notify" })
 	defer unsub()
-	runs, err := h.DashboardRunAgain(d.ID, "", "", nil)
-	if err != nil || len(runs) != 1 {
-		t.Fatalf("run again: %v %v", runs, err)
+	started, err := h.DashboardRunAgain(d.ID, "", "", nil)
+	if err != nil || len(started.Runs) != 1 || !dashboard.ValidRunID(started.ID) {
+		t.Fatalf("run again: %+v %v", started, err)
 	}
+	runs := started.Runs
 	st := waitFlow(t, h, runs[0], func(s FlowRunState) bool { return s.Status == "done" || s.Status == "failed" })
+	// the dashboard run is kept, with its flow run and how it went
+	dr, err := h.DashboardRuns(d.ID)
+	if err != nil || len(dr) != 1 || dr[0].ID != started.ID || dr[0].Why != "Run again" || len(dr[0].Flows) != 1 ||
+		dr[0].Flows[0].Run != st.ID || dr[0].Flows[0].Name != st.FlowName || dr[0].Status != st.Status {
+		t.Fatalf("dashboard runs: %+v %v", dr, err)
+	}
 	if !st.Options.Background || st.Options.Review != "marked" || st.Options.Trigger == nil || st.Options.Trigger.Kind != "dashboard" {
 		t.Fatalf("options: %+v", st.Options)
 	}

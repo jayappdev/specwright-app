@@ -228,4 +228,5 @@ func RemoveExtras(root, id string) {
 	}
 	_ = os.Remove(notesPath(root, id))
 	_ = os.RemoveAll(versionsDir(root, id))
+	_ = os.RemoveAll(runsDir(root, id))
 }

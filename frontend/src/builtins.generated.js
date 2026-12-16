@@ -3164,6 +3164,10 @@ export const BUILTINS = [
         },
         "filters": {
           "description": "Filter values by filter id or label, e.g. {\"team\": \"Ops\"}"
+        },
+        "run": {
+          "description": "A dashboard run's id (dr-…): the data as that run left it (default the newest)",
+          "type": "string"
         }
       },
       "required": [
@@ -3173,6 +3177,61 @@ export const BUILTINS = [
       "type": "object"
     },
     "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "dashboard_design",
+    "title": "Dashboard design",
+    "group": "chart",
+    "description": "Read one of the project's dashboards (the Dashboards screen): its whole design as JSON (pages, tiles, filters, alerts), the datasets its tiles read with their columns and newest values, how to change it, and with run (dr-…) one of its runs: when it ran, why, how each flow run went, and the data as that run left it. Read-only. Read it before you talk about a dashboard or change it with dashboard_edit.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dashboard": {
+          "description": "The dashboard's id or name",
+          "type": "string"
+        },
+        "run": {
+          "description": "A dashboard run's id (dr-…): the data as that run left it (default as it is now)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dashboard"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
+    "name": "dashboard_edit",
+    "title": "Change a dashboard",
+    "group": "chart",
+    "description": "Change one of the project's dashboards: give its whole new design (the JSON dashboard_design gave, with your changes) and one line saying what you changed and why. The app checks it, saves it and keeps the design it replaces as a version, so the person can restore it from the dashboard's Versions. Change only what the person asked for; keep the ids of tiles you keep.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "description": "What you changed and why, in one line, e.g. \"Added a chart of open tickets by team\"",
+          "type": "string"
+        },
+        "dashboard": {
+          "description": "The dashboard's id or name",
+          "type": "string"
+        },
+        "design": {
+          "description": "The whole new design: the dashboard object from dashboard_design (or its JSON text), changed"
+        }
+      },
+      "required": [
+        "dashboard",
+        "design",
+        "change"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
     "enabled": true
   },
   {

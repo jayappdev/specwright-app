@@ -73,11 +73,14 @@ func refresh(ctx context.Context, h *core.Hub, ref string, run bool, w io.Writer
 				fmt.Fprintf(w, "  %s: not run, %s\n", f.Name, f.Skip)
 			}
 		}
-		runs, err := h.DashboardRunAgain(id, "", "", nil)
+		started, err := h.DashboardRunAgain(id, "", "", nil)
 		if err != nil {
 			return fail(err)
 		}
-		for _, r := range runs {
+		if started.ID != "" {
+			fmt.Fprintf(w, "  Run %s\n", started.ID)
+		}
+		for _, r := range started.Runs {
 			for {
 				st, err := h.FlowRun(r)
 				if err != nil || (st.Status != "running" && st.Status != "review" && st.Status != "scheduled") {

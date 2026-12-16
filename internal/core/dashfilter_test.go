@@ -64,7 +64,7 @@ func TestDashboardFiltersAndVariants(t *testing.T) {
 		t.Fatalf("the filter fills the input: %+v", plan.Flows[0])
 	}
 	runs, err := h.DashboardRunAgain(d.ID, "", "", map[string]map[string]string{"weekly": {"n": "12"}})
-	if err != nil || len(runs) != 1 {
+	if err != nil || len(runs.Runs) != 1 {
 		t.Fatalf("run again: %v %v", runs, err)
 	}
 	for dl := time.Now().Add(5 * time.Second); time.Now().Before(dl) && stat(one("n", "12")).Value != "14"; time.Sleep(30 * time.Millisecond) {

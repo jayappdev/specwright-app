@@ -8703,7 +8703,10 @@ export function createMockBackend(methods) {
       const s = wizGet(id);
       wizProgress(s, "drafts", `Making ${n} draft flows from the ${s.plan ? "plan" : "request"}`);
       await wait(1500);
-      const r = designFlows({ prompt: s.request + " " + (fb || "") });
+      // the person wants the results on a dashboard: told to the designer
+      // as the app's WizIntent brief does
+      const dash = s.intent?.dashboard ? " Show the results on a dashboard." : "";
+      const r = designFlows({ prompt: s.request + dash + " " + (fb || "") });
       const made = r.options.slice(0, Math.max(1, Math.min(4, n || 3))).map((o) => wizAddDraft(s, o));
       wizLog(
         s,
@@ -8806,7 +8809,18 @@ export function createMockBackend(methods) {
       }
       db.flows[f.id] = f;
       d.applied = f.id;
-      s.applied = [...(s.applied || []), { draft: d.id, flow: f.id, at: now() }];
+      // see its results on a dashboard (core WizardApply, Intent.Dashboard)
+      const ap = { draft: d.id, flow: f.id, at: now() };
+      if (it.dashboard) {
+        try {
+          const dash = await this.DashboardFromFlow(f.id);
+          ap.dashboard = dash.id;
+          starts += `, and the dashboard ${dash.name} to see its results`;
+        } catch (e) {
+          s.notes = [...(s.notes || []), `The dashboard could not be made: ${e.message}.`];
+        }
+      }
+      s.applied = [...(s.applied || []), ap];
       s.phase = "applied";
       wizLog(s, "apply", `You applied ${d.title} v${d.version} as the flow ${f.name}${starts}`);
       wizSave(s);

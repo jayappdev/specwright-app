@@ -503,6 +503,27 @@ export function dashboardMethods(db, persist) {
     ],
   };
   db.dash.versions ||= {};
+  // one earlier run of the sample dashboard, for its Runs list
+  db.dash.runs ||= {
+    "ops-this-week": [
+      {
+        id: "dr-20261215-090002-4c1e",
+        at: new Date(Date.now() - 26 * H).toISOString(),
+        why: "its schedule",
+        status: "failed",
+        flows: [
+          { flow: "weekly-tickets", name: "Weekly tickets", run: "run-weekly-tickets-1", status: "done" },
+          {
+            flow: "usage-rollup",
+            name: "Usage roll-up",
+            run: "run-usage-rollup-1",
+            status: "failed",
+            error: "Fetch usage: the server answered 503",
+          },
+        ],
+      },
+    ],
+  };
   db.dash.pins ||= [
     { dashboard: "ops-this-week", page: "p1", tile: "t1" },
     { dashboard: "ops-this-week", page: "p3" },
@@ -739,6 +760,26 @@ export function dashboardMethods(db, persist) {
     const d = D().boards[id];
     if (!d) throw new Error(`no dashboard "${id}"`);
     return d;
+  };
+  // keepRun: a dashboard run for the flow runs it started (core recordRun),
+  // newest first, the last 50; its id ("" when nothing started)
+  const keepRun = (id, why, runs, page = "", tile = "") => {
+    if (!runs.length) return "";
+    const t = new Date(),
+      rid =
+        "dr-" +
+        t.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-") +
+        "-" +
+        Math.random().toString(16).slice(2, 6).padEnd(4, "0");
+    const flows = runs.map((run) => {
+      const f = Object.keys(D().data.flows).find((k) => run.startsWith("run-" + k + "-")) || "";
+      return { flow: f, name: D().data.flows[f]?.name || f, run, status: "done" };
+    });
+    const list = ((D().runs ||= {})[id] ||= []);
+    list.unshift({ id: rid, at: t.toISOString(), why, page, tile, status: "done", flows });
+    list.splice(50);
+    persist();
+    return rid;
   };
   const normalize = (d) => {
     d.pages = d.pages?.length ? d.pages : [{ id: "p1", title: "Overview", tiles: [] }];
@@ -1290,7 +1331,7 @@ export function dashboardMethods(db, persist) {
     },
     async DashboardRunAgain(id, page, tile, inputs) {
       const plan = await this.DashboardRunPlan(id, page, tile, {});
-      return plan.flows
+      const runs = plan.flows
         .filter((f) => !f.skip)
         .map((f) => {
           const set = Object.entries(D().data.sets).find(([k]) => k.startsWith(f.id + "/"))?.[1];
@@ -1302,6 +1343,12 @@ export function dashboardMethods(db, persist) {
           persist();
           return "run-" + f.id + "-" + Date.now();
         });
+      return { id: keepRun(id, "Run again", runs, page, tile), runs };
+    },
+    // a dashboard's runs, newest first (core DashboardRuns)
+    async DashboardRuns(id) {
+      board(id);
+      return clone((D().runs || {})[id] || []);
     },
     async DashboardRunFlow(id, flow, inputs) {
       const d = board(id);
@@ -1310,7 +1357,9 @@ export function dashboardMethods(db, persist) {
         .some((t) => t.click?.flow === flow || t.layers?.some((l) => l.click?.flow === flow));
       if (!named) throw new Error(`no click on this dashboard runs "${flow}"`);
       if (D().data.flows[flow]) D().data.flows[flow].last = { state: "done", at: now() };
-      return "run-" + flow + "-" + Date.now() + (inputs ? "" : "");
+      const run = "run-" + flow + "-" + Date.now() + (inputs ? "" : "");
+      keepRun(id, "a click", [run]);
+      return run;
     },
     async LoadDashboardCSS(id) {
       board(id);
