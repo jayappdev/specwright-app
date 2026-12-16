@@ -113,23 +113,31 @@ const dashExamples = (src) =>
         "Add a chart of the biggest numbers to the dashboard",
       ];
 
-const pg = () =>
-  (S.pg ||= {
-    prompt: "",
-    tools: true,
-    ask: true,
-    model: "",
-    runs: [],
-    sel: "",
-    loaded: false,
-    parents: [],
-    // what the conversation is connected to (components/Sources.jsx), as on
-    // Flows › Start, and its switches
-    sources: [],
-    guide: true,
-    web: true,
-    perm: "reads", // what the AI may do without asking (components/PermMode.jsx)
-  });
+// The screen's state. Other screens open a run here by setting S.pg.sel
+// before this screen has made its state, so the defaults fill in whatever
+// is missing rather than only a state that is not there at all: a state
+// without sources crashed the Sources menu.
+const PG_DEFAULTS = () => ({
+  prompt: "",
+  tools: true,
+  ask: true,
+  model: "",
+  runs: [],
+  sel: "",
+  loaded: false,
+  parents: [],
+  // what the conversation is connected to (components/Sources.jsx), as on
+  // Flows › Start, and its switches
+  sources: [],
+  guide: true,
+  web: true,
+  perm: "reads", // what the AI may do without asking (components/PermMode.jsx)
+});
+const pg = () => {
+  const p = (S.pg ||= {});
+  for (const [k, v] of Object.entries(PG_DEFAULTS())) if (p[k] === undefined) p[k] = v;
+  return p;
+};
 
 // Ask AI's switches in the + menu: the guide, the web, and every project
 // tool ("tools", on by default here)

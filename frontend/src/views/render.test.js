@@ -25,3 +25,21 @@ describe("large screens", () => {
     });
   }
 });
+
+// Other screens ("Watch in the playground", "Full details in the
+// playground") open a run in Ask AI before it has made its state: the screen
+// must fill in the rest, or its Sources menu crashes on the missing sources.
+describe("Ask AI opened from another screen", () => {
+  it("renders with only the run to show in its state", async () => {
+    const { S } = await import("../store.js");
+    const before = S.pg;
+    S.pg = { loaded: false, sel: "run-1" };
+    try {
+      const html = renderToString(createElement(Playground));
+      expect(html).toMatch(/<[a-z]/);
+      expect(S.pg.sources).toEqual([]);
+    } finally {
+      S.pg = before;
+    }
+  });
+});

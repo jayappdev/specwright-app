@@ -656,7 +656,11 @@ export function onHubEvent(e) {
     }
     // a run the Playground list does not have yet (a trigger's or an
     // agent's): it reads the list again
-    if ((e.type === "run.start" || e.type === "run.end") && S.pg && !S.pg.runs.some((x) => x.id === e.run_id))
+    if (
+      (e.type === "run.start" || e.type === "run.end") &&
+      S.pg?.runs &&
+      !S.pg.runs.some((x) => x.id === e.run_id)
+    )
       S.pgStale = true;
   }
   // a flow run started or ended, or published data: an open dashboard reads again
