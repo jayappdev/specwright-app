@@ -742,8 +742,9 @@ export function Editor({ onSaved } = {}) {
         <p className="banner kn-edit-note">
           You are editing its name, description and sources: the original files it indexes. The condensed
           copies are made from them, so after changing sources or files, <b>Index</b> it, then{" "}
-          <b>Condense again</b> (only changed parts are redone). To change a condensed copy itself, use{" "}
-          <b>Review</b> on its card.
+          <b>Condense again</b> (only changed parts are redone; copies you edited are kept unless you choose
+          otherwise). To change a condensed copy itself (its sections, their order, or the whole page), use{" "}
+          <b>View</b> on its card, then the <b>Condensed copy</b> tab.
         </p>
       )}
       <label className="field">
