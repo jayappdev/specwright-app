@@ -638,6 +638,9 @@ export function onHubEvent(e) {
     if ((e.type === "run.start" || e.type === "run.end") && S.pg && !S.pg.runs.some((x) => x.id === e.run_id))
       S.pgStale = true;
   }
+  // a flow run started or ended, or published data: an open dashboard reads again
+  if (e.type === "dashboard.data" || e.type === "run.start" || e.type === "run.end")
+    S.dashTick = (S.dashTick || 0) + 1;
   // slices.md written or ticked: the slice count follows
   if ((e.type === "fs.write" || e.type === "fs.edit") && /(^|\/)slices\.md$/.test(e.path || "")) loadSlices();
   switch (e.type) {

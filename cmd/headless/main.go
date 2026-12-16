@@ -11,6 +11,8 @@
 //	headless -workspace ./shop -track bugfix -input reproduce="Orders fail…" -approve auto
 //	headless -workspace . -flow release-notes -input version=1.4 -approve auto -json
 //	headless -workspace . -flows      list the flows and their inputs
+//	headless -workspace . -dashboards list the dashboards and the datasets they read
+//	headless -workspace . -snapshot ops -out ops.html   a dashboard as one static HTML file
 //	headless -workspace . -serve      run the project's schedules and triggers until stopped
 //	headless -workspace . -test all   run the flows' saved tests (no tools, no AI): for CI
 //	headless -runs                    list recorded runs
@@ -70,7 +72,8 @@ type options struct {
 	speed                                           float64
 	skInit, skProject, track                        string
 	flow, review, each, test                        string
-	listFlows, serve                                bool
+	listFlows, serve, listDash                      bool
+	snapshot, out                                   string
 	timeout                                         int
 	inputs                                          multi
 }
@@ -101,6 +104,9 @@ func parseOptions(args []string) (*options, error) {
 	fs.Var(&o.inputs, "input", "a step's input as <step id>=<text>, or with -flow a flow input as <name>=<value> (@file reads a file) (repeatable)")
 	fs.StringVar(&o.flow, "flow", "", "run a saved flow (its id or name) and exit")
 	fs.BoolVar(&o.listFlows, "flows", false, "list the workspace's flows and their inputs, and exit")
+	fs.BoolVar(&o.listDash, "dashboards", false, "list the workspace's dashboards and the datasets they read, and exit")
+	fs.StringVar(&o.snapshot, "snapshot", "", "write a dashboard (its id or name), every page with its data now, as one static HTML file, and exit")
+	fs.StringVar(&o.out, "out", "", "with -snapshot: the file to write (default: <id>.html; - for standard output)")
 	fs.StringVar(&o.review, "review", "", "with -flow: pause for review after none | marked | ai | each steps (default: none with -approve auto or stop, ai with prompt)")
 	fs.StringVar(&o.each, "each", "", "with -flow: run once per item of an input, as <name>[:lines|json|csv]")
 	fs.IntVar(&o.timeout, "timeout", 0, "with -flow: stop the run after this many minutes (0: no limit)")
@@ -158,6 +164,12 @@ func run(args []string) int {
 	}
 	if o.listFlows {
 		return listFlows(h, os.Stdout)
+	}
+	if o.listDash {
+		return listDashboards(h, os.Stdout)
+	}
+	if o.snapshot != "" {
+		return snapshot(h, o.snapshot, o.out, os.Stdout)
 	}
 	if o.test != "" {
 		return testFlows(h, o.test, os.Stdout, o.asJSON)

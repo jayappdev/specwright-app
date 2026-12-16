@@ -1,0 +1,341 @@
+package dashboard
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
+)
+
+// Dashboard is a saved design: pages of tiles, each tile showing a dataset.
+type Dashboard struct {
+	Version     int       `json:"version"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description,omitempty"`
+	Pages       []Page    `json:"pages"`
+	Updated     time.Time `json:"updated,omitzero"`
+}
+
+// Page is one screen of a dashboard, its tiles in reading order.
+type Page struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Tiles []Tile `json:"tiles"`
+}
+
+// Tile is one box on a page.
+type Tile struct {
+	ID    string `json:"id"`
+	Type  string `json:"type"` // TileTypes
+	Title string `json:"title,omitempty"`
+	// W: width in twelfths of the page (3, 4, 6, 8, 12); H: height in rows
+	W    int      `json:"w,omitempty"`
+	H    int      `json:"h,omitempty"`
+	Data *Binding `json:"data,omitempty"`
+	// Value: what a stat shows, and a chart's measure: count(), sum(col),
+	// avg(col), min(col), max(col), or a column (its first row's value).
+	// Empty: a value dataset's value, else count().
+	Value string `json:"value,omitempty"`
+	// Chart: bar (categories) | column | line | trend (Value over the
+	// dataset's past results); By: the column that names each bar
+	Chart string `json:"chart,omitempty"`
+	By    string `json:"by,omitempty"`
+	// Columns: a table's columns (empty: all of them)
+	Columns []string `json:"columns,omitempty"`
+	// Text: a text tile's markdown, with {{value}}, {{count}}, {{at}}
+	// and {{row.<column>}} (the first row); empty: the dataset's text
+	Text string `json:"text,omitempty"`
+	// Flows: a status tile's flows (empty: those of the page's tiles)
+	Flows []string `json:"flows,omitempty"`
+	// FreshHours: data older than this says how old it is (0: never)
+	FreshHours int `json:"freshHours,omitempty"`
+	// Missing: with no new data, keep the last good data with a note
+	// (last-good, the default), show the note only (message), or hide the
+	// tile (hide)
+	Missing string `json:"missing,omitempty"`
+	// Empty: what to say when the dataset has no rows
+	Empty string `json:"empty,omitempty"`
+}
+
+// Binding is the dataset a tile reads.
+type Binding struct {
+	Flow    string `json:"flow"`
+	Dataset string `json:"dataset"`
+}
+
+// Tile types, chart kinds and what to do without new data.
+var (
+	TileTypes     = []string{"stat", "table", "chart", "text", "status"}
+	ChartKinds    = []string{"bar", "column", "line", "trend"}
+	MissingModes  = []string{"last-good", "message", "hide"}
+	TileWidths    = []int{3, 4, 6, 8, 12}
+	Dir           = apphome.ProjectRel("dashboards")
+	errNoName     = errors.New("a dashboard needs a name")
+	maxTiles      = 60
+	maxPages      = 20
+	dashboardIDRE = flow.IDRE
+)
+
+// Path of a dashboard file.
+func Path(root, id string) string { return apphome.ProjectDir(root, "dashboards", id+".json") }
+
+// Summary is a dashboard in a list.
+type Summary struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+	Pages   int       `json:"pages"`
+	Tiles   int       `json:"tiles"`
+	Updated time.Time `json:"updated"`
+}
+
+// List returns the project's dashboards, by name.
+func List(root string) ([]Summary, error) {
+	ents, err := os.ReadDir(apphome.ProjectDir(root, "dashboards"))
+	if errors.Is(err, os.ErrNotExist) {
+		return []Summary{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := []Summary{}
+	for _, e := range ents {
+		id, ok := strings.CutSuffix(e.Name(), ".json")
+		if e.IsDir() || !ok {
+			continue
+		}
+		d, err := Load(root, id)
+		if err != nil {
+			continue
+		}
+		s := Summary{ID: d.ID, Name: d.Name, Pages: len(d.Pages), Updated: d.Updated}
+		for _, p := range d.Pages {
+			s.Tiles += len(p.Tiles)
+		}
+		out = append(out, s)
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out, nil
+}
+
+// Load reads a dashboard.
+func Load(root, id string) (*Dashboard, error) {
+	if !dashboardIDRE.MatchString(id) {
+		return nil, fmt.Errorf("no dashboard %q", id)
+	}
+	b, err := os.ReadFile(Path(root, id))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("no dashboard %q", id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var d Dashboard
+	if err := json.Unmarshal(b, &d); err != nil {
+		return nil, fmt.Errorf("dashboard %s is not readable: %v", id, err)
+	}
+	if d.ID == "" {
+		d.ID = id
+	}
+	d.Normalize()
+	return &d, nil
+}
+
+// New is an empty dashboard with one page, under an id not yet used.
+func New(root, name string) (*Dashboard, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, errNoName
+	}
+	base := flow.Slug(name)
+	if base == "" {
+		base = "dashboard"
+	}
+	id := base
+	for i := 2; ; i++ {
+		if _, err := os.Stat(Path(root, id)); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		id = fmt.Sprintf("%s-%d", base, i)
+	}
+	d := &Dashboard{Version: 1, ID: id, Name: name, Pages: []Page{{ID: "p1", Title: "Overview", Tiles: []Tile{}}}}
+	return d, Save(root, d)
+}
+
+// Save checks and stores a dashboard.
+func Save(root string, d *Dashboard) error {
+	d.Normalize()
+	if issues := Check(d); len(issues) > 0 {
+		return errors.New(strings.Join(issues, " "))
+	}
+	d.Version = 1
+	d.Updated = time.Now()
+	if err := os.MkdirAll(filepath.Dir(Path(root, d.ID)), 0o755); err != nil {
+		return err
+	}
+	return fsutil.WriteJSON(Path(root, d.ID), d, 0o644)
+}
+
+// Delete removes a dashboard.
+func Delete(root, id string) error {
+	if !dashboardIDRE.MatchString(id) {
+		return fmt.Errorf("no dashboard %q", id)
+	}
+	err := os.Remove(Path(root, id))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// Normalize fills defaults: sizes, ids, a first page.
+func (d *Dashboard) Normalize() {
+	d.Name = strings.TrimSpace(d.Name)
+	if len(d.Pages) == 0 {
+		d.Pages = []Page{{ID: "p1", Title: "Overview"}}
+	}
+	pageIDs := map[string]bool{}
+	for i := range d.Pages {
+		p := &d.Pages[i]
+		if p.ID == "" || pageIDs[p.ID] {
+			p.ID = freeID("p", pageIDs)
+		}
+		pageIDs[p.ID] = true
+		if strings.TrimSpace(p.Title) == "" {
+			p.Title = fmt.Sprintf("Page %d", i+1)
+		}
+		if p.Tiles == nil {
+			p.Tiles = []Tile{}
+		}
+	}
+	tileIDs := map[string]bool{}
+	for i := range d.Pages {
+		for j := range d.Pages[i].Tiles {
+			t := &d.Pages[i].Tiles[j]
+			if t.ID == "" || tileIDs[t.ID] {
+				t.ID = freeID("t", tileIDs)
+			}
+			tileIDs[t.ID] = true
+			if !slices.Contains(TileWidths, t.W) {
+				t.W = defaultWidth(t.Type)
+			}
+			t.H = min(max(t.H, 1), 8)
+			if t.Type == "chart" && t.Chart == "" {
+				t.Chart = "bar"
+			}
+		}
+	}
+}
+
+func defaultWidth(typ string) int {
+	switch typ {
+	case "stat":
+		return 3
+	case "status":
+		return 4
+	}
+	return 6
+}
+
+func freeID(prefix string, used map[string]bool) string {
+	for i := 1; ; i++ {
+		id := fmt.Sprintf("%s%d", prefix, i)
+		if !used[id] {
+			return id
+		}
+	}
+}
+
+// Check lists what is wrong with a dashboard, in words for the person.
+func Check(d *Dashboard) []string {
+	var out []string
+	if !dashboardIDRE.MatchString(d.ID) {
+		out = append(out, fmt.Sprintf("The id %q is not usable as a file name.", d.ID))
+	}
+	if d.Name == "" {
+		out = append(out, "A dashboard needs a name.")
+	}
+	if len(d.Pages) > maxPages {
+		out = append(out, fmt.Sprintf("A dashboard has at most %d pages.", maxPages))
+	}
+	for _, p := range d.Pages {
+		if len(p.Tiles) > maxTiles {
+			out = append(out, fmt.Sprintf("The page %q has more than %d tiles.", p.Title, maxTiles))
+		}
+		for _, t := range p.Tiles {
+			name := t.Title
+			if name == "" {
+				name = t.Type + " tile"
+			}
+			if !slices.Contains(TileTypes, t.Type) {
+				out = append(out, fmt.Sprintf("%q is not a kind of tile.", t.Type))
+				continue
+			}
+			if t.Type != "status" && t.Data != nil && (!flow.IDRE.MatchString(t.Data.Flow) || !flow.DatasetNameRE.MatchString(t.Data.Dataset)) {
+				out = append(out, fmt.Sprintf("The tile %q reads a dataset that is not named properly.", name))
+			}
+			if t.Type == "chart" && !slices.Contains(ChartKinds, t.Chart) {
+				out = append(out, fmt.Sprintf("The tile %q: %q is not a kind of chart.", name, t.Chart))
+			}
+			if t.Missing != "" && !slices.Contains(MissingModes, t.Missing) {
+				out = append(out, fmt.Sprintf("The tile %q: %q is not a choice for missing data.", name, t.Missing))
+			}
+			if _, _, err := parseMeasure(t.Value); err != nil {
+				out = append(out, fmt.Sprintf("The tile %q: %v.", name, err))
+			}
+			for _, f := range t.Flows {
+				if !flow.IDRE.MatchString(f) {
+					out = append(out, fmt.Sprintf("The tile %q names a flow %q that cannot exist.", name, f))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Datasets lists the datasets a dashboard reads (flow/name), once each.
+func (d *Dashboard) Datasets() []Binding {
+	var out []Binding
+	for _, p := range d.Pages {
+		for _, t := range p.Tiles {
+			if t.Data != nil && !slices.Contains(out, *t.Data) {
+				out = append(out, *t.Data)
+			}
+		}
+	}
+	return out
+}
+
+// Page returns the page with id (the first when id is "" or unknown).
+func (d *Dashboard) Page(id string) *Page {
+	for i := range d.Pages {
+		if d.Pages[i].ID == id {
+			return &d.Pages[i]
+		}
+	}
+	if len(d.Pages) == 0 {
+		return nil
+	}
+	return &d.Pages[0]
+}
+
+// Tile finds a tile on any page.
+func (d *Dashboard) Tile(id string) *Tile {
+	for i := range d.Pages {
+		for j := range d.Pages[i].Tiles {
+			if d.Pages[i].Tiles[j].ID == id {
+				return &d.Pages[i].Tiles[j]
+			}
+		}
+	}
+	return nil
+}

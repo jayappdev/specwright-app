@@ -227,6 +227,9 @@ type Node struct {
 	// Review pauses the run after this step so the user can accept,
 	// iterate or stop.
 	Review bool `json:"review,omitempty"`
+	// Publish makes the step's result a dataset dashboards can show
+	// (publish.go); nil: it is not published.
+	Publish *Publish `json:"publish,omitempty"`
 	// What happens when the step fails (tool, ai, context and an AI
 	// decision; see retry.go): Retries runs it again up to this many times,
 	// waiting RetryDelay seconds before the first retry and twice as long
@@ -812,6 +815,7 @@ func (c *validator) checkNode(n Node) {
 	}
 	c.checkOnError(n)
 	c.checkParallel(n)
+	c.checkPublish(n)
 }
 
 // checkToolStep: a Tool step: its tool, its required parameters, and that it uses what comes before it.

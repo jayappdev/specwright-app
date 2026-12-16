@@ -75,4 +75,6 @@ designed flow.
 | **Agent** | `internal/agent` (`Driver`: `claude`, `copilot`, `mock`) | the AI command-line tool that does the work |
 | **Metrics**, hours saved | `core/system.go` (`Metrics`, `MetricsIn`), the ledger in `internal/store` | usage, cost and time saved |
 | results folder | `core/results.go` (`WriteRunResults`) | a run's prompt, answer, tool calls and outputs as files |
+| **Dashboard**, tile, page | `internal/dashboard` (`Dashboard`, `Tile`, `Resolve`), `core/dashboards.go` | pages of tiles that show what flows published |
+| **Dataset** | `flow.Publish`, `dashboard.Record` | a step's result, kept from each run under a name, for dashboards |
 | **Runner window** | `Hub.OpenRunnerWindow`, `RunnerFlow` | a window that runs a single flow |

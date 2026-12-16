@@ -120,6 +120,7 @@
 @import "./styles/metrics/hours-guide.css" layer(metrics);
 @import "./styles/metrics/value.css" layer(metrics);
 @import "./styles/metrics/hours-charts.css" layer(metrics);
+@import "./styles/metrics/dashboards.css" layer(metrics);
 @import "./styles/report/change-report.css" layer(report);
 @import "./styles/report/autopilot-slices.css" layer(report);
 @import "./styles/report/code-changes.css" layer(report);

@@ -38,6 +38,7 @@ import {
 import { seed } from "./mock/fixtures/seed.js";
 import { demoUsage } from "./mock/fixtures/usage.js";
 import { zipStore } from "./mock/zip.js";
+import { dashboardMethods } from "./mock/dashboards.js";
 import { MOCK_BASE, mockCodeMap } from "./mock/fixtures/codemap.js";
 import { GH_SAMPLE } from "./mock/fixtures/github.js";
 import { RUNTIMES, pickRuntime, makeDraft } from "./mock/tools.js";
@@ -4362,6 +4363,7 @@ export function createMockBackend(methods) {
     return out;
   };
   const api = {
+    ...dashboardMethods(db, persist), // mock/dashboards.js
     kind: "mock",
     on(cb) {
       listeners.add(cb);

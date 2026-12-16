@@ -1,0 +1,512 @@
+// @ts-nocheck: the browser preview's stand-in data is not type checked (jsconfig.json).
+// Dashboards in the browser preview: sample datasets (as if flows had
+// published them) and the same tile views the Go backend makes
+// (internal/dashboard/view.go), with their notes for missing, old or
+// failed data.
+import { clone, now } from "./util.js";
+
+const H = 3600e3;
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
+const TEAMS = ["Payments", "Search", "Mobile", "Platform", "Data"];
+const WORDS = [
+  "Refund stuck",
+  "Slow search on EU",
+  "Crash on launch",
+  "Wrong currency",
+  "Export timeout",
+  "Push not delivered",
+];
+
+function sampleData() {
+  const rows = Array.from({ length: 58 }, (_, i) => ({
+    id: "OPS-" + (400 + i * 3),
+    title: WORDS[i % WORDS.length],
+    team: TEAMS[(i * 7) % 5],
+    age: ((i * 13) % 31) + 1,
+    cost: ((i * 397) % 2400) + 50,
+  }));
+  const hist = (vals, hoursApart, base) =>
+    vals.map((v, i) => ({
+      value: v,
+      at: ago((vals.length - 1 - i) * hoursApart * H + base),
+      run: "run-" + i,
+    }));
+  return {
+    flows: {
+      "weekly-tickets": { name: "Weekly tickets", last: { state: "done", at: ago(2 * 60e3) } },
+      "ci-health": { name: "CI health", last: { state: "done", at: ago(40 * 60e3) } },
+      "usage-rollup": {
+        name: "Usage roll-up",
+        last: { state: "failed", at: ago(30 * 60e3), error: "Fetch usage timed out" },
+      },
+      "sla-check": { name: "SLA check" },
+    },
+    sets: {
+      "weekly-tickets/open-tickets": {
+        step: "Open tickets",
+        format: "rows",
+        columns: ["id", "title", "team", "age", "cost"],
+        records: hist([41, 44, 43, 47, 49, 52, 58], 24, 2 * 60e3).map((h, i, all) => ({
+          ...h,
+          rows: i === all.length - 1 ? rows : rows.slice(0, h.value),
+        })),
+      },
+      "ci-health/pass-rate": {
+        step: "Pass rate",
+        format: "value",
+        records: hist([97, 96, 98, 97, 95, 96], 24, 40 * 60e3),
+      },
+      "usage-rollup/spend": {
+        step: "Spend",
+        format: "value",
+        records: hist([9.8, 11.2, 12.9, 14.2], 24, 26 * H),
+        attempt: {
+          run: "run-usage-9",
+          at: ago(30 * 60e3),
+          status: "failed",
+          error: "Fetch usage timed out",
+          stepTitle: "Fetch usage",
+        },
+      },
+      "sla-check/breaches": { step: "Breaches", format: "rows", columns: ["ticket", "hours"], records: [] },
+    },
+  };
+}
+
+function sampleDashboard() {
+  const b = (flow, dataset) => ({ flow, dataset });
+  return {
+    version: 1,
+    id: "ops-this-week",
+    name: "Ops this week",
+    updated: now(),
+    pages: [
+      {
+        id: "p1",
+        title: "Overview",
+        tiles: [
+          {
+            id: "t1",
+            type: "stat",
+            title: "Open tickets",
+            w: 3,
+            h: 2,
+            data: b("weekly-tickets", "open-tickets"),
+          },
+          {
+            id: "t2",
+            type: "stat",
+            title: "Builds passing (%)",
+            w: 3,
+            h: 2,
+            data: b("ci-health", "pass-rate"),
+          },
+          {
+            id: "t3",
+            type: "stat",
+            title: "AI spend this week ($)",
+            w: 3,
+            h: 2,
+            data: b("usage-rollup", "spend"),
+          },
+          { id: "t4", type: "stat", title: "SLA breaches", w: 3, h: 2, data: b("sla-check", "breaches") },
+          {
+            id: "t5",
+            type: "chart",
+            chart: "bar",
+            title: "Open tickets by team",
+            w: 6,
+            h: 4,
+            by: "team",
+            data: b("weekly-tickets", "open-tickets"),
+          },
+          {
+            id: "t6",
+            type: "table",
+            title: "Open tickets",
+            w: 6,
+            h: 4,
+            columns: ["id", "title", "team", "age"],
+            data: b("weekly-tickets", "open-tickets"),
+          },
+          {
+            id: "t7",
+            type: "chart",
+            chart: "trend",
+            title: "Open tickets over the last runs",
+            w: 8,
+            h: 3,
+            data: b("weekly-tickets", "open-tickets"),
+          },
+          { id: "t8", type: "status", title: "Flows behind this page", w: 4, h: 3 },
+        ],
+      },
+      {
+        id: "p2",
+        title: "Notes",
+        tiles: [
+          {
+            id: "t9",
+            type: "text",
+            title: "This week",
+            w: 12,
+            h: 2,
+            text: "**{{count}}** tickets are open; the oldest has waited **{{max.age}} days**.\n\nFirst in the list: {{row.id}} ({{row.title}}).",
+            data: b("weekly-tickets", "open-tickets"),
+          },
+        ],
+      },
+    ],
+  };
+}
+
+const MEASURE = /^(count|sum|avg|min|max)\(\s*([^()]*?)\s*\)$/;
+const num = (v) => {
+  if (typeof v === "number") return v;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  const f = parseFloat(String(v ?? "").replace(/[$€£¥,%\s]/g, ""));
+  return isFinite(f) ? f : null;
+};
+function measureRows(rows, expr) {
+  const m = String(expr || "").match(MEASURE);
+  if (!expr || m?.[1] === "count") return rows.length;
+  if (!m) return rows[0]?.[expr];
+  const vals = rows.map((r) => num(r[m[2]])).filter((x) => x != null);
+  if (!vals.length) return m[1] === "sum" ? 0 : null;
+  if (m[1] === "sum") return vals.reduce((a, b) => a + b, 0);
+  if (m[1] === "avg") return vals.reduce((a, b) => a + b, 0) / vals.length;
+  return m[1] === "min" ? Math.min(...vals) : Math.max(...vals);
+}
+const measure = (set, rec, expr) =>
+  set.format === "value" && !expr ? rec.value : measureRows(rec.rows || [], expr);
+export const fmtValue = (v) =>
+  v == null ? "" : typeof v === "number" ? (Math.round(v * 100) / 100).toLocaleString("en-US") : String(v);
+const agoText = (iso) => {
+  const d = Date.now() - Date.parse(iso);
+  if (d < 60e3) return "just now";
+  if (d < H) return Math.floor(d / 60e3) + " min ago";
+  if (d < 24 * H) return Math.floor(d / H) === 1 ? "an hour ago" : Math.floor(d / H) + " hours ago";
+  if (d < 48 * H) return "yesterday";
+  return Math.floor(d / 24 / H) + " days ago";
+};
+const whenText = (iso) => {
+  const t = new Date(iso),
+    d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 24 / H);
+  const hm = t.toTimeString().slice(0, 5);
+  return d === 0 ? "today " + hm : d === 1 ? "yesterday " + hm : t.toDateString().slice(0, 10);
+};
+
+function rowsPage(set, rec, cols, q) {
+  const size = q.size > 0 && q.size <= 500 ? q.size : 25,
+    columns = cols?.length ? cols : set.columns || [];
+  let hits = rec?.rows || [];
+  const words = String(q.search || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length) {
+    hits = hits.filter((r) => {
+      const all = columns.map((c) => String(r[c] ?? "").toLowerCase()).join("\t");
+      return words.every((w) => all.includes(w));
+    });
+  }
+  if (q.sort) {
+    hits = [...hits].sort((a, b) => {
+      const x = num(a[q.sort]),
+        y = num(b[q.sort]);
+      const c = x != null && y != null ? x - y : String(a[q.sort]).localeCompare(String(b[q.sort]));
+      return q.desc ? -c : c;
+    });
+  }
+  const pages = Math.max(1, Math.ceil(hits.length / size)),
+    page = Math.min(Math.max(q.page || 1, 1), pages);
+  return {
+    columns,
+    rows: hits.slice((page - 1) * size, page * size).map((r) => columns.map((c) => fmtCell(r[c]))),
+    total: hits.length,
+    page,
+    size,
+  };
+}
+const fmtCell = (v) => (v == null ? "" : String(v));
+
+export function dashboardMethods(db, persist) {
+  db.dash ||= { data: sampleData(), boards: { "ops-this-week": sampleDashboard() } };
+  const D = () => db.dash;
+  const flowInfo = (id) => {
+    const f = D().data.flows[id];
+    if (!f) return { id, name: id, exists: false };
+    return {
+      id,
+      name: f.name,
+      exists: true,
+      lastRun: f.last ? "run-" + id : "",
+      lastState: f.last?.state || "",
+      lastAt: f.last?.at || "",
+      lastError: f.last?.error || "",
+    };
+  };
+  const view = (t) => {
+    const v = {
+      id: t.id,
+      type: t.type,
+      title: t.title || "",
+      w: t.w || 6,
+      h: t.h || 2,
+      state: "ok",
+      chart: t.chart,
+    };
+    if (t.type === "status") {
+      return v;
+    }
+    if (!t.data)
+      return { ...v, state: "waiting", note: "Pick a dataset for this tile.", tone: "info", action: "edit" };
+    const fi = flowInfo(t.data.flow),
+      set = D().data.sets[t.data.flow + "/" + t.data.dataset];
+    Object.assign(v, { flow: fi.id, flowName: fi.name });
+    if (!fi.exists || !set)
+      return {
+        ...v,
+        state: "waiting",
+        tone: "error",
+        action: "edit",
+        note: `The flow "${t.data.flow}" is gone, so this tile has no data. Pick another dataset.`,
+      };
+    const hist = [...set.records].reverse(),
+      rec = hist[0],
+      a = set.attempt;
+    if (!rec) {
+      v.state = t.missing === "hide" ? "hidden" : "waiting";
+      return a
+        ? {
+            ...v,
+            note: "No data yet: the last run of " + fi.name + " failed.",
+            tone: "warn",
+            action: "open-run",
+            actionRun: a.run,
+          }
+        : { ...v, note: `No data yet: ${fi.name} has not run.`, tone: "info", action: "run" };
+    }
+    Object.assign(v, { run: rec.run, at: rec.at, ago: agoText(rec.at) });
+    const wrong = (need) =>
+      Object.assign(v, {
+        state: "waiting",
+        tone: "error",
+        action: "edit",
+        note: `This dataset is ${{ rows: "a table", value: "one value", text: "text" }[set.format]}; ${need}.`,
+      });
+    if (t.type === "stat") {
+      const val = measure(set, rec, t.value);
+      v.value = fmtValue(val);
+      if (typeof num(val) === "number") {
+        v.number = num(val);
+        const prev = hist[1] && num(measure(set, hist[1], t.value));
+        if (prev) v.change = (v.number - prev) / Math.abs(prev);
+        v.spark = hist
+          .slice(0, 12)
+          .reverse()
+          .map((r) => num(measure(set, r, t.value)))
+          .filter((x) => x != null);
+      }
+    } else if (t.type === "chart") {
+      if (t.chart === "trend") {
+        v.points = [...hist].reverse().map((r) => ({
+          label: new Date(r.at).toDateString().slice(4, 10),
+          value: num(measure(set, r, t.value)) ?? 0,
+        }));
+      } else if (set.format !== "rows") wrong("a bar, column or line chart needs a table (or choose Trend)");
+      else {
+        const by = t.by || set.columns[0],
+          groups = new Map();
+        for (const r of rec.rows)
+          groups.set(String(r[by] ?? ""), [...(groups.get(String(r[by] ?? "")) || []), r]);
+        v.points = [...groups].map(([label, rs]) => ({ label, value: num(measureRows(rs, t.value)) ?? 0 }));
+      }
+      if (v.state === "ok" && !v.points?.length)
+        Object.assign(v, { state: "empty", note: t.empty || "Nothing to chart." });
+    } else if (t.type === "table") {
+      if (set.format !== "rows") wrong("a table tile needs rows");
+      else {
+        v.table = rowsPage(set, rec, t.columns, { page: 1, size: Math.max(5, Math.min((t.h || 2) * 4, 50)) });
+        if (!v.table.total) Object.assign(v, { state: "empty", note: t.empty || "No rows." });
+      }
+    } else if (t.type === "text") {
+      const rows = rec.rows || [];
+      v.text = (t.text || (set.format === "value" ? fmtValue(rec.value) : rec.text || "")).replace(
+        /\{\{\s*([\w.\- ]+?)\s*\}\}/g,
+        (m, name) => {
+          if (name === "count") return String(rows.length);
+          if (name === "value") return fmtValue(measure(set, rec, ""));
+          if (name === "at") return new Date(rec.at).toLocaleString();
+          if (name.startsWith("row.")) return fmtCell(rows[0]?.[name.slice(4)]);
+          const [fn, col] = name.split(".");
+          if (["sum", "avg", "min", "max"].includes(fn)) return fmtValue(measureRows(rows, `${fn}(${col})`));
+          return m;
+        },
+      );
+    }
+    if (a && a.run !== rec.run && Date.parse(a.at) > Date.parse(rec.at) && a.status !== "done") {
+      Object.assign(v, {
+        note: `From ${whenText(rec.at)}. The last run of ${fi.name} failed at ${a.stepTitle}: ${a.error}`,
+        tone: "warn",
+        action: "open-run",
+        actionRun: a.run,
+      });
+      if (t.missing === "hide") v.state = "hidden";
+      if (t.missing === "message")
+        return { ...v, state: "waiting", value: "", points: undefined, table: undefined, text: "" };
+    } else if (t.freshHours > 0 && Date.now() - Date.parse(rec.at) > t.freshHours * H) {
+      Object.assign(v, {
+        note: `${agoText(rec.at).replace(" ago", "")} old: ${fi.name} has not run since.`,
+        tone: "warn",
+        action: "run",
+      });
+    }
+    return v;
+  };
+  const board = (id) => {
+    const d = D().boards[id];
+    if (!d) throw new Error(`no dashboard "${id}"`);
+    return d;
+  };
+  const normalize = (d) => {
+    d.pages = d.pages?.length ? d.pages : [{ id: "p1", title: "Overview", tiles: [] }];
+    let n = 0;
+    const used = new Set(d.pages.flatMap((p) => p.tiles.map((t) => t.id)));
+    for (const p of d.pages)
+      for (const t of p.tiles) {
+        if (!t.id) {
+          while (used.has("t" + ++n));
+          t.id = "t" + n;
+          used.add(t.id);
+        }
+        if (![3, 4, 6, 8, 12].includes(t.w)) t.w = t.type === "stat" ? 3 : t.type === "status" ? 4 : 6;
+        t.h = Math.min(Math.max(t.h || 1, 1), 8);
+        if (t.type === "chart" && !t.chart) t.chart = "bar";
+      }
+    return d;
+  };
+  return {
+    async Dashboards() {
+      return Object.values(D().boards)
+        .map((d) => ({
+          id: d.id,
+          name: d.name,
+          pages: d.pages.length,
+          tiles: d.pages.reduce((a, p) => a + p.tiles.length, 0),
+          updated: d.updated,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async LoadDashboard(id) {
+      return clone(board(id));
+    },
+    async NewDashboard(name) {
+      name = String(name || "").trim();
+      if (!name) throw new Error("a dashboard needs a name");
+      const base =
+        name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || "dashboard";
+      let id = base;
+      for (let i = 2; D().boards[id]; i++) id = base + "-" + i;
+      D().boards[id] = {
+        version: 1,
+        id,
+        name,
+        pages: [{ id: "p1", title: "Overview", tiles: [] }],
+        updated: now(),
+      };
+      persist();
+      return clone(D().boards[id]);
+    },
+    async SaveDashboard(d) {
+      if (!String(d.name || "").trim()) throw new Error("A dashboard needs a name.");
+      for (const p of d.pages || [])
+        for (const t of p.tiles || [])
+          if (t.value && /\(/.test(t.value) && !MEASURE.test(t.value))
+            throw new Error(
+              `The tile "${t.title || t.type}": "${t.value}" is not a measure: use count(), sum(column), avg(column), min(column), max(column) or a column.`,
+            );
+      const saved = normalize({ ...clone(d), updated: now() });
+      D().boards[saved.id] = saved;
+      persist();
+      return clone(saved);
+    },
+    async DeleteDashboard(id) {
+      delete D().boards[id];
+      persist();
+    },
+    async DashboardView(id, page) {
+      const d = board(id),
+        p = d.pages.find((x) => x.id === page) || d.pages[0];
+      const tiles = p.tiles.map((t) => {
+        const v = view(t);
+        if (t.type === "status") {
+          const ids = t.flows?.length
+            ? t.flows
+            : [...new Set(p.tiles.filter((x) => x.data).map((x) => x.data.flow))];
+          v.flows = ids.map(flowInfo);
+        }
+        return v;
+      });
+      const behind = tiles.filter((t) => t.tone === "warn").length;
+      return {
+        dashboard: clone(d),
+        page: { id: p.id, title: p.title, tiles },
+        read: now(),
+        summary: behind
+          ? (behind === 1 ? "1 tile is" : behind + " tiles are") + " not from the newest run"
+          : "",
+      };
+    },
+    async DashboardRows(id, tile, q) {
+      const t = board(id)
+        .pages.flatMap((p) => p.tiles)
+        .find((x) => x.id === tile);
+      if (!t?.data) throw new Error("no such table on this dashboard");
+      const set = D().data.sets[t.data.flow + "/" + t.data.dataset];
+      return rowsPage(set || {}, set?.records.at(-1), t.columns, q || {});
+    },
+    async DashboardSnapshot(id) {
+      const d = board(id),
+        rel = `.codegen/dashboards/snapshots/${id}-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.html`;
+      const tiles = d.pages.flatMap((p) => p.tiles.map(view));
+      const esc = (s) =>
+        String(s ?? "").replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      db.files[rel] =
+        `<!doctype html><meta charset="utf-8"><title>${esc(d.name)}</title><h1>${esc(d.name)}</h1>` +
+        tiles
+          .map((t) => `<section><h3>${esc(t.title)}</h3><p>${esc(t.value || t.note || "")}</p></section>`)
+          .join("");
+      persist();
+      return rel;
+    },
+    async Datasets() {
+      return Object.entries(D().data.sets).map(([key, s]) => {
+        const [flow, name] = key.split("/"),
+          last = s.records.at(-1);
+        return {
+          flow,
+          flowName: D().data.flows[flow]?.name || flow,
+          name,
+          step: name,
+          stepTitle: s.step,
+          format: s.format,
+          at: last?.at || "",
+          rows: last?.rows?.length || 0,
+          columns: s.columns || [],
+          numbers: (s.columns || []).filter(
+            (c) =>
+              last?.rows?.length && last.rows.every((r) => r[c] == null || r[c] === "" || num(r[c]) != null),
+          ),
+          value: s.format === "value" && last ? fmtValue(last.value) : "",
+        };
+      });
+    },
+  };
+}

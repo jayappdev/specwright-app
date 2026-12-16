@@ -73,6 +73,7 @@ import {
 } from "./Fields.jsx";
 import { Field, Preview } from "./parts.jsx";
 import { OnErrorEditor, onErrorSummary } from "./OnError.jsx";
+import { PublishEditor, publishSummary } from "./PublishEditor.jsx";
 import { PerItemEditor } from "./PerItem.jsx";
 export { loopFromInputs } from "./model.jsx";
 
@@ -1073,6 +1074,7 @@ function StepInspector({ n }) {
     n.model && "model " + n.model,
     n.review && "pauses for review",
     onErrorSummary(n),
+    publishSummary(n),
     n.note && "has a note",
   ]
     .filter(Boolean)
@@ -1764,6 +1766,7 @@ function StepInspector({ n }) {
             {(n.type === "ai" || n.type === "improve") && <LessonsEditor n={n} />}
             {aiStep(n) && <StepGuidance n={n} set={set} />}
             <OnErrorEditor n={n} set={set} />
+            <PublishEditor n={n} set={set} />
             {n.type !== "chat" && (
               <label className="check fl-review">
                 <input
