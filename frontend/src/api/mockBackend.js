@@ -4386,6 +4386,33 @@ export function createMockBackend(methods) {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
+    // the browser preview has every feature; ?features=chats,askai (or
+    // "none") previews a build with only those (internal/features)
+    async Features() {
+      const all = [
+        { id: "dashboards", label: "Dashboards" },
+        { id: "knowledge", label: "Knowledge base creation" },
+        { id: "chats", label: "Chats" },
+        { id: "askai", label: "Ask AI" },
+        { id: "automate", label: "Automate this as a flow" },
+        { id: "aidesigner", label: "AI Flow Designer" },
+      ];
+      const want =
+        typeof location === "undefined" ? null : new URLSearchParams(location.search).get("features");
+      const on =
+        want == null
+          ? all.map((f) => f.id)
+          : all.map((f) => f.id).filter((id) => want.split(",").includes(id));
+      const name =
+        want == null
+          ? "Development"
+          : on.length === all.length
+            ? "Owner edition"
+            : on.length
+              ? "Custom"
+              : "Core";
+      return { name, on, all, signed: false, problem: "", commit: "" };
+    },
     async Info() {
       return {
         version: "0.1.0-mock",

@@ -13,7 +13,7 @@ import { ModelPicker } from "../../ModelPicker.jsx";
 import { stepRef, toolRef, isBuiltin, loopInfo } from "../../lib/flowNames.js";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "../../api/backend.js";
-import { S, update, toast, errMsg } from "../../store.js";
+import { S, update, toast, errMsg, featureOn } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { AttachBar, onPasteAttach } from "../../Attachments.jsx";
 import { SkillPicker } from "../../components/SkillPicker.jsx";
@@ -1766,7 +1766,7 @@ function StepInspector({ n }) {
             {(n.type === "ai" || n.type === "improve") && <LessonsEditor n={n} />}
             {aiStep(n) && <StepGuidance n={n} set={set} />}
             <OnErrorEditor n={n} set={set} />
-            <PublishEditor n={n} set={set} />
+            {featureOn("dashboards") && <PublishEditor n={n} set={set} />}
             {n.type !== "chat" && (
               <label className="check fl-review">
                 <input

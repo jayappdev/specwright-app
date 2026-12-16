@@ -53,8 +53,10 @@ ui-build:
 	npm --prefix frontend run build
 
 # --- app --------------------------------------------------------------------
+# FEATURES=chats,askai (or all: the owner's build, with SPECWRIGHT_OWNER_KEY);
+# none: the core app (go run ./scripts/edition -list)
 build:
-	wails build
+	wails build -ldflags "$$(go run ./scripts/edition -features '$(FEATURES)')"
 
 # browser preview of the UI on http://localhost:5173 (mock backend)
 dev:

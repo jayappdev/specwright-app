@@ -24,6 +24,8 @@ import {
   toastHold,
   toastRelease,
   toastAct,
+  loadEdition,
+  viewOn,
 } from "./store.js";
 import { applyAppearance, onSystemThemeChange, resolveTheme } from "./theme.js";
 import { Icon, Pill, Tabs, TabPanel } from "./ui.jsx";
@@ -255,6 +257,7 @@ async function boot() {
   backend.on(queueHubEvent);
   reportFocus();
   loadPendingQuestions(); // questions asked before this window opened
+  await loadEdition(); // what this build has, before any screen shows it
   S.info = await backend.Info().catch(() => null);
   // who is signed in to GitHub (else git's user.name), for greetings (not waited for: gh can be slow)
   backend
@@ -296,7 +299,10 @@ export function App() {
   useApp();
   const isWide = useSyncExternalStore(onWide, wide);
   S.railOpen = S.rail ? S.rail === "open" : isWide;
-  useCommandPalette(NAV, toggleRail);
+  useCommandPalette(
+    NAV.filter((v) => viewOn(v.id)),
+    toggleRail,
+  );
   // the app (or a flow's window) crashed last time: say so, once, with the report
   useEffect(() => {
     showLastCrash();
@@ -403,6 +409,8 @@ export function App() {
         </main>
       </div>
     );
+  // a screen this build does not have (a link, Back, a remembered tab): Home
+  if (!viewOn(S.view)) S.view = "home";
   const view = viewOf(S.view) || VIEWS[0];
   const sec = sectionOf(S.view);
   if (sec) lastTab[sec] = S.view;
@@ -783,7 +791,7 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
         onClass="on"
         label={sec.label}
         idBase="sec"
-        items={sec.views.map((id, i) => {
+        items={sec.views.filter(viewOn).map((id, i) => {
           const step = sec.steps && i < sec.steps;
           return {
             id,

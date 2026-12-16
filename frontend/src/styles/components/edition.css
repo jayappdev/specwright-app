@@ -1,0 +1,19 @@
+/* Settings › About this build (components/EditionAbout.jsx) */
+.edition-list {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.edition-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.edition-list li.on svg {
+  color: var(--ok);
+}
+.edition-list li.off {
+  color: var(--muted);
+}

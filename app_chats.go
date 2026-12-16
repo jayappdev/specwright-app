@@ -6,6 +6,7 @@ package main
 import (
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/core"
+	"workflowstudio/internal/features"
 	"workflowstudio/internal/memory"
 )
 
@@ -16,26 +17,41 @@ func (a *App) Chatflows() ([]core.ChatflowInfo, error) { return ok(a.hub.Chatflo
 
 // ChatSessions lists a Chatflow's chat sessions ("" for all).
 func (a *App) ChatSessions(flowID string) ([]chat.Session, error) {
+	if err := gate(features.Chats); err != nil {
+		return nil, err
+	}
 	return ok(a.hub.ChatSessions(flowID))
 }
 
 // ChatSession reads one chat session.
 func (a *App) ChatSession(flowID, id string) (chat.Session, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Session{}, err
+	}
 	return ok(a.hub.ChatSession(flowID, id))
 }
 
 // ChatMessages reads a chat session's conversation.
 func (a *App) ChatMessages(flowID, id string) ([]chat.Message, error) {
+	if err := gate(features.Chats); err != nil {
+		return nil, err
+	}
 	return ok(a.hub.ChatMessages(flowID, id))
 }
 
 // ChatCatalog lists a chat session's indexed data: tables and documents.
 func (a *App) ChatCatalog(flowID, id string) ([]chat.Entry, error) {
+	if err := gate(features.Chats); err != nil {
+		return nil, err
+	}
 	return ok(a.hub.ChatCatalog(flowID, id))
 }
 
 // ChatData reads one of a chat session's data items.
 func (a *App) ChatData(flowID, id, name string) (string, error) {
+	if err := gate(features.Chats); err != nil {
+		return "", err
+	}
 	return ok(a.hub.ChatData(flowID, id, name))
 }
 
@@ -81,6 +97,9 @@ func (a *App) ExportChatMemory(flowID string) (string, error) { return a.hub.Exp
 
 // ChatRecipeMatch finds a saved query that answers a question being typed.
 func (a *App) ChatRecipeMatch(flowID, question string) (*core.RecipeMatch, error) {
+	if err := gate(features.Chats); err != nil {
+		return nil, err
+	}
 	return a.hub.ChatRecipeMatch(flowID, question)
 }
 
@@ -91,6 +110,9 @@ func (a *App) FlowFromRecipe(flowID, recipeID string) (string, error) {
 
 // RunChatRecipe answers with a saved query, without the AI.
 func (a *App) RunChatRecipe(flowID, id, recipeID string) (chat.Message, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Message{}, err
+	}
 	return a.hub.RunChatRecipe(flowID, id, recipeID)
 }
 
@@ -118,42 +140,73 @@ func (a *App) ChatMemoryHints(flowID string) (core.ChatMemoryHints, error) {
 }
 
 func (a *App) StartChatSession(flowID string, inputs map[string]string) (chat.Session, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Session{}, err
+	}
 	return ok(a.hub.StartChatSession(flowID, inputs))
 }
 
 // SendChatMessage asks the session's AI a question (with attached files: their data names).
 func (a *App) SendChatMessage(flowID, id, text string, files []string) (chat.Message, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Message{}, err
+	}
 	return ok(a.hub.SendChatMessage(flowID, id, text, files))
 }
 
 // AttachChatFile keeps a file attached to a chat session (base64 content).
 func (a *App) AttachChatFile(flowID, id, name, content string) (chat.Data, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Data{}, err
+	}
 	return ok(a.hub.AttachChatFile(flowID, id, name, content))
 }
 
 // RefreshChatSession runs a chat session's setup again.
 func (a *App) RefreshChatSession(flowID, id string) (chat.Session, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Session{}, err
+	}
 	return ok(a.hub.RefreshChatSession(flowID, id))
 }
 
 // StopChatMessage stops the answer being written.
-func (a *App) StopChatMessage(flowID, id string) error { return a.hub.StopChatMessage(flowID, id) }
+func (a *App) StopChatMessage(flowID, id string) error {
+	if err := gate(features.Chats); err != nil {
+		return err
+	}
+	return a.hub.StopChatMessage(flowID, id)
+}
 
 // RenameChatSession renames a chat session.
 func (a *App) RenameChatSession(flowID, id, title string) (chat.Session, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Session{}, err
+	}
 	return ok(a.hub.RenameChatSession(flowID, id, title))
 }
 
 // DeleteChatSession removes a chat session.
-func (a *App) DeleteChatSession(flowID, id string) error { return a.hub.DeleteChatSession(flowID, id) }
+func (a *App) DeleteChatSession(flowID, id string) error {
+	if err := gate(features.Chats); err != nil {
+		return err
+	}
+	return a.hub.DeleteChatSession(flowID, id)
+}
 
 // ArchiveChatSession archives (or restores) a chat session.
 func (a *App) ArchiveChatSession(flowID, id string, archived bool) (chat.Session, error) {
+	if err := gate(features.Chats); err != nil {
+		return chat.Session{}, err
+	}
 	return ok(a.hub.ArchiveChatSession(flowID, id, archived))
 }
 
 // ExportChatSession writes a chat session as Markdown and returns its path.
 func (a *App) ExportChatSession(flowID, id string) (string, error) {
+	if err := gate(features.Chats); err != nil {
+		return "", err
+	}
 	return ok(a.hub.ExportChatSession(flowID, id))
 }
 

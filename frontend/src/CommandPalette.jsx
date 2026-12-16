@@ -7,7 +7,7 @@
 // views in sidebar order. Both are ignored while another dialog is open.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { backend } from "./api/backend.js";
-import { S, update } from "./store.js";
+import { S, update, featureOn } from "./store.js";
 import { register, listShortcuts } from "./shortcuts.js";
 
 let commands = () => [];
@@ -28,37 +28,43 @@ export function useCommandPalette(views, toggleRail) {
       S.view = view;
       update();
     };
+    // what this build has (store featureOn): the others are not offered
+    const keep = (x) => !x.feature || featureOn(x.feature);
     out.push(
-      {
-        id: "new:flow",
-        label: "New flow",
-        hint: "Create · ⌘N",
-        run: () => import("./views/Flows.jsx").then((m) => m.createFlow()),
-      },
-      {
-        id: "new:flow-ai",
-        label: "New flow with AI",
-        hint: "Create",
-        run: () => {
-          go("flows");
-          import("./views/flows/FlowWizard.jsx").then((m) => m.openWizard());
+      ...[
+        {
+          id: "new:flow",
+          label: "New flow",
+          hint: "Create · ⌘N",
+          run: () => import("./views/Flows.jsx").then((m) => m.createFlow()),
         },
-      },
-      {
-        id: "new:tool",
-        label: "New tool",
-        hint: "Create",
-        run: () => import("./views/Tools.jsx").then((m) => m.newTool(false)),
-      },
-      {
-        id: "new:prompt",
-        label: "Ask AI (new conversation)",
-        hint: "Create",
-        run: () => {
-          if (S.pg) Object.assign(S.pg, { sel: "", prompt: "" });
-          go("playground");
+        {
+          id: "new:flow-ai",
+          feature: "aidesigner",
+          label: "New flow with AI",
+          hint: "Create",
+          run: () => {
+            go("flows");
+            import("./views/flows/FlowWizard.jsx").then((m) => m.openWizard());
+          },
         },
-      },
+        {
+          id: "new:tool",
+          label: "New tool",
+          hint: "Create",
+          run: () => import("./views/Tools.jsx").then((m) => m.newTool(false)),
+        },
+        {
+          id: "new:prompt",
+          feature: "askai",
+          label: "Ask AI (new conversation)",
+          hint: "Create",
+          run: () => {
+            if (S.pg) Object.assign(S.pg, { sel: "", prompt: "" });
+            go("playground");
+          },
+        },
+      ].filter(keep),
     );
     for (const f of S.cmdFlows || []) {
       out.push({
@@ -67,6 +73,7 @@ export function useCommandPalette(views, toggleRail) {
         hint: "Flows › Designer",
         run: () => import("./views/Flows.jsx").then((m) => m.openFlowInDesigner(f.id)),
       });
+      if (f.chat && !featureOn("chats")) continue;
       out.push({
         id: "run:" + f.id,
         label: (f.chat ? "Start chat with: " : "Run flow: ") + f.name,
@@ -74,7 +81,7 @@ export function useCommandPalette(views, toggleRail) {
         run: () => import("./views/FlowRun.jsx").then((m) => m.openFlowRunner(f.id)),
       });
     }
-    for (const c of S.cmdChats || []) {
+    for (const c of featureOn("chats") ? S.cmdChats || [] : []) {
       if (c.archived) continue;
       out.push({
         id: "chat:" + c.flow + "/" + c.id,
@@ -92,7 +99,7 @@ export function useCommandPalette(views, toggleRail) {
         hint: "Library › Tools",
         run: () => import("./views/tools/model.jsx").then((m) => m.openTool(t)),
       });
-    for (const kb of more.kbs || [])
+    for (const kb of featureOn("knowledge") ? more.kbs || [] : [])
       out.push({
         id: "kb:" + kb.id,
         label: "Open knowledge base: " + (kb.name || kb.id),
@@ -245,13 +252,14 @@ export function openPalette() {
   S.palette = { q: "" };
   update();
   if (S.ws)
-    Promise.all([backend.Flows().catch(() => []), backend.ChatSessions("").catch(() => [])]).then(
-      ([fl, ch]) => {
-        S.cmdFlows = fl || [];
-        S.cmdChats = ch || [];
-        update();
-      },
-    );
+    Promise.all([
+      backend.Flows().catch(() => []),
+      featureOn("chats") ? backend.ChatSessions("").catch(() => []) : [],
+    ]).then(([fl, ch]) => {
+      S.cmdFlows = fl || [];
+      S.cmdChats = ch || [];
+      update();
+    });
   // the rest, as it comes: each list on its own, so a slow one holds none back
   const more = (S.cmdMore = { ...S.cmdMore });
   const load = (k, p) =>

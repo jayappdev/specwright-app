@@ -4,7 +4,7 @@
 // run left it, into a new Ask AI conversation.
 import { useEffect, useState } from "react";
 import { backend } from "../../api/backend.js";
-import { toast, errMsg } from "../../store.js";
+import { toast, errMsg, featureOn } from "../../store.js";
 import { Modal } from "../../ui.jsx";
 import { showFlowRun } from "../flowrun/model.jsx";
 
@@ -41,11 +41,13 @@ export function RunsDialog({ dash, onClose }) {
       closeButton
       className="db-runs-dlg"
     >
-      <p>
-        <button className="btn secondary" onClick={() => (onClose(), askAIAbout(dash))}>
-          Ask AI about it as it is now
-        </button>
-      </p>
+      {featureOn("askai") && (
+        <p>
+          <button className="btn secondary" onClick={() => (onClose(), askAIAbout(dash))}>
+            Ask AI about it as it is now
+          </button>
+        </p>
+      )}
       {list == null ? (
         <p className="muted">Reading…</p>
       ) : !list.length ? (
@@ -81,9 +83,11 @@ export function RunsDialog({ dash, onClose }) {
                   </li>
                 ))}
               </ul>
-              <button className="btn secondary" onClick={() => (onClose(), askAIAbout(dash, r.id, r.at))}>
-                Ask AI about this run
-              </button>
+              {featureOn("askai") && (
+                <button className="btn secondary" onClick={() => (onClose(), askAIAbout(dash, r.id, r.at))}>
+                  Ask AI about this run
+                </button>
+              )}
             </li>
           ))}
         </ol>

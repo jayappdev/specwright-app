@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"workflowstudio/internal/features"
 
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/dashboard"
@@ -74,7 +75,9 @@ func (h *Hub) saveDatasets(root string, f *flow.Flow, st FlowRunState, final, re
 	}
 	h.Bus.Publish(bus.Event{Type: "dashboard.data", RunID: st.ID, Summary: "New data for dashboards from " + f.Name,
 		Data: map[string]any{"flow": f.ID, "datasets": names}})
-	h.checkAlertsFor(root, f.ID, st.ID) // dashalerts.go
+	if features.On(features.Dashboards) {
+		h.checkAlertsFor(root, f.ID, st.ID) // dashalerts.go
+	}
 }
 
 func runStep(st FlowRunState, id string) *FlowStepState {

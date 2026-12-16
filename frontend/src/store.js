@@ -80,6 +80,7 @@ export const S = {
   },
   rail: p.rail || "", // sidebar labels: "open" | "closed" | "" (automatic: open on wide windows)
   info: null,
+  edition: null, // the optional features this build has (featureOn)
   ws: null, // WorkspaceState from the hub
   wsError: "",
   wf: null, // workflow
@@ -499,6 +500,26 @@ export function loadSpecAttention() {
 export async function refreshExtensions() {
   if (!S.ws) return;
   S.ws.extensions = (await backend.Extensions().catch(() => [])) || [];
+  update();
+}
+
+// The optional features this build has (internal/features: fixed when
+// the app is built, never a setting). The screens, menus and buttons of
+// the others are not shown; the backend refuses their calls too. Nothing
+// optional shows until the edition is known (loadEdition, at start).
+export const featureOn = (id) => !!S.edition?.on?.includes(id);
+
+// The screens that belong to an optional feature.
+const VIEW_FEATURE = {
+  dashboards: "dashboards",
+  chats: "chats",
+  playground: "askai",
+  knowledge: "knowledge",
+};
+export const viewOn = (view) => !VIEW_FEATURE[view] || featureOn(VIEW_FEATURE[view]);
+
+export async function loadEdition() {
+  S.edition = await backend.Features().catch(() => null);
   update();
 }
 

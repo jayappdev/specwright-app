@@ -3,7 +3,7 @@
 // goes straight to the place that deals with it.
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
-import { S, update } from "../store.js";
+import { S, update, featureOn } from "../store.js";
 import { Icon, Pill, Skeleton } from "../ui.jsx";
 import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../lib/labels.js";
 import { pill } from "./flowrun/model.jsx";
@@ -19,7 +19,7 @@ export async function loadHome() {
   const h = hs();
   const [flows, chats, runs] = await Promise.all([
     backend.Flows().catch(() => []),
-    backend.ChatSessions("").catch(() => []),
+    featureOn("chats") ? backend.ChatSessions("").catch(() => []) : [],
     backend.FlowRuns(20).catch(() => []),
   ]);
   Object.assign(h, { flows: flows || [], chats: chats || [], runs: runs || [] });
@@ -82,11 +82,11 @@ function gettingStarted() {
     },
     {
       id: "flow",
-      label: "Make a flow: describe it, and the AI builds it",
+      label: featureOn("aidesigner") ? "Make a flow: describe it, and the AI builds it" : "Make a flow",
       done: (h.flows || []).some((f) => !f.chat),
       go: () => open.view("flows"),
     },
-    {
+    featureOn("chats") && {
       id: "chat",
       label: "Chat with your data: a flow with a Chat step",
       done: (h.chats || []).length > 0,
@@ -98,7 +98,7 @@ function gettingStarted() {
       done: !!S.ws?.speckit?.initialized,
       go: () => open.view("inputs"),
     },
-  ];
+  ].filter(Boolean); // the steps of features this build has
 }
 
 export function Home() {
@@ -136,7 +136,7 @@ export function Home() {
         </button>
       </header>
 
-      <Pinned />
+      {featureOn("dashboards") && <Pinned />}
 
       <div className="home-grid">
         <div className="home-col">
@@ -258,31 +258,33 @@ export function Home() {
             )}
           </Section>
 
-          <Section
-            title="Chats"
-            action={
-              <button className="link" onClick={() => open.view("chats")}>
-                All chats
-              </button>
-            }
-          >
-            {chats.length ? (
-              <div className="home-list">
-                {chats.map((c) => (
-                  <Row
-                    key={c.flow + "/" + c.id}
-                    icon={<Icon.chat />}
-                    title={c.title || "New session"}
-                    detail={c.flowName}
-                    meta={<small className="muted">{ago(c.updated)}</small>}
-                    onClick={() => open.chat(c.flow, c.id)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="home-empty muted">No chats yet.</p>
-            )}
-          </Section>
+          {featureOn("chats") && (
+            <Section
+              title="Chats"
+              action={
+                <button className="link" onClick={() => open.view("chats")}>
+                  All chats
+                </button>
+              }
+            >
+              {chats.length ? (
+                <div className="home-list">
+                  {chats.map((c) => (
+                    <Row
+                      key={c.flow + "/" + c.id}
+                      icon={<Icon.chat />}
+                      title={c.title || "New session"}
+                      detail={c.flowName}
+                      meta={<small className="muted">{ago(c.updated)}</small>}
+                      onClick={() => open.chat(c.flow, c.id)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="home-empty muted">No chats yet.</p>
+              )}
+            </Section>
+          )}
         </div>
       </div>
     </section>

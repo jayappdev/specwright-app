@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { openLayer } from "./shortcuts.js";
 import { backend } from "./api/backend.js";
-import { S, update } from "./store.js";
+import { S, update, featureOn } from "./store.js";
 import { Icon } from "./ui.jsx";
 
 export function openNewMenu(anchor) {
@@ -28,6 +28,7 @@ export function NewMenuHost() {
   useEffect(() => {
     if (!m) return;
     setChatflows(null);
+    if (!featureOn("chats")) return; // no Chats in this build
     backend
       .Chatflows()
       .then((l) => setChatflows(l || []))
@@ -84,20 +85,22 @@ export function NewMenuHost() {
       {item(<Icon.workflow />, "Flow", "Steps on a canvas: inputs, tools, AI, outputs", () =>
         import("./views/Flows.jsx").then((x) => x.createFlow()),
       )}
-      {item(<Icon.spark />, "Flow with AI", "Describe it; the AI builds draft flows to try", () => {
-        goView("flows");
-        import("./views/flows/FlowWizard.jsx").then((x) => x.openWizard());
-      })}
+      {featureOn("aidesigner") &&
+        item(<Icon.spark />, "Flow with AI", "Describe it; the AI builds draft flows to try", () => {
+          goView("flows");
+          import("./views/flows/FlowWizard.jsx").then((x) => x.openWizard());
+        })}
       {item(<Icon.tool />, "Tool", "A script the AI and your flows can run", () =>
         import("./views/Tools.jsx").then((x) => x.newTool(false)),
       )}
-      {item(<Icon.playground />, "Ask AI", "A conversation with the AI about this project", () => {
-        if (S.pg) Object.assign(S.pg, { sel: "", prompt: "" });
-        goView("playground");
-      })}
-      <div className="new-sep" role="separator" />
-      <div className="new-head">Chat with</div>
-      {chatflows === null ? (
+      {featureOn("askai") &&
+        item(<Icon.playground />, "Ask AI", "A conversation with the AI about this project", () => {
+          if (S.pg) Object.assign(S.pg, { sel: "", prompt: "" });
+          goView("playground");
+        })}
+      {featureOn("chats") && <div className="new-sep" role="separator" />}
+      {featureOn("chats") && <div className="new-head">Chat with</div>}
+      {!featureOn("chats") ? null : chatflows === null ? (
         <p className="new-note muted">Loading…</p>
       ) : chatflows.length ? (
         chatflows

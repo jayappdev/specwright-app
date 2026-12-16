@@ -47,6 +47,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"workflowstudio/internal/features"
 
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/flow"
@@ -713,8 +714,10 @@ func (h *Hub) checkTriggers(root string) {
 	for _, d := range fire {
 		h.startTriggered(root, d.f, d.t, d.why, nil, nil, 0)
 	}
-	h.checkDashboardSchedules(root) // dashruns.go
-	h.checkAlertsByClock(root)      // dashalerts.go
+	if features.On(features.Dashboards) { // a build without dashboards refreshes none, and checks no alerts
+		h.checkDashboardSchedules(root) // dashruns.go
+		h.checkAlertsByClock(root)      // dashalerts.go
+	}
 	for _, c := range checks {
 		go h.checkWatch(root, c.f, c.t)
 	}

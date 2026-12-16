@@ -3,7 +3,7 @@
 // (or the app's Back) returns here.
 import { FlowFilterBar, FlowGroup, FlowTagChips, flowFilter, groupFlows } from "../../flowLists.jsx";
 import { dragProps } from "../../listLayout.jsx";
-import { S, update } from "../../store.js";
+import { S, update, featureOn } from "../../store.js";
 import { Pager, FilterChips, countBy, pageGroups } from "../../Pager.jsx";
 import { Icon, Skeleton } from "../../ui.jsx";
 import { ago } from "../../lib/time.js";
@@ -121,13 +121,15 @@ export function FlowLibrary({ list, actions }) {
               Paste {S.flowClip.nodes.length} step{S.flowClip.nodes.length === 1 ? "" : "s"} as a flow
             </button>
           )}
-          <button
-            className="btn secondary"
-            title="Describe what you want: the AI works out the requirements with you, plans, and builds draft flows to try"
-            onClick={actions.withAI}
-          >
-            <Icon.spark /> New with AI
-          </button>
+          {featureOn("aidesigner") && (
+            <button
+              className="btn secondary"
+              title="Describe what you want: the AI works out the requirements with you, plans, and builds draft flows to try"
+              onClick={actions.withAI}
+            >
+              <Icon.spark /> New with AI
+            </button>
+          )}
           <button className="btn primary" onClick={actions.create}>
             <Icon.plus /> New flow
           </button>
@@ -173,10 +175,15 @@ export function FlowLibrary({ list, actions }) {
             and transform data between steps, and produce outputs that are saved, shown or passed to a tool.
           </p>
           <div className="row-actions">
-            <button className="btn primary" onClick={actions.withAI}>
-              <Icon.spark /> Describe it to the AI
-            </button>
-            <button className="btn secondary" onClick={actions.create}>
+            {featureOn("aidesigner") && (
+              <button className="btn primary" onClick={actions.withAI}>
+                <Icon.spark /> Describe it to the AI
+              </button>
+            )}
+            <button
+              className={"btn " + (featureOn("aidesigner") ? "secondary" : "primary")}
+              onClick={actions.create}
+            >
               Create a flow
             </button>
             <button className="link" onClick={actions.guide}>

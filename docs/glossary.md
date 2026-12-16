@@ -80,6 +80,7 @@ designed flow.
 | **Alert** (on a dashboard) | `dashboard.Alert`, `core/dashalerts.go` | a rule on a tile's data that tells you or starts a flow when it holds |
 | **Note** (on a tile) | `dashboard.Note`, `dashboard/notes.go` | a few words someone left on a tile or one point of a chart |
 | **Pin** | `core.Pin`, `core/dashextras.go` | a dashboard tile or page shown on Home |
+| **Edition**, **Owner edition**, **Core** | `internal/features` (`Edition`, `Current`, `On`), `scripts/edition`, Settings › About (`components/EditionAbout.jsx`) | which optional features a build has, chosen when it is built; the Owner edition has all of them and is signed with the owner's key; Core has none |
 | **Dashboard run** | `dashboard.Run`, `core/dashruns.go` (`recordRun`, `DashboardRuns`) | one time a dashboard ran its flows, with its own id (`dr-…`) and its flow runs |
 | **Snapshot** | `core/dashsnapshot.go`, the `dashboard_snapshot` tool | a dashboard with its data now, as one HTML, PDF or PNG file |
 | **Runner window** | `Hub.OpenRunnerWindow`, `RunnerFlow` | a window that runs a single flow |

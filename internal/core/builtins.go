@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/extension"
+	"workflowstudio/internal/features"
 	"workflowstudio/internal/textutil"
 )
 
@@ -86,8 +88,32 @@ func policyKeepEnv() []string {
 	return nil
 }
 
+// editionTools are the built-in tools of features a build can leave out
+// (internal/features): an agent gets none of a feature this build has not.
+var editionTools = map[string][]string{
+	features.Dashboards: {"dashboard_snapshot", "dashboard_data", "dashboard_design", "dashboard_edit"},
+	features.Knowledge:  {"save_knowledge"},
+}
+
+// editionOff: the built-in tool is not in this build, and why.
+func editionOff(name string) error {
+	for id, names := range editionTools {
+		if slices.Contains(names, name) {
+			return features.Need(id)
+		}
+	}
+	return nil
+}
+
 func (h *Hub) disabledBuiltins() map[string]bool {
 	out := map[string]bool{}
+	for _, names := range editionTools {
+		for _, n := range names {
+			if editionOff(n) != nil {
+				out[n] = true
+			}
+		}
+	}
 	b, err := os.ReadFile(PolicyPath)
 	if err != nil {
 		return out
@@ -150,6 +176,9 @@ func (h *Hub) Builtins() []extension.BuiltinInfo {
 // RunBuiltin implements extension.Provider: run a built-in tool in the open
 // workspace and record it on the live run.
 func (h *Hub) RunBuiltin(ctx context.Context, name string, args map[string]any) (string, error) {
+	if err := editionOff(name); err != nil {
+		return "", err
+	}
 	if h.disabledBuiltins()[name] {
 		return "", fmt.Errorf("%s is turned off on this computer by policy", name)
 	}

@@ -17,6 +17,7 @@ import { ErrorBoundary } from "../ErrorBoundary.jsx";
 import { BrowserSettings } from "../components/BrowserSettings.jsx";
 import { FolderSettings } from "../components/FolderStorage.jsx";
 import { ModelMultipliers } from "../components/ModelMultipliers.jsx";
+import { EditionAbout } from "../components/EditionAbout.jsx";
 
 // Settings: one place for the app's settings, in tabs. The same settings stay
 // where they were used before too (Run settings on the workflow, Packages &
@@ -31,6 +32,7 @@ const TABS = [
   ["secrets", "Secrets"],
   ["approvals", "Approvals"],
   ["browser", "Signed-in sites"],
+  ["about", "About"],
 ];
 export function openSettings(tab) {
   S.settingsTab = tab;
@@ -357,6 +359,7 @@ export function Appearance() {
         {tab === "folder" && <FolderSettings />}
         {tab === "secrets" && <SecretsSettings />}
         {tab === "approvals" && <ApprovalsSettings />}
+        {tab === "about" && <EditionAbout />}
         {tab === "browser" && (
           <ErrorBoundary name="Signed-in sites" resetKey="browser">
             <BrowserSettings />

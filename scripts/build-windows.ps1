@@ -10,7 +10,15 @@
     scripts\build-windows.ps1 -Installer       also build the NSIS installer
     scripts\build-windows.ps1 -Arch arm64      for Windows on ARM
     scripts\build-windows.ps1 -SignOnly        sign the existing build only
+    scripts\build-windows.ps1 -Features chats,askai   with those optional features
+    scripts\build-windows.ps1 -Features all     every feature: the owner's build,
+                                               signed with the key file in
+                                               $env:SPECWRIGHT_OWNER_KEY
     scripts\build-windows.cmd ...              the same, from cmd or a double-click
+
+  Without -Features the build is the core app: none of the optional
+  features (go run ./scripts/edition -list): dashboards, knowledge, chats,
+  askai, automate, aidesigner. $env:SPECWRIGHT_FEATURES works too.
 
   Needs Go, Node.js (npm) and the Wails CLI; -Installer also needs NSIS
   (makensis). The script checks for them and says how to install what is
@@ -39,7 +47,8 @@ param(
   [switch] $Installer,
   [switch] $SignOnly,
   [string] $CertThumbprint = $env:SPECWRIGHT_SIGN_CERT,
-  [string] $PfxPath = $env:SPECWRIGHT_SIGN_PFX
+  [string] $PfxPath = $env:SPECWRIGHT_SIGN_PFX,
+  [string] $Features = $env:SPECWRIGHT_FEATURES
 )
 
 $ErrorActionPreference = "Stop"
@@ -66,9 +75,12 @@ if (-not $SignOnly) {
   Need "wails" "Install it with: go install github.com/wailsapp/wails/v2/cmd/wails@$wailsVersion"
   if ($Installer) { Need "makensis" "Install NSIS from https://nsis.sourceforge.io/ (or: winget install NSIS.NSIS) and add it to PATH." }
 
-  $wailsArgs = @("build", "-clean", "-platform", "windows/$Arch")
+  # which optional features this build has: fixed in the app (scripts/edition)
+  $flags = & go run ./scripts/edition -features "$Features"
+  if ($LASTEXITCODE -ne 0) { throw "choosing the features failed (exit $LASTEXITCODE)" }
+  $wailsArgs = @("build", "-clean", "-platform", "windows/$Arch", "-ldflags", "$flags")
   if ($Installer) { $wailsArgs += "-nsis" }
-  Write-Host "> wails $($wailsArgs -join ' ')"
+  Write-Host "> wails build -clean -platform windows/$Arch (features: $(if ($Features) { $Features } else { 'core only' }))"
   & wails @wailsArgs
   if ($LASTEXITCODE -ne 0) { throw "wails build failed (exit $LASTEXITCODE)" }
   # the build empties frontend\dist; the placeholder is tracked so a fresh clone compiles

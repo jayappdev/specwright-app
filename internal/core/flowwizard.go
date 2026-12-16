@@ -32,6 +32,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/features"
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/bus"
@@ -641,14 +642,14 @@ func (h *Hub) WizardApply(id, draftID, name string) (FlowState, error) {
 			}
 		}
 	}
-	if s.Intent != nil && s.Intent.Chat { // flowintent.go: chat about its results
+	if s.Intent != nil && s.Intent.Chat && features.On(features.Chats) { // flowintent.go: chat about its results
 		if ap.Chat, err = h.chatflowFor(root, *st.Flow); err != nil {
 			s.Notes = appendOnce(s.Notes, "The Chatflow could not be made: "+err.Error())
 		} else {
 			summary += ", and the Chatflow " + ap.Chat + " to chat about its results"
 		}
 	}
-	if s.Intent != nil && s.Intent.Dashboard { // flowintent.go: see its results on a dashboard
+	if s.Intent != nil && s.Intent.Dashboard && features.On(features.Dashboards) { // flowintent.go: see its results on a dashboard
 		if d, err := h.DashboardFromFlow(st.Flow.ID); err != nil {
 			s.Notes = appendOnce(s.Notes, "The dashboard could not be made: "+err.Error()+".")
 		} else {

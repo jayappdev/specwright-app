@@ -52,6 +52,7 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 | `core` | The Hub: wires everything, the open workspace, and most features' logic. |
 | `crashlog` | Keeps why the app last closed unexpectedly. |
 | `extension` | Tools (`extensions.json`), their approval, the loopback bridge the agents call, the MCP server and the `tool` command. |
+| `features` | Which optional features this build has (dashboards, knowledge base creation, chats, Ask AI, automate, the AI Flow Designer), fixed at build time by `-ldflags` from `scripts/edition`; an owner build with every feature needs the owner's signature. `app_features.go` gates the App calls (`featureOf`), `core` the agent tools and schedules, `store.featureOn` the UI. |
 | `flow` | The flow model: inputs, steps, edges, loops, decisions, output shapes, validation, dry runs. |
 | `flowinputs` | Checks and builds a flow's inputs from what the runner sent, attached files included. |
 | `flowrun` | Runs a flow: its state and the walk over its steps. UI-free (a `Host` interface). |

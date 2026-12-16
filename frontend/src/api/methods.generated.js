@@ -126,6 +126,7 @@ export const METHODS = [
   "ExportTools",
   "ExportTrace",
   "Extensions",
+  "Features",
   "FileChanges",
   "FileCompare",
   "FixCodeMap",

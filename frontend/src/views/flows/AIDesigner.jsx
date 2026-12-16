@@ -11,7 +11,7 @@ import { ModelPicker } from "../../ModelPicker.jsx";
 import { toolRef } from "../../lib/flowNames.js";
 import { useState } from "react";
 import { backend } from "../../api/backend.js";
-import { update, toast, errMsg } from "../../store.js";
+import { update, toast, errMsg, featureOn } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { compact } from "../../lib/schema.js";
 import { AiProgress } from "../../AiProgress.jsx";
@@ -195,7 +195,7 @@ function OptionCard({ o, improving, apply }) {
             .reduce((a, b) => [a, " ", b])}
         </div>
       )}
-      {published(o.flow).length > 0 && (
+      {published(o.flow).length > 0 && featureOn("dashboards") && (
         <div className="muted fl-help">
           For dashboards, it publishes:{" "}
           {published(o.flow)
@@ -354,7 +354,7 @@ export function AIDesigner({ inline }) {
         id = base.id;
         toast(`Created the flow ${o.flow.name || o.title}. Check the steps, then Run it.`);
       }
-      if (published(o.flow).length)
+      if (published(o.flow).length && featureOn("dashboards"))
         toast(
           "This flow publishes data for dashboards. Make a dashboard for it now, or later from a step’s Publish setting.",
           "info",
