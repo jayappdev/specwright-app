@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { sectionsOf, kindLabel, stripMarkers } from "./kbview.js";
+import { readFileSync } from "node:fs";
+import { sectionsOf, kindLabel, stripMarkers, TYPES } from "./kbview.js";
 
 describe("sectionsOf", () => {
   it("joins passages under the same heading, with the first one's kind", () => {
@@ -27,5 +28,18 @@ describe("kinds", () => {
   });
   it("drops the markers from a snippet", () => {
     expect(stripMarkers("<!-- kb: business rule | summary: x -->\nText <!-- /kb-index -->")).toBe("Text");
+  });
+});
+
+// The section editor offers the knowledge skill's types: the same as Go's.
+describe("TYPES", () => {
+  it("matches kbskill.Types", () => {
+    const src = readFileSync(new URL("../../../internal/kbskill/kbskill.go", import.meta.url), "utf8");
+    for (const kind of ["business", "technical"]) {
+      const cap = kind[0].toUpperCase() + kind.slice(1);
+      const m = new RegExp(cap + ":\\s*\\{([^}]*)\\}").exec(src);
+      expect(m, kind).toBeTruthy();
+      expect(TYPES[kind]).toEqual(JSON.parse("[" + m[1] + "]"));
+    }
   });
 });

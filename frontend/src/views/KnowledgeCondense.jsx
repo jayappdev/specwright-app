@@ -9,7 +9,8 @@
 //                   condensed, one line: its review, what search reads,
 //                   Review (CondenseReview.jsx), more
 //   startCondense   asks, then condenses (new, changed and rejected ones)
-//   CondensedView   one document's condensed version, in Knowledge › View
+//   CondensedView   one document's condensed version, in Knowledge › View,
+//                   section by section (KBSections.jsx)
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
@@ -17,6 +18,7 @@ import { confirmDialog } from "../Dialog.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { FileLink } from "../FileLinks.jsx";
 import { ago } from "../lib/time.js";
+import { KBSections } from "./KBSections.jsx";
 // Ask AI, at a run's conversation (loaded on use: Playground imports
 // Knowledge through its sources menu)
 const openConversation = (id) => import("./Playground.jsx").then((m) => m.openConversation(id));
@@ -120,6 +122,8 @@ async function setUse(kb, use) {
 }
 
 const pct = (a, b) => (a > 0 ? Math.round((1 - b / a) * 100) : 0);
+// shorter: "62% shorter", or "12% longer" once you added to it
+const shorter = (a, b) => (b > a ? `${Math.round((b / a - 1) * 100)}% longer` : `${pct(a, b)}% shorter`);
 
 // CondenseRow: a knowledge base's condensing, on its card
 export function CondenseRow({ kb, busy }) {
@@ -185,7 +189,7 @@ export function CondenseRow({ kb, busy }) {
           {" "}
           {nDocs} doc{nDocs === 1 ? "" : "s"}
           {docs.length > nDocs ? ` · ${docs.length} parts` : ""}
-          {before > 0 ? ` · ${pct(before, after)}% shorter` : ""}
+          {before > 0 ? ` · ${shorter(before, after)}` : ""}
           {st.finished ? ` · ${ago(st.finished)}` : ""}
         </span>
       </span>
@@ -239,7 +243,7 @@ export function CondenseRow({ kb, busy }) {
 }
 
 // CondensedView: one document's condensed version and what it may lack
-export function CondensedView({ d }) {
+export function CondensedView({ d, kb, onChanged }) {
   if (!d)
     return (
       <p className="muted">
@@ -258,8 +262,7 @@ export function CondensedView({ d }) {
         )}
         {d.bytes > 0 && (
           <span className="muted">
-            {d.bytes.toLocaleString()} → {d.size.toLocaleString()} characters ({pct(d.bytes, d.size)}%
-            shorter)
+            {d.bytes.toLocaleString()} → {d.size.toLocaleString()} characters ({shorter(d.bytes, d.size)})
           </span>
         )}
       </div>
@@ -281,7 +284,11 @@ export function CondensedView({ d }) {
       ) : (
         <p className="muted">Every number, ID, code, link and name of the original is in it.</p>
       )}
-      <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(d.markdown || "") }} />
+      {kb && !d.error ? (
+        <KBSections kb={kb} name={d.name} markdown={d.markdown} onChanged={onChanged} />
+      ) : (
+        <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(d.markdown || "") }} />
+      )}
     </>
   );
 }

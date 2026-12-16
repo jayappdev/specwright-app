@@ -83,6 +83,9 @@ type CondensedDoc struct {
 	// Format: the format it was condensed in (condenseFormat); one
 	// condensed in an older format is condensed again
 	Format int `json:"format,omitempty"`
+	// Edited: when you last changed its sections (Knowledge › View);
+	// condensing again replaces it only when the original changes
+	Edited time.Time `json:"edited,omitzero"`
 }
 
 // condenseFormat: the format condensed documents are written in. 1 (or
