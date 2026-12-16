@@ -68,7 +68,9 @@ const (
 	kbMaxDocs  = 5000
 	// kbIndexVersion: raise it when what an index holds for a file changes
 	// (how files are read or split), so every index is rebuilt once
-	kbIndexVersion = 3 // 3: PDFs are read, Word tables kept as tables
+	// 3: PDFs are read, Word tables kept as tables; 4: each passage
+	// classified business or technical (kbskill)
+	kbIndexVersion = 4
 )
 
 var kbSkipDirs = map[string]bool{".git": true, "node_modules": true, apphome.ProjectDirName: true, "target": true, "build": true, "dist": true, ".idea": true, ".venv": true, "vendor": true}
@@ -355,6 +357,7 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 	if err != nil {
 		return kb, err
 	}
+	x.Classify = true // business or technical, section by section (kbskill)
 	_ = x.Bulk() // a throwaway copy until it is swapped in: no syncing, no journal
 	st := KBStats{}
 	seen := map[string]bool{}

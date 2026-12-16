@@ -104,8 +104,9 @@ type KBHit struct {
 
 // SearchKnowledgeBase is what a search finds in one knowledge base: what
 // the AI would find, so in what its search reads (the originals, the
-// condensed versions or both, best first).
-func (h *Hub) SearchKnowledgeBase(id, q string) ([]KBHit, error) {
+// condensed versions or both, best first); kind keeps it to business or
+// technical sections ("" for both).
+func (h *Hub) SearchKnowledgeBase(id, q, kind string) ([]KBHit, error) {
 	x, root, err := h.openKB(id)
 	if err != nil {
 		return nil, err
@@ -119,7 +120,7 @@ func (h *Hub) SearchKnowledgeBase(id, q string) ([]KBHit, error) {
 		if err != nil {
 			return out, err
 		}
-		ps, err := y.Search(q, 20)
+		ps, err := y.SearchKind(q, 20, kind, "")
 		y.Close()
 		if err != nil {
 			return out, err

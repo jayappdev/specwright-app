@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"workflowstudio/internal/kbskill"
 )
 
 // Knowledge first: before a question goes to the AI (Ask AI, Flows ›
@@ -48,7 +50,7 @@ func (h *Hub) KnowledgeBrief(ids []string, q string) (string, error) {
 			line += ". Key terms: " + t
 		}
 		about = append(about, line)
-		hs, err := h.SearchKnowledgeBase(k.ID, q)
+		hs, err := h.SearchKnowledgeBase(k.ID, q, "")
 		if err != nil {
 			continue // one that cannot be searched now: the AI may still try
 		}
@@ -75,7 +77,7 @@ func (h *Hub) KnowledgeBrief(ids []string, q string) (string, error) {
 		if i == briefPassages || total >= briefTotal {
 			break
 		}
-		text := strings.TrimSpace(x.Text)
+		text := strings.TrimSpace(kbskill.StripMarkers(x.Text))
 		if r := []rune(text); len(r) > briefChars {
 			text = string(r[:briefChars]) + "…"
 		}
@@ -84,7 +86,11 @@ func (h *Hub) KnowledgeBrief(ids []string, q string) (string, error) {
 		if x.Heading != "" && x.Heading != x.Title {
 			where += " › " + x.Heading
 		}
-		fmt.Fprintf(&b, "\n[K%d] %s · %s (%s, %s)\n%s\n", i+1, x.kb, where, x.Name, x.Version, text)
+		label := x.Version
+		if x.Kind != "" {
+			label += ", " + x.Kind + " " + x.Type
+		}
+		fmt.Fprintf(&b, "\n[K%d] %s · %s (%s, %s)\n%s\n", i+1, x.kb, where, x.Name, label, text)
 	}
 	return b.String(), nil
 }

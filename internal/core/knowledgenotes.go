@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/kbskill"
 	"workflowstudio/internal/textutil"
 )
 
@@ -60,6 +61,9 @@ func (h *Hub) SaveKnowledgeNotes(n KnowledgeNotes) (KnowledgeBase, string, error
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return kb, "", err
 	}
+	// in the knowledge skill's format: each section marked business or
+	// technical, the notes' own index at the top
+	md = kbskill.Normalize(rel, md)
 	if err := os.WriteFile(abs, []byte(md+"\n"), 0o644); err != nil {
 		return kb, "", err
 	}

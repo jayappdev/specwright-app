@@ -56,7 +56,7 @@ func TestViewKnowledgeBase(t *testing.T) {
 	if _, err := h.KnowledgeDocument(kb.ID, "nope.md"); err == nil {
 		t.Fatal("unknown document")
 	}
-	hits, err := h.SearchKnowledgeBase(kb.ID, "gift card refund")
+	hits, err := h.SearchKnowledgeBase(kb.ID, "gift card refund", "")
 	if err != nil || len(hits) == 0 || !strings.Contains(hits[0].Text, "Gift cards") {
 		t.Fatal(err, hits)
 	}

@@ -121,7 +121,7 @@ func TestLibraryZipExportAndImport(t *testing.T) {
 	if _, err := dst.SetKnowledgeUse(kb.ID, KBUseCondensed); err != nil {
 		t.Fatal(err)
 	}
-	hits, err := dst.SearchKnowledgeBase(kb.ID, "gift cards refund")
+	hits, err := dst.SearchKnowledgeBase(kb.ID, "gift cards refund", "")
 	if err != nil || len(hits) == 0 || hits[0].Version != "condensed" {
 		t.Fatal("its condensed copies are searched", err, hits)
 	}
@@ -153,7 +153,7 @@ func TestLibraryZipExportAndImport(t *testing.T) {
 	if !strings.HasPrefix(k.Sources[0].Value, ".codegen/knowledge/.sources/"+kb.ID+"/") || k.Sources[0].Args["from"] != "docs" {
 		t.Fatal(k.Sources)
 	}
-	if hits, _ := dst.SearchKnowledgeBase(kb.ID, "gift cards"); len(hits) == 0 {
+	if hits, _ := dst.SearchKnowledgeBase(kb.ID, "gift cards", ""); len(hits) == 0 {
 		t.Fatal("the zip's copy is indexed")
 	}
 }

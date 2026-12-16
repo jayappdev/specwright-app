@@ -161,3 +161,39 @@ func TestIndexQueryAndSearch(t *testing.T) {
 		t.Errorf("a removed document is still found: %+v", ps)
 	}
 }
+
+func TestIndexClassifiesSections(t *testing.T) {
+	doc := "# Refunds\n\n## Refund rule\n<!-- kb: business rule | summary: 30 days -->\nA customer must ask within 30 days.\n\n## Refund API\nPOST /v1/refunds with a JSON body; the `refund` table and its `status` column.\n"
+	for _, classify := range []bool{true, false} {
+		x, err := OpenIndexAt(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		x.Classify = classify
+		if _, err := x.Add(Data{Name: "refunds.md"}, doc); err != nil {
+			t.Fatal(err)
+		}
+		if classify != x.labelled() {
+			t.Errorf("labelled = %v, classify %v", x.labelled(), classify)
+		}
+		all, _ := x.SearchKind("refund", 10, "", "")
+		biz, _ := x.SearchKind("refund", 10, "business", "")
+		tech, _ := x.SearchKind("refund", 10, "technical", "api")
+		if len(all) != 2 || len(biz) != 1 || biz[0].Type != "rule" || len(tech) != 1 || tech[0].Heading != "Refunds › Refund API" {
+			t.Errorf("classify %v: all %+v\nbiz %+v\ntech %+v", classify, all, biz, tech)
+		}
+		ps, _ := x.Passages("refunds.md")
+		if len(ps) != 2 || ps[0].Kind != "business" || ps[1].Kind != "technical" {
+			t.Errorf("passages: %+v", ps)
+		}
+		if err := x.Remove("refunds.md"); err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		_ = x.db.QueryRow(`SELECT count(*) FROM sw_sections`).Scan(&n)
+		if n != 0 {
+			t.Errorf("%d labels left after removing", n)
+		}
+		x.Close()
+	}
+}

@@ -134,11 +134,12 @@ var registry = []Tool{
 			"reason":        p("string", "Why: the clarification or conflict"),
 		}, "item", "reason")},
 	{Name: "search_knowledge", Title: "Search knowledge bases", Group: "read", ReadOnly: true, run: searchKnowledge,
-		Desc: "Search the project's knowledge bases. `query`: the best passages and their source; `kbs`: several at once, best first; `sql` (with `kb`): one read-only SELECT over its tables; no arguments: lists them. `contents`/`read` (with `kb`): list its documents, read in full only those needed; \"all\" only when asked for all of it. Use it when the project's docs or data may answer. Nothing useful: search again with other words before saying they do not cover it.",
+		Desc: "Search the project's knowledge bases. `query`: the best passages; `kind`: business or technical only; `sql` (with `kb`): one read-only SELECT over its tables; no arguments: lists them. `contents`/`read` (with `kb`): its documents and sections, then read only those needed. Nothing useful: search again with other words before saying they do not cover it.",
 		Schema: obj(map[string]any{
 			"query":       p("string", "Words the documents may use, synonyms too, e.g. \"return refund exchange\""),
 			"kb":          p("string", "Knowledge base id or name (commas: several); default all"),
 			"kbs":         arr(p("string", "id or name"), "Several knowledge bases to search together"),
+			"kind":        p("string", "business or technical, or with a type: \"business rule\""),
 			"around":      p("integer", "Also the passages around each (0-2)"),
 			"sql":         p("string", "One SELECT over a knowledge base's tables (needs kb)"),
 			"max_results": p("integer", "Passages, default 6, at most 15"),

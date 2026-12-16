@@ -25,6 +25,7 @@ import (
 
 	_ "modernc.org/sqlite" // the "sqlite" database/sql driver (with FTS5)
 
+	"workflowstudio/internal/kbskill"
 	"workflowstudio/internal/sqlitex"
 	"workflowstudio/internal/textutil"
 )
@@ -63,10 +64,19 @@ type Passage struct {
 	// Seq: its place in the index (passages of a document are in order),
 	// for the passages around it
 	Seq int64 `json:"-"`
+	// Kind and Type: its section's classification (kbskill): business or
+	// technical, and the type within that
+	Kind string `json:"kind,omitempty"`
+	Type string `json:"type,omitempty"`
 }
 
 // Index is an open session index.
-type Index struct{ db *sql.DB }
+type Index struct {
+	db *sql.DB
+	// Classify: Add labels each passage business or technical (kbskill)
+	// and Search can keep to one kind; knowledge bases set it
+	Classify bool
+}
 
 // OpenIndex opens (or creates) a session's index.
 func (s *Store) OpenIndex(flow, id string) (*Index, error) {
@@ -91,6 +101,9 @@ func OpenIndexAt(d string) (*Index, error) {
 	for _, q := range []string{
 		`CREATE TABLE IF NOT EXISTS sw_catalog (name TEXT PRIMARY KEY, title TEXT, kind TEXT, tbl TEXT, columns TEXT, rows INTEGER, passages INTEGER, bytes INTEGER, stamp TEXT)`,
 		`CREATE VIRTUAL TABLE IF NOT EXISTS sw_passages USING fts5(name UNINDEXED, title UNINDEXED, heading, body, tokenize='porter unicode61')`,
+		// each passage's classification, by its rowid (kept apart: older
+		// indexes have none, and their passages are classified as read)
+		`CREATE TABLE IF NOT EXISTS sw_sections (id INTEGER PRIMARY KEY, kind TEXT, type TEXT)`,
 	} {
 		if _, err := db.Exec(q); err != nil {
 			db.Close()
@@ -159,6 +172,9 @@ func (x *Index) remove(name string) error {
 		if _, err := x.db.Exec(`DROP TABLE IF EXISTS ` + quoteIdent(tbl)); err != nil {
 			return err
 		}
+	}
+	if _, err := x.db.Exec(`DELETE FROM sw_sections WHERE id IN (SELECT rowid FROM sw_passages WHERE name = ?)`, name); err != nil {
+		return err
 	}
 	if _, err := x.db.Exec(`DELETE FROM sw_passages WHERE name = ?`, name); err != nil {
 		return err
@@ -245,9 +261,28 @@ func (x *Index) Add(d Data, content string) (Entry, error) {
 		ins.Close()
 	} else {
 		e.Kind = "text"
-		for _, p := range SplitPassages(content) {
-			if _, err := tx.Exec(`INSERT INTO sw_passages (name, title, heading, body) VALUES (?, ?, ?, ?)`, d.Name, e.Title, p.Heading, p.Text); err != nil {
+		ps := SplitPassages(content)
+		var cls []kbskill.Class
+		if x.Classify {
+			secs := make([]kbskill.Section, len(ps))
+			for i, p := range ps {
+				secs[i] = kbskill.Section{Heading: p.Heading, Text: p.Text}
+			}
+			cls = kbskill.ClassifyDoc(d.Name, secs)
+		}
+		for i, p := range ps {
+			r, err := tx.Exec(`INSERT INTO sw_passages (name, title, heading, body) VALUES (?, ?, ?, ?)`, d.Name, e.Title, p.Heading, p.Text)
+			if err != nil {
 				return e, err
+			}
+			if cls != nil {
+				id, err := r.LastInsertId()
+				if err != nil {
+					return e, err
+				}
+				if _, err := tx.Exec(`INSERT OR REPLACE INTO sw_sections VALUES (?, ?, ?)`, id, cls[i].Kind, cls[i].Type); err != nil {
+					return e, err
+				}
 			}
 			e.Passages++
 		}
@@ -397,7 +432,11 @@ func init() {
 // Search finds the k passages that best match the words of q (BM25; a
 // match in a heading counts double; words are stemmed: "sales" finds
 // "sale").
-func (x *Index) Search(q string, k int) ([]Passage, error) {
+func (x *Index) Search(q string, k int) ([]Passage, error) { return x.SearchKind(q, k, "", "") }
+
+// SearchKind is Search kept to one kind of section (business or
+// technical) and, when typ is given, one type: "" for any.
+func (x *Index) SearchKind(q string, k int, kind, typ string) ([]Passage, error) {
 	seen := map[string]bool{}
 	var terms []string
 	for _, w := range wordRE.FindAllString(strings.ToLower(q), -1) {
@@ -413,7 +452,24 @@ func (x *Index) Search(q string, k int) ([]Passage, error) {
 	if len(terms) == 0 {
 		return nil, nil
 	}
-	rows, err := x.db.Query(`SELECT name, title, heading, body, bm25(sw_passages, 0, 0, 2.0, 1.0) AS score, rowid FROM sw_passages WHERE sw_passages MATCH ? ORDER BY score LIMIT ?`, strings.Join(terms, " OR "), k)
+	filter := kind != "" || typ != ""
+	labelled := x.labelled()
+	sqlq := `SELECT name, title, heading, body, bm25(sw_passages, 0, 0, 2.0, 1.0) AS score, sw_passages.rowid, coalesce(s.kind, ''), coalesce(s.type, '') FROM sw_passages LEFT JOIN sw_sections s ON s.id = sw_passages.rowid WHERE sw_passages MATCH ?`
+	params := []any{strings.Join(terms, " OR ")}
+	limit := k
+	if filter && labelled {
+		if kind != "" {
+			sqlq += ` AND s.kind = ?`
+			params = append(params, kind)
+		}
+		if typ != "" {
+			sqlq += ` AND s.type = ?`
+			params = append(params, typ)
+		}
+	} else if filter {
+		limit = k * 8 // classified as read, then kept to the kind
+	}
+	rows, err := x.db.Query(sqlq+` ORDER BY score LIMIT ?`, append(params, limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -421,12 +477,39 @@ func (x *Index) Search(q string, k int) ([]Passage, error) {
 	var out []Passage
 	for rows.Next() {
 		var p Passage
-		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text, &p.Score, &p.Seq); err != nil {
+		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text, &p.Score, &p.Seq, &p.Kind, &p.Type); err != nil {
 			return nil, err
 		}
-		out = append(out, p)
+		label(&p)
+		if filter && !labelled && (kind != "" && p.Kind != kind || typ != "" && p.Type != typ) {
+			continue
+		}
+		if out = append(out, p); len(out) == k {
+			break
+		}
 	}
 	return out, rows.Err()
+}
+
+// labelled: the index has its passages' classification (made with
+// Classify); an older one is classified as it is read
+func (x *Index) labelled() bool {
+	var n int
+	_ = x.db.QueryRow(`SELECT count(*) FROM (SELECT 1 FROM sw_sections LIMIT 1)`).Scan(&n)
+	return n > 0
+}
+
+// label classifies a passage the index has no classification for: by its
+// marker, else from its words
+func label(p *Passage) {
+	if p.Kind != "" {
+		return
+	}
+	c, ok := kbskill.ParseMarker(p.Text)
+	if !ok {
+		c = kbskill.Guess(p.Name, p.Heading, p.Text)
+	}
+	p.Kind, p.Type = c.Kind, c.Type
 }
 
 // ---- reading tables ----
@@ -832,9 +915,10 @@ func (x *Index) Around(p Passage, n int) (before, after []Passage, err error) {
 		var out []Passage
 		for rows.Next() {
 			var o Passage
-			if err := rows.Scan(&o.Name, &o.Title, &o.Heading, &o.Text, &o.Seq); err != nil {
+			if err := rows.Scan(&o.Name, &o.Title, &o.Heading, &o.Text, &o.Seq, &o.Kind, &o.Type); err != nil {
 				return nil, err
 			}
+			label(&o)
 			if o.Name != p.Name { // the next document
 				break
 			}
@@ -842,18 +926,18 @@ func (x *Index) Around(p Passage, n int) (before, after []Passage, err error) {
 		}
 		return out, rows.Err()
 	}
-	if before, err = read(`SELECT name, title, heading, body, rowid FROM sw_passages WHERE rowid < ? ORDER BY rowid DESC LIMIT ?`); err != nil {
+	if before, err = read(`SELECT name, title, heading, body, sw_passages.rowid, coalesce(s.kind, ''), coalesce(s.type, '') FROM sw_passages LEFT JOIN sw_sections s ON s.id = sw_passages.rowid WHERE sw_passages.rowid < ? ORDER BY sw_passages.rowid DESC LIMIT ?`); err != nil {
 		return nil, nil, err
 	}
 	slices.Reverse(before)
-	after, err = read(`SELECT name, title, heading, body, rowid FROM sw_passages WHERE rowid > ? ORDER BY rowid LIMIT ?`)
+	after, err = read(`SELECT name, title, heading, body, sw_passages.rowid, coalesce(s.kind, ''), coalesce(s.type, '') FROM sw_passages LEFT JOIN sw_sections s ON s.id = sw_passages.rowid WHERE sw_passages.rowid > ? ORDER BY sw_passages.rowid LIMIT ?`)
 	return before, after, err
 }
 
 // Passages returns a text document's passages in the order it was split:
 // together they are the document as indexed.
 func (x *Index) Passages(name string) ([]Passage, error) {
-	rows, err := x.db.Query(`SELECT name, title, heading, body FROM sw_passages WHERE name = ? ORDER BY rowid`, name)
+	rows, err := x.db.Query(`SELECT name, title, heading, body, coalesce(s.kind, ''), coalesce(s.type, '') FROM sw_passages LEFT JOIN sw_sections s ON s.id = sw_passages.rowid WHERE name = ? ORDER BY sw_passages.rowid`, name)
 	if err != nil {
 		return nil, err
 	}
@@ -861,12 +945,25 @@ func (x *Index) Passages(name string) ([]Passage, error) {
 	var out []Passage
 	for rows.Next() {
 		var p Passage
-		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text); err != nil {
+		if err := rows.Scan(&p.Name, &p.Title, &p.Heading, &p.Text, &p.Kind, &p.Type); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// not classified when indexed: the document classified as a whole
+	if len(out) > 0 && out[0].Kind == "" {
+		secs := make([]kbskill.Section, len(out))
+		for i, p := range out {
+			secs[i] = kbskill.Section{Heading: p.Heading, Text: p.Text}
+		}
+		for i, c := range kbskill.ClassifyDoc(name, secs) {
+			out[i].Kind, out[i].Type = c.Kind, c.Type
+		}
+	}
+	return out, nil
 }
 
 // SlugMatch: a heading and a name written for it ("Refund rules" and

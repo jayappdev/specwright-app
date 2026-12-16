@@ -495,7 +495,7 @@ func TestCondenseInSectionsAndReadOnDemand(t *testing.T) {
 	}
 	// Knowledge › View's search finds what the AI would: the condensed
 	// copies, each saying so
-	hits, err := h.SearchKnowledgeBase(kb.ID, "W-2 warranty")
+	hits, err := h.SearchKnowledgeBase(kb.ID, "W-2 warranty", "")
 	if err != nil || len(hits) == 0 || hits[0].Version != "condensed" || strings.HasSuffix(hits[0].Title, "(condensed)") {
 		t.Fatalf("%v %+v", err, hits)
 	}

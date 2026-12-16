@@ -37,7 +37,7 @@ func TestKnowledgeBriefSentWithAQuestion(t *testing.T) {
 		"before you use links, web pages or other sources",
 		"[K1] Support docs · ", // a passage, with where it is from
 		"Gift cards are never refunded.",
-		"docs/refunds.md, original)",
+		"docs/refunds.md, original, business rule)", // with its kind and type
 	} {
 		if !strings.Contains(b, want) {
 			t.Fatalf("missing %q in:\n%s", want, b)

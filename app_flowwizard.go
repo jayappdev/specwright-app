@@ -497,8 +497,8 @@ func (a *App) KnowledgeDocument(id, name string) (core.KBDoc, error) {
 }
 
 // SearchKnowledgeBase is what a search finds in one knowledge base.
-func (a *App) SearchKnowledgeBase(id, q string) ([]core.KBHit, error) {
-	return ok(a.hub.SearchKnowledgeBase(id, q))
+func (a *App) SearchKnowledgeBase(id, q, kind string) ([]core.KBHit, error) {
+	return ok(a.hub.SearchKnowledgeBase(id, q, kind))
 }
 
 // KnowledgeBrief is sent with a question: what the connected knowledge

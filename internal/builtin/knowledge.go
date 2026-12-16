@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"workflowstudio/internal/chat"
+	"workflowstudio/internal/kbskill"
 )
 
 // KnowledgeInfo is a knowledge base the app gives search_knowledge: its
@@ -148,6 +149,10 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		dir string // the index it is in: the originals or the condensed versions
 		p   chat.Passage
 	}
+	kind, typ, err := kindArg(a.str("kind"))
+	if err != nil {
+		return "", err
+	}
 	var hits []hit
 	for _, kb := range kbs {
 		for _, dir := range kb.searchDirs() {
@@ -155,7 +160,7 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 			if err != nil {
 				continue
 			}
-			ps, _ := x.Search(q, k)
+			ps, _ := x.SearchKind(q, k, kind, typ)
 			x.Close()
 			for _, p := range ps {
 				hits = append(hits, hit{kb, dir, p})
@@ -209,19 +214,25 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 		for _, p := range before {
 			if !shown[key(h.dir, p)] {
 				shown[key(h.dir, p)] = true
-				parts = append(parts, clip(p.Text))
+				parts = append(parts, clip(kbskill.StripMarkers(p.Text)))
 			}
 		}
 		shown[key(h.dir, h.p)] = true
-		parts = append(parts, clip(h.p.Text))
+		parts = append(parts, clip(kbskill.StripMarkers(h.p.Text)))
 		for _, p := range after {
 			if !shown[key(h.dir, p)] {
 				shown[key(h.dir, p)] = true
-				parts = append(parts, clip(p.Text))
+				parts = append(parts, clip(kbskill.StripMarkers(p.Text)))
 			}
+		}
+		if h.p.Kind != "" {
+			where += " (" + h.p.Kind + " " + h.p.Type + ")"
 		}
 		fmt.Fprintf(&out, "## %s — %s\n%s\n\n", h.kb.Name, where, strings.Join(parts, "\n\n"))
 		n++
+	}
+	if n == 0 && kind != "" {
+		return fmt.Sprintf("Nothing %s in the knowledge bases matches. Search again without kind, or with other words.", strings.TrimSpace(kind+" "+typ)), nil
 	}
 	if n == 0 {
 		return "Nothing in the knowledge bases matches. Search again with other words before concluding they do not say: synonyms, related terms, the names and abbreviations the documents may use (e.g. \"return refund exchange send back\"). Or list them (no arguments) to see what each holds.", nil
@@ -291,7 +302,11 @@ func kbContents(k KnowledgeInfo) (string, error) {
 		for _, p := range ps {
 			if p.Heading != "" && !seen[p.Heading] {
 				seen[p.Heading] = true
-				heads = append(heads, p.Heading)
+				h := p.Heading
+				if p.Kind != "" {
+					h += " [" + p.Kind + " " + p.Type + "]"
+				}
+				heads = append(heads, h)
 			}
 		}
 		if len(heads) > 1 {
@@ -302,6 +317,23 @@ func kbContents(k KnowledgeInfo) (string, error) {
 		}
 	}
 	return strings.TrimSpace(o.String()), nil
+}
+
+// kindArg reads search_knowledge's kind: "business" or "technical",
+// optionally with a type ("business rule"), or a type alone ("api")
+func kindArg(s string) (kind, typ string, err error) {
+	f := strings.Fields(strings.ToLower(strings.TrimSpace(s)))
+	switch {
+	case len(f) == 0:
+		return "", "", nil
+	case len(f) == 1 && kbskill.ValidKind(f[0]):
+		return f[0], "", nil
+	case len(f) == 1 && kbskill.KindOfType(f[0]) != "":
+		return kbskill.KindOfType(f[0]), f[0], nil
+	case len(f) == 2 && kbskill.ValidType(f[0], f[1]):
+		return f[0], f[1], nil
+	}
+	return "", "", fmt.Errorf("kind %q: say business or technical, optionally with a type: business %s; technical %s", s, strings.Join(kbskill.Types[kbskill.Business], ", "), strings.Join(kbskill.Types[kbskill.Technical], ", "))
 }
 
 func kbSize(n int) string {
