@@ -17,7 +17,8 @@
 #   scripts/build-mac.sh --features chats,askai   with those optional features
 #   scripts/build-mac.sh --features all           every feature: the owner's
 #                                                 build, signed with the key in
-#                                                 $SPECWRIGHT_OWNER_KEY (a file)
+#                                                 $SPECWRIGHT_OWNER_KEY (a file), or
+#                                                 else the owner passphrase, asked for
 #   scripts/build-mac.sh --sign                   sign the existing build only
 # The features (go run ./scripts/edition -list): dashboards, knowledge,
 # chats, askai, automate, aidesigner. $SPECWRIGHT_FEATURES works too.
