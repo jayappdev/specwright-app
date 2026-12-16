@@ -37,7 +37,7 @@ func TestCorporateSkillFiles(t *testing.T) {
 	if l.Managed.Version != 2 || l.Managed.Status != extension.ManagedVerified || !slices.Equal(l.Files, []string{"docs/rules.md", "scripts/check.sh"}) {
 		t.Fatalf("%+v %+v", l, l.Managed)
 	}
-	if fi, err := os.Stat(filepath.Join(local, "scripts", "check.sh")); err != nil || fi.Mode()&0o100 == 0 {
+	if fi, err := os.Stat(filepath.Join(local, "scripts", "check.sh")); err != nil || !executable(fi) {
 		t.Fatalf("script copy: %v %v", fi, err)
 	}
 	// editing SKILL.md keeps the files

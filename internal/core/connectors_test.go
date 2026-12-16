@@ -19,7 +19,7 @@ func TestConnectors(t *testing.T) {
 	h, _ := flowHub(t)
 	if _, err := h.SaveExtension(extension.Extension{Name: "pg-query", Desc: "Runs SQL on Postgres", Lang: "Bash", Scope: "project",
 		Params:  []extension.Param{{Name: "host", Type: "string", Required: true}, {Name: "database", Type: "string", Required: true}, {Name: "sql", Type: "string", Required: true}},
-		Command: `printf '{"host":"%s","db":"%s","sql":"%s"}' {{host}} {{database}} {{sql}}`}); err != nil {
+		Command: jsonOf(`{"host":"%s","db":"%s","sql":"%s"}`, "{host:process.argv[1],db:process.argv[2],sql:process.argv[3]}") + " {{host}} {{database}} {{sql}}"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.ApproveExtension("pg-query"); err != nil {

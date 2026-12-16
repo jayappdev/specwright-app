@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -134,7 +135,9 @@ func TestDatabaseFilePrivate(t *testing.T) {
 	s, _ := Open(dir)
 	defer s.Close()
 	fi, err := os.Stat(filepath.Join(dir, "history.db"))
-	if err != nil || fi.Mode().Perm()&0o077 != 0 {
+	// Windows has no Unix modes (a file is private there through the
+	// user's folder), so only the other systems can show it.
+	if err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0) {
 		t.Fatalf("%v %v", err, fi.Mode())
 	}
 	var mode string
@@ -194,7 +197,7 @@ func TestBackups(t *testing.T) {
 		t.Fatalf("%+v", in)
 	}
 	fi, _ := os.Stat(in.Backups[0].Path)
-	if fi.Mode().Perm()&0o077 != 0 {
+	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 { // no Unix modes on Windows
 		t.Fatal("copies are private")
 	}
 	// the copy is a working database with the history in it

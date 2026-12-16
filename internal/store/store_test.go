@@ -9,7 +9,7 @@ import (
 )
 
 func TestRedactAndReplay(t *testing.T) {
-	s, err := Open(t.TempDir())
+	s, err := openForTest(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestRedactAndReplay(t *testing.T) {
 }
 
 func TestRunsAndInterrupted(t *testing.T) {
-	s, _ := Open(t.TempDir())
+	s, _ := openForTest(t, t.TempDir())
 	_ = s.SaveRun(Run{ID: "a", Workspace: "/w", State: "running"})
 	_ = s.SaveRun(Run{ID: "b", Workspace: "/x", State: "done"})
 	if n := s.MarkInterrupted(); n != 1 {

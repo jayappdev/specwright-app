@@ -153,7 +153,7 @@ func TestProjectLibrariesCRUD(t *testing.T) {
 	if err != nil || libByID(libs, "project:script:gen-dto.sh") == nil {
 		t.Fatal(err)
 	}
-	if fi, _ := os.Stat(filepath.Join(ws, ".codegen", "scripts", "gen-dto.sh")); fi.Mode()&0o100 == 0 {
+	if fi, _ := os.Stat(filepath.Join(ws, ".codegen", "scripts", "gen-dto.sh")); !executable(fi) {
 		t.Fatal("script not executable")
 	}
 	// delete goes to the trash; paths outside the compartments are refused

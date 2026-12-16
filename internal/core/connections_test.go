@@ -17,7 +17,7 @@ func TestConnectorWithProjectCredentials(t *testing.T) {
 	if _, err := h.SaveExtension(extension.Extension{Name: "orders-api", Desc: "Lists the orders of a region", Lang: "Bash", Scope: "project",
 		Params:  []extension.Param{{Name: "region", Type: "string", Required: true}},
 		Secrets: []extension.Secret{{Name: "CONN_TEST_TOKEN", Desc: "API token"}},
-		Command: `printf '[{"region":"%s","token":"%s"}]' {{region}} "$CONN_TEST_TOKEN"`}); err != nil {
+		Command: jsonOf(`[{"region":"%s","token":"%s"}]`, "[{region:process.argv[1],token:process.argv[2]}]") + ` {{region}} "$CONN_TEST_TOKEN"`}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.ApproveExtension("orders-api"); err != nil {

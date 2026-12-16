@@ -41,6 +41,7 @@ import (
 	"workflowstudio/internal/chatusage"
 	"workflowstudio/internal/extension"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/textutil"
 	"workflowstudio/internal/workflow"
 )
@@ -243,7 +244,7 @@ func (h *Hub) SetChatSkills(flowID, id string, skills []chat.Skill) (chat.Sessio
 	var clean []chat.Skill
 	for _, x := range skills {
 		x.Path = strings.TrimSpace(x.Path)
-		if x.Path == "" || filepath.IsAbs(x.Path) || strings.HasPrefix(filepath.ToSlash(filepath.Clean(x.Path)), "..") {
+		if x.Path == "" || fsutil.Rooted(x.Path) || strings.HasPrefix(filepath.ToSlash(filepath.Clean(x.Path)), "..") {
 			return chat.Session{}, fmt.Errorf("a skill is a file in the project: %q", x.Path)
 		}
 		if x.Mode != "" && x.Mode != "demand" {

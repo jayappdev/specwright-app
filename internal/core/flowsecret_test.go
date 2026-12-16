@@ -156,11 +156,12 @@ func TestFlowSecretSources(t *testing.T) {
 
 	// keychain: Flow Studio's entry named after the input, or any service/account
 	secretFlow(t, h, "kc", flow.Input{Source: "keychain", Required: true})
-	if _, err := runLen(t, h, "kc", FlowRunOptions{}); err == nil || !strings.Contains(err.Error(), "Keychain · SpecWright / token") {
+	where := describeRef(flow.KeychainRef{Service: "SpecWright", Account: "token"}) // Credential Manager on Windows
+	if _, err := runLen(t, h, "kc", FlowRunOptions{}); err == nil || !strings.Contains(err.Error(), where) {
 		t.Fatalf("missing entry: %v", err)
 	}
 	st, _ := h.FlowSecretStatus("kc")
-	if len(st) != 1 || st[0].Found || st[0].Where != "Keychain · SpecWright / token" {
+	if len(st) != 1 || st[0].Found || st[0].Where != where {
 		t.Fatalf("%+v", st)
 	}
 	kc["SpecWright/token"] = "abcdefgh"

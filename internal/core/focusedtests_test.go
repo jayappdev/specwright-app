@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -85,6 +86,13 @@ func TestSliceFixRoundRerunsFailingTests(t *testing.T) {
 	script := "#!/bin/sh\necho \"run:$*\" >> '" + calls + "'\nn=$(grep -c run: '" + calls + "')\nif [ \"$n\" -le 2 ]; then echo 'FAILED tests/test_orders.py::test_total - assert 1 == 2'; exit 1; fi\necho passed\n"
 	if err := os.WriteFile(filepath.Join(bin, "pytest"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
+	}
+	if runtime.GOOS == "windows" {
+		// cmd runs no script without an extension: a .cmd hands it to Git's sh
+		cmdFile := "@sh \"" + filepath.ToSlash(filepath.Join(bin, "pytest")) + "\" %*\r\n@exit /b %errorlevel%\r\n"
+		if err := os.WriteFile(filepath.Join(bin, "pytest.cmd"), []byte(cmdFile), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	h, dir := startSliced(t, "## C1 Build\n- [ ] S1 a: a\n- [ ] S2 b: b\n")

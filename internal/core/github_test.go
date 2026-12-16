@@ -114,7 +114,7 @@ func TestGitHubKnowledgeAndSkills(t *testing.T) {
 	}
 	dir := filepath.Join(root, filepath.FromSlash(h.projectSkillsDir()))
 	info, err := os.Stat(filepath.Join(dir, "pdf-tools", "scripts", "merge.sh"))
-	if err != nil || info.Mode()&0o111 == 0 {
+	if err != nil || !executable(info) {
 		t.Fatalf("the script must keep running: %v %v", info, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "release-notes", "templates", "notes.md")); err != nil {

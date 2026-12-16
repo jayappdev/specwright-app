@@ -199,8 +199,14 @@ func TestSliceFiles(t *testing.T) {
 		_ = os.MkdirAll(filepath.Dir(p), 0o755)
 		_ = os.WriteFile(p, []byte("x"), 0o644)
 	}
-	if out, err := exec.Command("sh", "-c", "cd "+proj+" && git init -q && git add -A").CombinedOutput(); err != nil {
-		t.Fatal(string(out))
+	// git itself, not through sh: a Windows path in a shell command loses
+	// its backslashes
+	for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}} {
+		c := exec.Command("git", args...)
+		c.Dir = proj
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatal(string(out))
+		}
 	}
 	folder := t.TempDir()
 	_ = os.WriteFile(filepath.Join(folder, "impact.json"), []byte(`{"files":[{"path":"src/main/java/shop/Cart.java","why":"S2: totals"},{"path":"README.md","why":"S3 docs"},{"path":"gone.txt","why":"S2"}]}`), 0o644)

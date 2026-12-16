@@ -102,7 +102,7 @@ func TestVerifySliceAgentWhenItFails(t *testing.T) {
 	// the tests pass once (at the end of Next slice S1), then fail
 	runs := filepath.Join(t.TempDir(), "runs")
 	test := `if [ -f '` + runs + `' ]; then echo 'OrderTest failed'; exit 3; fi; touch '` + runs + `'`
-	if _, err := h.SaveBuildCommands([]CheckCommand{{ID: "build", Label: "Build", Command: "echo compiling"}, {ID: "test", Label: "Test", Command: test}}); err != nil {
+	if _, err := h.SaveBuildCommands([]CheckCommand{{ID: "build", Label: "Build", Command: "echo compiling"}, {ID: "test", Label: "Test", Command: posix(test)}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.SkipBuildCheck("the commands are the test's"); err != nil {

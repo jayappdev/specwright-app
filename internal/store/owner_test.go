@@ -10,7 +10,7 @@ import (
 // a run another Flow Studio window is running is not marked interrupted;
 // one whose window is gone is
 func TestMarkInterruptedSkipsLiveOwners(t *testing.T) {
-	s, err := Open(t.TempDir())
+	s, err := openForTest(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

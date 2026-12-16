@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strconv"
 	"strings"
 
@@ -54,6 +55,11 @@ func readDocument(_ context.Context, b *Box, a args) (string, error) {
 				continue
 			}
 			rel = path
+		}
+		if errors.Is(err, fs.ErrNotExist) {
+			// The system's own words differ (Windows: "The system cannot
+			// find the file specified") and carry the full path.
+			err = fmt.Errorf("%s: no such file", path)
 		}
 		if len(paths) == 1 {
 			return "", err
