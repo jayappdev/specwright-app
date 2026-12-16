@@ -217,13 +217,27 @@ tokens), then in **Settings › Secrets** add a secret named
 (`you@company.com:token`). The flows send it only to your Confluence site,
 over https; it is never in the flow file or shown to the AI.
 
-- **Confluence: read pages into knowledge**
-  (`confluence-read.flow.json`): give the site
-  (`yourcompany.atlassian.net`), the space key, words to find (or none, for
-  the space's latest pages) and a folder. It finds the pages, and the AI
-  writes each one as a knowledge document (business or technical
-  sections, page properties, the page's link and version) into the folder.
-  Add the folder to a knowledge base and index it to search them.
+- **Confluence: collate a topic into knowledge**
+  (`confluence-read.flow.json`): for a topic whose information is
+  scattered over a Confluence site. Give the site
+  (`yourcompany.atlassian.net`), the topic ("refund rules"), any other
+  words for it, and the spaces to search (or none, for every space you can
+  read). The flow:
+  1. has the AI widen the search: the other words pages use for it
+     (synonyms, older names, acronyms, the systems and entities involved)
+     and the labels they may carry;
+  2. runs a search for each, keeps the pages that match best (a page found
+     by several searches, or with the topic in its title, comes first),
+     and also reads the pages they link to most;
+  3. takes the parts about the topic out of each page, with its source;
+  4. collates them into one knowledge document organised by the topic, not
+     by page: each fact once, its sources under each section, the places
+     where pages disagree under **Conflicting information**, and the open
+     questions under **Gaps**. The run stops for you to check it.
+
+  The document is saved in the folder you give; add the folder to a
+  knowledge base and index it to search it. What each page gave is in the
+  run's history.
 - **Confluence: write a knowledge page** (`confluence-write.flow.json`):
   give the site, the space key, a page title and a Markdown or text file
   from the project (a condensed document works well). The AI writes the

@@ -1,68 +1,406 @@
 {
   "version": 1,
   "id": "confluence-read",
-  "name": "Confluence: read pages into knowledge",
-  "description": "Finds pages in a Confluence Cloud space and saves each as a knowledge document in the knowledge skill's format (business or technical sections, page properties), ready to add to a knowledge base.",
+  "name": "Confluence: collate a topic into knowledge",
+  "description": "Brings together everything a Confluence Cloud space says about a topic, however scattered: the AI widens the search to the words pages use, the flow searches, follows links from the pages it finds, takes the parts about the topic out of each page, and collates them into one knowledge document with its sources, the conflicts between pages and the gaps.",
   "group": "Knowledge",
-  "tags": ["confluence", "knowledge"],
+  "tags": [
+    "confluence",
+    "knowledge"
+  ],
   "inputs": [
-    {"name": "site", "label": "Confluence site", "type": "text", "required": true, "description": "Your Atlassian site, e.g. yourcompany.atlassian.net"},
-    {"name": "space", "label": "Space key", "type": "text", "required": true, "description": "The key of the space to read, e.g. KB"},
-    {"name": "search", "label": "Words to find", "type": "text", "description": "Pages whose title or text has these words. Leave it empty to read the space's pages."},
-    {"name": "max", "label": "At most this many pages", "type": "number", "default": "10"},
-    {"name": "folder", "label": "Save them in", "type": "text", "required": true, "default": "knowledge/confluence", "description": "A folder in the project; add it to a knowledge base as a source"},
-    {"name": "secret", "label": "Secret with your Confluence login", "type": "text", "required": true, "default": "CONFLUENCE_AUTH", "description": "The name of a secret (Settings › Secrets) holding your-email:your-api-token"}
+    {
+      "name": "site",
+      "label": "Confluence site",
+      "type": "text",
+      "required": true,
+      "description": "Your Atlassian site, e.g. yourcompany.atlassian.net"
+    },
+    {
+      "name": "topic",
+      "label": "Topic",
+      "type": "text",
+      "required": true,
+      "description": "What to bring together, e.g. refund rules, or how orders reach the warehouse"
+    },
+    {
+      "name": "hints",
+      "label": "Other words for it",
+      "type": "multiline",
+      "description": "Optional: names, acronyms, systems or teams that pages may use for it, one per line"
+    },
+    {
+      "name": "spaces",
+      "label": "Space keys",
+      "type": "text",
+      "description": "Optional: the spaces to search, separated by commas, e.g. KB, OPS. Empty: every space you can read."
+    },
+    {
+      "name": "max",
+      "label": "Pages from the search",
+      "type": "number",
+      "default": "20",
+      "description": "At most this many pages, the best matches first"
+    },
+    {
+      "name": "links",
+      "label": "Pages from their links",
+      "type": "number",
+      "default": "10",
+      "description": "Also read at most this many pages that those pages link to (0: none)"
+    },
+    {
+      "name": "folder",
+      "label": "Save it in",
+      "type": "text",
+      "required": true,
+      "default": "knowledge/confluence",
+      "description": "A folder in the project; add it to a knowledge base as a source"
+    },
+    {
+      "name": "secret",
+      "label": "Secret with your Confluence login",
+      "type": "text",
+      "required": true,
+      "default": "CONFLUENCE_AUTH",
+      "description": "The name of a secret (Settings › Secrets) holding your-email:your-api-token"
+    }
   ],
   "context": {},
   "skills": [],
   "nodes": [
-    {"id": "start", "type": "start", "title": "Inputs", "x": 40, "y": 120},
-    {"id": "query", "type": "transform", "title": "Build the search", "x": 260, "y": 120,
-     "op": "jsonata", "source": "{}",
-     "expr": "(\n  $q := $replace($trim($inputs.search ? $inputs.search : \"\"), '\"', '');\n  {\n    \"cql\": 'space = \"' & $replace($inputs.space, '\"', '') & '\" AND type = page' & ($q != \"\" ? ' AND (title ~ \"' & $q & '\" OR text ~ \"' & $q & '\")' : '') & ' ORDER BY lastmodified DESC',\n    \"limit\": $string($inputs.max ? $inputs.max : 10),\n    \"expand\": \"body.storage,version,ancestors,space,metadata.labels\"\n  }\n)"},
-    {"id": "find", "type": "tool", "title": "Search Confluence", "x": 480, "y": 120,
-     "tool": "builtin:http_request", "retries": 2, "retryDelay": 5,
-     "args": {
-       "method": "GET",
-       "url": "https://{{inputs.site}}/wiki/rest/api/content/search",
-       "query": "{{query.buffer_output}}",
-       "auth_secret": "{{inputs.secret}}",
-       "auth_scheme": "Basic",
-       "format": "json",
-       "timeout_seconds": "60"
-     }},
-    {"id": "pages", "type": "transform", "title": "The pages", "x": 700, "y": 120,
-     "op": "jsonata",
-     "expr": "ok ? [json.results.{\n  \"title\": title,\n  \"id\": id,\n  \"file\": $lowercase($replace($replace(title, /[^A-Za-z0-9]+/, \"-\"), /^-+|-+$/, \"\")) & \"-\" & id & \".md\",\n  \"link\": \"https://\" & $inputs.site & \"/wiki\" & _links.webui,\n  \"space\": space.key,\n  \"version\": version.number,\n  \"when\": version.when,\n  \"parent\": ancestors[-1].title,\n  \"labels\": [metadata.labels.results.name],\n  \"body\": body.storage.value\n}] : $error(\"Confluence answered \" & $string(status) & \": \" & $substring($string(json ? json : body), 0, 400))"},
-    {"id": "each", "type": "loop", "title": "Each page", "x": 920, "y": 120, "split": "json", "max": 200, "parallel": 3},
-    {"id": "convert", "type": "ai", "title": "Write it as knowledge", "x": 1140, "y": 60,
-     "prompt": "Read this Confluence page into one knowledge document, following the skill's \"Reading a page into knowledge\": the title, the page marker, the properties table (Source {{item.json.link}}, Confluence id {{item.json.id}}, Space {{item.json.space}}, Last version {{item.json.version}} of {{item.json.when}}, Part of {{item.json.parent}}), then one section per topic, each with its marker. Keep every fact. Reply with the JSON below; markdown is the whole document.",
-     "outputSchema": {"type": "object", "properties": {
-       "kind": {"type": "string", "enum": ["business", "technical"], "description": "the page's kind"},
-       "type": {"type": "string", "description": "the page's type, e.g. capability, entity, system, runbook"},
-       "summary": {"type": "string", "description": "what the page is about, in one sentence"},
-       "markdown": {"type": "string", "description": "the knowledge document"}
-     }, "required": ["kind", "type", "markdown"]},
-     "retries": 1, "onError": "continue", "errorOutput": "{\"kind\": \"\", \"type\": \"\", \"summary\": \"not read: {{error}}\", \"markdown\": \"\"}"},
-    {"id": "save", "type": "output", "title": "Save the document", "x": 1360, "y": 0,
-     "format": "md", "template": "{{convert.buffer_output.json.markdown}}",
-     "actions": [{"type": "save", "path": "{{inputs.folder}}/{{item.json.file}}"}]},
-    {"id": "row", "type": "transform", "title": "One line for the list", "x": 1360, "y": 140,
-     "op": "template", "template": "| {{item.json.title}} | {{convert.buffer_output.json.kind}} {{convert.buffer_output.json.type}} | {{convert.buffer_output.json.summary}} | {{inputs.folder}}/{{item.json.file}} |"},
-    {"id": "done", "type": "gather", "title": "All pages", "x": 1580, "y": 140, "mode": "concat", "separator": "\n"},
-    {"id": "report", "type": "output", "title": "What was read", "x": 1800, "y": 140, "format": "md",
-     "template": "# Read from Confluence\n\nSpace {{inputs.space}} on {{inputs.site}}, saved in `{{inputs.folder}}`.\n\n| Page | Kind | Summary | File |\n| --- | --- | --- | --- |\n{{done.buffer_output}}\n\nTo search them, add the folder `{{inputs.folder}}` to a knowledge base (Knowledge › New knowledge base, or Edit on one) and index it.",
-     "actions": [{"type": "show"}]}
+    {
+      "id": "start",
+      "type": "start",
+      "title": "Inputs",
+      "x": 40,
+      "y": 200
+    },
+    {
+      "id": "terms",
+      "type": "ai",
+      "title": "Widen the search",
+      "x": 240,
+      "y": 200,
+      "prompt": "Find everything a Confluence site holds about this topic: \"{{inputs.topic}}\".\nOther words for it that you were given (may be empty): {{inputs.hints}}\n\nThe information is scattered over many pages, which use different words for the same thing: synonyms, older names, acronyms, the names of the systems, teams, documents and business entities involved, and the words for its parts (its rules, steps, exceptions, limits). List the searches to run: 3 to 8 short terms or phrases (1 to 4 words each) that a page about the topic, or about one part of it, would contain, the most specific first; and up to 5 labels such pages may carry. Do not repeat the topic itself; it is searched anyway.",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "search terms, most specific first"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Confluence labels, lowercase with dashes"
+          }
+        },
+        "required": [
+          "terms"
+        ]
+      }
+    },
+    {
+      "id": "queries",
+      "type": "transform",
+      "title": "Build the searches",
+      "x": 440,
+      "y": 200,
+      "op": "jsonata",
+      "expr": "(\n  $clean := function($s) { $trim($replace($replace($string($s), \"\\\"\", \"\"), \"\\\\\", \"\")) };\n  $spaces := $filter($map($split($inputs.spaces ? $inputs.spaces : \"\", \",\"), $clean), function($v) { $v != \"\" });\n  $where := ($count($spaces) > 0) ? \" AND space in (\" & $join($map($spaces, function($s) { \"\\\"\" & $s & \"\\\"\" }), \",\") & \")\" : \"\";\n  $terms := $reduce($filter($map($append([$inputs.topic], terms), $clean), function($v) { $v != \"\" }), function($acc, $t) { ($lowercase($t) in $map($acc, function($a) { $lowercase($a) })) ? $acc : $append($acc, $t) }, []);\n  $labels := $filter($map(labels ? labels : [], function($l) { $lowercase($replace($clean($l), /\\s+/, \"-\")) }), function($v) { $v != \"\" });\n  $url := \"https://\" & $inputs.site & \"/wiki/rest/api/content/search\";\n  $limit := $string($inputs.max ? $inputs.max : 20);\n  {\n    \"slug\": $lowercase($replace($replace($inputs.topic, /[^A-Za-z0-9]+/, \"-\"), /^-+|-+$/, \"\")),\n    \"searched\": $join($terms, \", \") & (($count($labels) > 0) ? \"; labels \" & $join($labels, \", \") : \"\"),\n    \"requests\": $append(\n      [$map($terms, function($t) { {\"id\": \"words: \" & $t, \"url\": $url, \"query\": {\"cql\": \"type = page\" & $where & \" AND (title ~ \\\"\" & $t & \"\\\" OR text ~ \\\"\" & $t & \"\\\")\", \"limit\": $limit, \"expand\": \"space,version\"}} })],\n      ($count($labels) > 0) ? [{\"id\": \"labels\", \"url\": $url, \"query\": {\"cql\": \"type = page\" & $where & \" AND label in (\" & $join($map($labels, function($l) { \"\\\"\" & $l & \"\\\"\" }), \",\") & \")\", \"limit\": $limit, \"expand\": \"space,version\"}}] : []\n    )\n  }\n)"
+    },
+    {
+      "id": "search",
+      "type": "tool",
+      "title": "Search Confluence",
+      "x": 640,
+      "y": 200,
+      "tool": "builtin:http_batch",
+      "args": {
+        "auth_secret": "{{inputs.secret}}",
+        "auth_scheme": "Basic",
+        "requests": "{{queries.buffer_output.json.requests}}",
+        "concurrency": "4",
+        "fields": "[\"results\"]",
+        "max_chars": "200000",
+        "timeout_seconds": "60"
+      }
+    },
+    {
+      "id": "ranked",
+      "type": "transform",
+      "title": "Best matches",
+      "x": 840,
+      "y": 200,
+      "op": "jsonata",
+      "source": "{\"q\": {{queries.buffer_output}}, \"s\": {{search.buffer_output}}}",
+      "expr": "(\n  $bad := s.results[ok = false];\n  ($count($bad) = $count(s.results)) ? $error(\"Confluence answered \" & $string($bad[0].status) & \": \" & $substring($string($bad[0].error) & $string($bad[0].json) & $string($bad[0].body), 0, 300) & \": check the site, the space keys and the secret\") : (\n    $hits := [s.results[ok].(\n      $by := id;\n      json.results.{\"id\": id, \"title\": title, \"by\": $by}\n    )];\n    $topic := $lowercase($inputs.topic);\n    $pages := $each($hits{id: [by]}, function($by, $k) {\n      ($title := ($hits[id = $k].title)[0]; {\"id\": $k, \"title\": $title, \"by\": $distinct($by), \"score\": $count($distinct($by)) + ($contains($lowercase($title), $topic) ? 3 : 0)})\n    });\n    ($count($pages) = 0) ? $error(\"Nothing in Confluence matched \" & q.searched & \": try other words for it, or other spaces\") : (\n      $n := $number($inputs.max ? $inputs.max : 20);\n      $top := [$sort($pages, function($a, $b) { $a.score < $b.score })[[0..$n - 1]]];\n      {\n        \"found\": $count($pages),\n        \"pages\": $top,\n        \"requests\": [$map($top, function($p) { {\"id\": $p.id, \"url\": \"https://\" & $inputs.site & \"/wiki/rest/api/content/\" & $p.id, \"query\": {\"expand\": \"body.storage,version,ancestors,space\"}} })]\n      }\n    )\n  )\n)"
+    },
+    {
+      "id": "fetch",
+      "type": "tool",
+      "title": "Read the pages",
+      "x": 1040,
+      "y": 200,
+      "tool": "builtin:http_batch",
+      "args": {
+        "auth_secret": "{{inputs.secret}}",
+        "auth_scheme": "Basic",
+        "requests": "{{ranked.buffer_output.json.requests}}",
+        "concurrency": "4",
+        "max_chars": "200000",
+        "timeout_seconds": "60"
+      }
+    },
+    {
+      "id": "linked",
+      "type": "transform",
+      "title": "Pages they link to",
+      "x": 1240,
+      "y": 200,
+      "op": "jsonata",
+      "source": "{\"r\": {{ranked.buffer_output}}, \"f\": {{fetch.buffer_output}}}",
+      "expr": "(\n  $n := $number($inputs.links ? $inputs.links : 0);\n  $known := [$map(r.pages.title, function($t) { $lowercase($t) })];\n  $links := [f.results[ok].$match(json.body.storage.value, /ri:content-title=\"([^\"]+)\"/).groups[0]];\n  $titles := [$map($links, function($t) { $replace($replace($replace($replace($t, \"&amp;\", \"&\"), \"&lt;\", \"<\"), \"&gt;\", \">\"), \"&quot;\", \"\") })];\n  $counted := $each($titles{$: $count($)}, function($c, $t) { {\"title\": $t, \"times\": $c} });\n  $new := [$sort($counted[$not($lowercase(title) in $known)], function($a, $b) { $a.times < $b.times }).title];\n  {\"requests\": ($n < 1) ? [] : [$map($new[[0..$n - 1]], function($t) { {\"id\": $t, \"url\": \"https://\" & $inputs.site & \"/wiki/rest/api/content/search\", \"query\": {\"cql\": \"type = page AND title = \\\"\" & $replace($t, \"\\\\\", \"\") & \"\\\"\", \"limit\": \"1\", \"expand\": \"body.storage,version,ancestors,space\"}} })]}\n)"
+    },
+    {
+      "id": "follow",
+      "type": "tool",
+      "title": "Read the linked pages",
+      "x": 1440,
+      "y": 200,
+      "tool": "builtin:http_batch",
+      "note": "With no links to follow there is nothing to send: the step then gives no pages and the flow goes on.",
+      "onError": "continue",
+      "errorOutput": "{\"count\": 0, \"results\": []}",
+      "args": {
+        "auth_secret": "{{inputs.secret}}",
+        "auth_scheme": "Basic",
+        "requests": "{{linked.buffer_output.json.requests}}",
+        "concurrency": "4",
+        "max_chars": "200000",
+        "timeout_seconds": "60"
+      }
+    },
+    {
+      "id": "pages",
+      "type": "transform",
+      "title": "All the pages",
+      "x": 1640,
+      "y": 200,
+      "op": "jsonata",
+      "source": "{\"a\": {{fetch.buffer_output}}, \"b\": {{follow.buffer_output}}}",
+      "expr": "(\n  $page := function($p, $via) { {\n    \"title\": $p.title, \"id\": $p.id,\n    \"link\": \"https://\" & $inputs.site & \"/wiki\" & $p._links.webui,\n    \"space\": $p.space.key, \"version\": $p.version.number, \"when\": $p.version.when,\n    \"parent\": $p.ancestors[-1].title, \"via\": $via,\n    \"body\": $p.body.storage.value\n  } };\n  $first := [a.results[ok].$page(json, \"the search\")];\n  $ids := $first.id;\n  $linked := [b.results[ok].json.results.$page($, \"a link from another page\")][$not(id in $ids)];\n  $all := $append($first, $linked);\n  ($count($all) = 0) ? $error(\"None of the pages could be read: \" & $string(a.results[0].status) & \" \" & $string(a.results[0].error)) :\n  {\"searched\": $count($first), \"linked\": $count($linked), \"pages\": $all}\n)"
+    },
+    {
+      "id": "each",
+      "type": "loop",
+      "title": "Each page",
+      "x": 1840,
+      "y": 200,
+      "split": "json",
+      "field": "pages",
+      "max": 200,
+      "parallel": 3
+    },
+    {
+      "id": "extract",
+      "type": "ai",
+      "title": "Take out what is about the topic",
+      "x": 2040,
+      "y": 200,
+      "prompt": "The topic is \"{{inputs.topic}}\". The input is one Confluence page, \"{{item.json.title}}\" ({{item.json.link}}), found by {{item.json.via}}.\n\nWhat the site knows about the topic is scattered over many pages; this is one of them. Take out of it everything about the topic or any part of it, so that it can be put together with the other pages later: definitions, rules and their exceptions, limits, steps, roles and owners, systems and data, decisions, examples. Keep every fact exactly (numbers, names, conditions, dates); leave out what is not about the topic. Follow the skill's \"Collating a topic from many pages\", step 1: write it as knowledge sections, converting the page as its \"Reading a page into knowledge\" says, but with no title, page marker or properties: only the ## sections, each with its marker.\n\nReply with the JSON below. relevant is false when the page says nothing about the topic (then notes is empty).",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "relevant": {
+            "type": "boolean",
+            "description": "whether the page says anything about the topic"
+          },
+          "about": {
+            "type": "string",
+            "description": "what the page says about the topic, in one sentence"
+          },
+          "notes": {
+            "type": "string",
+            "description": "the parts about the topic, as knowledge sections"
+          }
+        },
+        "required": [
+          "relevant",
+          "about",
+          "notes"
+        ]
+      },
+      "retries": 1,
+      "onError": "continue",
+      "errorOutput": "{\"relevant\": false, \"about\": \"not read: {{error}}\", \"notes\": \"\"}"
+    },
+    {
+      "id": "block",
+      "type": "transform",
+      "title": "With its source",
+      "x": 2240,
+      "y": 200,
+      "op": "jsonata",
+      "source": "{\"p\": {{item}}, \"x\": {{extract.buffer_output}}}",
+      "expr": "x.relevant\n  ? \"=== SOURCE: \" & p.title & \" | \" & p.link & \" | version \" & $string(p.version) & \" of \" & $substring($string(p.when), 0, 10) & \" | found by \" & p.via & \"\\n\\n\" & x.notes\n  : \"=== NOT ABOUT IT: \" & p.title & \" | \" & p.link & \" | \" & x.about"
+    },
+    {
+      "id": "done",
+      "type": "gather",
+      "title": "All the parts",
+      "x": 2440,
+      "y": 200,
+      "mode": "concat",
+      "separator": "\n\n"
+    },
+    {
+      "id": "collate",
+      "type": "ai",
+      "title": "Collate and make sense of it",
+      "x": 2640,
+      "y": 200,
+      "review": true,
+      "prompt": "Collate what the Confluence pages say about \"{{inputs.topic}}\" into one knowledge document that makes sense of it all, following the skill's \"Collating a topic from many pages\". The input has one block per page (=== SOURCE: title | link | version | how it was found) with the parts of it about the topic; pages marked NOT ABOUT IT had nothing.\n\n- Organise it by the skill's hierarchy, not page by page: decide whether the topic is a business capability, a sub-capability or business entity, or a technical system or component, and use that page format. Put each fact in the one section it belongs to, business and technical apart; ### parts under a section where it has several.\n- Where several pages say the same thing, say it once. Keep every distinct fact, number, condition, step and name exactly; add nothing the pages do not say.\n- Under each section, a line \"Sources:\" with the pages it comes from, as Markdown links.\n- Where pages disagree (another number, rule, owner, step or name for the same thing), keep both and put each disagreement in a section \"## Conflicting information\": what each page says, with links, and which page is newer.\n- A section \"## Gaps\": questions about the topic that the pages leave open, or answer only in part.\n- A section \"## Sources\": every page used, with its link and version date, then the pages that were not about the topic.\n- Start with \"# {{inputs.topic}}\", the page marker, a properties table (Kind, Type, Topic, Pages used, Collated: {{date}}) and a short summary of the topic in plain words.\n\nReply with the JSON below; markdown is the whole document.",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "business",
+              "technical"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "the document's type, e.g. capability, entity, process, system"
+          },
+          "summary": {
+            "type": "string",
+            "description": "the topic in two or three plain sentences"
+          },
+          "used": {
+            "type": "integer",
+            "description": "the pages the document uses"
+          },
+          "conflicts": {
+            "type": "integer",
+            "description": "the disagreements listed"
+          },
+          "gaps": {
+            "type": "integer",
+            "description": "the open questions listed"
+          },
+          "markdown": {
+            "type": "string",
+            "description": "the collated knowledge document"
+          }
+        },
+        "required": [
+          "kind",
+          "type",
+          "summary",
+          "markdown"
+        ]
+      }
+    },
+    {
+      "id": "save",
+      "type": "output",
+      "title": "Save the document",
+      "x": 2840,
+      "y": 120,
+      "format": "md",
+      "template": "{{collate.buffer_output.json.markdown}}",
+      "actions": [
+        {
+          "type": "save",
+          "path": "{{inputs.folder}}/{{queries.buffer_output.json.slug}}.md"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "type": "output",
+      "title": "What was found",
+      "x": 2840,
+      "y": 280,
+      "format": "md",
+      "template": "# {{inputs.topic}}: collated from Confluence\n\n{{collate.buffer_output.json.summary}}\n\n- Searched for: {{queries.buffer_output.json.searched}}\n- Pages that matched: {{ranked.buffer_output.json.found}}; read the best {{pages.buffer_output.json.searched}}, and {{pages.buffer_output.json.linked}} more that they link to\n- Used: {{collate.buffer_output.json.used}} pages; {{collate.buffer_output.json.conflicts}} conflicts and {{collate.buffer_output.json.gaps}} gaps listed in the document\n- Saved as `{{inputs.folder}}/{{queries.buffer_output.json.slug}}.md`\n\nTo search it with the rest of your knowledge, add the folder `{{inputs.folder}}` to a knowledge base and index it. What each page gave is in this run's history, under \"Take out what is about the topic\".",
+      "actions": [
+        {
+          "type": "show"
+        }
+      ]
+    }
   ],
   "edges": [
-    {"from": "start", "to": "query"},
-    {"from": "query", "to": "find"},
-    {"from": "find", "to": "pages"},
-    {"from": "pages", "to": "each"},
-    {"from": "each", "to": "convert"},
-    {"from": "convert", "to": "save"},
-    {"from": "convert", "to": "row"},
-    {"from": "row", "to": "done"},
-    {"from": "done", "to": "report"}
+    {
+      "from": "start",
+      "to": "terms"
+    },
+    {
+      "from": "terms",
+      "to": "queries"
+    },
+    {
+      "from": "queries",
+      "to": "search"
+    },
+    {
+      "from": "search",
+      "to": "ranked"
+    },
+    {
+      "from": "ranked",
+      "to": "fetch"
+    },
+    {
+      "from": "fetch",
+      "to": "linked"
+    },
+    {
+      "from": "linked",
+      "to": "follow"
+    },
+    {
+      "from": "follow",
+      "to": "pages"
+    },
+    {
+      "from": "pages",
+      "to": "each"
+    },
+    {
+      "from": "each",
+      "to": "extract"
+    },
+    {
+      "from": "extract",
+      "to": "block"
+    },
+    {
+      "from": "block",
+      "to": "done"
+    },
+    {
+      "from": "done",
+      "to": "collate"
+    },
+    {
+      "from": "collate",
+      "to": "save"
+    },
+    {
+      "from": "collate",
+      "to": "report"
+    }
   ]
 }

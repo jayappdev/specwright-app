@@ -65,42 +65,94 @@ func TestConfluenceExampleFlows(t *testing.T) {
 		return v
 	}
 
-	// reading: the search, then the pages out of Confluence's answer
-	in := map[string]string{"site": "acme.atlassian.net", "space": "KB", "search": `refund "window"`, "max": "5", "folder": "knowledge/confluence", "secret": "CONFLUENCE_AUTH"}
-	out, errText := preview(flows["read"], "query", flow.Data{Inputs: in})
+	// reading a topic: the searches, the best matches, the links they
+	// make, every page read, and each page's part with its source
+	read := flows["read"]
+	in := map[string]string{"site": "acme.atlassian.net", "topic": "Refunds", "spaces": `KB, "OPS"`, "max": "2", "links": "1", "folder": "knowledge/confluence", "secret": "CONFLUENCE_AUTH"}
+	terms := `{"terms": ["refund window", "Return \"policy\"", "refunds"], "labels": ["Refunds Policy"]}`
+	out, errText := preview(read, "queries", flow.Data{Inputs: in, Input: terms, Steps: map[string]string{"terms": terms}})
 	q := parse(out)
-	if errText != "" || q["cql"] != `space = "KB" AND type = page AND (title ~ "refund window" OR text ~ "refund window") ORDER BY lastmodified DESC` || q["limit"] != "5" {
+	reqs, _ := q["requests"].([]any)
+	if errText != "" || q["slug"] != "refunds" || len(reqs) != 4 || q["searched"] != "Refunds, refund window, Return policy; labels refunds-policy" {
 		t.Fatal(out, errText)
 	}
-	answer := `{"status": 200, "ok": true, "json": {"results": [{"id": "123", "title": "Refunds: the rules", "space": {"key": "KB"},
-		"version": {"number": 4, "when": "2026-12-01T10:00:00Z"}, "ancestors": [{"title": "Payments"}, {"title": "Refunds"}],
-		"metadata": {"labels": {"results": [{"name": "kb-managed"}]}}, "body": {"storage": {"value": "<p>Refunds within 30 days.</p>"}},
-		"_links": {"webui": "/spaces/KB/pages/123/Refunds"}}]}}`
-	out, errText = preview(flows["read"], "pages", flow.Data{Inputs: in, Input: answer})
-	var pages []map[string]any
-	if err := json.Unmarshal([]byte(out), &pages); err != nil || errText != "" || len(pages) != 1 {
+	if cql := reqs[1].(map[string]any)["query"].(map[string]any)["cql"]; cql != `type = page AND space in ("KB","OPS") AND (title ~ "refund window" OR text ~ "refund window")` {
+		t.Fatal(cql)
+	}
+	if cql := reqs[3].(map[string]any)["query"].(map[string]any)["cql"]; cql != `type = page AND space in ("KB","OPS") AND label in ("refunds-policy")` {
+		t.Fatal(cql)
+	}
+	queries := out
+	rank := func(search string) (string, string) {
+		return preview(read, "ranked", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "search": search}})
+	}
+	out, errText = rank(`{"results": [
+		{"id": "words: Refunds", "ok": true, "status": 200, "json": {"results": [{"id": "1", "title": "Refunds"}, {"id": "2", "title": "Returns FAQ"}]}},
+		{"id": "words: refund window", "ok": true, "status": 200, "json": {"results": [{"id": "2", "title": "Returns FAQ"}, {"id": "3", "title": "Card payments"}]}},
+		{"id": "labels", "ok": false, "status": 400, "json": {"message": "bad label"}}]}`)
+	r := parse(out)
+	top, _ := r["pages"].([]any)
+	if errText != "" || r["found"] != 3.0 || len(top) != 2 || top[0].(map[string]any)["id"] != "1" || top[1].(map[string]any)["id"] != "2" ||
+		!strings.Contains(mustJSON(r["requests"]), `"url":"https://acme.atlassian.net/wiki/rest/api/content/2"`) {
 		t.Fatal(out, errText)
 	}
-	if p := pages[0]; p["file"] != "refunds-the-rules-123.md" || p["link"] != "https://acme.atlassian.net/wiki/spaces/KB/pages/123/Refunds" ||
-		p["parent"] != "Refunds" || p["body"] != "<p>Refunds within 30 days.</p>" {
+	ranked := out
+	if _, errText = rank(`{"results": [{"id": "words: Refunds", "ok": false, "status": 401, "json": {"message": "Unauthorized"}}]}`); !strings.Contains(errText, "401") {
+		t.Fatal(errText)
+	}
+	if _, errText = rank(`{"results": [{"id": "words: Refunds", "ok": true, "status": 200, "json": {"results": []}}]}`); !strings.Contains(errText, "Nothing in Confluence matched") {
+		t.Fatal(errText)
+	}
+	page := func(id, title, body string) string {
+		return `{"id": "` + id + `", "title": "` + title + `", "space": {"key": "KB"}, "version": {"number": 3, "when": "2026-11-02T09:00:00Z"},
+			"ancestors": [{"title": "Payments"}], "_links": {"webui": "/spaces/KB/pages/` + id + `"}, "body": {"storage": {"value": "` + body + `"}}}`
+	}
+	fetched := `{"results": [
+		{"id": "1", "ok": true, "status": 200, "json": ` + page("1", "Refunds", `<p>See <ac:link><ri:page ri:content-title=\"Refund approval\" /></ac:link> and <ac:link><ri:page ri:content-title=\"Returns FAQ\" /></ac:link>.</p>`) + `},
+		{"id": "2", "ok": true, "status": 200, "json": ` + page("2", "Returns FAQ", `<p><ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link> <ac:link><ri:page ri:content-title=\"Refund approval\" /></ac:link></p>`) + `}]}`
+	out, errText = preview(read, "linked", flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched}})
+	if errText != "" || !strings.Contains(out, `title = \"Refund approval\"`) || strings.Contains(out, "Card") {
+		t.Fatal(out, errText)
+	}
+	in["links"] = "5"
+	if out, _ = preview(read, "linked", flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched}}); !strings.Contains(out, `title = \"Card \u0026 cash\"`) || strings.Contains(out, "Returns FAQ") {
+		t.Fatal(out)
+	}
+	in["links"] = "0"
+	if out, _ = preview(read, "linked", flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched}}); parse(out)["requests"] == nil || len(v["requests"].([]any)) != 0 {
+		t.Fatal(out)
+	}
+	followed := `{"results": [{"id": "Refund approval", "ok": true, "status": 200, "json": {"results": [` + page("9", "Refund approval", "<p>Over 500 EUR needs a manager.</p>") + `, ` + page("2", "Returns FAQ", "") + `]}}]}`
+	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"fetch": fetched, "follow": followed}})
+	all := parse(out)
+	ps, _ := all["pages"].([]any)
+	if errText != "" || all["searched"] != 2.0 || all["linked"] != 1.0 || len(ps) != 3 {
+		t.Fatal(out, errText)
+	}
+	if p := ps[2].(map[string]any); p["title"] != "Refund approval" || p["via"] != "a link from another page" || p["link"] != "https://acme.atlassian.net/wiki/spaces/KB/pages/9" || p["parent"] != "Payments" {
 		t.Fatal(p)
 	}
-	if _, errText = preview(flows["read"], "pages", flow.Data{Inputs: in, Input: `{"status": 401, "ok": false, "json": {"message": "Unauthorized"}}`}); !strings.Contains(errText, "401") {
-		t.Fatal(errText)
+	item := mustJSON(ps[2])
+	out, errText = preview(read, "block", flow.Data{Inputs: in, Steps: map[string]string{"extract": `{"relevant": true, "about": "approval", "notes": "## Approval"}`}, Item: item})
+	if errText != "" || out != "=== SOURCE: Refund approval | https://acme.atlassian.net/wiki/spaces/KB/pages/9 | version 3 of 2026-11-02 | found by a link from another page\n\n## Approval" {
+		t.Fatalf("%q %s", out, errText)
+	}
+	if out, _ = preview(read, "block", flow.Data{Inputs: in, Steps: map[string]string{"extract": `{"relevant": false, "about": "card fees", "notes": ""}`}, Item: item}); !strings.HasPrefix(out, "=== NOT ABOUT IT: Refund approval") {
+		t.Fatal(out)
 	}
 
 	// writing: a new page, an update of one it made, and a page it did not make
 	in = map[string]string{"site": "acme.atlassian.net", "space": "KB", "title": "Refunds", "parent_id": "99", "secret": "CONFLUENCE_AUTH"}
-	page := `{"kind": "business", "type": "Sub capability", "summary": "Refunds.", "storage": "<p>Refunds within 30 days.</p>"}`
+	draft := `{"kind": "business", "type": "Sub capability", "summary": "Refunds.", "storage": "<p>Refunds within 30 days.</p>"}`
 	write := func(existing string) (map[string]any, string) {
 		t.Helper()
-		out, errText := preview(flows["write"], "request", flow.Data{Inputs: in, Steps: map[string]string{"page": page, "existing": existing}})
+		out, errText := preview(flows["write"], "request", flow.Data{Inputs: in, Steps: map[string]string{"page": draft, "existing": existing}})
 		if errText != "" {
 			return nil, errText
 		}
 		return parse(out), ""
 	}
-	r, errText := write(`{"status": 200, "ok": true, "json": {"results": [], "size": 0}}`)
+	r, errText = write(`{"status": 200, "ok": true, "json": {"results": [], "size": 0}}`)
 	body, _ := r["body"].(map[string]any)
 	if errText != "" || r["method"] != "POST" || r["url"] != "https://acme.atlassian.net/wiki/rest/api/content" ||
 		body["version"] != nil || !strings.Contains(mustJSON(body), `"ancestors":[{"id":"99"}]`) || !strings.Contains(mustJSON(body), `"name":"kb-type-sub-capability"`) {

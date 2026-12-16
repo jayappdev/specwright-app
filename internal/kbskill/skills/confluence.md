@@ -44,6 +44,33 @@ Do not summarise away numbers, names, IDs, codes, links, limits, dates or
 conditions. If the page says nothing useful (an empty page, a page of
 links only), say so in one line under the title.
 
+## Collating a topic from many pages
+
+A topic is often scattered: a rule on one page, its exception on another,
+the system that applies it on a third, an older version of it on a fourth.
+To bring it together:
+
+1. **Taking a page's part.** From each page, take only what is about the
+   topic or a part of it, as knowledge sections, and keep it exact. Note
+   what the page calls things: another page may use another word for the
+   same thing.
+2. **One place for each fact.** Organise by the topic's own hierarchy (a
+   capability and its sub-capabilities and entities, or a system and its
+   components), never page by page. Where pages use different words for
+   the same thing, use the most common one and give the others under Key
+   terms.
+3. **Merge, do not repeat.** Say once what several pages say; keep every
+   distinct fact, number, condition, exception, step and name.
+4. **Sources.** Under each section, the pages it comes from, as links.
+5. **Conflicts.** Where pages disagree (another number, rule, owner, step
+   or name for the same thing), keep each version with its page and its
+   date, in a section "Conflicting information"; say which is newer, but do
+   not choose for the reader.
+6. **Gaps.** Questions about the topic the pages leave open, or answer only
+   in part, in a section "Gaps": they are what to ask the owners.
+7. **Nothing added.** What no page says is not in the document, however
+   likely it seems.
+
 ## Writing a page
 
 Write the page body in Confluence storage format. Use only these elements,
