@@ -68,6 +68,7 @@ export const METHODS = [
   "Connectors",
   "CopilotExtensions",
   "CreateAdminKey",
+  "DashboardPreview",
   "DashboardRows",
   "DashboardRunAgain",
   "DashboardRunPlan",

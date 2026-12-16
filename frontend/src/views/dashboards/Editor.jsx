@@ -6,6 +6,7 @@ import { update, toast, errMsg } from "../../store.js";
 import { backend } from "../../api/backend.js";
 import { TILE_ICON } from "./Tiles.jsx";
 import { ScheduleFields } from "../flows/Triggers.jsx";
+import { PictureSettings, CardSettings, HtmlSettings, Rules } from "./LayerEditor.jsx";
 
 const TYPES = [
   ["stat", "Stat", "One number, its change and a sparkline"],
@@ -13,6 +14,9 @@ const TYPES = [
   ["chart", "Chart", "Bars by a column, or a line over runs"],
   ["text", "Text", "Markdown with values from the data"],
   ["status", "Status", "Which flows ran, when, and how"],
+  ["picture", "Picture", "A picture or SVG with data over it"],
+  ["card", "Card", "One row as a card"],
+  ["html", "HTML", "Your own HTML, filled from the data"],
 ];
 const CHARTS = [
   ["bar", "Bars (by a column)"],
@@ -37,13 +41,14 @@ const WIDTHS = [
 const dsKey = (b) => (b ? b.flow + "/" + b.dataset : "");
 const setKey = (x) => x.flow + "/" + x.name;
 
-export function Editor({ ed, page, datasets, onSave, onCancel }) {
+export function Editor({ ed, page, datasets, view, onSave, onCancel, onChange }) {
   const d = ed.draft,
     p = d.pages.find((x) => x.id === page) || d.pages[0],
     t = p?.tiles.find((x) => x.id === ed.sel);
   const touch = () => {
     ed.dirty = true;
     update();
+    onChange?.();
   };
   const addTile = (type) => {
     const used = new Set(d.pages.flatMap((x) => x.tiles.map((y) => y.id)));
@@ -55,8 +60,8 @@ export function Editor({ ed, page, datasets, onSave, onCancel }) {
       id: "t" + n,
       type,
       title: "",
-      w: type === "stat" ? 3 : type === "status" ? 4 : 6,
-      h: type === "stat" ? 2 : 4,
+      w: { stat: 3, status: 4, card: 4, picture: 8 }[type] || 6,
+      h: type === "stat" ? 2 : type === "picture" ? 6 : 4,
     };
     if (type !== "status" && first) tile.data = { flow: first.flow, dataset: first.name };
     if (type === "chart") tile.chart = "bar";
@@ -383,6 +388,26 @@ export function Editor({ ed, page, datasets, onSave, onCancel }) {
                 }
               </small>
             </label>
+          )}
+          {t.type === "picture" && (
+            <PictureSettings t={t} ed={ed} view={view} cols={cols} set={set} touch={touch} />
+          )}
+          {t.type === "card" && <CardSettings t={t} cols={cols} set={set} />}
+          {t.type === "html" && <HtmlSettings t={t} set={set} />}
+          {["stat", "card", "html"].includes(t.type) && (
+            <fieldset className="field">
+              <legend>Status</legend>
+              <Rules
+                list={t.rules}
+                columns={cols}
+                onChange={(v) => set("rules", v)}
+                hint={
+                  t.type === "stat"
+                    ? "Say how the number is doing: value > 10 → Warning. The first rule that holds is shown, with its word."
+                    : "From the row: status = 'down' → Critical. The first rule that holds is shown, with its word."
+                }
+              />
+            </fieldset>
           )}
           {t.type === "status" && (
             <fieldset className="field">

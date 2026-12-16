@@ -38,6 +38,11 @@ func (a *App) DashboardView(id, page string) (core.DashboardView, error) {
 	return ok(a.hub.DashboardView(id, page))
 }
 
+// DashboardPreview is a page of an unsaved draft with its data now.
+func (a *App) DashboardPreview(d dashboard.Dashboard, page string) (core.DashboardView, error) {
+	return ok(a.hub.DashboardPreview(d, page))
+}
+
 // DashboardRows is one page of a table tile's rows.
 func (a *App) DashboardRows(id, tile string, q dashboard.RowQuery) (dashboard.RowPage, error) {
 	return ok(a.hub.DashboardRows(id, tile, q))

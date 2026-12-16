@@ -2,7 +2,8 @@
 // (internal/dashboard/view.go): a stat, a chart, a paged table, text, the
 // flows' status, and under any of them the one-line note that says why
 // the data is missing, old or not from the newest run, with one action.
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { HtmlFrame } from "../../Diagrams.jsx";
 import { backend } from "../../api/backend.js";
 import { errMsg, toast } from "../../store.js";
 import { ColumnChart, LineChart, BarList, compact } from "../../components/Charts.jsx";
@@ -66,6 +67,7 @@ function StatBody({ t }) {
   return (
     <div className="db-stat">
       <span className="db-stat-value">{t.value}</span>
+      <StatusBadge s={t.status} />
       <span className="db-stat-foot">
         <Change c={t.change} />
         <Sparkline values={t.spark} />
@@ -181,6 +183,228 @@ function TableBody({ t, dashId }) {
   );
 }
 
+// a status always shows its icon and word, never colour alone
+export const STATUS = {
+  good: ["✓", "Good"],
+  info: ["ⓘ", "Note"],
+  warning: ["▲", "Warning"],
+  serious: ["◆", "Serious"],
+  critical: ["✕", "Critical"],
+};
+function StatusBadge({ s }) {
+  if (!s || !STATUS[s]) return null;
+  return (
+    <span className={"db-badge st-" + s}>
+      <span aria-hidden="true">{STATUS[s][0]}</span> {STATUS[s][1]}
+    </span>
+  );
+}
+
+// HtmlBody: the tile's own HTML in a sandboxed frame (no scripts), in the
+// tile's font and colours, read from the tile so a dashboard's style
+// reaches inside the frame too
+function HtmlBody({ t }) {
+  const ref = useRef(null);
+  const [look, setLook] = useState("");
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const cs = getComputedStyle(el),
+      v = (n) => cs.getPropertyValue(n).trim();
+    const safe = (x) => String(x).replace(/[<>{};]/g, "");
+    setLook(
+      `<style>:root{color-scheme:${safe(cs.colorScheme || "normal")}}body{margin:0;background:transparent;font:13px/1.5 ${safe(cs.fontFamily)};color:${safe(cs.color)}}` +
+        `a{color:${safe(v("--mx-accent") || cs.color)}}ul,ol{margin:0;padding-left:1.2em}h1,h2,h3{margin:0 0 .4em;font-size:1.1em}` +
+        `table{border-collapse:collapse}td,th{padding:2px 8px;border-bottom:1px solid ${safe(v("--border") || "#ccc")};text-align:left}</style>`,
+    );
+  }, []);
+  return (
+    <div ref={ref} className="db-html-wrap">
+      {look && (
+        <HtmlFrame html={look + t.html} className="db-html" style={{ height: Math.max(80, t.h * 64 - 56) }} />
+      )}
+    </div>
+  );
+}
+
+// PictureBody: the picture, its SVG shapes styled by the data (fill,
+// outline, level, rotate, text, show / hide, motion), and marks placed over
+// it in % of the picture. In Edit, a click on the picture says where (onPlace).
+function PictureBody({ t, onPlace, onMark }) {
+  const p = t.picture,
+    box = useRef(null),
+    gen = useRef({ p: null, n: 0 });
+  // new data: a fresh copy of the SVG, so no style of the last data stays
+  if (gen.current.p !== p) gen.current = { p, n: gen.current.n + 1 };
+  // one object for each picture: React writes the SVG again whenever this
+  // object is new, which would wipe the styles the data gave its shapes
+  const svgHTML = useMemo(() => ({ __html: p?.svg || "" }), [p]);
+  // the SVG's own shapes: styled after it is in the page
+  useLayoutEffect(() => {
+    const root = box.current?.querySelector("svg");
+    if (!root || !p) return;
+    root.removeAttribute("width");
+    root.removeAttribute("height");
+    let defs = root.querySelector("defs[data-db]");
+    if (!defs) {
+      defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+      defs.setAttribute("data-db", "1");
+      root.prepend(defs);
+    }
+    defs.innerHTML = "";
+    p.shapes.forEach((s, i) => {
+      const el = root.querySelector(`[id="${CSS.escape(s.id)}"]`);
+      if (!el) return;
+      if (s.hidden) el.style.display = "none";
+      if (s.status) el.classList.add("db-shape", "st-" + s.status);
+      if (s.amount != null) {
+        el.style.fill = "var(--mx-accent)";
+        el.style.fillOpacity = String(0.15 + 0.85 * s.amount);
+      }
+      if (s.stroke != null) {
+        el.classList.add("db-outline");
+        el.style.strokeWidth = s.stroke + "px";
+      }
+      if (s.rotate != null) {
+        el.style.transformBox = "fill-box";
+        el.style.transformOrigin = "center";
+        el.style.transform = `rotate(${s.rotate}deg)`;
+      }
+      if (s.text != null) el.textContent = s.text;
+      if (s.motion != null) el.classList.toggle("db-motion", s.motion);
+      if (s.level != null) {
+        // filled from the bottom: a gradient with a hard stop at the level
+        const id = `dbl-${t.id}-${i}`,
+          g = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
+        g.setAttribute("id", id);
+        g.setAttribute("x1", "0");
+        g.setAttribute("y1", "1");
+        g.setAttribute("x2", "0");
+        g.setAttribute("y2", "0");
+        const pct = (s.level * 100).toFixed(1) + "%";
+        g.innerHTML = `<stop offset="${pct}" stop-color="currentColor"/><stop offset="${pct}" stop-color="currentColor" stop-opacity="0.12"/>`;
+        defs.append(g);
+        el.classList.add("db-level");
+        el.style.fill = `url(#${id})`;
+      }
+      if (s.title) {
+        let tt = el.querySelector(":scope > title[data-db]");
+        if (!tt) {
+          tt = document.createElementNS("http://www.w3.org/2000/svg", "title");
+          tt.setAttribute("data-db", "1");
+          el.prepend(tt);
+        }
+        tt.textContent = s.title;
+      }
+    });
+  }, [p]);
+  if (!p) return null;
+  const place = (e) => {
+    if (!onPlace) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    onPlace(
+      Math.round(((e.clientX - r.left) / r.width) * 1000) / 10,
+      Math.round(((e.clientY - r.top) / r.height) * 1000) / 10,
+    );
+  };
+  return (
+    <div className="db-picture">
+      <div className={"db-pic" + (onPlace ? " placing" : "")} ref={box} onClick={place}>
+        {p.svg ? (
+          <div key={gen.current.n} className="db-svg" dangerouslySetInnerHTML={svgHTML} />
+        ) : p.image ? (
+          <img src={p.image} alt={t.title || "Picture"} />
+        ) : null}
+        {p.marks.map((m, i) => (
+          <Mark key={i} m={m} onClick={onMark ? () => onMark(m) : undefined} />
+        ))}
+      </div>
+      {Object.keys(p.statuses || {}).length > 0 && (
+        <div className="db-legend" aria-label="Statuses">
+          {Object.keys(STATUS)
+            .filter((s) => p.statuses[s])
+            .map((s) => (
+              <span key={s}>
+                <StatusBadge s={s} /> {p.statuses[s]}
+              </span>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Mark({ m, onClick }) {
+  const style = { left: m.x + "%", top: m.y + "%" },
+    cls = "db-mark db-m-" + m.kind + (m.status ? " st-" + m.status : "") + (onClick ? " clickable" : "");
+  const icon = m.status ? STATUS[m.status]?.[0] : "";
+  if (m.kind === "bubble" || m.kind === "heat") {
+    const d = (m.kind === "heat" ? 40 : 14) + m.size * (m.kind === "heat" ? 80 : 46);
+    return (
+      <span
+        className={cls}
+        style={{ ...style, width: d, height: d, opacity: m.kind === "heat" ? 0.25 + m.size * 0.6 : 0.8 }}
+        title={m.title}
+        onClick={onClick}
+      >
+        {m.kind === "bubble" && m.text ? <small>{m.text}</small> : null}
+      </span>
+    );
+  }
+  if (m.kind === "html")
+    return (
+      <span className={cls} style={style} dangerouslySetInnerHTML={{ __html: m.html }} onClick={onClick} />
+    );
+  if (m.kind === "card")
+    return (
+      <span className={cls} style={style} onClick={onClick}>
+        <b>
+          {icon} {m.text}
+        </b>
+        {Object.entries(m.fields || {}).map(([k, v]) => (
+          <span key={k}>
+            <span className="muted">{k}</span> {v}
+          </span>
+        ))}
+      </span>
+    );
+  return (
+    <span className={cls} style={style} title={m.title} onClick={onClick}>
+      {m.kind === "pin" ? (
+        <>
+          <i aria-hidden="true">{icon || "●"}</i>
+          {m.text ? <small>{m.text}</small> : null}
+        </>
+      ) : (
+        <>
+          {icon ? <span aria-hidden="true">{icon} </span> : null}
+          {m.text}
+        </>
+      )}
+    </span>
+  );
+}
+
+function CardBody({ t }) {
+  const c = t.card;
+  if (!c) return null;
+  return (
+    <div className="db-card">
+      <div className="db-card-title">
+        <b>{c.title}</b> <StatusBadge s={c.status} />
+      </div>
+      <dl>
+        {c.fields.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 const STATE_WORD = { done: "✓ Done", failed: "✕ Failed", stopped: "■ Stopped", interrupted: "■ Interrupted" };
 const LIVE_WORD = { running: "↻ Running", review: "⏸ Waiting for your review", scheduled: "◷ Set to run" };
 
@@ -222,7 +446,7 @@ function StatusBody({ t }) {
 
 // Tile: one box on the page. tile is its design (for a chart's labels),
 // t its view now.
-export function Tile({ t, tile, dashId, selected, onSelect, onEdit }) {
+export function Tile({ t, tile, dashId, selected, onSelect, onEdit, onPlace, onMark }) {
   if (t.state === "hidden" && !onSelect) return null;
   const body =
     t.state === "waiting" ? (
@@ -244,6 +468,14 @@ export function Tile({ t, tile, dashId, selected, onSelect, onEdit }) {
       ) : null
     ) : t.type === "status" ? (
       <StatusBody t={t} />
+    ) : t.type === "picture" ? (
+      <PictureBody t={t} onPlace={onPlace} onMark={onMark} />
+    ) : t.type === "card" ? (
+      <CardBody t={t} />
+    ) : t.type === "html" ? (
+      t.html ? (
+        <HtmlBody t={t} />
+      ) : null
     ) : null;
   return (
     <section
@@ -275,4 +507,13 @@ export function Tile({ t, tile, dashId, selected, onSelect, onEdit }) {
   );
 }
 
-export const TILE_ICON = { stat: "▣", table: "☰", chart: "▥", text: "¶", status: "✓" };
+export const TILE_ICON = {
+  stat: "▣",
+  table: "☰",
+  chart: "▥",
+  text: "¶",
+  status: "✓",
+  picture: "◩",
+  html: "‹›",
+  card: "▤",
+};

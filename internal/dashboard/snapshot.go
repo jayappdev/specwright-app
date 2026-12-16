@@ -84,10 +84,64 @@ func bars(pts []Point, kind string) template.HTML {
 	return template.HTML(s.String()) // every label is escaped above; numbers are formatted
 }
 
+// statusColor is a status's colour in a snapshot (the page always shows
+// its word and icon too).
+var statusColor = map[string]string{"good": "#2da44e", "info": "#0969da", "warning": "#d29922", "serious": "#e16f24", "critical": "#cf222e"}
+
+// picture draws a picture tile for a snapshot: the SVG with its shapes
+// coloured (fill, outline, shown or hidden) by a style rule per id, and the
+// marks as labels over it. Text, level and rotate layers need the page.
+func picture(tile string, p *PictureView) template.HTML {
+	if p == nil {
+		return ""
+	}
+	var b strings.Builder
+	scope := `.pic[data-pic="` + template.HTMLEscapeString(tile) + `"] `
+	b.WriteString("<style>")
+	for _, s := range p.Shapes {
+		sel := scope + `[id="` + strings.NewReplacer(`"`, "", `\`, "", "<", "", ">", "").Replace(s.ID) + `"]`
+		switch {
+		case s.Hidden:
+			b.WriteString(sel + "{display:none}")
+		case s.Status != "" && s.Stroke != nil:
+			fmt.Fprintf(&b, "%s{stroke:%s;stroke-width:%.1fpx}", sel, statusColor[s.Status], *s.Stroke)
+		case s.Status != "":
+			fmt.Fprintf(&b, "%s{fill:%s}", sel, statusColor[s.Status])
+		case s.Amount != nil:
+			fmt.Fprintf(&b, "%s{fill:var(--accent);fill-opacity:%.2f}", sel, 0.15+0.85**s.Amount)
+		}
+	}
+	b.WriteString("</style>")
+	fmt.Fprintf(&b, `<div class="pic" data-pic="%s">`, template.HTMLEscapeString(tile))
+	if p.SVG != "" {
+		b.WriteString(p.SVG) // cleaned: no scripts, handlers or links out (CleanSVG)
+	} else if strings.HasPrefix(p.Image, "data:image/") {
+		fmt.Fprintf(&b, `<img src="%s" alt="">`, template.HTMLEscapeString(p.Image))
+	}
+	for _, m := range p.Marks {
+		txt := m.Text
+		if m.Status != "" {
+			txt = statusIcon[m.Status] + " " + txt
+		}
+		if m.Kind == "html" {
+			fmt.Fprintf(&b, `<span class="mark" style="left:%.1f%%;top:%.1f%%">%s</span>`, m.X, m.Y, m.HTML)
+			continue
+		}
+		if strings.TrimSpace(txt) == "" {
+			txt = "●"
+		}
+		fmt.Fprintf(&b, `<span class="mark %s" style="left:%.1f%%;top:%.1f%%" title="%s">%s</span>`, m.Status, m.X, m.Y, template.HTMLEscapeString(m.Title), template.HTMLEscapeString(txt))
+	}
+	b.WriteString("</div>")
+	return template.HTML(b.String())
+}
+
 var snapshotTpl = template.Must(template.New("snap").Funcs(template.FuncMap{
-	"bars":  bars,
-	"span":  func(w int) int { return max(1, min(w, 12)) },
-	"lines": func(s string) []string { return strings.Split(s, "\n") },
+	"picture": picture,
+	"safe":    func(s string) template.HTML { return template.HTML(CleanHTML(s)) },
+	"bars":    bars,
+	"span":    func(w int) int { return max(1, min(w, 12)) },
+	"lines":   func(s string) []string { return strings.Split(s, "\n") },
 	"tone": func(t string) string {
 		if t == "" {
 			return "info"
@@ -112,6 +166,10 @@ h1{font-size:22px;margin:0 0 2px}h2{font-size:16px;margin:22px 0 8px}
 table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;color:var(--ink2);border-bottom:1px solid var(--line);padding:4px 6px}td{border-bottom:1px solid var(--line);padding:4px 6px}
 .chart{width:100%;height:auto}.chart text{fill:var(--ink2);font-size:11px}.chart .val{fill:var(--ink)}.bar{fill:var(--accent)}.axis{stroke:var(--line)}.line{fill:none;stroke:var(--accent);stroke-width:2}.dot{fill:var(--accent)}
 .src{font-size:11.5px;color:var(--ink2);margin-top:6px}
+.pic{position:relative}.pic svg,.pic img{width:100%;height:auto;display:block}
+.mark{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:11.5px;white-space:nowrap}
+.mark.warning{border-color:#d29922}.mark.serious{border-color:#e16f24}.mark.critical{border-color:#cf222e}.mark.good{border-color:#2da44e}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0 0;font-size:12.5px}.card dt{color:var(--ink2)}.card dd{margin:0}
 footer{margin-top:24px;color:var(--ink2);font-size:12px}
 @media (max-width:700px){.tile{grid-column:span 12 !important}}
 </style>{{if .Look}}<style>{{.Look}}</style>{{end}}</head><body><main class="db-styled snapshot" data-dash="{{.D.ID}}">
@@ -125,6 +183,9 @@ footer{margin-top:24px;color:var(--ink2);font-size:12px}
 {{else if eq .Type "table"}}{{with .Table}}<table><thead><tr>{{range .Columns}}<th>{{.}}</th>{{end}}</tr></thead><tbody>{{range .Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table>
 <div class="src">{{len .Rows}} of {{.Total}} rows</div>{{end}}
 {{else if eq .Type "text"}}<div>{{range lines .Text}}{{.}}<br>{{end}}</div>
+{{else if eq .Type "picture"}}{{picture .ID .Picture}}
+{{else if eq .Type "html"}}<div class="html">{{safe .HTML}}</div>
+{{else if eq .Type "card"}}{{with .Card}}<div class="card"><b>{{.Title}}</b>{{if .Status}} <span class="st {{.Status}}">{{.Status}}</span>{{end}}<dl>{{range .Fields}}<dt>{{index . 0}}</dt><dd>{{index . 1}}</dd>{{end}}</dl></div>{{end}}
 {{else if eq .Type "status"}}<table>{{range .Flows}}<tr><td>{{.Name}}</td><td>{{if .Live}}{{.Live.Status}}{{else if .LastState}}{{.LastState}}{{else}}never run{{end}}</td><td>{{if not .LastAt.IsZero}}{{.LastAt.Local.Format "Jan 2 15:04"}}{{end}}</td></tr>{{end}}</table>
 {{end}}
 {{if .Note}}<div class="note {{tone .Tone}}">{{.Note}}</div>{{end}}

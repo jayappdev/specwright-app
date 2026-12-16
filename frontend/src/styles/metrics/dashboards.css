@@ -423,3 +423,240 @@
   background: var(--surface);
   border-color: var(--border);
 }
+
+/* statuses: an icon and a word, and a colour */
+.db-badge {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.st-good {
+  --st: var(--ok, #1a7f37);
+}
+.st-info {
+  --st: var(--mx-accent, #0969da);
+}
+.st-warning {
+  --st: var(--warn, #9a6700);
+}
+.st-serious {
+  --st: #e16f24;
+}
+.st-critical {
+  --st: var(--error, #cf222e);
+}
+.db-badge[class*="st-"] {
+  color: var(--st);
+}
+.db-stat .db-badge {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* picture tiles: the picture fills the tile's width; marks sit over it */
+.db-picture {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.db-pic {
+  position: relative;
+  line-height: 0;
+}
+.db-pic.placing {
+  cursor: crosshair;
+}
+.db-pic svg,
+.db-pic img {
+  width: 100%;
+  height: auto;
+  display: block;
+  max-height: calc(var(--h) * 64px);
+  object-fit: contain;
+}
+/* a tint, so the picture's own words stay readable, and an edge in the
+   full colour */
+.db-pic .db-shape {
+  fill: var(--st);
+  fill-opacity: 0.42;
+  stroke: var(--st);
+  stroke-width: 2px;
+}
+.db-pic .db-outline {
+  stroke: var(--st, var(--mx-accent));
+}
+.db-pic .db-level {
+  color: var(--st, var(--mx-accent));
+}
+.db-pic .db-motion {
+  stroke-dasharray: 6 6;
+  animation: db-flow 1s linear infinite;
+}
+@keyframes db-flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-pic .db-motion {
+    animation: none;
+  }
+}
+.db-mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  line-height: 1.3;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.db-mark.clickable {
+  cursor: pointer;
+}
+.db-m-label,
+.db-m-card,
+.db-m-html {
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--st, var(--border));
+  border-radius: 6px;
+  padding: 1px 6px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.db-m-card {
+  display: grid;
+  gap: 1px;
+  padding: 4px 8px;
+  white-space: normal;
+  min-width: 110px;
+}
+.db-m-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, -100%);
+}
+.db-m-pin i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  background: var(--st, var(--mx-accent));
+  color: #fff;
+  font-size: 11px;
+}
+.db-m-pin small {
+  margin-top: 2px;
+  background: var(--surface);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.db-m-bubble,
+.db-m-heat {
+  border-radius: 50%;
+  background: var(--st, var(--mx-accent));
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.db-m-heat {
+  background: radial-gradient(circle, var(--st, #e16f24) 0%, transparent 70%);
+}
+.db-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.db-html {
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+.db-card-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.db-card dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+}
+.db-card dt {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.db-card dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* the picture tile's layers and the status rules, in the narrow editor */
+.db-ed-two > * {
+  min-width: 0;
+}
+.db-ed-two select,
+.db-ed-two input {
+  width: 100%;
+}
+.db-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* the condition on its own line; "→ status ×" under it */
+.db-rules .db-ed-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--border);
+}
+.db-rules .db-ed-row input {
+  grid-column: 1 / -1;
+}
+.db-rules > .link {
+  align-self: flex-start;
+}
+.db-layer {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+}
+.db-layer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.db-layer summary {
+  cursor: pointer;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-layer .db-ed-row {
+  flex-wrap: wrap;
+}
+.db-layer .db-ed-row .link {
+  white-space: nowrap;
+}
+.db-ed-add-layer {
+  display: block;
+  margin: 2px 0 6px;
+}

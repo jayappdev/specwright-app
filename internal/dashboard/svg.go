@@ -5,6 +5,7 @@ package dashboard
 // running anything or reaching anywhere.
 
 import (
+	"errors"
 	"regexp"
 	"sort"
 	"strings"
@@ -60,4 +61,18 @@ func SVGIDs(svg string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// Picture reads one of a dashboard's pictures: an SVG cleaned again (it
+// was cleaned when it came in; this holds for one put there by hand), or
+// a photo as a data: URL.
+func Picture(root, id, name string) (svg, image string, err error) {
+	b, err := ReadAsset(root, id, name)
+	if err != nil {
+		return "", "", errors.New("it is not in the dashboard's folder")
+	}
+	if strings.HasSuffix(strings.ToLower(name), ".svg") {
+		return CleanSVG(string(b)), "", nil
+	}
+	return "", dataURI(root, id, name), nil
 }

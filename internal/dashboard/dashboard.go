@@ -102,6 +102,21 @@ type Tile struct {
 	Missing string `json:"missing,omitempty"`
 	// Empty: what to say when the dataset has no rows
 	Empty string `json:"empty,omitempty"`
+	// Asset and Layers: a picture tile's picture (one of the dashboard's
+	// files) and the data drawn over it (picture.go)
+	Asset  string  `json:"asset,omitempty"`
+	Layers []Layer `json:"layers,omitempty"`
+	// HTML: an html tile's template ({{row.col}}, {{#each}}…{{/each}})
+	HTML string `json:"html,omitempty"`
+	// Heading and Fields: a card tile's title (a template) and the columns
+	// it lists (none: all)
+	Heading string   `json:"heading,omitempty"`
+	Fields  []string `json:"fields,omitempty"`
+	// Rules: a status from the data, the first that holds: a stat's (its
+	// row is {value}), a card's, an html tile's {{status.*}}
+	Rules []StatusRule `json:"rules,omitempty"`
+	// Click: what clicking a bar, a row or the card does (drill.go)
+	Click *Click `json:"click,omitempty"`
 }
 
 // Binding is the dataset a tile reads.
@@ -112,7 +127,7 @@ type Binding struct {
 
 // Tile types, chart kinds and what to do without new data.
 var (
-	TileTypes     = []string{"stat", "table", "chart", "text", "status"}
+	TileTypes     = []string{"stat", "table", "chart", "text", "status", "picture", "html", "card"}
 	ChartKinds    = []string{"bar", "column", "line", "trend"}
 	MissingModes  = []string{"last-good", "message", "hide"}
 	TileWidths    = []int{3, 4, 6, 8, 12}
@@ -270,6 +285,13 @@ func (d *Dashboard) Normalize() {
 			if t.Type == "chart" && t.Chart == "" {
 				t.Chart = "bar"
 			}
+			layerIDs := map[string]bool{}
+			for k := range t.Layers {
+				if t.Layers[k].ID == "" || layerIDs[t.Layers[k].ID] {
+					t.Layers[k].ID = freeID("l", layerIDs)
+				}
+				layerIDs[t.Layers[k].ID] = true
+			}
 		}
 	}
 }
@@ -278,8 +300,10 @@ func defaultWidth(typ string) int {
 	switch typ {
 	case "stat":
 		return 3
-	case "status":
+	case "status", "card":
 		return 4
+	case "picture":
+		return 8
 	}
 	return 6
 }
@@ -340,6 +364,39 @@ func Check(d *Dashboard) []string {
 			}
 			if _, _, err := parseMeasure(t.Value); err != nil {
 				out = append(out, fmt.Sprintf("The tile %q: %v.", name, err))
+			}
+			for _, r := range t.Rules {
+				if _, err := ParseExpr(r.When); err != nil {
+					out = append(out, fmt.Sprintf("The tile %q: %v.", name, err))
+				}
+				if !slices.Contains(Statuses, r.Status) {
+					out = append(out, fmt.Sprintf("The tile %q: %q is not a status (good, info, warning, serious, critical).", name, r.Status))
+				}
+			}
+			if t.Type == "picture" && t.Asset != "" && (!assetNameRE.MatchString(t.Asset) || AssetKind(t.Asset) != "picture") {
+				out = append(out, fmt.Sprintf("The tile %q: %q is not one of the dashboard's pictures.", name, t.Asset))
+			}
+			if len(t.Layers) > 40 {
+				out = append(out, fmt.Sprintf("The tile %q has more than 40 layers.", name))
+			}
+			for _, l := range t.Layers {
+				if !slices.Contains(LayerKinds, l.Kind) {
+					out = append(out, fmt.Sprintf("The tile %q: %q is not a kind of layer.", name, l.Kind))
+				}
+				if _, err := ParseExpr(l.When); err != nil {
+					out = append(out, fmt.Sprintf("The tile %q, layer %q: %v.", name, textOr(l.Name, l.Kind), err))
+				}
+				for _, r := range l.Rules {
+					if _, err := ParseExpr(r.When); err != nil {
+						out = append(out, fmt.Sprintf("The tile %q, layer %q: %v.", name, textOr(l.Name, l.Kind), err))
+					}
+					if !slices.Contains(Statuses, r.Status) {
+						out = append(out, fmt.Sprintf("The tile %q, layer %q: %q is not a status.", name, textOr(l.Name, l.Kind), r.Status))
+					}
+				}
+			}
+			if t.Click != nil && !slices.Contains(ClickActions, t.Click.Do) {
+				out = append(out, fmt.Sprintf("The tile %q: %q is not something a click can do.", name, t.Click.Do))
 			}
 			for _, f := range t.Flows {
 				if !flow.IDRE.MatchString(f) {

@@ -5,6 +5,7 @@
 // failed data.
 import { clone, now } from "./util.js";
 import { DECK_STYLES } from "../../builtins.generated.js";
+import { resolvePicture, fillHTML, makeCard, statusOf, SAMPLE_FLOOR, SAMPLE_ROOMS } from "./picture.js";
 
 // a presentation style as a dashboard wears it (builtin.DashboardLook):
 // the paper tone in the light theme, the deep tone in the dark one
@@ -127,6 +128,7 @@ function sampleData() {
         last: { state: "failed", at: ago(30 * 60e3), error: "Fetch usage timed out" },
       },
       "sla-check": { name: "SLA check" },
+      "office-sensors": { name: "Office sensors", last: { state: "done", at: ago(5 * 60e3) } },
     },
     sets: {
       "weekly-tickets/open-tickets": {
@@ -156,6 +158,12 @@ function sampleData() {
         },
       },
       "sla-check/breaches": { step: "Breaches", format: "rows", columns: ["ticket", "hours"], records: [] },
+      "office-sensors/rooms": {
+        step: "Read the sensors",
+        format: "rows",
+        columns: ["room", "name", "temp", "limit", "people", "x", "y"],
+        records: [{ rows: SAMPLE_ROOMS, at: ago(5 * 60e3), run: "run-rooms-1", value: SAMPLE_ROOMS.length }],
+      },
     },
   };
 }
@@ -179,6 +187,7 @@ function sampleDashboard() {
             w: 3,
             h: 2,
             data: b("weekly-tickets", "open-tickets"),
+            rules: [{ when: "value > 50", status: "warning" }],
           },
           {
             id: "t2",
@@ -240,6 +249,62 @@ function sampleDashboard() {
             h: 2,
             text: "**{{count}}** tickets are open; the oldest has waited **{{max.age}} days**.\n\nFirst in the list: {{row.id}} ({{row.title}}).",
             data: b("weekly-tickets", "open-tickets"),
+          },
+        ],
+      },
+      {
+        id: "p3",
+        title: "Floor 2",
+        tiles: [
+          {
+            id: "t10",
+            type: "picture",
+            title: "Rooms on floor 2",
+            w: 8,
+            h: 6,
+            asset: "floor-2.svg",
+            data: b("office-sensors", "rooms"),
+            layers: [
+              {
+                id: "l1",
+                kind: "fill",
+                name: "Room heat",
+                shape: "{{row.room}}",
+                rules: [
+                  { when: "temp > limit + 3", status: "critical" },
+                  { when: "temp > limit", status: "warning" },
+                  { when: "", status: "good" },
+                ],
+              },
+              {
+                id: "l2",
+                kind: "label",
+                name: "Temperature",
+                x: "{{row.x}}",
+                y: "{{row.y}}",
+                text: "{{row.temp}} °C",
+              },
+            ],
+          },
+          {
+            id: "t11",
+            type: "card",
+            title: "Room 201",
+            w: 4,
+            h: 3,
+            heading: "{{row.name}}",
+            fields: ["temp", "limit", "people"],
+            data: b("office-sensors", "rooms"),
+            rules: [{ when: "temp > limit", status: "warning" }],
+          },
+          {
+            id: "t12",
+            type: "html",
+            title: "All rooms",
+            w: 4,
+            h: 3,
+            html: "<ul>{{#each}}<li><b>{{row.name}}</b>: {{row.temp}} °C (limit {{row.limit}})</li>{{/each}}</ul>",
+            data: b("office-sensors", "rooms"),
           },
         ],
       },
@@ -327,7 +392,11 @@ const scheduleText = (s) =>
         : `Once at ${s.at}`;
 
 export function dashboardMethods(db, persist) {
-  db.dash ||= { data: sampleData(), boards: { "ops-this-week": sampleDashboard() } };
+  db.dash ||= {
+    data: sampleData(),
+    boards: { "ops-this-week": sampleDashboard() },
+    files: { "ops-this-week": { "floor-2.svg": "picture" } },
+  };
   const D = () => db.dash;
   const flowInfo = (id) => {
     const f = D().data.flows[id];
@@ -355,6 +424,11 @@ export function dashboardMethods(db, persist) {
     if (t.type === "status") {
       return v;
     }
+    if (!t.data && t.type === "picture") {
+      v.picture = resolvePicture(t, [], [], /\.svg$/i.test(t.asset || "") ? SAMPLE_FLOOR : "");
+      return v;
+    }
+    if (!t.data && t.type === "html") return { ...v, html: fillHTML(t.html, [], t.rules) };
     if (!t.data)
       return { ...v, state: "waiting", note: "Pick a dataset for this tile.", tone: "info", action: "edit" };
     const fi = flowInfo(t.data.flow),
@@ -394,6 +468,7 @@ export function dashboardMethods(db, persist) {
     if (t.type === "stat") {
       const val = measure(set, rec, t.value);
       v.value = fmtValue(val);
+      v.status = statusOf(t.rules, { value: val });
       if (typeof num(val) === "number") {
         v.number = num(val);
         const prev = hist[1] && num(measure(set, hist[1], t.value));
@@ -425,6 +500,22 @@ export function dashboardMethods(db, persist) {
       else {
         v.table = rowsPage(set, rec, t.columns, { page: 1, size: Math.max(5, Math.min((t.h || 2) * 4, 50)) });
         if (!v.table.total) Object.assign(v, { state: "empty", note: t.empty || "No rows." });
+      }
+    } else if (t.type === "picture" || t.type === "card" || t.type === "html") {
+      const rows = rec.rows || (set.format === "value" ? [{ value: rec.value }] : []),
+        cols = set.columns || ["value"];
+      if (t.type === "picture") {
+        v.picture = resolvePicture(t, rows, cols, /\.svg$/i.test(t.asset || "") ? SAMPLE_FLOOR : "");
+        if (v.picture.missing?.length)
+          Object.assign(v, {
+            note: `${v.picture.missing.length} rows have no shape in the picture: ${v.picture.missing.join(", ")}`,
+            tone: "warn",
+          });
+      } else if (t.type === "html") v.html = fillHTML(t.html, rows, t.rules);
+      else if (!rows.length) Object.assign(v, { state: "empty", note: t.empty || "No rows." });
+      else {
+        v.card = makeCard(rows[0], cols, t.heading, t.fields, t.rules);
+        v.status = v.card.status;
       }
     } else if (t.type === "text") {
       const rows = rec.rows || [];
@@ -482,6 +573,39 @@ export function dashboardMethods(db, persist) {
       }
     return d;
   };
+  function pageView(d, page) {
+    const id = d.id,
+      p = d.pages.find((x) => x.id === page) || d.pages[0];
+    const tiles = p.tiles.map((t) => {
+      const v = view(t);
+      if (t.type === "status") {
+        const ids = t.flows?.length
+          ? t.flows
+          : [...new Set(p.tiles.filter((x) => x.data).map((x) => x.data.flow))];
+        v.flows = ids.map(flowInfo);
+      }
+      return v;
+    });
+    const behind = tiles.filter((t) => t.tone === "warn").length;
+    return {
+      dashboard: clone(d),
+      page: { id: p.id, title: p.title, tiles },
+      read: now(),
+      summary: behind
+        ? (behind === 1 ? "1 tile is" : behind + " tiles are") + " not from the newest run"
+        : "",
+      look: lookCSS(d, D().css?.[id] || ""),
+      schedule: d.schedule
+        ? {
+            describe: (d.schedule.enabled ? "" : "Off: ") + scheduleText(d.schedule.schedule),
+            nextRun: d.schedule.enabled ? new Date(Date.now() + 20 * H).toISOString() : "",
+            runs: 0,
+            missed: 0,
+            upcoming: [],
+          }
+        : undefined,
+    };
+  }
   return {
     async Dashboards() {
       return Object.values(D().boards)
@@ -535,37 +659,10 @@ export function dashboardMethods(db, persist) {
       persist();
     },
     async DashboardView(id, page) {
-      const d = board(id),
-        p = d.pages.find((x) => x.id === page) || d.pages[0];
-      const tiles = p.tiles.map((t) => {
-        const v = view(t);
-        if (t.type === "status") {
-          const ids = t.flows?.length
-            ? t.flows
-            : [...new Set(p.tiles.filter((x) => x.data).map((x) => x.data.flow))];
-          v.flows = ids.map(flowInfo);
-        }
-        return v;
-      });
-      const behind = tiles.filter((t) => t.tone === "warn").length;
-      return {
-        dashboard: clone(d),
-        page: { id: p.id, title: p.title, tiles },
-        read: now(),
-        summary: behind
-          ? (behind === 1 ? "1 tile is" : behind + " tiles are") + " not from the newest run"
-          : "",
-        look: lookCSS(d, D().css?.[id] || ""),
-        schedule: d.schedule
-          ? {
-              describe: (d.schedule.enabled ? "" : "Off: ") + scheduleText(d.schedule.schedule),
-              nextRun: d.schedule.enabled ? new Date(Date.now() + 20 * H).toISOString() : "",
-              runs: 0,
-              missed: 0,
-              upcoming: [],
-            }
-          : undefined,
-      };
+      return pageView(board(id), page);
+    },
+    async DashboardPreview(d, page) {
+      return pageView(normalize(clone(d)), page);
     },
     async DashboardRows(id, tile, q) {
       const t = board(id)

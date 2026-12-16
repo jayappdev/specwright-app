@@ -37,6 +37,9 @@ type Inputs struct {
 	Attempt *Attempt
 	Flow    FlowInfo
 	Now     time.Time
+	// Picture reads a picture tile's picture: a cleaned SVG, or a photo
+	// as a data: URL
+	Picture func(asset string) (svg, image string, err error)
 }
 
 // TileView is a tile as the window shows it: its data, and a one-line
@@ -77,6 +80,12 @@ type TileView struct {
 	Text string `json:"text,omitempty"`
 	// status: one line per flow
 	Flows []FlowInfo `json:"flows,omitempty"`
+	// Status: a stat's or a card's status from its rules
+	Status string `json:"status,omitempty"`
+	// picture, html, card
+	Picture *PictureView `json:"picture,omitempty"`
+	HTML    string       `json:"html,omitempty"`
+	Card    *CardView    `json:"card,omitempty"`
 }
 
 // TablePageSize is how many rows a table tile shows per page, by height.
@@ -89,6 +98,14 @@ func Resolve(t Tile, in Inputs) TileView {
 		return v // the caller fills Flows
 	}
 	if t.Data == nil {
+		if t.Type == "picture" || t.Type == "html" {
+			// a picture or HTML of its own, with no data: shown as it is
+			fill(&v, t, Inputs{Rec: &Record{Format: "rows", Rows: []map[string]any{}}, Picture: in.Picture, Now: in.Now})
+			if v.State == "empty" {
+				v.State, v.Note = "ok", ""
+			}
+			return v
+		}
 		v.State, v.Note, v.Tone, v.Action = "waiting", "Pick a dataset for this tile.", "info", "edit"
 		return v
 	}
@@ -211,6 +228,7 @@ func fill(v *TileView, t Tile, in Inputs) {
 			return
 		}
 		v.Value = Format(val)
+		v.Status = statusOf(t.Rules, map[string]any{"value": val})
 		if f, isNum := Num(val); isNum {
 			v.Number = &f
 			if len(in.Hist) > 1 {
@@ -255,12 +273,55 @@ func fill(v *TileView, t Tile, in Inputs) {
 		if p.Total == 0 {
 			v.State, v.Note = "empty", textOr(t.Empty, "No rows.")
 		}
+	case "picture":
+		if t.Asset == "" {
+			v.State, v.Note, v.Tone, v.Action = "waiting", "Choose a picture for this tile.", "info", "edit"
+			return
+		}
+		if in.Picture == nil {
+			return
+		}
+		svg, image, err := in.Picture(t.Asset)
+		if err != nil {
+			v.State, v.Note, v.Tone, v.Action = "waiting", fmt.Sprintf("The picture %s cannot be read: %v", t.Asset, err), "error", "edit"
+			return
+		}
+		rows, cols := tableOf(rec)
+		p := ResolvePicture(t, rows, cols, svg, image)
+		v.Picture = &p
+		if len(p.Missing) > 0 && v.Note == "" {
+			v.Note, v.Tone = fmt.Sprintf("%s no shape in the picture: %s.", countRows(len(p.Missing)), strings.Join(p.Missing[:min(len(p.Missing), 6)], ", ")), "warn"
+		}
+		if p.Problem != "" {
+			v.Note, v.Tone, v.Action = p.Problem, "error", "edit"
+		}
+	case "html":
+		rows, _ := tableOf(rec)
+		v.HTML = FillHTML(t.HTML, rows, t.Rules)
+		if strings.TrimSpace(v.HTML) == "" {
+			v.State, v.Note = "empty", textOr(t.Empty, "Nothing to show.")
+		}
+	case "card":
+		rows, cols := tableOf(rec)
+		if len(rows) == 0 {
+			v.State, v.Note = "empty", textOr(t.Empty, "No rows.")
+			return
+		}
+		c := MakeCard(rows[0], cols, t.Heading, t.Fields, t.Rules)
+		v.Card, v.Status = &c, c.Status
 	case "text":
 		v.Text = FillText(t.Text, rec)
 		if strings.TrimSpace(v.Text) == "" {
 			v.State, v.Note = "empty", textOr(t.Empty, "Nothing to show.")
 		}
 	}
+}
+
+func countRows(n int) string {
+	if n == 1 {
+		return "1 row has"
+	}
+	return strconv.Itoa(n) + " rows have"
 }
 
 func textOr(s, def string) string {

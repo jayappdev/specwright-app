@@ -2150,6 +2150,22 @@ export interface DashboardBinding {
   dataset: string;
 }
 
+export interface DashboardCardView {
+  title: string;
+  fields: ((string)[])[];
+  status?: string;
+}
+
+export interface DashboardClick {
+  do: string;
+  column?: string;
+  filter?: string;
+  page?: string;
+  values?: Record<string, string>;
+  flow?: string;
+  url?: string;
+}
+
 export interface DashboardDashboard {
   version: number;
   id: string;
@@ -2173,10 +2189,43 @@ export interface DashboardFlowInfo {
   lastError?: string;
 }
 
+export interface DashboardLayer {
+  id: string;
+  kind: string;
+  name?: string;
+  shape?: string;
+  x?: string;
+  y?: string;
+  text?: string;
+  html?: string;
+  when?: string;
+  rules?: (DashboardStatusRule)[];
+  value?: string;
+  min?: number | null;
+  max?: number | null;
+  from?: number;
+  to?: number;
+  click?: DashboardClick | null;
+}
+
 export interface DashboardLive {
   run: string;
   status: string;
   started: string;
+}
+
+export interface DashboardMark {
+  kind: string;
+  x: number;
+  y: number;
+  text?: string;
+  html?: string;
+  status?: string;
+  size?: number;
+  fields?: Record<string, string>;
+  title?: string;
+  layer: string;
+  row: number;
 }
 
 export interface DashboardPage {
@@ -2189,6 +2238,17 @@ export interface DashboardPageView {
   id: string;
   title: string;
   tiles: (DashboardTileView)[];
+}
+
+export interface DashboardPictureView {
+  asset: string;
+  svg?: string;
+  image?: string;
+  shapes: (DashboardShapeStyle)[];
+  marks: (DashboardMark)[];
+  missing?: (string)[];
+  statuses?: Record<string, number>;
+  problem?: string;
 }
 
 export interface DashboardPoint {
@@ -2223,6 +2283,26 @@ export interface DashboardSchedule {
   catchUp?: boolean;
 }
 
+export interface DashboardShapeStyle {
+  id: string;
+  status?: string;
+  amount?: number | null;
+  stroke?: number | null;
+  rotate?: number | null;
+  level?: number | null;
+  text?: string | null;
+  hidden?: boolean;
+  motion?: boolean | null;
+  title?: string;
+  layer: string;
+  row: number;
+}
+
+export interface DashboardStatusRule {
+  when?: string;
+  status: string;
+}
+
 export interface DashboardSummary {
   id: string;
   name: string;
@@ -2247,6 +2327,13 @@ export interface DashboardTile {
   freshHours?: number;
   missing?: string;
   empty?: string;
+  asset?: string;
+  layers?: (DashboardLayer)[];
+  html?: string;
+  heading?: string;
+  fields?: (string)[];
+  rules?: (DashboardStatusRule)[];
+  click?: DashboardClick | null;
 }
 
 export interface DashboardTileView {
@@ -2275,6 +2362,10 @@ export interface DashboardTileView {
   table?: DashboardRowPage | null;
   text?: string;
   flows?: (DashboardFlowInfo)[];
+  status?: string;
+  picture?: DashboardPictureView | null;
+  html?: string;
+  card?: DashboardCardView | null;
 }
 
 export interface ExtensionBundledTool {
@@ -3672,6 +3763,7 @@ export interface Backend {
   Connectors(): Promise<(CoreConnector)[]>;
   CopilotExtensions(): Promise<(ExtensionCopilotExt)[]>;
   CreateAdminKey(a1: string, a2: string): Promise<CoreAdminStatus>;
+  DashboardPreview(a1: DashboardDashboard, a2: string): Promise<CoreDashboardView>;
   DashboardRows(a1: string, a2: string, a3: DashboardRowQuery): Promise<DashboardRowPage>;
   DashboardRunAgain(a1: string, a2: string, a3: string): Promise<(string)[]>;
   DashboardRunPlan(a1: string, a2: string, a3: string): Promise<CoreDashRunPlan>;

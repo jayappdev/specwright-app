@@ -522,6 +522,16 @@ is turned on. On the command line: `headless dashboard snapshot`.
    files a CSS names; snapshots wear the same look. Styles stay in
    `presentation-styles`; there is no separate `dashboard-styles` folder.*
 4. **Pictures and overlays**, HTML and Card tiles.
+   *Built 2026-12-16: a Picture tile (an SVG or a photo from the
+   dashboard's files) with layers: on an SVG's shapes by id (fill,
+   outline, level, rotate, text, show, motion), or placed by % (pin, label,
+   card, bubble, heat spot, HTML box); status rules with a small condition
+   language (`temp > limit + 3`, `and`, `or`, `not`, `contains`); a legend
+   of statuses; click the picture in Edit to add a pin. HTML tiles (a
+   template, values escaped, shown in a sandboxed frame) and Card tiles
+   (one row). Stat tiles take status rules too. Edit previews unsaved
+   changes. Click actions on layers are kept in the saved form but act
+   from stage 5.*
 5. **Filters and flow inputs** (with variants), **drill down**, trends.
 6. **Alerts** (and the `alert` trigger), **snapshots** (HTML, PDF, PNG,
    the snapshot step and "Send it every Monday").

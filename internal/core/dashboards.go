@@ -223,8 +223,24 @@ func (h *Hub) DashboardView(id, page string) (DashboardView, error) {
 	if p == nil {
 		return DashboardView{}, errors.New("the dashboard has no pages")
 	}
-	pv := h.pageView(root, p, newFlowCache(h, root))
+	pv := h.pageView(root, d.ID, p, newFlowCache(h, root))
 	return DashboardView{Dashboard: d, Page: pv, Read: time.Now(), Summary: pageSummary(pv), Schedule: h.dashScheduleState(root, d), Look: dashboardLook(root, d)}, nil
+}
+
+// DashboardPreview is one page of a dashboard not saved yet (the editor's
+// draft) with its data now: the editor shows each change as it is made.
+func (h *Hub) DashboardPreview(d dashboard.Dashboard, page string) (DashboardView, error) {
+	root, err := h.need()
+	if err != nil {
+		return DashboardView{}, err
+	}
+	d.Normalize()
+	p := d.Page(page)
+	if p == nil {
+		return DashboardView{}, errors.New("the dashboard has no pages")
+	}
+	pv := h.pageView(root, d.ID, p, newFlowCache(h, root))
+	return DashboardView{Dashboard: &d, Page: pv, Read: time.Now(), Summary: pageSummary(pv), Look: dashboardLook(root, &d)}, nil
 }
 
 func pageSummary(pv dashboard.PageView) string {
@@ -255,9 +271,21 @@ func tilesAre(n int) string {
 }
 
 // pageView resolves each tile of a page.
-func (h *Hub) pageView(root string, p *dashboard.Page, fc *flowCache) dashboard.PageView {
+func (h *Hub) pageView(root, dashID string, p *dashboard.Page, fc *flowCache) dashboard.PageView {
 	pv := dashboard.PageView{ID: p.ID, Title: p.Title, Tiles: []dashboard.TileView{}}
 	now := time.Now()
+	pictures := map[string][3]string{}
+	picture := func(asset string) (string, string, error) {
+		if c, ok := pictures[asset]; ok {
+			if c[2] != "" {
+				return "", "", errors.New(c[2])
+			}
+			return c[0], c[1], nil
+		}
+		svg, img, err := dashboard.Picture(root, dashID, asset)
+		pictures[asset] = [3]string{svg, img, errText(err)}
+		return svg, img, err
+	}
 	for _, t := range p.Tiles {
 		if t.Type == "status" {
 			v := dashboard.Resolve(t, dashboard.Inputs{Now: now})
@@ -278,7 +306,7 @@ func (h *Hub) pageView(root string, p *dashboard.Page, fc *flowCache) dashboard.
 			pv.Tiles = append(pv.Tiles, v)
 			continue
 		}
-		in := dashboard.Inputs{Now: now}
+		in := dashboard.Inputs{Now: now, Picture: picture}
 		if t.Data != nil {
 			in.Flow = fc.info(t.Data.Flow)
 			in.Hist = dashboard.History(root, t.Data.Flow, t.Data.Dataset, 30)
@@ -343,7 +371,7 @@ func (h *Hub) SnapshotHTML(id string) (string, error) {
 	fc := newFlowCache(h, root)
 	var pages []dashboard.PageView
 	for i := range d.Pages {
-		pv := h.pageView(root, &d.Pages[i], fc)
+		pv := h.pageView(root, d.ID, &d.Pages[i], fc)
 		for j, t := range pv.Tiles { // a snapshot shows more of each table than one page
 			if t.Table != nil {
 				p := dashboard.Rows(dashboard.Latest(root, d.Pages[i].Tiles[j].Data.Flow, d.Pages[i].Tiles[j].Data.Dataset), d.Pages[i].Tiles[j].Columns, dashboard.RowQuery{Page: 1, Size: 200})

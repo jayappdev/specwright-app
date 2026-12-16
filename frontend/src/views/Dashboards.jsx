@@ -87,6 +87,27 @@ async function newDashboard() {
   }
 }
 
+// the editor's draft with its data now, a moment after each change
+let previewTimer = 0,
+  previewSeq = 0;
+function previewSoon() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    const d = st(),
+      my = ++previewSeq;
+    if (!d.ed) return;
+    try {
+      const v = await backend.DashboardPreview(d.ed.draft, d.page);
+      if (my !== previewSeq || !d.ed) return;
+      d.view = { ...v, dashboard: d.view?.dashboard || v.dashboard };
+      d.ed.error = "";
+    } catch (e) {
+      if (d.ed) d.ed.error = errMsg(e);
+    }
+    update();
+  }, 250);
+}
+
 async function startEdit() {
   const d = st();
   try {
@@ -106,6 +127,7 @@ async function startEdit() {
       css: css ? { text: css.css, files: css.files, classes: css.classes, dirty: false } : null,
       styles: styles?.styles || [],
     };
+    previewSoon();
   } catch (e) {
     toast(errMsg(e), "error");
   }
@@ -319,8 +341,10 @@ export function Dashboards() {
   }, []);
   const pick = (page) => {
     d.page = page;
-    if (d.ed) d.ed.sel = "";
-    loadView();
+    if (d.ed) {
+      d.ed.sel = "";
+      previewSoon();
+    } else loadView();
     update();
   };
 
@@ -358,7 +382,7 @@ export function Dashboards() {
           w: t.w || 6,
           h: t.h || 2,
           state: "waiting",
-          note: "Save to see this tile’s data.",
+          note: "Reading its data…",
           tone: "info",
         },
   );
@@ -455,6 +479,19 @@ export function Dashboards() {
                     }
                   : undefined
               }
+              onPlace={
+                ed && ed.sel === t.id && t.type === "picture"
+                  ? (x, y) => {
+                      const design = pageDesign.tiles.find((x2) => x2.id === t.id);
+                      design.layers ||= [];
+                      design.layers.push({ kind: "pin", x: String(x), y: String(y), text: "" });
+                      ed.dirty = true;
+                      ed.layerOpen = design.layers.length - 1;
+                      update();
+                      previewSoon();
+                    }
+                  : undefined
+              }
               onEdit={
                 ed
                   ? undefined
@@ -475,7 +512,15 @@ export function Dashboards() {
           )}
         </div>
         {ed && (
-          <Editor ed={ed} page={pageDesign?.id} datasets={d.datasets} onSave={saveEdit} onCancel={stopEdit} />
+          <Editor
+            ed={ed}
+            page={pageDesign?.id}
+            datasets={d.datasets}
+            view={views.get(ed.sel)}
+            onSave={saveEdit}
+            onCancel={stopEdit}
+            onChange={previewSoon}
+          />
         )}
       </div>
     </section>
