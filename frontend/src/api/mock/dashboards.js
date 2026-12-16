@@ -550,7 +550,9 @@ export function dashboardMethods(db, persist) {
     return (D().alerts[id][alertID] ||= { firing: false, history: [] });
   };
   const flowInfo = (id) => {
-    const f = D().data.flows[id];
+    // a flow of the project that has not published anything yet (made in
+    // the Designer) still exists
+    const f = D().data.flows[id] || (db.flows?.[id] && { name: db.flows[id].name });
     if (!f) return { id, name: id, exists: false };
     return {
       id,
@@ -585,13 +587,21 @@ export function dashboardMethods(db, persist) {
     const fi = flowInfo(t.data.flow),
       set = D().data.sets[t.data.flow + "/" + t.data.dataset];
     Object.assign(v, { flow: fi.id, flowName: fi.name });
-    if (!fi.exists || !set)
+    if (!fi.exists)
       return {
         ...v,
         state: "waiting",
         tone: "error",
         action: "edit",
         note: `The flow "${t.data.flow}" is gone, so this tile has no data. Pick another dataset.`,
+      };
+    if (!set)
+      return {
+        ...v,
+        state: "waiting",
+        tone: "info",
+        action: "run",
+        note: `No data yet: ${fi.name} has not run.`,
       };
     // the results the filters' flow inputs ask for, each narrowed to the scope
     const want = wants(d.filters, scope, t.data.flow);
@@ -1048,6 +1058,46 @@ export function dashboardMethods(db, persist) {
         (x) => !(x.dashboard === pin.dashboard && x.page === pin.page && (x.tile || "") === (pin.tile || "")),
       );
       persist();
+    },
+    async DashboardFromFlow(flowID) {
+      const f = db.flows?.[flowID];
+      if (!f) throw new Error(`no flow "${flowID}"`);
+      const pub = f.nodes.filter((n) => n.publish?.name);
+      if (!pub.length)
+        throw new Error(
+          "no step of this flow publishes a dataset yet: in a step's Advanced settings, choose Publish as a dataset",
+        );
+      const d = await this.NewDashboard(f.name);
+      const stats = [],
+        rest = [];
+      for (const n of pub) {
+        const title = n.publish.label || n.title || n.publish.name,
+          data = { flow: flowID, dataset: n.publish.name },
+          set = D().data.sets[flowID + "/" + n.publish.name];
+        if (n.publish.format === "value") stats.push({ type: "stat", title, data, w: 3, h: 2 });
+        else if (n.publish.format === "text") rest.push({ type: "text", title, data, w: 12, h: 3 });
+        else {
+          stats.push({ type: "stat", title: title + " (rows)", data, value: "count()", w: 3, h: 2 });
+          const rows = set?.records?.at(-1)?.rows || [];
+          const by = (set?.columns || []).find((c) => {
+            const vals = new Set(rows.map((r) => r[c]));
+            return (
+              rows.every((r) => typeof r[c] === "string" && r[c]) &&
+              vals.size >= 2 &&
+              vals.size <= 12 &&
+              vals.size < rows.length
+            );
+          });
+          if (by)
+            rest.push({ type: "chart", chart: "bar", title: title + " by " + by, data, by, w: 6, h: 4 });
+          rest.push({ type: "table", title, data, w: 12, h: 4 });
+        }
+      }
+      d.description = "Made from the flow " + f.name + ".";
+      d.pages[0].tiles = [...stats, { type: "status", title: "How the runs went", w: 3, h: 2 }, ...rest].map(
+        (t, i) => ({ ...t, id: "t" + (i + 1) }),
+      );
+      return this.SaveDashboard(d);
     },
     async DashboardChatflow(id) {
       const d = board(id);

@@ -404,6 +404,26 @@ function runStaleOnce(id) {
 const timeText = (t) =>
   t ? new Date(t).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
 
+// makeDashboardFromFlow drafts a dashboard, without AI, from the datasets
+// a flow's steps publish, and opens it (the AI Designer and a step's
+// Publish setting offer it).
+export async function makeDashboardFromFlow(flowID) {
+  try {
+    const d = await backend.DashboardFromFlow(flowID);
+    st().id = "";
+    await loadDashboards();
+    showDashboard(d.id);
+    toast(
+      "Made the dashboard " +
+        d.name +
+        ". Its tiles fill in when the flow has run; choose Edit to change them.",
+      "ok",
+    );
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
 // showDashboard opens a dashboard (at a page) on the Dashboards screen: a
 // notification of one of its alerts, and Home's pins, link here.
 export function showDashboard(id, page = "") {
