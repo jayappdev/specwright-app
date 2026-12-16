@@ -8,9 +8,9 @@ const FILES_HEAD = "Files (saved in the project; read them):";
 // the step's inputs (with dropped files), its instructions for the agent and what it may use (rules, skills, tools)
 export function StepEditor({ edit, editable, opts, st }) {
   return (
-    <div className="two-col">
+    <div className="two-col rs-cols">
       <FileDrop
-        className="card"
+        className={"card rs-card" + (st.input.trim() ? " done" : "")}
         disabled={!editable}
         label="Drop files to give them to this step"
         onFiles={async (files) => {
@@ -33,7 +33,7 @@ export function StepEditor({ edit, editable, opts, st }) {
         }}
       >
         <div className="card-head">
-          <span className="card-index">1</span>
+          <span className="rs-num">1</span>
           <h3>Inputs</h3>
           {st.input.trim() ? (
             <span className="badge badge-ok">collected</span>
@@ -53,9 +53,9 @@ export function StepEditor({ edit, editable, opts, st }) {
           onChange={(e) => edit("input", e.target.value)}
         />
       </FileDrop>
-      <div className="card">
+      <div className={"card rs-card" + (st.instructions.trim() ? " done" : "")}>
         <div className="card-head">
-          <span className="card-index">2</span>
+          <span className="rs-num">2</span>
           <h3>Instructions for the agent</h3>
           {st.template && (
             <button className="link" onClick={() => edit("instructions", st.template)}>
@@ -73,12 +73,12 @@ export function StepEditor({ edit, editable, opts, st }) {
           value={st.instructions}
           onChange={(e) => edit("instructions", e.target.value)}
         />
-        <ul className="lib-list">
+        <p className="rs-label">What the agent may use</p>
+        <div className="rs-opts" role="group" aria-label="What the agent may use">
           {OPTS.map(([k, l, d]) => (
-            <li key={k}>
+            <label key={k} className={"rs-opt" + (opts[k] ? " on" : "")}>
               <input
                 type="checkbox"
-                id={"opt-" + k}
                 checked={!!opts[k]}
                 disabled={!editable}
                 onChange={(e) => {
@@ -87,13 +87,13 @@ export function StepEditor({ edit, editable, opts, st }) {
                   saveWorkflow();
                 }}
               />
-              <label className="grow" htmlFor={"opt-" + k}>
+              <span className="rs-opt-text">
                 {l}
                 <small>{d()}</small>
-              </label>
-            </li>
+              </span>
+            </label>
           ))}
-        </ul>
+        </div>
       </div>
     </div>
   );

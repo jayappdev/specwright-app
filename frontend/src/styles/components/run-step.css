@@ -1,0 +1,211 @@
+/* The Spec workflow's Run step page (views/Workflow.jsx and workflow/*):
+   the same card look as the questions for you (question-cards.css). The
+   step's heading says where it is ("Step 1 of 9"), then each part is a
+   card with a numbered circle and a coloured left edge, green once that
+   part is done; what the agent may use is a grid of tiles; the checks
+   before a run are chips. */
+
+/* the heading */
+.rs-head {
+  align-items: flex-end;
+  row-gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.rs-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+.rs-eyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rs-head h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.rs-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 4px;
+}
+.rs-cmd {
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* each part as a card */
+.wf .wf-pane > .rs-cols {
+  column-gap: 14px;
+  row-gap: 14px;
+  align-items: start;
+}
+.wf .wf-pane > .rs-cols > .rs-card,
+.rs-card,
+.wf .wf-pane .hn-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid color-mix(in srgb, var(--link) 70%, var(--border));
+  border-radius: var(--radius, 10px);
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.rs-card.done,
+.wf .wf-pane .hn-card:not(.is-unnamed) {
+  border-left-color: var(--ok);
+}
+.wf .wf-pane .hn-card.is-unnamed {
+  border-left: 3px solid var(--warn);
+}
+.rs-card > .card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.rs-card h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.rs-card .wf-desc {
+  margin: 0;
+  color: var(--muted);
+}
+.rs-card textarea {
+  width: 100%;
+}
+.rs-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--link);
+  background: color-mix(in srgb, var(--link) 14%, transparent);
+}
+.rs-card.done .rs-num {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+/* what the agent may use: tiles */
+.rs-label {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rs-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+}
+.rs-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.rs-opt:hover {
+  border-color: color-mix(in srgb, var(--btn-bg) 60%, var(--border));
+}
+.rs-opt.on {
+  border-color: color-mix(in srgb, var(--btn-bg) 65%, var(--border));
+  background: color-mix(in srgb, var(--btn-bg) 5%, var(--bg));
+}
+.rs-opt:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.rs-opt input {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--btn-bg);
+}
+.rs-opt-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.rs-opt-text small {
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.rs-opt:has(input:disabled) {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* before a run: the checks as chips */
+.ready-card.rs-card.is-ready {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  border-left-color: var(--ok);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 25%, transparent);
+}
+.rs-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+.rs-checks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.rs-checks li svg {
+  width: 13px;
+  height: 13px;
+}
+.rs-checks li.ok {
+  color: var(--fg);
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
+  background: color-mix(in srgb, var(--ok) 8%, var(--bg));
+}
+.rs-checks li:not(.ok) {
+  border-style: dashed;
+}
+.rs-checks li .link {
+  font-size: 12px;
+}
+.rs-card pre.code {
+  margin: 0;
+}
+.rs-card > .row-actions {
+  margin: 0;
+}
+
+/* the run panel's "Not run yet" as the same card */
+.wf .wf-pane > .run-card {
+  border-radius: var(--radius, 10px);
+}

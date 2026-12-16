@@ -9,9 +9,9 @@ import { OPTS, goSetUpSpecKit, runStep } from "./actions.js";
 // the command preview, the checks before the step can run, and Run
 export function ReadyCard({ canRun, checks, editable, opts, st, state }) {
   return (
-    <div className={"card ready-card" + (canRun ? " is-ready" : "")}>
+    <div className={"card ready-card rs-card" + (canRun ? " is-ready done" : "")}>
       <div className="card-head">
-        <span className="card-index">3</span>
+        <span className="rs-num">3</span>
         <h3>
           {canRun
             ? "Ready to run"
@@ -22,7 +22,7 @@ export function ReadyCard({ canRun, checks, editable, opts, st, state }) {
                 : "Not ready yet"}
         </h3>
       </div>
-      <ul className="checklist">
+      <ul className="checklist rs-checks">
         {checks.map(([ok, l]) => (
           <li key={l} className={ok ? "ok" : ""}>
             {ok ? <Icon.check /> : <Icon.x />}
