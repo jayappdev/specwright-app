@@ -9,17 +9,21 @@ import { StepEstimate } from "./Estimate.jsx";
 
 const AUTO_NOTE = "The most capable model for specs and plans, an everyday one for the rest";
 
-// the step's heading: its number, title, command, state, model and Autopilot
+// the step's heading: where it is in the workflow, its title, command and
+// state, then its model, project and Autopilot
 export function StepHeader({ i, st, state, wf }) {
   return (
-    <header className="view-head">
-      <h1>
-        {i + 1} · {st.title}{" "}
-        <span className="muted" style={{ fontWeight: 400, fontSize: ".7em" }}>
-          <code>{st.cmd}</code>
+    <header className="view-head rs-head">
+      <div className="rs-title">
+        <span className="rs-eyebrow">
+          Step {i + 1} of {wf.steps.length}
         </span>
-      </h1>
-      {statePill(state)}
+        <h1>{st.title}</h1>
+        <span className="rs-sub">
+          <code className="rs-cmd">{st.cmd}</code>
+          {statePill(state)}
+        </span>
+      </div>
       {trackOf(wf).id !== "feature" && <AutopilotSwitch wf={wf} />}
       {(S.ws.projects || []).length > 0 && (
         <span className="wf-project" title="Each project has its own workflow progress">

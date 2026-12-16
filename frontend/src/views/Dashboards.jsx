@@ -18,6 +18,7 @@ import { AlertsList, SnapshotDialog } from "./dashboards/Alerts.jsx";
 import { VersionsDialog } from "./dashboards/Versions.jsx";
 import { RunsDialog, askAIAbout } from "./dashboards/Runs.jsx";
 import { openFlowInDesigner } from "./flows/model.jsx";
+import { filterText } from "../lib/filterText.js";
 
 const st = () =>
   (S.dash ||= {
@@ -524,9 +525,8 @@ async function askAboutIt() {
     return;
   try {
     const fid = await backend.DashboardChatflow(d.id);
-    const values = d.scope.values || {};
     const s = await backend.StartChatSession(fid, {
-      filters: Object.keys(values).length ? JSON.stringify(values) : "",
+      filters: filterText(d.scope.values, d.view?.dashboard.filters),
     });
     const m = await import("./Chats.jsx");
     await m.openChatSession(s.flow, s.id);

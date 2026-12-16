@@ -137,10 +137,14 @@ type LedgerEntry struct {
 type Store struct {
 	ledgerCache ledgerCache         // the parsed usage ledger (dbLedgerEntries)
 	files       map[string]*os.File // open event files of running runs (runFile); under mu
-	search      searchQueue         // events waiting to be indexed (queueSearch)
-	dir         string
-	mu          sync.Mutex
-	red         *Redactor
+	// closed: Close ran. Events still queued on the bus then are dropped,
+	// not written: writing one reopened its run's file and left it open,
+	// and Windows cannot delete a folder with an open file in it.
+	closed bool        // under mu
+	search searchQueue // events waiting to be indexed (queueSearch)
+	dir    string
+	mu     sync.Mutex
+	red    *Redactor
 	// db: the history database (nil when it could not be opened: the
 	// files alone then, as before); dbErr why not
 	db    *sql.DB
@@ -338,6 +342,9 @@ func (s *Store) appendEvent(e bus.Event) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
 	f, err := s.runFile(e.RunID)
 	if err != nil {
 		return err

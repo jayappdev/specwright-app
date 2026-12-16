@@ -402,6 +402,11 @@ func (h *Hub) StartChatSession(flowID string, inputs map[string]string) (chat.Se
 	if err != nil {
 		return chat.Session{}, err
 	}
+	if slices.Contains(f.Tags, askTag) {
+		if err := checkAskFilters(root, f, inputs["filters"]); err != nil {
+			return chat.Session{}, err
+		}
+	}
 	sess, _, err := h.startChat(root, f, FlowRunOptions{Inputs: inputs, Review: "none"})
 	return sess, err
 }

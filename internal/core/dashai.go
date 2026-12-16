@@ -144,8 +144,7 @@ func (h *Hub) DashboardChatflow(id string) (string, error) {
 	}
 	f.Description = "Answers questions from the data of the " + d.Name + " dashboard. Made by the dashboard's Ask about it; it is made again from the dashboard each time you ask."
 	f.Tags = []string{askTag}
-	f.Inputs = []flow.Input{{Name: "filters", Label: "Filters", Type: "text",
-		Description: `The dashboard's filters, as {"team": "Ops"} (empty: none)`}}
+	f.Inputs = []flow.Input{{Name: "filters", Label: "Filters", Type: "multiline", Description: askFiltersHelp(d)}}
 	var chat *flow.Node
 	if c := f.ChatNode(); c != nil {
 		cc := *c
@@ -176,6 +175,57 @@ func (h *Hub) DashboardChatflow(id string) (string, error) {
 		return "", err
 	}
 	return f.ID, nil
+}
+
+// askFiltersHelp says how to write the chat's filters, naming the ones
+// the dashboard has, so the person need not know the dashboard's ids.
+func askFiltersHelp(d *dashboard.Dashboard) string {
+	names := filterNames(d)
+	if len(names) == 0 {
+		return "The dashboard has no filters: leave this empty"
+	}
+	return "One a line, such as " + names[0] + ": a value (several: a value, another). Empty: all the data. This dashboard's filters: " + strings.Join(names, ", ")
+}
+
+func filterNames(d *dashboard.Dashboard) []string {
+	var names []string
+	for _, f := range d.Filters {
+		names = append(names, textutil.FirstNonEmpty(f.Label, f.ID))
+	}
+	return names
+}
+
+// checkAskFilters checks the filters a dashboard's chat starts with
+// before a session is made: a filter the dashboard does not have would
+// otherwise fail the session's setup with a less helpful message.
+func checkAskFilters(root string, f *flow.Flow, text string) error {
+	vals, err := builtin.ParseFilters(text)
+	if err != nil || len(vals) == 0 {
+		if err != nil {
+			return fmt.Errorf("Filters: %v", err)
+		}
+		return nil
+	}
+	var id string
+	for _, n := range f.Nodes {
+		if n.Tool == "builtin:dashboard_data" {
+			id = n.Args["dashboard"]
+			break
+		}
+	}
+	d, err := dashboard.Load(root, id)
+	if err != nil {
+		return nil // the setup says what is wrong with the dashboard
+	}
+	for ref := range vals {
+		if !slices.ContainsFunc(d.Filters, func(x dashboard.Filter) bool { return x.ID == ref || strings.EqualFold(x.Label, ref) }) {
+			if names := filterNames(d); len(names) > 0 {
+				return fmt.Errorf("Filters: %s has no filter %q; its filters are %s", d.Name, ref, strings.Join(names, ", "))
+			}
+			return fmt.Errorf("Filters: %s has no filters, so leave Filters empty", d.Name)
+		}
+	}
+	return nil
 }
 
 // DashboardDraft is what Describe it made: the new dashboard, and what
