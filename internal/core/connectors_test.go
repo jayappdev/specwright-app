@@ -2,9 +2,13 @@ package core
 
 import (
 	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"workflowstudio/internal/bus"
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/extension"
 	"workflowstudio/internal/flow"
@@ -187,5 +191,73 @@ func TestPrepareConnectors(t *testing.T) {
 	}
 	if notReadyText(cks[:1]) != "" {
 		t.Fatal("all ready: nothing to say")
+	}
+}
+
+// A connector whose tool needs packages installs them on its first call
+// only: later calls reuse them, and other packages are installed afresh.
+func TestConnectorInstallsItsPackagesOnce(t *testing.T) {
+	if _, err := exec.LookPath("npm"); err != nil {
+		t.Skip("npm is not installed")
+	}
+	stubKeychain(t)
+	h, _ := flowHub(t)
+	lib := func(name string) string {
+		dir := filepath.Join(t.TempDir(), name)
+		_ = os.MkdirAll(dir, 0o755)
+		_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"`+name+`","version":"1.0.0","main":"index.js"}`), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "index.js"), []byte(`exports.rows = (q) => "`+name+` rows for " + q;`), 0o644)
+		return name + "@file:" + dir
+	}
+	tool := extension.Extension{Name: "db-rows", Desc: "Reads rows.", Kind: "script", Lang: "Node.js", Scope: "project",
+		Params: []extension.Param{{Name: "sql", Type: "string", Required: true}},
+		Deps:   []string{lib("mylib")}, Script: `console.log(require("mylib").rows(process.argv[2]));`}
+	save := func() {
+		t.Helper()
+		if _, err := h.SaveExtension(tool); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.ApproveExtension("db-rows"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	if _, err := h.SaveConnector(Connector{Name: "Rows", Tool: "db-rows", Dynamic: []string{"sql"}}); err != nil {
+		t.Fatal(err)
+	}
+	sub, unsub := h.Bus.Subscribe(64, func(e bus.Event) bool { return e.Type == "ext.install" })
+	defer unsub()
+	installs := func() (n int) {
+		for {
+			select {
+			case <-sub:
+				n++
+			default:
+				return n
+			}
+		}
+	}
+	call := func(want string) {
+		t.Helper()
+		out, err := h.UseConnector(context.Background(), "rows", map[string]string{"sql": "SELECT 1"})
+		if err != nil || strings.TrimSpace(out) != want {
+			t.Fatal(err, out)
+		}
+	}
+	call("mylib rows for SELECT 1")
+	call("mylib rows for SELECT 1")
+	call("mylib rows for SELECT 1")
+	if n := installs(); n != 1 {
+		t.Fatalf("three calls installed the packages %d times, want once", n)
+	}
+	// other packages: installed again, with nothing left of the old ones
+	tool.Deps, tool.Script = []string{lib("otherlib")}, `console.log(require("otherlib").rows(process.argv[2]));`
+	save()
+	call("otherlib rows for SELECT 1")
+	if n := installs(); n != 1 {
+		t.Fatalf("new packages installed %d times, want once", n)
+	}
+	if _, err := os.Stat(filepath.Join(h.Store.Dir(), "tmp", "test-db-rows", "node_modules", "mylib")); err == nil {
+		t.Fatal("the old package is still there")
 	}
 }
