@@ -3957,6 +3957,7 @@ export interface Backend {
   CreateAdminKey(a1: string, a2: string): Promise<CoreAdminStatus>;
   DashboardAlerts(a1: string): Promise<(CoreAlertView)[]>;
   DashboardChatflow(a1: string): Promise<string>;
+  DashboardFromFlow(a1: string): Promise<DashboardDashboard | null>;
   DashboardNotes(a1: string): Promise<(DashboardNote)[]>;
   DashboardPins(): Promise<(CorePinView)[]>;
   DashboardPreview(a1: DashboardDashboard, a2: string, a3: DashboardScope): Promise<CoreDashboardView>;

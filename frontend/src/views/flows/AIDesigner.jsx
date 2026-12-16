@@ -18,6 +18,9 @@ import { AiProgress } from "../../AiProgress.jsx";
 import { StepIcon, fl, loadList, openFlow, save, tools } from "./model.jsx";
 import { condCount } from "./Conditions.jsx";
 
+// the steps of a designed flow that publish a dataset for dashboards
+const published = (flow) => (flow?.nodes || []).filter((n) => n.publish?.name);
+
 const DESIGN_EXAMPLES = [
   "Every morning, tell me which blocking issues the quality gate found, grouped by file",
   "Find the TODOs in the project and give me a short list of the urgent ones",
@@ -192,6 +195,18 @@ function OptionCard({ o, improving, apply }) {
             .reduce((a, b) => [a, " ", b])}
         </div>
       )}
+      {published(o.flow).length > 0 && (
+        <div className="muted fl-help">
+          For dashboards, it publishes:{" "}
+          {published(o.flow)
+            .map((n) => (
+              <code key={n.id} className="inline-code" data-nofile>
+                {n.publish.name}
+              </code>
+            ))
+            .reduce((a, b) => [a, " ", b])}
+        </div>
+      )}
       {improving && o.changes?.length > 0 && (
         <ul className="ai-changes">
           {o.changes.map((c, i) => (
@@ -339,6 +354,15 @@ export function AIDesigner({ inline }) {
         id = base.id;
         toast(`Created the flow ${o.flow.name || o.title}. Check the steps, then Run it.`);
       }
+      if (published(o.flow).length)
+        toast(
+          "This flow publishes data for dashboards. Make a dashboard for it now, or later from a step’s Publish setting.",
+          "info",
+          {
+            label: "Make a dashboard",
+            run: () => import("../Dashboards.jsx").then((m) => m.makeDashboardFromFlow(id)),
+          },
+        );
       ai.open = false;
       ai.res = null;
       await loadList();

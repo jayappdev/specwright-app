@@ -2440,6 +2440,23 @@ export function createMockBackend(methods) {
         skills: base?.skills || [],
       };
       for (const n of f.nodes) if (n.type === "start") n.title ||= "Inputs";
+      // asked for a dashboard (or something to watch over time): the last
+      // step before the output publishes its result, as the app's designer
+      // is told to
+      if (/dashboard|track|trend|watch|status board/.test(q) && !f.nodes.some((n) => n.publish)) {
+        const out = f.nodes.find((n) => n.type === "output"),
+          last = out && f.nodes.find((n) => f.edges.some((e) => e.from === n.id && e.to === out.id));
+        if (last && !["start", "output", "chat"].includes(last.type))
+          last.publish = {
+            name:
+              String(last.title || last.id)
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-+|-+$/g, "")
+                .slice(0, 60) || "data",
+            format: last.type === "ai" ? "text" : "rows",
+          };
+      }
       const depth = { start: 0 };
       for (let k = 0; k < f.nodes.length; k++)
         for (const e of f.edges) depth[e.to] = Math.max(depth[e.to] ?? 0, (depth[e.from] ?? 0) + 1);

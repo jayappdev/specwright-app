@@ -180,3 +180,9 @@ func (a *App) DashboardChatflow(id string) (string, error) { return ok(a.hub.Das
 func (a *App) DescribeDashboard(prompt string) (core.DashboardDraft, error) {
 	return ok(a.hub.DescribeDashboard(prompt))
 }
+
+// DashboardFromFlow makes a dashboard for the datasets a flow's steps
+// publish (no AI) and returns it.
+func (a *App) DashboardFromFlow(flowID string) (*dashboard.Dashboard, error) {
+	return ok(a.hub.DashboardFromFlow(flowID))
+}

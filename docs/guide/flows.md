@@ -126,6 +126,8 @@ headless -workspace ~/src/shop -serve -json      # one JSON line per trigger fir
 
 **Give a dashboard data.** In the Designer, open a step, then **Advanced › Publish as a dataset**. Each time a run of the flow gets past that step, its result is kept under the dataset's name (in the project's Flow Studio folder, under `datasets/`): as a table (a JSON list or CSV), one value, or text. The last 30 results are kept for trends (change it with "Results to keep"). Runs from the Designer's trial runs are not kept. Start, output and chat steps cannot publish.
 
+**From a flow.** Under a step's publish settings, **Make a dashboard from this flow** makes a dashboard with a tile for each dataset the flow publishes: a number for each value, a count and a table for each table (with a bar chart by a column that groups the rows, once the flow has run), the text, and how the runs went. Its tiles fill in when the flow has run; choose **Edit** to change them. When you ask the **AI designer** for a dashboard, numbers to watch, a trend or a status board, the flows it proposes publish the steps worth showing (the card says "For dashboards, it publishes: …"), and **Use this flow** offers **Make a dashboard**.
+
 **Make one.** Choose **New**, name it, then add tiles from the panel on the right:
 
 - **Stat**: one number, with its change since the run before and a sparkline of the last runs. "Shows" is `count()`, `sum(column)`, `avg(column)`, `min(column)`, `max(column)`, or a column (its first row).

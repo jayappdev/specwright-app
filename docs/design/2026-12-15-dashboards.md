@@ -590,6 +590,17 @@ is turned on. On the command line: `headless dashboard snapshot`.
    datasets that exist, saves it as a new dashboard, and says what it left
    out and why.*
 
+   *Also built 2026-12-16, after stage 7: the AI flow designer is taught
+   `publish` (a step's result kept as a dataset, at most 4, never
+   secrets) and uses it when the request asks for a dashboard, numbers to
+   watch, trends or a status board; its option cards say what they
+   publish, and using one offers "Make a dashboard". **Make a dashboard
+   from this flow** (under a step's publish settings, and that offer)
+   builds one with no AI: stats first (a value, or a count of rows), how
+   the runs went, then for each table a bar chart by its first grouping
+   column (2–12 distinct words, once there is data) and the table, and
+   text tiles.*
+
 ## Questions to settle
 
 - One style for decks and dashboards, or two kinds that look alike?

@@ -34,3 +34,11 @@ func TestCheckPublish(t *testing.T) {
 		t.Errorf("Published() = %d", len(f.Published()))
 	}
 }
+
+// The AI Designer marks steps to publish; reading its design keeps that.
+func TestParseDesignedKeepsPublish(t *testing.T) {
+	f, _, err := ParseDesigned([]byte(`{"name":"X","nodes":[{"id":"start","type":"start"},{"id":"a","type":"transform","op":"template","template":"[]","publish":{"name":"open-tickets","format":"rows"}},{"id":"o","type":"output","format":"md"}],"edges":[{"from":"start","to":"a"},{"from":"a","to":"o"}]}`))
+	if err != nil || f.Nodes[1].Publish == nil || f.Nodes[1].Publish.Name != "open-tickets" {
+		t.Fatalf("%+v %v", f, err)
+	}
+}

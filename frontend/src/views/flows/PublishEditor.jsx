@@ -2,6 +2,17 @@
 // each run, becomes a named dataset that dashboards show. The name is what
 // dashboards refer to, so renaming the step does not break them.
 import { Field } from "./parts.jsx";
+import { fl, save } from "./model.jsx";
+
+// Make a dashboard from this flow: saved first, so its newest Publish
+// settings count.
+async function makeDashboard() {
+  const f = fl();
+  if (f.dirty) await save();
+  if (f.dirty) return; // the save failed and said why
+  const m = await import("../Dashboards.jsx");
+  await m.makeDashboardFromFlow(f.flow.id);
+}
 
 const FORMATS = [
   ["rows", "A table (a JSON list or CSV)"],
@@ -70,6 +81,9 @@ export function PublishEditor({ n, set }) {
               onChange={(e) => put("keep", Math.max(0, Math.min(365, +e.target.value || 0)) || undefined)}
             />
           </Field>
+          <button className="link" onClick={makeDashboard}>
+            Make a dashboard from this flow
+          </button>
         </>
       )}
     </div>

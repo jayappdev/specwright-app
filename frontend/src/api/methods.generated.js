@@ -72,6 +72,7 @@ export const METHODS = [
   "CreateAdminKey",
   "DashboardAlerts",
   "DashboardChatflow",
+  "DashboardFromFlow",
   "DashboardNotes",
   "DashboardPins",
   "DashboardPreview",
