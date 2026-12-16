@@ -35,6 +35,10 @@ func TestDashboardFromFlow(t *testing.T) {
 	if d.Name != "Ticket board" || strings.Join(kinds, " ") != "stat stat status table" {
 		t.Fatalf("before a run: %s %v", d.Name, kinds)
 	}
+	// titles in words: the count of a table's rows says what it counts
+	if tl := d.Pages[0].Tiles[0].Title; tl != "Number of open tickets" {
+		t.Fatalf("count title %q", tl)
+	}
 	if vs, _ := h.DashboardVersions(d.ID); len(vs) != 1 || !strings.Contains(vs[0].Change, "Made from the flow") {
 		t.Fatalf("versions: %+v", vs)
 	}

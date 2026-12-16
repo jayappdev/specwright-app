@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"workflowstudio/internal/textutil"
 )
 
 // FlowInfo is what a tile needs to know about the flow behind it.
@@ -122,7 +124,7 @@ func TablePageSize(h int) int { return max(5, min(h*4, 50)) }
 
 // Resolve makes a tile's view from its dataset and its flow's state.
 func Resolve(t Tile, in Inputs) TileView {
-	v := TileView{ID: t.ID, Type: t.Type, Title: t.Title, W: t.W, H: t.H, State: "ok", Chart: t.Chart}
+	v := TileView{ID: t.ID, Type: t.Type, Title: ShownTitle(t.Title), W: t.W, H: t.H, State: "ok", Chart: t.Chart}
 	if t.Type == "status" {
 		return v // the caller fills Flows
 	}
@@ -151,7 +153,7 @@ func Resolve(t Tile, in Inputs) TileView {
 	rec, a := in.Rec, in.Attempt
 	step := "the step that gives it"
 	if a != nil && a.StepTitle != "" {
-		step = a.StepTitle
+		step = ShownTitle(a.StepTitle) // a step without a title is named by its id
 	}
 	if rec == nil {
 		v.State = "waiting"
@@ -489,4 +491,24 @@ func age(d time.Duration) string {
 		return fmt.Sprintf("%d hours", n)
 	}
 	return fmt.Sprintf("%d days", int(d.Hours()/24))
+}
+
+// ShownTitle is a tile's title as shown. Dashboards made from a flow
+// before titles were put in words carry the dataset's id
+// ("account-restriction-total") and "<id> (rows)" for the count of its
+// rows; those read as words ("Account restriction total", "Number of
+// account restriction categories"). A title a person wrote is left alone.
+func ShownTitle(title string) string {
+	if base, ok := strings.CutSuffix(title, " (rows)"); ok && isID(base) {
+		return "Number of " + textutil.LowerFirst(textutil.Words(base))
+	}
+	if isID(title) {
+		return textutil.Words(title)
+	}
+	return title
+}
+
+// isID: one lower-case word joined by - or _, as a dataset's name is.
+func isID(s string) bool {
+	return s != "" && !strings.ContainsAny(s, " \t") && strings.ContainsAny(s, "-_") && strings.ToLower(s) == s
 }

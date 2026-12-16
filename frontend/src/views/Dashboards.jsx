@@ -446,6 +446,24 @@ export function showDashboard(id, page = "") {
   update();
 }
 
+// renameTile: a tile's title is what you see first, so it can be changed
+// where you read it, without opening Edit. Saved as a new version of the
+// dashboard, as any edit is.
+async function renameTile(t) {
+  const title = await askText("Rename the tile", { value: t.title || "", label: "Title", ok: "Rename" });
+  if (title == null || !title.trim() || title.trim() === t.title) return;
+  try {
+    const design = await backend.LoadDashboard(st().id);
+    const tile = design.pages.flatMap((p) => p.tiles).find((x) => x.id === t.id);
+    if (!tile) throw new Error("this tile is no longer on the dashboard");
+    tile.title = title.trim();
+    await backend.SaveDashboard(design);
+    await loadView();
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
 // Notes: a few words on a tile, or on one of a chart's points.
 async function addNote(t) {
   const points = (t.points || []).map((p) => p.label);
@@ -908,6 +926,7 @@ export function Dashboards() {
               onNote={ed || !t.id ? undefined : addNote}
               onRemoveNote={ed ? undefined : removeNote}
               onPin={ed ? undefined : (x) => pin(pageDesign.id, x.id)}
+              onRename={ed || !t.id ? undefined : renameTile}
               selected={ed?.sel === t.id}
               onSelect={
                 ed

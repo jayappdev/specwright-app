@@ -89,7 +89,7 @@ func (h *Hub) DashboardRunPlan(id, page, tile string, s dashboard.Scope) (DashRu
 	if err != nil {
 		return DashRunPlan{}, err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return DashRunPlan{}, err
 	}
@@ -183,7 +183,7 @@ func (h *Hub) DashboardRunAgain(id, page, tile string, inputs map[string]map[str
 	if err != nil {
 		return DashRunStarted{}, err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return DashRunStarted{}, err
 	}
@@ -314,7 +314,7 @@ func (h *Hub) DashboardRunStale(id string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return nil, err
 	}
@@ -377,7 +377,7 @@ func (h *Hub) checkDashboardSchedules(root string) {
 	ts.mu.Lock()
 	changed := false
 	for _, s := range list {
-		d, err := dashboard.Load(root, s.ID)
+		d, err := loadDashboardForReading(root, s.ID)
 		if err != nil || d.Schedule == nil || !d.Schedule.Enabled || d.Schedule.Schedule.Check() != "" {
 			continue
 		}

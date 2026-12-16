@@ -232,7 +232,7 @@ func (h *Hub) DashboardView(id, page string, s dashboard.Scope) (DashboardView, 
 	if err != nil {
 		return DashboardView{}, err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return DashboardView{}, err
 	}
@@ -378,7 +378,7 @@ func (h *Hub) pageView(root string, d *dashboard.Dashboard, p *dashboard.Page, f
 			in.Attempt = dashboard.LastAttempt(root, t.Data.Flow, t.Data.Dataset)
 			if len(want) > 0 && in.Rec == nil && in.Flow.Exists && in.Flow.Live == nil {
 				// another value's numbers would mislead: say what is missing
-				pv.Tiles = append(pv.Tiles, dashboard.TileView{ID: t.ID, Type: t.Type, Title: t.Title, W: t.W, H: t.H,
+				pv.Tiles = append(pv.Tiles, dashboard.TileView{ID: t.ID, Type: t.Type, Title: dashboard.ShownTitle(t.Title), W: t.W, H: t.H,
 					State: "waiting", Tone: "info", Action: "run", Flow: in.Flow.ID, FlowName: in.Flow.Name,
 					Note: fmt.Sprintf("No data for %s yet: %s has not run for it.", dashboard.WantsText(d.Filters, t.Data.Flow, want), in.Flow.Name)})
 				continue
@@ -401,7 +401,7 @@ func (h *Hub) DashboardRows(id, tile string, q dashboard.RowQuery, s dashboard.S
 	if err != nil {
 		return dashboard.RowPage{}, err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return dashboard.RowPage{}, err
 	}

@@ -8,6 +8,19 @@ import { DECK_STYLES } from "../../builtins.generated.js";
 import { resolvePicture, fillHTML, makeCard, statusOf, SAMPLE_FLOOR, SAMPLE_ROOMS } from "./picture.js";
 import { narrow, wants, wantsText, choices } from "./filters.js";
 
+// words and lowerFirst: textutil.Words and LowerFirst (an id in words; a
+// title's first letter lowered unless it starts an acronym)
+const words = (s) => {
+  s = String(s || "").trim();
+  if (!/\s/.test(s))
+    s = s
+      .split(/[-_.]+/)
+      .filter(Boolean)
+      .join(" ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+const lowerFirst = (s) => (/^.[A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+
 // a presentation style as a dashboard wears it (builtin.DashboardLook):
 // the paper tone in the light theme, the deep tone in the dark one
 const mix = (a, b, t) => {
@@ -1112,13 +1125,21 @@ export function dashboardMethods(db, persist) {
       const stats = [],
         rest = [];
       for (const n of pub) {
-        const title = n.publish.label || n.title || n.publish.name,
+        // in words, as core/dashfromflow.go (textutil.Words)
+        const title = words(n.publish.label || n.title || n.publish.name),
           data = { flow: flowID, dataset: n.publish.name },
           set = D().data.sets[flowID + "/" + n.publish.name];
         if (n.publish.format === "value") stats.push({ type: "stat", title, data, w: 3, h: 2 });
         else if (n.publish.format === "text") rest.push({ type: "text", title, data, w: 12, h: 3 });
         else {
-          stats.push({ type: "stat", title: title + " (rows)", data, value: "count()", w: 3, h: 2 });
+          stats.push({
+            type: "stat",
+            title: "Number of " + lowerFirst(title),
+            data,
+            value: "count()",
+            w: 3,
+            h: 2,
+          });
           const rows = set?.records?.at(-1)?.rows || [];
           const by = (set?.columns || []).find((c) => {
             const vals = new Set(rows.map((r) => r[c]));
@@ -1130,7 +1151,15 @@ export function dashboardMethods(db, persist) {
             );
           });
           if (by)
-            rest.push({ type: "chart", chart: "bar", title: title + " by " + by, data, by, w: 6, h: 4 });
+            rest.push({
+              type: "chart",
+              chart: "bar",
+              title: title + " by " + words(by).toLowerCase(),
+              data,
+              by,
+              w: 6,
+              h: 4,
+            });
           rest.push({ type: "table", title, data, w: 12, h: 4 });
         }
       }
