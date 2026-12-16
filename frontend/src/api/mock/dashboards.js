@@ -1192,8 +1192,13 @@ export function dashboardMethods(db, persist) {
           {
             name: "filters",
             label: "Filters",
-            type: "text",
-            description: 'The dashboard\'s filters, as {"team": "Ops"}',
+            type: "multiline",
+            description: (d.filters || []).length
+              ? "One a line, such as " +
+                (d.filters[0].label || d.filters[0].id) +
+                ": a value (several: a value, another). Empty: all the data. This dashboard's filters: " +
+                d.filters.map((f) => f.label || f.id).join(", ")
+              : "The dashboard has no filters: leave this empty",
           },
         ],
         context: { text: "", files: [] },

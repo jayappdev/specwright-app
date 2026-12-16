@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -39,7 +40,29 @@ func TestDashboardSnapshotTool(t *testing.T) {
 	// a path must match the format, and stays in the workspace
 	callErr(t, b, "dashboard_snapshot", map[string]any{"dashboard": "ops", "format": "png", "path": "x.pdf"})
 	callErr(t, b, "dashboard_snapshot", map[string]any{"dashboard": "ops", "path": "../x.pdf"})
-	callErr(t, b, "dashboard_snapshot", map[string]any{"dashboard": "ops", "filters": "team=Ops"})
+	callErr(t, b, "dashboard_snapshot", map[string]any{"dashboard": "ops", "filters": "Folder Discovery"})
+	callErr(t, b, "dashboard_snapshot", map[string]any{"dashboard": "ops", "filters": "{team: Ops}"})
+}
+
+// Filters typed into a chat's start form come as plain lines.
+func TestParseFilters(t *testing.T) {
+	got, err := ParseFilters("Team: Ops\nRegion: EU, US; Owner = \"Smith, Jo\"\nCreated: {\"days\": 7}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"Created":{"days":7},"Owner":"Smith, Jo","Region":["EU","US"],"Team":"Ops"}`
+	if b, _ := json.Marshal(got); string(b) != want {
+		t.Fatalf("got %s, want %s", b, want)
+	}
+	if got, err := ParseFilters(` {"team": "Ops"} `); err != nil || got["team"] != "Ops" {
+		t.Fatalf("json: %v %v", got, err)
+	}
+	if got, err := ParseFilters("  "); err != nil || got != nil {
+		t.Fatalf("empty: %v %v", got, err)
+	}
+	if _, err := ParseFilters("Folder Discovery"); err == nil || !strings.Contains(err.Error(), "Team: Ops") {
+		t.Fatalf("a line with no name should say how to write it: %v", err)
+	}
 }
 
 func TestDashboardDataTool(t *testing.T) {

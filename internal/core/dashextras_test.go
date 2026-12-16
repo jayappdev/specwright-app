@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/chat"
 	"workflowstudio/internal/dashboard"
 )
 
@@ -151,6 +152,25 @@ func TestDashboardAskAndData(t *testing.T) {
 	// made again: the same flow, brought up to date
 	if again, _ := h.DashboardChatflow(d.ID); again != fid {
 		t.Fatalf("again: %s, want %s", again, fid)
+	}
+	// The filters are typed as plain lines, naming the dashboard's own
+	// filters; one it does not have is refused before a session is made.
+	if f.Inputs[0].Type != "multiline" || !strings.Contains(f.Inputs[0].Description, "Team") {
+		t.Fatalf("filters input: %+v", f.Inputs[0])
+	}
+	for _, in := range []string{"", "Team: Search", `{"team": "Search"}`} {
+		s, err := h.StartChatSession(fid, map[string]string{"filters": in})
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+		if got := waitChat(t, h, fid, s.ID, func(x chat.Session) bool { return x.Status != "setup" }); got.Status != "ready" {
+			t.Fatalf("%q: %s %s", in, got.Status, got.Error)
+		}
+	}
+	for _, in := range []string{"Folder Discovery", "Region: EU"} {
+		if _, err := h.StartChatSession(fid, map[string]string{"filters": in}); err == nil || !strings.Contains(err.Error(), "Team") {
+			t.Fatalf("%q should be refused, naming Team: %v", in, err)
+		}
 	}
 }
 

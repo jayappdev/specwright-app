@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/textutil"
 )
 
 // SnapshotArgs is what dashboard_snapshot asks the app for.
@@ -122,21 +123,72 @@ func dashboardData(ctx context.Context, b *Box, a args) (string, error) {
 	return b.data(ctx, DataArgs{Dashboard: strings.TrimSpace(ref), Dataset: strings.TrimSpace(ds), Filters: filters, Run: strings.TrimSpace(a.str("run"))})
 }
 
-// filterArg reads the filters argument: an object, or its JSON text.
+// filterArg reads the filters argument: an object, its JSON text, or
+// plain lines such as "Team: Ops" (one filter a line, or separated by
+// ";"). People type filters into a chat's start form, so the plain form
+// is what they see; JSON stays for flows and the AI.
 func filterArg(a args) (map[string]any, error) {
-	var out map[string]any
 	switch v := a["filters"].(type) {
 	case nil:
+		return nil, nil
 	case map[string]any:
-		out = v
+		return v, nil
 	case string:
-		if strings.TrimSpace(v) != "" {
-			if err := json.Unmarshal([]byte(v), &out); err != nil {
-				return nil, fmt.Errorf("filters must be an object such as {\"team\": \"Ops\"}: %v", err)
-			}
-		}
+		return ParseFilters(v)
 	default:
-		return nil, errors.New("filters must be an object such as {\"team\": \"Ops\"}")
+		return nil, errors.New(filterHelp)
+	}
+}
+
+const filterHelp = "write the filters one a line as name: value, such as Team: Ops (several values: Region: EU, US)"
+
+// ParseFilters reads filters as text: a JSON object, or lines of
+// "name: value". A value with commas is a list; a value that starts with
+// {, [ or " is read as JSON (a date range, or a value with a comma in it).
+func ParseFilters(text string) (map[string]any, error) {
+	t := strings.TrimSpace(text)
+	if t == "" {
+		return nil, nil
+	}
+	if strings.HasPrefix(t, "{") {
+		var out map[string]any
+		if err := json.Unmarshal([]byte(t), &out); err != nil {
+			return nil, fmt.Errorf("the filters are not valid: %v; %s", err, filterHelp)
+		}
+		return out, nil
+	}
+	out := map[string]any{}
+	for _, line := range strings.FieldsFunc(t, func(r rune) bool { return r == '\n' || r == ';' }) {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		name, val, ok := strings.Cut(line, ":")
+		if !ok {
+			name, val, ok = strings.Cut(line, "=")
+		}
+		name, val = strings.TrimSpace(name), strings.TrimSpace(val)
+		if !ok || name == "" {
+			return nil, fmt.Errorf("the filter %q has no name: %s", textutil.ClipLine(line, 40), filterHelp)
+		}
+		switch {
+		case strings.HasPrefix(val, "{") || strings.HasPrefix(val, "[") || strings.HasPrefix(val, `"`):
+			var x any
+			if err := json.Unmarshal([]byte(val), &x); err != nil {
+				return nil, fmt.Errorf("the filter %s is not valid: %v", name, err)
+			}
+			out[name] = x
+		case strings.Contains(val, ","):
+			var many []any
+			for _, p := range strings.Split(val, ",") {
+				if p = strings.TrimSpace(p); p != "" {
+					many = append(many, p)
+				}
+			}
+			out[name] = many
+		default:
+			out[name] = val
+		}
 	}
 	return out, nil
 }
