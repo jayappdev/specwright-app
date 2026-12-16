@@ -736,6 +736,10 @@ func (h *Hub) TestExtension(d extension.Extension, question string) (extension.T
 	return h.TestExtensionWith(d, question, nil, "")
 }
 
+// stageMu: one tool is staged at a time, so two calls of a tool at once
+// do not write and install into its folder together.
+var stageMu sync.Mutex
+
 // stageTool prepares a tool that may not be saved yet to run: a script is
 // written to a temporary file, a tool with packages to a temporary folder
 // with its packages installed (the install log goes into tr's steps). It
@@ -756,14 +760,25 @@ func (h *Hub) stageTool(root string, d extension.Extension, tr *extension.TestRe
 		// runs from its extension folder; packages are installed there on first use
 	case d.Kind != "npm" && extension.HasDeps(d):
 		// folder layout: write the tool and its manifest, then install its
-		// packages through the workspace's proxy and registries
-		_ = os.RemoveAll(tmp)
-		cleanups = append(cleanups, func() { os.RemoveAll(tmp) })
+		// packages through the workspace's proxy and registries. The folder
+		// is kept while the packages stay the same: a connector runs this
+		// way on every call, and installing them again each time (a new
+		// Python environment, an npm install) took seconds to minutes a
+		// call. Other packages: a clean folder, so none is left from before.
+		stageMu.Lock()
+		defer stageMu.Unlock()
+		settings := h.packageSettings()
+		kept := extension.Installed(tmp, d, settings)
+		if !kept {
+			_ = os.RemoveAll(tmp)
+		}
 		if td, err = extension.WriteTool(tmp, tmp, d); err != nil {
 			return td, sp, shown, done, nil, err
 		}
 		sp, shown = filepath.ToSlash(tmp), extension.ToolDir(d.Scope, d.Name)
-		h.Bus.Publish(bus.Event{Type: "ext.install", Summary: "Installing dependencies for " + d.Name})
+		if !kept {
+			h.Bus.Publish(bus.Event{Type: "ext.install", Summary: "Installing dependencies for " + d.Name})
+		}
 		ierr := extension.Install(h.ctx, root, tmp, td, h.packageSettings(), func(l string) {
 			installLog = append(installLog, strings.ReplaceAll(l, sp, shown))
 			h.Bus.Publish(bus.Event{Type: "ext.install.line", Summary: l})
