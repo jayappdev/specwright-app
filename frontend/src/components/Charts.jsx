@@ -138,6 +138,11 @@ export function ColumnChart({
                 r = Math.min(4, h, bw / 2);
               return (
                 <g key={p.key}>
+                  {p.note && (
+                    <line className="viz-note" x1={cx} x2={cx} y1={M.top - 4} y2={M.top + ph}>
+                      <title>{p.note}</title>
+                    </line>
+                  )}
                   {p.value > 0 && (
                     <path
                       className={"viz-bar" + (hover === i ? " on" : "")}
@@ -232,6 +237,21 @@ export function LineChart({ title, sub, points, fmt = compact, tick = compact, i
                 ),
             )}
             <line className="viz-axis" x1={M.left} x2={M.left + pw} y1={M.top + ph} y2={M.top + ph} />
+            {points.map(
+              (p, i) =>
+                p.note && (
+                  <line
+                    key={"n" + p.key}
+                    className="viz-note"
+                    x1={x(i)}
+                    x2={x(i)}
+                    y1={M.top - 4}
+                    y2={M.top + ph}
+                  >
+                    <title>{p.note}</title>
+                  </line>
+                ),
+            )}
             {n > 0 && <path className="viz-area" d={area} />}
             {n > 0 && <path className="viz-line" d={line} />}
             {hover >= 0 && (
@@ -266,14 +286,17 @@ export function BarList({ title, sub, rows, fmt = compact, onPick }) {
         {rows.map((r) => (
           <div
             key={r.key}
-            className={"viz-barrow" + (onPick ? " pick" : "")}
-            title={`${r.label}: ${fmt(r.value)}`}
+            className={"viz-barrow" + (onPick ? " pick" : "") + (r.note ? " noted" : "")}
+            title={`${r.label}: ${fmt(r.value)}` + (r.note ? ` (note: ${r.note})` : "")}
             role={onPick ? "button" : undefined}
             tabIndex={onPick ? 0 : undefined}
             onClick={onPick ? () => onPick(r) : undefined}
             onKeyDown={onPick ? (e) => e.key === "Enter" && onPick(r) : undefined}
           >
-            <span className="viz-barlabel">{r.label}</span>
+            <span className="viz-barlabel">
+              {r.label}
+              {r.note ? <span className="viz-notemark"> ✎</span> : null}
+            </span>
             <span className="viz-bartrack">
               <span className="viz-barfill" style={{ width: Math.max(0.5, (r.value / max) * 100) + "%" }} />
               <span className="viz-barval">{fmt(r.value)}</span>

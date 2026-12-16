@@ -37,7 +37,8 @@ export const askText = (title, o = {}) =>
   });
 
 // fields: [{name, label, value, options (a list to pick from), required,
-// locked (shown, not changed), hint}]
+// locked (shown, not changed), hint, empty (the no-choice option's words),
+// multiline (a text box), type (an input type such as date)}]
 export const askFields = (title, o = {}) =>
   open({ title, message: o.message, ok: o.ok || "OK", fields: o.fields || [], input: null, form: true });
 
@@ -91,15 +92,26 @@ export function DialogHost() {
             </span>
             {f.options?.length && !f.locked ? (
               <select name={f.name} defaultValue={f.value} ref={i === 0 ? field : undefined}>
-                {!f.required && <option value="">(its default)</option>}
+                {!f.required && <option value="">{f.empty || "(its default)"}</option>}
                 {f.options.map((o) => (
                   <option key={o}>{o}</option>
                 ))}
               </select>
+            ) : f.multiline ? (
+              <textarea
+                name={f.name}
+                rows={4}
+                defaultValue={f.value}
+                placeholder={f.placeholder}
+                required={f.required}
+                ref={i === 0 ? field : undefined}
+              />
             ) : (
               <input
                 name={f.name}
+                type={f.type || "text"}
                 defaultValue={f.value}
+                placeholder={f.placeholder}
                 disabled={f.locked}
                 required={f.required && !f.locked}
                 ref={i === 0 && !f.locked ? field : undefined}

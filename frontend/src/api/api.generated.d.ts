@@ -647,6 +647,12 @@ export interface CoreDashboardCSS {
   classes: ((string)[])[];
 }
 
+export interface CoreDashboardDraft {
+  dashboard: DashboardDashboard | null;
+  notes?: (string)[];
+  usage: StoreUsage;
+}
+
 export interface CoreDashboardLook {
   style?: string;
   css?: string;
@@ -1354,6 +1360,23 @@ export interface CorePersonaVersion {
   runs: (CorePersonaUse)[];
 }
 
+export interface CorePin {
+  dashboard: string;
+  page: string;
+  tile?: string;
+}
+
+export interface CorePinView {
+  pin: CorePin;
+  dashboardName: string;
+  pageTitle: string;
+  tile?: DashboardTileView | null;
+  tiles?: number;
+  summary?: string;
+  alerts?: number;
+  missing?: boolean;
+}
+
 export interface CorePresentationStyles {
   styles: (BuiltinDeckStyle)[];
   dir: string;
@@ -1622,6 +1645,7 @@ export interface CoreSnapshotOptions {
   pages?: (string)[];
   scope: DashboardScope;
   dark?: boolean;
+  noNotes?: boolean;
 }
 
 export interface CoreSourceTotals {
@@ -2351,6 +2375,16 @@ export interface DashboardMark {
   row: number;
 }
 
+export interface DashboardNote {
+  id: string;
+  tile: string;
+  point?: string;
+  text: string;
+  author?: string;
+  at: string;
+  until?: string;
+}
+
 export interface DashboardPage {
   id: string;
   title: string;
@@ -2511,9 +2545,17 @@ export interface DashboardTileView {
   flows?: (DashboardFlowInfo)[];
   status?: string;
   alert?: DashboardTileAlert | null;
+  notes?: (DashboardNote)[];
   picture?: DashboardPictureView | null;
   html?: string;
   card?: DashboardCardView | null;
+}
+
+export interface DashboardVersion {
+  id: string;
+  at: string;
+  change: string;
+  author?: string;
 }
 
 export interface ExtensionBundledTool {
@@ -3845,6 +3887,7 @@ export interface WorkflowstudioSavedNotes {
 
 export interface Backend {
   AckDashboardAlert(a1: string, a2: string): Promise<void>;
+  AddDashboardNote(a1: string, a2: DashboardNote): Promise<DashboardNote>;
   AddFlowLesson(a1: string, a2: string, a3: string): Promise<StoreLesson>;
   AddKBAddon(a1: string): Promise<void>;
   AdminPolicySnippet(): Promise<string>;
@@ -3913,6 +3956,9 @@ export interface Backend {
   CopilotExtensions(): Promise<(ExtensionCopilotExt)[]>;
   CreateAdminKey(a1: string, a2: string): Promise<CoreAdminStatus>;
   DashboardAlerts(a1: string): Promise<(CoreAlertView)[]>;
+  DashboardChatflow(a1: string): Promise<string>;
+  DashboardNotes(a1: string): Promise<(DashboardNote)[]>;
+  DashboardPins(): Promise<(CorePinView)[]>;
   DashboardPreview(a1: DashboardDashboard, a2: string, a3: DashboardScope): Promise<CoreDashboardView>;
   DashboardRows(a1: string, a2: string, a3: DashboardRowQuery, a4: DashboardScope): Promise<DashboardRowPage>;
   DashboardRunAgain(a1: string, a2: string, a3: string, a4: Record<string, Record<string, string>>): Promise<(string)[]>;
@@ -3920,6 +3966,7 @@ export interface Backend {
   DashboardRunPlan(a1: string, a2: string, a3: string, a4: DashboardScope): Promise<CoreDashRunPlan>;
   DashboardRunStale(a1: string): Promise<(string)[]>;
   DashboardSnapshot(a1: string, a2: CoreSnapshotOptions): Promise<string>;
+  DashboardVersions(a1: string): Promise<(DashboardVersion)[]>;
   DashboardView(a1: string, a2: string, a3: DashboardScope): Promise<CoreDashboardView>;
   Dashboards(): Promise<(DashboardSummary)[]>;
   Datasets(): Promise<(CoreDatasetInfo)[]>;
@@ -3942,6 +3989,7 @@ export interface Backend {
   DeleteProjectSecret(a1: string): Promise<void>;
   DeleteSkillFile(a1: string, a2: string): Promise<(WorkflowLibrary)[]>;
   DeleteSkillVersion(a1: string, a2: string): Promise<CoreSkillVersionList>;
+  DescribeDashboard(a1: string): Promise<CoreDashboardDraft>;
   DesignFlows(a1: CoreDesignRequest): Promise<CoreDesignResult>;
   DetectCredentials(): Promise<(CoreCredentialSource)[]>;
   DismissFinding(a1: string, a2: string, a3: string, a4: string, a5: string): Promise<CoreHarnessView>;
@@ -4054,6 +4102,7 @@ export interface Backend {
   PickKnowledgeFile(): Promise<string>;
   PickKnowledgeFolder(): Promise<string>;
   PickLibraryZip(): Promise<CoreLibraryPreview>;
+  PinDashboard(a1: CorePin): Promise<void>;
   PlanCondense(a1: string): Promise<CoreCondensePlan>;
   PlanRerun(a1: string, a2: string): Promise<CoreRerunPlan>;
   PrepareConnectors(a1: (string)[]): Promise<(CoreConnectorCheck)[]>;
@@ -4077,6 +4126,7 @@ export interface Backend {
   RefineToolWithAI(a1: ExtensionExtension, a2: string, a3: string): Promise<CoreToolRefine>;
   RefreshChatSession(a1: string, a2: string): Promise<ChatSession>;
   RemoveCopilotExtension(a1: string): Promise<CoreArchiveResult>;
+  RemoveDashboardNote(a1: string, a2: string): Promise<void>;
   RemoveFlowSkill(a1: string): Promise<CoreFlowSkillResult>;
   RemoveMCPServer(a1: string): Promise<(string)[]>;
   RemoveProjectPermission(a1: string, a2: string): Promise<void>;
@@ -4090,6 +4140,7 @@ export interface Backend {
   RerunFromStep(a1: CoreRerunRequest): Promise<FlowrunFlowRunState>;
   ResetPersona(a1: string): Promise<(HarnessPersona)[]>;
   ResetWorkflow(): Promise<void>;
+  RestoreDashboardVersion(a1: string, a2: string): Promise<DashboardDashboard | null>;
   RevealPath(a1: string): Promise<void>;
   ReviewCondensed(a1: string, a2: (string)[], a3: string): Promise<CoreCondenseState>;
   ReviewStep(a1: string): Promise<CoreHarnessView>;
@@ -4228,6 +4279,7 @@ export interface Backend {
   TryVersionOnRun(a1: string, a2: string): Promise<FlowrunFlowRunState>;
   UnlockAdmin(a1: string): Promise<CoreAdminStatus>;
   UnlockSecretKey(a1: string): Promise<CoreSecretKeyStatus>;
+  UnpinDashboard(a1: CorePin): Promise<void>;
   UntrustAdminKey(a1: string): Promise<void>;
   UpdateChatMemory(a1: string, a2: string, a3: CoreMemoryChange): Promise<MemoryMemory>;
   UpdateLesson(a1: number, a2: string, a3: boolean): Promise<void>;

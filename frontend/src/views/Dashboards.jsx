@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { EmptyState, Icon } from "../ui.jsx";
+import { EmptyState, Icon, Menu } from "../ui.jsx";
 import { askText, askFields, confirmDialog } from "../Dialog.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { Modal } from "../ui.jsx";
@@ -15,6 +15,7 @@ import { Editor } from "./dashboards/Editor.jsx";
 import { FilterBar, ActiveChips, emptyValue } from "./dashboards/Filters.jsx";
 import { showFlowRun } from "./flowrun/model.jsx";
 import { AlertsList, SnapshotDialog } from "./dashboards/Alerts.jsx";
+import { VersionsDialog } from "./dashboards/Versions.jsx";
 import { openFlowInDesigner } from "./flows/model.jsx";
 
 const st = () =>
@@ -403,12 +404,122 @@ function runStaleOnce(id) {
 const timeText = (t) =>
   t ? new Date(t).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
 
-// showDashboard opens a dashboard on the Dashboards screen (a notification
-// of one of its alerts links here).
-export function showDashboard(id) {
+// showDashboard opens a dashboard (at a page) on the Dashboards screen: a
+// notification of one of its alerts, and Home's pins, link here.
+export function showDashboard(id, page = "") {
   S.view = "dashboards";
   if (st().id !== id || !st().view) open(id);
+  if (page && st().page !== page) {
+    st().page = page;
+    st().trail = [];
+    loadView();
+  }
   update();
+}
+
+// Notes: a few words on a tile, or on one of a chart's points.
+async function addNote(t) {
+  const points = (t.points || []).map((p) => p.label);
+  const vals = await askFields("A note on " + (t.title || "this tile"), {
+    ok: "Add the note",
+    fields: [
+      { name: "text", label: "Note", multiline: true, required: true, placeholder: "The outage on Monday" },
+      points.length && t.chart !== "trend"
+        ? { name: "point", label: "About", options: points, empty: "The whole tile" }
+        : null,
+      { name: "until", label: "Show until (empty: until you remove it)", type: "date" },
+    ].filter(Boolean),
+  });
+  if (!vals) return;
+  try {
+    await backend.AddDashboardNote(st().id, {
+      tile: t.id,
+      text: vals.text,
+      point: vals.point || "",
+      until: vals.until || "",
+    });
+    loadView();
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+async function removeNote(n) {
+  if (!(await confirmDialog(`Remove the note “${n.text.slice(0, 60)}”?`, { ok: "Remove", danger: true })))
+    return;
+  try {
+    await backend.RemoveDashboardNote(st().id, n.id);
+    loadView();
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+// Home pins: a tile, or the whole page.
+async function pin(page, tile = "") {
+  try {
+    await backend.PinDashboard({ dashboard: st().id, page, tile });
+    toast((tile ? "The tile" : "The page") + " is pinned to Home.", "ok");
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+// Ask about it: a chat over the dashboard's data, with the filters on now.
+async function askAboutIt() {
+  const d = st();
+  if (
+    !(await confirmDialog(
+      "Ask about it opens a chat that answers from this dashboard’s data, with the filters you have on now. It reads only. Each question uses AI and costs like any chat message.",
+      { title: "Ask about " + (d.view?.dashboard.name || "it"), ok: "Open the chat" },
+    ))
+  )
+    return;
+  try {
+    const fid = await backend.DashboardChatflow(d.id);
+    const values = d.scope.values || {};
+    const s = await backend.StartChatSession(fid, {
+      filters: Object.keys(values).length ? JSON.stringify(values) : "",
+    });
+    const m = await import("./Chats.jsx");
+    await m.openChatSession(s.flow, s.id);
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+// Describe it: the AI drafts a dashboard from the datasets that exist.
+async function describeIt() {
+  const vals = await askFields("Describe a dashboard", {
+    message:
+      "Say what it should show. The AI drafts it from the data your flows publish and says what is missing. It costs about one AI request.",
+    ok: "Draft it",
+    fields: [
+      {
+        name: "ask",
+        label: "What it shows",
+        multiline: true,
+        required: true,
+        placeholder: "This week’s tickets by team, the oldest five, and the build status",
+      },
+    ],
+  });
+  if (!vals) return;
+  const d = st();
+  d.drafting = true;
+  update();
+  try {
+    const res = await backend.DescribeDashboard(vals.ask);
+    await loadDashboards();
+    open(res.dashboard.id);
+    if (res.notes?.length) toast("Drafted. " + res.notes.join(" "), "info");
+    else toast("Drafted. Check it, then change what you like in Edit.", "ok");
+  } catch (e) {
+    toast(errMsg(e), "error");
+  } finally {
+    d.drafting = false;
+    update();
+  }
 }
 
 // Page tabs, with ‹ › to step through them (PgUp / PgDn too)
@@ -513,7 +624,10 @@ export function Dashboards() {
         <EmptyState
           icon={<Icon.metrics />}
           title="No dashboards yet"
-          actions={[["New dashboard…", newDashboard, true]]}
+          actions={[
+            ["New dashboard…", newDashboard, true],
+            ["Describe one…", describeIt],
+          ]}
         >
           A dashboard shows what your flows found: numbers, tables, charts and notes, on pages. First let a
           flow step publish its result as a dataset (in the step’s Advanced settings), then make a dashboard
@@ -607,13 +721,6 @@ export function Dashboards() {
               >
                 <Icon.run /> Run again
               </button>
-              <button
-                className="btn secondary"
-                onClick={() => ((d.snapOpen = true), update())}
-                title="Save the dashboard as a PDF, a picture or a page, or send it every week"
-              >
-                Snapshot
-              </button>
               {v?.dashboard.alerts?.length > 0 && (
                 <button
                   className={"btn secondary" + (firing ? " db-alerts-btn firing" : "")}
@@ -623,15 +730,27 @@ export function Dashboards() {
                   Alerts{firing ? ` (${firing} on this page)` : ""}
                 </button>
               )}
+              <button
+                className="btn secondary"
+                onClick={askAboutIt}
+                title="A chat that answers from this dashboard’s data (uses AI)"
+              >
+                Ask about it
+              </button>
               <button className="btn secondary" onClick={startEdit}>
                 Edit
               </button>
-              <button className="btn secondary" onClick={newDashboard}>
-                <Icon.plus /> New
-              </button>
-              <button className="link danger" onClick={removeDashboard}>
-                Delete
-              </button>
+              <Menu
+                label="More for this dashboard"
+                items={[
+                  ["Snapshot or send…", () => ((d.snapOpen = true), update())],
+                  ["Versions…", () => ((d.versionsOpen = true), update())],
+                  ["Pin this page to Home", () => pin(pageDesign?.id)],
+                  ["New dashboard…", newDashboard],
+                  ["Describe a new one…", describeIt, { disabled: !!d.drafting }],
+                  ["Delete this dashboard", removeDashboard, { danger: true }],
+                ]}
+              />
             </>
           )}
         </span>
@@ -689,6 +808,17 @@ export function Dashboards() {
           }}
         />
       )}
+      {d.versionsOpen && v && (
+        <VersionsDialog
+          id={d.id}
+          onClose={() => ((d.versionsOpen = false), update())}
+          onRestored={() => {
+            d.versionsOpen = false;
+            loadDashboards().then(() => loadView());
+          }}
+        />
+      )}
+      {d.drafting && <p className="db-note">The AI is drafting your dashboard…</p>}
       {d.snapOpen && v && (
         <SnapshotDialog
           dash={v.dashboard}
@@ -733,6 +863,9 @@ export function Dashboards() {
               onDrill={ed ? undefined : (click, row) => drill(click, row, t.title)}
               onRun={ed ? undefined : () => runAgain(t.id)}
               onAlerts={ed ? undefined : () => ((d.alertsOpen = true), update())}
+              onNote={ed || !t.id ? undefined : addNote}
+              onRemoveNote={ed ? undefined : removeNote}
+              onPin={ed ? undefined : (x) => pin(pageDesign.id, x.id)}
               selected={ed?.sel === t.id}
               onSelect={
                 ed

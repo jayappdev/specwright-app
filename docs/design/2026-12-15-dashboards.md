@@ -572,6 +572,23 @@ is turned on. On the command line: `headless dashboard snapshot`.
    PDF or PNG from the extension. Notes in or out and the age footer are
    left for stage 7, with notes.*
 7. **Notes, Home pins, versions, Ask about it, Describe it.**
+   *Built 2026-12-16: notes on a tile, or on one point of a chart (a
+   dashed line on a column or line chart, a dashed outline on a bar
+   list's row), with git's `user.name` and an optional last day; kept in
+   `dashboards/notes/<id>.json`, apart from versions, and in snapshots
+   unless left out. Pins: a tile (its ⋯ menu) or a page (the dashboard's
+   ⋯ menu) on Home, live, with a way back and Unpin; a pin whose tile is
+   gone says so. Versions: every save keeps the design with a line of
+   what changed (the last 20, in `dashboards/versions/<id>/`); Restore
+   saves it again as a new version. Ask about it opens a Chatflow, "Ask
+   about <name>", in Chats rather than a panel beside the dashboard: its
+   setup reads each dataset through the new read-only built-in tool
+   `dashboard_data`, with the filters on now, and the chat only reads. It
+   is made again from the dashboard each time, keeping your changes to its
+   chat step. "Add as a tile" from an answer is not built. Describe it
+   (the ⋯ menu, and the empty screen) asks the AI for a dashboard from the
+   datasets that exist, saves it as a new dashboard, and says what it left
+   out and why.*
 
 ## Questions to settle
 

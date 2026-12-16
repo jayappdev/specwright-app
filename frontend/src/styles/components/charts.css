@@ -159,3 +159,18 @@
 .viz-barrow.pick:focus-visible {
   background: var(--hover);
 }
+/* a point a note is about (dashboards): a dashed line, or a dashed outline
+   on a bar list's row, with a pencil mark */
+.viz-note {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.viz-barrow.noted {
+  outline: 1px dashed var(--muted);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.viz-notemark {
+  color: var(--muted);
+}

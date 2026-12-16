@@ -490,7 +490,58 @@ export function dashboardMethods(db, persist) {
     files: { "ops-this-week": { "floor-2.svg": "picture" } },
   };
   db.dash.alerts ||= { "ops-this-week": sampleAlertStates() };
+  db.dash.notes ||= {
+    "ops-this-week": [
+      {
+        id: "n1",
+        tile: "t5",
+        point: "Payments",
+        text: "The card reader outage on Monday: most of these are duplicates.",
+        author: "Sam Lee",
+        at: new Date(Date.now() - 20 * H).toISOString(),
+      },
+    ],
+  };
+  db.dash.versions ||= {};
+  db.dash.pins ||= [
+    { dashboard: "ops-this-week", page: "p1", tile: "t1" },
+    { dashboard: "ops-this-week", page: "p3" },
+  ];
   const D = () => db.dash;
+  // a line about what a save changed (dashboard.Changes, shorter)
+  const changes = (a, b) => {
+    if (!a) return "Made the dashboard.";
+    const out = [];
+    if (a.name !== b.name) out.push("Renamed to " + b.name);
+    const pa = new Map(a.pages.map((p) => [p.id, p]));
+    for (const p of b.pages)
+      if (!pa.has(p.id)) out.push("New page " + p.title);
+      else if (pa.get(p.id).title !== p.title) out.push(`Page ${pa.get(p.id).title} renamed to ${p.title}`);
+    for (const p of a.pages) if (!b.pages.some((x) => x.id === p.id)) out.push("Removed the page " + p.title);
+    const ta = new Map(a.pages.flatMap((p) => p.tiles).map((t) => [t.id, t])),
+      tb = b.pages.flatMap((p) => p.tiles);
+    for (const t of tb) {
+      const o = ta.get(t.id);
+      if (!o) out.push(`New ${t.type} tile ${t.title || ""}`.trim());
+      else if (o.chart !== t.chart)
+        out.push(`${t.title || "Chart"}: ${o.chart || "bar"} → ${t.chart || "bar"}`);
+      else if (JSON.stringify(o) !== JSON.stringify(t)) out.push("Changed " + (t.title || t.type + " tile"));
+    }
+    for (const t of ta.values())
+      if (!tb.some((x) => x.id === t.id)) out.push("Removed the tile " + (t.title || t.type));
+    return out.length ? out.slice(0, 4).join("; ") + "." : "Saved with no changes.";
+  };
+  const keepVersion = (before, d, change) => {
+    const list = ((D().versions ||= {})[d.id] ||= []);
+    list.unshift({
+      id: new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 19) + "." + list.length,
+      at: now(),
+      change: change || changes(before, d),
+      author: "You",
+      dashboard: clone(d),
+    });
+    list.length = Math.min(list.length, 20);
+  };
   const alertState = (id, alertID) => {
     const d = board(id);
     if (!(d.alerts || []).some((a) => a.id === alertID)) throw new Error("no such alert on this dashboard");
@@ -722,6 +773,12 @@ export function dashboardMethods(db, persist) {
         snoozed: !!st.snoozed && new Date(st.snoozed) > new Date(),
       };
     }
+    const today = new Date().toISOString().slice(0, 10);
+    for (const n of D().notes?.[id] || [])
+      if (!n.until || n.until >= today) {
+        const v = tiles.find((t) => t.id === n.tile);
+        if (v) (v.notes ||= []).push(clone(n));
+      }
     const behind = tiles.filter((t) => t.tone === "warn").length;
     return {
       dashboard: clone(d),
@@ -788,6 +845,7 @@ export function dashboardMethods(db, persist) {
         pages: [{ id: "p1", title: "Overview", tiles: [] }],
         updated: now(),
       };
+      keepVersion(null, D().boards[id]);
       persist();
       return clone(D().boards[id]);
     },
@@ -800,12 +858,17 @@ export function dashboardMethods(db, persist) {
               `The tile "${t.title || t.type}": "${t.value}" is not a measure: use count(), sum(column), avg(column), min(column), max(column) or a column.`,
             );
       const saved = normalize({ ...clone(d), updated: now() });
+      const before = D().boards[saved.id];
       D().boards[saved.id] = saved;
+      keepVersion(before, saved);
       persist();
       return clone(saved);
     },
     async DeleteDashboard(id) {
       delete D().boards[id];
+      delete D().notes?.[id];
+      delete D().versions?.[id];
+      D().pins = (D().pins || []).filter((p) => p.dashboard !== id);
       persist();
     },
     async DashboardView(id, page, scope) {
@@ -909,6 +972,179 @@ export function dashboardMethods(db, persist) {
       };
       persist();
       return fid;
+    },
+    async DashboardVersions(id) {
+      board(id);
+      return (D().versions?.[id] || []).map(({ dashboard, ...v }) => v);
+    },
+    async RestoreDashboardVersion(id, version) {
+      const before = board(id),
+        v = (D().versions?.[id] || []).find((x) => x.id === version);
+      if (!v) throw new Error(`no version "${version}"`);
+      const d = { ...clone(v.dashboard), id, updated: now() };
+      D().boards[id] = d;
+      keepVersion(before, d, "Restored the version of " + new Date(v.at).toLocaleString() + ".");
+      persist();
+      return clone(d);
+    },
+    async DashboardNotes(id) {
+      board(id);
+      return clone(D().notes?.[id] || []);
+    },
+    async AddDashboardNote(id, n) {
+      const d = board(id);
+      const text = String(n.text || "").trim();
+      if (!text) throw new Error("a note needs some words");
+      if (!d.pages.some((p) => p.tiles.some((t) => t.id === n.tile)))
+        throw new Error("the note is on a tile that is not there");
+      const list = ((D().notes ||= {})[id] ||= []);
+      let i = 1;
+      while (list.some((x) => x.id === "n" + i)) i++;
+      const note = { ...n, id: "n" + i, text, author: "You", at: now() };
+      list.push(note);
+      persist();
+      return clone(note);
+    },
+    async RemoveDashboardNote(id, noteID) {
+      const list = D().notes?.[id] || [];
+      const i = list.findIndex((x) => x.id === noteID);
+      if (i < 0) throw new Error("no such note");
+      list.splice(i, 1);
+      persist();
+    },
+    async DashboardPins() {
+      return (D().pins || []).map((pin) => {
+        const d = D().boards[pin.dashboard],
+          p = d?.pages.find((x) => x.id === pin.page);
+        const v = { pin, dashboardName: d?.name || pin.dashboard, pageTitle: p?.title || "" };
+        if (!p) return { ...v, missing: true };
+        const pv = pageView(d, p.id, {});
+        if (!pin.tile)
+          return {
+            ...v,
+            tiles: pv.page.tiles.length,
+            summary: pv.summary,
+            alerts: pv.page.tiles.filter((t) => t.alert && !t.alert.acked && !t.alert.snoozed).length,
+          };
+        const t = pv.page.tiles.find((x) => x.id === pin.tile);
+        return t ? { ...v, tile: t } : { ...v, missing: true };
+      });
+    },
+    async PinDashboard(pin) {
+      const d = board(pin.dashboard);
+      const p = d.pages.find((x) => x.id === pin.page);
+      if (!p) throw new Error("the dashboard has no such page");
+      if (pin.tile && !p.tiles.some((t) => t.id === pin.tile)) throw new Error("the page has no such tile");
+      const pins = (D().pins ||= []);
+      const same = (x) =>
+        x.dashboard === pin.dashboard && x.page === pin.page && (x.tile || "") === (pin.tile || "");
+      if (pins.some(same)) return;
+      if (pins.length >= 24) throw new Error("Home holds at most 24 pins; unpin one first");
+      pins.push({ dashboard: pin.dashboard, page: pin.page, ...(pin.tile ? { tile: pin.tile } : {}) });
+      persist();
+    },
+    async UnpinDashboard(pin) {
+      D().pins = (D().pins || []).filter(
+        (x) => !(x.dashboard === pin.dashboard && x.page === pin.page && (x.tile || "") === (pin.tile || "")),
+      );
+      persist();
+    },
+    async DashboardChatflow(id) {
+      const d = board(id);
+      const binds = [
+        ...new Set(
+          d.pages
+            .flatMap((p) => p.tiles)
+            .filter((t) => t.data)
+            .map((t) => t.data.flow + "/" + t.data.dataset),
+        ),
+      ];
+      if (!binds.length) throw new Error("the dashboard reads no data yet: add a tile with data first");
+      db.flows ||= {};
+      const fid = "ask-" + id;
+      db.flows[fid] = {
+        version: 1,
+        id: fid,
+        name: "Ask about " + d.name,
+        description: "Answers questions from the data of the " + d.name + " dashboard.",
+        tags: ["dashboard"],
+        inputs: [
+          {
+            name: "filters",
+            label: "Filters",
+            type: "text",
+            description: 'The dashboard\'s filters, as {"team": "Ops"}',
+          },
+        ],
+        context: { text: "", files: [] },
+        skills: [],
+        nodes: [
+          { id: "start", type: "start", title: "Inputs", x: 40, y: 120 },
+          ...binds.map((b, i) => ({
+            id: "data_" + (i + 1),
+            type: "tool",
+            tool: "builtin:dashboard_data",
+            title: b.split("/")[1],
+            x: 300,
+            y: 40 + 110 * i,
+            args: { dashboard: id, dataset: b, filters: "{{inputs.filters}}" },
+          })),
+          {
+            id: "chat",
+            type: "chat",
+            title: "Ask about " + d.name,
+            x: 560,
+            y: 120,
+            instructions: "You answer questions about the " + d.name + " dashboard from its data only.",
+            starters: ["What stands out this week?", "Which numbers changed the most since the run before?"],
+          },
+        ],
+        edges: binds.flatMap((_, i) => [
+          { from: "start", to: "data_" + (i + 1) },
+          { from: "data_" + (i + 1), to: "chat" },
+        ]),
+        updated: now(),
+      };
+      persist();
+      return fid;
+    },
+    // Describe it, scripted: a page from the datasets whose words the
+    // description uses (the app asks the AI)
+    async DescribeDashboard(prompt) {
+      const ask = String(prompt || "")
+        .toLowerCase()
+        .trim();
+      if (!ask) throw new Error("describe what the dashboard should show");
+      await new Promise((r) => setTimeout(r, 900));
+      const sets = Object.entries(D().data.sets);
+      const words = ask.split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+      const hit = sets.filter(([k, s]) =>
+        words.some((w) =>
+          (k + " " + s.step + " " + (s.columns || []).join(" ")).toLowerCase().includes(w.replace(/s$/, "")),
+        ),
+      );
+      const tiles = [];
+      for (const [k, s] of hit.length ? hit : sets.slice(0, 2)) {
+        const [flow, dataset] = k.split("/"),
+          data = { flow, dataset };
+        if (s.format === "value") tiles.push({ type: "stat", title: s.step, data, w: 3, h: 2 });
+        else {
+          tiles.push({ type: "stat", title: s.step, data, value: "count()", w: 3, h: 2 });
+          const by = (s.columns || []).find((c) => /team|room|name|kind/.test(c));
+          if (by)
+            tiles.push({ type: "chart", chart: "bar", title: s.step + " by " + by, data, by, w: 6, h: 4 });
+          tiles.push({ type: "table", title: s.step, data, w: 12, h: 4 });
+        }
+      }
+      const notes =
+        /build/.test(ask) && !hit.some(([k]) => k.startsWith("ci-"))
+          ? ["Build status: no dataset gives it; the CI flow's last step could publish one."]
+          : [];
+      const d = await this.NewDashboard(ask.replace(/^./, (c) => c.toUpperCase()).slice(0, 40));
+      d.pages[0].title = "Overview";
+      d.pages[0].tiles = tiles.map((t, i) => ({ ...t, id: "t" + (i + 1) }));
+      const saved = await this.SaveDashboard(d);
+      return { dashboard: saved, notes, usage: { premiumRequests: 1 } };
     },
     async DashboardAlerts(id) {
       const d = board(id),

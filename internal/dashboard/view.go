@@ -86,6 +86,8 @@ type TileView struct {
 	Status string `json:"status,omitempty"`
 	// Alert: the worst alert firing on it (nil: none)
 	Alert *TileAlert `json:"alert,omitempty"`
+	// Notes: the notes people left on it that still show (notes.go)
+	Notes []Note `json:"notes,omitempty"`
 	// picture, html, card
 	Picture *PictureView `json:"picture,omitempty"`
 	HTML    string       `json:"html,omitempty"`

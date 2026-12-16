@@ -136,3 +136,47 @@ func (a *App) PickDashboardFile(id, kind string) (core.ImportedFile, error) {
 	}
 	return a.hub.ImportDashboardFile(id, p)
 }
+
+// DashboardVersions lists a dashboard's kept versions, newest first.
+func (a *App) DashboardVersions(id string) ([]dashboard.Version, error) {
+	return ok(a.hub.DashboardVersions(id))
+}
+
+// RestoreDashboardVersion makes a kept version the dashboard's design again.
+func (a *App) RestoreDashboardVersion(id, version string) (*dashboard.Dashboard, error) {
+	return ok(a.hub.RestoreDashboardVersion(id, version))
+}
+
+// DashboardNotes lists every note on a dashboard.
+func (a *App) DashboardNotes(id string) ([]dashboard.Note, error) {
+	return ok(a.hub.DashboardNotes(id))
+}
+
+// AddDashboardNote leaves a note on a tile.
+func (a *App) AddDashboardNote(id string, n dashboard.Note) (dashboard.Note, error) {
+	return ok(a.hub.AddDashboardNote(id, n))
+}
+
+// RemoveDashboardNote takes a note away.
+func (a *App) RemoveDashboardNote(id, noteID string) error {
+	return a.hub.RemoveDashboardNote(id, noteID)
+}
+
+// DashboardPins is what Home shows: pinned tiles and pages with their data.
+func (a *App) DashboardPins() ([]core.PinView, error) { return ok(a.hub.DashboardPins()) }
+
+// PinDashboard pins a tile, or a whole page, to Home.
+func (a *App) PinDashboard(p core.Pin) error { return a.hub.PinDashboard(p) }
+
+// UnpinDashboard takes a pin off Home.
+func (a *App) UnpinDashboard(p core.Pin) error { return a.hub.UnpinDashboard(p) }
+
+// DashboardChatflow makes the Chatflow behind "Ask about it" and returns
+// its id.
+func (a *App) DashboardChatflow(id string) (string, error) { return ok(a.hub.DashboardChatflow(id)) }
+
+// DescribeDashboard has the AI draft a dashboard from a description and
+// saves it as a new one.
+func (a *App) DescribeDashboard(prompt string) (core.DashboardDraft, error) {
+	return ok(a.hub.DescribeDashboard(prompt))
+}

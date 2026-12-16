@@ -31,6 +31,8 @@ type SnapshotOptions struct {
 	Scope dashboard.Scope `json:"scope"`
 	// Dark asks a PDF or picture for the dark colours.
 	Dark bool `json:"dark,omitempty"`
+	// NoNotes leaves the notes on tiles out.
+	NoNotes bool `json:"noNotes,omitempty"`
 }
 
 // SnapshotFormats are the forms a snapshot can be saved in.
@@ -122,6 +124,11 @@ func (h *Hub) SnapshotHTML(id string, o SnapshotOptions) (string, error) {
 			continue // opened only by a click, with values a snapshot does not have
 		}
 		pv := h.pageView(root, d, p, fc, o.Scope)
+		for j := range pv.Tiles {
+			if o.NoNotes {
+				pv.Tiles[j].Notes = nil
+			}
+		}
 		for j, t := range pv.Tiles { // a snapshot shows more of each table than one screen
 			if t.Table != nil {
 				hist, _ := tileData(root, d, p.Tiles[j], o.Scope, now)

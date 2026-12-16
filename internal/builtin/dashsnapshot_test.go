@@ -41,3 +41,20 @@ func TestDashboardSnapshotTool(t *testing.T) {
 	callErr(t, b, "dashboard_snapshot", map[string]any{"dashboard": "ops", "path": "../x.pdf"})
 	callErr(t, b, "dashboard_snapshot", map[string]any{"dashboard": "ops", "filters": "team=Ops"})
 }
+
+func TestDashboardDataTool(t *testing.T) {
+	b, _ := box(t)
+	callErr(t, b, "dashboard_data", map[string]any{"dashboard": "ops", "dataset": "x"}) // no hook
+	var got DataArgs
+	b.data = func(_ context.Context, a DataArgs) (string, error) {
+		got = a
+		return `[{"team":"Ops"}]`, nil
+	}
+	if out := call(t, b, "dashboard_data", map[string]any{"dashboard": "Ops", "dataset": "weekly/open", "filters": `{"team":"Ops"}`}); out != `[{"team":"Ops"}]` {
+		t.Fatalf("out = %q", out)
+	}
+	if got.Dataset != "weekly/open" || got.Filters["team"] != "Ops" {
+		t.Fatalf("args = %+v", got)
+	}
+	callErr(t, b, "dashboard_data", map[string]any{"dashboard": "ops"}) // no dataset
+}

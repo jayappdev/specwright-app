@@ -3147,6 +3147,35 @@ export const BUILTINS = [
     "enabled": true
   },
   {
+    "name": "dashboard_data",
+    "title": "Dashboard data",
+    "group": "chart",
+    "description": "Read one dataset a dashboard of the project shows (the Dashboards screen): its newest result, narrowed by the dashboard's filters, as JSON rows. Read-only. A dashboard's Ask about it chat reads its data with this.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dashboard": {
+          "description": "The dashboard's id or name",
+          "type": "string"
+        },
+        "dataset": {
+          "description": "The dataset as flow/name (or its name alone)",
+          "type": "string"
+        },
+        "filters": {
+          "description": "Filter values by filter id or label, e.g. {\"team\": \"Ops\"}"
+        }
+      },
+      "required": [
+        "dashboard",
+        "dataset"
+      ],
+      "type": "object"
+    },
+    "readOnly": true,
+    "enabled": true
+  },
+  {
     "name": "presentation",
     "title": "Presentation",
     "group": "chart",

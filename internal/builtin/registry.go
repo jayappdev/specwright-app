@@ -676,6 +676,13 @@ var registry = []Tool{
 			"path":      p("string", "Where to save it (default out/dashboards/<id>-<time>.<format>)"),
 			"output":    map[string]any{"type": "string", "enum": []string{"text", "json"}, "description": "text (default) or json: {path, bytes, format}"},
 		}, "dashboard")},
+	{Name: "dashboard_data", Title: "Dashboard data", Group: "chart", ReadOnly: true, run: dashboardData,
+		Desc: "Read one dataset a dashboard of the project shows (the Dashboards screen): its newest result, narrowed by the dashboard's filters, as JSON rows. Read-only. A dashboard's Ask about it chat reads its data with this.",
+		Schema: obj(map[string]any{
+			"dashboard": p("string", "The dashboard's id or name"),
+			"dataset":   p("string", "The dataset as flow/name (or its name alone)"),
+			"filters":   map[string]any{"description": "Filter values by filter id or label, e.g. {\"team\": \"Ops\"}"},
+		}, "dashboard", "dataset")},
 	{Name: "presentation", Title: "Presentation", Group: "chart", run: presentationTool,
 		Desc: "Make an HTML slide deck and save it (out/presentations/…): one self-contained page in a chosen style. Give `slides` (a list; each slide's layout follows from what it holds: a title alone, text or bullets, cards, stats, a quote, a picture, columns, or a panel with an earlier chart or table) or `markdown` (slides separated by a line of ---). Flow Studio shows every slide on one page; opened in a browser, Present shows one at a time, moved with the arrow keys, and printing gives a slide per page. Slides do not scroll: when one holds too much, the page starts with a comment naming it (<!-- presentation: slide 4 … -->); split that slide and make the deck again. Slide fields, layouts, styles and examples: app_guide topic tools.",
 		Schema: obj(map[string]any{

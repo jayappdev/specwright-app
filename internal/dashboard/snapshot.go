@@ -165,6 +165,7 @@ h1{font-size:22px;margin:0 0 2px}h2{font-size:16px;margin:22px 0 8px}
 .note.warn{color:var(--warn);background:var(--warnbg)}.note.error{color:var(--err);background:var(--errbg)}
 table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;color:var(--ink2);border-bottom:1px solid var(--line);padding:4px 6px}td{border-bottom:1px solid var(--line);padding:4px 6px}
 .chart{width:100%;height:auto}.chart text{fill:var(--ink2);font-size:11px}.chart .val{fill:var(--ink)}.bar{fill:var(--accent)}.axis{stroke:var(--line)}.line{fill:none;stroke:var(--accent);stroke-width:2}.dot{fill:var(--accent)}
+.pnote{font-size:12.5px;border-left:3px solid var(--accent);padding:2px 8px;margin-top:8px}
 .src{font-size:11.5px;color:var(--ink2);margin-top:6px}
 .pic{position:relative}.pic svg,.pic img{width:100%;height:auto;display:block}
 .mark{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:11.5px;white-space:nowrap}
@@ -189,6 +190,7 @@ footer{margin-top:24px;color:var(--ink2);font-size:12px}
 {{else if eq .Type "status"}}<table>{{range .Flows}}<tr><td>{{.Name}}</td><td>{{if .Live}}{{.Live.Status}}{{else if .LastState}}{{.LastState}}{{else}}never run{{end}}</td><td>{{if not .LastAt.IsZero}}{{.LastAt.Local.Format "Jan 2 15:04"}}{{end}}</td></tr>{{end}}</table>
 {{end}}
 {{if .Note}}<div class="note {{tone .Tone}}">{{.Note}}</div>{{end}}
+{{range .Notes}}<div class="pnote">{{if .Point}}<b>{{.Point}}:</b> {{end}}{{.Text}}{{if .Author}} <span class="src">— {{.Author}}</span>{{end}}</div>{{end}}
 {{if .FlowName}}{{if not .At.IsZero}}<div class="src">{{.FlowName}} · {{.At.Local.Format "Mon Jan 2 15:04"}}</div>{{end}}{{end}}
 </section>{{end}}{{end}}
 </div>{{end}}

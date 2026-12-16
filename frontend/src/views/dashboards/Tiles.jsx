@@ -3,6 +3,7 @@
 // flows' status, and under any of them the one-line note that says why
 // the data is missing, old or not from the newest run, with one action.
 import { AlertBadge } from "./Alerts.jsx";
+import { Menu } from "../../ui.jsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HtmlFrame } from "../../Diagrams.jsx";
 import { backend } from "../../api/backend.js";
@@ -79,6 +80,8 @@ function StatBody({ t }) {
 
 function ChartBody({ t, tile, onDrill }) {
   if (!t.points?.length) return null;
+  // a note about one point: a dashed line there, its words on hover
+  const noteOn = new Map((t.notes || []).filter((n) => n.point).map((n) => [n.point, n.text]));
   const what = tile?.value || "count()",
     sub = t.chart === "trend" ? "over the last runs" : tile?.by ? "by " + tile.by : "";
   const points = t.points.map((p, i) => ({
@@ -86,6 +89,7 @@ function ChartBody({ t, tile, onDrill }) {
     label: p.label,
     short: p.label,
     value: p.value,
+    note: noteOn.get(p.label),
   }));
   // a click on a bar: its row is the column it is by, with the bar's label
   const pick =
@@ -500,6 +504,36 @@ function StatusBody({ t }) {
 
 // Tile: one box on the page. tile is its design (for a chart's labels),
 // t its view now.
+// TileNotes: the notes people left on a tile, under it.
+function TileNotes({ notes, onRemove }) {
+  if (!notes?.length) return null;
+  const day = (s) => new Date(s).toLocaleDateString([], { month: "short", day: "numeric" });
+  return (
+    <ul className="db-tile-notes">
+      {notes.map((n) => (
+        <li key={n.id}>
+          {n.point && <b>{n.point}: </b>}
+          {n.text}{" "}
+          <span className="muted">
+            — {n.author || "someone"}, {day(n.at)}
+            {n.until ? ", until " + day(n.until + "T00:00") : ""}
+          </span>
+          {onRemove && (
+            <button
+              className="icon-btn db-note-x"
+              aria-label="Remove this note"
+              title="Remove this note"
+              onClick={() => onRemove(n)}
+            >
+              ×
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Tile({
   t,
   tile,
@@ -512,6 +546,9 @@ export function Tile({
   onDrill,
   onRun,
   onAlerts,
+  onNote,
+  onRemoveNote,
+  onPin,
 }) {
   if (t.state === "hidden" && !onSelect) return null;
   // a picture's layer that drills down, by the layer's id
@@ -575,8 +612,16 @@ export function Tile({
         )}
         {t.state === "hidden" && <span className="muted db-src">hidden now</span>}
         <AlertBadge alert={t.alert} onOpen={onAlerts} />
+        {(onNote || onPin) && t.state !== "waiting" && (
+          <Menu
+            label={"More for " + (t.title || t.type)}
+            className="db-tile-menu"
+            items={[onNote && ["Add a note…", () => onNote(t)], onPin && ["Pin to Home", () => onPin(t)]]}
+          />
+        )}
       </header>
       {body}
+      <TileNotes notes={t.notes} onRemove={onRemoveNote} />
       <Note t={t} onEdit={onEdit} onRun={onRun} />
     </section>
   );

@@ -83,6 +83,8 @@ type Box struct {
 	deckStyles func() string
 	// snapshot: dashboard_snapshot
 	snapshot func(ctx context.Context, a SnapshotArgs) (SnapshotResult, error)
+	// data: dashboard_data
+	data func(ctx context.Context, a DataArgs) (string, error)
 }
 
 // Config wires a Box to the app.
@@ -140,11 +142,14 @@ type Config struct {
 	// Snapshot makes a file of one of the project's dashboards
 	// (dashboard_snapshot); nil: not available.
 	Snapshot func(ctx context.Context, a SnapshotArgs) (SnapshotResult, error)
+	// DashboardData reads a dataset a dashboard reads, with its filters
+	// (dashboard_data); nil: not available.
+	DashboardData func(ctx context.Context, a DataArgs) (string, error)
 }
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, shot: c.Shot, deckStyles: c.DeckStyles, snapshot: c.Snapshot, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, shot: c.Shot, deckStyles: c.DeckStyles, snapshot: c.Snapshot, data: c.DashboardData, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

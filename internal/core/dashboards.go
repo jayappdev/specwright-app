@@ -170,7 +170,11 @@ func (h *Hub) NewDashboard(name string) (*dashboard.Dashboard, error) {
 	if err != nil {
 		return nil, err
 	}
-	return dashboard.New(root, name)
+	d, err := dashboard.New(root, name)
+	if err == nil {
+		h.keepVersion(root, nil, d, "")
+	}
+	return d, err
 }
 
 // SaveDashboard checks and stores a dashboard's design.
@@ -179,9 +183,11 @@ func (h *Hub) SaveDashboard(d dashboard.Dashboard) (*dashboard.Dashboard, error)
 	if err != nil {
 		return nil, err
 	}
+	before, _ := dashboard.Load(root, d.ID) // nil: a new one
 	if err := dashboard.Save(root, &d); err != nil {
 		return nil, err
 	}
+	h.keepVersion(root, before, &d, "")
 	return &d, nil
 }
 
@@ -191,7 +197,12 @@ func (h *Hub) DeleteDashboard(id string) error {
 	if err != nil {
 		return err
 	}
-	return dashboard.Delete(root, id)
+	if err := dashboard.Delete(root, id); err != nil {
+		return err
+	}
+	dashboard.RemoveExtras(root, id)
+	h.unpinDashboard(root, id)
+	return nil
 }
 
 // DashboardView is one page of a dashboard as it is now.
@@ -373,8 +384,10 @@ func (h *Hub) pageView(root string, d *dashboard.Dashboard, p *dashboard.Page, f
 		pv.Tiles = append(pv.Tiles, dashboard.Resolve(t, in))
 	}
 	alerts := tileAlerts(root, d) // dashalerts.go
+	notes := dashboard.TileNotes(dashboard.LoadNotes(root, d.ID), time.Now())
 	for i := range pv.Tiles {
 		pv.Tiles[i].Alert = alerts[pv.Tiles[i].ID]
+		pv.Tiles[i].Notes = notes[pv.Tiles[i].ID]
 	}
 	return pv
 }

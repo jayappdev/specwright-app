@@ -1022,3 +1022,70 @@
 .db-snap-plan .db-ed-alert-rule {
   align-items: start;
 }
+/* Notes on tiles (stage 7) and the tile's ⋯ menu, shown on hover or focus */
+.db-tile-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.db-tile-notes li {
+  border-left: 3px solid var(--accent, #0969da);
+  padding: 2px 6px;
+  position: relative;
+}
+.db-note-x {
+  display: inline;
+  width: auto;
+  height: auto;
+  margin-left: 4px;
+  padding: 0 4px;
+  line-height: 1;
+  vertical-align: baseline;
+}
+.db-tile-menu .menu-btn {
+  padding: 0 8px;
+  min-height: 22px;
+  line-height: 1;
+}
+.db-tile-head .db-tile-menu {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.db-tile:hover .db-tile-head .db-tile-menu,
+.db-tile-head .db-tile-menu:focus-within {
+  opacity: 1;
+}
+.db-versions-dlg {
+  width: min(560px, 92vw);
+}
+.db-versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.db-versions li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.db-versions li > div {
+  grid-column: 1;
+}
+.db-versions li > .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.db-version-change {
+  font-size: 13px;
+}

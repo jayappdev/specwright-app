@@ -197,3 +197,58 @@
   width: 11px;
   height: 11px;
 }
+/* Pinned from dashboards (dashboards/Pinned.jsx): live tiles, page cards */
+.home-pins {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 16px 4px 0;
+}
+.home-pin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-auto-flow: dense;
+  gap: 12px;
+}
+.home-pin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.home-pin.wide {
+  grid-column: span 2;
+}
+.home-pin-grid > .db-tile,
+.home-pin > .db-tile {
+  grid-column: auto;
+  min-height: 120px;
+}
+.home-pin > .db-tile {
+  flex: 1;
+}
+.home-pin-page {
+  justify-content: space-between;
+}
+.home-pin-page h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.home-pin-page p {
+  margin: 0;
+  font-size: 13px;
+}
+.home-pin-page .btn {
+  align-self: start;
+}
+.home-pin-where {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+@media (max-width: 620px) {
+  .home-pin.wide {
+    grid-column: auto;
+  }
+}

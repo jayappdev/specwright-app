@@ -58,18 +58,8 @@ func dashboardSnapshot(ctx context.Context, b *Box, a args) (string, error) {
 			}
 		}
 	}
-	switch v := a["filters"].(type) {
-	case nil:
-	case map[string]any:
-		sa.Filters = v
-	case string:
-		if strings.TrimSpace(v) != "" {
-			if err := json.Unmarshal([]byte(v), &sa.Filters); err != nil {
-				return "", fmt.Errorf("filters must be an object such as {\"team\": \"Ops\"}: %v", err)
-			}
-		}
-	default:
-		return "", errors.New("filters must be an object such as {\"team\": \"Ops\"}")
+	if sa.Filters, err = filterArg(a); err != nil {
+		return "", err
 	}
 	res, err := b.snapshot(ctx, sa)
 	if err != nil {
@@ -99,4 +89,51 @@ func dashboardSnapshot(ctx context.Context, b *Box, a args) (string, error) {
 		return string(data), nil
 	}
 	return fmt.Sprintf("Saved %s (%d KB).", rel, (len(res.Data)+1023)/1024), nil
+}
+
+// DataArgs is what dashboard_data asks the app for.
+type DataArgs struct {
+	Dashboard string         // its id or name
+	Dataset   string         // flow/name, or the name alone
+	Filters   map[string]any // as dashboard_snapshot takes them
+}
+
+// dashboardData gives a dataset a dashboard reads, narrowed by the
+// dashboard's filters: what a dashboard's "Ask about it" chat reads.
+func dashboardData(ctx context.Context, b *Box, a args) (string, error) {
+	if b.data == nil {
+		return "", errors.New("dashboard data is not available here")
+	}
+	ref, err := a.need("dashboard")
+	if err != nil {
+		return "", err
+	}
+	ds, err := a.need("dataset")
+	if err != nil {
+		return "", err
+	}
+	filters, err := filterArg(a)
+	if err != nil {
+		return "", err
+	}
+	return b.data(ctx, DataArgs{Dashboard: strings.TrimSpace(ref), Dataset: strings.TrimSpace(ds), Filters: filters})
+}
+
+// filterArg reads the filters argument: an object, or its JSON text.
+func filterArg(a args) (map[string]any, error) {
+	var out map[string]any
+	switch v := a["filters"].(type) {
+	case nil:
+	case map[string]any:
+		out = v
+	case string:
+		if strings.TrimSpace(v) != "" {
+			if err := json.Unmarshal([]byte(v), &out); err != nil {
+				return nil, fmt.Errorf("filters must be an object such as {\"team\": \"Ops\"}: %v", err)
+			}
+		}
+	default:
+		return nil, errors.New("filters must be an object such as {\"team\": \"Ops\"}")
+	}
+	return out, nil
 }

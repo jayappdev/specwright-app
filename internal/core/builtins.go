@@ -60,6 +60,7 @@ func (h *Hub) newToolbox() *builtin.Box {
 		Browse:        h.browsePage,          // browse_page (browser.go)
 		Shot:          h.pageShot,            // page_screenshot (browser.go)
 		Snapshot:      h.toolSnapshot,        // dashboard_snapshot (dashsnapshot.go)
+		DashboardData: h.toolDashboardData,   // dashboard_data (dashai.go)
 		DeckStyles:    presentationStylesDir, // presentation's own styles (presentation.go)
 		Problems: func(ctx context.Context) (string, string, error) {
 			res, err := h.Compile()
