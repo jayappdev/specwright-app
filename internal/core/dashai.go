@@ -35,7 +35,7 @@ func (h *Hub) toolDashboardData(_ context.Context, a builtin.DataArgs) (string, 
 	if err != nil {
 		return "", err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return "", err
 	}

@@ -85,7 +85,7 @@ func (h *Hub) sweepAlerts(root string, pick func(*dashboard.Dashboard, dashboard
 	}
 	now := triggerNow()
 	for _, sum := range list {
-		d, err := dashboard.Load(root, sum.ID)
+		d, err := loadDashboardForReading(root, sum.ID)
 		if err != nil || len(d.Alerts) == 0 {
 			continue
 		}
@@ -195,7 +195,7 @@ func (h *Hub) DashboardAlerts(id string) ([]AlertView, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +316,7 @@ func (h *Hub) FlowAlertTriggers(flowID string) ([]AlertRef, error) {
 	}
 	out := []AlertRef{}
 	for _, s := range list {
-		d, err := dashboard.Load(root, s.ID)
+		d, err := loadDashboardForReading(root, s.ID)
 		if err != nil {
 			continue
 		}

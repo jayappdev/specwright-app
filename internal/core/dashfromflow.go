@@ -14,6 +14,7 @@ import (
 
 	"workflowstudio/internal/dashboard"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/textutil"
 )
 
 // DashboardFromFlow makes and saves a dashboard for a flow's published
@@ -60,9 +61,9 @@ func flowTiles(root, flowID string, pub []flow.Node) []dashboard.Tile {
 		if title == "" {
 			title = strings.TrimSpace(s.Title)
 		}
-		if title == "" {
-			title = name
-		}
+		// A dataset's name is an id ("account-restriction-total"): in words
+		// it reads as a title.
+		title = textutil.Words(textutil.FirstNonEmpty(title, name))
 		b := &dashboard.Binding{Flow: flowID, Dataset: name}
 		switch s.Publish.FormatOr() {
 		case "value":
@@ -70,9 +71,9 @@ func flowTiles(root, flowID string, pub []flow.Node) []dashboard.Tile {
 		case "text":
 			rest = append(rest, dashboard.Tile{Type: "text", Title: title, Data: b, W: 12, H: 3})
 		default:
-			stats = append(stats, dashboard.Tile{Type: "stat", Title: title + " (rows)", Data: b, Value: "count()", W: 3, H: 2})
+			stats = append(stats, dashboard.Tile{Type: "stat", Title: "Number of " + textutil.LowerFirst(title), Data: b, Value: "count()", W: 3, H: 2})
 			if by := groupColumn(dashboard.Latest(root, flowID, name)); by != "" {
-				rest = append(rest, dashboard.Tile{Type: "chart", Chart: "bar", Title: title + " by " + by, Data: b, By: by, W: 6, H: 4})
+				rest = append(rest, dashboard.Tile{Type: "chart", Chart: "bar", Title: title + " by " + strings.ToLower(textutil.Words(by)), Data: b, By: by, W: 6, H: 4})
 			}
 			rest = append(rest, dashboard.Tile{Type: "table", Title: title, Data: b, W: 12, H: 4})
 		}

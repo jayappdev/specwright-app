@@ -102,7 +102,7 @@ func (h *Hub) SnapshotHTML(id string, o SnapshotOptions) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return "", err
 	}
@@ -178,7 +178,7 @@ func (h *Hub) toolSnapshot(ctx context.Context, a builtin.SnapshotArgs) (builtin
 	if err != nil {
 		return builtin.SnapshotResult{}, err
 	}
-	d, err := dashboard.Load(root, id)
+	d, err := loadDashboardForReading(root, id)
 	if err != nil {
 		return builtin.SnapshotResult{}, err
 	}

@@ -237,14 +237,25 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: 10px;
   font-size: 13px;
 }
+/* Each flow on two lines: its name, then how its last run went, when, and
+   Run. Side by side, a long name was squeezed to a word per line in a
+   narrow tile, under the state. */
 .db-status li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   align-items: baseline;
+}
+.db-status li > b {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.db-status li > .link {
+  margin-left: auto;
 }
 .db-status-state.failed {
   color: var(--error);
