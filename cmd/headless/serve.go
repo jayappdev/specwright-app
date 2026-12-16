@@ -46,28 +46,36 @@ func serve(ctx context.Context, h *core.Hub, ws string, w io.Writer, asJSON bool
 			if !ok {
 				return 0
 			}
-			switch e.Type {
-			case "flow.state":
-				if !triggered[e.RunID] || ended[e.RunID] {
-					continue
+			// reportEnd says flow.ended once for a triggered run that has ended.
+			reportEnd := func(id string) {
+				if !triggered[id] || ended[id] {
+					return
 				}
-				st, err := h.FlowRun(e.RunID)
+				st, err := h.FlowRun(id)
 				if err != nil || !flowEnded(st.Status) {
-					continue
+					return
 				}
-				ended[e.RunID] = true
+				ended[id] = true
 				msg := fmt.Sprintf("%s: %s (run %s)", st.FlowName, st.Status, st.ID)
 				if st.Error != "" {
 					msg += ": " + st.Error
 				}
 				say("flow.ended", msg, map[string]any{"runId": st.ID, "flow": st.FlowID, "status": st.Status, "error": st.Error})
+			}
+			switch e.Type {
+			case "flow.state":
+				reportEnd(e.RunID)
 			default:
+				say(e.Type, e.Summary, e.Data)
 				if e.Type == "trigger.fired" {
 					if id, _ := e.Data["run"].(string); id != "" {
 						triggered[id] = true
+						// trigger.fired is published after the run starts, so a
+						// short run can end before it; its last flow.state was
+						// then skipped, and only this check reports its end.
+						reportEnd(id)
 					}
 				}
-				say(e.Type, e.Summary, e.Data)
 			}
 		}
 	}
