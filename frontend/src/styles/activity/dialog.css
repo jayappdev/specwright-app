@@ -49,6 +49,8 @@
 .dlg-msg {
   margin: 0;
   color: var(--muted);
+  /* a message's own line breaks (a list of flows) are kept */
+  white-space: pre-line;
 }
 /* text fields fill the dialog; checkboxes and radios keep their size */
 .dlg input:not([type="checkbox"], [type="radio"]) {

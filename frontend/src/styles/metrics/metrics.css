@@ -1,8 +1,11 @@
 /* Activity › Metrics (views/Metrics.jsx, components/MetricsCharts.jsx).
    Colours: the dataviz reference categorical palette, in its validated
    order, stepped for each mode (checked on #ffffff and #161b22); one blue
-   ramp for the heatmap; "Other" in neutral gray. Text stays in text colours. */
-.mx-view {
+   ramp for the heatmap; "Other" in neutral gray. Text stays in text colours.
+   .mx-palette gives the same colours to charts outside the Metrics and
+   Dashboards screens (Home's pinned tiles). */
+.mx-view,
+.mx-palette {
   --cat-1: #257de0;
   --cat-2: #f47230;
   --cat-3: #00b894;
@@ -25,6 +28,8 @@
   --mx-accent: var(--cat-1);
   --mx-radius: 12px;
   --mx-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 18px -12px rgb(0 0 0 / 0.22);
+}
+.mx-view {
   max-width: 1320px;
   width: 100%;
   min-width: 0;
@@ -35,7 +40,8 @@
   gap: 16px;
   padding-bottom: 40px;
 }
-:root[data-mode="dark"] .mx-view {
+:root[data-mode="dark"] .mx-view,
+:root[data-mode="dark"] .mx-palette {
   --cat-1: #338ced;
   --cat-2: #e76624;
   --cat-3: #00a888;

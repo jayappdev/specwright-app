@@ -11,6 +11,7 @@ import { ago } from "../lib/time.js";
 import { needsYou, runningNow } from "../attention.js";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { openNewMenu } from "../NewMenu.jsx";
+import { Pinned } from "./dashboards/Pinned.jsx";
 
 const hs = () => (S.home ||= { flows: null, chats: [], runs: [] });
 
@@ -134,6 +135,8 @@ export function Home() {
           <Icon.plus /> New
         </button>
       </header>
+
+      <Pinned />
 
       <div className="home-grid">
         <div className="home-col">

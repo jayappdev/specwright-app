@@ -97,7 +97,18 @@ const labelEvery = (n, w) => Math.max(1, Math.ceil(n / Math.max(2, Math.floor(w 
 
 // ColumnChart: one value per period, as columns from a zero baseline.
 // points: [{ key, label, short, value, detail }]
-export function ColumnChart({ title, sub, points, fmt = compact, tick = compact, integer, height = 180 }) {
+// onPick(point): a click on a column (or Enter on it) picks it (a dashboard
+// drills down by it)
+export function ColumnChart({
+  title,
+  sub,
+  points,
+  fmt = compact,
+  tick = compact,
+  integer,
+  height = 180,
+  onPick,
+}) {
   const [ref, w] = useWidth(),
     [hover, setHover] = useState(-1);
   const pw = Math.max(0, w - M.left - M.right),
@@ -127,6 +138,11 @@ export function ColumnChart({ title, sub, points, fmt = compact, tick = compact,
                 r = Math.min(4, h, bw / 2);
               return (
                 <g key={p.key}>
+                  {p.note && (
+                    <line className="viz-note" x1={cx} x2={cx} y1={M.top - 4} y2={M.top + ph}>
+                      <title>{p.note}</title>
+                    </line>
+                  )}
                   {p.value > 0 && (
                     <path
                       className={"viz-bar" + (hover === i ? " on" : "")}
@@ -149,6 +165,9 @@ export function ColumnChart({ title, sub, points, fmt = compact, tick = compact,
                     onMouseEnter={() => setHover(i)}
                     onFocus={() => setHover(i)}
                     onBlur={() => setHover(-1)}
+                    onClick={onPick ? () => onPick(p) : undefined}
+                    onKeyDown={onPick ? (e) => e.key === "Enter" && onPick(p) : undefined}
+                    style={onPick ? { cursor: "pointer" } : undefined}
                   />
                 </g>
               );
@@ -218,6 +237,21 @@ export function LineChart({ title, sub, points, fmt = compact, tick = compact, i
                 ),
             )}
             <line className="viz-axis" x1={M.left} x2={M.left + pw} y1={M.top + ph} y2={M.top + ph} />
+            {points.map(
+              (p, i) =>
+                p.note && (
+                  <line
+                    key={"n" + p.key}
+                    className="viz-note"
+                    x1={x(i)}
+                    x2={x(i)}
+                    y1={M.top - 4}
+                    y2={M.top + ph}
+                  >
+                    <title>{p.note}</title>
+                  </line>
+                ),
+            )}
             {n > 0 && <path className="viz-area" d={area} />}
             {n > 0 && <path className="viz-line" d={line} />}
             {hover >= 0 && (
@@ -244,14 +278,25 @@ export function LineChart({ title, sub, points, fmt = compact, tick = compact, i
 
 // BarList: a ranked list as horizontal bars, the value at each bar's tip
 // rows: [{ key, label, value }]
-export function BarList({ title, sub, rows, fmt = compact }) {
+export function BarList({ title, sub, rows, fmt = compact, onPick }) {
   const max = Math.max(0, ...rows.map((r) => r.value)) || 1;
   return (
     <ChartFrame title={title} sub={sub} points={rows} fmt={fmt}>
       <div className="viz-bars">
         {rows.map((r) => (
-          <div key={r.key} className="viz-barrow" title={`${r.label}: ${fmt(r.value)}`}>
-            <span className="viz-barlabel">{r.label}</span>
+          <div
+            key={r.key}
+            className={"viz-barrow" + (onPick ? " pick" : "") + (r.note ? " noted" : "")}
+            title={`${r.label}: ${fmt(r.value)}` + (r.note ? ` (note: ${r.note})` : "")}
+            role={onPick ? "button" : undefined}
+            tabIndex={onPick ? 0 : undefined}
+            onClick={onPick ? () => onPick(r) : undefined}
+            onKeyDown={onPick ? (e) => e.key === "Enter" && onPick(r) : undefined}
+          >
+            <span className="viz-barlabel">
+              {r.label}
+              {r.note ? <span className="viz-notemark"> ✎</span> : null}
+            </span>
             <span className="viz-bartrack">
               <span className="viz-barfill" style={{ width: Math.max(0.5, (r.value / max) * 100) + "%" }} />
               <span className="viz-barval">{fmt(r.value)}</span>

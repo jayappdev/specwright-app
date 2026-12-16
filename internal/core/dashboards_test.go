@@ -1,12 +1,14 @@
 package core
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/dashboard"
 	"workflowstudio/internal/flow"
 )
@@ -62,7 +64,7 @@ func TestDashboardFromARun(t *testing.T) {
 	}
 
 	// never run: every data tile says so, and offers to run it
-	v, err := h.DashboardView(d.ID, "")
+	v, err := h.DashboardView(d.ID, "", dashboard.Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +76,7 @@ func TestDashboardFromARun(t *testing.T) {
 	if st.Status != "done" {
 		t.Fatalf("run: %s %s", st.Status, st.Error)
 	}
-	v, _ = h.DashboardView(d.ID, "")
+	v, _ = h.DashboardView(d.ID, "", dashboard.Scope{})
 	stat, chart, table, status := v.Page.Tiles[0], v.Page.Tiles[1], v.Page.Tiles[2], v.Page.Tiles[3]
 	if stat.Value != "7" || stat.Note != "" || stat.Run != st.ID {
 		t.Fatalf("stat: %+v", stat)
@@ -88,7 +90,7 @@ func TestDashboardFromARun(t *testing.T) {
 	if len(status.Flows) != 1 || status.Flows[0].Name != "Weekly tickets" {
 		t.Fatalf("status: %+v", status.Flows)
 	}
-	page, err := h.DashboardRows(d.ID, table.ID, dashboard.RowQuery{Page: 1, Size: 1, Sort: "open"})
+	page, err := h.DashboardRows(d.ID, table.ID, dashboard.RowQuery{Page: 1, Size: 1, Sort: "open"}, dashboard.Scope{})
 	if err != nil || page.Total != 2 || page.Rows[0][0] != "Search" {
 		t.Fatalf("rows: %+v %v", page, err)
 	}
@@ -99,18 +101,43 @@ func TestDashboardFromARun(t *testing.T) {
 	}
 	// a second run: the stat shows the change against the first
 	st2 := runToEnd(t, h, "weekly", map[string]string{"n": "9"})
-	v, _ = h.DashboardView(d.ID, "")
+	v, _ = h.DashboardView(d.ID, "", dashboard.Scope{})
 	if v.Page.Tiles[0].Value != "11" || v.Page.Tiles[0].Change == nil {
 		t.Fatalf("second run's stat: %+v (run %s %s)", v.Page.Tiles[0], st2.Status, st2.Error)
 	}
 
-	rel, err := h.DashboardSnapshot(d.ID)
+	rel, err := h.DashboardSnapshot(d.ID, SnapshotOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(h.Root(), filepath.FromSlash(rel)))
 	if !strings.Contains(string(b), "Ops this week") || !strings.Contains(string(b), ">11<") || strings.Contains(string(b), "<script") {
 		t.Fatalf("snapshot %s:\n%s", rel, b)
+	}
+	if _, err := h.DashboardSnapshot(d.ID, SnapshotOptions{Format: "doc"}); err == nil {
+		t.Fatal("a snapshot as doc should be refused")
+	}
+	// the tool names the dashboard and its pages as a person would
+	res, err := h.toolSnapshot(context.Background(), builtin.SnapshotArgs{Dashboard: "ops this week", Format: "html", Pages: []string{d.Pages[0].Title}})
+	if err != nil || res.Ext != "html" || !strings.Contains(string(res.Data), ">11<") {
+		t.Fatalf("tool snapshot: %v %q", err, res.Ext)
+	}
+	if _, err := h.toolSnapshot(context.Background(), builtin.SnapshotArgs{Dashboard: d.ID, Pages: []string{"Nope"}}); err == nil {
+		t.Fatal("an unknown page should be refused")
+	}
+	// Send it on a schedule: a flow that is off until you turn it on
+	fid, err := h.DraftSendFlow(d.ID, SendPlan{Format: "pdf", Channel: "slack"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := h.LoadFlow(fid)
+	if len(f.Triggers) != 1 || f.Triggers[0].Enabled || f.Triggers[0].Schedule.Days[0] != "mon" || len(f.Nodes) != 3 {
+		t.Fatalf("send flow: %+v", f)
+	}
+	for _, is := range h.ValidateFlow(*f) {
+		if is.Level == "error" {
+			t.Fatalf("send flow issue: %+v", is)
+		}
 	}
 }
 

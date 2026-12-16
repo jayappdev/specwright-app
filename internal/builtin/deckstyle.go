@@ -447,3 +447,43 @@ func fontFaceCSS(s DeckStyle) string {
 	}
 	return b.String()
 }
+
+// --- the same style on a dashboard -----------------------------------------------
+
+// DashboardLook is a presentation style as a dashboard wears it: the CSS
+// variables of the app's dashboards for the light and the dark theme (the
+// style's paper and deep tones), and its bundled typefaces. One style for
+// both, so a team's deck and its dashboard look alike.
+func DashboardLook(dir, name string) (light, dark, faces string, err error) {
+	s, err := findDeckStyle(dir, name)
+	if err != nil {
+		return "", "", "", err
+	}
+	c := s.Colors
+	vars := func(bg, surface, fg, muted, line, accent string, chart []string) string {
+		var b strings.Builder
+		fmt.Fprintf(&b, "--db-bg:%s;--surface:%s;--fg:%s;--muted:%s;--border:%s;--mx-accent:%s;--viz-1:%s;--hover:%s;",
+			bg, surface, fg, muted, line, accent, accent, mixHex(surface, fg, 0.06))
+		for i, col := range chart {
+			if i >= 6 {
+				break
+			}
+			fmt.Fprintf(&b, "--viz-%d:%s;", i+1, col)
+		}
+		b.WriteString("--db-display:" + s.Display + ";--db-body:" + s.Body + ";")
+		// the status colours readable on this background, whatever the app's theme
+		if luminance(bg) < 0.4 {
+			b.WriteString("--warn:#d29922;--error:#f85149;--ok:#3fb950;")
+		} else {
+			b.WriteString("--warn:#9a6700;--error:#cf222e;--ok:#1a7f37;")
+		}
+		return b.String()
+	}
+	light = vars(c["paper"], c["card"], c["ink"], c["soft"], c["line"], c["accent"], s.Chart)
+	darkChart := s.ChartDeep
+	if len(darkChart) == 0 {
+		darkChart = s.Chart
+	}
+	dark = vars(c["deep"], mixHex(c["deep"], c["on-deep"], 0.07), c["on-deep"], c["on-deep-soft"], mixHex(c["deep"], c["on-deep"], 0.18), c["accent-on-deep"], darkChart)
+	return light, dark, fontFaceCSS(s), nil
+}

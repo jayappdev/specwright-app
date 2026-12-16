@@ -308,6 +308,7 @@
 }
 .db-ed-row input {
   flex: 1;
+  min-width: 0;
 }
 .db-ed-add {
   display: flex;
@@ -366,4 +367,725 @@
   .db-tile.db-t-stat {
     grid-column: span 3;
   }
+}
+
+/* the editor's Refresh and schedule settings: the schedule's choices wrap
+   in the narrow panel, and a long check box label starts at its box */
+.db-ed-settings {
+  margin: 6px 0 10px;
+}
+.db-ed-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.db-ed-settings .seg {
+  display: flex;
+}
+.db-ed-settings .seg button {
+  flex: 1 1 auto;
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.db-editor .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.db-editor .check input {
+  margin-top: 3px;
+}
+
+/* a dashboard in a style (core/dashlook.go): its background and typefaces;
+   the colours come as the variables the tiles already use */
+.db-styled[data-style] {
+  background: var(--db-bg, transparent);
+  color: var(--fg);
+  font-family: var(--db-body, inherit);
+}
+.db-styled[data-style] .db-tile-head h3,
+.db-styled[data-style] .db-stat-value {
+  font-family: var(--db-display, inherit);
+}
+.db-ed-classes ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+.db-ed-classes code {
+  font-size: 11.5px;
+}
+.db-styled[data-style] select,
+.db-styled[data-style] input,
+.db-styled[data-style] textarea {
+  color: var(--fg);
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+/* statuses: an icon and a word, and a colour */
+.db-badge {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.st-good {
+  --st: var(--ok, #1a7f37);
+}
+.st-info {
+  --st: var(--mx-accent, #0969da);
+}
+.st-warning {
+  --st: var(--warn, #9a6700);
+}
+.st-serious {
+  --st: #e16f24;
+}
+.st-critical {
+  --st: var(--error, #cf222e);
+}
+.db-badge[class*="st-"] {
+  color: var(--st);
+}
+.db-stat .db-badge {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* picture tiles: the picture fills the tile's width; marks sit over it */
+.db-picture {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.db-pic {
+  position: relative;
+  line-height: 0;
+}
+.db-pic.placing {
+  cursor: crosshair;
+}
+.db-pic svg,
+.db-pic img {
+  width: 100%;
+  height: auto;
+  display: block;
+  max-height: calc(var(--h) * 64px);
+  object-fit: contain;
+}
+/* a tint, so the picture's own words stay readable, and an edge in the
+   full colour */
+.db-pic .db-shape {
+  fill: var(--st);
+  fill-opacity: 0.42;
+  stroke: var(--st);
+  stroke-width: 2px;
+}
+.db-pic .db-outline {
+  stroke: var(--st, var(--mx-accent));
+}
+.db-pic .db-level {
+  color: var(--st, var(--mx-accent));
+}
+.db-pic .db-motion {
+  stroke-dasharray: 6 6;
+  animation: db-flow 1s linear infinite;
+}
+@keyframes db-flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-pic .db-motion {
+    animation: none;
+  }
+}
+.db-mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  line-height: 1.3;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.db-mark.clickable {
+  cursor: pointer;
+}
+.db-m-label,
+.db-m-card,
+.db-m-html {
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--st, var(--border));
+  border-radius: 6px;
+  padding: 1px 6px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.db-m-card {
+  display: grid;
+  gap: 1px;
+  padding: 4px 8px;
+  white-space: normal;
+  min-width: 110px;
+}
+.db-m-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, -100%);
+}
+.db-m-pin i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  background: var(--st, var(--mx-accent));
+  color: #fff;
+  font-size: 11px;
+}
+.db-m-pin small {
+  margin-top: 2px;
+  background: var(--surface);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.db-m-bubble,
+.db-m-heat {
+  border-radius: 50%;
+  background: var(--st, var(--mx-accent));
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.db-m-heat {
+  background: radial-gradient(circle, var(--st, #e16f24) 0%, transparent 70%);
+}
+.db-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.db-html {
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+.db-card-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.db-card dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+}
+.db-card dt {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.db-card dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* the picture tile's layers and the status rules, in the narrow editor */
+.db-ed-two > * {
+  min-width: 0;
+}
+.db-ed-two select,
+.db-ed-two input {
+  width: 100%;
+}
+.db-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* the condition on its own line; "→ status ×" under it */
+.db-rules .db-ed-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--border);
+}
+.db-rules .db-ed-row input {
+  grid-column: 1 / -1;
+}
+.db-rules > .link {
+  align-self: flex-start;
+}
+.db-layer {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+}
+.db-layer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.db-layer summary {
+  cursor: pointer;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-layer .db-ed-row {
+  flex-wrap: wrap;
+}
+.db-layer .db-ed-row .link {
+  white-space: nowrap;
+}
+.db-ed-add-layer {
+  display: block;
+  margin: 2px 0 6px;
+}
+
+/* the filter bar: across the top, or a column on the left */
+.db-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: flex-end;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.db-filters.side {
+  flex-direction: column;
+  align-items: stretch;
+  align-self: start;
+  margin: 0;
+}
+.db-body.with-side {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+.db-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.db-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.db-filter-label small {
+  font-weight: 400;
+  font-size: 11px;
+}
+.db-filter select,
+.db-filter input[type="search"],
+.db-filter input[type="number"],
+.db-filter input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.db-seg,
+.db-radios {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.db-seg button,
+.db-radios button {
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.db-seg button:last-child,
+.db-radios button:last-child {
+  border-right: 0;
+}
+.db-seg button.on,
+.db-radios button.on {
+  background: var(--mx-accent);
+  color: #fff;
+}
+.db-chips,
+.db-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.db-chips .chip {
+  padding: 2px 10px;
+  font-size: 12.5px;
+}
+.db-chips .chip.on {
+  border-color: var(--mx-accent);
+  color: var(--mx-accent);
+  font-weight: 600;
+}
+.db-range,
+.db-dates,
+.db-slider,
+.db-stepper {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.db-range input {
+  width: 80px;
+}
+.db-stepper button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+.db-stepper span {
+  min-width: 3ch;
+  text-align: center;
+}
+.db-switch {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.db-rating button {
+  border: 0;
+  background: none;
+  font-size: 18px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 1px;
+}
+.db-rating button.on {
+  color: var(--warn, #9a6700);
+}
+.db-apply {
+  align-self: flex-end;
+}
+.db-active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.db-active .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 10px;
+  font-size: 12.5px;
+  cursor: default;
+}
+.db-active .chip .link {
+  padding: 0 4px;
+}
+.db-trail {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+/* things a click drills into */
+.db-table tr.pick,
+.db-card.pick,
+.db-pic .db-click,
+.db-mark.clickable {
+  cursor: pointer;
+}
+.db-table tr.pick:hover td,
+.db-table tr.pick:focus-visible td {
+  background: var(--hover);
+}
+.db-card.pick:hover {
+  outline: 1px solid var(--border);
+  border-radius: 6px;
+}
+.db-pic .db-click:hover {
+  filter: brightness(1.1);
+}
+.db-card-pop {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.db-card-pop dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.db-card-pop dd {
+  margin: 0;
+  font-weight: 600;
+}
+.db-view.editing .db-body.with-side {
+  grid-template-columns: 200px minmax(0, 1fr) 320px;
+}
+/* too narrow for a column of filters: they go across the top */
+@media (max-width: 1000px) {
+  .db-body.with-side,
+  .db-view.editing .db-body.with-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .db-filters.side {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+}
+
+/* Alerts (Alerts.jsx): a firing alert on a tile says its severity in
+   words, with a mark, not only in colour. Seen or snoozed ones are quieter. */
+.db-alert-badge,
+.db-alert-sev {
+  --sev: var(--warn, #9a6700);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sev);
+  white-space: nowrap;
+}
+.sev-note {
+  --sev: var(--accent, #0969da);
+}
+.sev-critical {
+  --sev: var(--error, #cf222e);
+}
+.db-alert-badge {
+  margin-left: auto;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--sev) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sev) 12%, transparent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.db-alert-badge.quiet {
+  background: transparent;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.db-alerts-btn.firing {
+  color: var(--error, #cf222e);
+}
+.db-alerts-dlg {
+  width: min(640px, 92vw);
+}
+.db-alerts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.db-alert {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.db-alert.firing {
+  border-left: 4px solid var(--sev, var(--warn));
+}
+.db-alert-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.db-alert-state {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.db-alert .row-actions {
+  flex-wrap: wrap;
+}
+.db-alert-history {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  display: grid;
+  gap: 2px;
+}
+.db-ed-alerts,
+.db-ed-quiet {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 10px 0;
+  display: grid;
+  gap: 8px;
+}
+.db-ed-alerts legend,
+.db-ed-quiet legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.db-ed-alert {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border);
+}
+.db-ed-alert label:not(.check) {
+  display: grid;
+  gap: 2px;
+}
+.db-ed-alert-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+.db-ed-alert-rule input,
+.db-ed-alert-rule select {
+  min-width: 0;
+  max-width: 100%;
+}
+.db-ed-alert-rule input[type="number"] {
+  width: 7em;
+}
+.db-ed-alert .link.danger {
+  justify-self: start;
+}
+.db-snap-dlg {
+  width: min(520px, 92vw);
+}
+.db-snap-dlg fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.db-snap-dlg legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+  width: 100%;
+}
+.db-snap-dlg > .check {
+  display: block;
+  margin: 6px 0;
+}
+.db-snap-send {
+  margin-top: 12px !important;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.db-snap-plan {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.db-snap-plan label {
+  display: grid;
+  gap: 2px;
+}
+.fl-trigger-alerts ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+.db-snap-plan .db-ed-alert-rule {
+  align-items: start;
+}
+/* Notes on tiles (stage 7) and the tile's ⋯ menu, shown on hover or focus */
+.db-tile-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.db-tile-notes li {
+  border-left: 3px solid var(--accent, #0969da);
+  padding: 2px 6px;
+  position: relative;
+}
+.db-note-x {
+  display: inline;
+  width: auto;
+  height: auto;
+  margin-left: 4px;
+  padding: 0 4px;
+  line-height: 1;
+  vertical-align: baseline;
+}
+.db-tile-menu .menu-btn {
+  padding: 0 8px;
+  min-height: 22px;
+  line-height: 1;
+}
+.db-tile-head .db-tile-menu {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.db-tile:hover .db-tile-head .db-tile-menu,
+.db-tile-head .db-tile-menu:focus-within {
+  opacity: 1;
+}
+.db-versions-dlg {
+  width: min(560px, 92vw);
+}
+.db-versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.db-versions li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.db-versions li > div {
+  grid-column: 1;
+}
+.db-versions li > .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.db-version-change {
+  font-size: 13px;
 }

@@ -47,4 +47,7 @@ func TestDashboardsAndSnapshot(t *testing.T) {
 	if !strings.Contains(string(b), "HELLO") || !strings.Contains(string(b), "Loud things") {
 		t.Fatalf("snapshot:\n%s", b)
 	}
+	if code, out := headless(t, append(base, "-refresh", "loud-things")...); code != 0 || !strings.Contains(out, "Loud things › Overview") || !strings.Contains(out, "HELLO") {
+		t.Fatalf("-refresh: %d\n%s", code, out)
+	}
 }

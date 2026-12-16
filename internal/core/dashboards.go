@@ -6,15 +6,13 @@ package core
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/dashboard"
 	"workflowstudio/internal/flow"
@@ -76,6 +74,7 @@ func (h *Hub) saveDatasets(root string, f *flow.Flow, st FlowRunState, final, re
 	}
 	h.Bus.Publish(bus.Event{Type: "dashboard.data", RunID: st.ID, Summary: "New data for dashboards from " + f.Name,
 		Data: map[string]any{"flow": f.ID, "datasets": names}})
+	h.checkAlertsFor(root, f.ID, st.ID) // dashalerts.go
 }
 
 func runStep(st FlowRunState, id string) *FlowStepState {
@@ -91,7 +90,7 @@ func runStep(st FlowRunState, id string) *FlowStepState {
 func publicInputs(f *flow.Flow, in map[string]string) map[string]string {
 	out := map[string]string{}
 	for _, i := range f.Inputs {
-		if v, ok := in[i.Name]; ok && i.Type != "secret" && i.SecretSource() == "" {
+		if v, ok := in[i.Name]; ok && i.Type != "secret" {
 			out[i.Name] = textutil.Clip(v, 200)
 		}
 	}
@@ -171,7 +170,11 @@ func (h *Hub) NewDashboard(name string) (*dashboard.Dashboard, error) {
 	if err != nil {
 		return nil, err
 	}
-	return dashboard.New(root, name)
+	d, err := dashboard.New(root, name)
+	if err == nil {
+		h.keepVersion(root, nil, d, "")
+	}
+	return d, err
 }
 
 // SaveDashboard checks and stores a dashboard's design.
@@ -180,9 +183,11 @@ func (h *Hub) SaveDashboard(d dashboard.Dashboard) (*dashboard.Dashboard, error)
 	if err != nil {
 		return nil, err
 	}
+	before, _ := dashboard.Load(root, d.ID) // nil: a new one
 	if err := dashboard.Save(root, &d); err != nil {
 		return nil, err
 	}
+	h.keepVersion(root, before, &d, "")
 	return &d, nil
 }
 
@@ -192,7 +197,12 @@ func (h *Hub) DeleteDashboard(id string) error {
 	if err != nil {
 		return err
 	}
-	return dashboard.Delete(root, id)
+	if err := dashboard.Delete(root, id); err != nil {
+		return err
+	}
+	dashboard.RemoveExtras(root, id)
+	h.unpinDashboard(root, id)
+	return nil
 }
 
 // DashboardView is one page of a dashboard as it is now.
@@ -203,10 +213,18 @@ type DashboardView struct {
 	// data ("2 tiles are from an earlier run")
 	Read    time.Time `json:"read"`
 	Summary string    `json:"summary,omitempty"`
+	// Schedule: the dashboard's own schedule and how it went (nil: none)
+	Schedule *DashSchedule `json:"schedule,omitempty"`
+	// Look: the dashboard's style and own CSS as one stylesheet
+	Look DashboardLook `json:"look"`
+	// Filters: each filter's choices and ends as the data has them now
+	Filters []dashboard.FilterView `json:"filters"`
 }
 
-// DashboardView reads one page's data (page "" is the first page).
-func (h *Hub) DashboardView(id, page string) (DashboardView, error) {
+// DashboardView reads one page's data (page "" is the first page),
+// narrowed to the scope: the filters' values, the selection and the values
+// a drill-down opened the page with.
+func (h *Hub) DashboardView(id, page string, s dashboard.Scope) (DashboardView, error) {
 	root, err := h.need()
 	if err != nil {
 		return DashboardView{}, err
@@ -219,8 +237,66 @@ func (h *Hub) DashboardView(id, page string) (DashboardView, error) {
 	if p == nil {
 		return DashboardView{}, errors.New("the dashboard has no pages")
 	}
-	pv := h.pageView(root, p, newFlowCache(h, root))
-	return DashboardView{Dashboard: d, Page: pv, Read: time.Now(), Summary: pageSummary(pv)}, nil
+	pv := h.pageView(root, d, p, newFlowCache(h, root), s)
+	return DashboardView{Dashboard: d, Page: pv, Read: time.Now(), Summary: pageSummary(pv), Schedule: h.dashScheduleState(root, d), Look: dashboardLook(root, d), Filters: h.filterViews(root, d, s)}, nil
+}
+
+// DashboardPreview is one page of a dashboard not saved yet (the editor's
+// draft) with its data now: the editor shows each change as it is made.
+func (h *Hub) DashboardPreview(d dashboard.Dashboard, page string, s dashboard.Scope) (DashboardView, error) {
+	root, err := h.need()
+	if err != nil {
+		return DashboardView{}, err
+	}
+	d.Normalize()
+	p := d.Page(page)
+	if p == nil {
+		return DashboardView{}, errors.New("the dashboard has no pages")
+	}
+	pv := h.pageView(root, &d, p, newFlowCache(h, root), s)
+	return DashboardView{Dashboard: &d, Page: pv, Read: time.Now(), Summary: pageSummary(pv), Look: dashboardLook(root, &d), Filters: h.filterViews(root, &d, s)}, nil
+}
+
+// filterViews works out each filter's choices from the newest results of
+// the dashboard's datasets, or the flow inputs the filter fills.
+func (h *Hub) filterViews(root string, d *dashboard.Dashboard, s dashboard.Scope) []dashboard.FilterView {
+	if len(d.Filters) == 0 {
+		return []dashboard.FilterView{}
+	}
+	var recs []*dashboard.Record
+	for _, b := range d.Datasets() {
+		recs = append(recs, dashboard.Latest(root, b.Flow, b.Dataset))
+	}
+	flows := map[string]*flow.Flow{}
+	inputChoices := func(flowID, input string) []string {
+		f, ok := flows[flowID]
+		if !ok {
+			f, _ = flow.Load(root, flowID)
+			flows[flowID] = f
+		}
+		if f == nil {
+			return nil
+		}
+		for _, in := range f.Inputs {
+			if in.Name == input {
+				return in.Options
+			}
+		}
+		return nil
+	}
+	return dashboard.Choices(d.Filters, s, recs, inputChoices, time.Now())
+}
+
+// tileData reads a tile's results: the variant the scope's flow inputs
+// ask for, each narrowed to the scope. want is what the scope asks of the
+// flow's inputs (empty: any run's results).
+func tileData(root string, d *dashboard.Dashboard, t dashboard.Tile, s dashboard.Scope, now time.Time) (hist []dashboard.Record, want map[string]string) {
+	want = s.Wants(d.Filters, t.Data.Flow)
+	hist = dashboard.Variant(dashboard.History(root, t.Data.Flow, t.Data.Dataset, 30), want)
+	for i := range hist {
+		hist[i] = *s.Narrow(d.Filters, t.Follow, &hist[i], now)
+	}
+	return hist, want
 }
 
 func pageSummary(pv dashboard.PageView) string {
@@ -251,9 +327,23 @@ func tilesAre(n int) string {
 }
 
 // pageView resolves each tile of a page.
-func (h *Hub) pageView(root string, p *dashboard.Page, fc *flowCache) dashboard.PageView {
+func (h *Hub) pageView(root string, d *dashboard.Dashboard, p *dashboard.Page, fc *flowCache, s dashboard.Scope) dashboard.PageView {
+	dashID := d.ID
 	pv := dashboard.PageView{ID: p.ID, Title: p.Title, Tiles: []dashboard.TileView{}}
+
 	now := time.Now()
+	pictures := map[string][3]string{}
+	picture := func(asset string) (string, string, error) {
+		if c, ok := pictures[asset]; ok {
+			if c[2] != "" {
+				return "", "", errors.New(c[2])
+			}
+			return c[0], c[1], nil
+		}
+		svg, img, err := dashboard.Picture(root, dashID, asset)
+		pictures[asset] = [3]string{svg, img, errText(err)}
+		return svg, img, err
+	}
 	for _, t := range p.Tiles {
 		if t.Type == "status" {
 			v := dashboard.Resolve(t, dashboard.Inputs{Now: now})
@@ -274,22 +364,36 @@ func (h *Hub) pageView(root string, p *dashboard.Page, fc *flowCache) dashboard.
 			pv.Tiles = append(pv.Tiles, v)
 			continue
 		}
-		in := dashboard.Inputs{Now: now}
+		in := dashboard.Inputs{Now: now, Picture: picture}
 		if t.Data != nil {
 			in.Flow = fc.info(t.Data.Flow)
-			in.Hist = dashboard.History(root, t.Data.Flow, t.Data.Dataset, 30)
+			hist, want := tileData(root, d, t, s, now)
+			in.Hist = hist
 			if len(in.Hist) > 0 {
 				in.Rec = &in.Hist[0]
 			}
 			in.Attempt = dashboard.LastAttempt(root, t.Data.Flow, t.Data.Dataset)
+			if len(want) > 0 && in.Rec == nil && in.Flow.Exists && in.Flow.Live == nil {
+				// another value's numbers would mislead: say what is missing
+				pv.Tiles = append(pv.Tiles, dashboard.TileView{ID: t.ID, Type: t.Type, Title: t.Title, W: t.W, H: t.H,
+					State: "waiting", Tone: "info", Action: "run", Flow: in.Flow.ID, FlowName: in.Flow.Name,
+					Note: fmt.Sprintf("No data for %s yet: %s has not run for it.", dashboard.WantsText(d.Filters, t.Data.Flow, want), in.Flow.Name)})
+				continue
+			}
 		}
 		pv.Tiles = append(pv.Tiles, dashboard.Resolve(t, in))
+	}
+	alerts := tileAlerts(root, d) // dashalerts.go
+	notes := dashboard.TileNotes(dashboard.LoadNotes(root, d.ID), time.Now())
+	for i := range pv.Tiles {
+		pv.Tiles[i].Alert = alerts[pv.Tiles[i].ID]
+		pv.Tiles[i].Notes = notes[pv.Tiles[i].ID]
 	}
 	return pv
 }
 
 // DashboardRows is one page of a table tile's rows.
-func (h *Hub) DashboardRows(id, tile string, q dashboard.RowQuery) (dashboard.RowPage, error) {
+func (h *Hub) DashboardRows(id, tile string, q dashboard.RowQuery, s dashboard.Scope) (dashboard.RowPage, error) {
 	root, err := h.need()
 	if err != nil {
 		return dashboard.RowPage{}, err
@@ -302,53 +406,11 @@ func (h *Hub) DashboardRows(id, tile string, q dashboard.RowQuery) (dashboard.Ro
 	if t == nil || t.Data == nil {
 		return dashboard.RowPage{}, errors.New("no such table on this dashboard")
 	}
-	return dashboard.Rows(dashboard.Latest(root, t.Data.Flow, t.Data.Dataset), t.Columns, q), nil
-}
-
-// DashboardSnapshot writes the whole dashboard, every page, as one static
-// HTML file in the project's Flow Studio folder (dashboards/snapshots) and returns its
-// project path, to preview or send.
-func (h *Hub) DashboardSnapshot(id string) (string, error) {
-	root, err := h.need()
-	if err != nil {
-		return "", err
+	hist, _ := tileData(root, d, *t, s, time.Now())
+	if len(hist) == 0 {
+		return dashboard.Rows(nil, t.Columns, q), nil
 	}
-	html, err := h.SnapshotHTML(id)
-	if err != nil {
-		return "", err
-	}
-	name := id + "-" + time.Now().Format("2006-01-02-1504") + ".html"
-	rel := apphome.ProjectRel("dashboards", "snapshots", name)
-	abs := filepath.Join(root, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return "", err
-	}
-	return rel, os.WriteFile(abs, []byte(html), 0o644)
-}
-
-// SnapshotHTML is a dashboard, every page, as one static HTML page.
-func (h *Hub) SnapshotHTML(id string) (string, error) {
-	root, err := h.need()
-	if err != nil {
-		return "", err
-	}
-	d, err := dashboard.Load(root, id)
-	if err != nil {
-		return "", err
-	}
-	fc := newFlowCache(h, root)
-	var pages []dashboard.PageView
-	for i := range d.Pages {
-		pv := h.pageView(root, &d.Pages[i], fc)
-		for j, t := range pv.Tiles { // a snapshot shows more of each table than one page
-			if t.Table != nil {
-				p := dashboard.Rows(dashboard.Latest(root, d.Pages[i].Tiles[j].Data.Flow, d.Pages[i].Tiles[j].Data.Dataset), d.Pages[i].Tiles[j].Columns, dashboard.RowQuery{Page: 1, Size: 200})
-				pv.Tiles[j].Table = &p
-			}
-		}
-		pages = append(pages, pv)
-	}
-	return dashboard.Snapshot(d, pages, time.Now())
+	return dashboard.Rows(&hist[0], t.Columns, q), nil
 }
 
 // flowCache looks each flow up once per view: its name, whether it

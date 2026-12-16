@@ -34,6 +34,9 @@ type helperRequest struct {
 	TimeoutMS int64 `json:"timeoutMs"`
 	// Shot: take a screenshot (screenshot.go) instead of reading
 	Shot *ShotOptions `json:"shot,omitempty"`
+	// Render: make a PDF or PNG of HTML (render.go)
+	Render *RenderOptions `json:"render,omitempty"`
+	HTML   string         `json:"html,omitempty"`
 }
 
 // helperReply is its answer (on its stdout).
@@ -43,7 +46,7 @@ type helperReply struct {
 	Kind  string `json:"kind,omitempty"` // signin, blocked or other
 	Site  string `json:"site,omitempty"` // blocked: as BlockedError
 	Host  string `json:"host,omitempty"`
-	PNG   []byte `json:"png,omitempty"` // a screenshot
+	PNG   []byte `json:"png,omitempty"` // a screenshot, or a rendered PDF or PNG
 }
 
 // SetHelper makes reads run in a process of their own: exe with args (the
@@ -106,7 +109,19 @@ func (b *Browser) readInHelper(ctx context.Context, u *url.URL, wait time.Durati
 
 // shotInHelper takes a screenshot in the helper process.
 func (b *Browser) shotInHelper(ctx context.Context, u *url.URL, chrome string, o ShotOptions) ([]byte, error) {
-	req := helperRequest{URL: u.String(), Chrome: chrome, Shot: &o, TimeoutMS: (90 * time.Second).Milliseconds()}
+	r, err := b.askHelper(ctx, helperRequest{URL: u.String(), Chrome: chrome, Shot: &o, TimeoutMS: (90 * time.Second).Milliseconds()})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("the screenshot of %s was stopped", u)
+		}
+		return nil, fmt.Errorf("could not picture %s: %v", u, err)
+	}
+	return r.PNG, nil
+}
+
+// askHelper runs one request in the helper process: an error says why it
+// stopped unexpectedly, or what it answered went wrong.
+func (b *Browser) askHelper(ctx context.Context, req helperRequest) (helperReply, error) {
 	if d, ok := ctx.Deadline(); ok {
 		req.TimeoutMS = max(time.Until(d).Milliseconds(), 1000)
 	}
@@ -123,18 +138,18 @@ func (b *Browser) shotInHelper(ctx context.Context, u *url.URL, chrome string, o
 	var r helperReply
 	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
 		if ctx.Err() != nil {
-			return nil, fmt.Errorf("the screenshot of %s was stopped", u)
+			return r, errors.New("it was stopped")
 		}
 		why := crashReason(stderr.String())
 		if why == "" && runErr != nil {
 			why = runErr.Error()
 		}
-		return nil, fmt.Errorf("could not picture %s: the browser stopped unexpectedly (%s)", u, why)
+		return r, fmt.Errorf("the browser stopped unexpectedly (%s)", why)
 	}
 	if r.Error != "" {
-		return nil, errors.New(r.Error)
+		return r, errors.New(r.Error)
 	}
-	return r.PNG, nil
+	return r, nil
 }
 
 // crashReason: the line that says why a Go program or Chrome stopped
@@ -192,6 +207,8 @@ func HelperMain(stdin io.Reader, stdout io.Writer) int {
 	var r helperReply
 	u, err := url.Parse(req.URL)
 	switch {
+	case req.Render != nil:
+		r.PNG, err = renderChrome(ctx, req.HTML, req.Chrome, *req.Render)
 	case err != nil:
 	case req.Shot != nil:
 		if _, err = checkLocal(req.URL); err == nil {

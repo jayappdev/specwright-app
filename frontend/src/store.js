@@ -768,9 +768,29 @@ export function onHubEvent(e) {
           at: Date.now(),
         });
       break;
-    case "notify": // the notify tool: also shown in the app (the OS shows its own notification)
-      toast((e.title || e.summary) + (e.message ? ": " + e.message : ""), "info");
+    case "notify": {
+      // the notify tool, and how a background run ended: also shown in the
+      // app (the OS shows its own notification). A run's link opens it.
+      // A dashboard alert's link opens its dashboard.
+      const run = /^flowrun:(.+)$/.exec(e.link || "")?.[1],
+        dash = /^dashboard:(.+)$/.exec(e.link || "")?.[1];
+      toast(
+        (e.title || e.summary) + (e.message ? ": " + e.message : ""),
+        /failed$/.test(e.title || "") || /^Critical/.test(e.title || "") ? "error" : "info",
+        run
+          ? {
+              label: "Open the run",
+              run: () => import("./views/flowrun/model.jsx").then((m) => m.showFlowRun(run)),
+            }
+          : dash
+            ? {
+                label: "Open the dashboard",
+                run: () => import("./views/Dashboards.jsx").then((m) => m.showDashboard(dash)),
+              }
+            : null,
+      );
       break;
+    }
     case "trigger.queued": // a run waits for its turn (or was cancelled): Run flows shows it
       if (S.frun)
         backend

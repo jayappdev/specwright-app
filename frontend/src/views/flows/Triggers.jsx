@@ -18,6 +18,8 @@ import { Icon } from "../../ui.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";
 import { fl, changed, ToolOptions } from "./model.jsx";
 
+const flowChanged = changed;
+
 const MODES = [
   ["once", "Once"],
   ["every", "Every…"],
@@ -48,11 +50,18 @@ export function TriggersEditor() {
   const f = fl(),
     flow = f.flow;
   const [views, setViews] = useState([]);
-  const load = () =>
+  // dashboard alerts that start this flow (set on the dashboard, listed here)
+  const [alerts, setAlerts] = useState([]);
+  const load = () => {
     backend
+      .FlowAlertTriggers(flow.id)
+      .then((a) => setAlerts(a || []))
+      .catch(() => {});
+    return backend
       .FlowTriggers(flow.id)
       .then((v) => setViews(v || []))
       .catch(() => {});
+  };
   useEffect(() => {
     load();
     const t = setInterval(load, 20000);
@@ -80,7 +89,7 @@ export function TriggersEditor() {
       <h4>
         Triggers <span className="muted u-fw-normal u-case-none">· start this flow by itself</span>
       </h4>
-      {!list.length && (
+      {!list.length && !alerts.length && (
         <p className="muted fl-help">
           None: the flow runs when you press Run. A trigger runs it by itself: at a time or every so often,
           after another flow, when files change, or when a tool you choose shows something new. Triggers work
@@ -100,6 +109,24 @@ export function TriggersEditor() {
           reload={load}
         />
       ))}
+      {alerts.length > 0 && (
+        <div className="fl-trigger-alerts">
+          <p className="muted fl-help">Dashboard alerts also start this flow when they fire:</p>
+          <ul>
+            {alerts.map((a) => (
+              <li key={a.dashboard + "/" + a.alert}>
+                <b>{a.name}</b> <span className="muted">({a.severity})</span> on{" "}
+                <button
+                  className="link"
+                  onClick={() => import("../Dashboards.jsx").then((m) => m.showDashboard(a.dashboard))}
+                >
+                  {a.dashboardName}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="row-actions">
         <button className="btn secondary" onClick={() => add("schedule")}>
           <Icon.plus /> Add a schedule
@@ -307,8 +334,11 @@ function TriggerCard({ t, v, remove, reload }) {
   );
 }
 
-// a schedule: when it runs, when it ends, and its next run times
-function ScheduleFields({ t }) {
+// a schedule: when it runs, when it ends, and its next run times. t has
+// schedule and catchUp (a flow trigger, or a dashboard's schedule);
+// onChange is called after each change (default: the flow designer's).
+export function ScheduleFields({ t, onChange }) {
+  const changed = onChange || flowChanged;
   const s = (t.schedule ||= { mode: "daily", time: "09:00" });
   const [preview, setPreview] = useState({ times: [], error: "" });
   const set = (k, val) => {

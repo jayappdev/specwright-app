@@ -61,6 +61,9 @@ func (h *Hub) RunFlow(id string, o FlowRunOptions) (FlowRunState, error) {
 		_, run, err := h.startChat(root, f, o)
 		return run, err
 	}
+	if o.Background && (o.Review == "" || o.Review == "ai") {
+		o.Review = "marked" // nobody watches it: only the steps the flow insists on pause
+	}
 	if err := h.prepareRun(root, f, &o); err != nil {
 		return FlowRunState{}, err
 	}
@@ -188,6 +191,10 @@ func triggerTag(t *RunTrigger) string {
 		return "watch"
 	case "agent":
 		return "by an agent"
+	case "dashboard":
+		return "dashboard"
+	case "alert":
+		return "alert"
 	case "step":
 		return "from a flow step"
 	}

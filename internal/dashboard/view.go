@@ -37,6 +37,9 @@ type Inputs struct {
 	Attempt *Attempt
 	Flow    FlowInfo
 	Now     time.Time
+	// Picture reads a picture tile's picture: a cleaned SVG, or a photo
+	// as a data: URL
+	Picture func(asset string) (svg, image string, err error)
 }
 
 // TileView is a tile as the window shows it: its data, and a one-line
@@ -68,6 +71,8 @@ type TileView struct {
 	Number *float64  `json:"number,omitempty"`
 	Change *float64  `json:"change,omitempty"`
 	Spark  []float64 `json:"spark,omitempty"`
+	// Since: what Change is against, in words ("since the run before")
+	Since string `json:"since,omitempty"`
 	// chart
 	Chart  string  `json:"chart,omitempty"`
 	Points []Point `json:"points,omitempty"`
@@ -77,6 +82,39 @@ type TileView struct {
 	Text string `json:"text,omitempty"`
 	// status: one line per flow
 	Flows []FlowInfo `json:"flows,omitempty"`
+	// Status: a stat's or a card's status from its rules
+	Status string `json:"status,omitempty"`
+	// Alert: the worst alert firing on it (nil: none)
+	Alert *TileAlert `json:"alert,omitempty"`
+	// Notes: the notes people left on it that still show (notes.go)
+	Notes []Note `json:"notes,omitempty"`
+	// picture, html, card
+	Picture *PictureView `json:"picture,omitempty"`
+	HTML    string       `json:"html,omitempty"`
+	Card    *CardView    `json:"card,omitempty"`
+}
+
+// compareWith is the result a stat's change is against, and what to call
+// it: the result before (last), the newest at least a week older (week),
+// or the oldest kept (first).
+func compareWith(hist []Record, mode string, now time.Time) (*Record, string) {
+	if len(hist) < 2 {
+		return nil, ""
+	}
+	switch mode {
+	case "week":
+		cut := hist[0].At.AddDate(0, 0, -7)
+		for i := 1; i < len(hist); i++ {
+			if !hist[i].At.After(cut) {
+				return &hist[i], "since a week before"
+			}
+		}
+		return nil, ""
+	case "first":
+		last := &hist[len(hist)-1]
+		return last, "since " + When(now, last.At)
+	}
+	return &hist[1], "since the run before"
 }
 
 // TablePageSize is how many rows a table tile shows per page, by height.
@@ -89,6 +127,14 @@ func Resolve(t Tile, in Inputs) TileView {
 		return v // the caller fills Flows
 	}
 	if t.Data == nil {
+		if t.Type == "picture" || t.Type == "html" {
+			// a picture or HTML of its own, with no data: shown as it is
+			fill(&v, t, Inputs{Rec: &Record{Format: "rows", Rows: []map[string]any{}}, Picture: in.Picture, Now: in.Now})
+			if v.State == "empty" {
+				v.State, v.Note = "ok", ""
+			}
+			return v
+		}
 		v.State, v.Note, v.Tone, v.Action = "waiting", "Pick a dataset for this tile.", "info", "edit"
 		return v
 	}
@@ -211,13 +257,14 @@ func fill(v *TileView, t Tile, in Inputs) {
 			return
 		}
 		v.Value = Format(val)
+		v.Status = statusOf(t.Rules, map[string]any{"value": val})
 		if f, isNum := Num(val); isNum {
 			v.Number = &f
-			if len(in.Hist) > 1 {
-				prev, _ := Measure(&in.Hist[1], t.Value)
+			if before, since := compareWith(in.Hist, t.Compare, in.Now); before != nil {
+				prev, _ := Measure(before, t.Value)
 				if p, ok := Num(prev); ok && p != 0 {
 					c := (f - p) / math.Abs(p)
-					v.Change = &c
+					v.Change, v.Since = &c, since
 				}
 			}
 			hist := in.Hist
@@ -255,12 +302,58 @@ func fill(v *TileView, t Tile, in Inputs) {
 		if p.Total == 0 {
 			v.State, v.Note = "empty", textOr(t.Empty, "No rows.")
 		}
+	case "picture":
+		if t.Asset == "" {
+			v.State, v.Note, v.Tone, v.Action = "waiting", "Choose a picture for this tile.", "info", "edit"
+			return
+		}
+		if in.Picture == nil {
+			return
+		}
+		svg, image, err := in.Picture(t.Asset)
+		if err != nil {
+			v.State, v.Note, v.Tone, v.Action = "waiting", fmt.Sprintf("The picture %s cannot be read: %v", t.Asset, err), "error", "edit"
+			return
+		}
+		rows, cols := tableOf(rec)
+		p := ResolvePicture(t, rows, cols, svg, image)
+		v.Picture = &p
+		if len(p.Missing) > 0 && v.Note == "" {
+			v.Note, v.Tone = fmt.Sprintf("%s no shape in the picture: %s.", countRows(len(p.Missing)), strings.Join(p.Missing[:min(len(p.Missing), 6)], ", ")), "warn"
+		}
+		if p.Problem != "" {
+			v.Note, v.Tone, v.Action = p.Problem, "error", "edit"
+		}
+	case "html":
+		rows, _ := tableOf(rec)
+		v.HTML = FillHTML(t.HTML, rows, t.Rules)
+		if strings.TrimSpace(v.HTML) == "" {
+			v.State, v.Note = "empty", textOr(t.Empty, "Nothing to show.")
+		}
+	case "card":
+		rows, cols := tableOf(rec)
+		if len(rows) == 0 {
+			v.State, v.Note = "empty", textOr(t.Empty, "No rows.")
+			return
+		}
+		c := MakeCard(rows[0], cols, t.Heading, t.Fields, t.Rules)
+		if t.Click != nil {
+			c.Row = TextRows(rows, cols, 1)[0]
+		}
+		v.Card, v.Status = &c, c.Status
 	case "text":
 		v.Text = FillText(t.Text, rec)
 		if strings.TrimSpace(v.Text) == "" {
 			v.State, v.Note = "empty", textOr(t.Empty, "Nothing to show.")
 		}
 	}
+}
+
+func countRows(n int) string {
+	if n == 1 {
+		return "1 row has"
+	}
+	return strconv.Itoa(n) + " rows have"
 }
 
 func textOr(s, def string) string {

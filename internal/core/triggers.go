@@ -713,6 +713,8 @@ func (h *Hub) checkTriggers(root string) {
 	for _, d := range fire {
 		h.startTriggered(root, d.f, d.t, d.why, nil, nil, 0)
 	}
+	h.checkDashboardSchedules(root) // dashruns.go
+	h.checkAlertsByClock(root)      // dashalerts.go
 	for _, c := range checks {
 		go h.checkWatch(root, c.f, c.t)
 	}
