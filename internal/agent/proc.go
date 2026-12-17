@@ -26,7 +26,8 @@ type proc struct {
 }
 
 func (p proc) run(ctx context.Context) (int, string, error) {
-	cmd := procutil.CommandContext(ctx, p.bin, p.args...)
+	bin, pre := shimTarget(p.bin) // npm .cmd shims on Windows (shim.go)
+	cmd := procutil.CommandContext(ctx, bin, append(pre, p.args...)...)
 	cmd.Dir = p.dir
 	base := p.base
 	if base == nil {

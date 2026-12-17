@@ -275,7 +275,15 @@ func (c *Copilot) runSDK(ctx context.Context, bin string, req Request, emit func
 	defer stopWatch()
 	sctx, cancelSend := sdkSendContext(ctx)
 	defer cancelSend()
-	_, sendErr := session.SendAndWait(sctx, copilot.MessageOptions{Prompt: req.Prompt})
+	final, sendErr := session.SendAndWait(sctx, copilot.MessageOptions{Prompt: req.Prompt})
+	// the final message SendAndWait returns, should its event not have
+	// reached the handler before the wait ended
+	if d, ok := finalData(final); ok && strings.TrimSpace(p.res.Text) == "" {
+		if t := strings.TrimSpace(d.Content); t != "" {
+			p.res.Text = t
+			emit(Event{Type: "model.text", Summary: short(t, 160), Data: map[string]any{"text": t}})
+		}
+	}
 	if m, merr := session.RPC.Usage.GetMetrics(context.WithoutCancel(ctx)); merr == nil && m != nil {
 		if f, ferr := os.CreateTemp("", "specwright-copilot-usage-*.json"); ferr == nil {
 			b, _ := json.Marshal(m)
@@ -289,4 +297,13 @@ func (c *Copilot) runSDK(ctx context.Context, bin string, req Request, emit func
 		return p.res, sendErr
 	}
 	return p.res, ctx.Err()
+}
+
+// finalData is the assistant message in SendAndWait's answer, if any.
+func finalData(ev *copilot.SessionEvent) (*rpc.AssistantMessageData, bool) {
+	if ev == nil {
+		return nil, false
+	}
+	d, ok := ev.Data.(*rpc.AssistantMessageData)
+	return d, ok && d != nil
 }

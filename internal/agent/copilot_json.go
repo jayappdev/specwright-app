@@ -36,6 +36,7 @@ func (c *Copilot) runJSON(ctx context.Context, bin string, req Request, emit fun
 			emit(Event{Type: "agent.log", Summary: short(l, 200), Data: map[string]any{"line": l, "stream": "stderr"}})
 		},
 	}.run(ctx)
+	p.plainAnswer()
 	p.usage(uf.Name())
 	if c.hasFlag(ctx, bin, "--session-id") {
 		p.res.SessionID = req.SessionID
@@ -57,6 +58,7 @@ type copilotJSON struct {
 	res     Result
 	lastTxt string
 	errMsg  string // Copilot's own error (session.error), for the run's error
+	plain   []string
 }
 
 type cpEvent struct {
@@ -81,6 +83,7 @@ func cpToolName(n string) string {
 func (p *copilotJSON) line(l string) {
 	l = strings.TrimSpace(l)
 	if l == "" || l[0] != '{' {
+		p.plain = append(p.plain, l)
 		if l != "" {
 			p.emit(Event{Type: "agent.log", Summary: short(l, 200), Data: map[string]any{"line": l}})
 		}
@@ -174,6 +177,19 @@ func (p *copilotJSON) line(l string) {
 		if e.ExitCode != nil {
 			p.res.ExitCode = *e.ExitCode
 		}
+	}
+}
+
+// plainAnswer: when Copilot printed text but no JSON answer (it did not
+// take --output-format json, as when a Windows batch shim cut its
+// arguments), its plain output is the answer rather than nothing at all.
+func (p *copilotJSON) plainAnswer() {
+	if strings.TrimSpace(p.res.Text) != "" || p.errMsg != "" {
+		return
+	}
+	if t := strings.TrimSpace(strings.Join(p.plain, "\n")); t != "" {
+		p.res.Text = t
+		p.emit(Event{Type: "model.text", Summary: short(t, 160), Data: map[string]any{"text": t}})
 	}
 }
 
