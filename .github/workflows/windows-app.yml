@@ -28,8 +28,7 @@ jobs:
           New-Item -ItemType Directory -Force C:\fake, C:\ws\docs\policy | Out-Null
           go build -tags e2e -o C:\fake\claude.exe ./e2e/fakeclaude
           Copy-Item scripts/winshots/rules.json C:\fake\rules.json
-          Set-Content -NoNewline C:\ws\docs\policy\refunds.md "# Refunds`n`nOpened items may be returned within 30 days. Refunds over 500 EUR need finance (rule FIN-7).`n`nThe refund job runs ``refund --order <id>`` nightly at 02:00.`n"
-          Set-Content -NoNewline C:\ws\docs\policy\shipping.md "# Shipping`n`nOrders ship within 2 days from the Berlin warehouse. Express costs 9 EUR.`n"
+          Copy-Item scripts/winshots/policy/*.md C:\ws\docs\policy\
           cd C:\ws; git init -q; git -c user.email=ci@example.com -c user.name=ci commit -q --allow-empty -m init
       - name: Run it and take screenshots
         shell: pwsh
