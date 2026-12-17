@@ -26,6 +26,15 @@ public static class Mouse {
     RECT r; GetWindowRect(h, out r); Click((r.L + r.R) / 2, (r.T + r.B) / 2); return true;
   }
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
+  [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr h);
+  // where Windows 11 draws a caption button: k 0 Close, 1 Maximize/Restore, 2 Minimize,
+  // each 46 px wide (at 96 dpi) from the right of the visible frame
+  public static int[] Caption(IntPtr h, int k) {
+    RECT r; DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT)));
+    double s = GetDpiForWindow(h) / 96.0; if (s <= 0) s = 1;
+    return new int[] { (int)(r.R - s * (23 + 46 * k)), (int)(r.T + s * 15) };
+  }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   // where Windows itself says a title bar button is (WM_NCHITTEST): 8 Minimize, 9 Maximize, 20 Close
   public static int[] Hit(IntPtr h, int code) {
@@ -72,6 +81,11 @@ function ClickEl($el) {
 function ClickTitle($w, [string[]]$names, [int]$code) {
   $b = TitleButton $w $names
   if ($b) { ClickEl $b; return $true }
+  $k = @{ 20 = 0; 9 = 1; 8 = 2 }[$code]
+  if ($w.Current.ClassName -ne "#32770") {
+    $p = [Mouse]::Caption([IntPtr]$w.Current.NativeWindowHandle, $k)
+    Write-Host "($($names[0]) clicked where Windows draws it, at $($p[0]),$($p[1]))"; [Mouse]::Click($p[0], $p[1]); return $true
+  }
   $p = [Mouse]::Hit([IntPtr]$w.Current.NativeWindowHandle, $code)
   if ($p) { Write-Host "($($names[0]) found by hit test at $($p[0]),$($p[1]))"; [Mouse]::Click($p[0], $p[1]); return $true }
   $false
