@@ -149,4 +149,106 @@ If the CLI's own sign-in is not possible (a locked-down laptop, or a shared mach
 | Windows: `copilot` or `claude` is not recognized | Reopen PowerShell. If still not found, add npm's folder to PATH: run `npm config get prefix` and add that folder in System › Environment variables. |
 | Windows: "running scripts is disabled on this system" | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again. |
 
+## `npm install` worked, but `copilot` still does not
+
+The install finishing without an error does not mean the command can run. Go through these in order; most cases are one of the first three.
+
+First, collect the facts. In a **new** Terminal (Mac) or PowerShell (Windows):
+
+```bash
+node --version                     # 22 or newer for Copilot CLI
+npm --version
+npm config get prefix              # where npm puts global commands
+npm ls -g @github/copilot          # is the package really installed?
+```
+
+Then, to see which `copilot` (if any) your shell finds:
+
+- **Mac:** `which -a copilot`
+- **Windows:** `where.exe copilot` (in PowerShell, `where` alone means something else)
+
+### 1. npm's folder is not on your PATH
+
+npm installed the command into a folder your shell does not look in. The command is in:
+
+- **Mac:** the `bin` folder inside the prefix, for example `/opt/homebrew/bin` or `~/.npm-global/bin`.
+- **Windows:** the prefix folder itself, usually `C:\Users\<you>\AppData\Roaming\npm`, which holds `copilot.cmd` and `copilot.ps1`.
+
+If `npm ls -g @github/copilot` shows the package but `which`/`where.exe` finds nothing, add that folder to PATH:
+
+- **Mac:** `echo 'export PATH="$(npm config get prefix)/bin:$PATH"' >> ~/.zshrc`, then open a new Terminal.
+- **Windows:** Start › "Edit environment variables for your account" › **Path** › **New** › paste the folder › OK. Then open a new PowerShell.
+
+To check without changing PATH, run it by its full path: `"$(npm config get prefix)/bin/copilot" --version` (Mac) or `& "$env:APPDATA\npm\copilot.cmd" --version` (Windows). If that works, it is PATH.
+
+### 2. The window was opened before the install
+
+A Terminal or PowerShell keeps the PATH it started with. Open a new window. On a Mac you can also run `hash -r` in the same one.
+
+### 3. Node.js is too old, or there is more than one
+
+Copilot CLI needs Node.js 22 or newer. With an older one, `copilot` starts and then fails with a syntax error or a message about the Node version.
+
+If you use a version manager (nvm, fnm, Volta) or installed Node twice (Homebrew and the nodejs.org installer, say), the `copilot` you installed belongs to one Node and your shell may run another:
+
+- `which -a node` (Mac) or `where.exe node` (Windows) lists every Node it can find; the first one wins.
+- With nvm: `nvm use 22`, then `npm install -g @github/copilot` again **in that version**, and `nvm alias default 22` so new windows (and Flow Studio) use it.
+
+### 4. A different `copilot` is found first
+
+`which -a copilot` / `where.exe copilot` shows more than one, or one that is not in npm's folder. Older tools used similar names. Remove the old one, or put npm's folder first in PATH.
+
+Note: `gh copilot` (the GitHub CLI extension) is a **different** tool. Flow Studio needs the standalone `copilot` command from `@github/copilot`.
+
+### 5. Windows: PowerShell will not run it
+
+- **"running scripts is disabled on this system"**: PowerShell blocks `copilot.ps1`. Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or call `copilot.cmd` instead. If your company forbids changing the policy, run it from **cmd** (Command Prompt), which uses `copilot.cmd`.
+- **Windows PowerShell 5** (`$PSVersionTable.PSVersion`): Copilot CLI needs PowerShell 6 or newer. Install it with `winget install Microsoft.PowerShell` and use **PowerShell 7** (`pwsh`), not "Windows PowerShell".
+
+### 6. Installed in WSL or another user account
+
+If you ran `npm install` inside WSL (Ubuntu on Windows), the command exists only inside WSL. Flow Studio runs on Windows and cannot use it: install it again in a Windows PowerShell.
+
+Likewise, installing as another user (an admin account, or with `sudo` on a Mac) puts it where your own account may not look. Install it as yourself.
+
+### 7. The install did not really finish
+
+Scroll up in the install output for lines starting `npm ERR!` or `npm error`. Common causes are the proxy or certificate (step 2), or permissions (the Mac "EACCES" fix above). On a Mac, if you ever ran npm with `sudo`, fix the ownership of npm's cache once:
+
+```bash
+sudo chown -R "$(whoami)" ~/.npm
+```
+
+Then run the install again. To start clean: `npm uninstall -g @github/copilot`, then `npm install -g @github/copilot`.
+
+### 8. Security software blocks it
+
+On a managed company laptop, antivirus or application control can quarantine or block programs run from your user folders (`AppData` on Windows), often without a clear message: `copilot` does nothing, or the files disappear after the install. If the earlier checks look right, ask IT whether Node.js and `@github/copilot` are allowed, or whether they have an approved way to install them.
+
+### 9. It starts, but cannot connect or sign in
+
+`copilot --version` works, but `/login` or the first prompt fails with a network or certificate error:
+
+- **Company certificate:** set `NODE_EXTRA_CA_CERTS` (step 2). npm's `cafile` setting covers npm only, not the CLI.
+- **Proxy:** set `HTTPS_PROXY` to the proxy address, in `~/.zshrc` on a Mac (`export HTTPS_PROXY=http://proxy.company.com:8080`) or with `setx HTTPS_PROXY "http://proxy.company.com:8080"` on Windows. Open a new window afterwards.
+- **A token in your environment:** a classic token (`ghp_…`) in `GH_TOKEN` or `GITHUB_TOKEN` is rejected by Copilot CLI and can stop it from using your `/login`. Remove it from `~/.zshrc` or your Windows environment variables. (Flow Studio already ignores classic tokens when it runs the CLI.)
+
+### 10. It runs, but says you have no access
+
+The CLI works; your account cannot use it:
+
+- Your GitHub account has no Copilot plan, or
+- your company's GitHub organization has not turned on **Copilot CLI** (an organization policy), or
+- you signed in with a different GitHub account than the one with Copilot (for example a personal account instead of your work account). Run `/logout` in `copilot`, then `/login` with the right one.
+
+### 11. It works in Terminal, but not in Flow Studio
+
+Quit Flow Studio completely and open it again: it looks for the CLI when it starts.
+
+On a Mac, Flow Studio reads your login shell's PATH (from `~/.zprofile` and `~/.zshrc`). A PATH set only in a file your login shell does not read (for example only in `~/.bashrc` while your shell is zsh), or typed into one Terminal window, is not seen. Put the `export PATH=…` line in `~/.zshrc`.
+
+On Windows, changes to environment variables reach Flow Studio only after you quit and reopen it (sometimes after signing out of Windows).
+
+If none of these help, send the output of the first two blocks of commands above (they contain no secrets) to whoever supports Flow Studio for you.
+
 To update a CLI later, run the same `npm install -g …` command again.
