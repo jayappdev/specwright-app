@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"workflowstudio/internal/fsutil"
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/builtin"
@@ -423,7 +424,7 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 	}
 	x.Close()
 	_ = os.RemoveAll(dir)
-	if err := os.Rename(tmp, dir); err != nil {
+	if err := fsutil.Replace(tmp, dir); err != nil {
 		return kb, err
 	}
 	kb.Indexed, kb.Stats, kb.IndexVersion = started, st, kbIndexVersion

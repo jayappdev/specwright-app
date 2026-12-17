@@ -1421,7 +1421,7 @@ func (h *Hub) indexCondensed(root, id string, docs []CondensedDoc, summary strin
 	}
 	x.Close()
 	_ = os.RemoveAll(dir)
-	return os.Rename(tmp, dir)
+	return fsutil.Replace(tmp, dir)
 }
 
 // CondensedDocument is one document's condensed version, for review.

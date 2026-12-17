@@ -157,6 +157,9 @@ func (c *Copilot) Args(req Request) []string { return c.argsWith(req, "") }
 // which asks in the app.
 func (c *Copilot) argsWith(req Request, pluginDir string) []string {
 	args := []string{"-p", req.Prompt, "--no-color"}
+	if n := hostShellNote(req); n != "" { // -p has no system message to add it to
+		args[1] += "\n\n" + n
+	}
 	switch {
 	case pluginDir != "" && req.Interactive:
 		// a person answers in the app: Copilot does not refuse paths outside

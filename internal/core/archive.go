@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"workflowstudio/internal/fsutil"
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/bus"
@@ -183,7 +184,7 @@ func moveInto(src, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	return os.Rename(src, dst)
+	return fsutil.Replace(src, dst)
 }
 
 func writeArchiveRecord(p string, records []extension.Extension) error {

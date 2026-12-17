@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"workflowstudio/internal/fsutil"
 )
 
 // Files that travel in a tool file: a tool folder's own files (helpers,
@@ -249,7 +250,7 @@ func WriteCopilotExt(root string, x BundledExt, replace bool, replaced func(abs 
 			return "", err
 		}
 	}
-	if err := os.Rename(tmp, dst); err != nil {
+	if err := fsutil.Replace(tmp, dst); err != nil {
 		os.RemoveAll(tmp)
 		return "", err
 	}
