@@ -99,7 +99,13 @@ function Dialog {
 switch ($Action) {
   "window" {
     $w = MainWindow
+    # a script in the background may not bring a window to the front, and the
+    # runner's own console sits on top: minimize everything, then restore the app
+    (New-Object -ComObject Shell.Application).MinimizeAll()
+    Start-Sleep 1
+    $w.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState("Normal")
     [Mouse]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
+    Start-Sleep 1
     "state at start: $(State $w)"
     $r = $w.Current.BoundingRectangle
     "window at $($r.X),$($r.Y) size $($r.Width)x$($r.Height); screen $([System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea)"
@@ -144,6 +150,8 @@ switch ($Action) {
   }
   "close" {
     $w = MainWindow
+    (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
+    $w.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState("Normal"); Start-Sleep 1
     $p = Get-Process WorkflowStudio | Select-Object -First 1
     [Mouse]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
     if (!(ClickTitle $w @("Close") 20)) { "FAIL no Close button found"; break }

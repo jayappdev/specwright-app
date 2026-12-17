@@ -762,7 +762,14 @@ export function Editor({ onSaved } = {}) {
     }
   };
   return (
-    <div className="kn-editor">
+    // Esc cancels, as in the other editors (not while saving, nor when a
+    // menu or dialog inside it takes the key first)
+    <div
+      className="kn-editor"
+      onKeyDown={(ev) =>
+        ev.key === "Escape" && !ev.defaultPrevented && !saving && ((k.edit = null), update())
+      }
+    >
       <div className="kn-editor-head">
         <b>{e.id ? "Edit " + e.name : "New knowledge base"}</b>
       </div>

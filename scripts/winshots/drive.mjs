@@ -116,7 +116,9 @@ await step("open the folder", async () => {
     await click("Open");
     await p.waitForTimeout(1500);
     await p.evaluate(() =>
-      [...document.querySelectorAll("button,a,[role=tab]")].find((b) => b.textContent.trim() === "Knowledge")?.click(),
+      [...document.querySelectorAll("button,a,[role=tab]")]
+        .find((b) => b.textContent.trim() === "Knowledge")
+        ?.click(),
     );
     await p.waitForTimeout(1200);
   }
@@ -299,8 +301,39 @@ await step("in-app dialogs", async () => {
     "kb still there after cancelling delete: " +
       (await call("KnowledgeBases")).some((k) => k.id === id),
   );
-  await inApp("change-sources", cardMenu("Change sources and name…"));
-  await inApp("condense-again", cardMenu("Condense again…"));
+  // an editor in the page, not a dialog: Cancel and Esc close it
+  for (const way of ["Cancel", "Escape"]) {
+    try {
+      await cardMenu("Change sources and name…")();
+      await p.locator(".kn-editor").waitFor({ timeout: 5000 });
+      if (way === "Cancel") await shot("editor-change-sources");
+      if (way === "Cancel")
+        await p
+          .locator(".kn-editor")
+          .getByRole("button", { name: "Cancel" })
+          .click();
+      else await p.locator(".kn-editor input").first().press("Escape");
+      await p.waitForTimeout(500);
+      say(
+        `${(await p.locator(".kn-editor").count()) ? "FAIL" : "PASS"} change sources editor: ${way} closes it`,
+      );
+    } catch (e) {
+      say(
+        `FAIL change sources editor: ${way}: ${String(e.message).split("\n")[0]}`,
+      );
+    }
+  }
+  // nothing changed since condensing: it says so instead of asking
+  await step("condense-again", async () => {
+    await cardMenu("Condense again…")();
+    await p.waitForTimeout(1500);
+    const t = await p.locator(".toast, [role=status]").allTextContents();
+    say(
+      `${t.some((x) => /unchanged/.test(x)) || (await dlg().count()) ? "PASS" : "FAIL"} condense again answers: ${t.join(" | ") || "(dialog)"}`,
+    );
+    await shot("condense-again");
+    if (await dlg().count()) await p.keyboard.press("Escape");
+  });
   await inApp("export", cardMenu("Export…"));
 });
 // native dialogs: Windows draws them; win.ps1 clicks their buttons
@@ -329,5 +362,4 @@ await step("native dialogs", async () => {
 });
 
 fs.writeFileSync(`${out}/log.txt`, log.join("\n") + "\n");
-await b.close().catch(() => {});
 process.exit(0);
