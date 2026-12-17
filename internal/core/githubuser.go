@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/textutil"
 )
 
@@ -39,7 +40,7 @@ func ghRun(ctx context.Context, env []string, args ...string) ([]byte, error) {
 	if err != nil {
 		return nil, errNoGH
 	}
-	c := exec.CommandContext(ctx, p, args...)
+	c := procutil.CommandContext(ctx, p, args...)
 	c.Env = append(env, "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1")
 	return c.CombinedOutput()
 }
@@ -70,7 +71,7 @@ func ghHosts(out string) []string {
 
 // gitUserName reads git's global user.name (tests replace it).
 var gitUserName = func(ctx context.Context, env []string) string {
-	c := exec.CommandContext(ctx, "git", "config", "--global", "--get", "user.name")
+	c := procutil.CommandContext(ctx, "git", "config", "--global", "--get", "user.name")
 	c.Env = env
 	out, err := c.Output()
 	if err != nil {

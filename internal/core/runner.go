@@ -14,6 +14,7 @@ import (
 	"os/exec"
 
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/procutil"
 )
 
 // RunnerTokenEnv carries the session token to a runner window.
@@ -34,7 +35,7 @@ func (h *Hub) runnerCommand(exe, flowID string) (*exec.Cmd, error) {
 	if model != "" {
 		args = append(args, "--model", model)
 	}
-	cmd := exec.Command(exe, args...)
+	cmd := procutil.Command(exe, args...)
 	cmd.Env = os.Environ()
 	if token != "" {
 		cmd.Env = append(cmd.Env, RunnerTokenEnv+"="+token)

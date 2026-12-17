@@ -4,11 +4,11 @@ package store
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
+	"workflowstudio/internal/procutil"
 )
 
 // processAlive reports whether a process with this id is running.
@@ -28,7 +28,7 @@ func appAlive(pid int) bool {
 	if err != nil {
 		return true
 	}
-	out, err := exec.Command("ps", "-o", "comm=", "-p", strconv.Itoa(pid)).Output()
+	out, err := procutil.Command("ps", "-o", "comm=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return true // cannot tell: as before
 	}

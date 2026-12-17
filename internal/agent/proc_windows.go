@@ -6,10 +6,11 @@ import (
 	"os/exec"
 	"strconv"
 	"syscall"
+	"workflowstudio/internal/procutil"
 )
 
 func setProcGroup(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP, HideWindow: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP | procutil.CreateNoWindow, HideWindow: true}
 }
 
 func killGroup(cmd *exec.Cmd) error {
@@ -17,5 +18,5 @@ func killGroup(cmd *exec.Cmd) error {
 		return nil
 	}
 	// taskkill /T ends the CLI and its children
-	return exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid)).Run()
+	return procutil.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid)).Run()
 }

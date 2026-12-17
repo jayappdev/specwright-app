@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 	"workflowstudio/internal/textutil"
 )
@@ -224,7 +225,7 @@ func Install(ctx context.Context, root, absDir string, e Extension, s PackageSet
 			bin = name
 		}
 		log("$ " + JoinWords(append([]string{name}, args...)))
-		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd := procutil.CommandContext(ctx, bin, args...)
 		cmd.Dir, cmd.Env = absDir, env
 		pr, pw, _ := os.Pipe()
 		cmd.Stdout, cmd.Stderr = pw, pw

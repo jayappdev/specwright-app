@@ -2,11 +2,11 @@ package agent
 
 import (
 	"context"
-	"os/exec"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/procutil"
 )
 
 // ModelInfo is one model an agent CLI can run with (for the model pickers).
@@ -54,7 +54,7 @@ func (c *Copilot) Models(ctx context.Context) []ModelInfo {
 		}
 		cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		defer cancel()
-		out, err := exec.CommandContext(cctx, bin, "help", "config").Output()
+		out, err := procutil.CommandContext(cctx, bin, "help", "config").Output()
 		if err != nil {
 			return
 		}

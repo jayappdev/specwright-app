@@ -4,6 +4,7 @@
 // page logs. Used by .github/workflows/windows-app.yml only.
 import { chromium } from "playwright";
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const [, , out, ws] = process.argv;
 fs.mkdirSync(out, { recursive: true });
@@ -13,16 +14,29 @@ const say = (s) => (console.log(s), log.push(s));
 const b = await chromium.connectOverCDP("http://127.0.0.1:9222");
 const ctx = b.contexts()[0];
 let p = ctx.pages()[0];
-for (let i = 0; !p && i < 30; i++) await new Promise((r) => setTimeout(r, 1000)), (p = ctx.pages()[0]);
-p.on("console", (m) => (m.type() === "error" || m.type() === "warning") && say(`console.${m.type()}: ${m.text()}`));
+for (let i = 0; !p && i < 30; i++)
+  await new Promise((r) => setTimeout(r, 1000)), (p = ctx.pages()[0]);
+p.on(
+  "console",
+  (m) =>
+    (m.type() === "error" || m.type() === "warning") &&
+    say(`console.${m.type()}: ${m.text()}`),
+);
 p.on("pageerror", (e) => say("pageerror: " + e));
 await p.waitForFunction(() => window.go?.main?.App, null, { timeout: 60000 });
-say("viewport " + JSON.stringify(await p.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])));
+say(
+  "viewport " +
+    JSON.stringify(
+      await p.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]),
+    ),
+);
 
 let n = 0;
 const shot = async (name) => {
   await p.waitForTimeout(500);
-  await p.screenshot({ path: `${out}/${String(++n).padStart(2, "0")}-${name}.png` });
+  await p.screenshot({
+    path: `${out}/${String(++n).padStart(2, "0")}-${name}.png`,
+  });
   say("shot " + name);
 };
 const step = async (name, fn) => {
@@ -33,8 +47,13 @@ const step = async (name, fn) => {
     await shot("failed-" + name).catch(() => {});
   }
 };
-const click = (text, o = {}) => p.getByText(text, { exact: o.exact ?? true }).nth(o.nth || 0).click({ timeout: 8000 });
-const call = (m, ...a) => p.evaluate(([m, a]) => window.go.main.App[m](...a), [m, a]);
+const click = (text, o = {}) =>
+  p
+    .getByText(text, { exact: o.exact ?? true })
+    .nth(o.nth || 0)
+    .click({ timeout: 8000 });
+const call = (m, ...a) =>
+  p.evaluate(([m, a]) => window.go.main.App[m](...a), [m, a]);
 
 await shot("start");
 await step("skip", () => click("Skip for now"));
@@ -59,7 +78,13 @@ await step("setup", async () => {
     if (!st.running && st.finished) break;
     await p.waitForTimeout(1000);
   }
-  say("condensed: " + JSON.stringify({ err: st.error, docs: st.docs?.map((d) => [d.name, d.file, d.missing, d.error]) }));
+  say(
+    "condensed: " +
+      JSON.stringify({
+        err: st.error,
+        docs: st.docs?.map((d) => [d.name, d.file, d.missing, d.error]),
+      }),
+  );
   await call("SetKnowledgeUse", id, "condensed");
 });
 await p.reload();
@@ -70,12 +95,17 @@ await step("skip2", () => click("Skip for now"));
 await step("library", async () => {
   await p.evaluate(() =>
     [...document.querySelectorAll("button,a")]
-      .find((b) => b.getAttribute("aria-label") === "Library" || b.title === "Library")
+      .find(
+        (b) =>
+          b.getAttribute("aria-label") === "Library" || b.title === "Library",
+      )
       ?.click(),
   );
   await p.waitForTimeout(800);
   await p.evaluate(() =>
-    [...document.querySelectorAll("button,a,[role=tab]")].find((b) => b.textContent.trim() === "Knowledge")?.click(),
+    [...document.querySelectorAll("button,a,[role=tab]")]
+      .find((b) => b.textContent.trim() === "Knowledge")
+      ?.click(),
   );
   await p.waitForTimeout(1000);
 });
@@ -103,7 +133,11 @@ await step("section-menu", async () => {
   await p.keyboard.press("Escape");
 });
 await step("edit", async () => {
-  await p.locator(".kbs-card").first().getByText("Edit", { exact: true }).click();
+  await p
+    .locator(".kbs-card")
+    .first()
+    .getByText("Edit", { exact: true })
+    .click();
   await p.locator(".kbs-f-title input").click();
   await p.keyboard.press("End");
   await p.keyboard.type(" and exchanges");
@@ -120,7 +154,10 @@ await step("drag", async () => {
   await p.mouse.move(t.x + t.width / 2 + 2, t.y + 22);
   await p.mouse.up();
   await p.waitForTimeout(1200);
-  say("after drag: " + (await p.locator(".kbs-card h3").allTextContents()).join(" | "));
+  say(
+    "after drag: " +
+      (await p.locator(".kbs-card h3").allTextContents()).join(" | "),
+  );
   await shot("after-drag");
 });
 await step("gap", async () => {
@@ -169,6 +206,116 @@ await step("back", async () => {
   await p.waitForTimeout(1000);
   await shot("back-to-list");
 });
+
+// --- dialogs ---------------------------------------------------------------
+const win = (action, name = "") => {
+  try {
+    const o = execFileSync(
+      "pwsh",
+      ["-NoProfile", "-File", "scripts/winshots/win.ps1", action, name],
+      { encoding: "utf8", timeout: 60000 },
+    );
+    o.split(/\r?\n/)
+      .filter(Boolean)
+      .forEach((l) => say(`  ${action}: ${l}`));
+  } catch (e) {
+    say(
+      `FAIL ${action}: ${String(e.stdout || e.message)
+        .split("\n")
+        .slice(0, 3)
+        .join(" ")}`,
+    );
+  }
+};
+const dlg = () => p.locator("[role=dialog]");
+const gone = async () => {
+  for (let i = 0; i < 20; i++) {
+    if ((await dlg().count()) === 0) return true;
+    await p.waitForTimeout(100);
+  }
+  return false;
+};
+// inApp: open the dialog each way, close it by Cancel, Esc, ✕ and a click
+// outside it, and check it closes and changed nothing
+async function inApp(name, open) {
+  const ways = {
+    cancel: async () =>
+      dlg()
+        .getByRole("button", { name: /^(Cancel|Close|Keep|No|Not now)/ })
+        .last()
+        .click({ timeout: 4000 }),
+    escape: () => p.keyboard.press("Escape"),
+    x: async () =>
+      dlg()
+        .locator("button[aria-label=Close]")
+        .first()
+        .click({ timeout: 2000 }),
+    outside: () => p.mouse.click(4, 300),
+  };
+  let first = true;
+  for (const [way, close] of Object.entries(ways)) {
+    try {
+      await open();
+      await dlg().first().waitFor({ timeout: 5000 });
+      if (first) await shot("dialog-" + name), (first = false);
+      if (
+        way === "x" &&
+        (await dlg().locator("button[aria-label=Close]").count()) === 0
+      ) {
+        say(`  ${name}: no ✕ button (closes by Cancel and Esc)`);
+        await p.keyboard.press("Escape");
+        await gone();
+        continue;
+      }
+      await close();
+      say(`${(await gone()) ? "PASS" : "FAIL"} ${name}: ${way} closes it`);
+      if ((await dlg().count()) > 0)
+        await shot(`failed-${name}-${way}`), await p.keyboard.press("Escape");
+    } catch (e) {
+      say(`FAIL ${name}: ${way}: ${String(e.message).split("\n")[0]}`);
+      await p.keyboard.press("Escape").catch(() => {});
+    }
+  }
+}
+const cardMenu = (item) => async () => {
+  await p.locator(".kn-card .menu-btn").first().click();
+  await click(item);
+};
+await step("in-app dialogs", async () => {
+  await inApp("delete", cardMenu("Delete…"));
+  say(
+    "kb still there after cancelling delete: " +
+      (await call("KnowledgeBases")).some((k) => k.id === id),
+  );
+  await inApp("change-sources", cardMenu("Change sources and name…"));
+  await inApp("condense-again", cardMenu("Condense again…"));
+  await inApp("export", cardMenu("Export…"));
+});
+// native dialogs: Windows draws them; win.ps1 clicks their buttons
+const native = async (name, method, action) => {
+  await p.evaluate((m) => {
+    window.__pick = window.go.main.App[m]().then(
+      (r) => "resolved: " + JSON.stringify(r),
+      (e) => "rejected: " + e,
+    );
+  }, method);
+  win(action, action === "dialog-cancel" ? "native-" + name : "");
+  const r = await Promise.race([
+    p.evaluate(() => window.__pick),
+    new Promise((r) => setTimeout(() => r("still waiting"), 5000)),
+  ]);
+  say(
+    `${/^resolved/.test(r) ? "PASS" : "FAIL"} ${name} (${action}): the app ${r}`,
+  );
+};
+await step("native dialogs", async () => {
+  for (const a of ["dialog-cancel", "dialog-close", "dialog-escape"])
+    await native("folder picker", "PickKnowledgeFolder", a);
+  await native("file picker", "PickKnowledgeFile", "dialog-cancel");
+  await native("file picker", "PickKnowledgeFile", "dialog-close");
+  await shot("after-native-dialogs");
+});
+
 fs.writeFileSync(`${out}/log.txt`, log.join("\n") + "\n");
 await b.close().catch(() => {});
 process.exit(0);

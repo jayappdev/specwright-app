@@ -9,12 +9,12 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
+	"workflowstudio/internal/procutil"
 )
 
 // A page is read by a helper process: this program run again with
@@ -69,7 +69,7 @@ func (b *Browser) readInHelper(ctx context.Context, u *url.URL, wait time.Durati
 		req.TimeoutMS = max(time.Until(d).Milliseconds(), 1000)
 	}
 	in, _ := json.Marshal(req)
-	cmd := exec.CommandContext(ctx, b.helper[0], b.helper[1:]...)
+	cmd := procutil.CommandContext(ctx, b.helper[0], b.helper[1:]...)
 	cmd.Stdin = bytes.NewReader(in)
 	var out, stderr bytes.Buffer
 	cmd.Stdout = &out
@@ -126,7 +126,7 @@ func (b *Browser) askHelper(ctx context.Context, req helperRequest) (helperReply
 		req.TimeoutMS = max(time.Until(d).Milliseconds(), 1000)
 	}
 	in, _ := json.Marshal(req)
-	cmd := exec.CommandContext(ctx, b.helper[0], b.helper[1:]...)
+	cmd := procutil.CommandContext(ctx, b.helper[0], b.helper[1:]...)
 	cmd.Stdin = bytes.NewReader(in)
 	var out, stderr bytes.Buffer
 	cmd.Stdout = &out

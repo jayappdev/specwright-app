@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"workflowstudio/internal/procutil"
 )
 
 func hideWindow(*exec.Cmd) {}
@@ -39,7 +40,7 @@ func freeProfile(profile string) error {
 	if host, _ := os.Hostname(); target[:i] != host {
 		return nil // another computer's (a profile on a shared drive)
 	}
-	out, err := exec.Command("ps", "-o", "ppid=", "-o", "command=", "-p", strconv.Itoa(pid)).Output()
+	out, err := procutil.Command("ps", "-o", "ppid=", "-o", "command=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return nil // not running: a stale lock, which Chrome replaces
 	}

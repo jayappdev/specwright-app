@@ -19,6 +19,16 @@ jobs:
         shell: pwsh
         run: |
           go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          # for this check only: Wails starts WebView2 with its own loader,
+          # which reads no environment or policy, so open the DevTools port
+          # in a patched copy of it
+          $d = go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v2
+          Copy-Item -Recurse $d C:\wails
+          attrib -r C:\wails\*.* /s | Out-Null
+          $f = "C:\wails\internal\frontend\desktop\windows\frontend.go"
+          (Get-Content $f -Raw).Replace('disableFeatues := []string{}', 'disableFeatues := []string{}; chromium.AdditionalBrowserArgs = append(chromium.AdditionalBrowserArgs, "--remote-debugging-port=9222")') | Set-Content $f
+          Select-String -Path $f -Pattern "remote-debugging"
+          go mod edit -replace github.com/wailsapp/wails/v2=C:/wails
           $flags = go run ./scripts/edition -features dashboards,knowledge,chats,askai,automate,aidesigner
           wails build -ldflags "$flags"
           Get-ChildItem build/bin
@@ -54,7 +64,9 @@ jobs:
           Desktop "00-desktop-start"
           for ($i = 0; $i -lt 30; $i++) { try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9222/json/version | Select-Object -Expand Content; break } catch { Start-Sleep 2 } }
           node scripts/winshots/drive.mjs shots C:/ws
-          Desktop "99-desktop-end"
+          Desktop "90-desktop-end"
+          pwsh -NoProfile -File scripts/winshots/win.ps1 window | Tee-Object -Append shots/log.txt
+          pwsh -NoProfile -File scripts/winshots/win.ps1 close | Tee-Object -Append shots/log.txt
           Copy-Item C:\fake\calls.jsonl shots/ -ErrorAction SilentlyContinue
           Stop-Process $app -ErrorAction SilentlyContinue
       - name: Screenshots into the log

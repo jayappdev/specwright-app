@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/extension"
 	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/store"
 	"workflowstudio/internal/textutil"
 )
@@ -223,7 +223,7 @@ func loginShellEnv() map[string]string {
 		defer cancel()
 		// -i and -l load the user's rc files; the marker skips anything
 		// they print before env runs
-		out, err := exec.CommandContext(ctx, sh, "-ilc", "printf '\\n__SPECWRIGHT_ENV__\\n'; env -0").Output()
+		out, err := procutil.CommandContext(ctx, sh, "-ilc", "printf '\\n__SPECWRIGHT_ENV__\\n'; env -0").Output()
 		if err != nil && len(out) == 0 {
 			return
 		}
@@ -595,7 +595,7 @@ func TerminalAsker(ctx context.Context, req SecretRequest) (map[string]string, e
 	}
 	defer tty.Close()
 	stty := func(arg string) {
-		c := exec.CommandContext(ctx, "stty", arg)
+		c := procutil.CommandContext(ctx, "stty", arg)
 		c.Stdin = tty
 		_ = c.Run()
 	}

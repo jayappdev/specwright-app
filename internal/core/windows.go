@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/store"
 )
 
@@ -158,7 +159,7 @@ func (h *Hub) windowCommand(exe, folder string) *exec.Cmd {
 			args = append(args, "--model", model)
 		}
 	}
-	cmd := exec.Command(exe, args...)
+	cmd := procutil.Command(exe, args...)
 	cmd.Env = os.Environ()
 	if token != "" {
 		cmd.Env = append(cmd.Env, RunnerTokenEnv+"="+token)

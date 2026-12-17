@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/textutil"
 
 	"workflowstudio/internal/agent"
@@ -496,7 +497,7 @@ func runtimeInstalled(bin string, cachedOnly bool) bool {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		ok := exec.CommandContext(ctx, p, "-version").Run() == nil
+		ok := procutil.CommandContext(ctx, p, "-version").Run() == nil
 		javaChecks.Store(key, ok)
 		return ok
 	}

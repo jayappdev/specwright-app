@@ -32,6 +32,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 )
 
@@ -254,7 +255,7 @@ func cliRunner(ctx context.Context, cacheDir, version string, n Net, log func(st
 	src := ArchiveURL(version)
 	mk := func(name string, pre ...string) func(args ...string) *exec.Cmd {
 		return func(args ...string) *exec.Cmd {
-			c := exec.CommandContext(ctx, name, append(append([]string{}, pre...), args...)...)
+			c := procutil.CommandContext(ctx, name, append(append([]string{}, pre...), args...)...)
 			c.Env = env
 			return c
 		}
@@ -285,13 +286,13 @@ func cliRunner(ctx context.Context, cacheDir, version string, n Net, log func(st
 	specify := filepath.Join(bin, "specify")
 	if _, err := os.Stat(specify); err != nil {
 		log("Creating a Python environment for Spec Kit " + version + "…")
-		c := exec.CommandContext(ctx, py, "-m", "venv", venv)
+		c := procutil.CommandContext(ctx, py, "-m", "venv", venv)
 		c.Env = env
 		if out, err := c.CombinedOutput(); err != nil {
 			return nil, fmt.Errorf("python -m venv failed: %v\n%s", err, tail(string(out), 800))
 		}
 		log("Downloading Spec Kit " + version + " with pip from " + src + "…")
-		c = exec.CommandContext(ctx, filepath.Join(bin, "python"), "-m", "pip", "install", "--disable-pip-version-check", "-q", src)
+		c = procutil.CommandContext(ctx, filepath.Join(bin, "python"), "-m", "pip", "install", "--disable-pip-version-check", "-q", src)
 		c.Env = env
 		if out, err := c.CombinedOutput(); err != nil {
 			_ = os.RemoveAll(venv)

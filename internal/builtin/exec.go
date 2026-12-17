@@ -3,6 +3,7 @@ package builtin
 import (
 	"encoding/json"
 	"workflowstudio/internal/bigout"
+	"workflowstudio/internal/procutil"
 
 	"bytes"
 	"context"
@@ -79,7 +80,7 @@ func shellCmd(ctx context.Context, command string) *exec.Cmd {
 	if sh == "" || strings.HasSuffix(sh, "fish") {
 		sh = "/bin/sh"
 	}
-	return exec.CommandContext(ctx, sh, "-c", command)
+	return procutil.CommandContext(ctx, sh, "-c", command)
 }
 
 func (b *Box) startCmd(command, dir string, timeout time.Duration) *proc {
@@ -222,7 +223,7 @@ func workspaceChanges(ctx context.Context, b *Box, a args) (string, error) {
 	}
 	root := b.Root()
 	git := func(args ...string) (string, error) {
-		c := exec.CommandContext(ctx, "git", append([]string{"-c", "core.quotepath=false", "--no-pager"}, args...)...)
+		c := procutil.CommandContext(ctx, "git", append([]string{"-c", "core.quotepath=false", "--no-pager"}, args...)...)
 		c.Dir = root
 		var out bytes.Buffer
 		c.Stdout, c.Stderr = &out, &out

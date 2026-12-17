@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 	"workflowstudio/internal/textutil"
 )
@@ -76,7 +77,7 @@ func DiscoverCopilotTools(ctx context.Context, root string, x CopilotExt, env []
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, node, shim, "list", filepath.Join(x.Dir, x.Entry))
+	cmd := procutil.CommandContext(ctx, node, shim, "list", filepath.Join(x.Dir, x.Entry))
 	cmd.Dir, cmd.Env = root, append(safeenv.Clean(os.Environ()), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &limited{w: &out, n: maxOutput}, &limited{w: &errb, n: maxOutput}

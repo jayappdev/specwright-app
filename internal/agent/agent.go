@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/storage"
 )
 
@@ -215,7 +216,7 @@ func version(ctx context.Context, bin string) string {
 	if ctx.Value(cachedOnlyKey{}) != nil {
 		return ""
 	}
-	out, err := exec.CommandContext(ctx, bin, "--version").Output()
+	out, err := procutil.CommandContext(ctx, bin, "--version").Output()
 	if err != nil {
 		if ctx.Err() == nil { // a timeout is asked again next time
 			versions.Store(key, "")

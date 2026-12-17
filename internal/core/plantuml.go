@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 	"workflowstudio/internal/textutil"
 )
@@ -84,7 +85,7 @@ func (h *Hub) RenderPlantUML(src string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], append(argv[1:], "-tsvg", "-pipe", "-charset", "UTF-8", "-nometadata")...)
+	cmd := procutil.CommandContext(ctx, argv[0], append(argv[1:], "-tsvg", "-pipe", "-charset", "UTF-8", "-nometadata")...)
 	cmd.Env = append(safeenv.Clean(os.Environ()), "PLANTUML_SECURITY_PROFILE=SANDBOX", "JAVA_TOOL_OPTIONS=-Djava.awt.headless=true")
 	cmd.Stdin = strings.NewReader(src)
 	var out, errb bytes.Buffer

@@ -29,6 +29,7 @@ import (
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/bus"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 	"workflowstudio/internal/textutil"
 	"workflowstudio/internal/workflow"
@@ -789,7 +790,7 @@ func checkTools(ctx context.Context, ts []BuildTool) {
 			t.Found = true
 			cx, cancel := context.WithTimeout(ctx, 8*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(cx, p, s.args...)
+			cmd := procutil.CommandContext(cx, p, s.args...)
 			cmd.Env = safeenv.Clean(os.Environ())
 			out, _ := cmd.CombinedOutput()
 			t.Version = versionOf(t.ID, string(out))
