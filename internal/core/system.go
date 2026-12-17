@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/procutil"
 
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/safeenv"
@@ -56,7 +57,7 @@ func (h *Hub) DetectCredentials() []CredentialSource {
 	out = append(out, CredentialSource{ID: "copilot-cli", Provider: "copilot", Label: "Copilot CLI login", Where: "~/.copilot/config.json · keychain", Found: exists(cp), Who: map[bool]string{true: "signed in with `copilot`"}[exists(cp)]})
 	gh := CredentialSource{ID: "gh-cli", Provider: "copilot", Label: "GitHub CLI", Where: "gh auth token · github.com"}
 	if p, err := exec.LookPath("gh"); err == nil {
-		if o, err := exec.CommandContext(ctx, p, "auth", "status", "--hostname", "github.com").CombinedOutput(); err == nil {
+		if o, err := procutil.CommandContext(ctx, p, "auth", "status", "--hostname", "github.com").CombinedOutput(); err == nil {
 			gh.Found = true
 			gh.Who = ghAccount(string(o))
 			gh.Warn = "OAuth token: works for Copilot only if your org allows the GitHub CLI app"
@@ -71,7 +72,7 @@ func (h *Hub) DetectCredentials() []CredentialSource {
 		cl.Found, cl.Who = true, "signed in with `claude`"
 	} else if runtime.GOOS == "darwin" {
 		// presence check only: without -w the password is not printed
-		if exec.CommandContext(ctx, "security", "find-generic-password", "-s", "Claude Code-credentials").Run() == nil {
+		if procutil.CommandContext(ctx, "security", "find-generic-password", "-s", "Claude Code-credentials").Run() == nil {
 			cl.Found, cl.Who = true, "signed in with `claude` (keychain)"
 		}
 	}
@@ -636,7 +637,7 @@ func (h *Hub) Compile() (BuildResult, error) {
 	}
 	ctx, cancel := context.WithTimeout(h.ctx, 10*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := procutil.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = root
 	cmd.Env = append(safeenv.Clean(os.Environ()), h.agentPackageEnv(root)...)
 	pr, pw, _ := os.Pipe()

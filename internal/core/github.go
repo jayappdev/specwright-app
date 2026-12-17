@@ -20,6 +20,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/textutil"
 )
 
@@ -123,7 +124,7 @@ func (h *Hub) fetchGitHub(g GitHubRef, dest string) (string, error) {
 			// for Windows cannot write a file past 260 characters
 			args = append([]string{"-c", "core.longpaths=true"}, args...)
 		}
-		c := exec.CommandContext(ctx, "git", args...)
+		c := procutil.CommandContext(ctx, "git", args...)
 		c.Dir, c.Env = dir, env
 		out, err := c.CombinedOutput()
 		if ctx.Err() != nil {

@@ -14,12 +14,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"workflowstudio/internal/procutil"
 )
 
 // sliceFilesMax: more files than this, and the list is cut (the rest is
@@ -100,7 +100,7 @@ func isCodeFile(name string) bool {
 
 // gitFiles: the project's tracked files (none outside git).
 func gitFiles(dir string) []string {
-	out, err := exec.Command("git", "-C", dir, "ls-files").Output()
+	out, err := procutil.Command("git", "-C", dir, "ls-files").Output()
 	if err != nil {
 		return []string{}
 	}

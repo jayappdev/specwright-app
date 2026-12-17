@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/wincred"
 )
 
@@ -41,12 +42,12 @@ var keychainRead = func(ref flow.KeychainRef) (string, bool) {
 		if ref.Kind == "internet" {
 			what = "find-internet-password"
 		}
-		cmd = exec.CommandContext(ctx, "security", what, "-s", ref.Service, "-a", ref.Account, "-w")
+		cmd = procutil.CommandContext(ctx, "security", what, "-s", ref.Service, "-a", ref.Account, "-w")
 	case "linux":
 		if _, err := exec.LookPath("secret-tool"); err != nil {
 			return "", false
 		}
-		cmd = exec.CommandContext(ctx, "secret-tool", "lookup", "service", ref.Service, "account", ref.Account)
+		cmd = procutil.CommandContext(ctx, "secret-tool", "lookup", "service", ref.Service, "account", ref.Account)
 	case "windows":
 		if ref.Kind == "internet" {
 			return "", false
@@ -78,7 +79,7 @@ var keychainWrite = func(ref flow.KeychainRef, value string) error {
 		}
 		// interactive mode reads the command from standard input, so the
 		// value is not in the process list; -U updates an existing entry
-		cmd := exec.CommandContext(ctx, "security", "-i")
+		cmd := procutil.CommandContext(ctx, "security", "-i")
 		cmd.Stdin = strings.NewReader(securityLine("add-generic-password", "-U", "-s", ref.Service, "-a", ref.Account, "-l", label, "-w", value) + "\n")
 		out, err := cmd.CombinedOutput()
 		if msg := strings.TrimSpace(string(out)); err != nil || strings.Contains(msg, "returned -") || strings.Contains(msg, "SecKeychain") {
@@ -92,7 +93,7 @@ var keychainWrite = func(ref flow.KeychainRef, value string) error {
 		if _, err := exec.LookPath("secret-tool"); err != nil {
 			return errors.New("secret-tool (libsecret) is not installed")
 		}
-		cmd := exec.CommandContext(ctx, "secret-tool", "store", "--label", label, "service", ref.Service, "account", ref.Account)
+		cmd := procutil.CommandContext(ctx, "secret-tool", "store", "--label", label, "service", ref.Service, "account", ref.Account)
 		cmd.Stdin = strings.NewReader(value)
 		return run(cmd)
 	case "windows":
@@ -119,9 +120,9 @@ var keychainRemove = func(ref flow.KeychainRef) error {
 	defer cancel()
 	switch runtime.GOOS {
 	case "darwin":
-		return run(exec.CommandContext(ctx, "security", "delete-generic-password", "-s", ref.Service, "-a", ref.Account))
+		return run(procutil.CommandContext(ctx, "security", "delete-generic-password", "-s", ref.Service, "-a", ref.Account))
 	case "linux":
-		return run(exec.CommandContext(ctx, "secret-tool", "clear", "service", ref.Service, "account", ref.Account))
+		return run(procutil.CommandContext(ctx, "secret-tool", "clear", "service", ref.Service, "account", ref.Account))
 	case "windows":
 		return wincred.Delete(ref)
 	}

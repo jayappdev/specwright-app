@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 	"workflowstudio/internal/secretscan"
 )
@@ -205,7 +206,7 @@ func (b *Box) pushTarget(ctx context.Context, branch, remote string) (string, st
 // environment (the proxy set in Packages & proxy), and never asking for a
 // password on a terminal no one sees.
 func (b *Box) gitNet(ctx context.Context, gitArgs ...string) (string, error) {
-	c := exec.CommandContext(ctx, "git", append([]string{"-c", "core.quotepath=false", "--no-pager"}, gitArgs...)...)
+	c := procutil.CommandContext(ctx, "git", append([]string{"-c", "core.quotepath=false", "--no-pager"}, gitArgs...)...)
 	c.Dir = b.Root()
 	c.Env = append(append(safeenv.Clean(os.Environ()), b.boxEnv()...), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
 	var out bytes.Buffer
@@ -271,7 +272,7 @@ func (b *Box) gitPullRequest(ctx context.Context, a args) (string, error) {
 	if a.flag("draft") {
 		argv = append(argv, "--draft")
 	}
-	c := exec.CommandContext(ctx, gh, argv...)
+	c := procutil.CommandContext(ctx, gh, argv...)
 	c.Dir = b.Root()
 	c.Env = append(append(safeenv.Clean(os.Environ()), b.boxEnv()...), "GH_PROMPT_DISABLED=1", "NO_COLOR=1")
 	if sec := strings.TrimSpace(a.str("token_secret")); sec != "" {

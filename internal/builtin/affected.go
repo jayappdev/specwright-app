@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 )
 
@@ -268,7 +269,7 @@ func (b *Box) goAffected(ctx context.Context, abs string, changed []string) (sel
 	if _, err := exec.LookPath("go"); err != nil {
 		return selection{}, errors.New("go is not installed (needed to run the go tests)")
 	}
-	c := exec.CommandContext(ctx, "go", "list", "-e", "-json=ImportPath,Dir,Deps,TestImports,XTestImports,TestGoFiles,XTestGoFiles,EmbedFiles,TestEmbedFiles,XTestEmbedFiles", "./...")
+	c := procutil.CommandContext(ctx, "go", "list", "-e", "-json=ImportPath,Dir,Deps,TestImports,XTestImports,TestGoFiles,XTestGoFiles,EmbedFiles,TestEmbedFiles,XTestEmbedFiles", "./...")
 	c.Dir = abs
 	c.Env = append(safeenv.Clean(os.Environ()), b.boxEnv()...)
 	var out, errb bytes.Buffer

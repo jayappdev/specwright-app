@@ -22,13 +22,13 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/procutil"
 )
 
 // Name is the folder Flow Studio keeps a project's files in.
@@ -245,7 +245,7 @@ const excludeLine = "/" + Name
 // ignore adds .codegen to (or removes it from) the repository's local
 // exclude file, which is not committed; nothing when root is not in git.
 func ignore(root string, on bool) {
-	out, err := exec.Command("git", "-C", root, "rev-parse", "--git-path", "info/exclude").Output()
+	out, err := procutil.Command("git", "-C", root, "rev-parse", "--git-path", "info/exclude").Output()
 	if err != nil {
 		return
 	}
@@ -288,5 +288,5 @@ func ignore(root string, on bool) {
 // Ignored reports whether git ignores root's .codegen (for the tests and
 // the screen that explains it).
 func Ignored(root string) bool {
-	return exec.Command("git", "-C", root, "check-ignore", "-q", Name).Run() == nil
+	return procutil.Command("git", "-C", root, "check-ignore", "-q", Name).Run() == nil
 }

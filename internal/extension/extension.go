@@ -27,6 +27,7 @@ import (
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/flow"
 	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/procutil"
 
 	"workflowstudio/internal/aishim"
 	"workflowstudio/internal/safeenv"
@@ -607,7 +608,7 @@ func ExecInput(ctx context.Context, root string, e Extension, args map[string]an
 	defer cancel()
 	dir := WorkDir(root, e, extraEnv)
 	run := Anchor(root, argv) // its own files, from whichever folder it works in
-	cmd := exec.CommandContext(ctx, run[0], run[1:]...)
+	cmd := procutil.CommandContext(ctx, run[0], run[1:]...)
 	cmd.Dir = dir
 	env := append(safeenv.Clean(os.Environ()), extraEnv...)
 	env = append(env, WorkspaceEnv+"="+root, WorkDirEnv+"="+dir)

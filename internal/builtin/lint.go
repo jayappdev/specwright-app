@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 )
 
@@ -250,7 +251,7 @@ func installed(l linter, dir string) bool {
 // runIn runs a command in dir without a shell, with the box's
 // environment and no secrets, and returns its output.
 func (b *Box) runIn(ctx context.Context, dir string, argv []string) (string, error) {
-	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	c := procutil.CommandContext(ctx, argv[0], argv[1:]...)
 	c.Dir = dir
 	c.Env = append(safeenv.Clean(os.Environ()), b.boxEnv()...)
 	c.Env = append(c.Env, "CI=1", "NO_COLOR=1", "TERM=dumb", "FORCE_COLOR=0")

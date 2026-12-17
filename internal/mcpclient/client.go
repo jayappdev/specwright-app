@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/procutil"
 )
 
 // ProtocolVersion is the MCP version the client asks for; a server answers
@@ -86,7 +87,7 @@ func Start(ctx context.Context, s Server) (*Client, error) {
 	}
 	// not CommandContext: the server outlives the call that starts it;
 	// Close (or the caller's context, below) stops it
-	cmd := exec.Command(s.Argv[0], s.Argv[1:]...)
+	cmd := procutil.Command(s.Argv[0], s.Argv[1:]...)
 	cmd.Dir, cmd.Env = s.Dir, s.Env
 	in, err := cmd.StdinPipe()
 	if err != nil {

@@ -69,7 +69,7 @@ quick and to the point:
 **Condense…** on a knowledge base's card has the AI rewrite each of its
 documents to be concise and precise, losing nothing (a document over
 about 16,000 characters is done in sections cut at its headings: they run
-side by side, an edit redoes only its section, and Knowledge › View shows
+side by side, an edit redoes only its section, and Knowledge › Open shows
 the sections joined back as one document). Each condensed document has
 one section per topic, each labelled **business** or **technical** with
 its type (a rule, an entity, an API, a runbook…), a one-line summary and
@@ -249,7 +249,7 @@ this, so the same question finds the same place.
 
 ## Prepare for Confluence
 
-The **Confluence** tab in Knowledge › View turns a knowledge base into
+The **Confluence** tab in Knowledge › Open turns a knowledge base into
 pages for a Confluence Cloud space, written for people and for the AI:
 
 - a **knowledge index**: every business capability and technical system,

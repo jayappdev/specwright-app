@@ -20,6 +20,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"workflowstudio/internal/procutil"
 )
 
 func fileCompare(ctx context.Context, b *Box, a args) (string, error) {
@@ -113,7 +114,7 @@ func fileCompare(ctx context.Context, b *Box, a args) (string, error) {
 // repository), else a simple one.
 func textDiff(ctx context.Context, root, absA, absB, relA, relB, ta, tb string) string {
 	if _, err := exec.LookPath("git"); err == nil {
-		c := exec.CommandContext(ctx, "git", "--no-pager", "diff", "--no-index", "--no-color", "--unified=3", "--", absA, absB)
+		c := procutil.CommandContext(ctx, "git", "--no-pager", "diff", "--no-index", "--no-color", "--unified=3", "--", absA, absB)
 		c.Dir = root
 		var out bytes.Buffer
 		c.Stdout = &out

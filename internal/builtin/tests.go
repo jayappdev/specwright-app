@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 )
 
@@ -180,7 +181,7 @@ func (b *Box) runTests(ctx context.Context, tool string, argv []string, abs, rel
 			return TestResult{}, fmt.Errorf("%s is not installed (needed to run the %s tests)", argv[0], tool)
 		}
 	}
-	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	c := procutil.CommandContext(ctx, argv[0], argv[1:]...)
 	c.Dir = abs
 	c.Env = safeenv.Clean(os.Environ())
 	if b.env != nil {

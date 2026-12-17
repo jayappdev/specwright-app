@@ -16,7 +16,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -24,6 +23,7 @@ import (
 
 	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/harness"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/textutil"
 	"workflowstudio/internal/trace"
 	"workflowstudio/internal/workflow"
@@ -460,7 +460,7 @@ func sizeWord(n int64) string {
 func gitLogOf(root, rel string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", root, "log", "-n", "15", "--date=short", "--format=- %h %ad %an: %s", "--", rel).Output()
+	out, err := procutil.CommandContext(ctx, "git", "-C", root, "log", "-n", "15", "--date=short", "--format=- %h %ad %an: %s", "--", rel).Output()
 	if err != nil {
 		return ""
 	}

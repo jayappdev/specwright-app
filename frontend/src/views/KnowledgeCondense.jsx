@@ -9,7 +9,7 @@
 //                   condensed, one line: its review, what search reads,
 //                   Review (CondenseReview.jsx), more
 //   startCondense   asks, then condenses (new, changed and rejected ones)
-//   CondensedView   one document's condensed version, in Knowledge › View,
+//   CondensedView   one document's condensed version, in Knowledge › Open,
 //                   section by section (KBSections.jsx)
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";

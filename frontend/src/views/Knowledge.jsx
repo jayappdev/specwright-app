@@ -762,7 +762,14 @@ export function Editor({ onSaved } = {}) {
     }
   };
   return (
-    <div className="kn-editor">
+    // Esc cancels, as in the other editors (not while saving, nor when a
+    // menu or dialog inside it takes the key first)
+    <div
+      className="kn-editor"
+      onKeyDown={(ev) =>
+        ev.key === "Escape" && !ev.defaultPrevented && !saving && ((k.edit = null), update())
+      }
+    >
       <div className="kn-editor-head">
         <b>{e.id ? "Edit " + e.name : "New knowledge base"}</b>
       </div>
@@ -772,7 +779,7 @@ export function Editor({ onSaved } = {}) {
           copies are made from them, so after changing sources or files, <b>Index</b> it, then{" "}
           <b>Condense again</b> (only changed parts are redone; copies you edited are kept unless you choose
           otherwise). To change a condensed copy itself (its sections, their order, or the whole page), use{" "}
-          <b>View</b> on its card, then the <b>Condensed copy</b> tab.
+          <b>Open</b> on its card, then the <b>Documents</b> tab.
         </p>
       )}
       <label className="field">

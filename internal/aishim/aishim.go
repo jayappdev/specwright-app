@@ -34,6 +34,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"workflowstudio/internal/procutil"
 )
 
 // Environment variables the shim reads.
@@ -116,7 +117,7 @@ func Main(args []string) int {
 	}
 	usageFile := os.Getenv(EnvUsage)
 	if usageFile == "" || !promptMode(cli, rest) {
-		return run(exec.Command(real, rest...), nil)
+		return run(procutil.Command(real, rest...), nil)
 	}
 	switch cli {
 	case "copilot":
@@ -124,7 +125,7 @@ func Main(args []string) int {
 	case "claude":
 		return claude(real, rest, usageFile)
 	}
-	return run(exec.Command(real, rest...), nil)
+	return run(procutil.Command(real, rest...), nil)
 }
 
 func withoutShim(path, dir string) string {
@@ -238,7 +239,7 @@ func copilot(real string, args []string, usageFile string) int {
 		}
 	}
 	var errTail tailBuffer
-	cmd := exec.Command(real, args...)
+	cmd := procutil.Command(real, args...)
 	cmd.Stderr = io.MultiWriter(os.Stderr, &errTail)
 	code := run(cmd, nil)
 	r := Record{CLI: "copilot", DurationMS: time.Since(start).Milliseconds(), OK: code == 0}
@@ -297,7 +298,7 @@ func supportsUsageFile(real string) bool {
 			}
 		}
 	}
-	out, _ := exec.Command(real, "--help").CombinedOutput()
+	out, _ := procutil.Command(real, "--help").CombinedOutput()
 	ok := bytes.Contains(out, []byte("--usage-output-file"))
 	if cache != "" {
 		_ = os.WriteFile(cache, []byte(key+"="+map[bool]string{true: "yes", false: "no"}[ok]), 0o644)
@@ -352,7 +353,7 @@ func claude(real string, args []string, usageFile string) int {
 		}
 		a = append(a, "--output-format", "json")
 		var out bytes.Buffer
-		cmd := exec.Command(real, a...)
+		cmd := procutil.Command(real, a...)
 		cmd.Stdout = &out
 		code = run(cmd, nil)
 		var res claudeResult
@@ -396,7 +397,7 @@ func claude(real string, args []string, usageFile string) int {
 			}
 			_, _ = io.Copy(io.Discard, pr)
 		}()
-		cmd := exec.Command(real, args...)
+		cmd := procutil.Command(real, args...)
 		cmd.Stdout = io.MultiWriter(os.Stdout, pw)
 		code = run(cmd, nil)
 		pw.Close()

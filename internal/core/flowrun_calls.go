@@ -17,6 +17,7 @@ import (
 	"time"
 	"workflowstudio/internal/bigout"
 	"workflowstudio/internal/builtin"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/textutil"
 
 	"workflowstudio/internal/agent"
@@ -226,7 +227,7 @@ func (h *Hub) flowCommand(ctx context.Context, root string, fr *flowRun, step, c
 	if runtime.GOOS == "windows" {
 		cmd = builtin.CmdShell(ctx, command)
 	} else {
-		cmd = exec.CommandContext(ctx, "/bin/sh", "-c", command)
+		cmd = procutil.CommandContext(ctx, "/bin/sh", "-c", command)
 	}
 	cmd.Dir = root
 	cmd.Env = append(safeenv.Clean(os.Environ()), h.agentPackageEnv(root)...)

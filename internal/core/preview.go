@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/watch"
 )
 
@@ -255,11 +256,11 @@ func (h *Hub) RevealPath(rel string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", "-R", abs)
+		cmd = procutil.Command("open", "-R", abs)
 	case "windows":
-		cmd = exec.Command("explorer", "/select,", abs)
+		cmd = procutil.Command("explorer", "/select,", abs)
 	default:
-		cmd = exec.Command("xdg-open", filepath.Dir(abs))
+		cmd = procutil.Command("xdg-open", filepath.Dir(abs))
 	}
 	return cmd.Start()
 }

@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/safeenv"
 )
 
@@ -35,7 +36,7 @@ func checkRef(name, v string) error {
 }
 
 func (b *Box) git(ctx context.Context, gitArgs ...string) (string, error) {
-	c := exec.CommandContext(ctx, "git", append([]string{"-c", "core.quotepath=false", "--no-pager"}, gitArgs...)...)
+	c := procutil.CommandContext(ctx, "git", append([]string{"-c", "core.quotepath=false", "--no-pager"}, gitArgs...)...)
 	c.Dir = b.Root()
 	c.Env = append(safeenv.Clean(c.Environ()), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
 	var out, errb bytes.Buffer

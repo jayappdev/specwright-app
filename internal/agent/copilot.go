@@ -8,13 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"workflowstudio/internal/procutil"
 )
 
 // Copilot drives the GitHub Copilot CLI in programmatic mode
@@ -56,7 +56,7 @@ func (c *Copilot) Web() WebAccess {
 
 func (c *Copilot) hasFlag(ctx context.Context, bin, flag string) bool {
 	c.helpOnce.Do(func() {
-		out, _ := exec.CommandContext(ctx, bin, "--help").CombinedOutput()
+		out, _ := procutil.CommandContext(ctx, bin, "--help").CombinedOutput()
 		c.help = string(out)
 	})
 	return strings.Contains(c.help, flag)

@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/textutil"
 )
 
@@ -291,7 +292,7 @@ func DetectPackageSettings(ctx context.Context) PackageSettings {
 		}
 		c, cancel := context.WithTimeout(ctx, 4*time.Second)
 		defer cancel()
-		b, err := exec.CommandContext(c, name, args...).Output()
+		b, err := procutil.CommandContext(c, name, args...).Output()
 		if err != nil {
 			return ""
 		}

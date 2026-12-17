@@ -1,5 +1,5 @@
-// KBSections: a condensed copy section by section (Knowledge › View ›
-// Condensed copy; core kbsections.go, kbpage.go). Each section is a card:
+// KBSections: a condensed copy section by section (Knowledge › Open ›
+// Documents; core kbsections.go, kbpage.go). Each section is a card:
 // its title, kind and type, summary and keywords, and its text. You edit
 // one (its classification as fields, its text as Markdown), move it up or
 // down, add one where you want it, remove one, or have the AI write one

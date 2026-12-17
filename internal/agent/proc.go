@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
+	"workflowstudio/internal/procutil"
 )
 
 // proc runs a CLI, feeding each stdout line to onLine and keeping the tail
@@ -26,7 +26,7 @@ type proc struct {
 }
 
 func (p proc) run(ctx context.Context) (int, string, error) {
-	cmd := exec.CommandContext(ctx, p.bin, p.args...)
+	cmd := procutil.CommandContext(ctx, p.bin, p.args...)
 	cmd.Dir = p.dir
 	base := p.base
 	if base == nil {

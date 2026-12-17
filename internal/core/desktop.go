@@ -13,6 +13,7 @@ import (
 
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/extension"
+	"workflowstudio/internal/procutil"
 )
 
 // secretByName finds a secret's value as a project tool would (session,
@@ -50,12 +51,12 @@ var notifyCommand = func(title, message string) error {
 	msg := strings.TrimSpace(message)
 	switch runtime.GOOS {
 	case "darwin":
-		return exec.Command("osascript", "-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, msg).Run()
+		return procutil.Command("osascript", "-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, msg).Run()
 	case "linux":
 		if _, err := exec.LookPath("notify-send"); err != nil {
 			return err
 		}
-		return exec.Command("notify-send", "--app-name=Flow Studio", "--", title, msg).Run()
+		return procutil.Command("notify-send", "--app-name=Flow Studio", "--", title, msg).Run()
 	case "windows":
 		// PowerShell would join extra arguments into the command, so the
 		// text goes in as single-quoted literals (a quote doubled) and the
@@ -71,7 +72,7 @@ var notifyCommand = func(title, message string) error {
 		for _, c := range u {
 			raw = append(raw, byte(c), byte(c>>8))
 		}
-		return exec.Command("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.StdEncoding.EncodeToString(raw)).Run()
+		return procutil.Command("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.StdEncoding.EncodeToString(raw)).Run()
 	}
 	return nil
 }

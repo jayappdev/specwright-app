@@ -24,12 +24,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 	"workflowstudio/internal/fsutil"
+	"workflowstudio/internal/procutil"
 )
 
 // test hooks
@@ -287,7 +287,7 @@ func Link(target, at string) error {
 	if err == nil || runtime.GOOS != "windows" {
 		return err
 	}
-	out, jerr := exec.Command("cmd", "/c", "mklink", "/J", at, target).CombinedOutput()
+	out, jerr := procutil.Command("cmd", "/c", "mklink", "/J", at, target).CombinedOutput()
 	if jerr != nil {
 		return fmt.Errorf("could not link %s: %v (%s)", at, err, strings.TrimSpace(string(out)))
 	}
