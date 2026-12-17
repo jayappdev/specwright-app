@@ -11,7 +11,7 @@ import { ago } from "../lib/time.js";
 import { FileLink } from "../FileLinks.jsx";
 import { matchesQuery } from "../lib/knowledgeSearch.js";
 import { sectionsOf, kindLabel, stripMarkers, KINDS } from "./kbview.js";
-import { CondensedView, toReview, setKnowledgeUse } from "./KnowledgeCondense.jsx";
+import { CondensedView, toReview, setKnowledgeUse, loadCondense } from "./KnowledgeCondense.jsx";
 import { ConfluencePanel, loadConfluence } from "./KnowledgeConfluence.jsx";
 
 const kv = () =>
@@ -55,12 +55,23 @@ export function openKBView(id, { review = false } = {}) {
       if (v.id !== id) return;
       v.docs = docs || [];
       update();
-      if (v.docs[0] && !v.review) openDoc(v.docs[0].name);
+      if (v.review) return;
+      // back where you were: the document and tab you had open last
+      const last = (S.knLast || {})[id];
+      if (last && v.docs.some((d) => d.name === last.open)) openDoc(last.open, "", last.mode);
+      else if (v.docs[0]) openDoc(v.docs[0].name);
     })
     .catch((e) => ((kv().err = errMsg(e)), (kv().docs = []), update()));
 }
 
-export const closeKBView = () => ((S.knView = null), update());
+// closeKBView: back to the list, whose card reads the condensing state
+// again (what you changed here: its size, what you edited)
+export const closeKBView = () => {
+  const id = S.knView?.id;
+  S.knView = null;
+  update();
+  if (id) loadCondense([id]);
+};
 
 // mode: "" the document as indexed, "condensed" its condensed version
 async function openDoc(name, heading, mode = "") {
@@ -69,6 +80,7 @@ async function openDoc(name, heading, mode = "") {
   v.doc = null;
   v.at = heading || "";
   v.mode = mode;
+  (S.knLast ||= {})[v.id] = { open: name, mode };
   update();
   try {
     const d =
@@ -81,6 +93,30 @@ async function openDoc(name, heading, mode = "") {
   }
   update();
 }
+// refreshOpen: the open document read again when you come back to it
+// from another screen (it may have changed meanwhile: an edit, condensing)
+async function refreshOpen() {
+  const v = kv(),
+    { id, open, mode } = v;
+  if (!id) return;
+  try {
+    const [d, st] = await Promise.all([
+      open
+        ? mode === "condensed"
+          ? backend.CondensedDocument(id, open)
+          : backend.KnowledgeDocument(id, open)
+        : null,
+      backend.CondenseStatus(id),
+    ]);
+    if (kv().id !== id || kv().open !== open || kv().mode !== mode) return;
+    if (d) kv().doc = d;
+    kv().cond = st;
+    update();
+  } catch {
+    /* it stays as it was; opening the document reads it again */
+  }
+}
+
 // refreshCondensed: after a section changed, the condensed copy and the
 // condensing state again (its size, what it may lack), the cards kept
 async function refreshCondensed() {
@@ -91,6 +127,7 @@ async function refreshCondensed() {
     if (kv().id !== id || kv().open !== open) return;
     kv().doc = d;
     kv().cond = st;
+    (S.condense ||= {})[id] = st; // the list's card too
     update();
   } catch {
     /* the cards show what they saved; the next open reads it all */
@@ -167,6 +204,10 @@ export function KBView({ back = "Knowledge" } = {}) {
   useEffect(() => {
     if (v.at) document.getElementById("kbv-at")?.scrollIntoView({ block: "start" });
   }, [v.doc]);
+  // back from another screen: read what is open again
+  useEffect(() => {
+    if (v.doc) refreshOpen();
+  }, [v.id]);
   const review = new Set(toReview(v.cond).map((d) => d.name));
   const docs = (v.docs || []).filter(
     (d) => matchesQuery(v.filter, [d.name, d.title]) && (!v.review || review.has(d.name)),
