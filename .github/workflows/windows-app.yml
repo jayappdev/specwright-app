@@ -1,0 +1,54 @@
+# Runs the real app on Windows and screenshots the knowledge screens
+# (scripts/winshots). Temporary: for checking the app on Windows.
+name: windows-app
+on:
+  push:
+    branches: [main-9rouo6]
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the app
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          $flags = go run ./scripts/edition -features dashboards,knowledge,chats,askai,automate,aidesigner
+          wails build -ldflags "$flags"
+          Get-ChildItem build/bin
+      - name: The fake agent and a project
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\fake, C:\ws\docs\policy | Out-Null
+          go build -tags e2e -o C:\fake\claude.exe ./e2e/fakeclaude
+          Copy-Item scripts/winshots/rules.json C:\fake\rules.json
+          Set-Content -NoNewline C:\ws\docs\policy\refunds.md "# Refunds`n`nOpened items may be returned within 30 days. Refunds over 500 EUR need finance (rule FIN-7).`n`nThe refund job runs ``refund --order <id>`` nightly at 02:00.`n"
+          Set-Content -NoNewline C:\ws\docs\policy\shipping.md "# Shipping`n`nOrders ship within 2 days from the Berlin warehouse. Express costs 9 EUR.`n"
+          cd C:\ws; git init -q; git -c user.email=ci@example.com -c user.name=ci commit -q --allow-empty -m init
+      - name: Run it and take screenshots
+        shell: pwsh
+        run: |
+          npm install --no-save --prefix scripts/winshots playwright@1
+          $env:PATH = "C:\fake;$env:PATH"
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
+          $app = Start-Process -PassThru build/bin/WorkflowStudio.exe
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9222/json/version | Out-Null; break } catch { Start-Sleep 2 } }
+          node scripts/winshots/drive.mjs shots C:/ws
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
+          $bmp.Save("shots/99-desktop.png")
+          Copy-Item C:\fake\calls.jsonl shots/ -ErrorAction SilentlyContinue
+          Stop-Process $app -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
