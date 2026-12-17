@@ -101,13 +101,31 @@ async function prepare(kb) {
 }
 
 async function saveZip(kb) {
+  const c = cf(kb.id);
+  if (c.st?.stale > 0) {
+    const ok = await confirmDialog(
+      `${staleText(c.st)} The zip would have them as they were. Prepare them again first to include your changes.`,
+      { title: "Save the pages as they were?", ok: "Save them anyway" },
+    );
+    if (!ok) return;
+  }
   try {
     const path = await backend.ExportConfluence(kb.id);
-    if (path) toast(`Saved ${path}. Its README says how to publish the pages to Confluence.`);
+    if (path) {
+      toast(`Saved ${path}. Its README says how to publish the pages to Confluence.`);
+      c.st = await backend.ConfluenceStatus(kb.id);
+      update();
+    }
   } catch (e) {
     toast(errMsg(e), "error");
   }
 }
+
+// staleText: which prepared pages are older than their sections
+const staleText = (st) =>
+  st.replan
+    ? "Sections were added, removed or renamed since these pages were prepared, so the pages are older than your knowledge base."
+    : `${st.stale} of the pages ${st.stale === 1 ? "is" : "are"} older than the sections ${st.stale === 1 ? "it is" : "they are"} written from: you changed them since.`;
 
 // the tree: the master index, then each top page with the pages under it
 function treeRows(pages) {
@@ -222,6 +240,20 @@ export function ConfluencePanel({ kb }) {
         )}
       </div>
       {st?.error && <div className="banner warn">{st.error}</div>}
+      {!running && st?.stale > 0 && (
+        <div className="banner warn">
+          {staleText(st)} Choose <b>Prepare again</b> to write them from your latest sections; pages that did
+          not change are kept.
+        </div>
+      )}
+      {!running && st?.exported && (
+        <p className="muted kconf-sum">
+          Last saved as a zip {ago(st.exportedAt)}: <code className="inline-code">{st.exported}</code>
+          {st.finished && new Date(st.exportedAt) < new Date(st.finished)
+            ? ". The pages were prepared again after that: save the zip again to include them."
+            : ""}
+        </p>
+      )}
       {pages.length > 0 && (
         <>
           <p className="muted kconf-sum">

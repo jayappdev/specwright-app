@@ -238,8 +238,32 @@ export function kbSectionMethods(db, persist, wait) {
       }));
     });
   };
+  // a page as it is now, before it changes (kbversions.go)
+  const keep = (d, why) => {
+    const text = db.files[d.file] || "";
+    if (!text.trim()) return;
+    const vs = ((db.kbVersions ||= {})[d.file] ||= []);
+    if (vs.length && vs[0].text === text) return;
+    const at = now();
+    const { secs, level } = splitPage(text.replace(INDEX, "\n"));
+    vs.unshift({
+      id: `${at.replace(/\D/g, "")}${vs.length}-${why}`,
+      at,
+      why,
+      size: text.length,
+      sections: secs.map((s) => parseSection(s, level).sec.title),
+      text,
+    });
+    vs.splice(30);
+  };
+  const versionsOf = (id, name) => {
+    const d = ((db.condense || {})[id]?.docs || []).find((x) => x.name === name && x.file);
+    if (!d) throw new Error(name + " is not condensed");
+    return { d, vs: (db.kbVersions || {})[d.file] || [] };
+  };
   const change = (id, name, index, st, fn) => {
     const p = page(id, name);
+    keep(p.d, "edit");
     if (index !== -1 && (index < 0 || index >= p.secs.length || stamp(p.secs[index]) !== st))
       throw new Error("this section changed since you opened it: open it again");
     const secs = fn(p.secs, p.level);
@@ -305,6 +329,7 @@ export function kbSectionMethods(db, persist, wait) {
       const sp = splitPage(text);
       if (!sp.secs.length)
         throw new Error("the page needs at least one section: start each with a ## heading");
+      keep(p.d, "edit");
       db.files[p.d.file] = withIndex(p.d, sp.head, sp.secs, sp.level || 2);
       p.d.edited = now();
       p.d.size = db.files[p.d.file].length;
@@ -339,14 +364,33 @@ export function kbSectionMethods(db, persist, wait) {
         lost: String(note || "").includes("shorter") ? ["02:00"] : [],
       };
     },
-    async RedoKBSection(id, doc, index, st, note) {
+    async KBPageVersions(id, doc) {
+      return clone(versionsOf(id, doc).vs.map(({ text, ...v }) => v));
+    },
+    async KBPageVersionText(id, doc, vid) {
+      const v = versionsOf(id, doc).vs.find((x) => x.id === vid);
+      if (!v) throw new Error("that version is no longer kept");
+      return clone({ ...v, text: stripMarkers(v.text.replace(INDEX, "\n")) });
+    },
+    async RestoreKBPage(id, doc, vid) {
+      const { d, vs } = versionsOf(id, doc);
+      const v = vs.find((x) => x.id === vid);
+      if (!v) throw new Error("that version is no longer kept");
+      keep(d, "restore");
+      db.files[d.file] = v.text;
+      d.edited = now();
+      d.size = v.text.length;
+      persist();
+      return clone(list(id, d.doc || d.name));
+    },
+    async RedoKBSection(id, doc, index, st, note, draft) {
       const p = page(id, doc);
       if (index < 0 || index >= p.secs.length || stamp(p.secs[index]) !== st)
         throw new Error("this section changed since you opened it: open it again");
-      const { sec } = parseSection(p.secs[index], p.level);
+      const { sec } = parseSection(String(draft || "").trim() || p.secs[index], p.level || 2);
       await wait(1200);
       const extra = String(note || "").trim();
-      return {
+      const r = {
         section: {
           ...sec,
           doc,
@@ -361,6 +405,8 @@ export function kbSectionMethods(db, persist, wait) {
         },
         lost: index === 0 ? ["FIN-7"] : [],
       };
+      r.draft = compose(r.section, p.level || 2);
+      return r;
     },
   };
 }

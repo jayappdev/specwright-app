@@ -130,6 +130,9 @@ func TestPrepareConfluence(t *testing.T) {
 			t.Errorf("no %s in %v", n, names)
 		}
 	}
+	if st, _ := h.ConfluenceStatus(kb.ID); st.Exported != zp || st.ExportedAt.IsZero() || st.Stale != 0 || st.Replan {
+		t.Fatalf("after the zip: %+v", st)
+	}
 	// again, nothing changed: no AI call
 	calls.Store(0)
 	h.PrepareConfluence(kb.ID, nil)
@@ -141,8 +144,12 @@ func TestPrepareConfluence(t *testing.T) {
 		"## Refund request\nA refund request means a customer's ask for money back; it is open, approved or paid.\n\n" +
 		"## Refund API\nThe refund service takes `POST /v1/refunds` with a JSON body; the `refund` table keeps its `status` column.\n")
 	h.IndexKnowledgeBase(kb.ID)
+	// the prepared page is older than its section now, and says so
+	if st, _ := h.ConfluenceStatus(kb.ID); st.Stale != 1 || st.Replan {
+		t.Fatalf("stale: %d %v", st.Stale, st.Replan)
+	}
 	h.PrepareConfluence(kb.ID, nil)
-	if st = wait(); calls.Load() != 1 || st.Total != 1 {
+	if st = wait(); calls.Load() != 1 || st.Total != 1 || st.Stale != 0 || st.Exported != zp {
 		t.Fatalf("%d calls %+v", calls.Load(), st)
 	}
 	// business only: planned again, technical pages gone

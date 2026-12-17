@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,6 +71,15 @@ type ConfluenceState struct {
 	// Planned: the sections the tree was planned from (their keys), to
 	// plan again only when they change
 	Planned []string `json:"planned,omitempty"`
+	// Stale: prepared pages that are older than the sections they are
+	// written from (you edited or condensed them since); Replan: sections
+	// were added, removed or renamed since, so the pages are planned again.
+	// Both are worked out when read, never stored.
+	Stale  int  `json:"stale,omitempty"`
+	Replan bool `json:"replan,omitempty"`
+	// Exported: where the pages' zip was last saved, and when
+	Exported   string    `json:"exported,omitempty"`
+	ExportedAt time.Time `json:"exportedAt,omitzero"`
 }
 
 // ConfluencePlan says what preparing would read, before it starts.
@@ -274,7 +284,43 @@ func (h *Hub) ConfluenceStatus(id string) (ConfluenceState, error) {
 	if j := confluenceJobs[root+"\x00"+id]; j != nil {
 		return j.snapshot(), nil
 	}
-	return loadConfluence(root, id), nil
+	st := loadConfluence(root, id)
+	h.markStale(root, &st)
+	return st, nil
+}
+
+// markStale says which prepared pages are older than the sections they
+// were written from: prepared pages stay as they were until you prepare
+// them again, and without this they look current after you edit.
+func (h *Hub) markStale(root string, st *ConfluenceState) {
+	st.Stale, st.Replan = 0, false
+	if len(st.Tree.Pages) == 0 {
+		return
+	}
+	list := h.loadKBs(root)
+	i := slicesIndex(list, st.KB)
+	if i < 0 {
+		return
+	}
+	secs, src, err := h.kbSections(root, list[i])
+	if err != nil {
+		return
+	}
+	secs = keepKinds(secs, confluenceKinds(st.Kinds))
+	keys := make([]string, len(secs))
+	byKey := make(map[string]kbSection, len(secs))
+	for i, s := range secs {
+		keys[i], byKey[s.Key] = s.Key, s
+	}
+	if src != st.Source || !slices.Equal(st.Planned, keys) {
+		st.Replan, st.Stale = true, len(st.Tree.Pages)
+		return
+	}
+	for _, p := range st.Tree.Pages {
+		if p.Stamp != "" && p.Stamp != pageStamp(st.Tree, p, byKey) {
+			st.Stale++
+		}
+	}
 }
 
 // snapshot: the state with the AI calls' progress (under condenseMu)
@@ -924,5 +970,16 @@ func (h *Hub) ExportConfluence(id, path string) (string, error) {
 	if err := fsutil.WriteFileAtomic(path, b.Bytes(), 0o644); err != nil {
 		return "", err
 	}
+	// where it went, to show it again later (a toast is gone once you
+	// leave the screen)
+	condenseMu.Lock()
+	if confluenceJobs[root+"\x00"+id] == nil {
+		kept := loadConfluence(root, id)
+		kept.Exported, kept.ExportedAt = path, time.Now()
+		if err := saveConfluence(root, kept); err != nil {
+			slog.Warn("keeping where the Confluence zip went", "kb", id, "err", err)
+		}
+	}
+	condenseMu.Unlock()
 	return path, nil
 }

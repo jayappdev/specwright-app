@@ -50,6 +50,16 @@ textarea {
   width: 100%;
   resize: vertical;
 }
+/* The text cursor in a box: always the page's text colour (a box can
+   inherit a colour that hides it), and selectable even inside an area
+   that turns selection off; WebKit hides the cursor there. */
+input,
+textarea,
+[contenteditable="true"] {
+  caret-color: var(--fg);
+  -webkit-user-select: text;
+  user-select: text;
+}
 .field {
   display: flex;
   flex-direction: column;

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,5 +145,92 @@ func TestCondenseKeepsEdited(t *testing.T) {
 	}
 	if secs, _ := h.KBSections(kb, doc); titles(secs) != "Returns | Refund job" {
 		t.Fatalf("condensed again: %s", titles(secs))
+	}
+}
+
+func TestKBPageVersions(t *testing.T) {
+	h, kb, doc := condensedKB(t)
+	if vs, err := h.KBPageVersions(kb, doc); err != nil || len(vs) != 0 {
+		t.Fatalf("%v %+v", err, vs)
+	}
+	secs, _ := h.KBSections(kb, doc)
+	// a change keeps the page as it was
+	if _, err := h.RemoveKBSection(kb, doc, 1, secs[1].Stamp); err != nil {
+		t.Fatal(err)
+	}
+	vs, err := h.KBPageVersions(kb, doc)
+	if err != nil || len(vs) != 1 || vs[0].Why != "edit" || strings.Join(vs[0].Sections, " | ") != "Returns | Refund job" {
+		t.Fatalf("%v %+v", err, vs)
+	}
+	v, err := h.KBPageVersionText(kb, doc, vs[0].ID)
+	if err != nil || !strings.Contains(v.Text, "## Refund job") || strings.Contains(v.Text, "<!--") {
+		t.Fatalf("%v %q", err, v.Text)
+	}
+	if _, err := h.KBPageVersionText(kb, doc, "../condensed.json"); err == nil {
+		t.Fatal("a path outside the versions was read")
+	}
+	// putting it back keeps the page as it is now, so it can be undone
+	got, err := h.RestoreKBPage(kb, doc, vs[0].ID)
+	if err != nil || titles(got) != "Returns | Refund job" {
+		t.Fatalf("%v %s", err, titles(got))
+	}
+	vs, _ = h.KBPageVersions(kb, doc)
+	if len(vs) != 2 || vs[0].Why != "restore" || strings.Join(vs[0].Sections, " | ") != "Returns" {
+		t.Fatalf("%+v", vs)
+	}
+	// condensing again (your edits redone) keeps the page as it was too
+	os.WriteFile(filepath.Join(h.Root(), "policy", "refunds.md"), []byte("# Refunds\n\nOpened items may be returned within 45 days.\n"), 0o644)
+	if _, err := h.IndexKnowledgeBase(kb); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.CondenseKnowledgeBase(kb, true); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; ; i++ {
+		if st, _ := h.CondenseStatus(kb); !st.Running {
+			break
+		}
+		if i > 300 {
+			t.Fatal("still condensing")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if vs, _ = h.KBPageVersions(kb, doc); len(vs) < 3 || vs[0].Why != "condense" {
+		t.Fatalf("%+v", vs)
+	}
+}
+
+func TestKBPageVersionsPruned(t *testing.T) {
+	h, kb, doc := condensedKB(t)
+	for i := 0; i < kbVersionKeep+5; i++ {
+		secs, _ := h.KBSections(kb, doc)
+		e := KBSectionEdit{KB: kb, Doc: doc, Index: 0, Stamp: secs[0].Stamp, Title: secs[0].Title, Kind: secs[0].Kind, Type: secs[0].Type, Body: fmt.Sprintf("Version %d.", i)}
+		if _, err := h.SaveKBSection(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if vs, _ := h.KBPageVersions(kb, doc); len(vs) != kbVersionKeep {
+		t.Fatalf("%d versions kept", len(vs))
+	}
+}
+
+func TestRedoKBSectionImprove(t *testing.T) {
+	h, kb, doc := condensedKB(t)
+	secs, _ := h.KBSections(kb, doc)
+	var prompt string
+	condenseCall = func(_ *Hub, _ context.Context, p string, c sideCall) (string, string, store.Usage, error) {
+		prompt = p
+		return "## Refund job\n<!-- kb: technical runbook | summary: Nightly -->\n\nRuns nightly at 02:00, with an example.", "run-2", store.Usage{}, nil
+	}
+	draft := "## Refund job\n<!-- kb: technical runbook -->\n\nDRAFT-TEXT runs nightly."
+	r, err := h.RedoKBSection(kb, doc, 1, secs[1].Stamp, "add an example", draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(prompt, "DRAFT-TEXT") || !strings.Contains(prompt, "THE NEW VERSION YOU WROTE BEFORE") || !strings.Contains(prompt, "add an example") {
+		t.Fatalf("prompt: %s", prompt)
+	}
+	if !strings.Contains(r.Draft, "with an example") {
+		t.Fatalf("draft: %q", r.Draft)
 	}
 }

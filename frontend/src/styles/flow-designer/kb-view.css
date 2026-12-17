@@ -557,3 +557,52 @@
   margin-top: 0;
   padding-top: 0;
 }
+
+/* Redo with AI: the note to improve the new version further */
+.kbs-more {
+  margin-top: 10px;
+}
+
+/* Earlier versions of a condensed page */
+.kbs-versions {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kbs-versions > li {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.kbs-versions > li.on {
+  border-color: var(--accent);
+}
+.kbs-version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kbs-version-secs {
+  display: block;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 520px;
+}
+.kbs-version-actions {
+  display: flex;
+  gap: 6px;
+}
+.kbs-version-text {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  max-height: 360px;
+  overflow: auto;
+}

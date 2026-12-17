@@ -445,13 +445,21 @@ export function PaneHandle({
       sign = edge === "right" ? 1 : -1;
     document.body.classList.add("pane-dragging");
     const move = (ev) => set(w0 + sign * (ev.clientX - x0));
+    // The drag ends however the pointer goes: released outside the
+    // window, taken by the system, or the window losing focus. Left on,
+    // "pane-dragging" turns off text selection, which hides the cursor in
+    // text boxes.
     const up = () => {
       document.body.classList.remove("pane-dragging");
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", up);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("blur", up);
   };
   const key = (e) => {
     const step = e.shiftKey ? 48 : 16,

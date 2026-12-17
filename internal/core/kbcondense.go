@@ -550,6 +550,9 @@ func (h *Hub) CondenseKnowledgeBase(id string, redoEdited bool) (CondenseState, 
 			keep = append(keep, d)
 			continue
 		}
+		if ok {
+			keepVersion(root, id, d, "condense") // condensing it again replaces it
+		}
 		todo = append(todo, s)
 	}
 	st.Docs, st.Total = keep, len(todo)
@@ -568,6 +571,7 @@ func (h *Hub) CondenseKnowledgeBase(id string, redoEdited bool) (CondenseState, 
 			}
 		}
 		if gone[name] {
+			keepVersion(root, id, d, "remove")
 			_ = os.Remove(filepath.Join(root, filepath.FromSlash(d.File)))
 		}
 	}
