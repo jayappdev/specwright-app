@@ -1,5 +1,6 @@
 # Flow Studio guide
 
+- [Install an agent CLI](agent-cli.md): GitHub Copilot CLI or Claude Code on Windows or a Mac, signing in, the office proxy.
 - [What Flow Studio is made of](overview.md): the stack, Spec Kit, where files are kept.
 - [Tools](tools.md): tools and their dependencies, the corporate proxy, credentials, permissions, models.
 - [Built-in tools](builtin-tools.md): the tools compiled into the app (the list is generated).
