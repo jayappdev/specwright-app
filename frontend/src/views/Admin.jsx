@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { confirmDialog, askText } from "../Dialog.jsx";
 import { backend } from "../api/backend.js";
 import { EmptyState, LearnMore, Skeleton } from "../ui.jsx";
-import { S, update, toast, errMsg, refreshAdmin, refreshExtensions, saveText } from "../store.js";
+import { S, update, toast, errMsg, refreshAdmin, refreshExtensions, saveText, openText } from "../store.js";
 import { Icon, Card } from "../ui.jsx";
 import { openTool, newManagedTool } from "./tools/model.jsx";
 
@@ -406,23 +406,21 @@ function ManagedCard({ a }) {
         <button className="btn secondary" disabled={!a.unlocked} onClick={() => newManagedTool(true)}>
           Write one myself
         </button>
-        <label
-          className={"btn secondary" + (a.unlocked ? "" : " disabled")}
+        <button
+          className="btn secondary"
+          disabled={!a.unlocked}
           title="A tool file (*.tools.json, as Tools › Export writes, or one of library/tools): open it in the tool editor, test it and publish it"
+          onClick={async () => {
+            try {
+              const f = await openText("Import a tool file to publish");
+              if (f) await publishFromFile(f.text);
+            } catch (e) {
+              toast(errMsg(e), "error");
+            }
+          }}
         >
           Import a tool file to publish…
-          <input
-            type="file"
-            accept=".json,application/json"
-            hidden
-            disabled={!a.unlocked}
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) await publishFromFile(await f.text());
-            }}
-          />
-        </label>
+        </button>
         {!a.unlocked && a.hasKey && (
           <span className="muted">
             <button

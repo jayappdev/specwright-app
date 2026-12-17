@@ -101,8 +101,16 @@ func TestAgentOutwardAsks(t *testing.T) {
 func TestNotifyDesktop(t *testing.T) {
 	h, _ := flowHub(t)
 	old := notifyCommand
-	var shown []string
-	notifyCommand = func(title, msg string) error { shown = append(shown, title+"|"+msg); return nil }
+	// the notification is shown from its own goroutine
+	var mu sync.Mutex
+	var shownList []string
+	notifyCommand = func(title, msg string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		shownList = append(shownList, title+"|"+msg)
+		return nil
+	}
+	shown := func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), shownList...) }
 	t.Cleanup(func() { notifyCommand = old })
 	sub, stop := h.Bus.Subscribe(16, func(e bus.Event) bool { return e.Type == "notify" })
 	defer stop()
@@ -119,8 +127,8 @@ func TestNotifyDesktop(t *testing.T) {
 		}
 	}
 	time.Sleep(100 * time.Millisecond)
-	if len(shown) != 1 || shown[0] != "Nightly|All tests passed" {
-		t.Fatal(shown)
+	if s := shown(); len(s) != 1 || s[0] != "Nightly|All tests passed" {
+		t.Fatal(s)
 	}
 	// while you use the app, its own message is enough: no OS notification
 	// over the window
@@ -129,8 +137,8 @@ func TestNotifyDesktop(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(100 * time.Millisecond)
-	if len(shown) != 1 {
-		t.Fatalf("notified while the window has the focus: %v", shown)
+	if s := shown(); len(s) != 1 {
+		t.Fatalf("notified while the window has the focus: %v", s)
 	}
 }
 

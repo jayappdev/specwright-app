@@ -5,7 +5,7 @@ import { loadLayout } from "../../listLayout.jsx";
 import { stepRef, toolRef, isBuiltin, loopInfo, uniqueTitle } from "../../lib/flowNames.js";
 import { confirmDialog, askText } from "../../Dialog.jsx";
 import { backend } from "../../api/backend.js";
-import { S, update, toast, errMsg, saveText } from "../../store.js";
+import { S, update, toast, errMsg, saveText, openText } from "../../store.js";
 import { ToolIcon } from "../../ToolTile.jsx";
 
 export const NODE_W = 216,
@@ -573,9 +573,12 @@ export async function newFlow() {
   }
 }
 
-export async function importFlow(file) {
+// importFlow asks for an exported flow file and adds it to the project.
+export async function importFlow() {
   try {
-    const st = await backend.ImportFlow(await file.text());
+    const file = await openText("Import a flow");
+    if (!file) return;
+    const st = await backend.ImportFlow(file.text);
     await loadList();
     await openFlow(st.flow.id);
     toast(`Imported ${st.flow.name}.` + (st.notes?.length ? " " + st.notes.join(" · ") : ""));

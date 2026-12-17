@@ -1007,6 +1007,31 @@ export async function saveText(name, text, type = "text/plain") {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// openText asks for a text file to import and reads it: { name, text }, or
+// null when cancelled. The desktop app uses its own file dialog
+// (App.OpenTextFile), not a page file input: on Windows that one runs in
+// WebView2 and could close the app; the browser preview uses an input.
+export async function openText(title, accept = ".json") {
+  if (backend.kind === "desktop") {
+    const pattern = accept
+      .split(",")
+      .map((e) => "*" + e.trim())
+      .join(";");
+    return backend.OpenTextFile(title, accept ? pattern : "");
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      resolve(f ? { name: f.name, text: await f.text() } : null);
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
 // Download the project (the Spec Kit project folder, with the skills, rules
 // and diagrams it uses) as a zip.
 export async function downloadProjectZip(withContext = true) {

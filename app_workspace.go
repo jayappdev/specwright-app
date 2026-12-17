@@ -4,7 +4,9 @@ package main
 // itself, its start and its shutdown stay in app.go.
 
 import (
+	"fmt"
 	"os"
+	"path/filepath"
 	"workflowstudio/internal/features"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -94,6 +96,48 @@ func (a *App) PickDiagram(kind string) (string, error) {
 		return "", err
 	}
 	return ok(a.hub.ImportDiagram(kind, f))
+}
+
+// TextFile is a text file the user chose, read for the UI.
+type TextFile struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
+// maxOpenText caps OpenTextFile: imports are JSON a person exported.
+const maxOpenText = 32 << 20
+
+// OpenTextFile asks for a file and reads it (nil when cancelled); pattern
+// filters the list (e.g. "*.json"). Imports use it rather than a page's
+// file input: on Windows that runs WebView2's own chooser on the window's
+// thread, where a crash (in it, or in a shell extension a managed laptop
+// loads into every file dialog) closed the whole app. This dialog is the
+// one the app's other pickers use, and Go reads the file.
+func (a *App) OpenTextFile(title, pattern string) (*TextFile, error) {
+	o := runtime.OpenDialogOptions{Title: title}
+	if pattern != "" {
+		o.Filters = []runtime.FileFilter{{DisplayName: pattern, Pattern: pattern}, {DisplayName: "All files", Pattern: "*.*"}}
+	}
+	p, err := runtime.OpenFileDialog(a.ctx, o)
+	if err != nil || p == "" {
+		return nil, err
+	}
+	return readTextFile(p)
+}
+
+func readTextFile(p string) (*TextFile, error) {
+	st, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if st.Size() > maxOpenText {
+		return nil, fmt.Errorf("%s is too large to import (%d MB; at most %d MB)", filepath.Base(p), st.Size()>>20, maxOpenText>>20)
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return nil, err
+	}
+	return &TextFile{Name: filepath.Base(p), Text: string(b)}, nil
 }
 
 // SaveTextFile asks where to save text produced by the UI (exports, CSV, JSONL).

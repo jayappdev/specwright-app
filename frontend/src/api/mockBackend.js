@@ -4897,6 +4897,10 @@ export function createMockBackend(methods) {
     async SaveTextFile() {
       return "";
     },
+    // the preview picks files with the page's own input (store.js openText)
+    async OpenTextFile() {
+      return null;
+    },
     async Compile() {
       const javaFiles = Object.keys(db.files).filter(
         (p) => p.endsWith(".java") && p.includes("/main/"),

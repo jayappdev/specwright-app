@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { backend } from "../api/backend.js";
 import { Linkify } from "../FileLinks.jsx";
-import { S, update, saveProfile, toast, call, saveText, openWorkspace } from "../store.js";
+import { S, update, saveProfile, toast, call, saveText, openWorkspace, openText, errMsg } from "../store.js";
 import { newWindow, forgetFolder, folderName } from "../windows.js";
 import { Icon, Seg, Chip, Card } from "../ui.jsx";
 import { newTool, openTool } from "./tools/model.jsx";
@@ -443,8 +443,10 @@ export function Wizard() {
     update();
     saveProfile();
   };
-  const importRules = (f) =>
-    f.text().then((t) => {
+  const importRules = () =>
+    openText("Import rules", ".json,.md").then((f) => {
+      if (!f) return;
+      const t = f.text;
       let r;
       try {
         r = JSON.parse(t);
@@ -680,15 +682,12 @@ export function Wizard() {
               >
                 Export
               </button>
-              <label className="btn secondary" style={{ display: "inline-block" }}>
+              <button
+                className="btn secondary"
+                onClick={() => importRules().catch((e) => toast(errMsg(e), "error"))}
+              >
                 Import
-                <input
-                  type="file"
-                  accept=".json,.md"
-                  className="hidden-input"
-                  onChange={(e) => e.target.files[0] && importRules(e.target.files[0])}
-                />
-              </label>
+              </button>
               <button
                 className="btn secondary"
                 onClick={() => saveText("codegen-rules.md", rulesToMd(p.rules), "text/markdown")}
