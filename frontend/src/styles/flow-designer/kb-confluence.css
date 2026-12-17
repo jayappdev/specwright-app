@@ -37,41 +37,18 @@
   font-size: 12px;
   margin: 0 0 8px;
 }
-.kbv-conf-btn.on {
-  border-color: var(--ok);
-}
+
 .kconf {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 12px 14px;
-  margin: 0 0 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.kconf-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.kconf-head h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 650;
-}
-.kconf-intro,
-.kconf-src,
+
 .kconf-sum {
   margin: 0;
   font-size: 13px;
 }
-.kconf-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
+
 .kconf-kinds {
   display: flex;
   gap: 12px;
@@ -164,4 +141,76 @@
   .kconf-tree {
     max-height: 200px;
   }
+}
+
+/* the steps: choose, prepare, save, publish */
+.kconf-steps {
+  list-style: none;
+  counter-reset: kconf;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kconf-step {
+  counter-increment: kconf;
+  position: relative;
+  padding: 10px 0 12px 36px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.kconf-step::before {
+  content: counter(kconf);
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--btn-fg, #fff);
+  background: var(--btn-bg, var(--focus));
+}
+.kconf-step:last-child {
+  border-bottom: 0;
+}
+.kconf-step p {
+  margin: 0;
+}
+.kconf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.kconf-what summary {
+  cursor: pointer;
+  color: var(--link, inherit);
+  font-size: 12px;
+}
+.kconf-publish {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.kconf-publish ol {
+  margin: 0;
+  padding-left: 18px;
+}
+.kconf-cmd {
+  margin: 0;
+  max-width: 100%;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--code-bg, var(--surface));
+  border: 1px solid var(--border);
+  font-size: 12px;
 }

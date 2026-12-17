@@ -338,3 +338,8 @@
   margin: 0;
   font-size: 13px;
 }
+
+/* inside a knowledge base's Review tab */
+.cr-embedded {
+  height: auto;
+}

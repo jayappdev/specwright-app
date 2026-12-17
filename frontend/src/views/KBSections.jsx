@@ -11,12 +11,14 @@
 // their titles), or by the AI, whose new sections you see before using
 // them. Every change rewrites the page's "On this page" list, the
 // knowledge base's contents and its search, on the backend.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { backend } from "../api/backend.js";
 import { toast, errMsg } from "../store.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { AiProgress } from "../AiProgress.jsx";
+import { Menu } from "../ui.jsx";
+import { openPreview } from "../FileLinks.jsx";
 import { KINDS, TYPES, kindLabel } from "./kbview.js";
 
 // Ask AI, at the run that wrote a new version (loaded on use)
@@ -35,9 +37,9 @@ const draftOf = (s) => ({
   body: s?.body || "",
 });
 
-// KBSections: kb is the knowledge base's id, name the document's;
-// onChanged reloads the page around it (its size, what it may lack)
-export function KBSections({ kb, name, markdown, onChanged }) {
+// KBSections: kb is the knowledge base's id, name the document's, file
+// its condensed file; onChanged reloads the page around it (its size, what it may lack)
+export function KBSections({ kb, name, file, markdown, onChanged }) {
   const [secs, setSecs] = useState(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState(""); // "<doc>#<index>": the card being edited or redone
@@ -46,11 +48,15 @@ export function KBSections({ kb, name, markdown, onChanged }) {
   const [note, setNote] = useState("");
   const [more, setMore] = useState(""); // what else the AI's new version should change
   const [busy, setBusy] = useState(false);
-  const [redo, setRedo] = useState(null); // the AI's new version
+  const [redos, setRedos] = useState([]); // the AI's new versions, the latest last
+  const [redoAt, setRedoAt] = useState(0); // the one you are looking at
   const [whole, setWhole] = useState(false); // the page as it is, not as cards
   const [addAt, setAddAt] = useState(-1); // where "add" puts the new section (-1: the end)
   const [pageDoc, setPageDoc] = useState(""); // the page being cut into sections again
   const [proposal, setProposal] = useState(null); // the AI's new sections
+  const [drag, setDrag] = useState(""); // the card being dragged, for its look
+  const dragged = useRef(""); // the same, read by drop before a render
+  const [over, setOver] = useState(""); // the card it would go to
 
   useEffect(() => {
     let live = true;
@@ -69,7 +75,7 @@ export function KBSections({ kb, name, markdown, onChanged }) {
 
   const keyOf = (s) => s.doc + "#" + s.index;
   const close = () => (
-    setOpen(""), setMode(""), setRedo(null), setNote(""), setPageDoc(""), setProposal(null), setAddAt(-1)
+    setOpen(""), setMode(""), setRedos([]), setNote(""), setPageDoc(""), setProposal(null), setAddAt(-1)
   );
   const done = (list, msg) => {
     setSecs(list || []);
@@ -78,13 +84,14 @@ export function KBSections({ kb, name, markdown, onChanged }) {
     onChanged?.();
   };
 
-  const edit = (s) => (setOpen(keyOf(s)), setMode("edit"), setDraft(draftOf(s)), setRedo(null));
-  const startRedo = (s) => (setOpen(keyOf(s)), setMode("redo"), setNote(""), setMore(""), setRedo(null));
-  // add: a new section after s (none: at the end of the last page)
-  const add = (s) => {
-    const near = s || secs[secs.length - 1];
-    setOpen((near?.doc || "") + "#-1");
-    setAddAt(s ? s.index + 1 : -1);
+  const edit = (s) => (setOpen(keyOf(s)), setMode("edit"), setDraft(draftOf(s)), setRedos([]));
+  const startRedo = (s) => (setOpen(keyOf(s)), setMode("redo"), setNote(""), setMore(""), setRedos([]));
+  // add: a new section after s (none: at the end of the last page, or
+  // at "at" of doc, from the gap between two cards)
+  const add = (s, doc, at) => {
+    const near = s || (doc ? secs.find((x) => x.doc === doc) : secs[secs.length - 1]);
+    setOpen((doc || near?.doc || "") + "#-1");
+    setAddAt(at ?? (s ? s.index + 1 : -1));
     setMode("add");
     setDraft(draftOf({ kind: near?.kind, type: near?.type }));
   };
@@ -143,11 +150,10 @@ export function KBSections({ kb, name, markdown, onChanged }) {
   };
 
   // runRedo: the AI writes the section again from the original; with
-  // improve, it changes its new version as your next note asks, so you
-  // can improve it step by step before using it
+  // improve, it changes the new version you are looking at as your next
+  // note asks. Every version it wrote stays, to go back to with ‹ ›.
   const runRedo = async (s, improve) => {
     setBusy(true);
-    if (!improve) setRedo(null);
     try {
       const r = await backend.RedoKBSection(
         kb,
@@ -155,9 +161,11 @@ export function KBSections({ kb, name, markdown, onChanged }) {
         s.index,
         s.stamp,
         improve ? more : note,
-        improve ? redo?.draft || "" : "",
+        improve ? redos[redoAt]?.draft || "" : "",
       );
-      setRedo(r);
+      const all = [...redos, { ...r, note: improve ? more : note }];
+      setRedos(all);
+      setRedoAt(all.length - 1);
       if (improve) setMore("");
     } catch (e) {
       toast(errMsg(e), "error");
@@ -177,35 +185,73 @@ export function KBSections({ kb, name, markdown, onChanged }) {
 
   let lastPart = null;
   const parts = new Set(secs.map((x) => x.doc)).size > 1; // a long document's parts: each its own page
+  const idle = !busy && !mode;
+  const redoing = mode === "redo" ? secs.find((x) => keyOf(x) === open) : null;
+  // drop: a dragged card goes where the one it is dropped on is (same page only)
+  const drop = (s) => (e) => {
+    e.preventDefault();
+    setOver("");
+    const from = secs.find((x) => keyOf(x) === dragged.current);
+    dragged.current = "";
+    setDrag("");
+    if (from && from.doc === s.doc && from.index !== s.index) move(from, s.index);
+  };
+  // the form for a new section, where it goes
+  const addForm = (at, doc) =>
+    mode === "add" && addAt === at && open === doc + "#-1" ? (
+      <section className="kbs-card on">
+        <SectionForm
+          draft={draft}
+          setDraft={setDraft}
+          busy={busy}
+          ok="Add the section"
+          onSave={() => save({ doc, index: -1, stamp: "", at }, draft)}
+          onCancel={close}
+        />
+      </section>
+    ) : null;
+  // a thin gap between cards: hovering it offers a new section there
+  const gap = (doc, at, after) =>
+    idle && !whole ? (
+      <button
+        type="button"
+        className="kbs-gap"
+        onClick={() => add(after, doc, at)}
+        aria-label={after ? `Add a section after ${after.title}` : "Add a section at the top"}
+      >
+        <span>+ Add a section here</span>
+      </button>
+    ) : null;
+
   return (
     <div className="kbs">
       <div className="kbs-bar">
-        <b>
+        <b
+          className="kbs-count"
+          title="Each section is one topic: what the AI finds when it searches. Changes rewrite the page's list and search."
+        >
           {secs.length} section{secs.length === 1 ? "" : "s"}
         </b>
-        <span className="muted">
-          Edit, move, remove or write again any section; the page's list and search follow.
-        </span>
+        {!parts && (
+          <PageActions
+            doc={secs[0].doc}
+            busy={!idle}
+            onEdit={editPage}
+            onResection={startResection}
+            onVersions={showVersions}
+          />
+        )}
         <span className="kbs-bar-end">
-          <button className="btn secondary btn-sm" onClick={() => setWhole(!whole)} aria-pressed={whole}>
-            {whole ? "Show as sections" : "Show the whole page"}
-          </button>
-          {!whole && (
-            <button className="btn secondary btn-sm" onClick={() => add()} disabled={busy || !!mode}>
-              + Add a section
-            </button>
-          )}
+          <Menu
+            label="More for this page"
+            items={[
+              [whole ? "Show as sections" : "Show the whole page", () => setWhole(!whole)],
+              !whole && ["Add a section at the end", () => add(null), { disabled: !idle }],
+              file && ["Open the file", () => openPreview(file)],
+            ]}
+          />
         </span>
       </div>
-      {!whole && !parts && (
-        <PageActions
-          doc={secs[0].doc}
-          busy={busy || !!mode}
-          onEdit={editPage}
-          onResection={startResection}
-          onVersions={showVersions}
-        />
-      )}
 
       {mode === "page" || mode === "resection" || mode === "versions" ? (
         <section className="kbs-card on kbs-page">
@@ -241,12 +287,13 @@ export function KBSections({ kb, name, markdown, onChanged }) {
       ) : whole ? (
         page
       ) : (
-        <>
+        <div className="kbs-layout">
           <nav className="kbs-toc" aria-label="On this page">
             {secs.map((s) => (
               <a
                 key={keyOf(s)}
                 href={"#kbs-" + s.anchor}
+                title={s.summary || s.title}
                 onClick={(e) => {
                   e.preventDefault();
                   document
@@ -260,146 +307,151 @@ export function KBSections({ kb, name, markdown, onChanged }) {
             ))}
           </nav>
 
-          {secs.map((s, i) => {
-            const k = keyOf(s);
-            const partHead =
-              s.part && s.part !== lastPart ? (
-                <div className="kbs-part-head">
-                  <h3 className="kbs-part">{(lastPart = s.part)}</h3>
-                  {parts && (
-                    <PageActions
-                      doc={s.doc}
-                      busy={busy || !!mode}
-                      onEdit={editPage}
-                      onResection={startResection}
-                      onVersions={showVersions}
-                    />
-                  )}
-                </div>
-              ) : null;
-            const here = open === k;
-            const prev = secs[i - 1],
-              next = secs[i + 1];
-            const adding = mode === "add" && open === s.doc + "#-1" && addAt === s.index + 1;
-            return (
-              <div key={k}>
-                {partHead}
-                <section className={"kbs-card" + (here ? " on" : "")} id={"kbs-" + k}>
-                  {here && mode === "edit" ? (
-                    <SectionForm
-                      draft={draft}
-                      setDraft={setDraft}
-                      busy={busy}
-                      ok="Save"
-                      onSave={() => save(s, draft)}
-                      onCancel={close}
-                    />
-                  ) : (
-                    <>
-                      <SectionHead s={s}>
-                        <button className="btn secondary btn-sm" onClick={() => edit(s)} disabled={busy}>
-                          Edit
-                        </button>
-                        <button className="btn secondary btn-sm" onClick={() => startRedo(s)} disabled={busy}>
-                          Redo with AI
-                        </button>
-                        <button
-                          className="icon-btn"
-                          title="Move up"
-                          aria-label={`Move ${s.title} up`}
-                          disabled={busy || !!mode || prev?.doc !== s.doc}
-                          onClick={() => move(s, s.index - 1)}
-                        >
-                          ↑
-                        </button>
-                        <button
-                          className="icon-btn"
-                          title="Move down"
-                          aria-label={`Move ${s.title} down`}
-                          disabled={busy || !!mode || next?.doc !== s.doc}
-                          onClick={() => move(s, s.index + 1)}
-                        >
-                          ↓
-                        </button>
-                        <button
-                          className="btn secondary btn-sm"
-                          onClick={() => add(s)}
-                          disabled={busy || !!mode}
-                          aria-label={`Add a section below ${s.title}`}
-                        >
-                          + Below
-                        </button>
-                        <button
-                          className="btn secondary btn-sm danger-text"
-                          onClick={() => remove(s)}
-                          disabled={busy}
-                          aria-label={`Remove ${s.title}`}
-                        >
-                          Remove
-                        </button>
-                      </SectionHead>
-                      <div
-                        className="rich md kbs-body"
-                        dangerouslySetInnerHTML={{ __html: mdRender(s.body) }}
+          <div className="kbs-cards">
+            {secs.map((s, i) => {
+              const k = keyOf(s);
+              const prev = secs[i - 1],
+                next = secs[i + 1];
+              const first = !prev || prev.doc !== s.doc;
+              const partHead =
+                s.part && s.part !== lastPart ? (
+                  <div className="kbs-part-head">
+                    <h3 className="kbs-part">{(lastPart = s.part)}</h3>
+                    {parts && (
+                      <PageActions
+                        doc={s.doc}
+                        busy={!idle}
+                        onEdit={editPage}
+                        onResection={startResection}
+                        onVersions={showVersions}
                       />
-                    </>
-                  )}
-                  {here && mode === "redo" && (
-                    <Redo
-                      s={s}
-                      note={note}
-                      setNote={setNote}
-                      busy={busy}
-                      redo={redo}
-                      more={more}
-                      setMore={setMore}
-                      onRun={() => runRedo(s)}
-                      onImprove={() => runRedo(s, true)}
-                      onUse={() => save(s, draftOf(redo.section))}
-                      onEdit={() => (setMode("edit"), setDraft(draftOf(redo.section)), setRedo(null))}
-                      onCancel={close}
-                    />
-                  )}
-                </section>
-                {adding && (
-                  <section className="kbs-card on">
-                    <SectionForm
-                      draft={draft}
-                      setDraft={setDraft}
-                      busy={busy}
-                      ok="Add the section"
-                      onSave={() => save({ doc: s.doc, index: -1, stamp: "", at: addAt }, draft)}
-                      onCancel={close}
-                    />
+                    )}
+                  </div>
+                ) : null;
+              const here = open === k;
+              return (
+                <div key={k}>
+                  {partHead}
+                  {first && gap(s.doc, 0, null)}
+                  {first && addForm(0, s.doc)}
+                  <section
+                    className={
+                      "kbs-card" +
+                      (here ? " on" : "") +
+                      (drag === k ? " dragging" : "") +
+                      (over === k ? " over" : "")
+                    }
+                    id={"kbs-" + k}
+                    onDragOver={(e) => {
+                      const from = secs.find((x) => keyOf(x) === dragged.current);
+                      if (from && from.doc === s.doc && dragged.current !== k) {
+                        e.preventDefault();
+                        setOver(k);
+                      }
+                    }}
+                    onDragLeave={() => over === k && setOver("")}
+                    onDrop={drop(s)}
+                  >
+                    {here && mode === "edit" ? (
+                      <SectionForm
+                        draft={draft}
+                        setDraft={setDraft}
+                        busy={busy}
+                        ok="Save"
+                        onSave={() => save(s, draft)}
+                        onCancel={close}
+                      />
+                    ) : (
+                      <>
+                        <SectionHead
+                          s={s}
+                          grip={
+                            idle && secs.filter((x) => x.doc === s.doc).length > 1 ? (
+                              <span
+                                className="kbs-grip"
+                                draggable
+                                title="Drag to move"
+                                aria-hidden="true"
+                                onDragStart={(e) => {
+                                  e.dataTransfer.effectAllowed = "move";
+                                  e.dataTransfer.setData("text/plain", s.title);
+                                  dragged.current = k;
+                                  setDrag(k);
+                                }}
+                                onDragEnd={() => ((dragged.current = ""), setDrag(""), setOver(""))}
+                              >
+                                ⠿
+                              </span>
+                            ) : null
+                          }
+                        >
+                          <button className="btn secondary btn-sm" onClick={() => edit(s)} disabled={!idle}>
+                            Edit
+                          </button>
+                          <Menu
+                            label={`More for ${s.title}`}
+                            items={[
+                              ["Redo with AI…", () => startRedo(s), { disabled: !idle }],
+                              [
+                                "Move up",
+                                () => move(s, s.index - 1),
+                                { disabled: !idle || prev?.doc !== s.doc },
+                              ],
+                              [
+                                "Move down",
+                                () => move(s, s.index + 1),
+                                { disabled: !idle || next?.doc !== s.doc },
+                              ],
+                              ["Add a section below", () => add(s), { disabled: !idle }],
+                              ["Remove…", () => remove(s), { danger: true, disabled: !idle }],
+                            ]}
+                          />
+                        </SectionHead>
+                        <div
+                          className="rich md kbs-body"
+                          dangerouslySetInnerHTML={{ __html: mdRender(s.body) }}
+                        />
+                      </>
+                    )}
                   </section>
-                )}
-              </div>
-            );
-          })}
+                  {gap(s.doc, s.index + 1, s)}
+                  {addForm(s.index + 1, s.doc)}
+                </div>
+              );
+            })}
+            {addForm(-1, secs[secs.length - 1].doc)}
+          </div>
+        </div>
+      )}
 
-          {mode === "add" && addAt === -1 && (
-            <section className="kbs-card on">
-              <SectionForm
-                draft={draft}
-                setDraft={setDraft}
-                busy={busy}
-                ok="Add the section"
-                onSave={() => save({ doc: secs[secs.length - 1].doc, index: -1, stamp: "" }, draft)}
-                onCancel={close}
-              />
-            </section>
-          )}
-        </>
+      {redoing && (
+        <Redo
+          s={redoing}
+          note={note}
+          setNote={setNote}
+          busy={busy}
+          redos={redos}
+          at={redoAt}
+          setAt={setRedoAt}
+          more={more}
+          setMore={setMore}
+          onRun={() => runRedo(redoing)}
+          onImprove={() => runRedo(redoing, true)}
+          onUse={() => save(redoing, draftOf(redos[redoAt].section))}
+          onEdit={() => (setMode("edit"), setDraft(draftOf(redos[redoAt].section)), setRedos([]))}
+          onCancel={close}
+        />
       )}
     </div>
   );
 }
 
 // SectionHead: a section's title, kind, summary and keywords, and its actions
-function SectionHead({ s, children }) {
+function SectionHead({ s, grip, children }) {
   return (
     <header className="kbs-head">
       <div className="kbs-title">
+        {grip}
         <h3>{s.title}</h3>
         {KINDS[s.kind] && (
           <span
@@ -521,130 +573,221 @@ function SectionForm({ draft, setDraft, busy, ok, onSave, onCancel }) {
   );
 }
 
-// Redo: what to change, then the AI's new version, to use or not
-function Redo({ s, note, setNote, more, setMore, busy, redo, onRun, onImprove, onUse, onEdit, onCancel }) {
-  if (!redo)
-    return (
-      <div className="kbs-redo">
-        <label className="field">
-          <span>What should change? (optional)</span>
-          <textarea
-            rows={2}
-            value={note}
-            autoFocus
-            disabled={busy}
-            placeholder="For example: shorter; add the limits from the original; steps as a numbered list"
-            onChange={(e) => setNote(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onRun();
-              if (e.key === "Escape" && !busy) onCancel();
-            }}
-          />
-        </label>
-        <p className="muted kbs-redo-note">
-          The AI writes “{s.title}” again from the original document, keeping its facts. You see it before
-          anything changes.
-        </p>
-        {busy ? (
-          <AiProgress phases={REDO_PHASES} />
-        ) : (
-          <div className="kbs-f-actions">
-            <button className="btn primary btn-sm" onClick={onRun}>
-              Write it again
-            </button>
-            <button className="btn secondary btn-sm" onClick={onCancel}>
-              Cancel
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  const n = redo.section;
+// Redo: a side panel, in steps: what should change, the AI's new version
+// (‹ › through every version it wrote this time), then use it or not
+function Redo({
+  s,
+  note,
+  setNote,
+  more,
+  setMore,
+  busy,
+  redos,
+  at,
+  setAt,
+  onRun,
+  onImprove,
+  onUse,
+  onEdit,
+  onCancel,
+}) {
+  const r = redos[at];
+  const n = r?.section;
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && !busy && onCancel();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [busy, onCancel]);
   return (
-    <div className="kbs-redo">
-      <div className="kbs-redo-head">
-        <b>The AI's new version</b>
-        <span className="muted">Not saved yet.</span>
-        {redo.run && (
-          <button className="link" onClick={() => openConversation(redo.run)}>
-            Open in Ask AI
-          </button>
-        )}
-      </div>
-      {redo.lost?.length > 0 && (
-        <div className="banner warn">
-          <b>The current version has these, the new one does not:</b>{" "}
-          {redo.lost.map((m) => (
-            <code key={m} className="inline-code">
-              {m}
-            </code>
-          ))}
-          <span className="muted"> Check that dropping them is right, or edit before using it.</span>
-        </div>
-      )}
-      <div className="kbs-new">
-        <SectionHead s={n} />
-        <div className="rich md kbs-body" dangerouslySetInnerHTML={{ __html: mdRender(n.body) }} />
-      </div>
-      <label className="field kbs-more">
-        <span>Anything else to improve? (optional)</span>
-        <textarea
-          rows={2}
-          value={more}
-          disabled={busy}
-          placeholder="For example: add an example; make the steps shorter"
-          onChange={(e) => setMore(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && more.trim()) onImprove();
-          }}
-        />
-      </label>
-      {busy ? (
-        <AiProgress phases={REDO_PHASES} />
-      ) : (
-        <div className="kbs-f-actions">
-          <button className="btn primary btn-sm" onClick={onUse}>
-            Use the new version
-          </button>
-          <button
-            className="btn secondary btn-sm"
-            onClick={onImprove}
-            disabled={!more.trim()}
-            title={
-              more.trim() ? "Change this new version as you asked" : "Write what else should change first"
-            }
-          >
-            Improve it
-          </button>
-          <button className="btn secondary btn-sm" onClick={onEdit}>
-            Edit it first
-          </button>
-          <button className="btn secondary btn-sm" onClick={onRun} title="Write it again from the original">
-            Start again
-          </button>
-          <button className="btn secondary btn-sm" onClick={onCancel}>
-            Keep the current one
-          </button>
-        </div>
-      )}
-    </div>
+    <aside className="kbs-side" role="dialog" aria-label={`Redo “${s.title}” with AI`}>
+      <header className="kbs-side-head">
+        <h2>Redo with AI</h2>
+        <span className="muted kbs-side-of">{s.title}</span>
+        <button className="icon-btn" onClick={onCancel} disabled={busy} aria-label="Close" title="Close">
+          ✕
+        </button>
+      </header>
+      <ol className="kbs-steps">
+        <li className={"kbs-step" + (r ? " done" : "")}>
+          <b>What should change?</b>
+          {r ? (
+            <p className="muted kbs-side-note">
+              {redos[0].note || "Nothing in particular: written again from the original."}
+            </p>
+          ) : (
+            <>
+              <textarea
+                rows={3}
+                value={note}
+                autoFocus
+                disabled={busy}
+                aria-label="What should change"
+                placeholder="Optional. For example: shorter; add the limits from the original; steps as a numbered list"
+                onChange={(e) => setNote(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && onRun()}
+              />
+              {busy ? (
+                <AiProgress phases={REDO_PHASES} />
+              ) : (
+                <div className="kbs-f-actions">
+                  <button
+                    className="btn primary btn-sm"
+                    onClick={onRun}
+                    title="The AI writes it again from the original document, keeping its facts. Nothing changes until you use it."
+                  >
+                    Write it again
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </li>
+        <li className={"kbs-step" + (r ? "" : " later")}>
+          <div className="kbs-redo-head">
+            <b>The AI's new version</b>
+            {redos.length > 1 && (
+              <span className="kbs-pager">
+                <button
+                  className="icon-btn"
+                  aria-label="The version before"
+                  title="The version before"
+                  disabled={busy || at === 0}
+                  onClick={() => setAt(at - 1)}
+                >
+                  ‹
+                </button>
+                <span className="muted">
+                  {at + 1} of {redos.length}
+                </span>
+                <button
+                  className="icon-btn"
+                  aria-label="The version after"
+                  title="The version after"
+                  disabled={busy || at === redos.length - 1}
+                  onClick={() => setAt(at + 1)}
+                >
+                  ›
+                </button>
+              </span>
+            )}
+            {r?.run && (
+              <button
+                className="link"
+                onClick={() => openConversation(r.run)}
+                title="The AI's work, in Ask AI"
+              >
+                Ask AI
+              </button>
+            )}
+          </div>
+          {r && (
+            <>
+              {at > 0 && r.note && <p className="muted kbs-side-note">You asked: {r.note}</p>}
+              {r.lost?.length > 0 && (
+                <div className="banner warn">
+                  <b>The current version has these, the new one does not:</b>{" "}
+                  {r.lost.map((m) => (
+                    <code key={m} className="inline-code">
+                      {m}
+                    </code>
+                  ))}
+                  <span className="muted"> Check that dropping them is right, or edit before using it.</span>
+                </div>
+              )}
+              <div className="kbs-new">
+                <SectionHead s={n} />
+                <div className="rich md kbs-body" dangerouslySetInnerHTML={{ __html: mdRender(n.body) }} />
+              </div>
+              <label className="field kbs-more">
+                <span>Improve it (optional)</span>
+                <textarea
+                  rows={2}
+                  value={more}
+                  disabled={busy}
+                  placeholder="For example: add an example; make the steps shorter"
+                  onChange={(e) => setMore(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && more.trim()) onImprove();
+                  }}
+                />
+              </label>
+              {busy ? (
+                <AiProgress phases={REDO_PHASES} />
+              ) : (
+                <div className="kbs-f-actions">
+                  <button
+                    className="btn secondary btn-sm"
+                    onClick={onImprove}
+                    disabled={!more.trim()}
+                    title={
+                      more.trim() ? "Change this version as you asked" : "Write what else should change first"
+                    }
+                  >
+                    Improve it
+                  </button>
+                  <button
+                    className="btn secondary btn-sm"
+                    onClick={onRun}
+                    title="Write it again from the original"
+                  >
+                    Start again
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </li>
+        <li className={"kbs-step" + (r ? "" : " later")}>
+          <b>Use it</b>
+          {r && !busy && (
+            <div className="kbs-f-actions">
+              <button className="btn primary btn-sm" onClick={onUse}>
+                Use this version
+              </button>
+              <button className="btn secondary btn-sm" onClick={onEdit}>
+                Edit it first
+              </button>
+              <button className="btn secondary btn-sm" onClick={onCancel}>
+                Keep the current one
+              </button>
+            </div>
+          )}
+        </li>
+      </ol>
+    </aside>
   );
 }
 
-// PageActions: cut a page into sections again, by hand or with the AI
+// PageActions: change the page as one text, cut it into sections again
+// with the AI, or put back an earlier version
 function PageActions({ doc, busy, onEdit, onResection, onVersions }) {
   return (
-    <div className="kbs-page-actions">
-      <button className="btn secondary btn-sm" onClick={() => onEdit(doc)} disabled={busy}>
-        Edit the whole page
+    <span className="kbs-page-actions">
+      <button
+        className="btn secondary btn-sm"
+        onClick={() => onEdit(doc)}
+        disabled={busy}
+        title="The whole page as one text: its ## headings start the sections"
+      >
+        Edit page
       </button>
-      <button className="btn secondary btn-sm" onClick={() => onResection(doc)} disabled={busy}>
-        Redo the sections with AI
+      <button
+        className="btn secondary btn-sm"
+        onClick={() => onResection(doc)}
+        disabled={busy}
+        title="The AI cuts the page into sections again; you see them before anything changes"
+      >
+        ✦ Redo sections
       </button>
-      <button className="btn secondary btn-sm" onClick={() => onVersions(doc)} disabled={busy}>
-        Earlier versions
+      <button
+        className="btn secondary btn-sm"
+        onClick={() => onVersions(doc)}
+        disabled={busy}
+        title="The page as it was before each change, to put back"
+      >
+        History
       </button>
-    </div>
+    </span>
   );
 }
 

@@ -16,7 +16,6 @@ import { S, update, toast, errMsg } from "../store.js";
 import { Icon } from "../ui.jsx";
 import { askFields, confirmDialog } from "../Dialog.jsx";
 import { mdRender } from "../lib/markdown.js";
-import { FileLink } from "../FileLinks.jsx";
 import { ago } from "../lib/time.js";
 import { KBSections } from "./KBSections.jsx";
 // Ask AI, at a run's conversation (loaded on use: Playground imports
@@ -144,10 +143,11 @@ async function setUse(kb, use) {
 
 const pct = (a, b) => (a > 0 ? Math.round((1 - b / a) * 100) : 0);
 // shorter: "62% shorter", or "12% longer" once you added to it
-const shorter = (a, b) => (b > a ? `${Math.round((b / a - 1) * 100)}% longer` : `${pct(a, b)}% shorter`);
+export const shorter = (a, b) =>
+  b > a ? `${Math.round((b / a - 1) * 100)}% longer` : `${pct(a, b)}% shorter`;
 
 // CondenseRow: a knowledge base's condensing, on its card
-export function CondenseRow({ kb, busy }) {
+export function CondenseRow({ kb }) {
   const st = cs()[kb.id];
   if (!kb.indexed) return null;
   if (st?.running)
@@ -179,18 +179,18 @@ export function CondenseRow({ kb, busy }) {
       </div>
     );
   const docs = (st?.docs || []).filter((d) => d.file);
+  const view = (tab) => import("./KBView.jsx").then((m) => m.openKBView(kb.id, { tab }));
+  const reads =
+    { condensed: "the condensed copies", both: "originals and condensed" }[kb.use || ""] || "the originals";
   if (!docs.length)
     return (
-      <div className="kc-row">
-        <button
-          className="btn secondary btn-sm"
-          disabled={busy}
-          title="Have the AI rewrite its documents concisely, losing nothing, each section labelled business or technical"
-          onClick={() => start(kb)}
-        >
-          <Icon.spark /> Condense…
-        </button>
-        {st?.error && <span className="muted">{st.error}</span>}
+      <div className="kc-chips">
+        <span className="kc-chip">Not condensed yet</span>
+        {st?.error && (
+          <span className="kc-chip warn" title={st.error}>
+            The last condensing failed
+          </span>
+        )}
       </div>
     );
   const nDocs = new Set(docs.map((d) => d.doc || d.name)).size;
@@ -198,67 +198,41 @@ export function CondenseRow({ kb, busy }) {
     after = docs.reduce((n, d) => n + (d.size || 0), 0);
   const todo = docs.filter((d) => !d.review).length,
     rejected = docs.filter((d) => d.review === "rejected").length;
-  const review = () => import("./CondenseReview.jsx").then((m) => m.openCondenseReview(kb));
   return (
-    <div className="kc-strip">
-      <span className={"kc-state " + (todo || rejected ? "warn" : "ok")} aria-hidden="true">
-        <Icon.check />
-      </span>
-      <span className="kc-strip-main">
-        <b>Condensed</b>
-        <span className="muted">
-          {" "}
-          {nDocs} doc{nDocs === 1 ? "" : "s"}
-          {docs.length > nDocs ? ` · ${docs.length} parts` : ""}
-          {before > 0 ? ` · ${shorter(before, after)}` : ""}
-          {st.finished ? ` · ${ago(st.finished)}` : ""}
-        </span>
-      </span>
+    <div className="kc-chips">
       <button
-        className={"kc-chip " + (rejected ? "bad" : todo ? "warn" : "ok")}
-        onClick={review}
-        title="Review each condensed document and section: approve or reject"
+        className="kc-chip ok"
+        title={`${nDocs} document${nDocs === 1 ? "" : "s"} condensed${st.finished ? " " + ago(st.finished) : ""}: open them`}
+        onClick={() => view("docs")}
       >
-        {todo ? `${todo} to review` : rejected ? `${rejected} rejected` : "All approved"}
+        <Icon.check /> Condensed{before > 0 ? `, ${shorter(before, after)}` : ""}
       </button>
-      <select
-        className="kc-use-sel"
-        aria-label="Search reads"
-        title="What search and the AI read"
-        value={kb.use || ""}
-        onChange={(e) => setUse(kb, e.target.value)}
-        disabled={busy}
-      >
-        <option value="">AI reads originals</option>
-        <option value="condensed">AI reads condensed</option>
-        <option value="both">AI reads both</option>
-      </select>
-      <button className="btn secondary btn-sm" onClick={review}>
-        Review
-      </button>
-      <details className="kc-more">
-        <summary className="btn secondary btn-sm" aria-label="More condensing actions" title="More">
-          ⋯
-        </summary>
-        <div className="kc-menu" role="menu">
-          <button role="menuitem" disabled={busy} onClick={() => start(kb)}>
-            Condense again <span className="muted">new, changed, rejected and old-format</span>
-          </button>
-          {st.conversation && (
-            <button role="menuitem" onClick={() => openConversation(st.run || st.conversation)}>
-              The AI's work, in Ask AI
-            </button>
-          )}
-        </div>
-      </details>
-      {st.oldFormat > 0 && (
-        <p className="muted kc-note kc-strip-note">
-          {st.oldFormat} condensed {st.oldFormat === 1 ? "copy is" : "copies are"} in the old format (What to
-          do, How to do). Condense again to move {st.oldFormat === 1 ? "it" : "them"} to the new one, with
-          each section labelled business or technical.
-        </p>
+      {(todo > 0 || rejected > 0) && (
+        <button
+          className="kc-chip warn"
+          title="Approve or reject each condensed document"
+          onClick={() => view("review")}
+        >
+          {todo ? `${todo} to review` : `${rejected} rejected`}
+        </button>
       )}
-      {st.error && <p className="muted kc-note kc-strip-note">{st.error}</p>}
+      <button className="kc-chip" title="Change what search and the AI read" onClick={() => view("settings")}>
+        AI reads {reads}
+      </button>
+      {st.oldFormat > 0 && (
+        <button
+          className="kc-chip warn"
+          title="Condense again to label each section business or technical"
+          onClick={() => view("settings")}
+        >
+          {st.oldFormat} in the old format
+        </button>
+      )}
+      {st.error && (
+        <span className="kc-chip warn" title={st.error}>
+          The last condensing failed
+        </span>
+      )}
     </div>
   );
 }
@@ -274,48 +248,44 @@ export function CondensedView({ d, kb, onChanged }) {
   if (d.error && !d.markdown) return <div className="banner error">{d.error}</div>;
   return (
     <>
-      <div className="kbv-doc-head">
-        <b>Condensed copy</b>
-        {d.file && (
-          <span title="The AI-written copy: editing it changes what the AI reads">
-            <FileLink path={d.file}>Edit the condensed file</FileLink>
-          </span>
-        )}
+      <p className="kbv-status">
         {d.bytes > 0 && (
-          <span className="muted">
-            {d.bytes.toLocaleString()} → {d.size.toLocaleString()} characters ({shorter(d.bytes, d.size)})
+          <span title={`${d.bytes.toLocaleString()} → ${d.size.toLocaleString()} characters`}>
+            {shorter(d.bytes, d.size)} than the original
           </span>
         )}
-      </div>
-      {d.changed ? (
+        {d.edited && !d.changed && (
+          <span title="Condensing again keeps your edits unless you choose otherwise">Edited by you</span>
+        )}
+        {!d.missing?.length && (
+          <span className="ok" title="Every number, ID, code, link and name of the original is in it">
+            ✓ Nothing missing
+          </span>
+        )}
+      </p>
+      {d.changed && (
         <div className="banner warn">
           The original changed since this copy was condensed. It was kept because you edited it. To pick up
-          the change, use ⋯ › Condense again and choose to condense your edited documents again, or edit the
-          sections here.
+          the change, edit the sections here, or use Settings › Condense again and choose to condense your
+          edited documents again.
         </div>
-      ) : d.edited ? (
-        <p className="muted">You edited this copy. Condensing again keeps it unless you choose otherwise.</p>
-      ) : null}
-      {d.missing?.length > 0 ? (
+      )}
+      {d.missing?.length > 0 && (
         <div className="banner warn kc-missing">
-          <b>In the original but not found in the condensed version:</b>
-          <ul>
-            {d.missing.map((m) => (
-              <li key={m}>
-                <code className="inline-code">{m}</code>
-              </li>
-            ))}
-          </ul>
+          <b>In the original but not found in the condensed copy:</b>{" "}
+          {d.missing.map((m) => (
+            <code key={m} className="inline-code">
+              {m}
+            </code>
+          ))}
           <span className="muted">
-            Check whether each matters: edit the condensed file to add it, or keep search on the originals for
-            this knowledge base.
+            {" "}
+            Edit a section to add what matters, or have the AI read the originals in Settings.
           </span>
         </div>
-      ) : (
-        <p className="muted">Every number, ID, code, link and name of the original is in it.</p>
       )}
       {kb && !d.error ? (
-        <KBSections kb={kb} name={d.name} markdown={d.markdown} onChanged={onChanged} />
+        <KBSections kb={kb} name={d.name} file={d.file} markdown={d.markdown} onChanged={onChanged} />
       ) : (
         <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(d.markdown || "") }} />
       )}

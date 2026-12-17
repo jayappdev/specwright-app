@@ -13,7 +13,7 @@ import { openConnectTool } from "../components/ConnectTool.jsx";
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
-import { Icon, EmptyState, Skeleton } from "../ui.jsx";
+import { Icon, EmptyState, Skeleton, Menu } from "../ui.jsx";
 import { askText, confirmDialog } from "../Dialog.jsx";
 import { ago } from "../lib/time.js";
 import { parseGitHub, GITHUB_HINT } from "../lib/github.js";
@@ -26,11 +26,11 @@ import { categoryOf } from "../lib/toolCategories.js";
 import { loadToolCats } from "./tools/Finder.jsx";
 import { KBView, openKBView } from "./KBView.jsx";
 import { CondenseReview } from "./CondenseReview.jsx";
-import { CondenseRow, loadCondense, condensedOf } from "./KnowledgeCondense.jsx";
+import { CondenseRow, loadCondense, condensedOf, startCondense } from "./KnowledgeCondense.jsx";
 import { FileDrop, saveDropped } from "../Attachments.jsx";
 import { matchesQuery, kbTexts, connectorTexts, skillTexts } from "../lib/knowledgeSearch.js";
 import { TagRow, TagFilter, loadItemTags, itemTags, tagTexts, kbTagKey, skillTagKey } from "../ItemTags.jsx";
-import { UseInSpec } from "../components/UseInSpec.jsx";
+import { UseInSpec, inSpec, setInSpec } from "../components/UseInSpec.jsx";
 
 const kn = () => (S.kn ||= { list: null, edit: null, busy: "", q: "", tag: "" });
 
@@ -161,7 +161,7 @@ const srcTitle = (l, x) =>
 const fmtBytes = (n) =>
   n > 1 << 20 ? (n / (1 << 20)).toFixed(1) + " MB" : n > 1024 ? Math.round(n / 1024) + " KB" : n + " B";
 
-async function index(id) {
+export async function index(id) {
   const k = kn();
   k.busy = id;
   update();
@@ -191,6 +191,58 @@ async function dropNew(files) {
   toast(
     `Saved ${saved.length === 1 ? saved[0].name : saved.length + " files"} in the project: name the knowledge base, then save and index it.`,
   );
+}
+
+// kbMenu: what a knowledge base's card keeps under ⋯ (KBView › Settings
+// has them too)
+function kbMenu(kb, busy) {
+  return [
+    kb.indexed && [
+      "Index again",
+      () => index(kb.id),
+      { disabled: busy, title: "Read the files that changed since" },
+    ],
+    kb.indexed &&
+      condensedDocs(kb.id) && [
+        "Condense again…",
+        () => startCondense(kb),
+        { disabled: busy || condensedOf(kb.id)?.running },
+      ],
+    ["Change sources and name…", () => editKB(kb), { disabled: busy }],
+    S.wf && [
+      inSpec("knowledge", kb.id) ? "Stop using in Spec workflow" : "Use in Spec workflow",
+      () => setInSpec("knowledge", kb.id, !inSpec("knowledge", kb.id)),
+    ],
+    [
+      "Export…",
+      () => openLibraryExport({ kbs: [kb.id] }),
+      { title: "Save it as a zip: its files, condensed copies and the tools it uses" },
+    ],
+    ["Delete…", () => deleteKB(kb), { danger: true, disabled: busy }],
+  ];
+}
+
+// condensedDocs: whether a knowledge base has condensed copies
+const condensedDocs = (id) => (condensedOf(id)?.docs || []).some((d) => d.file);
+
+export const editKB = (kb) => ((kn().edit = JSON.parse(JSON.stringify(kb))), update());
+
+export async function deleteKB(kb) {
+  if (
+    !(await confirmDialog(`Delete the knowledge base “${kb.name}”? Its index goes to the trash.`, {
+      ok: "Delete",
+      danger: true,
+    }))
+  )
+    return false;
+  try {
+    await backend.DeleteKnowledgeBase(kb.id);
+    await loadKnowledge();
+    return true;
+  } catch (e) {
+    toast(errMsg(e), "error");
+    return false;
+  }
 }
 
 export function Knowledge() {
@@ -372,72 +424,48 @@ export function Knowledge() {
                             </ul>
                           </details>
                         )}
-                        <CondenseRow kb={kb} busy={!!k.busy} />
+                        <CondenseRow kb={kb} />
                         <div className="kn-card-acts">
-                          <UseInSpec kind="knowledge" id={kb.id} />
-                          {kb.indexed && (
+                          {kb.indexed && !condensedOf(kb.id)?.running && !condensedDocs(kb.id) && (
                             <button
                               className="btn secondary btn-sm"
                               disabled={!!k.busy}
-                              title="See its documents as the AI does, and try a search"
-                              onClick={() => openKBView(kb.id)}
+                              title="Have the AI rewrite its documents concisely, losing nothing, each section labelled business or technical"
+                              onClick={() => startCondense(kb)}
                             >
-                              View
+                              <Icon.spark /> Condense…
                             </button>
                           )}
-                          <button
-                            className="btn primary btn-sm"
-                            disabled={!!k.busy}
-                            onClick={() => index(kb.id)}
-                          >
-                            {k.busy === kb.id ? (
-                              <>
-                                <span className="spinner" /> Indexing…
-                              </>
-                            ) : kb.indexed ? (
-                              "Index again"
-                            ) : (
-                              "Index now"
-                            )}
-                          </button>
-                          <button
-                            className="btn secondary btn-sm"
-                            disabled={!!k.busy}
-                            onClick={() => ((k.edit = JSON.parse(JSON.stringify(kb))), update())}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="btn secondary btn-sm"
-                            disabled={!!k.busy}
-                            onClick={async () => {
-                              if (
-                                !(await confirmDialog(
-                                  `Delete the knowledge base “${kb.name}”? Its index goes to the trash.`,
-                                  {
-                                    ok: "Delete",
-                                    danger: true,
-                                  },
-                                ))
-                              )
-                                return;
-                              try {
-                                await backend.DeleteKnowledgeBase(kb.id);
-                                await loadKnowledge();
-                              } catch (e) {
-                                toast(errMsg(e), "error");
-                              }
-                            }}
-                          >
-                            Delete
-                          </button>
-                          <button
-                            className="btn secondary btn-sm"
-                            title="Save it as a zip: its files, condensed copies and the tools it uses"
-                            onClick={() => openLibraryExport({ kbs: [kb.id] })}
-                          >
-                            <Icon.upload /> Export
-                          </button>
+                          {kb.indexed ? (
+                            <button
+                              className="btn primary btn-sm"
+                              disabled={!!k.busy}
+                              title="Read its documents, edit them, review and publish them"
+                              onClick={() => openKBView(kb.id)}
+                            >
+                              Open
+                            </button>
+                          ) : (
+                            <button
+                              className="btn primary btn-sm"
+                              disabled={!!k.busy}
+                              onClick={() => index(kb.id)}
+                            >
+                              {k.busy === kb.id ? (
+                                <>
+                                  <span className="spinner" /> Indexing…
+                                </>
+                              ) : (
+                                "Index now"
+                              )}
+                            </button>
+                          )}
+                          {k.busy === kb.id && kb.indexed && (
+                            <span className="muted">
+                              <span className="spinner" /> Indexing…
+                            </span>
+                          )}
+                          <Menu label={`More for ${kb.name}`} items={kbMenu(kb, !!k.busy)} />
                         </div>
                       </>
                     )}
