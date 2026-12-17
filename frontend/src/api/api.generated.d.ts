@@ -611,6 +611,10 @@ export interface CoreConfluenceState {
   calls: number;
   callsPlan: number;
   planned?: (string)[];
+  stale?: number;
+  replan?: boolean;
+  exported?: string;
+  exportedAt?: string;
 }
 
 export interface CoreConnector {
@@ -1186,6 +1190,23 @@ export interface CoreKBPageSave {
   from?: string;
 }
 
+export interface CoreKBPageVersion {
+  id: string;
+  at: string;
+  why: string;
+  size: number;
+  sections?: (string)[];
+}
+
+export interface CoreKBPageVersionText {
+  id: string;
+  at: string;
+  why: string;
+  size: number;
+  sections?: (string)[];
+  text: string;
+}
+
 export interface CoreKBResection {
   doc: string;
   text: string;
@@ -1230,6 +1251,7 @@ export interface CoreKBSectionRedo {
   section: CoreKBSection;
   lost?: (string)[];
   run?: string;
+  draft?: string;
 }
 
 export interface CoreKBSource {
@@ -4246,6 +4268,8 @@ export interface Backend {
   InspectTool(a1: ExtensionExtension): Promise<CoreToolInspect>;
   KBAddons(): Promise<(CoreKBAddon)[]>;
   KBPage(a1: string, a2: string): Promise<CoreKBPage>;
+  KBPageVersionText(a1: string, a2: string, a3: string): Promise<CoreKBPageVersionText>;
+  KBPageVersions(a1: string, a2: string): Promise<(CoreKBPageVersion)[]>;
   KBSections(a1: string, a2: string): Promise<(CoreKBSection)[]>;
   KeepRunAsTest(a1: string, a2: string): Promise<CoreFlowState>;
   KeychainAvailable(): Promise<boolean>;
@@ -4323,7 +4347,7 @@ export interface Backend {
   ReadLinkPage(a1: string): Promise<CoreLinkPage>;
   ReadToolFile(a1: string): Promise<(ExtensionExtension)[]>;
   RecentRuns(a1: number): Promise<(CoreRunDigest)[]>;
-  RedoKBSection(a1: string, a2: string, a3: number, a4: string, a5: string): Promise<CoreKBSectionRedo>;
+  RedoKBSection(a1: string, a2: string, a3: number, a4: string, a5: string, a6: string): Promise<CoreKBSectionRedo>;
   RefineToolWithAI(a1: ExtensionExtension, a2: string, a3: string): Promise<CoreToolRefine>;
   RefreshChatSession(a1: string, a2: string): Promise<ChatSession>;
   RemoveCopilotExtension(a1: string): Promise<CoreArchiveResult>;
@@ -4344,6 +4368,7 @@ export interface Backend {
   ResetPersona(a1: string): Promise<(HarnessPersona)[]>;
   ResetWorkflow(): Promise<void>;
   RestoreDashboardVersion(a1: string, a2: string): Promise<DashboardDashboard | null>;
+  RestoreKBPage(a1: string, a2: string, a3: string): Promise<(CoreKBSection)[]>;
   RevealPath(a1: string): Promise<void>;
   ReviewCondensed(a1: string, a2: (string)[], a3: string): Promise<CoreCondenseState>;
   ReviewStep(a1: string): Promise<CoreHarnessView>;

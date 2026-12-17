@@ -44,6 +44,7 @@ export function KBSections({ kb, name, markdown, onChanged }) {
   const [mode, setMode] = useState(""); // edit | redo | add
   const [draft, setDraft] = useState(draftOf());
   const [note, setNote] = useState("");
+  const [more, setMore] = useState(""); // what else the AI's new version should change
   const [busy, setBusy] = useState(false);
   const [redo, setRedo] = useState(null); // the AI's new version
   const [whole, setWhole] = useState(false); // the page as it is, not as cards
@@ -78,7 +79,7 @@ export function KBSections({ kb, name, markdown, onChanged }) {
   };
 
   const edit = (s) => (setOpen(keyOf(s)), setMode("edit"), setDraft(draftOf(s)), setRedo(null));
-  const startRedo = (s) => (setOpen(keyOf(s)), setMode("redo"), setNote(""), setRedo(null));
+  const startRedo = (s) => (setOpen(keyOf(s)), setMode("redo"), setNote(""), setMore(""), setRedo(null));
   // add: a new section after s (none: at the end of the last page)
   const add = (s) => {
     const near = s || secs[secs.length - 1];
@@ -89,6 +90,7 @@ export function KBSections({ kb, name, markdown, onChanged }) {
   };
   const editPage = (doc) => (close(), setPageDoc(doc), setMode("page"));
   const startResection = (doc) => (close(), setPageDoc(doc), setMode("resection"));
+  const showVersions = (doc) => (close(), setPageDoc(doc), setMode("versions"));
 
   const save = async (s, d) => {
     setBusy(true);
@@ -140,11 +142,23 @@ export function KBSections({ kb, name, markdown, onChanged }) {
     setBusy(false);
   };
 
-  const runRedo = async (s) => {
+  // runRedo: the AI writes the section again from the original; with
+  // improve, it changes its new version as your next note asks, so you
+  // can improve it step by step before using it
+  const runRedo = async (s, improve) => {
     setBusy(true);
-    setRedo(null);
+    if (!improve) setRedo(null);
     try {
-      setRedo(await backend.RedoKBSection(kb, s.doc, s.index, s.stamp, note));
+      const r = await backend.RedoKBSection(
+        kb,
+        s.doc,
+        s.index,
+        s.stamp,
+        improve ? more : note,
+        improve ? redo?.draft || "" : "",
+      );
+      setRedo(r);
+      if (improve) setMore("");
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -184,10 +198,16 @@ export function KBSections({ kb, name, markdown, onChanged }) {
         </span>
       </div>
       {!whole && !parts && (
-        <PageActions doc={secs[0].doc} busy={busy || !!mode} onEdit={editPage} onResection={startResection} />
+        <PageActions
+          doc={secs[0].doc}
+          busy={busy || !!mode}
+          onEdit={editPage}
+          onResection={startResection}
+          onVersions={showVersions}
+        />
       )}
 
-      {mode === "page" || mode === "resection" ? (
+      {mode === "page" || mode === "resection" || mode === "versions" ? (
         <section className="kbs-card on kbs-page">
           {mode === "page" ? (
             <PageEditor
@@ -196,6 +216,14 @@ export function KBSections({ kb, name, markdown, onChanged }) {
               part={secs.find((x) => x.doc === pageDoc)?.part}
               proposal={proposal}
               onSaved={(list) => done(list, "Saved the page's sections.")}
+              onCancel={close}
+            />
+          ) : mode === "versions" ? (
+            <Versions
+              kb={kb}
+              doc={pageDoc}
+              part={secs.find((x) => x.doc === pageDoc)?.part}
+              onRestored={(list, when) => done(list, `Put back the version from ${when}.`)}
               onCancel={close}
             />
           ) : (
@@ -244,6 +272,7 @@ export function KBSections({ kb, name, markdown, onChanged }) {
                       busy={busy || !!mode}
                       onEdit={editPage}
                       onResection={startResection}
+                      onVersions={showVersions}
                     />
                   )}
                 </div>
@@ -322,7 +351,10 @@ export function KBSections({ kb, name, markdown, onChanged }) {
                       setNote={setNote}
                       busy={busy}
                       redo={redo}
+                      more={more}
+                      setMore={setMore}
                       onRun={() => runRedo(s)}
+                      onImprove={() => runRedo(s, true)}
                       onUse={() => save(s, draftOf(redo.section))}
                       onEdit={() => (setMode("edit"), setDraft(draftOf(redo.section)), setRedo(null))}
                       onCancel={close}
@@ -490,7 +522,7 @@ function SectionForm({ draft, setDraft, busy, ok, onSave, onCancel }) {
 }
 
 // Redo: what to change, then the AI's new version, to use or not
-function Redo({ s, note, setNote, busy, redo, onRun, onUse, onEdit, onCancel }) {
+function Redo({ s, note, setNote, more, setMore, busy, redo, onRun, onImprove, onUse, onEdit, onCancel }) {
   if (!redo)
     return (
       <div className="kbs-redo">
@@ -554,26 +586,53 @@ function Redo({ s, note, setNote, busy, redo, onRun, onUse, onEdit, onCancel }) 
         <SectionHead s={n} />
         <div className="rich md kbs-body" dangerouslySetInnerHTML={{ __html: mdRender(n.body) }} />
       </div>
-      <div className="kbs-f-actions">
-        <button className="btn primary btn-sm" onClick={onUse} disabled={busy}>
-          {busy ? <span className="spinner" /> : null} Use the new version
-        </button>
-        <button className="btn secondary btn-sm" onClick={onEdit} disabled={busy}>
-          Edit it first
-        </button>
-        <button className="btn secondary btn-sm" onClick={onRun} disabled={busy}>
-          Try again
-        </button>
-        <button className="btn secondary btn-sm" onClick={onCancel} disabled={busy}>
-          Keep the current one
-        </button>
-      </div>
+      <label className="field kbs-more">
+        <span>Anything else to improve? (optional)</span>
+        <textarea
+          rows={2}
+          value={more}
+          disabled={busy}
+          placeholder="For example: add an example; make the steps shorter"
+          onChange={(e) => setMore(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && more.trim()) onImprove();
+          }}
+        />
+      </label>
+      {busy ? (
+        <AiProgress phases={REDO_PHASES} />
+      ) : (
+        <div className="kbs-f-actions">
+          <button className="btn primary btn-sm" onClick={onUse}>
+            Use the new version
+          </button>
+          <button
+            className="btn secondary btn-sm"
+            onClick={onImprove}
+            disabled={!more.trim()}
+            title={
+              more.trim() ? "Change this new version as you asked" : "Write what else should change first"
+            }
+          >
+            Improve it
+          </button>
+          <button className="btn secondary btn-sm" onClick={onEdit}>
+            Edit it first
+          </button>
+          <button className="btn secondary btn-sm" onClick={onRun} title="Write it again from the original">
+            Start again
+          </button>
+          <button className="btn secondary btn-sm" onClick={onCancel}>
+            Keep the current one
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
 // PageActions: cut a page into sections again, by hand or with the AI
-function PageActions({ doc, busy, onEdit, onResection }) {
+function PageActions({ doc, busy, onEdit, onResection, onVersions }) {
   return (
     <div className="kbs-page-actions">
       <button className="btn secondary btn-sm" onClick={() => onEdit(doc)} disabled={busy}>
@@ -582,6 +641,114 @@ function PageActions({ doc, busy, onEdit, onResection }) {
       <button className="btn secondary btn-sm" onClick={() => onResection(doc)} disabled={busy}>
         Redo the sections with AI
       </button>
+      <button className="btn secondary btn-sm" onClick={() => onVersions(doc)} disabled={busy}>
+        Earlier versions
+      </button>
+    </div>
+  );
+}
+
+// why a version was kept, in words (core kbversions.go)
+const VERSION_WHY = {
+  edit: "Before you changed it",
+  condense: "Before it was condensed again",
+  remove: "Before it was removed",
+  restore: "Before you put back an earlier version",
+};
+const whenOf = (at) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+// Versions: the page as it was before each change, to look at and put back
+function Versions({ kb, doc, part, onRestored, onCancel }) {
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState("");
+  const [shown, setShown] = useState(null); // the version being looked at, with its text
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    backend
+      .KBPageVersions(kb, doc)
+      .then((x) => live && setList(x || []))
+      .catch((e) => live && setErr(errMsg(e)));
+    return () => {
+      live = false;
+    };
+  }, [kb, doc]);
+  const look = async (v) => {
+    if (shown?.id === v.id) return setShown(null);
+    try {
+      setShown(await backend.KBPageVersionText(kb, doc, v.id));
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
+  const restore = async (v) => {
+    const when = whenOf(v.at);
+    const ok = await confirmDialog(
+      `The page goes back to how it was on ${when}. The page as it is now is kept too, so you can come back to it here.`,
+      { title: "Put this version back?", ok: "Put it back" },
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      onRestored(await backend.RestoreKBPage(kb, doc, v.id), when);
+    } catch (e) {
+      toast(errMsg(e), "error");
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="kbs-redo">
+      <div className="kbs-redo-head">
+        <b>Earlier versions{part ? ` of ${part}` : ""}</b>
+        <span className="muted">The page is kept as it was before each change.</span>
+      </div>
+      {err ? (
+        <div className="banner error">{err}</div>
+      ) : !list ? (
+        <p className="muted">
+          <span className="spinner" /> Loading…
+        </p>
+      ) : !list.length ? (
+        <p className="muted">
+          No earlier versions yet. From now on, the page is kept each time you change it or condense it again.
+        </p>
+      ) : (
+        <ul className="kbs-versions">
+          {list.map((v) => (
+            <li key={v.id} className={shown?.id === v.id ? "on" : ""}>
+              <div className="kbs-version-row">
+                <span>
+                  <b>{whenOf(v.at)}</b>{" "}
+                  <span className="muted">· {VERSION_WHY[v.why] || "Before a change"}</span>
+                  <span className="muted kbs-version-secs">
+                    {v.sections?.length || 0} section{v.sections?.length === 1 ? "" : "s"}
+                    {v.sections?.length ? ": " + v.sections.join(", ") : ""}
+                  </span>
+                </span>
+                <span className="kbs-version-actions">
+                  <button className="btn secondary btn-sm" onClick={() => look(v)} disabled={busy}>
+                    {shown?.id === v.id ? "Hide" : "Look at it"}
+                  </button>
+                  <button className="btn secondary btn-sm" onClick={() => restore(v)} disabled={busy}>
+                    Put it back
+                  </button>
+                </span>
+              </div>
+              {shown?.id === v.id && (
+                <div
+                  className="rich md kbs-version-text"
+                  dangerouslySetInnerHTML={{ __html: mdRender(shown.text) }}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="kbs-f-actions">
+        <button className="btn secondary btn-sm" onClick={onCancel} disabled={busy}>
+          Close
+        </button>
+      </div>
     </div>
   );
 }

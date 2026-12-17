@@ -7252,9 +7252,17 @@ export function createMockBackend(methods) {
       };
     },
     async ConfluenceStatus(id) {
-      return clone(
+      const st = clone(
         (db.confluence || {})[id] || { kb: id, kinds: [], tree: { name: "", pages: [] }, sections: 0 },
       );
+      // pages older than the sections (core markStale): here, one a page
+      // edited since they were prepared
+      const pages = st.tree?.pages?.length || 0;
+      if (pages && !st.running && st.finished) {
+        const edited = ((db.condense || {})[id]?.docs || []).filter((d) => d.edited > st.finished);
+        st.stale = Math.min(pages, edited.length);
+      }
+      return st;
     },
     async StopConfluence(id) {
       const st = (db.confluence || {})[id];
@@ -7267,9 +7275,12 @@ export function createMockBackend(methods) {
       kinds = (kinds || []).length ? kinds : ["business", "technical"];
       const all = mockConfluencePages().filter((p) => kinds.includes(p.kind));
       db.confluence ||= {};
+      const was = db.confluence[id] || {};
       const st = (db.confluence[id] = {
         kb: id,
         kinds,
+        exported: was.exported,
+        exportedAt: was.exportedAt,
         running: true,
         done: 0,
         total: all.length,
@@ -7332,7 +7343,10 @@ export function createMockBackend(methods) {
       const st = (db.confluence || {})[id];
       if (!st?.tree?.pages?.length) throw new Error("no pages are prepared yet");
       await wait(300);
-      return `~/Downloads/${slug(st.tree.name || id)}-confluence.zip`;
+      st.exported = `~/Downloads/${slug(st.tree.name || id)}-confluence.zip`;
+      st.exportedAt = now();
+      persist();
+      return st.exported;
     },
     async SearchKnowledgeBase(id, q, kind = "") {
       const kb = (db.kbs || []).find((k) => k.id === id);

@@ -81,6 +81,9 @@ type KBSectionRedo struct {
 	// the new version no longer has
 	Lost []string `json:"lost,omitempty"`
 	Run  string   `json:"run,omitempty"` // the Ask AI run that wrote it
+	// Draft: the new version as the AI wrote it, to improve it further
+	// (RedoKBSection's draft)
+	Draft string `json:"draft,omitempty"`
 }
 
 var kbSectionMu sync.Mutex // one change to a condensed page at a time
@@ -383,7 +386,15 @@ func (h *Hub) changeSection(id, doc string, index int, stamp string, change func
 // rewriteCondensed writes a condensed page you changed: unmarked headings
 // get a marker (guessed), the page its own index again, then the
 // knowledge base's state, contents and search index.
+// The page as it was is kept first (kbversions.go).
 func (h *Hub) rewriteCondensed(root string, st *CondenseState, i int, md string) error {
+	keepVersion(root, st.KB, st.Docs[i], "edit")
+	return h.writeCondensed(root, st, i, md)
+}
+
+// writeCondensed writes a condensed page and what follows from it, without
+// keeping a version
+func (h *Hub) writeCondensed(root string, st *CondenseState, i int, md string) error {
 	d := &st.Docs[i]
 	page := kbskill.Normalize(d.Name, md)
 	if !strings.HasPrefix(strings.TrimSpace(page), "# ") {
@@ -429,7 +440,7 @@ Rules:
 - Leave out what other sections of the page already cover: %s.
 - Reply with the section's Markdown only, its heading first: no preamble, no notes about what you did.%s
 
-THE SECTION AS IT IS NOW:
+%s
 <<<
 %s
 >>>
@@ -443,8 +454,10 @@ THE ORIGINAL DOCUMENT: %s
 const redoOriginalMax = 60000
 
 // RedoKBSection has the AI write a section again from the original, with
-// your note on what to change. Nothing is saved: you use it or not.
-func (h *Hub) RedoKBSection(id, doc string, index int, stamp, note string) (KBSectionRedo, error) {
+// your note on what to change; with draft (an earlier KBSectionRedo's),
+// it improves that new version instead of starting again. Nothing is
+// saved: you use it or not.
+func (h *Hub) RedoKBSection(id, doc string, index int, stamp, note, draft string) (KBSectionRedo, error) {
 	root, st, i, err := h.condensedFor(id, doc)
 	if err != nil {
 		return KBSectionRedo{}, err
@@ -489,8 +502,12 @@ func (h *Hub) RedoKBSection(id, doc string, index int, stamp, note string) (KBSe
 		extra = "\n- What the person wants changed: " + n
 	}
 	mark := strings.Repeat("#", level)
+	base, label := kbskill.StripMarkers(secs[index]), "THE SECTION AS IT IS NOW:"
+	if strings.TrimSpace(draft) != "" {
+		base, label = kbskill.StripMarkers(draft), "THE NEW VERSION YOU WROTE BEFORE (improve it as the person asks; keep what they did not ask to change):"
+	}
 	prompt := fmt.Sprintf(sectionRedoPrompt, kbskill.Prompt(), cur.Title, mark, mark+"#", strings.Join(others, ", "), extra,
-		kbskill.StripMarkers(secs[index]), textutil.FirstNonEmpty(d.Doc, d.Name), orig)
+		label, base, textutil.FirstNonEmpty(d.Doc, d.Name), orig)
 	kb := id
 	for _, k := range h.loadKBs(root) {
 		if k.ID == id {
@@ -524,7 +541,7 @@ func (h *Hub) RedoKBSection(id, doc string, index int, stamp, note string) (KBSe
 	if sec.Kind == "" || sec.Guessed {
 		sec.Kind, sec.Type, sec.Guessed = cur.Kind, cur.Type, false
 	}
-	return KBSectionRedo{Section: sec, Lost: showMissing(condenseMissing(secs[index], sec.Body+" "+sec.Title)), Run: run}, nil
+	return KBSectionRedo{Section: sec, Lost: showMissing(condenseMissing(secs[index], sec.Body+" "+sec.Title)), Run: run, Draft: text}, nil
 }
 
 // headingsDown: headings one level down (a second section the AI wrote becomes

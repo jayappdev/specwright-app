@@ -602,12 +602,13 @@ func (a *App) RemoveKBSection(id, doc string, index int, stamp string) ([]core.K
 }
 
 // RedoKBSection has the AI write a section again from the original, with
-// your note; nothing is saved until you use it (SaveKBSection).
-func (a *App) RedoKBSection(id, doc string, index int, stamp, note string) (core.KBSectionRedo, error) {
+// your note (with draft: improving its earlier new version); nothing is
+// saved until you use it (SaveKBSection).
+func (a *App) RedoKBSection(id, doc string, index int, stamp, note, draft string) (core.KBSectionRedo, error) {
 	if err := gate(features.Knowledge); err != nil {
 		return core.KBSectionRedo{}, err
 	}
-	return ok(a.hub.RedoKBSection(id, doc, index, stamp, note))
+	return ok(a.hub.RedoKBSection(id, doc, index, stamp, note, draft))
 }
 
 // MoveKBSection moves a section of a condensed copy to another place in
@@ -640,6 +641,24 @@ func (a *App) ResectionKBPage(id, doc, note string) (core.KBResection, error) {
 		return core.KBResection{}, err
 	}
 	return ok(a.hub.ResectionKBPage(id, doc, note))
+}
+
+// KBPageVersions lists a condensed page's earlier versions, newest first.
+func (a *App) KBPageVersions(id, doc string) ([]core.KBPageVersion, error) {
+	return ok(a.hub.KBPageVersions(id, doc))
+}
+
+// KBPageVersionText gives an earlier version of a condensed page to preview.
+func (a *App) KBPageVersionText(id, doc, version string) (core.KBPageVersionText, error) {
+	return ok(a.hub.KBPageVersionText(id, doc, version))
+}
+
+// RestoreKBPage puts an earlier version of a condensed page back.
+func (a *App) RestoreKBPage(id, doc, version string) ([]core.KBSection, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return nil, err
+	}
+	return ok(a.hub.RestoreKBPage(id, doc, version))
 }
 
 // IndexKnowledgeBase reads a knowledge base's sources and rebuilds its index.

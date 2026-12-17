@@ -164,7 +164,10 @@ one; **Show the whole page** shows the page as the AI reads it.
   document, with an optional note on what to change ("shorter", "add the
   limits"). Its new version shows under the current one, with any number,
   ID or name the current one has and the new one lacks, and nothing changes
-  until you choose **Use the new version** (or **Edit it first**). The
+  until you choose **Use the new version** (or **Edit it first**). To change
+  it further, write what else should change and choose **Improve it**: the
+  AI changes its new version, not the original's, so you can improve it
+  step by step. **Start again** writes it again from the original. The
   request is in Ask AI.
 
 To change how the page is cut into sections in one go:
@@ -181,7 +184,12 @@ To change how the page is cut into sections in one go:
   that they lack; then **Use the new sections**, **Edit it first** (in the
   whole-page editor), **Try again**, or keep the current ones.
 
-A long document condensed in parts has these two buttons on each part.
+A long document condensed in parts has these buttons on each part.
+
+**Earlier versions** lists the page as it was before each change: your
+edits, condensing it again, or putting back a version. Look at one, and
+**Put it back** to return to it; the page as it is then is kept too, so
+nothing is lost. The last 30 versions of each page are kept.
 
 Each change rewrites the page's own index ("On this page"), the knowledge
 base's contents and its search, so the AI reads what you see. A change made
@@ -242,13 +250,19 @@ must still be there, as when condensing. Preparing again rewrites only the
 pages whose sections changed. Pick a page to read it, or to see it in
 Confluence's own format.
 
+Prepared pages stay as they were written. When you edit sections or
+condense again afterwards, the panel says how many pages are older than
+your sections: choose **Prepare again** to bring them up to date before
+you save the zip.
+
 **Save as zip** saves the pages, a manifest and a script that publishes
 them. To publish, unzip it and follow its README: the script needs Node.js
 18 or later, your Confluence site, the space key, and your email and an
 API token in `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` (they stay on
 your computer). `--dry-run` shows what it would do. It creates the pages
 in order, under the index, and updates them when you publish again; it
-changes only pages it made (labelled `kb-managed`).
+changes only pages it made (labelled `kb-managed`). The panel shows where
+you last saved the zip, and when.
 
 ## Reading and writing Confluence with a flow
 

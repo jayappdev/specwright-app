@@ -140,7 +140,7 @@ func TestRedoKBSection(t *testing.T) {
 		prompt = p
 		return "```markdown\n## Refund job\n<!-- kb: technical runbook | summary: Nightly refunds | keywords: cron -->\n\nRuns `refund --order <id>` every night.\n```", "run-9", store.Usage{}, nil
 	}
-	r, err := h.RedoKBSection(kb, doc, 1, secs[1].Stamp, "say when it runs")
+	r, err := h.RedoKBSection(kb, doc, 1, secs[1].Stamp, "say when it runs", "")
 	if err != nil {
 		t.Fatal(err)
 	}
