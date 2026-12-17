@@ -1,4 +1,4 @@
-// KBView: a knowledge base as the AI sees it (Knowledge › View). Its
+// KBView: a knowledge base as the AI sees it (Knowledge › Open). Its
 // documents, one document as indexed (a text's passages under their
 // headings, a table's rows), and a search that finds what search_knowledge
 // would (core knowledgeview.go).

@@ -1,5 +1,5 @@
 // Prepare a knowledge base for Confluence (core kbconfluence.go), in
-// Knowledge › View: the AI arranges its sections, each classified business
+// Knowledge › Open: the AI arranges its sections, each classified business
 // or technical, into a page tree (a master index; business capabilities
 // with their sub-capabilities and business entities under them; technical
 // systems with their components), then writes each page. The person
