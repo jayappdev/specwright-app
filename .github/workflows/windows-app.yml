@@ -19,6 +19,7 @@ jobs:
         shell: pwsh
         run: |
           go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          # every feature but one: a list of all of them needs the owner's signature
           # for this check only: Wails starts WebView2 with its own loader,
           # which reads no environment or policy, so open the DevTools port
           # in a patched copy of it
@@ -29,7 +30,7 @@ jobs:
           (Get-Content $f -Raw).Replace('disableFeatues := []string{}', 'disableFeatues := []string{}; chromium.AdditionalBrowserArgs = append(chromium.AdditionalBrowserArgs, "--remote-debugging-port=9222")') | Set-Content $f
           Select-String -Path $f -Pattern "remote-debugging"
           go mod edit -replace github.com/wailsapp/wails/v2=C:/wails
-          $flags = go run ./scripts/edition -features dashboards,knowledge,chats,askai,automate,aidesigner
+          $flags = go run ./scripts/edition -features dashboards,knowledge,chats,askai,aidesigner
           wails build -ldflags "$flags"
           Get-ChildItem build/bin
       - name: The fake agent and a project

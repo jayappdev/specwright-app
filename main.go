@@ -95,13 +95,14 @@ func main() {
 	err = wails.Run(&options.App{
 		Menu:             appMenu(app),
 		Title:            "Flow Studio",
-		Width:            1360,
-		Height:           880,
-		MinWidth:         900,
-		MinHeight:        600,
+		Width:            startWidth,
+		Height:           startHeight,
+		MinWidth:         minWidth,
+		MinHeight:        minHeight,
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 13, G: 17, B: 23, A: 1},
 		OnStartup:        app.startup,
+		OnDomReady:       fitWindow,
 		OnShutdown:       app.shutdown,
 		Bind:             []interface{}{app},
 		Mac: &mac.Options{

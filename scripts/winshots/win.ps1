@@ -11,6 +11,17 @@ public static class Mouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  // where Windows itself says a title bar button is (WM_NCHITTEST): 8 Minimize, 9 Maximize, 20 Close
+  public static int[] Hit(IntPtr h, int code) {
+    RECT r; GetWindowRect(h, out r);
+    for (int y = r.T + 2; y < r.T + 48; y += 3)
+      for (int x = r.R - 2; x > r.R - 260; x -= 3)
+        if ((int)SendMessage(h, 0x84, IntPtr.Zero, (IntPtr)(((y & 0xFFFF) << 16) | (x & 0xFFFF))) == code) return new int[] { x + 6, y + 6 };
+    return null;
+  }
   public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); mouse_event(2,0,0,0,IntPtr.Zero); mouse_event(4,0,0,0,IntPtr.Zero); }
 }
 "@
@@ -39,13 +50,21 @@ function ClickEl($el) {
   $r = $el.Current.BoundingRectangle
   [Mouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
 }
+# clicks a title bar button: found by UI Automation, else where Windows hit-tests it
+function ClickTitle($w, [string[]]$names, [int]$code) {
+  $b = TitleButton $w $names
+  if ($b) { ClickEl $b; return $true }
+  $p = [Mouse]::Hit([IntPtr]$w.Current.NativeWindowHandle, $code)
+  if ($p) { Write-Host "($($names[0]) found by hit test at $($p[0]),$($p[1]))"; [Mouse]::Click($p[0], $p[1]); return $true }
+  $false
+}
 function Check($ok, $what) { if ($ok) { "PASS $what" } else { "FAIL $what" } }
 # a title bar button, by any of its names (Windows names Maximize "Restore"
 # when the window is maximized)
 function TitleButton($w, [string[]]$names) {
   # only in the title bar: the page inside has buttons with these names too
   $bar = $w.FindFirst($T::Children, (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::TitleBar)))
-  if (!$bar) { "no title bar" | Write-Host; return $null }
+  if (!$bar) { return $null }
   foreach ($n in $names) { $b = Find $bar $n ([Windows.Automation.ControlType]::Button); if ($b) { return $b } }
   $null
 }
@@ -68,12 +87,13 @@ switch ($Action) {
     $w = MainWindow
     [Mouse]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
     "state at start: $(State $w)"
-    $max = TitleButton $w @("Maximize")
-    if ($max) { ClickEl $max; Start-Sleep 1; Check ((State $w) -eq "Maximized") "Maximize button maximizes"; Desktop "w1-maximized" } else { "FAIL no Maximize button found" }
-    $res = TitleButton $w @("Restore", "Restore Down")
-    if ($res) { ClickEl $res; Start-Sleep 1; Check ((State $w) -eq "Normal") "Restore button restores"; Desktop "w2-restored" } else { "FAIL no Restore button found" }
-    $min = TitleButton $w @("Minimize")
-    if ($min) { ClickEl $min; Start-Sleep 1; Check ((State $w) -eq "Minimized") "Minimize button minimizes"; Desktop "w3-minimized" } else { "FAIL no Minimize button found" }
+    $r = $w.Current.BoundingRectangle
+    "window at $($r.X),$($r.Y) size $($r.Width)x$($r.Height); screen $([System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea)"
+    Check ($r.Y -ge 0 -and $r.X -ge 0) "the title bar is on the screen"
+    Desktop "w0-start"
+    if (ClickTitle $w @("Maximize") 9) { Start-Sleep 1; Check ((State $w) -eq "Maximized") "Maximize button maximizes"; Desktop "w1-maximized" } else { "FAIL no Maximize button found" }
+    if (ClickTitle $w @("Restore", "Restore Down") 9) { Start-Sleep 1; Check ((State $w) -eq "Normal") "Restore button restores"; Desktop "w2-restored" } else { "FAIL no Restore button found" }
+    if (ClickTitle $w @("Minimize") 8) { Start-Sleep 1; Check ((State $w) -eq "Minimized") "Minimize button minimizes"; Desktop "w3-minimized" } else { "FAIL no Minimize button found" }
     # back from the taskbar
     $w.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState("Normal")
     Start-Sleep 1
@@ -98,8 +118,7 @@ switch ($Action) {
   "dialog-close" {
     $d = Dialog
     if (!$d) { "FAIL no native dialog appeared"; break }
-    $b = TitleButton $d @("Close")
-    if ($b) { ClickEl $b; Start-Sleep 1; Check (!(Dialog)) "the dialog's Close button closes it" } else { "FAIL no Close button on the dialog" }
+    if (ClickTitle $d @("Close") 20) { Start-Sleep 1; Check (!(Dialog)) "the dialog's Close button closes it" } else { "FAIL no Close button on the dialog" }
   }
   "dialog-escape" {
     $d = Dialog
@@ -112,9 +131,7 @@ switch ($Action) {
     $w = MainWindow
     $p = Get-Process WorkflowStudio | Select-Object -First 1
     [Mouse]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
-    $c = TitleButton $w @("Close")
-    if (!$c) { "FAIL no Close button found"; break }
-    ClickEl $c
+    if (!(ClickTitle $w @("Close") 20)) { "FAIL no Close button found"; break }
     $gone = $p.WaitForExit(15000)
     Check $gone "Close button quits the app"
     if (!$gone) { Desktop "w5-after-close" }

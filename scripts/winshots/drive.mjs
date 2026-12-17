@@ -56,7 +56,7 @@ const call = (m, ...a) =>
   p.evaluate(([m, a]) => window.go.main.App[m](...a), [m, a]);
 
 await shot("start");
-await step("skip", () => click("Skip for now"));
+await click("Skip for now").catch(() => {}); // the first-run screen, when shown
 
 // the project, and a knowledge base condensed by the fake agent
 let id = "";
@@ -90,7 +90,7 @@ await step("setup", async () => {
 await p.reload();
 await p.waitForFunction(() => window.go?.main?.App, null, { timeout: 60000 });
 await p.waitForTimeout(1500);
-await step("skip2", () => click("Skip for now"));
+await click("Skip for now").catch(() => {});
 
 await step("library", async () => {
   await p.evaluate(() =>
