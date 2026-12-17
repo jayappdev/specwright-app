@@ -330,7 +330,7 @@ func CopyCopilotExt(root, name string, overwrite bool, replaced func(abs string)
 			return "", err
 		}
 	}
-	if err := os.Rename(tmp, dst); err != nil {
+	if err := fsutil.Replace(tmp, dst); err != nil {
 		return "", err
 	}
 	return dst, nil
