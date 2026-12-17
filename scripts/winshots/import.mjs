@@ -70,6 +70,7 @@ try {
   fs.writeFileSync(`${ws}/in/import-check.flow.json`, await call("ExportFlow", f.id));
   const t = await call("ExportTools", ["say-hi"], []);
   fs.writeFileSync(`${ws}/in/say-hi.tools.json`, t.file);
+  await call("DeleteExtension", "say-hi"); // so the import adds it again
   say("files written: " + fs.readdirSync(`${ws}/in`).join(", "));
 } catch (e) {
   say("FAILED making the files: " + e.message);
@@ -83,6 +84,7 @@ await p.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.te
 dlg(flowFile);
 await p.waitForTimeout(3000);
 say(`app running after the flow import: ${alive()}`);
+say("flows now: " + JSON.stringify((await call("Flows").catch((e) => [e.message])).map?.((f) => f.name)));
 say("toasts: " + (await p.locator(".toast, [role=status]").allTextContents().catch((e) => ["(page gone) " + e.message])).join(" | "));
 await shot("after-flow-import");
 
@@ -99,6 +101,7 @@ if (alive()) {
   await p.locator("[role=dialog]").getByRole("button", { name: /^Import/ }).last().click({ timeout: 5000 }).catch((e) => say("import button: " + e.message));
   await p.waitForTimeout(2000);
   say(`app running after the tool import: ${alive()}`);
+  say("say-hi is a tool again: " + JSON.stringify((await call("Extensions").catch(() => [])).filter((e) => e.name === "say-hi").map((e) => e.status)));
   say("toasts: " + (await p.locator(".toast, [role=status]").allTextContents().catch(() => [])).join(" | "));
   await shot("after-tool-import");
 }
