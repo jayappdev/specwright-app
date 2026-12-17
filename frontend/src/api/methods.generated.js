@@ -213,6 +213,7 @@ export const METHODS = [
   "OpenNewWindow",
   "OpenQuestionsOf",
   "OpenRunnerWindow",
+  "OpenTextFile",
   "OpenURL",
   "OpenWorkspace",
   "PackageSettings",

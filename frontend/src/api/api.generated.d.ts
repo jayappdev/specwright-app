@@ -4096,6 +4096,11 @@ export interface WorkflowstudioSavedNotes {
   file: string;
 }
 
+export interface WorkflowstudioTextFile {
+  name: string;
+  text: string;
+}
+
 export interface Backend {
   AckDashboardAlert(a1: string, a2: string): Promise<void>;
   AddDashboardNote(a1: string, a2: DashboardNote): Promise<DashboardNote>;
@@ -4309,6 +4314,7 @@ export interface Backend {
   OpenNewWindow(a1: string): Promise<CoreNewWindowResult>;
   OpenQuestionsOf(a1: string): Promise<CoreOpenQuestions>;
   OpenRunnerWindow(a1: string): Promise<void>;
+  OpenTextFile(a1: string, a2: string): Promise<WorkflowstudioTextFile | null>;
   OpenURL(a1: string): Promise<void>;
   OpenWorkspace(a1: string): Promise<CoreWorkspaceState>;
   PackageSettings(): Promise<CorePackageView>;

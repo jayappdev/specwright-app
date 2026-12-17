@@ -4,9 +4,9 @@
 // script, command, dependencies, output shape and tags. An import first shows
 // every tool with its script and command; imported tools land as "needs
 // approval" and no agent can call them until someone opens and saves them.
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { backend } from "../../api/backend.js";
-import { S, update, toast, errMsg, refreshExtensions, saveText } from "../../store.js";
+import { S, update, toast, errMsg, refreshExtensions, saveText, openText } from "../../store.js";
 import { Icon, Menu } from "../../ui.jsx";
 
 const share = () =>
@@ -33,11 +33,12 @@ export async function exportTools(names, exts = []) {
 
 // ShareMenu: the "⋯" menu next to + New on the Tools screen.
 export function ShareMenu() {
-  const fileRef = useRef(null);
   const s = share();
-  const pick = async (file) => {
+  const pick = async () => {
     try {
-      const data = await file.text();
+      const file = await openText("Import tools");
+      if (!file) return;
+      const data = file.text;
       const pv = await backend.PreviewToolImport(data);
       const items = pv.tools || [],
         extItems = pv.extensions || [];
@@ -71,19 +72,8 @@ export function ShareMenu() {
               update();
             },
           ],
-          ["Import tools…", () => fileRef.current?.click()],
+          ["Import tools…", pick],
         ]}
-      />
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files[0];
-          e.target.value = "";
-          if (f) pick(f);
-        }}
       />
       <ShareDialog />
     </>

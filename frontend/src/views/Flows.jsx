@@ -6,7 +6,7 @@
 // Flows are saved to .codegen/flows/<id>.json (autosave). Running them comes with the executor.
 import { registerPlace } from "../navigation.js";
 import { loadLayout } from "../listLayout.jsx";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { openFlowRunner } from "./flowrun/model.jsx";
 import { Pane } from "../Pane.jsx";
 import { S, update, refreshExtensions } from "../store.js";
@@ -94,8 +94,7 @@ function Issues() {
 // --- screen --------------------------------------------------------------------------------
 
 export function Flows() {
-  const f = fl(),
-    imp = useRef(null);
+  const f = fl();
   useEffect(() => {
     if (S.ws) {
       loadList();
@@ -115,22 +114,8 @@ export function Flows() {
     [],
   );
   if (!S.ws) return <NeedWorkspace what="the flow designer" />;
-  const importInput = (
-    <input
-      ref={imp}
-      type="file"
-      accept=".json,application/json"
-      hidden
-      onChange={(e) => {
-        const file = e.target.files[0];
-        e.target.value = "";
-        if (file) importFlow(file);
-      }}
-    />
-  );
   return (
     <div className={"flows" + (f.flow ? " is-editing" : " is-library")}>
-      {importInput}
       {f.flow ? (
         <div className="fl-main">
           <header className="fl-bar">
@@ -211,7 +196,7 @@ export function Flows() {
                 ["Export…", exportFlow],
                 ["Rename…", renameFlow],
                 ["Duplicate", duplicateFlow],
-                ["Import a flow…", () => imp.current?.click()],
+                ["Import a flow…", importFlow],
                 ["Delete flow…", deleteFlow, { danger: true }],
               ]}
             />
@@ -312,7 +297,7 @@ export function Flows() {
               run: openFlowRunner,
               create: newFlow,
               withAI: () => openWizard(),
-              importFile: () => imp.current?.click(),
+              importFile: importFlow,
               paste: () => pasteFromClipboard(true),
               guide: () => openFlowGuide(""),
             }}
