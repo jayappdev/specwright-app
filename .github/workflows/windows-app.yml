@@ -32,22 +32,38 @@ jobs:
           cd C:\ws; git init -q; git -c user.email=ci@example.com -c user.name=ci commit -q --allow-empty -m init
       - name: Run it and take screenshots
         shell: pwsh
+        continue-on-error: true
         run: |
           npm install --no-save --prefix scripts/winshots playwright@1
+          New-Item -ItemType Directory -Force shots | Out-Null
           $env:PATH = "C:\fake;$env:PATH"
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
-          $app = Start-Process -PassThru build/bin/WorkflowStudio.exe
-          for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9222/json/version | Out-Null; break } catch { Start-Sleep 2 } }
-          node scripts/winshots/drive.mjs shots C:/ws
+          $key = "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item -Force $key | Out-Null
+          New-ItemProperty -Force -Path $key -Name "WorkflowStudio.exe" -Value "--remote-debugging-port=9222" | Out-Null
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
-          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
-          $bmp.Save("shots/99-desktop.png")
+          function Desktop($name) {
+            $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
+            $bmp.Save("shots/$name.png")
+          }
+          $app = Start-Process -PassThru build/bin/WorkflowStudio.exe
+          Start-Sleep 15
+          Get-Process WorkflowStudio, msedgewebview2 -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, MainWindowTitle
+          Desktop "00-desktop-start"
+          for ($i = 0; $i -lt 30; $i++) { try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9222/json/version | Select-Object -Expand Content; break } catch { Start-Sleep 2 } }
+          node scripts/winshots/drive.mjs shots C:/ws
+          Desktop "99-desktop-end"
           Copy-Item C:\fake\calls.jsonl shots/ -ErrorAction SilentlyContinue
           Stop-Process $app -ErrorAction SilentlyContinue
-      - uses: actions/upload-artifact@v4
+      - name: Screenshots into the log
         if: always()
-        with:
-          name: shots
-          path: shots
+        shell: pwsh
+        run: |
+          Get-Content shots/log.txt -ErrorAction SilentlyContinue
+          foreach ($f in Get-ChildItem shots/*.png) {
+            Write-Output "=== IMG $($f.Name)"
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 8000) { Write-Output ("B64 " + $b.Substring($i, [Math]::Min(8000, $b.Length - $i))) }
+          }
