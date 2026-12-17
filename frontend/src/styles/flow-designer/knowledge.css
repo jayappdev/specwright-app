@@ -104,7 +104,8 @@
   line-height: 0;
 }
 .it-add {
-  width: 9ch;
+  /* room for "+ add tags" and its padding, in any font */
+  width: 13ch;
   min-width: 0;
   padding: 1px 6px;
   border: 1px dashed transparent;

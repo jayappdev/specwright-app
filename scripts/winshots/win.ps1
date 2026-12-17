@@ -30,11 +30,16 @@ public static class Mouse {
   // where Windows itself says a title bar button is (WM_NCHITTEST): 8 Minimize, 9 Maximize, 20 Close
   public static int[] Hit(IntPtr h, int code) {
     RECT r; GetWindowRect(h, out r);
-    for (int y = r.T + 2; y < r.T + 48; y += 3)
-      for (int x = r.R - 2; x > r.R - 260; x -= 3)
-        if ((int)SendMessage(h, 0x84, IntPtr.Zero, (IntPtr)(((y & 0xFFFF) << 16) | (x & 0xFFFF))) == code) return new int[] { x - 8, y + 6 };
+    // the middle of the run of points Windows gives that code, on the first row that has it
+    for (int y = r.T + 4; y < r.T + 48; y += 2) {
+      int lo = int.MaxValue, hi = int.MinValue;
+      for (int x = r.R - 2; x > r.R - 400; x--)
+        if ((int)SendMessage(h, 0x84, IntPtr.Zero, (IntPtr)(((y & 0xFFFF) << 16) | (x & 0xFFFF))) == code) { lo = Math.Min(lo, x); hi = Math.Max(hi, x); }
+      if (hi >= lo && hi - lo > 8) return new int[] { (lo + hi) / 2, y + 8 };
+    }
     return null;
   }
+
   public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); mouse_event(2,0,0,0,IntPtr.Zero); mouse_event(4,0,0,0,IntPtr.Zero); }
 }
 "@
