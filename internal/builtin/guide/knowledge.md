@@ -89,11 +89,29 @@ original, and every number, amount with its unit, ID, code, link, path and
 name must still be in it. What is missing goes back to the AI once; what
 is still missing is listed.
 
-Once condensed, the card shows one line: how many documents and parts,
-how much shorter, a chip with how many are **to review**, what search
-reads, **Review**, and **⋯** (Condense again, the AI's work in Ask AI).
+Once condensed, the card shows a few chips: how much shorter, how many
+are **to review**, and what the AI reads. Each opens the place to change
+it. The card has one main button, **Open**, and **⋯** for the rest: Index
+again, Condense again…, Change sources and name…, Use in Spec workflow,
+Export… and Delete….
 
-**Review** opens a page with every condensed document, a long one's
+**Open** shows the knowledge base in four tabs:
+
+- **Documents**: each document, with a dot for its state (to review,
+  approved, edited by you, may lack something). A condensed one opens on
+  its condensed copy; switch to **Original** or **Side by side** above it,
+  where you also **Approve** or **Reject** it.
+- **Review**: every condensed document to look through, below.
+- **Confluence**: pages for Confluence, in four steps (see
+  [Prepare for Confluence](#prepare-for-confluence)).
+- **Settings**: the sources (Change sources and name…, Index again), what
+  the AI reads, condensing (Condense again…, the AI's work in Ask AI), and
+  Use in Spec workflow, Export… and Delete….
+
+The chip at the top says what the AI reads and opens Settings; **Search**
+searches the knowledge base the way the AI does.
+
+The **Review** tab lists every condensed document, a long one's
 sections under it. Filter by To review, May lack something, Approved,
 Rejected or All. Pick one to see it condensed beside its original (or
 either alone), with anything that may be missing named above it, then:
@@ -114,8 +132,8 @@ a folder of their own, one file each, numbered in order
 (`docs/manual/02-refunds.md`). When search reads the condensed versions,
 the AI's `contents` is this file, so it pulls in only what it needs.
 
-The originals stay as they are. **Search reads** on the card chooses what
-the AI searches: the originals (the default), the condensed versions, or
+The originals stay as they are. **What the AI reads**, in Settings, chooses
+what the AI searches: the originals (the default), the condensed versions, or
 both. Condensing again redoes only the documents that changed since, and the
 rejected ones (index
 the knowledge base first, so it sees the changes). It costs about one AI
@@ -148,36 +166,39 @@ documents. Tables are searched as they are.
 
 ## Sections of a condensed copy
 
-In **Knowledge › View**, a document's **Condensed copy** shows each of its
-sections as a card: its title, kind and type (business or technical), its
-summary and keywords, and its text. A row of links at the top jumps to each
-one; **Show the whole page** shows the page as the AI reads it.
+In **Documents**, a condensed document shows one line on top (how much
+shorter, whether you edited it, whether anything of the original is
+missing) and then each of its sections as a card: its title, kind and type
+(business or technical), its summary and keywords, and its text. The
+outline on the left jumps to each one; **⋯** above the cards has **Show the
+whole page** (the page as the AI reads it), **Add a section at the end**
+and **Open the file**.
 
 - **Edit** changes a section: its title (to rename it), kind, type, summary
   and keywords as fields, and its text as Markdown (### headings for its
   parts).
-- **↑** and **↓** move a section up or down in its page.
-- **+ Below** adds a section right under that one; **+ Add a section** adds
-  one at the end of the page.
-- **Remove** takes a section out. The original document keeps it.
-- **Redo with AI** has the AI write the section again from the original
-  document, with an optional note on what to change ("shorter", "add the
-  limits"). Its new version shows under the current one, with any number,
-  ID or name the current one has and the new one lacks, and nothing changes
-  until you choose **Use the new version** (or **Edit it first**). To change
-  it further, write what else should change and choose **Improve it**: the
-  AI changes its new version, not the original's, so you can improve it
-  step by step. **Start again** writes it again from the original. The
-  request is in Ask AI.
+- Drag a card by **⠿** to move it, or use **⋯ › Move up** and **Move down**.
+- Point between two cards and choose **+ Add a section here**, or **⋯ › Add
+  a section below**.
+- **⋯ › Remove…** takes a section out. The original document keeps it.
+- **⋯ › Redo with AI…** opens a panel at the side, in three steps: what
+  should change (optional: "shorter", "add the limits"), the AI's new
+  version, written again from the original document, and using it. The new
+  version names any number, ID or name the current one has and it lacks,
+  and nothing changes until you choose **Use this version** (or **Edit it
+  first**). To change it further, write what else should change under
+  **Improve it**: the AI changes the version you see, so you can improve it
+  step by step, and **‹ ›** go back through every version it wrote. **Start
+  again** writes it again from the original. The request is in Ask AI.
 
 To change how the page is cut into sections in one go:
 
-- **Edit the whole page** opens it as one text. Each `##` heading starts a
+- **Edit page** opens it as one text. Each `##` heading starts a
   section and `###` a part of it: split a section by adding a heading,
   merge two by removing one, move text, or rename a heading. A section
   keeps its kind and type by its title; a new or renamed one gets a guess,
   which you correct on its card.
-- **Redo the sections with AI** has the AI reorganize the page, keeping its
+- **✦ Redo sections** has the AI reorganize the page, keeping its
   facts, with an optional note on how ("one section per product", "rules
   first"). It starts from the page as it is, your edits included. You see
   the new list of sections, what each holds, and anything the page has now
@@ -186,7 +207,7 @@ To change how the page is cut into sections in one go:
 
 A long document condensed in parts has these buttons on each part.
 
-**Earlier versions** lists the page as it was before each change: your
+**History** lists the page as it was before each change: your
 edits, condensing it again, or putting back a version. Look at one, and
 **Put it back** to return to it; the page as it is then is kept too, so
 nothing is lost. The last 30 versions of each page are kept.
@@ -228,7 +249,7 @@ this, so the same question finds the same place.
 
 ## Prepare for Confluence
 
-**Prepare for Confluence** in Knowledge › View turns a knowledge base into
+The **Confluence** tab in Knowledge › View turns a knowledge base into
 pages for a Confluence Cloud space, written for people and for the AI:
 
 - a **knowledge index**: every business capability and technical system,
@@ -241,7 +262,8 @@ Every page starts with its properties (kind, type, what it is part of, its
 key terms, what implements it) and an index of its sections, each with its
 kind, type, summary and keywords, so a search lands on the right section.
 
-Choose business pages, technical pages or both, then **Prepare pages**.
+It goes in four numbered steps. **1** Choose business pages, technical
+pages or both. **2** **Prepare pages**.
 It reads the condensed versions when every document has been condensed in
 the current format, and the originals otherwise. The AI plans the page
 tree in one request, then writes each page from the sections given to it
@@ -255,14 +277,15 @@ condense again afterwards, the panel says how many pages are older than
 your sections: choose **Prepare again** to bring them up to date before
 you save the zip.
 
-**Save as zip** saves the pages, a manifest and a script that publishes
+**3** **Save as zip** saves the pages, a manifest and a script that publishes
 them. To publish, unzip it and follow its README: the script needs Node.js
 18 or later, your Confluence site, the space key, and your email and an
 API token in `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` (they stay on
 your computer). `--dry-run` shows what it would do. It creates the pages
 in order, under the index, and updates them when you publish again; it
 changes only pages it made (labelled `kb-managed`). The panel shows where
-you last saved the zip, and when.
+you last saved the zip, and when. **4** shows the commands to run in the
+unzipped folder; **Copy the commands** copies them.
 
 ## Reading and writing Confluence with a flow
 

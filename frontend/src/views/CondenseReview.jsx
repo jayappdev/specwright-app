@@ -12,7 +12,7 @@ import { Icon, Tabs } from "../ui.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { FileLink } from "../FileLinks.jsx";
 import { ago } from "../lib/time.js";
-import { condensedOf, startCondense } from "./KnowledgeCondense.jsx";
+import { condensedOf, shorter, startCondense } from "./KnowledgeCondense.jsx";
 
 const rv = () => S.knReview;
 const STATUS = { "": "To review", approved: "Approved", rejected: "Rejected" };
@@ -23,7 +23,6 @@ const FILTERS = [
   ["rejected", "Rejected"],
   ["", "All"],
 ];
-const pct = (a, b) => (a > 0 ? Math.round((1 - b / a) * 100) : 0);
 const k = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n || 0));
 const headOf = (d) => (d.doc ? d.title.split(" › ").slice(1).join(" › ") || d.title : d.title || d.name);
 
@@ -83,7 +82,9 @@ async function decide(names, verdict) {
   }
 }
 
-export function CondenseReview() {
+// embedded: inside a knowledge base's Review tab (KBView), without its
+// own way back and title
+export function CondenseReview({ embedded = false } = {}) {
   const r = rv();
   const st = condensedOf(r.id);
   // keyboard: A approves, R rejects, ↑ ↓ move (not while typing)
@@ -136,17 +137,19 @@ export function CondenseReview() {
   const d = r.doc;
   const sel = all.find((x) => x.name === r.sel);
   return (
-    <section className="view cr-view">
+    <section className={embedded ? "cr-view cr-embedded" : "view cr-view"}>
       <header className="cr-head">
-        <button className="btn secondary btn-sm" onClick={closeCondenseReview}>
-          <Icon.back /> Knowledge
-        </button>
+        {!embedded && (
+          <button className="btn secondary btn-sm" onClick={closeCondenseReview}>
+            <Icon.back /> Knowledge
+          </button>
+        )}
         <div className="cr-title">
-          <h1>Review condensed: {r.name}</h1>
+          {!embedded && <h1>Review condensed: {r.name}</h1>}
           <p className="muted">
             {docsN} document{docsN === 1 ? "" : "s"}
             {all.length > docsN ? ` in ${all.length} parts` : ""} · {k(before)} → {k(after)} characters (
-            {pct(before, after)}% shorter){st?.finished ? ` · condensed ${ago(st.finished)}` : ""}
+            {shorter(before, after)}){st?.finished ? ` · condensed ${ago(st.finished)}` : ""}
           </p>
         </div>
         <div className="cr-head-acts">
@@ -232,7 +235,7 @@ export function CondenseReview() {
                 <span className="cr-row-main">
                   <span className="cr-row-title">{headOf(x)}</span>
                   <span className="cr-row-meta">
-                    {k(x.bytes)} → {k(x.size)} · {pct(x.bytes, x.size)}% shorter
+                    {k(x.bytes)} → {k(x.size)} · {shorter(x.bytes, x.size)}
                     {x.missing?.length > 0 && (
                       <span className="cr-miss"> · {x.missing.length} may be missing</span>
                     )}

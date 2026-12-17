@@ -139,6 +139,44 @@ function treeRows(pages) {
   return rows;
 }
 
+// the commands that publish the unzipped pages (the zip's README says the
+// same); the token stays in your terminal
+const PUBLISH = `export CONFLUENCE_EMAIL=you@your-company.com
+export CONFLUENCE_API_TOKEN=<your API token>
+node publish-to-confluence.mjs --site https://your-company.atlassian.net --space KEY --dry-run`;
+
+function PublishSteps() {
+  return (
+    <div className="kconf-publish">
+      <ol className="muted">
+        <li>Create an API token: id.atlassian.com › Security › API tokens.</li>
+        <li>
+          Run these, with your email, token, site and space key.{" "}
+          <code className="inline-code">--dry-run</code> shows what it would do; run it again without it to
+          publish. Add <code className="inline-code">--parent "Knowledge"</code> to put the pages under a
+          page. On Windows, set the two values with{" "}
+          <code className="inline-code">$env:CONFLUENCE_EMAIL="…"</code>.
+        </li>
+      </ol>
+      <pre className="kconf-cmd">{PUBLISH}</pre>
+      <button
+        className="btn secondary btn-sm"
+        onClick={() =>
+          navigator.clipboard
+            ?.writeText(PUBLISH)
+            .then(() => toast("Copied the commands."))
+            .catch(() => toast("Could not copy: select the commands and copy them.", "error"))
+        }
+      >
+        Copy the commands
+      </button>
+      <p className="muted">
+        Publishing again updates the pages it made (labelled kb-managed) and never changes another page.
+      </p>
+    </div>
+  );
+}
+
 export function ConfluencePanel({ kb }) {
   const c = cf(kb.id);
   const st = c.st;
@@ -148,123 +186,131 @@ export function ConfluencePanel({ kb }) {
   const p = c.plan;
   return (
     <section className="kconf" aria-label="Prepare for Confluence">
-      <div className="kconf-head">
-        <h2>Prepare for Confluence</h2>
-        <button
-          className="icon-btn"
-          aria-label="Close Prepare for Confluence"
-          title="Close"
-          onClick={() => ((S.knView.panel = ""), update())}
-        >
-          <Icon.x />
-        </button>
-      </div>
-      <p className="muted kconf-intro">
-        Turns this knowledge base into pages that read well for people and for the AI: a master index of every
-        business capability and technical system; a page for each capability, with pages under it for its
-        sub-capabilities and business entities and their rules as sections; a page for each system, with its
-        components under it. Every page starts with its properties and an index of its sections.
-      </p>
       {c.err && <div className="banner error">{c.err}</div>}
-      {p && (
-        <p className="kconf-src">
-          It reads {p.source === "condensed" ? "the condensed copies" : "the originals"}: <b>{p.business}</b>{" "}
-          business and <b>{p.technical}</b> technical section{p.business + p.technical === 1 ? "" : "s"}.
-          {p.source !== "condensed" && (
-            <span className="muted">
-              {" "}
-              Condense it first for sections the AI has tidied and classified; the originals are classified by
-              their words.
-            </span>
-          )}
-          {p.oldFormat > 0 && (
-            <span className="muted">
-              {" "}
-              {p.oldFormat} condensed document{p.oldFormat === 1 ? " is" : "s are"} in the old format:
-              condense again to move {p.oldFormat === 1 ? "it" : "them"} to the new one.
-            </span>
-          )}
-        </p>
-      )}
-      <div className="kconf-actions">
-        <fieldset className="kconf-kinds" disabled={running}>
-          <legend className="sr-only">Pages to make</legend>
-          {Object.entries(KINDS).map(([k, label]) => (
-            <label key={k}>
-              <input
-                type="checkbox"
-                checked={!!c.kinds[k]}
-                onChange={(e) => ((c.kinds[k] = e.target.checked), update())}
-              />{" "}
-              {label} pages
-            </label>
-          ))}
-        </fieldset>
-        {running ? (
-          <span className="kconf-run" aria-live="polite">
-            <span className="spinner" />{" "}
-            {st.total ? `Writing pages: ${st.done || 0} of ${st.total} done` : "Planning the pages"}
-            {st.callsPlan > 0 && (
-              <span className="muted">
-                {" "}
-                · AI request {Math.min((st.calls || 0) + 1, st.callsPlan)} of {st.callsPlan}
-              </span>
-            )}
-            {(st.run || st.conversation) && (
-              <button
-                className="btn secondary btn-sm"
-                title="Each page is one AI run in Ask AI: watch what the AI writes"
-                onClick={() => openConversation(st.run || st.conversation)}
-              >
-                Watch in Ask AI
-              </button>
-            )}
-            <button
-              className="btn secondary btn-sm"
-              onClick={() => backend.StopConfluence(kb.id).catch(() => {})}
-            >
-              Stop
-            </button>
-          </span>
-        ) : (
-          <>
-            <button className="btn primary btn-sm" disabled={!kinds.length || !p} onClick={() => prepare(kb)}>
-              <Icon.spark /> {pages.length ? "Prepare again…" : "Prepare pages…"}
-            </button>
-            {pages.length > 0 && (
-              <button className="btn secondary btn-sm" onClick={() => saveZip(kb)}>
-                <Icon.download /> Save as zip…
-              </button>
-            )}
-          </>
-        )}
-      </div>
       {st?.error && <div className="banner warn">{st.error}</div>}
       {!running && st?.stale > 0 && (
         <div className="banner warn">
-          {staleText(st)} Choose <b>Prepare again</b> to write them from your latest sections; pages that did
-          not change are kept.
+          {staleText(st)} Prepare them again to write them from your latest sections; pages that did not
+          change are kept.
         </div>
       )}
-      {!running && st?.exported && (
-        <p className="muted kconf-sum">
-          Last saved as a zip {ago(st.exportedAt)}: <code className="inline-code">{st.exported}</code>
-          {st.finished && new Date(st.exportedAt) < new Date(st.finished)
-            ? ". The pages were prepared again after that: save the zip again to include them."
-            : ""}
-        </p>
-      )}
+      <ol className="kconf-steps">
+        <li className="kconf-step">
+          <b>Choose what to publish</b>
+          <fieldset className="kconf-kinds" disabled={running}>
+            <legend className="sr-only">Pages to make</legend>
+            {Object.entries(KINDS).map(([k, label]) => (
+              <label key={k}>
+                <input
+                  type="checkbox"
+                  checked={!!c.kinds[k]}
+                  onChange={(e) => ((c.kinds[k] = e.target.checked), update())}
+                />{" "}
+                {label} pages
+              </label>
+            ))}
+          </fieldset>
+          {p && (
+            <p className="muted">
+              From {p.source === "condensed" ? "the condensed copies" : "the originals"}: {p.business}{" "}
+              business and {p.technical} technical section{p.business + p.technical === 1 ? "" : "s"}.
+              {p.source !== "condensed" &&
+                " Condense it first for sections the AI has tidied and classified; the originals are classified by their words."}
+              {p.oldFormat > 0 &&
+                ` ${p.oldFormat} condensed document${p.oldFormat === 1 ? " is" : "s are"} in the old format: condense again to move ${p.oldFormat === 1 ? "it" : "them"} to the new one.`}
+            </p>
+          )}
+          <details className="kconf-what">
+            <summary>What pages it makes</summary>
+            <p className="muted">
+              A master index of every business capability and technical system; a page for each capability,
+              with pages under it for its sub-capabilities and business entities and their rules as sections;
+              a page for each system, with its components under it. Every page starts with its properties and
+              an index of its sections, for people and for the AI.
+            </p>
+          </details>
+        </li>
+        <li className="kconf-step">
+          <b>Prepare the pages</b>
+          {running ? (
+            <span className="kconf-run" aria-live="polite">
+              <span className="spinner" />{" "}
+              {st.total ? `Writing pages: ${st.done || 0} of ${st.total} done` : "Planning the pages"}
+              {st.callsPlan > 0 && (
+                <span className="muted">
+                  {" "}
+                  · AI request {Math.min((st.calls || 0) + 1, st.callsPlan)} of {st.callsPlan}
+                </span>
+              )}
+              {(st.run || st.conversation) && (
+                <button
+                  className="btn secondary btn-sm"
+                  title="Each page is one AI run in Ask AI: watch what the AI writes"
+                  onClick={() => openConversation(st.run || st.conversation)}
+                >
+                  Watch in Ask AI
+                </button>
+              )}
+              <button
+                className="btn secondary btn-sm"
+                onClick={() => backend.StopConfluence(kb.id).catch(() => {})}
+              >
+                Stop
+              </button>
+            </span>
+          ) : (
+            <div className="kconf-row">
+              <button
+                className={"btn btn-sm " + (pages.length && !st?.stale ? "secondary" : "primary")}
+                disabled={!kinds.length || !p}
+                onClick={() => prepare(kb)}
+              >
+                <Icon.spark /> {pages.length ? "Prepare again…" : "Prepare pages…"}
+              </button>
+              {pages.length > 0 && (
+                <span className="muted">
+                  {pages.length + 1} pages{st.finished ? `, prepared ${ago(st.finished)}` : ""}
+                  {st.unplaced > 0
+                    ? `. ${st.unplaced} section${st.unplaced === 1 ? "" : "s"} fit no page and went on an “Other” page`
+                    : ""}
+                  . Only changed pages are written again.
+                </span>
+              )}
+            </div>
+          )}
+        </li>
+        <li className="kconf-step">
+          <b>Save them as a zip</b>
+          <div className="kconf-row">
+            <button
+              className={
+                "btn btn-sm " + (pages.length && !st?.stale && !st?.exported ? "primary" : "secondary")
+              }
+              disabled={!pages.length || running}
+              onClick={() => saveZip(kb)}
+            >
+              <Icon.download /> Save as zip…
+            </button>
+            {st?.exported ? (
+              <span className="muted">
+                Last saved {ago(st.exportedAt)}: <code className="inline-code">{st.exported}</code>
+                {st.finished && new Date(st.exportedAt) < new Date(st.finished)
+                  ? ". The pages were prepared again after that: save it again to include them."
+                  : ""}
+              </span>
+            ) : (
+              <span className="muted">The pages, a manifest and a script that publishes them.</span>
+            )}
+          </div>
+        </li>
+        <li className="kconf-step">
+          <b>Publish them to Confluence</b>{" "}
+          <span className="muted">in a terminal, in the unzipped folder (Node.js 18 or later)</span>
+          <PublishSteps />
+        </li>
+      </ol>
       {pages.length > 0 && (
         <>
-          <p className="muted kconf-sum">
-            {pages.length + 1} pages
-            {st.finished ? `, prepared ${ago(st.finished)}` : ""}
-            {st.unplaced > 0
-              ? `. ${st.unplaced} section${st.unplaced === 1 ? "" : "s"} fit no page and went on an “Other” page`
-              : ""}
-            . To publish, save the zip and follow its README: a script there sends the pages to your
-            Confluence Cloud space with your own API token, which stays on your computer.
-          </p>
           <div className="kconf-body">
             <nav className="kconf-tree" aria-label="Pages">
               <button
