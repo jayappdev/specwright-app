@@ -205,6 +205,7 @@ export const S = {
   kn: undefined, // knowledge bases list (Knowledge.jsx)
   knOpen: undefined, // card → open (Knowledge.jsx)
   knView: undefined, // the knowledge base being read (KBView.jsx)
+  knLast: undefined, // per knowledge base: the document and tab last open in KBView
   knReview: undefined, // reviewing a condensed knowledge base (CondenseReview.jsx)
   knSkills: undefined, // skills offered as sources (Knowledge.jsx, Sources.jsx)
   condense: undefined, // knowledge base id → its condensing (KnowledgeCondense.jsx)
