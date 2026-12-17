@@ -242,12 +242,16 @@ func (c *Copilot) runSDK(ctx context.Context, bin string, req Request, emit func
 	if hasSelfExt() {
 		opts.Experiments.EnableExperimentalMode = &yes
 	}
+	if n := hostShellNote(req); n != "" { // winshell.go
+		opts.SystemMessage = &copilot.SystemMessageConfig{Mode: "append", Content: n}
+	}
 	opts.SessionID = req.SessionID
 	var session *copilot.Session
 	if req.Resume && req.SessionID != "" { // continue the earlier conversation
 		session, err = client.ResumeSession(ctx, req.SessionID, &copilot.ResumeSessionOptions{ClientName: opts.ClientName, Model: opts.Model,
 			WorkingDirectory: opts.WorkingDirectory, Permissions: opts.Permissions, Interaction: opts.Interaction, MCP: opts.MCP,
-			Filesystem: copilot.SessionFilesystemOptions{AdditionalDirectories: req.AddDirs}, Experiments: opts.Experiments})
+			Filesystem: copilot.SessionFilesystemOptions{AdditionalDirectories: req.AddDirs}, Experiments: opts.Experiments,
+			SystemMessage: opts.SystemMessage})
 	} else {
 		session, err = client.CreateSession(ctx, opts)
 	}
