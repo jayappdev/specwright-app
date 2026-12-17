@@ -12,6 +12,19 @@ public static class Mouse {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  // a child window (a button) by its text, as Win32 sees it
+  public static IntPtr Child(IntPtr p, string text) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(p, (h, l) => { var s = new System.Text.StringBuilder(256); GetWindowText(h, s, 256); if (s.ToString().Replace("&", "") == text) { found = h; return false; } return true; }, IntPtr.Zero);
+    return found;
+  }
+  public static bool ClickChild(IntPtr p, string text) {
+    IntPtr h = Child(p, text); if (h == IntPtr.Zero) return false;
+    RECT r; GetWindowRect(h, out r); Click((r.L + r.R) / 2, (r.T + r.B) / 2); return true;
+  }
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   // where Windows itself says a title bar button is (WM_NCHITTEST): 8 Minimize, 9 Maximize, 20 Close
@@ -19,7 +32,7 @@ public static class Mouse {
     RECT r; GetWindowRect(h, out r);
     for (int y = r.T + 2; y < r.T + 48; y += 3)
       for (int x = r.R - 2; x > r.R - 260; x -= 3)
-        if ((int)SendMessage(h, 0x84, IntPtr.Zero, (IntPtr)(((y & 0xFFFF) << 16) | (x & 0xFFFF))) == code) return new int[] { x + 6, y + 6 };
+        if ((int)SendMessage(h, 0x84, IntPtr.Zero, (IntPtr)(((y & 0xFFFF) << 16) | (x & 0xFFFF))) == code) return new int[] { x - 8, y + 6 };
     return null;
   }
   public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); mouse_event(2,0,0,0,IntPtr.Zero); mouse_event(4,0,0,0,IntPtr.Zero); }
@@ -70,7 +83,8 @@ function TitleButton($w, [string[]]$names) {
 }
 # a native dialog the app opened: a window of its process other than the main one
 function Dialog {
-  $p = Get-Process WorkflowStudio | Select-Object -First 1
+  $p = Get-Process WorkflowStudio -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (!$p) { Write-Host "the app is not running"; return $null }
   $c = New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id)
   for ($i = 0; $i -lt 30; $i++) {
     foreach ($w in $A::RootElement.FindAll($T::Children, $c)) {
@@ -113,7 +127,8 @@ switch ($Action) {
     "dialog: $($d.Current.Name)"
     if ($Shot) { Desktop $Shot }
     $b = Find $d "Cancel" ([Windows.Automation.ControlType]::Button)
-    if ($b) { ClickEl $b; Start-Sleep 1; Check (!(Dialog)) "Cancel closes the dialog" } else { "FAIL no Cancel button" }
+    if ($b) { ClickEl $b } elseif (![Mouse]::ClickChild([IntPtr]$d.Current.NativeWindowHandle, "Cancel")) { "FAIL no Cancel button"; break }
+    Start-Sleep 1; Check (!(Dialog)) "Cancel closes the dialog"
   }
   "dialog-close" {
     $d = Dialog

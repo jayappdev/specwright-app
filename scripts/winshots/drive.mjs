@@ -109,6 +109,18 @@ await step("library", async () => {
   );
   await p.waitForTimeout(1000);
 });
+// the app opens the folder you choose in the page (it keeps it there)
+await step("open the folder", async () => {
+  if (await p.getByText("Open a workspace folder first").count()) {
+    await p.locator(".view .card input").first().fill(ws);
+    await click("Open");
+    await p.waitForTimeout(1500);
+    await p.evaluate(() =>
+      [...document.querySelectorAll("button,a,[role=tab]")].find((b) => b.textContent.trim() === "Knowledge")?.click(),
+    );
+    await p.waitForTimeout(1200);
+  }
+});
 await step("card", () => click("Refund policy"));
 await shot("list-card");
 await step("card-menu", async () => {
