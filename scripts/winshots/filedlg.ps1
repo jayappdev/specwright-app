@@ -27,17 +27,17 @@ if ($File -eq "cancel") {
   (& $byId "2").GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
   "pressed Cancel"; exit 0
 }
-# File name: the Edit control (its combo box has the same id)
-$edit = $d.FindFirst($T::Descendants, (New-Object Windows.Automation.AndCondition(
-  (New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, "1148")),
-  (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)))))
-if (!$edit) { "no File name box"; exit 0 }
-$edit.SetFocus()
-$edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($File)
+# what the dialog holds, for the log
+$d.FindAll($T::Descendants, [Windows.Automation.Condition]::TrueCondition) | Select-Object -First 40 | ForEach-Object { "  - $($_.Current.ControlType.ProgrammaticName) id=$($_.Current.AutomationId) '$($_.Current.Name)'" }
+# File name has the focus when the dialog opens: type the path and Enter,
+# as a person does
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); }'
+[W]::SetForegroundWindow([IntPtr]$d.Current.NativeWindowHandle) | Out-Null
+Start-Sleep -Milliseconds 500
+[System.Windows.Forms.SendKeys]::SendWait("%n") # Alt+N: File name
 Start-Sleep -Milliseconds 300
-# Open, without waiting on it: what happens next is the app's
-$open = & $byId "1"
-$h = [IntPtr]$open.Current.NativeWindowHandle
-Add-Type 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'
-[W]::PostMessage($h, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null # BM_CLICK
-"typed $File and pressed Open"
+[System.Windows.Forms.SendKeys]::SendWait(($File -replace '([{}+^%~()\[\]])', '{$1}'))
+Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+"typed $File and pressed Enter"
