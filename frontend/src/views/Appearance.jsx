@@ -45,6 +45,7 @@ export function Appearance() {
     cur = resolveTheme(a.theme);
   const set = (k, v) => {
     a[k] = v;
+    if (k === "skin") a.skinChosen = true; // your pick stays (store.js appearanceOf)
     applyAppearance(a);
     update();
   };

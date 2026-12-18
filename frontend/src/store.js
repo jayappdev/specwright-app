@@ -56,15 +56,17 @@ const LAYOUT_FLAGS = [
   "wf:steps:full",
   "wiz:all",
 ];
+// appearanceOf: the saved appearance over the defaults. Spatial canvas is the
+// default style. Every install saved the old default ("workbench") whether
+// or not you picked it, so a style counts as yours only once you choose one
+// in Settings (skinChosen); until then it moves to Spatial canvas.
+export function appearanceOf(saved) {
+  const a = { theme: "system", skin: "spatial", fontSize: 13, font: "", codeFont: "", ...(saved || {}) };
+  if (!a.skinChosen) a.skin = "spatial";
+  return a;
+}
 export const S = {
-  appearance: {
-    theme: "system",
-    skin: "workbench",
-    fontSize: 13,
-    font: "",
-    codeFont: "",
-    ...(p.appearance || {}),
-  },
+  appearance: appearanceOf(p.appearance),
   view: p.view || "home",
   setup: { done: false, provider: "", source: "", model: "", ...(p.setup || {}) },
   lastWorkspace: p.lastWorkspace || "",
