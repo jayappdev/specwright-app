@@ -1,7 +1,7 @@
 // Run flows, the simple view: where the run is, how long it has taken and
 // about how long is left, in plain words, with a little fun while you wait.
 // The details (steps, outputs, the activity log) are one click away.
-import { useEffect, useState } from "react";
+import { useClock } from "../../ui.jsx";
 import { fmtMs } from "../../store.js";
 
 // the run's steps a person counts: not the Inputs (start) step
@@ -130,12 +130,7 @@ export function mood(st, left, elapsed, usual, tick) {
 
 export function RunSimple({ st, runs, onDetails }) {
   const live = ["running", "review", "scheduled"].includes(st.status);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!live) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [live]);
+  const now = useClock(live);
   const started = st.started ? new Date(st.started).getTime() : now;
   const ended = st.ended ? new Date(st.ended).getTime() : now;
   const elapsed = st.status === "scheduled" ? 0 : Math.max(0, (live ? now : ended) - started);

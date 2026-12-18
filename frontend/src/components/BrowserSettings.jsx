@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ago } from "../lib/time.js";
 import { backend } from "../api/backend.js";
 import { toast, errMsg } from "../store.js";
-import { Icon, Spinner } from "../ui.jsx";
+import { Icon, Spinner, useEvery } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 
 // a domain as typed: "https://wiki.example.com/x" → "wiki.example.com"
@@ -134,11 +134,7 @@ export function BrowserSettings() {
   // while the sign-in window is open, and while the app then checks the
   // sign-in, keep this page current
   const waiting = !!(st?.signInOpen || st?.checking);
-  useEffect(() => {
-    if (!waiting) return undefined;
-    const t = setInterval(load, 1500);
-    return () => clearInterval(t);
-  }, [waiting]);
+  useEvery(waiting ? 1500 : 0, load);
   // when the check ends, say how it went
   const checked = useRef("");
   useEffect(() => {

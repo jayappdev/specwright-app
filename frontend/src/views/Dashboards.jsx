@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, featureOn } from "../store.js";
-import { EmptyState, Icon, Menu, Tabs } from "../ui.jsx";
+import { EmptyState, Icon, Menu, Tabs, useEvery } from "../ui.jsx";
 import { askText, askFields, confirmDialog } from "../Dialog.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { Modal } from "../ui.jsx";
@@ -631,13 +631,7 @@ export function Dashboards() {
   }, [S.dashTick]);
   // a wall screen: read again every few minutes
   const every = d.view?.dashboard.refresh?.every || 0;
-  useEffect(() => {
-    if (!every) return;
-    const h = setInterval(() => {
-      if (!st().ed) loadView();
-    }, every * 60e3);
-    return () => clearInterval(h);
-  }, [every, d.id]);
+  useEvery(every * 60e3, () => !st().ed && loadView(), [d.id]);
   useEffect(() => {
     const onKey = (e) => {
       const pages = d.ed ? d.ed.draft.pages : d.view?.dashboard.pages;

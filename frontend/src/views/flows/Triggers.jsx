@@ -14,7 +14,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../../api/backend.js";
 import { toast, errMsg, featureOn } from "../../store.js";
-import { Icon, Badge } from "../../ui.jsx";
+import { Icon, Badge, useEvery } from "../../ui.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";
 import { fl, changed, ToolOptions } from "./model.jsx";
 
@@ -65,9 +65,8 @@ export function TriggersEditor() {
   };
   useEffect(() => {
     load();
-    const t = setInterval(load, 20000);
-    return () => clearInterval(t);
   }, [flow.id, flow.rev]);
+  useEvery(20000, load, [flow.id, flow.rev]);
   const list = (flow.triggers ||= []);
   const add = (kind) => {
     const ids = new Set(list.map((t) => t.id));

@@ -2,10 +2,10 @@
 // Preview / Raw data toggle (HTML rendered, Markdown formatted, JSON and
 // CSV as tables), links to the saved input and output files, and "Open in
 // preview" for the side panel.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { S, update, toast, errMsg } from "./store.js";
 import { backend } from "./api/backend.js";
-import { Icon, Badge } from "./ui.jsx";
+import { Icon, Badge, useWindowed } from "./ui.jsx";
 
 import { HtmlFrame, MdView } from "./Diagrams.jsx";
 import { highlight } from "./lib/highlight.js";
@@ -50,9 +50,17 @@ function parseCSV(t) {
   return rows;
 }
 
-function Table({ head, rows, more }) {
+// Table: rows of data. A long table is windowed (useWindowed): it draws
+// only the rows on screen, each on one line with the whole value in its
+// tooltip, so every row can be shown however many there are.
+const ROW_H = 28;
+const cell = (c) => (typeof c === "object" && c !== null ? JSON.stringify(c) : String(c ?? ""));
+function Table({ head, rows }) {
+  const body = useRef(null);
+  const w = useWindowed(body, rows.length, ROW_H);
+  const windowed = w.end - w.start < rows.length || rows.length >= 200;
   return (
-    <div className="cv-table">
+    <div className={"cv-table" + (windowed ? " windowed" : "")}>
       <table className="table">
         <thead>
           <tr>
@@ -61,17 +69,24 @@ function Table({ head, rows, more }) {
             ))}
           </tr>
         </thead>
-        <tbody>
-          {rows.map((r, k) => (
-            <tr key={k}>
-              {r.map((c, j) => (
-                <td key={j}>{typeof c === "object" && c !== null ? JSON.stringify(c) : String(c ?? "")}</td>
-              ))}
+        <tbody ref={body}>
+          {w.padTop > 0 && <tr aria-hidden="true" style={{ height: w.padTop }} />}
+          {rows.slice(w.start, w.end).map((r, k) => (
+            <tr key={w.start + k}>
+              {r.map((c, j) => {
+                const v = cell(c);
+                return (
+                  <td key={j} title={windowed && v.length > 40 ? v : undefined}>
+                    {v}
+                  </td>
+                );
+              })}
             </tr>
           ))}
+          {w.padBottom > 0 && <tr aria-hidden="true" style={{ height: w.padBottom }} />}
         </tbody>
       </table>
-      {more > 0 && <p className="muted">… {more} more rows (see Raw data)</p>}
+      {rows.length >= 200 && <p className="muted">{rows.length.toLocaleString()} rows</p>}
     </div>
   );
 }
@@ -122,8 +137,7 @@ export function RenderPreview({ text, format }) {
     return <MdView className="rich md cv-md" text={"```" + format + "\n" + t + "\n```"} />;
   if (format === "csv") {
     const rows = parseCSV(t.trim());
-    if (rows.length > 1)
-      return <Table head={rows[0]} rows={rows.slice(1, 501)} more={Math.max(0, rows.length - 501)} />;
+    if (rows.length > 1) return <Table head={rows[0]} rows={rows.slice(1)} />;
   }
   if (format === "json") {
     try {
@@ -139,13 +153,7 @@ export function RenderPreview({ text, format }) {
               : null;
       if (arr && arr.length && arr.every((x) => x && typeof x === "object" && !Array.isArray(x))) {
         const head = [...new Set(arr.slice(0, 200).flatMap((x) => Object.keys(x)))];
-        return (
-          <Table
-            head={head}
-            rows={arr.slice(0, 500).map((x) => head.map((h) => x[h]))}
-            more={Math.max(0, arr.length - 500)}
-          />
-        );
+        return <Table head={head} rows={arr.map((x) => head.map((h) => x[h]))} />;
       }
       const pretty = JSON.stringify(v, null, 2);
       return (

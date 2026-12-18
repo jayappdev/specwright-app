@@ -7,7 +7,8 @@
 //
 // This file imports nothing from ../ui.jsx, which re-exports these, so the
 // two never import each other.
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
+import { windowOf } from "../lib/windowing.js";
 import { useLayer } from "../shortcuts.js";
 
 const cx = (...c) => c.filter(Boolean).join(" ");
@@ -272,4 +273,39 @@ export function Drawer({ className, labelledBy, onClose, keys, children }) {
       </aside>
     </div>
   );
+}
+
+// useWindowed: for a list of `count` rows of `rowH` pixels, the rows to
+// draw now (lib/windowing.js). ref goes on the list's own element; the
+// hook follows whichever box around it scrolls. Short lists (under
+// `from` rows) are drawn whole.
+export function useWindowed(ref, count, rowH, from = 200) {
+  const [win, setWin] = useState({ start: 0, end: Math.min(count, from), padTop: 0, padBottom: 0 });
+  const on = count >= from;
+  useEffect(() => {
+    if (!on || !ref.current) return undefined;
+    const el = ref.current;
+    let box = el.parentElement;
+    while (box && box !== document.body && !/(auto|scroll)/.test(getComputedStyle(box).overflowY))
+      box = box.parentElement;
+    const scroller =
+      box && box !== document.body ? box : document.scrollingElement || document.documentElement;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const offset =
+        el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      setWin(windowOf({ scrollTop: scroller.scrollTop, viewH: scroller.clientHeight, offset, count, rowH }));
+    };
+    const later = () => (frame ||= requestAnimationFrame(measure));
+    measure();
+    scroller.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+    };
+  }, [on, count, rowH]);
+  return on ? win : { start: 0, end: count, padTop: 0, padBottom: 0 };
 }

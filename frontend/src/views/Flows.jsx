@@ -9,7 +9,7 @@ import { loadLayout } from "../listLayout.jsx";
 import { useEffect } from "react";
 import { openFlowRunner } from "./flowrun/model.jsx";
 import { Pane } from "../Pane.jsx";
-import { S, update, refreshExtensions } from "../store.js";
+import { S, update, refreshExtensions, useArea } from "../store.js";
 import { Icon, Menu, usePopover, Badge } from "../ui.jsx";
 import { AIDesigner } from "./flows/AIDesigner.jsx";
 import { FlowWizard, openWizard, wz } from "./flows/FlowWizard.jsx";
@@ -94,6 +94,7 @@ function Issues() {
 // --- screen --------------------------------------------------------------------------------
 
 export function Flows() {
+  useArea("designer");
   const f = fl();
   useEffect(() => {
     if (S.ws) {

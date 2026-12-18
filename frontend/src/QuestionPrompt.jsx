@@ -10,7 +10,7 @@ import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Logo } from "./Logo.jsx";
 import { QuestionsHead, QuestionCard, AnswerTiles, TextAnswer } from "./components/QuestionCards.jsx";
-import { Badge, Window } from "./ui.jsx";
+import { Badge, Window, useClock } from "./ui.jsx";
 
 // a question answered in words only
 const textOnly = (q) => q.allowOther && !(q.options || []).length;
@@ -48,16 +48,11 @@ export function QuestionPrompt() {
   const req = S.questionAsks[0];
   const [ans, setAns] = useState({});
   const [busy, setBusy] = useState(false);
-  const [, tick] = useState(0);
   useEffect(() => {
     setAns(initial(req?.questions));
     setBusy(false);
   }, [req?.id]);
-  useEffect(() => {
-    if (!req) return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, [req?.id]);
+  useClock(!!req);
   if (!req) return null;
   const done = () => {
     S.questionAsks = S.questionAsks.filter((r) => r.id !== req.id);

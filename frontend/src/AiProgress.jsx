@@ -5,18 +5,15 @@
 //
 //   <AiProgress evs={events} />           live runs: the phrase follows the events
 //   <AiProgress phases={["…", "…"]} />    calls without events: phrases rotate
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
+import { useClock } from "./ui.jsx";
 import { phaseOf } from "./lib/aiPhase.js";
 
 const fmt = (s) => (s < 60 ? s + "s" : Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s");
 
 export function AiProgress({ evs, phases, compact, className = "" }) {
   const start = useRef(Date.now()),
-    [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    now = useClock();
   // count from the run's first event when there is one (survives switching screens)
   const t0 = evs?.length && evs[0].ts ? Date.parse(evs[0].ts) || start.current : start.current;
   const secs = Math.max(0, Math.round((now - t0) / 1000));

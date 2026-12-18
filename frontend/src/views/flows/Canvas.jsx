@@ -2,8 +2,8 @@
 // keyboard model (move, connect, undo). Part of the Flow designer.
 import { triggerChip } from "./Triggers.jsx";
 import { loopInfo } from "../../lib/flowNames.js";
-import { useEffect, useRef, useState } from "react";
-import { S, update } from "../../store.js";
+import { memo, useEffect, useRef, useState } from "react";
+import { S, update, useArea } from "../../store.js";
 import { Icon } from "../../ui.jsx";
 import { register } from "../../shortcuts.js";
 import {
@@ -78,14 +78,20 @@ function place(n, x, y) {
   if (nx === n.x && ny === n.y) return false;
   n.x = nx;
   n.y = ny;
+  // a drag moves only the canvas: redraw it alone, once a frame
   dragFrame ||= requestAnimationFrame(() => {
     dragFrame = 0;
-    update();
+    update("canvas");
   });
   return true;
 }
 
-export function Canvas() {
+// The canvas follows the store itself: it redraws alone for a drag
+// (update("canvas")) and with the rest of the designer for an edit
+// (update("designer")) or any plain update(). It has no props, so memo
+// lets nothing else redraw it.
+export const Canvas = memo(function Canvas() {
+  useArea("designer", "canvas");
   const f = fl(),
     flow = f.flow,
     box = useRef(null),
@@ -751,4 +757,4 @@ export function Canvas() {
       )}
     </div>
   );
-}
+});

@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, toast, errMsg, approverName } from "../store.js";
-import { Icon, Badge, Spinner } from "../ui.jsx";
+import { Icon, Badge, Spinner, useEvery } from "../ui.jsx";
 import { askText } from "../Dialog.jsx";
 import { ago } from "../lib/time.js";
 
@@ -45,11 +45,7 @@ export function StepQueue({ step }) {
     load();
   }, [step.id, step.status, step.lastRun, S.ws?.root]);
   // while its runs go on, the items change between step events
-  useEffect(() => {
-    if (!v?.running && step.status !== "running") return;
-    const t = setInterval(load, 1500);
-    return () => clearInterval(t);
-  }, [v?.running, step.status, step.id]);
+  useEvery(v?.running || step.status === "running" ? 1500 : 0, load, [step.id]);
   if (!v?.tracked || !v.items.length) return null;
   const tasks = v.kind === "task";
   const act = async (fn, ok) => {

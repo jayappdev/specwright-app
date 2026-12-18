@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { openLayer, useLayer } from "./shortcuts.js";
 import { STEP_STATUS_LABEL } from "./lib/labels.js";
+import { poller } from "./lib/poller.js";
 
 // The newer shared parts live in ui/parts.jsx; screens import them from here
 // with the rest.
@@ -18,6 +19,7 @@ export {
   Stepper,
   Toolbar,
   Window,
+  useWindowed,
 } from "./ui/parts.jsx";
 export { STEP_STATUS_LABEL as STATUS_LABEL };
 const svgProps = {
@@ -298,33 +300,28 @@ export function Chip({ on, onClick, children }) {
   );
 }
 
+// useEvery runs fn every `ms` (0: not now) on the app's one poller
+// (lib/poller.js), while the window is in front. The latest fn runs, so it
+// may read the current props; deps restart the period.
+export function useEvery(ms, fn, deps = [], opts) {
+  const f = useRef(fn);
+  f.current = fn;
+  useEffect(() => (ms ? poller.every(ms, () => f.current(), opts) : undefined), [ms, ...deps]);
+}
+
 // usePoll calls load every `ms` while the screen is shown and the window is
 // in front, and once when the window comes back to the front (runs a
 // schedule started meanwhile show up without pressing Refresh).
 export function usePoll(load, ms, deps = []) {
-  const fn = useRef(load);
-  fn.current = load;
-  useEffect(() => {
-    let busy = false;
-    const tick = async () => {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        await fn.current();
-      } catch {
-        /* the next tick tries again */
-      } finally {
-        busy = false;
-      }
-    };
-    const id = setInterval(tick, ms);
-    const shown = () => !document.hidden && tick();
-    document.addEventListener("visibilitychange", shown);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", shown);
-    };
-  }, [ms, ...deps]);
+  useEvery(ms, load, deps, { wake: true });
+}
+
+// useClock: the time now, moving each second while `on` (a run's elapsed
+// time). Every clock on the screen ticks together.
+export function useClock(on = true) {
+  const [now, setNow] = useState(Date.now);
+  useEvery(on ? 1000 : 0, () => setNow(Date.now()));
+  return now;
 }
 
 // RefreshButton reloads a list; it turns while the load runs.

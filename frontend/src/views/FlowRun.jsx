@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../lib/labels.js";
 import { backend } from "../api/backend.js";
 import { openFlowGuide } from "./FlowGuide.jsx";
-import { EmptyState, RefreshButton, usePoll, ListHead, Skeleton, Badge } from "../ui.jsx";
+import { EmptyState, RefreshButton, usePoll, ListHead, Skeleton, Badge, useClock } from "../ui.jsx";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg, usageOf, fmtK, fmtMs, isCopilot, refreshExtensions } from "../store.js";
 import { Pill } from "../ui.jsx";
@@ -36,12 +36,7 @@ function Sidebar({ st }) {
     u = st.usage || {},
     ev = usageOf(evs);
   const pct = Math.round(runProgress(st) * 100); // the same measure as the simple view
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!LIVE.includes(st.status)) return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, [st.status]);
+  useClock(LIVE.includes(st.status));
   const elapsed = (st.ended ? Date.parse(st.ended) : Date.now()) - Date.parse(st.started);
   const tokens = Math.max(u.input_tokens + u.output_tokens || 0, ev.in + ev.out);
   const M = ({ v, l }) => (
