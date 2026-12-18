@@ -82,3 +82,20 @@
     column-gap: 10px;
   }
 }
+
+/* Knowledge: each group (knowledge bases, connectors, skills) is a floating
+   panel, so an empty group still reads as a place with one clear next step. */
+:root[data-skin="spatial"] .kn-section {
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 12px 16px;
+  animation: sp-rise 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .kn-cards > .card {
+  box-shadow: none;
+  border-color: var(--sp-line);
+}
+:root[data-skin="spatial"] .kn-cards > .card:hover {
+  box-shadow: var(--sp-shadow-lift);
+}
