@@ -10,7 +10,7 @@ import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Logo } from "./Logo.jsx";
 import { QuestionsHead, QuestionCard, AnswerTiles, TextAnswer } from "./components/QuestionCards.jsx";
-import { Badge, Window, useClock } from "./ui.jsx";
+import { Badge, Icon, Window, useClock } from "./ui.jsx";
 
 // a question answered in words only
 const textOnly = (q) => q.allowOther && !(q.options || []).length;
@@ -82,6 +82,7 @@ export function QuestionPrompt() {
   const flow = S.flowRuns[req.run];
   return (
     <Window
+      size="m"
       as="form"
       className="question-modal"
       labelledBy="qp-title"
@@ -91,7 +92,13 @@ export function QuestionPrompt() {
       }}
     >
       <div className="card-head">
-        <Logo size={28} />
+        {S.appearance.skin === "spatial" ? (
+          <span className="perm-icon" aria-hidden="true">
+            <Icon.chat />
+          </span>
+        ) : (
+          <Logo size={28} />
+        )}
         <h3 id="qp-title">{req.title || "Questions for you"}</h3>
         {S.questionAsks.length > 1 && <Badge>{S.questionAsks.length - 1} more waiting</Badge>}
       </div>

@@ -1,0 +1,140 @@
+/* Spatial canvas: Home as the Overview template (plan 5.2, wireframe
+   "Home"). The header and every group are floating panels on the dotted
+   canvas; inside a panel each item is a bordered row with an icon tile,
+   and "Needs you" rows sit on the warning tint, so what waits for you is
+   the first thing you see. */
+
+:root[data-skin="spatial"] .home-head {
+  max-width: 1180px;
+  background: var(--sp-panel);
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 18px 20px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+:root[data-skin="spatial"] .home-head h1 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+:root[data-skin="spatial"] .home-grid {
+  gap: 14px;
+  padding: 0 0 24px;
+}
+:root[data-skin="spatial"] .home-col {
+  gap: 14px;
+}
+:root[data-skin="spatial"] .home-sec {
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 16px;
+  animation: sp-rise 0.32s var(--sp-ease) both;
+}
+:root[data-skin="spatial"] .home-sec-head {
+  margin-bottom: 12px;
+}
+:root[data-skin="spatial"] .home-sec-head h2 {
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: -0.005em;
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .home-sec-head .link {
+  color: var(--muted);
+  font-weight: 600;
+}
+:root[data-skin="spatial"] .home-sec-head .link:hover {
+  color: var(--fg);
+}
+
+/* rows: each its own bordered card in the panel */
+:root[data-skin="spatial"] .home-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+:root[data-skin="spatial"] .home-row {
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-card);
+  padding: 10px 12px;
+  background: var(--sp-panel);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+:root[data-skin="spatial"] .home-row:last-child {
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-skin="spatial"] .home-row:hover,
+:root[data-skin="spatial"] .home-row:focus-visible {
+  background: var(--sp-sunken);
+  border-color: var(--sp-strong);
+}
+:root[data-skin="spatial"] .home-row:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+:root[data-skin="spatial"] .home-row-icon {
+  border-radius: 9px;
+  color: var(--sp-accent-text);
+  background: var(--sp-accent-soft);
+}
+:root[data-skin="spatial"] .home-row-go {
+  color: var(--fg);
+  border: 1px solid var(--sp-strong);
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: var(--sp-panel);
+}
+
+/* the work queue: warning tint, the hand-raised look of the wireframe */
+:root[data-skin="spatial"] .home-col:first-child .home-sec:first-of-type .home-row {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--warn) 14%, var(--sp-panel));
+}
+:root[data-skin="spatial"] .home-col:first-child .home-sec:first-of-type .home-row:hover {
+  background: color-mix(in srgb, var(--warn) 22%, var(--sp-panel));
+}
+:root[data-skin="spatial"] .home-col:first-child .home-sec:first-of-type .home-row-icon {
+  background: transparent;
+  color: var(--warn);
+}
+
+:root[data-skin="spatial"] .home-empty {
+  border: 0;
+  background: var(--sp-sunken);
+  border-radius: var(--sp-r-card);
+}
+
+/* Get started: real checkboxes, accent when done, a bar for the share */
+:root[data-skin="spatial"] .home-steps li.done .home-step-mark {
+  background: var(--sp-accent);
+  border-color: var(--sp-accent);
+  color: #fff;
+}
+:root[data-skin="spatial"] .home-step-mark {
+  border-radius: 5px;
+}
+:root[data-skin="spatial"] .home-steps {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+:root[data-skin="spatial"] .home-steps li {
+  padding: 6px 0;
+}
+:root[data-skin="spatial"] .home-steps li.done > span:last-child {
+  text-decoration: none;
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .home-steps .link {
+  color: var(--fg);
+}

@@ -274,3 +274,46 @@
     text-align: left;
   }
 }
+
+/* ---- Runs › setup (plan 6.7, wireframe "Runs · Setup"): the form is one
+   floating panel; its cards become flat sections with a line between
+   them, and Run flow sits in a footer that stays in view. ---- */
+:root[data-skin="spatial"] .frun .fview-in:has(> .fr-go) {
+  /* a box of its own here (it is display: contents elsewhere) */
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 18px 20px 0;
+  animation: sp-scale-in 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .frun .fview-in:has(> .fr-go) > :is(.card, details.card) {
+  box-shadow: none;
+  border: 0;
+  border-top: 1px solid var(--sp-line);
+  border-radius: 0;
+  background: transparent;
+  padding: 14px 0;
+  margin: 0;
+}
+:root[data-skin="spatial"] .frun .fview-in:has(> .fr-go) > :is(.card, details.card) :is(h3, summary) {
+  font-size: 14px;
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .frun .fview-in:has(> .fr-go) > .fr-go {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--sp-line);
+  background: var(--sp-panel);
+  border-radius: 0 0 var(--sp-r-panel) var(--sp-r-panel);
+}
+:root[data-skin="spatial"] .frun .fview-in:has(> .fr-go) > .view-head h1 {
+  font-size: 20px;
+  font-weight: 800;
+}

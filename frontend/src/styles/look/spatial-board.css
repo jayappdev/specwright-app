@@ -1,0 +1,49 @@
+/* Spatial canvas: Flows › Dashboards as the Board template (plan 6.11,
+   wireframe "Flows · Dashboards"). The header (dashboard, read status and
+   actions), the page tabs and the filters form one floating strip on top;
+   the tiles float on the canvas under it. A dashboard's own look (its
+   style and CSS) still wins inside the tiles. */
+:root[data-skin="spatial"] .db-view > .db-head {
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel) var(--sp-r-panel) 0 0;
+  box-shadow: var(--sp-shadow);
+  padding: 12px 16px;
+  margin: 0;
+  border: 0;
+}
+:root[data-skin="spatial"] .db-view > .db-head:last-child,
+:root[data-skin="spatial"] .db-view > .db-head:not(:has(+ :is(.db-pages, .db-filters))) {
+  border-radius: var(--sp-r-panel);
+}
+:root[data-skin="spatial"] .db-view > :is(.db-pages, .db-filters) {
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow);
+  clip-path: inset(0 -40px -40px -40px);
+  margin: 0;
+  padding: 6px 16px 10px;
+  border: 0;
+}
+:root[data-skin="spatial"] .db-view > .db-pages {
+  border-top: 1px solid var(--sp-line);
+}
+:root[data-skin="spatial"] .db-view > :is(.db-pages, .db-filters):not(:has(+ :is(.db-pages, .db-filters))) {
+  border-radius: 0 0 var(--sp-r-panel) var(--sp-r-panel);
+  margin-bottom: 14px;
+}
+:root[data-skin="spatial"] .db-tabs button {
+  border-radius: 9px;
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .db-tabs button.on {
+  background: var(--sp-sunken);
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .db-tile {
+  border: 0;
+  box-shadow: var(--sp-shadow);
+  border-radius: var(--sp-r-card);
+}
+/* the strip's parts touch; the gap comes back under it */
+:root[data-skin="spatial"] .db-view {
+  row-gap: 0;
+}

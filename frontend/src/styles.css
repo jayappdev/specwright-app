@@ -165,6 +165,9 @@
 @import "./styles/look/spatial-templates.css" layer(look);
 @import "./styles/look/spatial-flows.css" layer(look);
 @import "./styles/look/spatial-run.css" layer(look);
+@import "./styles/look/spatial-windows.css" layer(look);
+@import "./styles/look/spatial-home.css" layer(look);
+@import "./styles/look/spatial-board.css" layer(look);
 @import "./styles/look/spatial-spec.css" layer(look);
 @import "./styles/look/spatial-settings.css" layer(look);
 @import "./styles/look/spatial-help.css" layer(look);

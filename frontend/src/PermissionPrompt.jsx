@@ -66,6 +66,7 @@ export function PermissionPrompt() {
   const input = JSON.stringify(req.input || {}, null, 2);
   return (
     <Window
+      size="m"
       className={"perm-modal perm-" + tone}
       role="alertdialog"
       labelledBy="pp-title"

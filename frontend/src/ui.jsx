@@ -515,7 +515,9 @@ export function PaneHandle({
 //   className: the box's own classes (its width, its layout)
 //   as="form" with onSubmit: a box that is a form (Enter submits)
 //   footer: buttons, in a row at the bottom right
+//   size: "s", "m" or "l", as for Window (ui/parts.jsx)
 export function Modal({
+  size,
   title,
   sub,
   icon,
@@ -539,7 +541,7 @@ export function Modal({
   return (
     <div className="modal-backdrop dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <Box
-        className={("dlg " + className).trim()}
+        className={("dlg " + (size ? "win-" + size + " " : "") + className).trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? id : undefined}

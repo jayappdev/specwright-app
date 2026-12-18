@@ -61,6 +61,7 @@ export function SecretPrompt() {
   };
   return (
     <Window
+      size="s"
       as="form"
       className="secret-modal"
       labelledBy="sp-title"
@@ -69,7 +70,13 @@ export function SecretPrompt() {
       onClose={() => decline()}
     >
       <div className="card-head">
-        <Logo size={28} />
+        {S.appearance.skin === "spatial" ? (
+          <span className="perm-icon" aria-hidden="true">
+            <Icon.lock />
+          </span>
+        ) : (
+          <Logo size={28} />
+        )}
         <h3 id="sp-title">
           <code className="inline-code">{req.tool}</code> needs{" "}
           {req.secrets.length === 1 ? "a secret" : req.secrets.length + " secrets"}

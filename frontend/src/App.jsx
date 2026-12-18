@@ -302,7 +302,9 @@ async function boot() {
 export function App() {
   useApp();
   const isWide = useSyncExternalStore(onWide, wide);
-  S.railOpen = S.rail ? S.rail === "open" : isWide;
+  // Spatial canvas starts with the narrow rail of its wireframe: icons with
+  // a short label under each; the other styles open it on a wide window.
+  S.railOpen = S.rail ? S.rail === "open" : isWide && S.appearance.skin !== "spatial";
   useCommandPalette(
     NAV.filter((v) => viewOn(v.id)),
     toggleRail,
@@ -548,7 +550,7 @@ export function App() {
               <span className="rail-chev" aria-hidden="true">
                 {S.railOpen ? "«" : "»"}
               </span>
-              <span className="activity-text">Hide labels</span>
+              <span className="activity-text">{S.railOpen ? "Hide labels" : "Show labels"}</span>
             </button>
           </div>
         </nav>

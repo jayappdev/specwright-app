@@ -1,0 +1,150 @@
+/* Spatial canvas: windows that pause work and ask you (plan 5.8), and every
+   other dialog (Modal and Window, ui.jsx and ui/parts.jsx). One look for
+   all of them: the screen dims, the window scales in from the centre, an
+   icon tile and a title with a line under it, a quiet way out at the left
+   and the main answer at the right. Sizes: S 440 px, M 520 px, L 720 px. */
+
+:root[data-skin="spatial"] .modal-scrim,
+:root[data-skin="spatial"] .dlg-backdrop {
+  background: var(--sp-scrim);
+  backdrop-filter: none;
+  animation: sp-fade 0.24s ease-out both;
+}
+:root[data-skin="spatial"] .dlg {
+  background: var(--sp-panel);
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow-window);
+  padding: 20px;
+  gap: 12px;
+  animation: sp-scale-in 0.24s var(--sp-ease) both;
+}
+:root[data-skin="spatial"] .modal {
+  padding: 20px;
+}
+:root[data-skin="spatial"] .win-s {
+  width: min(440px, calc(100vw - 32px));
+}
+:root[data-skin="spatial"] .win-m {
+  width: min(520px, calc(100vw - 32px));
+}
+:root[data-skin="spatial"] .win-l {
+  width: min(720px, calc(100vw - 32px));
+}
+
+/* the header: an icon tile, the title, a line under it */
+:root[data-skin="spatial"] .dlg-head .ct-icon,
+:root[data-skin="spatial"] .perm-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--sp-accent-soft);
+  color: var(--sp-accent-text);
+}
+:root[data-skin="spatial"] .perm-warn .perm-icon {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+:root[data-skin="spatial"] .dlg-head h3,
+:root[data-skin="spatial"] .perm-head h3,
+:root[data-skin="spatial"] .secret-modal .card-head h3,
+:root[data-skin="spatial"] .question-modal .card-head h3 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+:root[data-skin="spatial"] .perm-head {
+  align-items: flex-start;
+  gap: 12px;
+}
+:root[data-skin="spatial"] .perm-head p {
+  margin-top: 2px;
+}
+:root[data-skin="spatial"] .secret-modal .card-head,
+:root[data-skin="spatial"] .question-modal .card-head {
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+/* what is asked for: a sunken box in the code font */
+:root[data-skin="spatial"] .perm-what {
+  background: var(--sp-sunken);
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+:root[data-skin="spatial"] .perm-target,
+:root[data-skin="spatial"] .perm-input {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+:root[data-skin="spatial"] .perm-tool {
+  background: transparent;
+  padding: 0;
+  font-weight: 700;
+}
+
+/* the ways out are quiet; the main answer stands out */
+:root[data-skin="spatial"] .perm-actions .btn.danger {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fg);
+  box-shadow: none;
+}
+:root[data-skin="spatial"] .perm-actions .btn.danger:hover {
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  color: var(--error);
+}
+:root[data-skin="spatial"] .perm-always {
+  border-top: 1px solid var(--sp-line);
+  padding-top: 10px;
+}
+
+/* questions: one answer per row, the picked one in the accent */
+:root[data-skin="spatial"] .question-modal .qa-card {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+:root[data-skin="spatial"] .question-modal .qa-q {
+  font-weight: 700;
+  font-size: 14px;
+}
+:root[data-skin="spatial"] .question-modal .qa-opts:not(.yesno) {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+:root[data-skin="spatial"] .qa-opt {
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-card);
+  background: var(--sp-panel);
+  padding: 10px 12px;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+:root[data-skin="spatial"] .qa-opt:hover {
+  border-color: color-mix(in srgb, var(--sp-accent) 45%, var(--sp-line));
+}
+:root[data-skin="spatial"] .qa-opt.on {
+  border-color: var(--sp-accent);
+  background: var(--sp-accent-soft);
+}
+:root[data-skin="spatial"] .qa-tag {
+  color: var(--sp-accent-text);
+  background: transparent;
+  border: 0;
+  font-weight: 700;
+}
+
+/* secrets: the field and its Show button sit in one box */
+:root[data-skin="spatial"] .secret-modal .secret-row input {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] .secret-modal .wf-desc,
+:root[data-skin="spatial"] .question-modal .wf-desc {
+  color: var(--muted);
+}

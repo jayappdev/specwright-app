@@ -231,8 +231,11 @@ export function SidePanel({ title, onClose, actions, className, children }) {
 //   role: "alertdialog" for a question about something risky
 //   bare: a box with only its own classes (a full-screen workspace such as
 //     the Flow wizard), not a card
+//   size: "s", "m" or "l": the width Spatial canvas gives it (440, 520 or
+//     720 px); without it the box keeps the width its own classes give
 export function Window({
   bare = false,
+  size,
   as: Box = "div",
   className,
   role = "dialog",
@@ -247,7 +250,7 @@ export function Window({
   return (
     <div className={cx("modal-scrim", scrimClass)} role="presentation">
       <Box
-        className={cx(!bare && "card modal", className)}
+        className={cx(!bare && "card modal", size && "win-" + size, className)}
         role={role}
         aria-modal="true"
         aria-labelledby={labelledBy}
