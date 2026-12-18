@@ -6,7 +6,7 @@
     "version": 1,
     "id": "confluence-read",
     "name": "Confluence: collate a topic into knowledge",
-    "description": "Brings together everything a Confluence Cloud space says about a topic, however scattered: the AI widens the search to the words pages use, the flow searches, follows links from the pages it finds, takes the parts about the topic out of each page, and collates them into knowledge entries that follow the template packs (one topic each, of the type that fits it, with its sources). The entries are checked against the templates and fixed until they pass, then saved into a knowledge base, which is indexed. The report lists the conflicts between pages and the gaps.",
+    "description": "Brings together everything a Confluence Cloud space says about a topic, however scattered: the AI widens the search to the words pages use, the flow searches, follows links from the pages it finds (and links from those, up to three steps away), reads the pages under them, takes the parts about the topic out of each page, and collates them into knowledge entries that follow the template packs (one topic each, of the type that fits it, with its sources). The entries are checked against the templates and fixed until they pass, then saved into a knowledge base, which is indexed. The report lists the conflicts between pages and the gaps.",
     "group": "Knowledge",
     "tags": [
       "confluence",
@@ -51,7 +51,21 @@
         "label": "Pages from their links",
         "type": "number",
         "default": "10",
-        "description": "Also read at most this many pages that those pages link to (0: none)"
+        "description": "Also read at most this many pages that the pages read link to, in all (0: none)"
+      },
+      {
+        "name": "depth",
+        "label": "How far to follow links",
+        "type": "number",
+        "default": "2",
+        "description": "Follow links up to this many steps away from the pages the search found: 1 is only their own links, 3 at most"
+      },
+      {
+        "name": "children",
+        "label": "Pages under them",
+        "type": "number",
+        "default": "10",
+        "description": "Also read at most this many pages under the pages the search found: their child pages, and pages further down that mention the topic (0: none)"
       },
       {
         "name": "kb",
@@ -122,7 +136,7 @@
         "x": 600,
         "y": 60,
         "op": "jsonata",
-        "expr": "(\n  $clean := function($s) { $trim($replace($replace($string($s), \"\\\"\", \"\"), \"\\\\\", \"\")) };\n  $spaces := $filter($map($split($inputs.spaces ? $inputs.spaces : \"\", \",\"), $clean), function($v) { $v != \"\" });\n  $where := ($count($spaces) \u003e 0) ? \" AND space in (\" \u0026 $join($map($spaces, function($s) { \"\\\"\" \u0026 $s \u0026 \"\\\"\" }), \",\") \u0026 \")\" : \"\";\n  $terms := $reduce($filter($map($append([$inputs.topic], terms), $clean), function($v) { $v != \"\" }), function($acc, $t) { ($lowercase($t) in $map($acc, function($a) { $lowercase($a) })) ? $acc : $append($acc, $t) }, []);\n  $labels := $filter($map(labels ? labels : [], function($l) { $lowercase($replace($clean($l), /\\s+/, \"-\")) }), function($v) { $v != \"\" });\n  $url := \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content/search\";\n  $limit := $string($inputs.max ? $inputs.max : 20);\n  {\n    \"slug\": $lowercase($replace($replace($inputs.topic, /[^A-Za-z0-9]+/, \"-\"), /^-+|-+$/, \"\")),\n    \"searched\": $join($terms, \", \") \u0026 (($count($labels) \u003e 0) ? \"; labels \" \u0026 $join($labels, \", \") : \"\"),\n    \"requests\": $append(\n      [$map($terms, function($t) { {\"id\": \"words: \" \u0026 $t, \"url\": $url, \"query\": {\"cql\": \"type = page\" \u0026 $where \u0026 \" AND (title ~ \\\"\" \u0026 $t \u0026 \"\\\" OR text ~ \\\"\" \u0026 $t \u0026 \"\\\")\", \"limit\": $limit, \"expand\": \"space,version\"}} })],\n      ($count($labels) \u003e 0) ? [{\"id\": \"labels\", \"url\": $url, \"query\": {\"cql\": \"type = page\" \u0026 $where \u0026 \" AND label in (\" \u0026 $join($map($labels, function($l) { \"\\\"\" \u0026 $l \u0026 \"\\\"\" }), \",\") \u0026 \")\", \"limit\": $limit, \"expand\": \"space,version\"}}] : []\n    )\n  }\n)"
+        "expr": "(\n  $clean := function($s) { $trim($replace($replace($string($s), \"\\\"\", \"\"), \"\\\\\", \"\")) };\n  $spaces := $filter($map($split($inputs.spaces ? $inputs.spaces : \"\", \",\"), $clean), function($v) { $v != \"\" });\n  $where := ($count($spaces) \u003e 0) ? \" AND space in (\" \u0026 $join($map($spaces, function($s) { \"\\\"\" \u0026 $s \u0026 \"\\\"\" }), \",\") \u0026 \")\" : \"\";\n  $terms := $reduce($filter($map($append([$inputs.topic], terms), $clean), function($v) { $v != \"\" }), function($acc, $t) { ($lowercase($t) in $map($acc, function($a) { $lowercase($a) })) ? $acc : $append($acc, $t) }, []);\n  $labels := $filter($map(labels ? labels : [], function($l) { $lowercase($replace($clean($l), /\\s+/, \"-\")) }), function($v) { $v != \"\" });\n  $url := \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content/search\";\n  $limit := $string($inputs.max ? $inputs.max : 20);\n  {\n    \"slug\": $lowercase($replace($replace($inputs.topic, /[^A-Za-z0-9]+/, \"-\"), /^-+|-+$/, \"\")),\n    \"terms\": $terms,\n    \"searched\": $join($terms, \", \") \u0026 (($count($labels) \u003e 0) ? \"; labels \" \u0026 $join($labels, \", \") : \"\"),\n    \"requests\": $append(\n      [$map($terms, function($t) { {\"id\": \"words: \" \u0026 $t, \"url\": $url, \"query\": {\"cql\": \"type = page\" \u0026 $where \u0026 \" AND (title ~ \\\"\" \u0026 $t \u0026 \"\\\" OR text ~ \\\"\" \u0026 $t \u0026 \"\\\")\", \"limit\": $limit, \"expand\": \"space,version\"}} })],\n      ($count($labels) \u003e 0) ? [{\"id\": \"labels\", \"url\": $url, \"query\": {\"cql\": \"type = page\" \u0026 $where \u0026 \" AND label in (\" \u0026 $join($map($labels, function($l) { \"\\\"\" \u0026 $l \u0026 \"\\\"\" }), \",\") \u0026 \")\", \"limit\": $limit, \"expand\": \"space,version\"}}] : []\n    )\n  }\n)"
       },
       {
         "id": "search",
@@ -168,22 +182,23 @@
         }
       },
       {
-        "id": "linked",
+        "id": "links1",
         "type": "transform",
         "title": "Pages they link to",
         "x": 320,
         "y": 260,
+        "note": "Finds the pages that the pages read so far link to (Confluence links and web links to this site's pages), leaves out those already read, and asks for the most linked first, within the links you allow in all and the steps away you allow.",
         "op": "jsonata",
-        "expr": "(\n  $n := $number($inputs.links ? $inputs.links : 0);\n  $known := [$map(r.pages.title, function($t) { $lowercase($t) })];\n  $links := [f.results[ok].$match(json.body.storage.value, /ri:content-title=\"([^\"]+)\"/).groups[0]];\n  $titles := [$map($links, function($t) { $replace($replace($replace($replace($t, \"\u0026amp;\", \"\u0026\"), \"\u0026lt;\", \"\u003c\"), \"\u0026gt;\", \"\u003e\"), \"\u0026quot;\", \"\") })];\n  $counted := $each($titles{$: $count($)}, function($c, $t) { {\"title\": $t, \"times\": $c} });\n  $new := [$sort($counted[$not($lowercase(title) in $known)], function($a, $b) { $a.times \u003c $b.times }).title];\n  {\"requests\": ($n \u003c 1) ? [] : [$map($new[[0..$n - 1]], function($t) { {\"id\": $t, \"url\": \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content/search\", \"query\": {\"cql\": \"type = page AND title = \\\"\" \u0026 $replace($t, \"\\\\\", \"\") \u0026 \"\\\"\", \"limit\": \"1\", \"expand\": \"body.storage,version,ancestors,space\"}} })]}\n)",
-        "source": "{\"r\": {{ranked.buffer_output}}, \"f\": {{fetch.buffer_output}}}"
+        "expr": "(\n  $n := $number($inputs.links ? $inputs.links : 0);\n  $depth := $min([$number($inputs.depth ? $inputs.depth : 1), 3]);\n  $level := $exists(prev.level) ? prev.level + 1 : 1;\n  $left := $exists(prev.left) ? prev.left : $n;\n  $list := function($j) { $exists($j.results) ? $j.results : $j };\n  $read := [b.results[ok].$list(json)[$exists(id)]];\n  $keys := function($ps) { $append([$ps.(\"id:\" \u0026 id)], [$ps.(\"t:\" \u0026 $lowercase(title))]) };\n  $seen := $append($exists(prev.seen) ? prev.seen : $keys(prev.pages), $keys($read));\n  $unescape := function($t) { $replace($replace($replace($replace($t, \"\u0026amp;\", \"\u0026\"), \"\u0026lt;\", \"\u003c\"), \"\u0026gt;\", \"\u003e\"), \"\u0026quot;\", \"\") };\n  $bodies := [$read.body.storage.value];\n  $byTitle := [$bodies.$match($, /ri:content-title=\"([^\"]+)\"/).(\n    $t := $unescape(groups[0]);\n    {\"key\": \"t:\" \u0026 $lowercase($t), \"title\": $t}\n  )];\n  $byId := [$bodies.$match($, /href=\"([^\"]*\\/wiki\\/spaces\\/[^\\/\"]+\\/pages\\/([0-9]+)[^\"]*)\"/)[$substring(groups[0], 0, 1) = \"/\" or $contains(groups[0], \"//\" \u0026 $inputs.site \u0026 \"/\")].{\"key\": \"id:\" \u0026 groups[1], \"id\": groups[1]}];\n  $new := $append($byTitle, $byId)[$not(key in $seen)];\n  $counted := [$each($new{key: $}, function($v, $k) { {\"key\": $k, \"title\": [$v][0].title, \"id\": [$v][0].id, \"times\": $count([$v])} })];\n  $take := ($level \u003e $depth or $left \u003c 1 or $count($counted) = 0) ? [] : [$sort($counted, function($a, $b) { $a.times \u003c $b.times })[[0..$left - 1]]];\n  $api := \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content\";\n  {\n    \"level\": $level,\n    \"left\": $left - $count($take),\n    \"seen\": $append($seen, [$take.key]),\n    \"requests\": [$map($take, function($c) {\n      $c.id\n        ? {\"id\": \"page \" \u0026 $c.id, \"url\": $api \u0026 \"/\" \u0026 $c.id, \"query\": {\"expand\": \"body.storage,version,ancestors,space\"}}\n        : {\"id\": $c.title, \"url\": $api \u0026 \"/search\", \"query\": {\"cql\": \"type = page AND title = \\\"\" \u0026 $replace($c.title, \"\\\\\", \"\") \u0026 \"\\\"\", \"limit\": \"1\", \"expand\": \"body.storage,version,ancestors,space\"}}\n    })]\n  }\n)",
+        "source": "{\"prev\": {{ranked.buffer_output}}, \"b\": {{fetch.buffer_output}}}"
       },
       {
-        "id": "follow",
+        "id": "follow1",
         "type": "tool",
         "title": "Read the linked pages",
         "x": 600,
         "y": 260,
-        "note": "With no links to follow there is nothing to send: the step then gives no pages and the flow goes on.",
+        "note": "Pages the found pages link to. With nothing left to follow it sends nothing and the flow goes on; a page that cannot be read is left out.",
         "onError": "continue",
         "errorOutput": "{\"count\": 0, \"results\": []}",
         "tool": "builtin:http_batch",
@@ -192,7 +207,97 @@
           "auth_secret": "{{inputs.secret}}",
           "concurrency": "4",
           "max_chars": "200000",
-          "requests": "{{linked.buffer_output.json.requests}}",
+          "requests": "{{links1.buffer_output.json.requests}}",
+          "timeout_seconds": "60"
+        }
+      },
+      {
+        "id": "links2",
+        "type": "transform",
+        "title": "Pages those link to",
+        "x": 880,
+        "y": 260,
+        "note": "Finds the pages that the pages read so far link to (Confluence links and web links to this site's pages), leaves out those already read, and asks for the most linked first, within the links you allow in all and the steps away you allow. Two steps away: only when \"How far to follow links\" is 2 or more.",
+        "op": "jsonata",
+        "expr": "(\n  $n := $number($inputs.links ? $inputs.links : 0);\n  $depth := $min([$number($inputs.depth ? $inputs.depth : 1), 3]);\n  $level := $exists(prev.level) ? prev.level + 1 : 1;\n  $left := $exists(prev.left) ? prev.left : $n;\n  $list := function($j) { $exists($j.results) ? $j.results : $j };\n  $read := [b.results[ok].$list(json)[$exists(id)]];\n  $keys := function($ps) { $append([$ps.(\"id:\" \u0026 id)], [$ps.(\"t:\" \u0026 $lowercase(title))]) };\n  $seen := $append($exists(prev.seen) ? prev.seen : $keys(prev.pages), $keys($read));\n  $unescape := function($t) { $replace($replace($replace($replace($t, \"\u0026amp;\", \"\u0026\"), \"\u0026lt;\", \"\u003c\"), \"\u0026gt;\", \"\u003e\"), \"\u0026quot;\", \"\") };\n  $bodies := [$read.body.storage.value];\n  $byTitle := [$bodies.$match($, /ri:content-title=\"([^\"]+)\"/).(\n    $t := $unescape(groups[0]);\n    {\"key\": \"t:\" \u0026 $lowercase($t), \"title\": $t}\n  )];\n  $byId := [$bodies.$match($, /href=\"([^\"]*\\/wiki\\/spaces\\/[^\\/\"]+\\/pages\\/([0-9]+)[^\"]*)\"/)[$substring(groups[0], 0, 1) = \"/\" or $contains(groups[0], \"//\" \u0026 $inputs.site \u0026 \"/\")].{\"key\": \"id:\" \u0026 groups[1], \"id\": groups[1]}];\n  $new := $append($byTitle, $byId)[$not(key in $seen)];\n  $counted := [$each($new{key: $}, function($v, $k) { {\"key\": $k, \"title\": [$v][0].title, \"id\": [$v][0].id, \"times\": $count([$v])} })];\n  $take := ($level \u003e $depth or $left \u003c 1 or $count($counted) = 0) ? [] : [$sort($counted, function($a, $b) { $a.times \u003c $b.times })[[0..$left - 1]]];\n  $api := \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content\";\n  {\n    \"level\": $level,\n    \"left\": $left - $count($take),\n    \"seen\": $append($seen, [$take.key]),\n    \"requests\": [$map($take, function($c) {\n      $c.id\n        ? {\"id\": \"page \" \u0026 $c.id, \"url\": $api \u0026 \"/\" \u0026 $c.id, \"query\": {\"expand\": \"body.storage,version,ancestors,space\"}}\n        : {\"id\": $c.title, \"url\": $api \u0026 \"/search\", \"query\": {\"cql\": \"type = page AND title = \\\"\" \u0026 $replace($c.title, \"\\\\\", \"\") \u0026 \"\\\"\", \"limit\": \"1\", \"expand\": \"body.storage,version,ancestors,space\"}}\n    })]\n  }\n)",
+        "source": "{\"prev\": {{links1.buffer_output}}, \"b\": {{follow1.buffer_output}}}"
+      },
+      {
+        "id": "follow2",
+        "type": "tool",
+        "title": "Read them",
+        "x": 1160,
+        "y": 260,
+        "note": "Two steps away. With nothing left to follow it sends nothing.",
+        "onError": "continue",
+        "errorOutput": "{\"count\": 0, \"results\": []}",
+        "tool": "builtin:http_batch",
+        "args": {
+          "auth_scheme": "Basic",
+          "auth_secret": "{{inputs.secret}}",
+          "concurrency": "4",
+          "max_chars": "200000",
+          "requests": "{{links2.buffer_output.json.requests}}",
+          "timeout_seconds": "60"
+        }
+      },
+      {
+        "id": "links3",
+        "type": "transform",
+        "title": "And the pages those link to",
+        "x": 40,
+        "y": 460,
+        "note": "Finds the pages that the pages read so far link to (Confluence links and web links to this site's pages), leaves out those already read, and asks for the most linked first, within the links you allow in all and the steps away you allow. Three steps away: only when \"How far to follow links\" is 3.",
+        "op": "jsonata",
+        "expr": "(\n  $n := $number($inputs.links ? $inputs.links : 0);\n  $depth := $min([$number($inputs.depth ? $inputs.depth : 1), 3]);\n  $level := $exists(prev.level) ? prev.level + 1 : 1;\n  $left := $exists(prev.left) ? prev.left : $n;\n  $list := function($j) { $exists($j.results) ? $j.results : $j };\n  $read := [b.results[ok].$list(json)[$exists(id)]];\n  $keys := function($ps) { $append([$ps.(\"id:\" \u0026 id)], [$ps.(\"t:\" \u0026 $lowercase(title))]) };\n  $seen := $append($exists(prev.seen) ? prev.seen : $keys(prev.pages), $keys($read));\n  $unescape := function($t) { $replace($replace($replace($replace($t, \"\u0026amp;\", \"\u0026\"), \"\u0026lt;\", \"\u003c\"), \"\u0026gt;\", \"\u003e\"), \"\u0026quot;\", \"\") };\n  $bodies := [$read.body.storage.value];\n  $byTitle := [$bodies.$match($, /ri:content-title=\"([^\"]+)\"/).(\n    $t := $unescape(groups[0]);\n    {\"key\": \"t:\" \u0026 $lowercase($t), \"title\": $t}\n  )];\n  $byId := [$bodies.$match($, /href=\"([^\"]*\\/wiki\\/spaces\\/[^\\/\"]+\\/pages\\/([0-9]+)[^\"]*)\"/)[$substring(groups[0], 0, 1) = \"/\" or $contains(groups[0], \"//\" \u0026 $inputs.site \u0026 \"/\")].{\"key\": \"id:\" \u0026 groups[1], \"id\": groups[1]}];\n  $new := $append($byTitle, $byId)[$not(key in $seen)];\n  $counted := [$each($new{key: $}, function($v, $k) { {\"key\": $k, \"title\": [$v][0].title, \"id\": [$v][0].id, \"times\": $count([$v])} })];\n  $take := ($level \u003e $depth or $left \u003c 1 or $count($counted) = 0) ? [] : [$sort($counted, function($a, $b) { $a.times \u003c $b.times })[[0..$left - 1]]];\n  $api := \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content\";\n  {\n    \"level\": $level,\n    \"left\": $left - $count($take),\n    \"seen\": $append($seen, [$take.key]),\n    \"requests\": [$map($take, function($c) {\n      $c.id\n        ? {\"id\": \"page \" \u0026 $c.id, \"url\": $api \u0026 \"/\" \u0026 $c.id, \"query\": {\"expand\": \"body.storage,version,ancestors,space\"}}\n        : {\"id\": $c.title, \"url\": $api \u0026 \"/search\", \"query\": {\"cql\": \"type = page AND title = \\\"\" \u0026 $replace($c.title, \"\\\\\", \"\") \u0026 \"\\\"\", \"limit\": \"1\", \"expand\": \"body.storage,version,ancestors,space\"}}\n    })]\n  }\n)",
+        "source": "{\"prev\": {{links2.buffer_output}}, \"b\": {{follow2.buffer_output}}}"
+      },
+      {
+        "id": "follow3",
+        "type": "tool",
+        "title": "Read them too",
+        "x": 320,
+        "y": 460,
+        "note": "Three steps away. With nothing left to follow it sends nothing.",
+        "onError": "continue",
+        "errorOutput": "{\"count\": 0, \"results\": []}",
+        "tool": "builtin:http_batch",
+        "args": {
+          "auth_scheme": "Basic",
+          "auth_secret": "{{inputs.secret}}",
+          "concurrency": "4",
+          "max_chars": "200000",
+          "requests": "{{links3.buffer_output.json.requests}}",
+          "timeout_seconds": "60"
+        }
+      },
+      {
+        "id": "children",
+        "type": "transform",
+        "title": "Pages under them",
+        "x": 600,
+        "y": 460,
+        "note": "Asks for the pages that sit under the pages the search found: their child pages, and pages further down that mention the topic, leaving out those already read.",
+        "op": "jsonata",
+        "expr": "(\n  $n := $number($inputs.children ? $inputs.children : 0);\n  $ids := [r.pages.id];\n  $quote := function($s) { \"\\\"\" \u0026 $replace($replace($string($s), \"\\\"\", \"\"), \"\\\\\", \"\") \u0026 \"\\\"\" };\n  $found := $join($map($ids, $quote), \",\");\n  $read := [$distinct(l.seen[$substring($, 0, 3) = \"id:\"].$substring($, 3))];\n  $cql := \"type = page AND ancestor in (\" \u0026 $found \u0026 \") AND (parent in (\" \u0026 $found \u0026 \")\" \u0026 $join($map([q.terms], function($t) { \" OR text ~ \" \u0026 $quote($t) }), \"\") \u0026 \")\" \u0026\n    (($count($read) \u003e 0) ? \" AND id not in (\" \u0026 $join($map($read, $quote), \",\") \u0026 \")\" : \"\");\n  {\"requests\": ($n \u003c 1 or $count($ids) = 0) ? [] : [{\"id\": \"under the pages found\", \"url\": \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content/search\", \"query\": {\"cql\": $cql, \"limit\": $string($n), \"expand\": \"body.storage,version,ancestors,space\"}}]}\n)",
+        "source": "{\"q\": {{queries.buffer_output}}, \"r\": {{ranked.buffer_output}}, \"l\": {{links3.buffer_output}}}"
+      },
+      {
+        "id": "under",
+        "type": "tool",
+        "title": "Read the pages under them",
+        "x": 880,
+        "y": 460,
+        "note": "With \"Pages under them\" at 0 it sends nothing.",
+        "onError": "continue",
+        "errorOutput": "{\"count\": 0, \"results\": []}",
+        "tool": "builtin:http_batch",
+        "args": {
+          "auth_scheme": "Basic",
+          "auth_secret": "{{inputs.secret}}",
+          "concurrency": "4",
+          "max_chars": "200000",
+          "requests": "{{children.buffer_output.json.requests}}",
           "timeout_seconds": "60"
         }
       },
@@ -200,18 +305,18 @@
         "id": "pages",
         "type": "transform",
         "title": "All the pages",
-        "x": 880,
-        "y": 260,
+        "x": 1160,
+        "y": 460,
         "op": "jsonata",
-        "expr": "(\n  $page := function($p, $via) { {\n    \"title\": $p.title, \"id\": $p.id,\n    \"link\": \"https://\" \u0026 $inputs.site \u0026 \"/wiki\" \u0026 $p._links.webui,\n    \"space\": $p.space.key, \"version\": $p.version.number, \"when\": $p.version.when,\n    \"parent\": $p.ancestors[-1].title, \"via\": $via,\n    \"body\": $p.body.storage.value\n  } };\n  $first := [a.results[ok].$page(json, \"the search\")];\n  $ids := $first.id;\n  $linked := [b.results[ok].json.results.$page($, \"a link from another page\")][$not(id in $ids)];\n  $all := $append($first, $linked);\n  ($count($all) = 0) ? $error(\"None of the pages could be read: \" \u0026 $string(a.results[0].status) \u0026 \" \" \u0026 $string(a.results[0].error)) :\n  {\"searched\": $count($first), \"linked\": $count($linked), \"pages\": $all}\n)",
-        "source": "{\"a\": {{fetch.buffer_output}}, \"b\": {{follow.buffer_output}}}"
+        "expr": "(\n  $page := function($p, $via) { {\n    \"title\": $p.title, \"id\": $p.id,\n    \"link\": \"https://\" \u0026 $inputs.site \u0026 \"/wiki\" \u0026 $p._links.webui,\n    \"space\": $p.space.key, \"version\": $p.version.number, \"when\": $p.version.when,\n    \"parent\": $p.ancestors[-1].title, \"via\": $via,\n    \"body\": $p.body.storage.value\n  } };\n  $list := function($j) { $exists($j.results) ? $j.results : $j };\n  $from := function($r, $via) { [$r.results[ok].$list(json)[$exists(id)].$page($, $via)] };\n  $first := $from(a, \"the search\");\n  $all := $reduce(\n    $append($append($append($append($first, $from(b1, \"a link from another page\")), $from(b2, \"a link from a linked page\")), $from(b3, \"a link from a linked page\")), $from(c, \"being under a page the search found\")),\n    function($acc, $p) { ($p.id in $acc.id) ? $acc : $append($acc, $p) }, []);\n  ($count($all) = 0) ? $error(\"None of the pages could be read: \" \u0026 $string(a.results[0].status) \u0026 \" \" \u0026 $string(a.results[0].error)) :\n  {\"searched\": $count($first), \"linked\": $count($all[$contains(via, \"link\")]), \"under\": $count($all[$contains(via, \"under\")]), \"pages\": $all}\n)",
+        "source": "{\"a\": {{fetch.buffer_output}}, \"b1\": {{follow1.buffer_output}}, \"b2\": {{follow2.buffer_output}}, \"b3\": {{follow3.buffer_output}}, \"c\": {{under.buffer_output}}}"
       },
       {
         "id": "each",
         "type": "loop",
         "title": "Each page",
-        "x": 1160,
-        "y": 260,
+        "x": 40,
+        "y": 660,
         "split": "json",
         "field": "pages",
         "max": 200,
@@ -221,8 +326,8 @@
         "id": "extract",
         "type": "ai",
         "title": "Take out what is about the topic",
-        "x": 40,
-        "y": 460,
+        "x": 320,
+        "y": 660,
         "retries": 1,
         "onError": "continue",
         "errorOutput": "{\"relevant\": false, \"about\": \"not read: {{error}}\", \"notes\": \"\"}",
@@ -254,8 +359,8 @@
         "id": "block",
         "type": "transform",
         "title": "With its source",
-        "x": 320,
-        "y": 460,
+        "x": 600,
+        "y": 660,
         "op": "jsonata",
         "expr": "x.relevant\n  ? \"=== SOURCE: \" \u0026 p.title \u0026 \" | \" \u0026 p.link \u0026 \" | version \" \u0026 $string(p.version) \u0026 \" of \" \u0026 $substring($string(p.when), 0, 10) \u0026 \" | found by \" \u0026 p.via \u0026 \"\\n\\n\" \u0026 x.notes\n  : \"=== NOT ABOUT IT: \" \u0026 p.title \u0026 \" | \" \u0026 p.link \u0026 \" | \" \u0026 x.about",
         "source": "{\"p\": {{item}}, \"x\": {{extract.buffer_output}}}"
@@ -264,8 +369,8 @@
         "id": "done",
         "type": "gather",
         "title": "All the parts",
-        "x": 600,
-        "y": 460,
+        "x": 880,
+        "y": 660,
         "mode": "concat",
         "separator": "\n\n"
       },
@@ -273,8 +378,8 @@
         "id": "collate",
         "type": "ai",
         "title": "Collate and make sense of it",
-        "x": 880,
-        "y": 460,
+        "x": 1160,
+        "y": 660,
         "prompt": "Collate what the Confluence pages say about \"{{inputs.topic}}\" into knowledge entries, following the skill's \"Collating a topic from many pages\" and its \"Knowledge skill: knowledge entries\": plan the topic's parts, give each part one entry of the type that fits it, and write each entry with its type's template, exactly. The input has one block per page (=== SOURCE: title | link | version | how it was found) with the parts of it about the topic; pages marked NOT ABOUT IT had nothing.\n\n- One topic per entry, organised by the topic's own parts, not page by page. Where several pages say the same thing, say it once. Keep every distinct fact, number, condition, step and name exactly; add nothing the pages do not say.\n- Every entry: `status: draft`, `source: Confluence: {{inputs.topic}}`, `updated: {{date}}`, and under `## Sources` the pages it comes from, as Markdown links with their version dates.\n- Where pages disagree, keep each version with its page and date in the entry it belongs to, and list the disagreement in conflicts as well.\n- A required section no page fills says `Not stated in source.`; list the questions the pages leave open in gaps.\n\nReply with the JSON below; entries is all the entries, one after another, each starting with its --- metadata block.",
         "outputSchema": {
           "type": "object",
@@ -314,7 +419,7 @@
         "type": "improve",
         "title": "Fix until the templates accept them",
         "x": 40,
-        "y": 660,
+        "y": 860,
         "prompt": "These knowledge entries collate what Confluence says about \"{{inputs.topic}}\". The step after this one saves them into the knowledge base, and refuses entries that do not follow the template packs, saying what to fix. Reply with all the entries, one after another, each starting with its --- metadata block: as they are the first time, then with exactly what the save says fixed, and every fact kept.\n\n{{collate.buffer_output.json.entries}}",
         "pair": "after",
         "goal": "The save says it saved the entries, with no problem left to fix.",
@@ -326,7 +431,7 @@
         "type": "tool",
         "title": "Save to the knowledge base",
         "x": 320,
-        "y": 660,
+        "y": 860,
         "tool": "builtin:save_knowledge",
         "args": {
           "content": "{{steps.fix}}",
@@ -341,8 +446,8 @@
         "type": "output",
         "title": "What was found",
         "x": 600,
-        "y": 660,
-        "template": "# {{inputs.topic}}: collated from Confluence\n\n{{collate.buffer_output.json.summary}}\n\n- Searched for: {{queries.buffer_output.json.searched}}\n- Pages that matched: {{ranked.buffer_output.json.found}}; read the best {{pages.buffer_output.json.searched}}, and {{pages.buffer_output.json.linked}} more that they link to\n- Used: {{collate.buffer_output.json.used}} pages\n\n## Saved\n\n{{steps.save}}\n\n## Conflicts between pages\n\n{{collate.buffer_output.json.conflicts}}\n\n## Gaps to ask the owners about\n\n{{collate.buffer_output.json.gaps}}\n\nThe entries are drafts: check them in Library › Knowledge and set them to active. What each page gave is in this run's history, under \"Take out what is about the topic\".",
+        "y": 860,
+        "template": "# {{inputs.topic}}: collated from Confluence\n\n{{collate.buffer_output.json.summary}}\n\n- Searched for: {{queries.buffer_output.json.searched}}\n- Pages that matched: {{ranked.buffer_output.json.found}}; read the best {{pages.buffer_output.json.searched}}, {{pages.buffer_output.json.linked}} more that they link to (up to {{inputs.depth}} steps away), and {{pages.buffer_output.json.under}} under them\n- Used: {{collate.buffer_output.json.used}} pages\n\n## Saved\n\n{{steps.save}}\n\n## Conflicts between pages\n\n{{collate.buffer_output.json.conflicts}}\n\n## Gaps to ask the owners about\n\n{{collate.buffer_output.json.gaps}}\n\nThe entries are drafts: check them in Library › Knowledge and set them to active. What each page gave is in this run's history, under \"Take out what is about the topic\".",
         "format": "md",
         "actions": [
           {
@@ -374,14 +479,38 @@
       },
       {
         "from": "fetch",
-        "to": "linked"
+        "to": "links1"
       },
       {
-        "from": "linked",
-        "to": "follow"
+        "from": "links1",
+        "to": "follow1"
       },
       {
-        "from": "follow",
+        "from": "follow1",
+        "to": "links2"
+      },
+      {
+        "from": "links2",
+        "to": "follow2"
+      },
+      {
+        "from": "follow2",
+        "to": "links3"
+      },
+      {
+        "from": "links3",
+        "to": "follow3"
+      },
+      {
+        "from": "follow3",
+        "to": "children"
+      },
+      {
+        "from": "children",
+        "to": "under"
+      },
+      {
+        "from": "under",
         "to": "pages"
       },
       {

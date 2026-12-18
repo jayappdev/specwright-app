@@ -68,7 +68,7 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	// reading a topic: the searches, the best matches, the links they
 	// make, every page read, and each page's part with its source
 	read := flows["read"]
-	in := map[string]string{"site": "acme.atlassian.net", "topic": "Refunds", "spaces": `KB, "OPS"`, "max": "2", "links": "1", "folder": "knowledge/confluence", "secret": "CONFLUENCE_AUTH"}
+	in := map[string]string{"site": "acme.atlassian.net", "topic": "Refunds", "spaces": `KB, "OPS"`, "max": "2", "links": "1", "kb": "Refund knowledge", "secret": "CONFLUENCE_AUTH"}
 	terms := `{"terms": ["refund window", "Return \"policy\"", "refunds"], "labels": ["Refunds Policy"]}`
 	out, errText := preview(read, "queries", flow.Data{Inputs: in, Input: terms, Steps: map[string]string{"terms": terms}})
 	q := parse(out)
@@ -110,27 +110,66 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	fetched := `{"results": [
 		{"id": "1", "ok": true, "status": 200, "json": ` + page("1", "Refunds", `<p>See <ac:link><ri:page ri:content-title=\"Refund approval\" /></ac:link> and <ac:link><ri:page ri:content-title=\"Returns FAQ\" /></ac:link>.</p>`) + `},
 		{"id": "2", "ok": true, "status": 200, "json": ` + page("2", "Returns FAQ", `<p><ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link> <ac:link><ri:page ri:content-title=\"Refund approval\" /></ac:link></p>`) + `}]}`
-	out, errText = preview(read, "linked", flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched}})
-	if errText != "" || !strings.Contains(out, `title = \"Refund approval\"`) || strings.Contains(out, "Card") {
-		t.Fatal(out, errText)
+	level := func(step, prev, b string) map[string]any {
+		t.Helper()
+		out, errText := preview(read, step, flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched, "links1": prev, "links2": prev, "follow1": b, "follow2": b}})
+		if errText != "" {
+			t.Fatal(step, errText)
+		}
+		return parse(out)
+	}
+	l1 := level("links1", "", "")
+	if l1["level"] != 1.0 || l1["left"] != 0.0 || !strings.Contains(mustJSON(l1["requests"]), `title = \"Refund approval\"`) || strings.Contains(mustJSON(l1["requests"]), "Card") {
+		t.Fatal(l1)
 	}
 	in["links"] = "5"
-	if out, _ = preview(read, "linked", flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched}}); !strings.Contains(out, `title = \"Card \u0026 cash\"`) || strings.Contains(out, "Returns FAQ") {
-		t.Fatal(out)
+	if l := level("links1", "", ""); !strings.Contains(mustJSON(l["requests"]), `title = \"Card \u0026 cash\"`) || strings.Contains(mustJSON(l["requests"]), "Returns FAQ") || l["left"] != 3.0 {
+		t.Fatal(l)
 	}
 	in["links"] = "0"
-	if out, _ = preview(read, "linked", flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched}}); parse(out)["requests"] == nil || len(v["requests"].([]any)) != 0 {
+	if l := level("links1", "", ""); l["requests"] == nil || len(l["requests"].([]any)) != 0 {
+		t.Fatal(l)
+	}
+	// two steps away: links from the linked pages, by title and by a web
+	// link to a page of this site (another site's page is not followed),
+	// leaving out what was read or asked for already
+	in["links"], in["depth"] = "5", "2"
+	l1 = level("links1", "", "")
+	followed := `{"results": [{"id": "Refund approval", "ok": true, "status": 200, "json": {"results": [` + page("9", "Refund approval", `<p>Over 500 EUR needs a manager: <a href=\"https://acme.atlassian.net/wiki/spaces/OPS/pages/77/Limits\">limits</a>, <a href=\"/wiki/spaces/KB/pages/1/Refunds\">back</a>, <a href=\"https://other.atlassian.net/wiki/spaces/X/pages/55/X\">elsewhere</a>, <ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link></p>`) + `, ` + page("2", "Returns FAQ", "") + `]}}]}`
+	l2 := level("links2", mustJSON(l1), followed)
+	if reqs := mustJSON(l2["requests"]); l2["level"] != 2.0 || !strings.Contains(reqs, `"url":"https://acme.atlassian.net/wiki/rest/api/content/77"`) || strings.Contains(reqs, "/55") || strings.Contains(reqs, "content/1\"") || strings.Contains(reqs, "Card") {
+		t.Fatal(l2)
+	}
+	in["depth"] = "1"
+	if l := level("links2", mustJSON(l1), followed); len(l["requests"].([]any)) != 0 {
+		t.Fatal("depth 1 follows one step only", l)
+	}
+	// the pages under the ones found: their children, and pages further
+	// down that mention the topic, not those read already
+	in["children"] = "4"
+	out, errText = preview(read, "children", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "ranked": ranked, "links3": mustJSON(l2)}})
+	if errText != "" || !strings.Contains(out, `type = page AND ancestor in (\"1\",\"2\") AND (parent in (\"1\",\"2\") OR text ~ \"Refunds\" OR text ~ \"refund window\"`) ||
+		!strings.Contains(out, `AND id not in (\"1\",\"2\",\"9\",\"77\")`) || !strings.Contains(out, `"limit": "4"`) {
+		t.Fatal(out, errText)
+	}
+	in["children"] = "0"
+	if out, _ = preview(read, "children", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "ranked": ranked, "links3": mustJSON(l2)}}); !strings.Contains(out, `"requests": []`) {
 		t.Fatal(out)
 	}
-	followed := `{"results": [{"id": "Refund approval", "ok": true, "status": 200, "json": {"results": [` + page("9", "Refund approval", "<p>Over 500 EUR needs a manager.</p>") + `, ` + page("2", "Returns FAQ", "") + `]}}]}`
-	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"fetch": fetched, "follow": followed}})
+	none := `{"count": 0, "results": []}`
+	deeper := `{"results": [{"id": "page 77", "ok": true, "status": 200, "json": ` + page("77", "Limits", "<p>Max 2000 EUR.</p>") + `}]}`
+	under := `{"results": [{"id": "under the pages found", "ok": true, "status": 200, "json": {"results": [` + page("12", "Refunds in shops", "<p>Cash only.</p>") + `, ` + page("9", "Refund approval", "") + `]}}]}`
+	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"fetch": fetched, "follow1": followed, "follow2": deeper, "follow3": none, "under": under}})
 	all := parse(out)
 	ps, _ := all["pages"].([]any)
-	if errText != "" || all["searched"] != 2.0 || all["linked"] != 1.0 || len(ps) != 3 {
+	if errText != "" || all["searched"] != 2.0 || all["linked"] != 2.0 || all["under"] != 1.0 || len(ps) != 5 {
 		t.Fatal(out, errText)
 	}
 	if p := ps[2].(map[string]any); p["title"] != "Refund approval" || p["via"] != "a link from another page" || p["link"] != "https://acme.atlassian.net/wiki/spaces/KB/pages/9" || p["parent"] != "Payments" {
 		t.Fatal(p)
+	}
+	if ps[3].(map[string]any)["via"] != "a link from a linked page" || ps[4].(map[string]any)["via"] != "being under a page the search found" {
+		t.Fatal(ps[3], ps[4])
 	}
 	item := mustJSON(ps[2])
 	out, errText = preview(read, "block", flow.Data{Inputs: in, Steps: map[string]string{"extract": `{"relevant": true, "about": "approval", "notes": "## Approval"}`}, Item: item})

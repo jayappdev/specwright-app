@@ -94,6 +94,14 @@ func TestHTTPBatch(t *testing.T) {
 		t.Fatalf("text:\n%s", out)
 	}
 
+	// an empty list, as a flow step gives when it has nothing to ask, sends
+	// nothing and answers with no results
+	for _, empty := range []any{[]any{}, "[]"} {
+		if out := call(t, b, "http_batch", map[string]any{"requests": empty, "auth_secret": "API"}); !strings.Contains(out, `"count": 0`) || !strings.Contains(out, `"results": []`) {
+			t.Fatalf("empty %v: %s", empty, out)
+		}
+	}
+
 	for _, c := range []struct {
 		a    map[string]any
 		want string

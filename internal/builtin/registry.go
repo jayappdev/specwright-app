@@ -555,7 +555,7 @@ var registry = []Tool{
 		})},
 	// --- other services ------------------------------------------------------
 	{Name: "http_batch", Title: "HTTP requests in a batch", Group: "web", run: httpBatch,
-		Desc: "Send many HTTP requests a few at a time, with a rate limit and retries (busy servers, 429 with Retry-After), and get each answer as JSON. Give requests (addresses, or {url, method, json…}) or url with {{field}} filled from each of items. Shared method, headers, query and auth_secret as in http_request; GET and HEAD run at once, others need approval. fields keeps only those parts of each JSON answer.",
+		Desc: "Send many HTTP requests a few at a time, with a rate limit and retries (busy servers, 429 with Retry-After), and get each answer as JSON. Give requests (addresses, or {url, method, json…}) or url with {{field}} filled from each of items. Shared method, headers, query and auth_secret as in http_request; GET and HEAD run at once, others need approval. fields keeps only those parts of each JSON answer. An empty requests list sends nothing and answers with no results.",
 		Schema: obj(map[string]any{
 			"requests":        map[string]any{"type": "array", "description": "The requests: addresses, or objects with url and optionally id, method, query, headers, json, body"},
 			"url":             p("string", "Or: an address with {{field}} for each item, e.g. https://api.example.com/orders/{{id}}"),

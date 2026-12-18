@@ -2551,7 +2551,7 @@ export const BUILTINS = [
     "name": "http_batch",
     "title": "HTTP requests in a batch",
     "group": "web",
-    "description": "Send many HTTP requests a few at a time, with a rate limit and retries (busy servers, 429 with Retry-After), and get each answer as JSON. Give requests (addresses, or {url, method, json…}) or url with {{field}} filled from each of items. Shared method, headers, query and auth_secret as in http_request; GET and HEAD run at once, others need approval. fields keeps only those parts of each JSON answer.",
+    "description": "Send many HTTP requests a few at a time, with a rate limit and retries (busy servers, 429 with Retry-After), and get each answer as JSON. Give requests (addresses, or {url, method, json…}) or url with {{field}} filled from each of items. Shared method, headers, query and auth_secret as in http_request; GET and HEAD run at once, others need approval. fields keeps only those parts of each JSON answer. An empty requests list sends nothing and answers with no results.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
