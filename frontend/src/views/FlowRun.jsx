@@ -211,7 +211,9 @@ export function FlowRun() {
             const runOf = (f) =>
               (r.queue || []).some((q) => q.flow === f.id)
                 ? "waiting"
-                : (r.triggers || []).some((t) => t.flowId === f.id && t.trigger.enabled && t.upcoming?.length)
+                : (r.triggers || []).some(
+                      (t) => t.flowId === f.id && t.trigger.enabled && !t.notHere && t.upcoming?.length,
+                    )
                   ? "scheduled"
                   : "manual";
             const kindOf = (f) => (f.chat ? "chat" : "flow");
@@ -299,9 +301,19 @@ export function FlowRun() {
                           <FlowTagChips tags={f.tags} area="runner" />
                           {(() => {
                             const next = (r.triggers || [])
-                              .filter((t) => t.flowId === f.id && t.trigger.enabled && t.upcoming?.length)
+                              .filter(
+                                (t) =>
+                                  t.flowId === f.id && t.trigger.enabled && !t.notHere && t.upcoming?.length,
+                              )
                               .map((t) => new Date(t.upcoming[0]))
                               .sort((a, b) => a - b)[0];
+                            // changed outside Flow Studio: its triggers wait for you (Triggers panel)
+                            if (!next && (r.triggers || []).some((t) => t.flowId === f.id && t.notHere))
+                              return (
+                                <small className="fr-next">
+                                  <Badge tone="warn">triggers off on this computer</Badge>
+                                </small>
+                              );
                             return next ? (
                               <small className="fr-next">
                                 <Badge className="badge-sched">scheduled</Badge> next{" "}

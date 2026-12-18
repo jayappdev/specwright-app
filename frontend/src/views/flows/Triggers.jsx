@@ -97,6 +97,7 @@ export function TriggersEditor() {
           computer asleep.
         </p>
       )}
+      {views.some((v) => v.notHere) && <NotHereBanner flowId={flow.id} reload={load} />}
       {list.map((t, i) => (
         <TriggerCard
           key={t.id}
@@ -145,6 +146,39 @@ export function TriggersEditor() {
   );
 }
 
+// NotHereBanner: the flow's file changed outside Flow Studio (a cloned
+// repository, a git pull, an AI's file edits), so its triggers do not start
+// by themselves on this computer until the person has looked at them.
+function NotHereBanner({ flowId, reload }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="banner fl-conflict" role="status">
+      <span>
+        This flow was changed outside Flow Studio, for example by a cloned repository, a git pull or an AI's
+        file edits. Its triggers don't start by themselves on this computer until you check them and turn them
+        on.
+      </span>
+      <button
+        className="btn"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          backend
+            .AllowFlowTriggers(flowId)
+            .then(() => {
+              toast("Triggers turned on for this computer");
+              return reload();
+            })
+            .catch((e) => toast(errMsg(e), "error"))
+            .finally(() => setBusy(false));
+        }}
+      >
+        Turn on triggers
+      </button>
+    </div>
+  );
+}
+
 function TriggerCard({ t, v, remove, reload }) {
   const f = fl(),
     flow = f.flow;
@@ -184,6 +218,7 @@ function TriggerCard({ t, v, remove, reload }) {
           />{" "}
           On
         </label>
+        {v?.notHere && <Badge tone="warn">Off on this computer</Badge>}
         <button
           className="link danger-text"
           aria-label={`Delete the ${what} ${t.name || t.id}`}
@@ -302,7 +337,13 @@ function TriggerCard({ t, v, remove, reload }) {
         {st.lastRun ? ` · last ${when(st.lastRun)} (${st.lastStatus || "…"})` : ""}
         {st.missed ? ` · ${st.missed} missed` : ""}
         {st.queued ? ` · ${st.queued} waiting for their turn` : ""}
-        {st.done ? " · finished" : st.nextRun && t.enabled ? ` · next ${when(st.nextRun)}` : ""}
+        {st.done
+          ? " · finished"
+          : v?.notHere
+            ? " · waits until you turn triggers on"
+            : st.nextRun && t.enabled
+              ? ` · next ${when(st.nextRun)}`
+              : ""}
         {st.watching?.length > 0 && <div>Watching {st.watching.join(", ")} (outside the project)</div>}
         {st.watchError && <div className="ai-trial-err">Not watched: {st.watchError}</div>}
         {st.checked ? ` · checked ${when(st.checked)}` : ""}

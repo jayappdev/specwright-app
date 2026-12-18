@@ -148,7 +148,7 @@ func (h *Hub) saveImprovement(root string, fr *flowRun, n *flow.Node, kind, text
 		cur.X, cur.Y, cur.ID, cur.Type = x, y, id, typ
 		msg = fmt.Sprintf("saved the new settings of %s", textutil.FirstNonEmpty(cur.Title, cur.ID))
 	}
-	if err := flow.Save(root, f); err != nil {
+	if err := h.saveFlow(root, f); err != nil {
 		return
 	}
 	fr.Update(func(st *FlowRunState) { st.Changes = append(st.Changes, msg) })

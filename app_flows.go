@@ -73,6 +73,10 @@ func (a *App) FlowTriggers(flowID string) ([]core.TriggerView, error) {
 	return ok(a.hub.FlowTriggers(flowID))
 }
 
+// AllowFlowTriggers lets the flow's triggers start by themselves on this
+// computer after its file changed outside Flow Studio.
+func (a *App) AllowFlowTriggers(flowID string) error { return a.hub.AllowFlowTriggers(flowID) }
+
 // PreviewSchedule lists a schedule's next run times.
 func (a *App) PreviewSchedule(s flow.Schedule) ([]time.Time, error) {
 	return ok(a.hub.PreviewSchedule(s))

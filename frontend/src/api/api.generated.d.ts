@@ -2127,6 +2127,7 @@ export interface CoreTriggerView {
   secretsNeeded: (string)[];
   secretsSaved: (string)[];
   keyIn: string;
+  notHere?: boolean;
 }
 
 export interface CoreTrustedAdmin {
@@ -4126,6 +4127,7 @@ export interface Backend {
   AdminStatus(): Promise<CoreAdminStatus>;
   AgentTools(): Promise<(CoreAgentTool)[]>;
   AllRuns(a1: number): Promise<(StoreRun)[]>;
+  AllowFlowTriggers(a1: string): Promise<void>;
   AnswerOpenQuestions(a1: string, a2: (CoreQuestionAnswer)[]): Promise<string>;
   AnswerPermission(a1: string, a2: string, a3: string): Promise<void>;
   AnswerQuestions(a1: string, a2: (BuiltinAnswer)[], a3: boolean): Promise<void>;

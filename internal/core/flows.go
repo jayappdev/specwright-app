@@ -40,6 +40,9 @@ type flowsService struct {
 type flowWorkspace interface {
 	need() (string, error)    // its root, or an error when none is open
 	kickTriggers(root string) // a saved flow's triggers may watch new folders
+	// saveFlowFrom writes a flow, keeping the standing its triggers have
+	// on this computer (triggerallow.go)
+	saveFlowFrom(root string, f *flow.Flow, from string) error
 }
 
 // flowTooling is what the designer needs to know of the tools a flow can call.
@@ -89,7 +92,7 @@ func (fs *flowsService) LoadFlow(id string) (*flow.Flow, error) {
 		}
 	}
 	repairs := f.Repairs
-	if err := flow.Save(root, f); err != nil {
+	if err := fs.ws.saveFlowFrom(root, f, f.ID); err != nil {
 		return nil, err
 	}
 	f.Repairs = repairs
@@ -106,11 +109,15 @@ func (fs *flowsService) NewFlow(name string) (*flow.Flow, error) {
 		name = "New flow"
 	}
 	f := flow.New(flow.UniqueID(root, flow.Slug(name)), strings.TrimSpace(name))
-	return f, flow.Save(root, f)
+	return f, fs.ws.saveFlowFrom(root, f, f.ID)
 }
 
 // SaveFlow stores a flow and returns it with its check results.
-func (fs *flowsService) SaveFlow(f flow.Flow) (FlowState, error) {
+func (fs *flowsService) SaveFlow(f flow.Flow) (FlowState, error) { return fs.saveFlowAs(f, "") }
+
+// saveFlowAs is SaveFlow for a flow made from the flow from ("": f
+// itself), whose standing its triggers keep (triggerallow.go).
+func (fs *flowsService) saveFlowAs(f flow.Flow, from string) (FlowState, error) {
 	root, err := fs.ws.need()
 	if err != nil {
 		return FlowState{}, err
@@ -125,7 +132,10 @@ func (fs *flowsService) SaveFlow(f flow.Flow) (FlowState, error) {
 			return FlowState{}, fmt.Errorf("%s: %s changed on disk since it was opened here; load the new version, or keep yours to overwrite it", ErrFlowChanged, f.Name)
 		}
 	}
-	if err := flow.Save(root, &f); err != nil {
+	if from == "" {
+		from = f.ID
+	}
+	if err := fs.ws.saveFlowFrom(root, &f, from); err != nil {
 		return FlowState{}, err
 	}
 	if len(f.Triggers) > 0 {
@@ -166,7 +176,7 @@ func (fs *flowsService) SetFlowTags(id string, tags []string) ([]string, error) 
 		return nil, err
 	}
 	f.Tags = tags
-	if err := flow.Save(root, f); err != nil {
+	if err := fs.ws.saveFlowFrom(root, f, f.ID); err != nil {
 		return nil, err
 	}
 	if f.Tags == nil {

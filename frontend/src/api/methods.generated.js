@@ -9,6 +9,7 @@ export const METHODS = [
   "AdminStatus",
   "AgentTools",
   "AllRuns",
+  "AllowFlowTriggers",
   "AnswerOpenQuestions",
   "AnswerPermission",
   "AnswerQuestions",
