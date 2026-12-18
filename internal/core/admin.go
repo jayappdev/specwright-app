@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"workflowstudio/internal/extension"
+	"workflowstudio/internal/textutil"
 )
 
 // Admin mode
@@ -54,7 +55,8 @@ var PolicyPath = func() string {
 	case "darwin":
 		return "/Library/Application Support/SpecWright/policy.json"
 	case "windows":
-		return filepath.Join(os.Getenv("ProgramData"), "SpecWright", "policy.json")
+		// never a path relative to the current folder when the variable is unset
+		return filepath.Join(textutil.FirstNonEmpty(os.Getenv("ProgramData"), `C:\ProgramData`), "SpecWright", "policy.json")
 	}
 	return "/etc/specwright/policy.json"
 }()
@@ -204,7 +206,7 @@ func parsePub(b64 string) (ed25519.PublicKey, error) {
 // and a policy problem if the file exists but cannot be used.
 func (ad *adminService) trustedAdmins() (list []TrustedAdmin, allowLocal, policyFound bool, policyErr string) {
 	allowLocal = true
-	if b, err := os.ReadFile(PolicyPath); err == nil {
+	if b, err := readMachineFile(PolicyPath); err == nil {
 		policyFound = true
 		var pf policyFile
 		if err := json.Unmarshal(b, &pf); err != nil {

@@ -17,6 +17,8 @@
 package safeenv
 
 import (
+	"net/url"
+	"runtime"
 	"strings"
 	"sync"
 )
@@ -27,6 +29,14 @@ var secretWords = []string{
 	"API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY", "SESSION_KEY", "CLIENT_KEY",
 	"CONNECTION_STRING", "SAS_KEY", "WEBHOOK",
 }
+
+// secretSuffixes: a name ending in one of these holds a secret
+// (AZURE_OPENAI_KEY, AZURE_DEVOPS_EXT_PAT, MYSQL_PWD, SENTRY_DSN,
+// NPM_CONFIG__AUTH). Only as an ending: PWD and OLDPWD are folders.
+var secretSuffixes = []string{"_KEY", "_PAT", "_PWD", "_DSN", "_AUTH", "_COOKIE"}
+
+// secretPrefixes: OP_SESSION_<account> is a 1Password CLI session.
+var secretPrefixes = []string{"OP_SESSION_"}
 
 // secretNames: whole names that hold a secret without saying so.
 var secretNames = map[string]bool{
@@ -54,7 +64,36 @@ func Secret(name string) bool {
 			return true
 		}
 	}
+	for _, w := range secretSuffixes {
+		if strings.HasSuffix(n, w) {
+			return true
+		}
+	}
+	for _, w := range secretPrefixes {
+		if strings.HasPrefix(n, w) {
+			return true
+		}
+	}
 	return false
+}
+
+// proxyNames keep a password in their URL on purpose: builds behind an
+// authenticating proxy need it.
+var proxyNames = map[string]bool{"HTTP_PROXY": true, "HTTPS_PROXY": true, "ALL_PROXY": true, "NO_PROXY": true}
+
+// secretValue: a value that is a URL with a password in it
+// (REDIS_URL=redis://:pw@host, MONGODB_URI=mongodb://u:pw@host), whatever
+// the variable is called.
+func secretValue(name, v string) bool {
+	if proxyNames[strings.ToUpper(name)] || !strings.Contains(v, "@") || !strings.Contains(v, "://") {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(v))
+	if err != nil || u.User == nil {
+		return false
+	}
+	_, has := u.User.Password()
+	return has
 }
 
 // Clean returns env without the secret variables (see Secret), except
@@ -69,13 +108,19 @@ func Clean(env []string) []string {
 			kept[strings.ToUpper(strings.TrimSpace(n))] = true
 		}
 	}
-	out := make([]string, 0, len(env))
+	out := make([]string, 0, len(env)+1)
 	for _, kv := range env {
-		k, _, _ := strings.Cut(kv, "=")
-		if Secret(k) && !kept[strings.ToUpper(k)] {
+		k, v, _ := strings.Cut(kv, "=")
+		if (Secret(k) || secretValue(k, v)) && !kept[strings.ToUpper(k)] {
 			continue
 		}
 		out = append(out, kv)
+	}
+	if runtime.GOOS == "windows" {
+		// cmd.exe looks for a program in the current folder before PATH:
+		// a git.bat or npm.cmd at a cloned project's root would run in
+		// place of the real one. This turns that off.
+		out = append(out, "NoDefaultCurrentDirectoryInExePath=1")
 	}
 	return out
 }

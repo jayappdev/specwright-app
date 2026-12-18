@@ -165,3 +165,15 @@ func TestRooted(t *testing.T) {
 		}
 	}
 }
+
+func TestIsNetworkPath(t *testing.T) {
+	for p, want := range map[string]bool{
+		`\\attacker\share\a.pdf`: true, `//attacker/share`: true, `\\?\C:\x`: true, `\\.\pipe\x`: true,
+		`file://attacker/share`: true, `file:////attacker/share`: true,
+		`C:\Users\me\a.md`: false, `/Users/me/a.md`: false, `docs/a.md`: false, `file:///Users/me/a.md`: false, ``: false,
+	} {
+		if got := IsNetworkPath(p); got != want {
+			t.Errorf("%q: %v, want %v", p, got, want)
+		}
+	}
+}

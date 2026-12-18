@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"time"
 	"workflowstudio/internal/procutil"
+
+	"workflowstudio/internal/secretscan"
 )
 
 // A page is read by a helper process: this program run again with
@@ -92,7 +94,11 @@ func (b *Browser) readInHelper(ctx context.Context, u *url.URL, wait time.Durati
 		if why == "" && runErr != nil {
 			why = runErr.Error()
 		}
-		_ = os.WriteFile(b.crashLog(), []byte(time.Now().Format(time.RFC3339)+" "+u.String()+"\n\n"+stderr.String()), 0o600)
+		// without the address's query (it may hold an access token) and
+		// with token shapes masked in the browser's own output
+		bare := *u
+		bare.RawQuery, bare.Fragment, bare.User = "", "", nil
+		_ = os.WriteFile(b.crashLog(), []byte(time.Now().Format(time.RFC3339)+" "+bare.String()+"\n\n"+secretscan.Redact(stderr.String())), 0o600)
 		return Page{}, fmt.Errorf("could not read %s: the browser stopped unexpectedly (%s). Flow Studio is fine; the details are in %s", u, why, b.crashLog())
 	}
 	switch r.Kind {

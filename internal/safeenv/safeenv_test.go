@@ -32,3 +32,21 @@ func TestCleanDropsSecrets(t *testing.T) {
 		t.Fatalf("policy keep: %v", c)
 	}
 }
+
+func TestMoreSecretShapes(t *testing.T) {
+	for _, n := range []string{"AZURE_OPENAI_KEY", "STRIPE_KEY", "AZURE_DEVOPS_EXT_PAT", "MYSQL_PWD", "SENTRY_DSN", "NPM_CONFIG__AUTH", "OP_SESSION_my", "SITE_COOKIE"} {
+		if !Secret(n) {
+			t.Errorf("%s should count as a secret", n)
+		}
+	}
+	for _, n := range []string{"PWD", "OLDPWD", "PATH", "HOME", "JAVA_HOME", "KEYCHAIN_PATH"} {
+		if Secret(n) {
+			t.Errorf("%s should pass", n)
+		}
+	}
+	got := Clean([]string{"REDIS_URL=redis://:pw@cache:6379", "HTTPS_PROXY=http://u:p@proxy:8080", "API_BASE=https://api.example.com"})
+	joined := strings.Join(got, "\n")
+	if strings.Contains(joined, "REDIS_URL") || !strings.Contains(joined, "HTTPS_PROXY") || !strings.Contains(joined, "API_BASE") {
+		t.Fatalf("Clean: %v", got)
+	}
+}

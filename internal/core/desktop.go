@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"encoding/base64"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"workflowstudio/internal/bus"
 	"workflowstudio/internal/extension"
 	"workflowstudio/internal/procutil"
+	"workflowstudio/internal/safeenv"
 )
 
 // secretByName finds a secret's value as a project tool would (session,
@@ -45,34 +47,40 @@ func (h *Hub) desktopNotify(title, message, link string) error {
 	return nil
 }
 
+// windowsToastScript shows a toast with the text in FS_TOAST_TITLE and
+// FS_TOAST_TEXT; it holds no text of its own to escape.
+const windowsToastScript = `$t = $env:FS_TOAST_TITLE; $m = $env:FS_TOAST_TEXT; ` +
+	`[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; ` +
+	`$x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); ` +
+	`$n = $x.GetElementsByTagName('text'); $n.Item(0).AppendChild($x.CreateTextNode($t)) > $null; $n.Item(1).AppendChild($x.CreateTextNode($m)) > $null; ` +
+	`[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Flow Studio').Show([Windows.UI.Notifications.ToastNotification]::new($x))`
+
 // notifyCommand shows an OS notification (replaceable in tests). The text
 // goes to the OS as arguments, never inside a script.
 var notifyCommand = func(title, message string) error {
 	msg := strings.TrimSpace(message)
 	switch runtime.GOOS {
 	case "darwin":
-		return procutil.Command("osascript", "-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, msg).Run()
+		return procutil.Command(procutil.System("osascript"), "-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, msg).Run()
 	case "linux":
 		if _, err := exec.LookPath("notify-send"); err != nil {
 			return err
 		}
 		return procutil.Command("notify-send", "--app-name=Flow Studio", "--", title, msg).Run()
 	case "windows":
-		// PowerShell would join extra arguments into the command, so the
-		// text goes in as single-quoted literals (a quote doubled) and the
-		// script is sent encoded
-		lit := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-		ps := `$t = ` + lit(title) + `; $m = ` + lit(msg) + `; ` +
-			`[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; ` +
-			`$x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); ` +
-			`$n = $x.GetElementsByTagName('text'); $n.Item(0).AppendChild($x.CreateTextNode($t)) > $null; $n.Item(1).AppendChild($x.CreateTextNode($m)) > $null; ` +
-			`[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Flow Studio').Show([Windows.UI.Notifications.ToastNotification]::new($x))`
+		// The text never goes into the script: PowerShell also ends a
+		// quoted string at the curly quotes (U+2018 to U+201B), so text an
+		// AI wrote could close the string and run commands. The fixed
+		// script reads title and message from the environment instead.
+		ps := windowsToastScript
 		u := utf16.Encode([]rune(ps))
 		raw := make([]byte, 0, 2*len(u))
 		for _, c := range u {
 			raw = append(raw, byte(c), byte(c>>8))
 		}
-		return procutil.Command("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.StdEncoding.EncodeToString(raw)).Run()
+		cmd := procutil.Command(procutil.System("powershell"), "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.StdEncoding.EncodeToString(raw))
+		cmd.Env = append(safeenv.Clean(os.Environ()), "FS_TOAST_TITLE="+title, "FS_TOAST_TEXT="+msg)
+		return cmd.Run()
 	}
 	return nil
 }

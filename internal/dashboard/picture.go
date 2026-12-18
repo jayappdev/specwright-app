@@ -418,8 +418,8 @@ func placeNum(s string) (float64, bool) {
 var (
 	htmlPairRE = regexp.MustCompile(`(?is)<(script|style|iframe|object|template|svg|math|noscript|textarea|title|xmp)\b[^>]*>.*?</(script|style|iframe|object|template|svg|math|noscript|textarea|title|xmp)\s*>`)
 	htmlDropRE = regexp.MustCompile(`(?is)</?(script|style|iframe|object|embed|link|meta|base|form|frame|frameset|template|svg|math|noscript|textarea|title|xmp|input|button|select)\b[^>]*>`)
-	htmlOnRE   = regexp.MustCompile(`(?i)\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
-	htmlURLRE  = regexp.MustCompile(`(?i)\s+(href|src|action|formaction|xlink:href|srcset|background|poster)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
+	htmlOnRE   = regexp.MustCompile(`(?i)[\s/]+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
+	htmlURLRE  = regexp.MustCompile(`(?i)[\s/]+(href|src|action|formaction|xlink:href|srcset|background|poster)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
 	htmlStyleU = regexp.MustCompile(`(?i)url\s*\(|expression\s*\(|@import`)
 )
 
@@ -450,6 +450,7 @@ func CleanHTML(s string) string {
 		return ""
 	})
 	s = htmlStyleU.ReplaceAllString(s, "")
+	s = fixedPosRE.ReplaceAllString(s, "") // nothing laid over the app's window
 	return s
 }
 

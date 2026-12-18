@@ -275,7 +275,7 @@ var registry = []Tool{
 			"wait_seconds": p("integer", "Wait up to this long for it to finish (0-120)"),
 			"stop":         p("boolean", "Stop the command"),
 		})},
-	{Name: "get_problems", Title: "Problems", Group: "execute", ReadOnly: true, run: getProblems,
+	{Name: "get_problems", Title: "Problems", Group: "execute", run: getProblems,
 		Desc:   "Build or compile the project with its configured build tool (Maven, Gradle, npm, Go, dotnet, Python) and return the compiler errors and warnings with file and line. Use after edits to check the code still compiles.",
 		Schema: obj(map[string]any{})},
 	// --- web --------------------------------------------------------------

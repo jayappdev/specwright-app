@@ -287,7 +287,12 @@ func BenchmarkTextSearch(b *testing.B) {
 // folder): the tools read and write them; another link out is still refused.
 func TestCodegenLinkIsInside(t *testing.T) {
 	b, root := box(t)
-	data, other := t.TempDir(), t.TempDir()
+	// Flow Studio's own projects folder: a link anywhere else is not
+	// followed (storage.Trusted; see TestCodegenLinkOutsideIsRefused)
+	home := t.TempDir()
+	t.Setenv("FLOWWRIGHT_HOME", home)
+	data, other := filepath.Join(home, "projects", "shop-1"), t.TempDir()
+	_ = os.MkdirAll(data, 0o755)
 	_ = os.WriteFile(filepath.Join(data, "rules.md"), []byte("keep it small\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(other, "secret.txt"), []byte("no\n"), 0o644)
 	if err := os.Symlink(data, filepath.Join(root, ".codegen")); err != nil {
@@ -302,4 +307,18 @@ func TestCodegenLinkIsInside(t *testing.T) {
 		t.Fatalf("written into Flow Studio's folder: %q", got)
 	}
 	callErr(t, b, "read_file", map[string]any{"path": "elsewhere/secret.txt"})
+}
+
+// A repository can commit .codegen as a link to any folder ("/" or the home
+// folder); the file tools must not follow it out of the workspace.
+func TestCodegenLinkOutsideIsRefused(t *testing.T) {
+	b, root := box(t)
+	t.Setenv("FLOWWRIGHT_HOME", t.TempDir())
+	other := t.TempDir()
+	_ = os.WriteFile(filepath.Join(other, "id_rsa"), []byte("private\n"), 0o600)
+	if err := os.Symlink(other, filepath.Join(root, ".codegen")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	callErr(t, b, "read_file", map[string]any{"path": ".codegen/id_rsa"})
+	callErr(t, b, "create_file", map[string]any{"path": ".codegen/x.md", "content": "hi\n"})
 }

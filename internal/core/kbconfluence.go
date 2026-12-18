@@ -919,7 +919,7 @@ func (h *Hub) ConfluencePage(id, page string) (ConfluencePageDoc, error) {
 		if !ok {
 			return doc, fmt.Errorf("no page %q", page)
 		}
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p.File)))
+		b, err := readKBFile(root, p.File)
 		if err != nil {
 			return doc, errors.New("this page is not written yet")
 		}
@@ -956,7 +956,7 @@ func (h *Hub) ExportConfluence(id, path string) (string, error) {
 	}
 	pages := map[string]string{}
 	for _, p := range st.Tree.Pages {
-		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p.File))); err == nil {
+		if b, err := readKBFile(root, p.File); err == nil {
 			pages[p.ID] = string(b)
 		}
 	}

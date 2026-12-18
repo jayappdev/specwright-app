@@ -49,6 +49,9 @@ export function parseFileRef(raw) {
 export function wholeFileRef(text) {
   const t = (text || "").trim();
   if (!t || t.length > 400 || isUrlish(t) || NOT_FILE.test(t) || /\s{2,}|\n/.test(t)) return null;
+  // a network share (\\server\share, //server/share): opening it would sign
+  // in to that server with your Windows login, so it is never a file link
+  if (/^(\\\\|\/\/|\\\/|\/\\)/.test(t)) return null;
   // a bare name with spaces is a sentence, not a file; spaces need a folder
   if (/\s/.test(t) && !t.includes("/")) return null;
   if (!WHOLE_PATH.test(t)) return null;

@@ -82,7 +82,7 @@ func (h *Hub) newToolbox() *builtin.Box {
 // policyKeepEnv is the machine policy's keepEnvVars (safeenv.SetKeep).
 func policyKeepEnv() []string {
 	var pf policyFile
-	if b, err := os.ReadFile(PolicyPath); err == nil && json.Unmarshal(b, &pf) == nil {
+	if b, err := readMachineFile(PolicyPath); err == nil && json.Unmarshal(b, &pf) == nil {
 		return pf.KeepEnvVars
 	}
 	return nil
@@ -114,7 +114,7 @@ func (h *Hub) disabledBuiltins() map[string]bool {
 			}
 		}
 	}
-	b, err := os.ReadFile(PolicyPath)
+	b, err := readMachineFile(PolicyPath)
 	if err != nil {
 		return out
 	}
@@ -192,6 +192,9 @@ func (h *Hub) RunBuiltin(ctx context.Context, name string, args map[string]any) 
 		return "", e
 	}
 	if e := h.agentNetworkAllowed(ctx, name, args); e != nil { // agentactions.go: a person approves reaching inside addresses
+		return "", e
+	}
+	if e := h.agentPathAllowed(ctx, name, args); e != nil { // agentpaths.go: no changes to .git
 		return "", e
 	}
 	switch name {

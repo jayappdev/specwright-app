@@ -43,7 +43,9 @@ if [[ -z "$SIGN_ONLY" ]]; then
   # which optional features this build has: fixed in the app (scripts/edition)
   flags=$(go run ./scripts/edition -features "$FEATURES")
   echo "> wails build -clean (features: ${FEATURES:-core only})"
-  wails build -clean -ldflags "$flags"
+  # -trimpath: no paths of the build computer in the app (they would show
+  # in crash reports); wails adds -s -w itself for a production build
+  wails build -clean -trimpath -ldflags "$flags"
   touch frontend/dist/.gitkeep # the build empties frontend/dist; the placeholder is tracked
 fi
 [[ -d "$APP" ]] || { echo "no $APP: build first" >&2; exit 1; }

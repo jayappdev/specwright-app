@@ -7,7 +7,7 @@ import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
 import { Icon, Spinner, Drawer } from "./ui.jsx";
 import { writeText } from "./CopyButton.jsx";
-import { outsideLink } from "./lib/links.js";
+import { blockedLink, outsideLink } from "./lib/links.js";
 
 export { outsideLink };
 
@@ -56,6 +56,10 @@ export function guardLinks() {
     if (e.defaultPrevented || (e.type === "click" && e.button !== 0)) return;
     const a = e.target?.closest?.("a[href]");
     if (!a) return;
+    if (blockedLink(a.getAttribute("href"))) {
+      e.preventDefault(); // see lib/links.js: never handed to another program
+      return;
+    }
     const url = outsideLink(a.getAttribute("href"));
     if (!url) return;
     e.preventDefault();

@@ -992,6 +992,11 @@ func (h *Hub) syncExternalWatches(root string) {
 				continue
 			}
 			for _, g := range t.Files.Paths {
+				if fsutil.IsNetworkPath(g) {
+					// a network folder: watching it would sign in to that
+					// server with the person's Windows login (fsutil)
+					continue
+				}
 				if !flow.IsAbsPattern(g) {
 					if t.Files.WhileClosed {
 						snap[root] = true

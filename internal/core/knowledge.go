@@ -254,6 +254,17 @@ func kbRel(root, p string) (string, error) {
 	return filepath.FromSlash(p), nil
 }
 
+// readKBFile reads a file a knowledge base's saved state names. The state
+// comes from the project or an imported library zip, so a name such as
+// ../../.aws/credentials must not reach outside the project.
+func readKBFile(root, rel string) ([]byte, error) {
+	r, err := kbRel(root, rel)
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(filepath.Join(root, r))
+}
+
 // kbRealBases: the real folders a project path may lead into. The project
 // itself; and for the app's own folder, where it really is: .codegen is a
 // link into the app's home and its knowledge folder one into the shared
@@ -281,6 +292,11 @@ func within(base, p string) bool {
 // or one outside it (a full path the person picked); outside reports which.
 func kbSourcePath(root, value string) (string, bool, error) {
 	v := strings.TrimSpace(value)
+	if fsutil.IsNetworkPath(v) {
+		// reading it would sign in to that server with the person's
+		// Windows login; copy the files into the project instead
+		return "", false, errors.New("network shares cannot be a source; copy the files into the project first")
+	}
 	v = apphome.ExpandHome(v)
 	if filepath.IsAbs(v) || filepath.IsAbs(filepath.FromSlash(v)) {
 		abs := filepath.Clean(filepath.FromSlash(v))

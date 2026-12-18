@@ -53,6 +53,20 @@ The list shows the servers found in the project's `.mcp.json` and `.vscode/mcp.j
 
 **Delete tool** (on a project tool's page in Tools) archives it rather than erasing it: its files and its record from `.codegen/extensions.json` move to `.codegen/archive/<YYYYMMDD-HHMMSS>/` in the project, with an `ARCHIVED.md` saying what was moved from where and how to restore it (`tools/<name>/` holds the script or tool folder and `tool.json`). A Copilot extension tool takes its whole extension with it, since its tools share one folder: `.github/extensions/<name>` moves to `copilot-extensions/<name>` in the archive (without installed packages), next to `<name>.tools.json`; your own copy in `~/.copilot/extensions` is not touched. Agents and flows can no longer use a deleted tool. npm `ext:*` scripts are deleted in `package.json`, and global and managed tools are managed outside the project.
 
+## Approvals belong to this computer
+
+An approval counts only on the computer where you gave it. A tool's approval is signed with a key kept in Flow Studio's data folder (`approval.key`), and Flow Studio checks the tool's script file on disk before each run. So a tool marked approved in a cloned project, or a script that the AI, a `git pull` or another program changed, shows **needs approval** until you approve it here. After the update that brought this in, approve your tools once more.
+
+"Always allow in this project" rules in `.codegen/permissions.json` work the same way. A rule that came with the project, or that another program wrote, is listed in Settings › Approvals as **Not used on this computer**. Choose **Always allow in this project** in a prompt to use it here.
+
+Some things the AI always asks for:
+
+- running the project's own tests, linters, coverage, dependency audit or build (`test_runner`, `affected_tests`, `coverage`, `lint_format`, `dependency_audit`, `get_problems`), because these run the project's scripts;
+- sending a request that carries a saved secret (`http_request` or `http_batch` with `auth_secret`), whatever the method;
+- changing anything in the project's `.git` folder (it is refused).
+
+Network shares (`\\server\share`) are not opened from a link, a trigger or a knowledge-base source. On Windows, opening one signs in to that server with your Windows login.
+
 ## Permission prompts
 
 When Claude Code wants a tool it has no standing permission for (a write outside the project, a web fetch, a tool that is not pre-allowed), the CLI calls agentbridge's `permission_prompt` tool (`--permission-prompt-tool mcp__agentbridge__permission_prompt`), and the app asks you on top of whatever screen you are on: **Allow once**, **Allow for this run** (that tool, until the run ends) or **Deny**, optionally with a note telling the AI what to do instead. The run waits up to 10 minutes. Before this, `-p` mode denied such tools silently, so setups went wrong without anyone being asked. The headless runner asks on the terminal, or takes `-permissions allow|deny` for unattended runs. Copilot CLI has no permission callback; it runs with its own allow rules.

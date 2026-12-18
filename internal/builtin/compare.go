@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 	"workflowstudio/internal/procutil"
+	"workflowstudio/internal/safeenv"
 )
 
 func fileCompare(ctx context.Context, b *Box, a args) (string, error) {
@@ -116,6 +117,7 @@ func textDiff(ctx context.Context, root, absA, absB, relA, relB, ta, tb string) 
 	if _, err := exec.LookPath("git"); err == nil {
 		c := procutil.CommandContext(ctx, "git", "--no-pager", "diff", "--no-index", "--no-color", "--unified=3", "--", absA, absB)
 		c.Dir = root
+		c.Env = safeenv.Clean(os.Environ()) // no secrets for a diff or textconv driver to read
 		var out bytes.Buffer
 		c.Stdout = &out
 		_ = c.Run() // exit code 1 means "they differ"

@@ -10,6 +10,12 @@ describe("markdown: nothing in a result can run or send data out", () => {
   it("blocks javascript: links", () => {
     expect(mdRender("[x](javascript:alert(1))")).toContain('href="#"');
   });
+  it("blocks links that would hand the address to another program", () => {
+    for (const u of ["search-ms:query=x", "ms-msdt:/id", "smb://host/share", "//evil.example/x"]) {
+      expect(mdRender(`[x](${u})`)).toContain('href="#"');
+    }
+    expect(mdRender("[x](https://example.com/a)")).toContain('href="https://example.com/a"');
+  });
   it("turns images from other sites into links, not loaded", () => {
     const h = mdRender("![chart](https://evil.example/p.png?d=secret) ![x](//evil.example/a.png)");
     expect(h).not.toContain("<img");

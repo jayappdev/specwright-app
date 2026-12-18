@@ -1177,7 +1177,7 @@ export const BUILTINS = [
       properties: {},
       type: "object",
     },
-    readOnly: true,
+    readOnly: false,
     enabled: true,
   },
   {

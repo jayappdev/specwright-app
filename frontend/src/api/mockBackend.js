@@ -335,7 +335,10 @@ export function createMockBackend(methods) {
   // approvals (core/approvals.go): the project's rules, each conversation's
   // "allowed in this conversation" tools, which conversation a run is in,
   // and the live prompt run's policy
-  const permRules = [];
+  // one rule that came with the project: listed, not used (core/approvals.go)
+  const permRules = [
+    { tool: "Bash", match: "npm test", kind: "prefix", added: "2026-12-01T09:00:00Z", off: true },
+  ];
   // the record of approvals and admin actions (core/audit.go): newest last
   const auditLog = [
     {

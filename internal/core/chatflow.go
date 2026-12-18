@@ -641,7 +641,9 @@ func (h *Hub) SendChatMessage(flowID, id, text string, files []string) (chat.Mes
 	h.chats.answers[key] = cancel
 	h.chats.mu.Unlock()
 	history, _ := st.Messages(flowID, id)
-	q, err := st.Append(flowID, id, chat.Message{Role: "user", Text: text, Files: files})
+	// kept with tokens and passwords masked, as the answers are (line by the
+	// answer's Append); the AI still gets the text as written
+	q, err := st.Append(flowID, id, chat.Message{Role: "user", Text: h.Store.Redactor().String(text), Files: files})
 	if err != nil {
 		cancel()
 		h.chats.mu.Lock()

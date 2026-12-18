@@ -8,9 +8,17 @@
 
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// safeUrl keeps the addresses a result may link to: the web, mail, an
+// anchor, a path (relative, absolute or file:///), a drive path (C:\…) and
+// pictures as data. Any other scheme (javascript:, search-ms:, smb:, …)
+// and a link to another host with no scheme (//host/x) becomes "#".
 const safeUrl = (u) => {
   u = String(u || "").trim();
-  return /^\s*(javascript|vbscript|data):/i.test(u) && !/^data:image\//i.test(u) ? "#" : u;
+  if (/^data:image\//i.test(u)) return u;
+  if (/^(\/\/|\\\\)/.test(u)) return "#";
+  const m = /^([a-z][a-z0-9+.-]*):/i.exec(u);
+  if (!m || m[1].length === 1) return u; // no scheme, or a drive letter
+  return /^(https?|mailto|file)$/i.test(m[1]) ? u : "#";
 };
 
 // localRef: a link or image address that is a file of the workspace

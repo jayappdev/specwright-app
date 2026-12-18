@@ -1507,6 +1507,8 @@ export interface CorePermissionRule {
   match?: string;
   kind?: string;
   added?: string;
+  sig?: string;
+  off?: boolean;
 }
 
 export interface CorePersonaUse {

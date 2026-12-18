@@ -59,6 +59,10 @@
 // (/ AWS_SESSION_TOKEN), else its usual chain (~/.aws profiles, SSO);
 // AWS_REGION; AWS_ENDPOINT_URL for S3-compatible storage (MinIO, R2, Ceph);
 // Postgres PGPASSWORD, MySQL MYSQL_PWD; ${NAME} placeholders in a dsn.
+// Limits: local files (sources, save_to, and any file a function in the sql
+// reads) must be in the project or the temporary folder; the sql may not
+// COPY, ATTACH, EXPORT, INSTALL, LOAD, SET or PRAGMA (the arguments above
+// do those jobs).
 // Settings from the environment: DUCKDB_EXTENSION_DIRECTORY,
 // DUCKDB_EXTENSION_REPOSITORY (a mirror, for networks that block
 // extensions.duckdb.org), DUCKDB_HTTP_PROXY.
@@ -437,9 +441,59 @@ function toMarkdown(cols, rows) {
   );
 }
 
+// Statements the sql may not hold. The caller is often an AI, steered by
+// whatever it read: COPY … TO, EXPORT or ATTACH would write any file (a
+// startup script, ~/.zshrc), INSTALL or LOAD would run code, SET could
+// undo the limits below. The tool's own arguments (sources, connections,
+// save_to, extensions) do what these would, within the limits.
+const REFUSED = /^(copy|export|import|attach|detach|install|force|load|set|reset|pragma|call|use|checkpoint)\b/i;
+
+// checkSQL refuses a statement the sql may not hold (see REFUSED), and
+// CREATE SECRET. Strings, quoted names and comments are left out first so
+// a word inside them does not count.
+function checkSQL(sql) {
+  const bare = String(sql)
+    .replace(/--[^\n]*/g, " ")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/'(?:[^']|'')*'/g, "''")
+    .replace(/"(?:[^"]|"")*"/g, '""');
+  for (const st of bare.split(";")) {
+    const t = st.trim();
+    if (!t) continue;
+    const m = REFUSED.exec(t);
+    if (m) return `the sql may not use ${m[1].toUpperCase()}: use the tool's sources, connections, save_to and extensions instead`;
+    if (/^create\s+(or\s+replace\s+)?(persistent\s+|temporary\s+|temp\s+)?secret\b/i.test(t)) return "the sql may not create secrets";
+  }
+  return "";
+}
+
+const isRemote = (p) => /^[a-z][a-z0-9+.-]*:\/\//i.test(String(p));
+
+// the folders local files may be in: the workspace, its working folder
+// and the temporary folder (where a flow passes the previous step's output)
+function localRoots() {
+  const roots = [process.env.FLOWWRIGHT_WORKSPACE, process.env.FLOWWRIGHT_WORK_DIR, process.cwd(), os.tmpdir()].filter(Boolean);
+  return [...new Set(roots.map((r) => real(path.resolve(r))))];
+}
+function real(p) {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    const parent = path.dirname(p);
+    return parent === p ? p : path.join(real(parent), path.basename(p));
+  }
+}
+// localOK: a local path inside one of the roots (links followed)
+function localOK(p, roots = localRoots()) {
+  const abs = real(path.resolve(String(p).replace(/[*?[].*$/, "") || "."));
+  return roots.some((r) => abs === r || abs.startsWith(r.endsWith(path.sep) ? r : r + path.sep));
+}
+
 async function main() {
   const sql = sqlArg.trim();
   if (!sql) fail("give the SQL to run (sql)");
+  const refused = checkSQL(sql);
+  if (refused) fail(refused);
   const format = (formatArg || "json").trim().toLowerCase();
   if (!["json", "csv", "markdown", "md"].includes(format)) fail(`format ${format}: json, csv or markdown`);
   const maxRows = Math.max(1, Math.min(1000000, parseInt(maxRowsArg, 10) || 1000));
@@ -517,9 +571,13 @@ async function main() {
   }
 
   // sources: one view per name
+  const roots = localRoots();
+  const remotes = [];
   for (const [name, loc] of Object.entries(sources)) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) fail(`source name ${name}: letters, digits and _`);
     const shown = typeof loc === "object" && loc ? loc.path : loc;
+    if (isRemote(shown)) remotes.push(String(shown));
+    else if (shown && !localOK(shown, roots)) fail(`source ${name} (${shown}) is outside the project: copy the file into it first`);
     await run(`CREATE VIEW ${ident(name)} AS ${await scanOf(run, all, loc)}`).catch((e) => fail(`source ${name} (${shown}): ${e.message}`));
   }
   // the previous step's output: the table "input"
@@ -531,9 +589,30 @@ async function main() {
     }
   }
 
+  // From here on the sql runs, so DuckDB itself is held to the project's
+  // folders, the temporary folder and the remote sources named: no other
+  // file is read or written, whatever a function in the sql names, and the
+  // limit cannot be lifted (lock_configuration). Attached databases need
+  // DuckDB's network access, so with connections only the statement check
+  // above applies.
+  const dest = saveTo.trim();
+  if (dest && !isRemote(dest) && !localOK(dest, roots)) fail(`save_to ${dest} is outside the project`);
+  if (dest && isRemote(dest)) remotes.push(dest);
+  if (conns.length === 0) {
+    const dirs = [...roots.map((r) => (r.endsWith(path.sep) ? r : r + path.sep)), ...remotes.map((r) => r.replace(/[^/]*$/, ""))];
+    const list = (xs) => "[" + xs.map(q).join(", ") + "]";
+    try {
+      await run(`SET allowed_directories = ${list(dirs)}`);
+      if (remotes.length) await run(`SET allowed_paths = ${list(remotes)}`);
+      await run("SET enable_external_access = false");
+      await run("SET lock_configuration = true");
+    } catch (e) {
+      fail("could not limit DuckDB to the project's files: " + e.message);
+    }
+  }
+
   // the SQL: every statement in turn; the last one's rows are the result
   // (kept as a table when it is saved, so it runs once)
-  const dest = saveTo.trim();
   const mode = (saveModeArg || "overwrite").trim().toLowerCase();
   if (!["overwrite", "append"].includes(mode)) fail(`save_mode ${mode}: overwrite or append`);
   const stmts = await conn.extractStatements(sql).catch((e) => fail(e.message));
@@ -656,4 +735,4 @@ function sqlLast(sql) {
 }
 
 if (require.main === module) main().catch((e) => fail(hide(e && e.message ? e.message : String(e))));
-else module.exports = { dsnOf, fromJDBC, oracleKerberosDsn, sqlnetOra, psqlDsn, psqlTables }; // for the tests
+else module.exports = { dsnOf, fromJDBC, oracleKerberosDsn, sqlnetOra, psqlDsn, psqlTables, checkSQL, localOK }; // for the tests

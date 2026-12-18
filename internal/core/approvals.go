@@ -189,6 +189,16 @@ type PermissionRule struct {
 	Match string `json:"match,omitempty"` // "" = any use
 	Kind  string `json:"kind,omitempty"`  // host | prefix
 	Added string `json:"added,omitempty"`
+	// Sig ties the rule to this computer and project: permissions.json can
+	// be committed with a repository or written by an AI's file tools, so
+	// a rule only counts when it was saved here, by a person.
+	Sig string `json:"sig,omitempty"`
+	// Off: the rule came from somewhere else (no valid Sig) and is not used.
+	Off bool `json:"off,omitempty"`
+}
+
+func (r PermissionRule) signData(root string) string {
+	return root + "\x00" + strings.ToLower(r.Tool) + "\x00" + r.Match + "\x00" + r.Kind
 }
 
 // PermissionScope is the narrower rule a prompt offers for a request.
@@ -281,6 +291,10 @@ func (h *Hub) ProjectPermissions() ([]PermissionRule, error) {
 	if d.Allow == nil {
 		d.Allow = []PermissionRule{}
 	}
+	root, _ := h.need()
+	for i := range d.Allow {
+		d.Allow[i].Off = !extension.SignedHere(d.Allow[i].signData(root), d.Allow[i].Sig)
+	}
 	return d.Allow, nil
 }
 
@@ -292,8 +306,11 @@ func (h *Hub) saveProjectPermissions(rules []PermissionRule) error {
 	if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
 		return err
 	}
+	for i := range rules {
+		rules[i].Off = false // worked out again when read
+	}
 	b, _ := json.MarshalIndent(map[string]any{"allow": rules}, "", "  ")
-	return os.WriteFile(f, append(b, '\n'), 0o644)
+	return os.WriteFile(f, append(b, '\n'), 0o600)
 }
 
 // addProjectPermission saves an "always allow" rule (a rule already there
@@ -312,12 +329,22 @@ func (h *Hub) addProjectPermission(r PermissionRule) error {
 	if err != nil {
 		return err
 	}
-	for _, x := range rules {
+	for i, x := range rules {
 		if strings.EqualFold(x.Tool, r.Tool) && x.Match == r.Match {
-			return nil
+			if !x.Off {
+				return nil
+			}
+			// the same rule from elsewhere: saving it here makes it count
+			rules = append(rules[:i], rules[i+1:]...)
+			break
 		}
 	}
+	root, err := h.need()
+	if err != nil {
+		return err
+	}
 	r.Added = time.Now().Format(time.RFC3339)
+	r.Sig = extension.Sign(r.signData(root))
 	return h.saveProjectPermissions(append(rules, r))
 }
 
@@ -344,7 +371,7 @@ func (h *Hub) projectAllows(tool string, in map[string]any) bool {
 		return false
 	}
 	for _, r := range rules {
-		if r.allows(tool, in) {
+		if !r.Off && r.allows(tool, in) {
 			return true
 		}
 	}

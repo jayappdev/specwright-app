@@ -407,6 +407,13 @@ func (s *secretsService) resolve(ctx context.Context, e extension.Extension) (ma
 		if extension.IsSecretFamily(x) { // its members are named by the call (WithArgSecrets)
 			continue
 		}
+		if !extension.SecretNameOK(x.Name) || (x.Env != "" && !extension.SecretNameOK(x.Env)) {
+			// a tool from a cloned project could name one of the app's own
+			// keychain entries ("FlowWright trigger secrets key", the key
+			// that opens every saved secret) or an odd variable; secret
+			// names are plain words only
+			continue
+		}
 		src := textutil.FirstNonEmpty(x.Source, "auto")
 		sv, inSession := s.values[x.Name]
 		if x.Optional { // passed when known, never asked for

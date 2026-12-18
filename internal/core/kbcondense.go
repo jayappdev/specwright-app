@@ -1339,7 +1339,7 @@ func (h *Hub) condenseSummary(root string, ai aiFunc, kb KnowledgeBase, docs []C
 		if d.File == "" {
 			continue
 		}
-		t, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File)))
+		t, err := readKBFile(root, d.File)
 		if err != nil {
 			continue
 		}
@@ -1404,7 +1404,7 @@ func (h *Hub) indexCondensed(root, id string, docs []CondensedDoc, summary strin
 		if d.File == "" {
 			continue
 		}
-		t, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File)))
+		t, err := readKBFile(root, d.File)
 		if err != nil {
 			continue
 		}
@@ -1457,7 +1457,7 @@ func (h *Hub) condensedDocument(id, name string) (CondensedDocument, error) {
 		if d.Name == name {
 			out := CondensedDocument{CondensedDoc: d}
 			if d.File != "" {
-				b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File)))
+				b, err := readKBFile(root, d.File)
 				if err != nil {
 					return out, err
 				}
@@ -1495,7 +1495,7 @@ func (h *Hub) condensedDocument(id, name string) (CondensedDocument, error) {
 			out.Error = textutil.FirstNonEmpty(out.Error, head+": "+d.Error)
 			continue
 		}
-		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File))); err == nil {
+		if b, err := readKBFile(root, d.File); err == nil {
 			md = append(md, "# "+head+"\n\n"+strings.TrimSpace(string(b)))
 		}
 	}
@@ -1629,7 +1629,7 @@ func (h *Hub) writeContents(root, id string, docs []CondensedDoc, summary string
 		}
 		fmt.Fprintf(&b, "%s- %s — `%s` · %s → %s · %s\n", indent, link, d.Name, kbChars(d.Bytes), kbChars(d.Size), state)
 		if d.File != "" && d.Review != ReviewRejected {
-			if t, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(d.File))); err == nil {
+			if t, err := readKBFile(root, d.File); err == nil {
 				var topics []string
 				for _, hd := range kbskill.Outline(d.Name, string(t)) {
 					if hd.Level > 3 {

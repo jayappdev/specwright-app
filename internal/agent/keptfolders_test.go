@@ -11,7 +11,9 @@ import (
 // as a link into ~/.flowwright/projects; the agent may use what is there.
 func TestAgentMayUseFilesKeptOnThisComputer(t *testing.T) {
 	ws := t.TempDir()
-	kept := filepath.Join(t.TempDir(), ".flowwright", "projects", "billing-1234")
+	home := filepath.Join(t.TempDir(), ".flowwright")
+	t.Setenv("FLOWWRIGHT_HOME", home) // only Flow Studio's own folders count (storage.Trusted)
+	kept := filepath.Join(home, "projects", "billing-1234")
 	_ = os.MkdirAll(kept, 0o755)
 	if err := os.Symlink(kept, filepath.Join(ws, ".codegen")); err != nil {
 		t.Skip("no symlinks here:", err)
