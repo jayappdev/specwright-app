@@ -876,7 +876,7 @@ function TopTools() {
           onClick={() => go("inputs")}
         >
           <Icon.folder />
-          <span>{S.ws.root.split(/[\\/]/).filter(Boolean).pop()}</span>
+          <span className="top-folder-name">{S.ws.root.split(/[\\/]/).filter(Boolean).pop()}</span>
         </button>
       )}
     </div>

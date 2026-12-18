@@ -511,3 +511,8 @@
     display: none;
   }
 }
+
+/* the section's name stays on one line in the top bar */
+:root[data-skin="spatial"] .section-tabs-title {
+  white-space: nowrap;
+}
