@@ -13,7 +13,7 @@ import { openConnectTool } from "../components/ConnectTool.jsx";
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
-import { Icon, EmptyState, Skeleton, Menu } from "../ui.jsx";
+import { Icon, EmptyState, Skeleton, Menu, Badge, Spinner } from "../ui.jsx";
 import { askText, confirmDialog } from "../Dialog.jsx";
 import { ago } from "../lib/time.js";
 import { parseGitHub, GITHUB_HINT } from "../lib/github.js";
@@ -367,20 +367,20 @@ export function Knowledge() {
                 {kbPg.items.map((kb) => (
                   <article key={kb.id} className={"kn-card" + (cardOpen("kb:" + kb.id) ? " is-open" : "")}>
                     <CardHead k={"kb:" + kb.id} name={kb.name}>
-                      {condensedOf(kb.id)?.running && <span className="badge">condensing…</span>}
+                      {condensedOf(kb.id)?.running && <Badge>condensing…</Badge>}
                       {kb.indexed && k.changed?.includes(kb.id) ? (
-                        <span
-                          className="badge badge-warn"
+                        <Badge
+                          tone="warn"
                           title={`Files changed since it was indexed ${new Date(kb.indexed).toLocaleString()}: the AI does not see the changes yet. Index again reads only the changed files.`}
                         >
                           files changed
-                        </span>
+                        </Badge>
                       ) : kb.indexed ? (
-                        <span className="badge badge-ok" title={new Date(kb.indexed).toLocaleString()}>
+                        <Badge tone="ok" title={new Date(kb.indexed).toLocaleString()}>
                           indexed {ago(kb.indexed)}
-                        </span>
+                        </Badge>
                       ) : (
-                        <span className="badge badge-warn">not indexed</span>
+                        <Badge tone="warn">not indexed</Badge>
                       )}
                     </CardHead>
                     {kb.desc && <p className="kn-card-desc">{kb.desc}</p>}
@@ -453,7 +453,7 @@ export function Knowledge() {
                             >
                               {k.busy === kb.id ? (
                                 <>
-                                  <span className="spinner" /> Indexing…
+                                  <Spinner /> Indexing…
                                 </>
                               ) : (
                                 "Index now"
@@ -462,7 +462,7 @@ export function Knowledge() {
                           )}
                           {k.busy === kb.id && kb.indexed && (
                             <span className="muted">
-                              <span className="spinner" /> Indexing…
+                              <Spinner /> Indexing…
                             </span>
                           )}
                           <Menu label={`More for ${kb.name}`} items={kbMenu(kb, !!k.busy)} />
@@ -536,7 +536,7 @@ export function Knowledge() {
                   <article key={x.id || x.path} className="kn-card">
                     <div className="kn-card-top">
                       <b>{x.name}</b>
-                      <span className="badge">{x.scope === "global" ? "organisation" : "project"}</span>
+                      <Badge>{x.scope === "global" ? "organisation" : "project"}</Badge>
                     </div>
                     {x.note && <p className="kn-card-desc">{x.note}</p>}
                     <TagRow tagKey={skillTagKey(x)} label={x.name} />
@@ -654,9 +654,7 @@ function Connectors({ q, finding }) {
             {cnPg.items.map((c) => (
               <article key={c.id} className={"kn-card" + (cardOpen("cn:" + c.id) ? " is-open" : "")}>
                 <CardHead k={"cn:" + c.id} name={c.name}>
-                  <span className="badge" title="The project tool it runs">
-                    {c.tool}
-                  </span>
+                  <Badge title="The project tool it runs">{c.tool}</Badge>
                 </CardHead>
                 {c.desc && <p className="kn-card-desc">{c.desc}</p>}
                 {cardOpen("cn:" + c.id) && (

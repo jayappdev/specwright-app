@@ -4,7 +4,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, featureOn } from "../store.js";
-import { Icon, Pill, Skeleton } from "../ui.jsx";
+import { Icon, Pill, Skeleton, Spinner } from "../ui.jsx";
 import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../lib/labels.js";
 import { pill } from "./flowrun/model.jsx";
 import { ago } from "../lib/time.js";
@@ -165,13 +165,7 @@ export function Home() {
             <Section title="Running now" count={running.length}>
               <div className="home-list">
                 {running.map((r) => (
-                  <Row
-                    key={r.id}
-                    icon={<span className="spinner" />}
-                    title={r.title}
-                    detail={r.detail}
-                    onClick={r.go}
-                  />
+                  <Row key={r.id} icon={<Spinner />} title={r.title} detail={r.detail} onClick={r.go} />
                 ))}
               </div>
             </Section>

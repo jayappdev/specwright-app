@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, Modal } from "../ui.jsx";
+import { Icon, Modal, Spinner, Badge } from "../ui.jsx";
 import { parseGitHub, GITHUB_HINT } from "../lib/github.js";
 
 export function openGitHubImport(o = {}) {
@@ -123,7 +123,7 @@ export function GitHubImportDialog() {
         <button className="btn secondary" type="submit" disabled={!!busy || !link.trim()}>
           {busy === "find" ? (
             <>
-              <span className="spinner" aria-hidden="true" /> Fetching…
+              <Spinner /> Fetching…
             </>
           ) : (
             <>
@@ -170,17 +170,14 @@ export function GitHubImportDialog() {
                     <span className="ghi-name">
                       <b>{x.name}</b>
                       {x.exists && (
-                        <span
-                          className="badge badge-warn"
-                          title="The project already has a skill with this name"
-                        >
+                        <Badge tone="warn" title="The project already has a skill with this name">
                           in the project
-                        </span>
+                        </Badge>
                       )}
                       {x.scripts > 0 && (
-                        <span className="badge" title="Review scripts before an AI runs them">
+                        <Badge title="Review scripts before an AI runs them">
                           {x.scripts} script{x.scripts === 1 ? "" : "s"}
-                        </span>
+                        </Badge>
                       )}
                     </span>
                     {x.desc && <span className="ghi-desc">{x.desc}</span>}
@@ -220,7 +217,7 @@ export function GitHubImportDialog() {
         <button className="btn primary" onClick={doImport} disabled={!!busy || !picked.length}>
           {busy === "import" ? (
             <>
-              <span className="spinner" aria-hidden="true" /> Importing…
+              <Spinner /> Importing…
             </>
           ) : (
             <>

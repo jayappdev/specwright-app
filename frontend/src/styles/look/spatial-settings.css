@@ -1,0 +1,61 @@
+/* Spatial: Settings and Admin. Settings keeps its tabs (one control, the same
+   keys and the same order), but above 900 px they stand as a side list in a
+   floating panel, as in the wireframe, so every section's name is visible at
+   once instead of wrapping across two lines. */
+@media (min-width: 900px) {
+  :root[data-skin="spatial"] .view:has(> .settings-tabs) {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    column-gap: 16px;
+    align-content: start;
+    align-items: start;
+  }
+  :root[data-skin="spatial"] .view:has(> .settings-tabs) > .view-head {
+    grid-column: 1 / -1;
+  }
+  :root[data-skin="spatial"] .view > .settings-tabs {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    margin: 0;
+    padding: 8px;
+    border: 0;
+    border-radius: var(--sp-r-panel);
+    background: var(--sp-panel);
+    box-shadow: var(--sp-shadow);
+    animation: sp-rise 0.22s var(--sp-ease);
+  }
+  :root[data-skin="spatial"] .view > .settings-tabs .tab {
+    justify-content: flex-start;
+    text-align: left;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 9px;
+    padding: 7px 10px;
+    margin: 0;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  :root[data-skin="spatial"] .view > .settings-tabs .tab:hover {
+    background: var(--sp-sunken);
+    color: var(--fg);
+  }
+  :root[data-skin="spatial"] .view > .settings-tabs .tab[aria-selected="true"] {
+    background: var(--sp-accent-soft);
+    color: var(--sp-accent-text);
+    box-shadow: none;
+  }
+  :root[data-skin="spatial"] .view > .settings-tabs .tab[aria-selected="true"]::after {
+    display: none;
+  }
+}
+
+/* The cards on Settings and Admin float like every other Spatial card. */
+:root[data-skin="spatial"] .settings-panel > .card,
+:root[data-skin="spatial"] .view > form.card {
+  box-shadow: var(--sp-shadow);
+  border-color: transparent;
+  animation: sp-rise 0.22s var(--sp-ease);
+}

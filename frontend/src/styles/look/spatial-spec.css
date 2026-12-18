@@ -1,0 +1,87 @@
+/* Spatial canvas style: the Spec workflow section (plan §5). Scoped to
+   the style. Setup and Run follow the "Step by step" template: the steps
+   are a floating panel, the work lies on the canvas beside them. */
+
+/* the steps of Run and of Setup: a floating panel */
+:root[data-skin="spatial"] .wf {
+  column-gap: var(--gap);
+}
+:root[data-skin="spatial"] .wf-steps,
+:root[data-skin="spatial"] .wiz-nav {
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  color: var(--fg);
+  box-shadow: var(--sp-shadow);
+  animation: sp-scale-in 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .wiz-nav {
+  padding: 10px 8px;
+}
+:root[data-skin="spatial"] :is(.wf-step, .wiz-nav a) {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] :is(.wf-step.active, .wiz-nav a[aria-current], .wiz-nav a.on) {
+  background: var(--sp-accent-soft);
+  color: var(--sp-accent-text);
+  box-shadow: none;
+}
+/* the step being shown: its cards float on the canvas */
+:root[data-skin="spatial"] .wf .card {
+  border: 0;
+  box-shadow: var(--sp-shadow);
+}
+
+/* the kind of work chip in the top bar: a quiet pill; with it the top bar
+   is crowded, so the search box shows only its icon */
+:root[data-skin="spatial"] .wk-chip {
+  border-radius: 999px;
+}
+:root[data-skin="spatial"] .section-tabs:has(.wk-chip) .top-search {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+:root[data-skin="spatial"] .section-tabs:has(.wk-chip) :is(.top-search-text, .top-search kbd) {
+  display: none;
+}
+/* "What are you working on?": a floating panel, not a tinted band */
+:root[data-skin="spatial"] #wk-wizard {
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+}
+/* …and below 1400 px the folder shows only its icon (its name is in the tooltip) */
+@media (max-width: 1399px) {
+  :root[data-skin="spatial"] .section-tabs:has(.wk-chip) .top-folder-name {
+    display: none;
+  }
+}
+
+/* Requirements: the list and the side column are floating panels, as in the
+   wireframe; the prepare and proposal banners stay notices above them. */
+:root[data-skin="spatial"] .req-main,
+:root[data-skin="spatial"] .req-side {
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 14px 16px;
+  animation: sp-rise 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .req-side {
+  align-self: start;
+}
+
+/* Change report and Code map: tiles and review cards float. */
+:root[data-skin="spatial"] .dz-tile,
+:root[data-skin="spatial"] .rev-card {
+  border-color: transparent;
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .dz-tile.dz-tile-alert {
+  border-color: var(--error);
+}
+:root[data-skin="spatial"] .dz-tiles {
+  animation: sp-rise 0.22s var(--sp-ease);
+}

@@ -14,7 +14,7 @@ import { stepRef, toolRef, isBuiltin, loopInfo } from "../../lib/flowNames.js";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, featureOn } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Badge } from "../../ui.jsx";
 import { AttachBar, onPasteAttach } from "../../Attachments.jsx";
 import { SkillPicker } from "../../components/SkillPicker.jsx";
 import { openFlowGuide, GUIDE_TYPES } from "../FlowGuide.jsx";
@@ -2181,9 +2181,9 @@ function DataPanel({ n, part }) {
       <div className="fl-data-sec">
         <div className="fl-data-head">
           Gives{" "}
-          <span className={"badge " + cls} title={why}>
+          <Badge className={cls} title={why}>
             {label}
-          </span>
+          </Badge>
         </div>
         {sh.out ? (
           <>

@@ -1,7 +1,7 @@
 // Tools: cards of the Review step — dependencies, secrets, the managed-tool banner.
 import { backend } from "../../api/backend.js";
 import { S, update, refreshSecretsSoon } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Badge } from "../../ui.jsx";
 import { loadPackages, registryFor } from "../Packages.jsx";
 
 const DEPS_HINT = {
@@ -22,7 +22,7 @@ export function DepsCard({ d, scope }) {
     <div className="card">
       <div className="card-head">
         <h3>Dependencies</h3>
-        <span className="badge">{(d.deps || []).length}</span>
+        <Badge>{(d.deps || []).length}</Badge>
       </div>
       {hint ? (
         <>
@@ -114,35 +114,28 @@ const SOURCES = [
 ];
 
 function SecretBadge({ st }) {
-  if (!st) return <span className="badge">…</span>;
+  if (!st) return <Badge>…</Badge>;
   switch (st.via) {
     case "session":
-      return <span className="badge badge-ok">set for this session</span>;
+      return <Badge tone="ok">set for this session</Badge>;
     case "env":
       return (
-        <span className="badge badge-ok" title={"Read from $" + st.env}>
+        <Badge tone="ok" title={"Read from $" + st.env}>
           from ${st.env}
-        </span>
+        </Badge>
       );
     case "keychain":
       return (
-        <span
-          className="badge badge-ok"
-          title="Stored in the system keychain (listed as SpecWright, the app's earlier name)"
-        >
+        <Badge tone="ok" title="Stored in the system keychain (listed as SpecWright, the app's earlier name)">
           in the keychain
-        </span>
+        </Badge>
       );
     case "ask":
-      return <span className="badge badge-info">will ask when run</span>;
+      return <Badge tone="info">will ask when run</Badge>;
     case "optional":
-      return <span className="badge">optional · not set</span>;
+      return <Badge>optional · not set</Badge>;
     default:
-      return (
-        <span className="badge badge-warn">
-          {st.source === "env" ? "$" + st.env + " not set" : "no value"}
-        </span>
-      );
+      return <Badge tone="warn">{st.source === "env" ? "$" + st.env + " not set" : "no value"}</Badge>;
   }
 }
 
@@ -243,9 +236,9 @@ export function SecretsCard({ d }) {
       <p className="muted u-mt8">
         Permissions:{" "}
         {(d.perms || []).map((p) => (
-          <span key={p} className="badge" style={{ marginRight: 4 }}>
+          <Badge key={p} style={{ marginRight: 4 }}>
             {p}
-          </span>
+          </Badge>
         ))}
       </p>
       <p className="muted u-mt4">

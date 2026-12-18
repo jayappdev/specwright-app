@@ -2,7 +2,8 @@
 // UI preferences (appearance, current view, chosen agent) live in
 // localStorage. Components read `S` and call `update()` after mutating it.
 import { keepNewer } from "./lib/flowstate.js";
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
+import { createAreas, sameShallow } from "./lib/areas.js";
 import { backend } from "./api/backend.js";
 import { cached } from "./lib/evCache.js";
 
@@ -240,7 +241,8 @@ export const S = {
   mFlowIds: undefined, // ids of the flows that still exist (Metrics.jsx)
 };
 
-let version = 0;
+// Every update, and the areas of the screen each touched (lib/areas.js).
+const areas = createAreas();
 const subs = new Set();
 // afterUpdate: called after every update, before the screen redraws (the
 // Back / Forward history records where you are: navigation.js)
@@ -250,6 +252,12 @@ export const savePrefsNow = () => savePrefs();
 // burst of streamed events) share one notification, sent in a microtask: it
 // still runs before any timer, so code that does update() then setTimeout(…)
 // sees the new render.
+//
+// update(area) is for changes only one area of the screen shows, made many
+// times a second: a step dragged on the canvas ("canvas"), a field typed in
+// the Flow designer ("designer"). Only the components that follow that area
+// (useArea) redraw, not the whole app. A plain update() redraws everything,
+// so a change that is not tagged can never leave a stale screen.
 //
 // Typing is the exception: a text box bound to S must re-render inside the
 // input event. Otherwise React puts the old value back when the event ends
@@ -267,8 +275,8 @@ const TYPING = new Set([
   "drop",
   "keydown",
 ]);
-export function update() {
-  version++;
+export function update(area) {
+  areas.bump(area);
   const ev = typeof window !== "undefined" ? window.event : undefined;
   if (ev && TYPING.has(ev.type)) subs.forEach((f) => f());
   if (pending) return;
@@ -280,11 +288,37 @@ export function update() {
     subs.forEach((f) => f());
   });
 }
+const subscribe = (f) => (subs.add(f), () => subs.delete(f));
+
+// useApp: the app's root follows the whole store (every plain update()).
 export function useApp() {
-  return useSyncExternalStore(
-    (f) => (subs.add(f), () => subs.delete(f)),
-    () => version,
-  );
+  const get = () => areas.version();
+  return useSyncExternalStore(subscribe, get, get);
+}
+
+// useArea: a component that also redraws for updates to these areas (and,
+// like everything, for plain updates). Wrap a child that should not
+// redraw with its parent in memo().
+export function useArea(...names) {
+  const get = () => areas.version(names);
+  return useSyncExternalStore(subscribe, get, get);
+}
+
+// useStore(select): the part of the store a component shows. It redraws
+// when that part changes, not on every update: a memo() component that
+// reads only S.toast, say, skips the redraws that change other things.
+// S is changed in place, so select values (strings, numbers, ids, a new
+// array of them), not an object that stays the same while its insides
+// change. Results are compared one level deep.
+export function useStore(select) {
+  const last = useRef(/** @type {{ v: any } | null} */ (null));
+  const get = () => {
+    const v = select(S);
+    if (last.current && sameShallow(last.current.v, v)) return last.current.v;
+    last.current = { v };
+    return v;
+  };
+  return useSyncExternalStore(subscribe, get, get);
 }
 
 // toast(msg, kind, action): kind "error" stays 8 s (and can be closed), the

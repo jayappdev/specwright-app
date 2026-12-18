@@ -8,7 +8,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, EmptyState } from "../ui.jsx";
+import { Icon, EmptyState, Badge } from "../ui.jsx";
 import { MdView } from "../Diagrams.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { askText } from "../Dialog.jsx";
@@ -123,7 +123,7 @@ function KBAddons() {
   return (
     <section className="dz-section kb-addons" aria-label="Knowledge base add-ons">
       <h2>
-        Knowledge base add-ons <span className="badge">{open.length}</span>
+        Knowledge base add-ons <Badge>{open.length}</Badge>
       </h2>
       <p className="muted">
         The work needed steps these knowledge bases do not have. Each add-on is a page of its own: adding it

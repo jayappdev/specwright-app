@@ -75,3 +75,21 @@ describe("the build's features", () => {
     expect(featureOn("chats")).toBe(false); // nothing optional until the edition is known
   });
 });
+
+describe("the seeded past flow runs", () => {
+  // They are listed under Flows › Runs, so opening one has to work too.
+  it("open with a finished state", async () => {
+    const api = createMockBackend(METHODS);
+    const done = await api.FlowRun("flow-sample-1");
+    expect(done.status).toBe("done");
+    expect(done.steps.length).toBeGreaterThan(0);
+    expect(done.steps.every((s) => s.status === "done")).toBe(true);
+    const failed = await api.FlowRun("flow-sample-3");
+    expect(failed.status).toBe("failed");
+    expect(failed.steps.at(-1).status).toBe("failed");
+  });
+  it("still refuses a run that does not exist", async () => {
+    const api = createMockBackend(METHODS);
+    await expect(api.FlowRun("no-such-run")).rejects.toThrow(/no flow run/);
+  });
+});

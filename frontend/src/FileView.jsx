@@ -16,7 +16,7 @@ import { backend } from "./api/backend.js";
 import { errMsg, update } from "./store.js";
 import { highlight } from "./lib/highlight.js";
 import { MdView } from "./Diagrams.jsx";
-import { Icon } from "./ui.jsx";
+import { Icon, Spinner } from "./ui.jsx";
 import { fmtSize } from "./Attachments.jsx";
 import { FileLink } from "./FileLinks.jsx";
 import { contentFormat, canPreview, RenderPreview } from "./ContentView.jsx";
@@ -179,7 +179,7 @@ export function FileView({ slot, line = 0, label = "File contents" }) {
   if (slot.loading)
     return (
       <div className="fp-center">
-        <span className="spinner" /> Loading…
+        <Spinner /> Loading…
       </div>
     );
   if (slot.err) return <div className="banner error">{slot.err}</div>;

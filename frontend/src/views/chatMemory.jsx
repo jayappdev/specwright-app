@@ -2,7 +2,7 @@
 // step 1): arguments used before, offered in the start forms (Chats and Run
 // flows), and the questions asked most, offered as starters.
 import { useEffect, useState } from "react";
-import { Skeleton } from "../ui.jsx";
+import { Skeleton, Badge } from "../ui.jsx";
 import { backend } from "../api/backend.js";
 import { S, update, toast, saveText } from "../store.js";
 import { confirmDialog } from "../Dialog.jsx";
@@ -329,24 +329,20 @@ function MemoryItem({ m, flowId, onChange, onOpenSession }) {
   return (
     <div className={"mem-item" + (forgotten ? " mem-forgotten" : "")}>
       <div className="mem-text" title={m.detail || m.text}>
-        {m.pinned && <span className="badge">pinned</span>}{" "}
-        {m.family === "*" && (
-          <span className="badge" title="Used in every Chatflow of this project">
-            all Chatflows
-          </span>
-        )}{" "}
+        {m.pinned && <Badge>pinned</Badge>}{" "}
+        {m.family === "*" && <Badge title="Used in every Chatflow of this project">all Chatflows</Badge>}{" "}
         {m.text}
       </div>
       <div className="mem-meta">
         <small className="muted">
           {m.status === "guessed" && "guessed · "}
           {m.status === "stale" && (
-            <span
-              className="badge badge-warn"
+            <Badge
+              tone="warn"
               title="The saved query did not run last time: it is not offered until it works again"
             >
               needs a check
-            </span>
+            </Badge>
           )}
           {m.status === "stale" && " · "}
           {m.uses > 1 && m.uses + "× · "}

@@ -2,7 +2,7 @@ import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { ConnectToolDialog } from "./components/ConnectTool.jsx";
 import { GitHubImportDialog } from "./components/GitHubImport.jsx";
 import { LibraryZipDialog } from "./components/LibraryZip.jsx";
-import { useEffect, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useSyncExternalStore } from "react";
 import { confirmDialog } from "./Dialog.jsx";
 import { writeText } from "./CopyButton.jsx";
 import { ago } from "./lib/time.js";
@@ -28,7 +28,7 @@ import {
   viewOn,
 } from "./store.js";
 import { applyAppearance, onSystemThemeChange, resolveTheme } from "./theme.js";
-import { Icon, Pill, Tabs, TabPanel } from "./ui.jsx";
+import { Icon, Pill, Tabs, TabPanel, Badge, Spinner } from "./ui.jsx";
 import { Logo } from "./Logo.jsx";
 import { go as navGo, canBack, canForward, peek } from "./navigation.js";
 import { register } from "./shortcuts.js";
@@ -42,15 +42,10 @@ import { Wizard } from "./views/Wizard.jsx";
 import { Tools } from "./views/Tools.jsx";
 import { Inputs } from "./views/Inputs.jsx";
 import { Workflow } from "./views/Workflow.jsx";
-import { Requirements } from "./views/Requirements.jsx";
 import { ChangeReport } from "./views/ChangeReport.jsx";
 import { CodeMap } from "./views/CodeMap.jsx";
 import { WorkKindChip, WorkKindWizard } from "./views/WorkKind.jsx";
-import { Files } from "./views/Files.jsx";
-import { Metrics } from "./views/Metrics.jsx";
-import { History } from "./views/History.jsx";
 import { Playground } from "./views/Playground.jsx";
-import { Admin } from "./views/Admin.jsx";
 import { Home } from "./views/Home.jsx";
 import { NewMenuHost, openNewMenu } from "./NewMenu.jsx";
 import { KeysSheet, openKeysSheet } from "./KeysSheet.jsx";
@@ -58,15 +53,12 @@ import { needsYou } from "./attention.js";
 import { Appearance } from "./views/Appearance.jsx";
 import { Flows } from "./views/Flows.jsx";
 import { Knowledge } from "./views/Knowledge.jsx";
-import { Skills } from "./views/Skills.jsx";
 import { Personas } from "./views/Personas.jsx";
 import { FlowStart } from "./views/flows/FlowIntro.jsx";
 import { FlowRun } from "./views/FlowRun.jsx";
-import { Dashboards } from "./views/Dashboards.jsx";
 import { showFlowRun, openFlowRunner } from "./views/flowrun/model.jsx";
 import { Chats } from "./views/Chats.jsx";
 import { FlowGuide, HelpPanel, openFlowGuide, openHelpFor, GUIDE_TYPES } from "./views/FlowGuide.jsx";
-import { HoursGuide } from "./views/HoursGuide.jsx";
 import { FilePreview } from "./FilePreview.jsx";
 import { LibraryEditor } from "./views/LibraryEditor.jsx";
 import { DialogHost } from "./Dialog.jsx";
@@ -79,6 +71,18 @@ import { CommandPalette, useCommandPalette, openPalette } from "./CommandPalette
 import { Notices } from "./Notices.jsx";
 import { Pane } from "./Pane.jsx";
 import { openSettings } from "./views/Appearance.jsx";
+
+// Screens most visits never open load when first shown, so the app starts
+// with less to read. Each is its own chunk next to app.js.
+const later = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const Requirements = later(() => import("./views/Requirements.jsx"), "Requirements");
+const Dashboards = later(() => import("./views/Dashboards.jsx"), "Dashboards");
+const Skills = later(() => import("./views/Skills.jsx"), "Skills");
+const Files = later(() => import("./views/Files.jsx"), "Files");
+const Admin = later(() => import("./views/Admin.jsx"), "Admin");
+const History = later(() => import("./views/History.jsx"), "History");
+const Metrics = later(() => import("./views/Metrics.jsx"), "Metrics");
+const HoursGuide = later(() => import("./views/HoursGuide.jsx"), "HoursGuide");
 
 // Every screen (view), by id, with its one name. The sidebar shows them by
 // job: some entries are one screen, others a section of screens shown as
@@ -414,6 +418,8 @@ export function App() {
   const view = viewOf(S.view) || VIEWS[0];
   const sec = sectionOf(S.view);
   if (sec) lastTab[sec] = S.view;
+  // the Spatial canvas style gives every screen a floating top bar
+  const spatial = S.appearance.skin === "spatial";
   // a section's tabs, above its screen (not while a flow is open in the
   // designer, or in a runner window: they use the whole window)
   const tabs = sec && !S.runner && !(S.view === "flows" && S.fl?.flow) ? SECTIONS[sec] : null;
@@ -557,21 +563,26 @@ export function App() {
             className="rail-handle"
           />
         )}
-        <main className={"main" + (tabs ? " has-tabs" : "")} data-view={S.view}>
+        <main className={"main" + (tabs || spatial ? " has-tabs" : "")} data-view={S.view}>
           {tabs && (
             <SectionTabs sec={tabs} wf={wf} cur={cur} allDone={allDone} gate={gate} flowWait={flowWait} />
           )}
+          {!tabs && spatial && !(S.view === "flows" && S.fl?.flow) && <TopBar title={placeLabel(view.id)} />}
           {tabs === SECTIONS.spec && <WorkKindWizard />}
           {tabs ? (
             // the selected section tab's panel (SectionTabs idBase "sec")
             <TabPanel idBase="sec" value={UNDER[S.view] || S.view} className="section-panel">
               <ErrorBoundary name={placeLabel(view.id) || "This view"} resetKey={S.view}>
-                <view.C />
+                <Suspense fallback={<Spinner label="Loading" />}>
+                  <view.C />
+                </Suspense>
               </ErrorBoundary>
             </TabPanel>
           ) : (
             <ErrorBoundary name={placeLabel(view.id) || "This view"} resetKey={S.view}>
-              <view.C />
+              <Suspense fallback={<Spinner label="Loading" />}>
+                <view.C />
+              </Suspense>
             </ErrorBoundary>
           )}
         </main>
@@ -808,9 +819,9 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
                     step {cur + 1}/{wf.steps.length}
                   </span>
                 )}
-                {id === "workflow" && gate && <span className="badge badge-warn">approval</span>}
+                {id === "workflow" && gate && <Badge tone="warn">approval</Badge>}
                 {id === "flowrun" && flowWait.length > 0 && (
-                  <span className="badge badge-warn">{flowWait.length} waiting</span>
+                  <Badge tone="warn">{flowWait.length} waiting</Badge>
                 )}
               </>
             ),
@@ -823,7 +834,55 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
         }}
       />
       {sec === SECTIONS.spec && <WorkKindChip />}
+      {S.appearance.skin === "spatial" && <TopTools />}
     </nav>
+  );
+}
+
+// TopBar: the Spatial canvas style's bar above a screen that has no section
+// tabs (Home, Settings, Admin): where you are, and the same tools as beside
+// the tabs.
+function TopBar({ title }) {
+  return (
+    <nav className="section-tabs topbar" aria-label={title}>
+      <h2 className="section-tabs-title">{title}</h2>
+      <TopTools />
+    </nav>
+  );
+}
+
+// TopTools: search (the command palette) and the open folder, at the right
+// of the top bar. They do what the rail's Search and the status bar's folder
+// do, where the wireframes put them.
+function TopTools() {
+  const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform || navigator.userAgent);
+  return (
+    <div className="top-tools">
+      <button
+        className="top-search"
+        title="Search views, flows, chats, tools, runs, files and actions"
+        // The name keeps what the search button in the sidebar said before it
+        // moved here, and starts with the words you see, so voice control
+        // finds it by them.
+        aria-label="Search or do: views, flows, chats, tools, runs, files and actions"
+        aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
+        onClick={openPalette}
+      >
+        <Icon.search />
+        <span className="top-search-text">Search or do</span>
+        <kbd>{mac ? "⌘K" : "Ctrl+K"}</kbd>
+      </button>
+      {S.ws && (
+        <button
+          className="btn secondary top-folder"
+          title={S.ws.root + " · open Spec workflow › Input"}
+          onClick={() => go("inputs")}
+        >
+          <Icon.folder />
+          <span className="top-folder-name">{S.ws.root.split(/[\\/]/).filter(Boolean).pop()}</span>
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -31,6 +31,11 @@
 .badge-danger {
   color: var(--error);
 }
+/* Marks a choice that is new in this release, such as a style. */
+.badge-new {
+  color: var(--link);
+  margin-left: 6px;
+}
 .pill {
   font-weight: 600;
   color: var(--muted);

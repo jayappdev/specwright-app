@@ -5,7 +5,7 @@
 // opens by itself while nothing has run yet.
 import { S, update, toast, errMsg, saveWorkflow } from "../store.js";
 import { backend } from "../api/backend.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Badge } from "../ui.jsx";
 import { TRACKS, trackOf, switchTrack, firstAsk } from "./workflow/tracks.jsx";
 
 const ICON = {
@@ -197,8 +197,8 @@ export function WorkKindWizard() {
                     <I />
                   </span>
                   <b>{t.name}</b>
-                  {on && <span className="badge badge-info">current</span>}
-                  {hit === t.id && !on && <span className="badge badge-ok">suggested</span>}
+                  {on && <Badge tone="info">current</Badge>}
+                  {hit === t.id && !on && <Badge tone="ok">suggested</Badge>}
                 </span>
                 <span className="wk-when">{t.when}</span>
                 <span className="wk-example">e.g. {t.example}</span>

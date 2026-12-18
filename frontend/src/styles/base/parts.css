@@ -1,0 +1,194 @@
+/* The shared parts in ui/parts.jsx that have no older style to reuse.
+   Colours come from the theme's variables only, so every style and theme
+   draws them; a style (look/spatial.css) may change their shapes. */
+.field > label {
+  font-weight: 600;
+}
+.field-msg {
+  font-size: 0.88em;
+}
+
+.lrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+button.lrow {
+  cursor: pointer;
+}
+button.lrow:hover {
+  background: var(--hover);
+}
+.lrow.on {
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+.lrow-icon {
+  flex: none;
+  display: inline-flex;
+}
+.lrow-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lrow-title,
+.lrow-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lrow-sub {
+  font-size: 0.88em;
+}
+.lrow-end {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.state-view {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0;
+}
+.state-view.empty-state {
+  flex-direction: column;
+}
+
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stepper-step,
+.stepper-step > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.stepper-step > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.stepper-step > button:hover .stepper-label {
+  text-decoration: underline;
+}
+.stepper-step.current {
+  color: var(--fg);
+  font-weight: 600;
+}
+.stepper-n {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 0.8em;
+}
+.stepper-step.current .stepper-n {
+  border-color: var(--btn-bg);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+}
+.stepper-step.done .stepper-n {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.toolbar-start,
+.toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.search-box-icon {
+  position: absolute;
+  left: 8px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-box input {
+  width: 100%;
+  padding-left: 28px;
+  padding-right: 26px;
+}
+.search-box-clear {
+  position: absolute;
+  right: 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1.1em;
+  cursor: pointer;
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+.side-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.side-panel-head h3 {
+  flex: 1;
+  margin: 0;
+}
+.side-panel-body {
+  flex: 1;
+  overflow: auto;
+  padding: 12px;
+}
+/* Under 900 px there is no room beside the list: the panel lies over it. */
+@media (max-width: 900px) {
+  .side-panel {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 40;
+    width: min(420px, 92vw);
+    box-shadow: -8px 0 24px rgb(0 0 0 / 0.18);
+  }
+}

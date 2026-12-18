@@ -9,7 +9,7 @@
 import { useEffect } from "react";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Spinner } from "../../ui.jsx";
 import { mdRender } from "../../lib/markdown.js";
 import { Activity } from "../../components/Activity.jsx";
 import { addSource } from "../../components/Sources.jsx";
@@ -142,7 +142,7 @@ function Condense({ x, evs, working, ended }) {
       {working ? (
         <>
           <p className="skn-working">
-            <span className="spinner" /> Condensing the conversation into notes…
+            <Spinner /> Condensing the conversation into notes…
           </p>
           <Activity steps={toolSteps(evs, sv(x).run)} />
         </>
@@ -210,7 +210,7 @@ function Review({ x, evs, working }) {
         <button className="btn secondary" disabled={working || !(s.change || "").trim()} onClick={ask}>
           {working ? (
             <>
-              <span className="spinner" /> Changing…
+              <Spinner /> Changing…
             </>
           ) : (
             "Change"
@@ -318,7 +318,7 @@ function Save({ x }) {
         >
           {s.saving ? (
             <>
-              <span className="spinner" /> Saving and indexing…
+              <Spinner /> Saving and indexing…
             </>
           ) : s.saved && s.saved.kb === s.kb ? (
             "Save again"

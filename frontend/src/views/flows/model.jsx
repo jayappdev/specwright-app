@@ -427,7 +427,8 @@ export function changed() {
   const f = fl();
   record();
   f.dirty = true;
-  update();
+  // only the designer shows the flow being edited: redraw it, not the app
+  update("designer");
   clearTimeout(timer);
   timer = setTimeout(save, 700);
 }

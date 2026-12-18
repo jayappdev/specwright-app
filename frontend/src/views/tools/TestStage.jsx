@@ -4,7 +4,7 @@ import { DecisionLog, openToolInPlayground } from "./DecisionLog.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { ContentView } from "../../ContentView.jsx";
 import { S, update } from "../../store.js";
-import { Icon, Pill, Tabs } from "../../ui.jsx";
+import { Icon, Pill, Tabs, Spinner, Badge } from "../../ui.jsx";
 import { AttachBar, AttachmentChips, DropZone, onPasteAttach } from "../../Attachments.jsx";
 import { Linkify } from "../../FileLinks.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
@@ -233,15 +233,15 @@ export function AITestStage({ tb, d, set, missing }) {
           <div className="card-head">
             <h3>{tb.fix.ask ? "AI change" : "Automatic fix"}</h3>
             {tb.fix.running ? (
-              <span className="spinner" />
+              <Spinner />
             ) : (
-              <span className={"badge " + (t?.pass ? "badge-ok" : "badge-warn")}>
+              <Badge tone={t?.pass ? "ok" : "warn"}>
                 {t?.pass
                   ? tb.fix.ask && !tb.fix.log.some((l) => l.startsWith("Attempt"))
                     ? "done"
                     : "fixed"
                   : "not fixed"}
-              </span>
+              </Badge>
             )}
           </div>
           {tb.fix.ask && (

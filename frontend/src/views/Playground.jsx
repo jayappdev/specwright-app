@@ -17,7 +17,7 @@ import { RunListBar, RunGroup, PickBox, visibleRuns, hk } from "../RunHousekeepi
 import { useEffect, useRef, useState } from "react";
 import { ContentView } from "../ContentView.jsx";
 import { backend } from "../api/backend.js";
-import { EmptyState, RefreshButton, usePoll, ListHead, Modal, Skeleton } from "../ui.jsx";
+import { EmptyState, RefreshButton, usePoll, ListHead, Modal, Skeleton, Spinner } from "../ui.jsx";
 import { Pane } from "../Pane.jsx";
 import {
   S,
@@ -540,7 +540,7 @@ function AgentToolsList({ withProject }) {
             On Flow Studio&apos;s agentbridge MCP server, named as {cop ? "GitHub Copilot" : "the agent"} sees
             them. Flow Studio&apos;s own tools can also be called through extension_managed by their name.
           </p>
-          {!S.agentTools && <span className="spinner" />}
+          {!S.agentTools && <Spinner />}
           {TOOL_GROUPS.map(([g, label]) => {
             const ts = all.filter((t) => t.group === g);
             if (!ts.length) return null;
@@ -1658,7 +1658,7 @@ function FlowWatch({ r, evs }) {
   if (!st)
     return (
       <div className="card">
-        <span className="spinner" /> Loading the flow run…
+        <Spinner /> Loading the flow run…
       </div>
     );
   return (

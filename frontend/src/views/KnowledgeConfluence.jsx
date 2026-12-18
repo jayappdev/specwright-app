@@ -10,7 +10,7 @@
 //   onConfluenceEvent   a "kb.confluence" event: progress, or done
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, Tabs } from "../ui.jsx";
+import { Icon, Tabs, Spinner } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { ago } from "../lib/time.js";
@@ -234,7 +234,7 @@ export function ConfluencePanel({ kb }) {
           <b>Prepare the pages</b>
           {running ? (
             <span className="kconf-run" aria-live="polite">
-              <span className="spinner" />{" "}
+              <Spinner />{" "}
               {st.total ? `Writing pages: ${st.done || 0} of ${st.total} done` : "Planning the pages"}
               {st.callsPlan > 0 && (
                 <span className="muted">
@@ -400,7 +400,7 @@ function PagePreview({ c, ids }) {
   if (!d)
     return (
       <p className="muted">
-        <span className="spinner" /> Loading…
+        <Spinner /> Loading…
       </p>
     );
   if (d.error) return <div className="banner error">{d.error}</div>;

@@ -38,7 +38,7 @@ import { DEFAULT_VALUE, valueOf, money, ratioText, hoursRange } from "./metricsV
 import { reportHTML, topFlows } from "./leadershipReport.js";
 import { HoursBreakdown, FlowHours, ValueBars } from "../components/HoursCharts.jsx";
 import { openFlowInDesigner } from "./flows/model.jsx";
-import { EmptyState, Skeleton } from "../ui.jsx";
+import { EmptyState, Skeleton, Badge } from "../ui.jsx";
 import { S, update, toast, errMsg, saveText, fmtK, isCopilot } from "../store.js";
 import { Pill, Stat, Icon } from "../ui.jsx";
 import { openHoursGuide } from "./HoursGuide.jsx";
@@ -1095,8 +1095,8 @@ function MinutesCell({ t }) {
   return (
     <span className="mx-minutes">
       {t.minutesEach} min{" "}
-      <span
-        className={"badge " + (owner ? "mx-badge-owner" : "mx-badge-est")}
+      <Badge
+        className={owner ? "mx-badge-owner" : "mx-badge-est"}
         title={
           owner
             ? "Set by the flow's owner: Manual work one run replaces"
@@ -1104,7 +1104,7 @@ function MinutesCell({ t }) {
         }
       >
         {owner ? "owner-set" : "estimated"}
-      </span>
+      </Badge>
       {!owner && S.mFlowIds?.has(t.flow) && (
         <button
           className="link"

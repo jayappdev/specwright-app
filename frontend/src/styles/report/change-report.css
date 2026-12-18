@@ -4,7 +4,9 @@
   flex-direction: column;
   gap: 18px;
   max-width: 1180px;
-  padding-top: 12px;
+  /* The same side padding as every other screen (.view), so the report and the
+     code map do not run into the panel's edges. */
+  padding: 12px var(--pad) var(--pad);
 }
 .dz-top {
   display: flex;

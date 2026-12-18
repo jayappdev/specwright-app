@@ -15,7 +15,7 @@ import { ContentView, chartOf, RenderPreview } from "../ContentView.jsx";
 import { FileLink } from "../FileLinks.jsx";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, setChatListener } from "../store.js";
-import { Icon, ListHead, Skeleton, EmptyState, Crumbs } from "../ui.jsx";
+import { Icon, ListHead, Skeleton, EmptyState, Crumbs, Spinner, Badge } from "../ui.jsx";
 import { useFileDrop } from "../Attachments.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { ago } from "../lib/time.js";
@@ -704,8 +704,7 @@ function Conversation({ s, f }) {
         {s.status === "setup" && (
           <div className="banner chat-setup-note">
             <span>
-              <span className="spinner" /> Setting up the session:{" "}
-              {f?.setup?.join(", ") || "the steps before the Chat step"}…
+              <Spinner /> Setting up the session: {f?.setup?.join(", ") || "the steps before the Chat step"}…
             </span>
             {s.setupRun && (
               <button className="link" onClick={() => showFlowRun(s.setupRun)}>
@@ -1308,8 +1307,8 @@ export function Chats() {
                           >
                             <span className="run-item-top">
                               <b>{x.title || "New session"}</b>
-                              {x.status !== "ready" && <span className="badge">{x.status}</span>}
-                              {x.archived && <span className="badge">archived</span>}
+                              {x.status !== "ready" && <Badge>{x.status}</Badge>}
+                              {x.archived && <Badge>archived</Badge>}
                             </span>
                             <small className="muted">
                               {x.messages || 0} messages · {ago(x.updated)}

@@ -14,7 +14,7 @@ import { ProjectPicker } from "../ProjectPicker.jsx";
 import { NeedWorkspace, WorkspaceBar } from "./Wizard.jsx";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { ToolIcon } from "../ToolTile.jsx";
-import { Icon, LearnMore } from "../ui.jsx";
+import { Icon, LearnMore, Badge, Spinner } from "../ui.jsx";
 import { inSpec, setInSpec, runTools } from "../components/UseInSpec.jsx";
 
 const CTX_SVG = (
@@ -59,7 +59,7 @@ function DiagramCard({ kind, title, desc, thumb }) {
     <div className="card" id={"in-" + kind}>
       <div className="card-head">
         <h3>{title}</h3>
-        {v ? <span className="badge badge-ok">attached</span> : <span className="badge">optional</span>}
+        {v ? <Badge tone="ok">attached</Badge> : <Badge>optional</Badge>}
       </div>
       <p className="wf-desc">{desc}</p>
       <div className={"drop" + (v ? " has" : "")}>
@@ -281,7 +281,7 @@ function RunContextCard() {
             onChange={(v) => set(v ? [...sel, l.id] : sel.filter((x) => x !== l.id))}
           >
             <span className="ctx-name">{l.name}</span>
-            <span className={"badge " + (l.kind === "skill" ? "badge-info" : "badge-warn")}>{l.kind}</span>
+            <Badge tone={l.kind === "skill" ? "info" : "warn"}>{l.kind}</Badge>
             {l.files?.length ? <span className="muted ctx-sub">+{l.files.length} files</span> : null}
           </Pick>
         ))}
@@ -335,7 +335,7 @@ function RunContextCard() {
       <div className="card ctx-card" id="in-model">
         <div className="card-head">
           <h3>AI model</h3>
-          <span className="badge">{wf.model || "app default"}</span>
+          <Badge>{wf.model || "app default"}</Badge>
         </div>
         <p className="wf-desc">
           Every step of the spec workflow runs with this model. It is the same setting as on Run spec
@@ -603,23 +603,23 @@ function SpecKitCard() {
       <div className="card-head">
         <h3>Spec Kit</h3>
         {info.initialized ? (
-          <span className="badge badge-ok">
+          <Badge tone="ok">
             {cur ? cur + "/ · " : ""}v{info.version || "?"} ·{" "}
             {(info.integrations || [info.integration]).filter(Boolean).join(" + ") || "set up"}
-          </span>
+          </Badge>
         ) : (
-          <span className="badge badge-warn">not set up</span>
+          <Badge tone="warn">not set up</Badge>
         )}
         {info.downloading ? (
-          <span className="badge badge-info">
-            <span className="spinner" /> downloading
-          </span>
+          <Badge tone="info">
+            <Spinner /> downloading
+          </Badge>
         ) : info.available ? (
-          <span className="badge" title="Downloaded on this computer from github.com/github/spec-kit">
+          <Badge title="Downloaded on this computer from github.com/github/spec-kit">
             downloaded v{info.available}
-          </span>
+          </Badge>
         ) : (
-          <span className="badge badge-warn">not downloaded</span>
+          <Badge tone="warn">not downloaded</Badge>
         )}
       </div>
       <p className="wf-desc">
@@ -805,7 +805,7 @@ function SpecKitCard() {
       <div className={"sk-dl" + (info.error ? " bad" : "")}>
         {info.downloading ? (
           <>
-            <span className="spinner" /> {info.progress || "Downloading Spec Kit…"}
+            <Spinner /> {info.progress || "Downloading Spec Kit…"}
           </>
         ) : info.error ? (
           <>

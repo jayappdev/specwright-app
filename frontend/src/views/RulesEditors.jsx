@@ -3,13 +3,12 @@
 //   bulk        → one document with every rule, edited as rich text or
 //                 Markdown and saved as .md or as rich text (.html)
 import { useState } from "react";
-import { useLayer } from "../shortcuts.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, saveProfile } from "../store.js";
 import { RichEditor } from "../RichEditor.jsx";
 import { rulesToMd, mdToRules, rulesToHtmlDoc, nextRuleId, parseFilePatterns } from "../lib/richtext.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Badge, Window, Drawer } from "../ui.jsx";
 
 const ui = () => (S.rulesUi ||= { drawer: null, bulk: null });
 const profile = () => S.ws.profile;
@@ -42,7 +41,6 @@ function commitRules(rules) {
 
 function RuleDrawer() {
   const d = ui().drawer;
-  useLayer(true, () => close("drawer"));
   const rules = profile().rules;
   const idTaken = rules.some((r, k) => r.id === d.id.trim() && k !== d.index);
   const save = (again) => {
@@ -79,97 +77,95 @@ function RuleDrawer() {
     }
   };
   return (
-    <div className="drawer-scrim" onMouseDown={(e) => e.target === e.currentTarget && close("drawer")}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="rd-title">
-        <header className="drawer-head">
-          <h2 id="rd-title">{d.mode === "edit" ? "Edit rule" : "Add rules"}</h2>
-          <span className="badge">{d.mode === "edit" ? "incremental · one rule" : "incremental"}</span>
-          <button className="link u-ml-auto" onClick={() => close("drawer")} aria-label="Close">
-            Close
-          </button>
-        </header>
-        <p className="wf-desc">
-          {d.mode === "edit"
-            ? "Change this rule. Other rules are untouched."
-            : "Each rule you add is appended; existing rules stay as they are."}{" "}
-          Formatting is kept as Markdown, which the agent reads.
-        </p>
-        {d.added.length > 0 && (
-          <div className="banner u-border-ok">
-            <Icon.check /> Added {d.added.join(", ")}
-          </div>
-        )}
-        <label className="field">
-          <span className="muted">Rule id</span>
-          <input
-            id="rd-id"
-            value={d.id}
-            onChange={(e) => {
-              d.id = e.target.value;
-              if (d.err) d.err.id = "";
-              update();
-            }}
-            style={{ fontFamily: "var(--font-mono)", width: 160 }}
-            aria-invalid={idTaken || !!d.err?.id}
-            aria-describedby={idTaken || d.err?.id ? "rd-id-err" : undefined}
-          />
-          {(idTaken || d.err?.id) && (
-            <small className="err-text" id="rd-id-err">
-              {idTaken ? `Already used by another rule` : d.err.id}
-            </small>
-          )}
-        </label>
-        <label className="field u-mt8">
-          <span className="muted">Only for files (optional)</span>
-          <input
-            value={d.files}
-            onChange={(e) => {
-              d.files = e.target.value;
-              update();
-            }}
-            placeholder="e.g. **/*.java, db/**, *.sql"
-            style={{ fontFamily: "var(--font-mono)" }}
-          />
-          <small className="muted">
-            Empty: every step gets this rule. With patterns, a slice gets it only when it changes a matching
-            file, which keeps prompts short.
+    <Drawer labelledBy="rd-title" onClose={() => close("drawer")}>
+      <header className="drawer-head">
+        <h2 id="rd-title">{d.mode === "edit" ? "Edit rule" : "Add rules"}</h2>
+        <Badge>{d.mode === "edit" ? "incremental · one rule" : "incremental"}</Badge>
+        <button className="link u-ml-auto" onClick={() => close("drawer")} aria-label="Close">
+          Close
+        </button>
+      </header>
+      <p className="wf-desc">
+        {d.mode === "edit"
+          ? "Change this rule. Other rules are untouched."
+          : "Each rule you add is appended; existing rules stay as they are."}{" "}
+        Formatting is kept as Markdown, which the agent reads.
+      </p>
+      {d.added.length > 0 && (
+        <div className="banner u-border-ok">
+          <Icon.check /> Added {d.added.join(", ")}
+        </div>
+      )}
+      <label className="field">
+        <span className="muted">Rule id</span>
+        <input
+          id="rd-id"
+          value={d.id}
+          onChange={(e) => {
+            d.id = e.target.value;
+            if (d.err) d.err.id = "";
+            update();
+          }}
+          style={{ fontFamily: "var(--font-mono)", width: 160 }}
+          aria-invalid={idTaken || !!d.err?.id}
+          aria-describedby={idTaken || d.err?.id ? "rd-id-err" : undefined}
+        />
+        {(idTaken || d.err?.id) && (
+          <small className="err-text" id="rd-id-err">
+            {idTaken ? `Already used by another rule` : d.err.id}
           </small>
-        </label>
-        <div className="field u-mt8" id="rd-text">
-          <span className="muted">Rule</span>
-          <RichEditor
-            key={d.key || 0}
-            value={d.text}
-            onChange={(md) => {
-              d.text = md;
-              if (d.err) d.err.text = "";
-              update();
-            }}
-            autoFocus
-            minHeight={220}
-            placeholder="e.g. Monetary values use BigDecimal, never double. Round half-even to 2 decimals."
-          />
-          {d.err?.text && (
-            <small className="err-text" role="alert">
-              {d.err.text}
-            </small>
-          )}
-        </div>
-        <div className="row-actions drawer-actions">
-          {d.mode === "add" && (
-            <button className="btn secondary" onClick={() => save(true)}>
-              Add and write another
-            </button>
-          )}
-          <button className="btn primary" onClick={() => save(false)}>
-            {d.mode === "edit" ? "Save rule" : "Add rule"}
+        )}
+      </label>
+      <label className="field u-mt8">
+        <span className="muted">Only for files (optional)</span>
+        <input
+          value={d.files}
+          onChange={(e) => {
+            d.files = e.target.value;
+            update();
+          }}
+          placeholder="e.g. **/*.java, db/**, *.sql"
+          style={{ fontFamily: "var(--font-mono)" }}
+        />
+        <small className="muted">
+          Empty: every step gets this rule. With patterns, a slice gets it only when it changes a matching
+          file, which keeps prompts short.
+        </small>
+      </label>
+      <div className="field u-mt8" id="rd-text">
+        <span className="muted">Rule</span>
+        <RichEditor
+          key={d.key || 0}
+          value={d.text}
+          onChange={(md) => {
+            d.text = md;
+            if (d.err) d.err.text = "";
+            update();
+          }}
+          autoFocus
+          minHeight={220}
+          placeholder="e.g. Monetary values use BigDecimal, never double. Round half-even to 2 decimals."
+        />
+        {d.err?.text && (
+          <small className="err-text" role="alert">
+            {d.err.text}
+          </small>
+        )}
+      </div>
+      <div className="row-actions drawer-actions">
+        {d.mode === "add" && (
+          <button className="btn secondary" onClick={() => save(true)}>
+            Add and write another
           </button>
-          <button className="btn secondary" onClick={() => close("drawer")}>
-            Cancel
-          </button>
-        </div>
-      </aside>
-    </div>
+        )}
+        <button className="btn primary" onClick={() => save(false)}>
+          {d.mode === "edit" ? "Save rule" : "Add rule"}
+        </button>
+        <button className="btn secondary" onClick={() => close("drawer")}>
+          Cancel
+        </button>
+      </div>
+    </Drawer>
   );
 }
 
@@ -218,51 +214,45 @@ function BulkEditor() {
     setBusy(false);
   };
   return (
-    <div
-      className="modal-scrim"
-      role="presentation"
-      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), cancel())}
-    >
-      <div className="card modal bulk-modal" role="dialog" aria-modal="true" aria-labelledby="be-title">
-        <div className="card-head">
-          <h3 id="be-title">Edit all rules</h3>
-          <span className="badge">bulk</span>
-          <span className="muted">
-            {parsed.length} rules{dirty ? ` · ${added} added · ${changed} changed · ${removed} removed` : ""}
-          </span>
-        </div>
-        <p className="wf-desc">
-          Every rule starts with a heading holding its id (<code className="inline-code">## R-001</code>);
-          everything under it, up to the next heading of that level, is the rule. Saving replaces all rules.
-        </p>
-        {dup && <div className="banner error">Two rules use the id {dup}.</div>}
-        <RichEditor
-          value={b.md}
-          onChange={(md) => {
-            b.md = md;
-            update();
-          }}
-          minHeight={360}
-          big
-          label="All rules"
-        />
-        <div className="row-actions">
-          <button className="btn primary" disabled={busy || !!dup} onClick={() => save("md")}>
-            Save as Markdown
-          </button>
-          <button className="btn secondary" disabled={busy || !!dup} onClick={() => save("html")}>
-            Save as rich text
-          </button>
-          <button className="btn secondary" onClick={cancel}>
-            Cancel
-          </button>
-          <span className="muted u-ml-auto">
-            Writes <code className="inline-code">.codegen/rules/rules.md</code> or{" "}
-            <code className="inline-code">rules.html</code>; the profile always keeps the rules as Markdown.
-          </span>
-        </div>
+    <Window className="bulk-modal" labelledBy="be-title" onClose={() => cancel()}>
+      <div className="card-head">
+        <h3 id="be-title">Edit all rules</h3>
+        <Badge>bulk</Badge>
+        <span className="muted">
+          {parsed.length} rules{dirty ? ` · ${added} added · ${changed} changed · ${removed} removed` : ""}
+        </span>
       </div>
-    </div>
+      <p className="wf-desc">
+        Every rule starts with a heading holding its id (<code className="inline-code">## R-001</code>);
+        everything under it, up to the next heading of that level, is the rule. Saving replaces all rules.
+      </p>
+      {dup && <div className="banner error">Two rules use the id {dup}.</div>}
+      <RichEditor
+        value={b.md}
+        onChange={(md) => {
+          b.md = md;
+          update();
+        }}
+        minHeight={360}
+        big
+        label="All rules"
+      />
+      <div className="row-actions">
+        <button className="btn primary" disabled={busy || !!dup} onClick={() => save("md")}>
+          Save as Markdown
+        </button>
+        <button className="btn secondary" disabled={busy || !!dup} onClick={() => save("html")}>
+          Save as rich text
+        </button>
+        <button className="btn secondary" onClick={cancel}>
+          Cancel
+        </button>
+        <span className="muted u-ml-auto">
+          Writes <code className="inline-code">.codegen/rules/rules.md</code> or{" "}
+          <code className="inline-code">rules.html</code>; the profile always keeps the rules as Markdown.
+        </span>
+      </div>
+    </Window>
   );
 }
 

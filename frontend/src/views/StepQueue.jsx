@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, toast, errMsg, approverName } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Badge, Spinner, useEvery } from "../ui.jsx";
 import { askText } from "../Dialog.jsx";
 import { ago } from "../lib/time.js";
 
@@ -45,11 +45,7 @@ export function StepQueue({ step }) {
     load();
   }, [step.id, step.status, step.lastRun, S.ws?.root]);
   // while its runs go on, the items change between step events
-  useEffect(() => {
-    if (!v?.running && step.status !== "running") return;
-    const t = setInterval(load, 1500);
-    return () => clearInterval(t);
-  }, [v?.running, step.status, step.id]);
+  useEvery(v?.running || step.status === "running" ? 1500 : 0, load, [step.id]);
   if (!v?.tracked || !v.items.length) return null;
   const tasks = v.kind === "task";
   const act = async (fn, ok) => {
@@ -97,7 +93,7 @@ export function StepQueue({ step }) {
         <h3>
           {tasks ? "Tasks" : "Requirements"} · {v.items.length - v.open} of {v.items.length} done
         </h3>
-        {v.approved && <span className="badge badge-ok">approved</span>}
+        {v.approved && <Badge tone="ok">approved</Badge>}
       </div>
       <p className="muted sq-intro">
         {WHAT[step.id]} The step is approved only when every {tasks ? "task" : "requirement"} is done or
@@ -224,15 +220,11 @@ export function StepQueue({ step }) {
               className={"sq-item sq-" + x.state + (v.current?.includes(x.id) ? " is-current" : "")}
             >
               <code className="req-id">{x.id}</code>
-              {x.p && (
-                <span className="badge" title="Marked [P]: may run alongside other [P] tasks">
-                  P
-                </span>
-              )}
-              <span className={"badge " + cls} title={x.by ? "by " + x.by : undefined}>
-                {x.state === "running" && <span className="spinner" />} {l}
+              {x.p && <Badge title="Marked [P]: may run alongside other [P] tasks">P</Badge>}
+              <Badge className={cls} title={x.by ? "by " + x.by : undefined}>
+                {x.state === "running" && <Spinner />} {l}
                 {x.verified && " ✓"}
-              </span>
+              </Badge>
               <span className="sq-text" title={[x.text, x.evidence].filter(Boolean).join("\n")}>
                 {x.text}
                 {tasks && x.links?.length > 0 && <span className="muted"> · {x.links.join(" ")}</span>}

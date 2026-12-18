@@ -4,7 +4,7 @@
 // Playground, where the tool can be improved by talking it through.
 import { useState } from "react";
 import { S, fmtMs } from "../../store.js";
-import { Icon, Pill } from "../../ui.jsx";
+import { Icon, Pill, Badge } from "../../ui.jsx";
 import { CopyButton } from "../../CopyButton.jsx";
 import { lineDiff, diffCount, kindWord, playgroundPrompt } from "./toolHistory.js";
 import { openToolChat } from "../Playground.jsx";
@@ -126,7 +126,7 @@ export function DecisionLog({ tb }) {
     <div className="card dl">
       <div className="card-head">
         <h3>How it was decided</h3>
-        <span className="badge">{h.length}</span>
+        <Badge>{h.length}</Badge>
         {!tb.ro && tb.draft && (
           <button
             className="btn secondary u-ml-auto"

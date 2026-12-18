@@ -2,7 +2,7 @@ import { useState } from "react";
 import { backend } from "../api/backend.js";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { S, update } from "../store.js";
-import { Tabs } from "../ui.jsx";
+import { Tabs, Badge } from "../ui.jsx";
 import { resolveTheme, applyAppearance, ALL_THEMES, ALL_SKINS } from "../theme.js";
 import { FAMILIES, ANDROID_SEEDS, UI_FONTS, CODE_FONTS } from "../lib/palettes.js";
 import { agentLabel } from "./Setup.jsx";
@@ -185,7 +185,7 @@ export function Appearance() {
                         Light
                       </button>
                     </div>
-                    {custom && <span className="badge badge-ok">in use</span>}
+                    {custom && <Badge tone="ok">in use</Badge>}
                   </div>
                   <p className="muted u-mt6">
                     Material You builds the whole scheme (buttons, containers, surfaces, outlines and code
@@ -230,7 +230,10 @@ export function Appearance() {
                       checked={a.skin === s.id}
                       onChange={() => set("skin", s.id)}
                     />
-                    <b>{s.name}</b>
+                    <b>
+                      {s.name}
+                      {s.isNew && <Badge tone="new">New</Badge>}
+                    </b>
                     <span className="muted">{s.note}</span>
                     <span className="sample-row" aria-hidden="true">
                       <span className="sample-btn">Run</span>
@@ -326,8 +329,8 @@ export function Appearance() {
                 </span>
               </div>
               <p className="muted u-mt6">
-                Roboto, Roboto Mono, Mona Sans, Inter and JetBrains Mono ship with the app (SIL Open Font
-                License), so they work offline.
+                Roboto, Roboto Mono, Mona Sans, Inter, Manrope and JetBrains Mono ship with the app (SIL Open
+                Font License), so they work offline.
               </p>
             </div>
           </>

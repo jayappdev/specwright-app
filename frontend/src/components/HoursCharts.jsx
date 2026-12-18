@@ -5,6 +5,7 @@
 // read as less solid. Bars grow in once, unless reduced motion is asked for.
 import { useState } from "react";
 import { hoursBySource, hoursRange, money, ratioText } from "../views/metricsValue.js";
+import { Badge } from "../ui.jsx";
 
 const fmtH = (v) => (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1)) + " h";
 const pct = (v) => Math.round(v * 100) + "%";
@@ -183,9 +184,9 @@ export function FlowHours({ flows }) {
             <div className="hc-flow-name">
               <span title={f.name}>{f.name}</span>
               {f.from && (
-                <span className={"badge " + (est ? "mx-badge-est" : "mx-badge-owner")}>
+                <Badge className={est ? "mx-badge-est" : "mx-badge-owner"}>
                   {est ? "estimated" : "owner-set"}
-                </span>
+                </Badge>
               )}
             </div>
             <div className="hc-flow-track">

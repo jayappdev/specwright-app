@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { register } from "../shortcuts.js";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, Tabs } from "../ui.jsx";
+import { Icon, Tabs, Spinner } from "../ui.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { FileLink } from "../FileLinks.jsx";
 import { ago } from "../lib/time.js";
@@ -319,7 +319,7 @@ export function CondenseReview({ embedded = false } = {}) {
               </div>
               {!d && (
                 <p className="muted">
-                  <span className="spinner" /> Loading…
+                  <Spinner /> Loading…
                 </p>
               )}
               {d?.error && <div className="banner error">{d.error}</div>}

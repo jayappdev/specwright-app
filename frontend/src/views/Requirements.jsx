@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, EmptyState, Skeleton } from "../ui.jsx";
+import { Icon, EmptyState, Skeleton, Badge } from "../ui.jsx";
 import { FilterChips } from "../Pager.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { ago } from "../lib/time.js";
@@ -204,10 +204,10 @@ function Traceability({ rep }) {
                     )}
                   </td>
                   <td>
-                    <span className={"badge tr-st tr-st-" + x.status}>
+                    <Badge className={"tr-st tr-st-" + x.status}>
                       {STATUS[x.status] || x.status}
                       {x.supersededBy ? ` by ${x.supersededBy}` : ""}
-                    </span>
+                    </Badge>
                   </td>
                   <td>
                     <Ids ids={x.design} empty={m.hasPlan ? "missing" : "—"} />
@@ -268,11 +268,9 @@ function Item({ it, active }) {
       <div className="req-head">
         <code className="req-id">{it.id}</code>
         {it.kind === "requirement" && !gone && !it.status && (
-          <span className={"badge" + (it.pattern ? "" : " badge-warn")}>
-            {PATTERNS[it.pattern] || "No EARS pattern"}
-          </span>
+          <Badge tone={it.pattern ? undefined : "warn"}>{PATTERNS[it.pattern] || "No EARS pattern"}</Badge>
         )}
-        {gone && <span className="badge">removed {ago(it.removed)}</span>}
+        {gone && <Badge>removed {ago(it.removed)}</Badge>}
         {!gone && it.changed && (
           <span className="muted req-when" title={new Date(it.changed).toLocaleString()}>
             changed {ago(it.changed)}
@@ -528,12 +526,9 @@ function FeatureRequirements() {
                           {it.links?.length > 0 ? (
                             <span className="muted">{it.links.join(", ")}</span>
                           ) : (
-                            <span
-                              className="badge badge-warn"
-                              title="Name the requirements it changes, e.g. (FR-004)"
-                            >
+                            <Badge tone="warn" title="Name the requirements it changes, e.g. (FR-004)">
                               no requirement named
-                            </span>
+                            </Badge>
                           )}
                         </div>
                         <p className="req-text">{it.text}</p>

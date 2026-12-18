@@ -13,7 +13,7 @@
 //                   section by section (KBSections.jsx)
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Spinner } from "../ui.jsx";
 import { askFields, confirmDialog } from "../Dialog.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { ago } from "../lib/time.js";
@@ -153,7 +153,7 @@ export function CondenseRow({ kb }) {
   if (st?.running)
     return (
       <div className="kc-row" aria-live="polite">
-        <span className="spinner" />
+        <Spinner />
         <span>
           Condensing: {st.done || 0} of {st.total || "…"} document{st.total === 1 ? "" : "s"} done
           {st.callsPlan > 0 && (
@@ -242,7 +242,7 @@ export function CondensedView({ d, kb, onChanged }) {
   if (!d)
     return (
       <p className="muted">
-        <span className="spinner" /> Loading…
+        <Spinner /> Loading…
       </p>
     );
   if (d.error && !d.markdown) return <div className="banner error">{d.error}</div>;

@@ -3,7 +3,7 @@ import { ModelPicker } from "../ModelPicker.jsx";
 import { backend } from "../api/backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg, usageOf, fmtK, fmtMs, fmtCredits } from "../store.js";
-import { Icon, Pill, Chip, ListHead } from "../ui.jsx";
+import { Icon, Pill, Chip, ListHead, Spinner } from "../ui.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { toolCalls, stateOf } from "./Playground.jsx";
 import { loadPackages } from "./Packages.jsx";
@@ -383,7 +383,7 @@ function Assistant({ onHide }) {
                     className={"fa-step" + (c.res && !c.res.ok ? " is-error" : "")}
                     title={c.call.summary}
                   >
-                    {!c.res ? <span className="spinner" /> : null}
+                    {!c.res ? <Spinner /> : null}
                     {name}
                     {arg ? (
                       <>
@@ -557,7 +557,7 @@ export function Files() {
                 )}
               </h3>
               {c.running ? (
-                <span className="spinner" />
+                <Spinner />
               ) : (
                 <Pill s={c.ok ? "done" : "failed"} label={c.ok ? "Passed" : "Failed"} />
               )}

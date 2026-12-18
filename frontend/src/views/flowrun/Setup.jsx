@@ -4,7 +4,7 @@ import { resolveDate } from "../../lib/dates.js";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, kcName, isWindows } from "../../store.js";
-import { Icon, Crumbs } from "../../ui.jsx";
+import { Icon, Crumbs, Badge } from "../../ui.jsx";
 import { openFlowInDesigner } from "../flows/model.jsx";
 import { AttachBar, DropZone, onPasteAttach, onPasteFiles } from "../../Attachments.jsx";
 import { AIActions, Commands, frs, isChatflow, loadFlow, start, openRunnerWindow } from "./model.jsx";
@@ -307,18 +307,16 @@ function InputField({ i }) {
 }
 
 const VIA = {
-  env: (c) => <span className="badge badge-ok">${c.env} is set</span>,
+  env: (c) => <Badge tone="ok">${c.env} is set</Badge>,
   keychain: () => (
-    <span className="badge badge-ok">
+    <Badge tone="ok">
       <Icon.lock /> in the keychain
-    </span>
+    </Badge>
   ),
-  session: () => <span className="badge badge-ok">entered this session</span>,
-  optional: () => <span className="badge">optional · not set</span>,
-  ask: () => <span className="badge">will ask when needed</span>,
-  missing: (c) => (
-    <span className="badge badge-warn">{c.source === "env" ? "$" + c.env + " not set" : "no value"}</span>
-  ),
+  session: () => <Badge tone="ok">entered this session</Badge>,
+  optional: () => <Badge>optional · not set</Badge>,
+  ask: () => <Badge>will ask when needed</Badge>,
+  missing: (c) => <Badge tone="warn">{c.source === "env" ? "$" + c.env + " not set" : "no value"}</Badge>,
 };
 
 function Credentials() {
@@ -392,7 +390,7 @@ function Credentials() {
       <div className="card-head">
         <Icon.lock />
         <h3>Credentials</h3>
-        <span className="badge">{r.creds.filter((c) => !c.optional).length}</span>
+        <Badge>{r.creds.filter((c) => !c.optional).length}</Badge>
       </div>
       <p className="wf-desc">
         The flow's tools need these. Each is read from the session, the environment variable or the system
@@ -722,7 +720,7 @@ export function Setup() {
         <div className="card-head">
           <Icon.inputs />
           <h3>Inputs</h3>
-          <span className="badge">{f.inputs.length}</span>
+          <Badge>{f.inputs.length}</Badge>
         </div>
         {isChatflow(f) && (
           <RecentArgs

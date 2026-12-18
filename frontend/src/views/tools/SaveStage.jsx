@@ -1,7 +1,7 @@
 // Tools › Save: save a tool to the project, publish a managed one (admin),
 // or approve a Copilot extension's tool.
 import { S } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Badge } from "../../ui.jsx";
 import { approveCopilotTool } from "../CopilotExts.jsx";
 import { saveTool } from "./model.jsx";
 
@@ -41,7 +41,7 @@ export function PublishStage({ tb, d, set }) {
       <div className="card-head">
         <Icon.lock />
         <h3>Publish as a managed tool</h3>
-        <span className="badge badge-warn">admin</span>
+        <Badge tone="warn">admin</Badge>
       </div>
       <p className="wf-desc">
         Managed tools are global: every project in this app can use them, and regular users can run and test
@@ -66,10 +66,10 @@ export function PublishStage({ tb, d, set }) {
         <dd>
           {passed ? (
             <>
-              <span className="badge badge-ok">passed</span> {tb.testPrompt}
+              <Badge tone="ok">passed</Badge> {tb.testPrompt}
             </>
           ) : (
-            <span className="badge badge-warn">not passed</span>
+            <Badge tone="warn">not passed</Badge>
           )}
         </dd>
         <dt>Signed by</dt>
@@ -152,10 +152,10 @@ export function SaveStage({ tb, d, set }) {
         <dd>
           {passed ? (
             <>
-              <span className="badge badge-ok">passed</span> {tb.testPrompt}
+              <Badge tone="ok">passed</Badge> {tb.testPrompt}
             </>
           ) : (
-            <span className="badge badge-warn">not passed</span>
+            <Badge tone="warn">not passed</Badge>
           )}
         </dd>
         <dt>Approval</dt>

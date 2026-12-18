@@ -1,0 +1,184 @@
+/* Spatial canvas style: the Flows section (plan §6). Every rule is scoped
+   to the style, so the other styles keep their layout. The designer
+   follows the "Canvas and inspector" template: a floating top bar, the
+   steps palette and the inspector as floating panels beside the canvas,
+   and the canvas tools as a floating bar. */
+
+/* ---- designer ---- */
+:root[data-skin="spatial"] .fl-main {
+  gap: var(--gap);
+  padding: 0 0 4px;
+}
+:root[data-skin="spatial"] .fl-bar {
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .fl-bar .btn {
+  height: 34px;
+}
+:root[data-skin="spatial"] .fl-name {
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .fl-work {
+  gap: var(--gap);
+}
+:root[data-skin="spatial"] .fl-palette,
+:root[data-skin="spatial"] .fl-inspector {
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow);
+  animation: sp-scale-in 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .fl-palette:not(.rail) {
+  padding: 12px 8px;
+}
+:root[data-skin="spatial"] .fl-inspector {
+  padding: 16px 18px 24px;
+}
+:root[data-skin="spatial"] .fl-insp-head {
+  border-bottom: 0;
+}
+:root[data-skin="spatial"] .fl-pal-item {
+  border-radius: 8px;
+}
+:root[data-skin="spatial"] .fl-palette:is(:not(.rail), .rail:hover, .rail:focus-within) .fl-pal-head,
+:root[data-skin="spatial"] .fl-pal-cat > .tree-folder {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* the canvas lies on the app's own dotted background */
+:root[data-skin="spatial"] .fl-canvas {
+  background: transparent;
+  border-radius: var(--sp-r-panel);
+}
+:root[data-skin="spatial"] .fl-zoom {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow-lift);
+}
+/* steps: white cards with a soft shadow; the selected one has the accent ring */
+:root[data-skin="spatial"] .fl-node {
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-shadow);
+  transition:
+    box-shadow 0.16s var(--sp-ease),
+    transform 0.16s var(--sp-ease);
+}
+:root[data-skin="spatial"] .fl-node:hover {
+  box-shadow: var(--sp-shadow-lift);
+}
+:root[data-skin="spatial"] .fl-node.sel {
+  border-color: var(--sp-accent);
+  box-shadow:
+    0 0 0 3px var(--sp-accent-soft),
+    var(--sp-shadow-lift);
+}
+/* the inspector's sections read as one panel, folded parts as quiet rows */
+:root[data-skin="spatial"] .insp-sec {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] .insp-sec > summary {
+  font-weight: 700;
+}
+
+/* ---- the flow list (no flow open) and Start ---- */
+:root[data-skin="spatial"] .fl-lib-view .card,
+:root[data-skin="spatial"] .fl-card {
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .fl-card:hover {
+  box-shadow: var(--sp-shadow-lift);
+  transform: translateY(-1px);
+}
+
+/* In a narrow window the designer bar keeps to one line: the spacer may
+   shrink to nothing and the flow name gives up a little width (the whole
+   name is still there when you click into it), so the ⋯ menu does not drop
+   onto a second line under the bar. */
+@media (max-width: 999px) {
+  :root[data-skin="spatial"] .fl-bar .status-spacer {
+    min-width: 0;
+  }
+  :root[data-skin="spatial"] .fl-bar .fl-name {
+    width: 120px;
+    min-width: 0;
+  }
+}
+
+/* The AI flow wizard: a floating window whose phases read as one stepper
+   line, as in the wireframe: a green tick for a phase you have been through,
+   the accent for the one you are on, a line joining them. The phases are
+   still buttons, so you can step back to any phase you have reached. */
+:root[data-skin="spatial"] .fwz {
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow-lift);
+  animation: sp-scale-in 0.18s var(--sp-ease);
+}
+:root[data-skin="spatial"] .fwz-steps {
+  gap: 0;
+  align-items: center;
+  padding: 6px 16px 12px;
+  border-bottom-color: var(--sp-line);
+}
+:root[data-skin="spatial"] .fwz-steps li {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+:root[data-skin="spatial"] .fwz-steps li:last-child {
+  flex: none;
+}
+:root[data-skin="spatial"] .fwz-steps li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  margin: 0 8px;
+  border-radius: 2px;
+  background: var(--sp-line);
+}
+:root[data-skin="spatial"] .fwz-steps li.reached:not(.on):not(:last-child)::after {
+  background: var(--ok, #1a7f37);
+}
+:root[data-skin="spatial"] .fwz-steps button {
+  border: 0;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+:root[data-skin="spatial"] .fwz-steps li.on button {
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .fwz-num {
+  width: 22px;
+  height: 22px;
+  font-weight: 700;
+  border-color: var(--sp-line);
+}
+:root[data-skin="spatial"] .fwz-steps li.reached:not(.on) .fwz-num {
+  background: var(--ok, #1a7f37);
+  border-color: var(--ok, #1a7f37);
+  color: #fff;
+  font-size: 0;
+}
+:root[data-skin="spatial"] .fwz-steps li.reached:not(.on) .fwz-num::before {
+  content: "✓";
+  font-size: 12px;
+}
+:root[data-skin="spatial"] .fwz-steps li.on .fwz-num {
+  background: var(--sp-accent);
+  border-color: var(--sp-accent);
+  color: #fff;
+}

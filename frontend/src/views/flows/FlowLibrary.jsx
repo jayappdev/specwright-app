@@ -5,7 +5,7 @@ import { FlowFilterBar, FlowGroup, FlowTagChips, flowFilter, groupFlows } from "
 import { dragProps } from "../../listLayout.jsx";
 import { S, update, featureOn } from "../../store.js";
 import { Pager, FilterChips, countBy, pageGroups } from "../../Pager.jsx";
-import { Icon, Skeleton } from "../../ui.jsx";
+import { Icon, Skeleton, Badge } from "../../ui.jsx";
 import { ago } from "../../lib/time.js";
 import { openTryVersion } from "../flowrun/Rerun.jsx";
 
@@ -21,15 +21,11 @@ function FlowCard({ x, list, onOpen, onRun }) {
           <span className="fl-card-top">
             <b>{x.name}</b>
             {x.chat && (
-              <span className="badge badge-info" title="A Chatflow: chatted with on the Chats screen">
+              <Badge tone="info" title="A Chatflow: chatted with on the Chats screen">
                 chat
-              </span>
+              </Badge>
             )}
-            {x.revision > 1 && (
-              <span className="badge" title={"A version of " + parent}>
-                v{x.revision}
-              </span>
-            )}
+            {x.revision > 1 && <Badge title={"A version of " + parent}>v{x.revision}</Badge>}
           </span>
           {x.description && <span className="fl-card-desc">{x.description}</span>}
           <span className="fl-card-meta">

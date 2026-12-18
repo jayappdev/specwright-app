@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Badge } from "../ui.jsx";
 import { FileLink } from "../FileLinks.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { fmtSize } from "../Attachments.jsx";
@@ -141,7 +141,7 @@ export function CopilotExtTiles() {
                     <CopilotGlyph />
                     <span className="tool-lang">CP</span>
                   </span>
-                  <span className={"badge cx-badge cx-" + (toneOf(x) || "none")}>{statusOf(x)}</span>
+                  <Badge className={"cx-badge cx-" + (toneOf(x) || "none")}>{statusOf(x)}</Badge>
                 </div>
                 <b className="tt-name">{x.name}</b>
                 {x.desc && <small className="tt-desc">{x.desc}</small>}
@@ -270,8 +270,8 @@ export function CopilotExtView() {
           </span>{" "}
           {x.name}
         </h1>
-        <span className="badge">{user ? "your extension" : "project extension"}</span>
-        <span className={"badge cx-badge cx-" + (toneOf(x) || "none")}>{statusOf(x)}</span>
+        <Badge>{user ? "your extension" : "project extension"}</Badge>
+        <Badge className={"cx-badge cx-" + (toneOf(x) || "none")}>{statusOf(x)}</Badge>
       </header>
 
       <div className="card cx-hero">
@@ -293,9 +293,9 @@ export function CopilotExtView() {
           <dd>
             {deps.length ? (
               deps.map(([k, v]) => (
-                <span key={k} className="badge cx-dep">
+                <Badge key={k} className="cx-dep">
                   {k}@{v}
-                </span>
+                </Badge>
               ))
             ) : (
               <span className="muted">none</span>
@@ -366,7 +366,7 @@ export function CopilotExtView() {
       <div className="card">
         <div className="card-head">
           <h3>Tools it adds</h3>
-          <span className="badge">{x.tools.length}</span>
+          <Badge>{x.tools.length}</Badge>
         </div>
         {x.tools.length ? (
           <ul className="cx-tools">
@@ -436,10 +436,10 @@ export function CopilotToolReview({ d, onNext }) {
         <div className="card-head">
           <CopilotGlyph />
           <h3>Copilot extension tool</h3>
-          <span className="badge badge-info">Node.js</span>
-          <span className={"badge cx-badge cx-" + (needs ? "warn" : "ok")}>
+          <Badge tone="info">Node.js</Badge>
+          <Badge className={"cx-badge cx-" + (needs ? "warn" : "ok")}>
             {needs ? "needs approval" : d.status === "tested" ? "tested" : "approved"}
-          </span>
+          </Badge>
         </div>
         <dl className="kv">
           <dt>Name</dt>
@@ -565,9 +565,9 @@ function ProjectToolsCard({ x }) {
     <div className={"card" + (needs ? " cx-needs" : "")}>
       <div className="card-head">
         <h3>As project tools</h3>
-        <span className={"badge cx-badge cx-" + (needs ? "warn" : "ok")}>
+        <Badge className={"cx-badge cx-" + (needs ? "warn" : "ok")}>
           {needs ? "needs approval" : "available to agents and flows"}
-        </span>
+        </Badge>
       </div>
       <p className="wf-desc">
         {needs

@@ -7,7 +7,7 @@ import { Pane } from "../Pane.jsx";
 import { HideListButton, ListRail, listHidden } from "../components/ListPane.jsx";
 import { loadLayout } from "../listLayout.jsx";
 import { S, update } from "../store.js";
-import { Icon, ListHead } from "../ui.jsx";
+import { Icon, ListHead, Badge } from "../ui.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { BuiltinList, BuiltinView, builtinsVisible } from "./Builtins.jsx";
 import { CopilotExtList, CopilotExtView, CopilotToolReview } from "./CopilotExts.jsx";
@@ -241,9 +241,9 @@ export function Tools() {
                         : "New tool"}
                 </h1>
                 {(tb.admin || tb.ro) && (
-                  <span className={"badge " + (tb.admin ? "badge-warn" : "")}>
+                  <Badge tone={tb.admin ? "warn" : undefined}>
                     <Icon.lock /> {tb.admin ? "admin mode" : "read-only"}
-                  </span>
+                  </Badge>
                 )}
                 {tb.editing && !tb.admin && !tb.ro && (d?.kind || "script") === "script" && (
                   <button

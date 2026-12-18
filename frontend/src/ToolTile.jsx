@@ -6,6 +6,7 @@
 // from the theme's terminal palette, so they suit every theme.
 import { useEffect } from "react";
 import { reliability, loadToolStats } from "./toolStats.js";
+import { Badge } from "./ui.jsx";
 
 const svg = (children) =>
   function CatIcon() {
@@ -236,20 +237,19 @@ export function ToolIcon({ t, size = 40 }) {
 function Status({ t }) {
   if (t.managed)
     return (
-      <span className={"badge " + (t.managed.status === "verified" ? "badge-info" : "badge-warn")}>
+      <Badge tone={t.managed.status === "verified" ? "info" : "warn"}>
         {t.managed.status === "verified" ? "v" + t.managed.version : "blocked"}
-      </span>
+      </Badge>
     );
   const s = t.status || "";
   return (
-    <span
+    <Badge
       className={
-        "badge " +
-        (s === "tested" ? "badge-ok" : s === "in review" || s === "needs approval" ? "badge-warn" : "")
+        s === "tested" ? "badge-ok" : s === "in review" || s === "needs approval" ? "badge-warn" : ""
       }
     >
       {s}
-    </span>
+    </Badge>
   );
 }
 

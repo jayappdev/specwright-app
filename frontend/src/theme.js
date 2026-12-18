@@ -2,6 +2,7 @@
 import { THEMES as GITHUB } from "./themes.generated.js";
 import { SKINS as BASE_SKINS } from "./themes.generated.js";
 import { PALETTE_THEMES, materialTheme, EXTRA_SKINS, UI_FONTS, CODE_FONTS } from "./lib/palettes.js";
+import { styleColors } from "./lib/spatial.js";
 
 // Every skin: Workbench, Console, Paper, Material and Copilot.
 export const ALL_SKINS = [...BASE_SKINS, ...EXTRA_SKINS];
@@ -20,8 +21,9 @@ export function resolveTheme(id) {
 
 export function applyAppearance(a) {
   const t = resolveTheme(a.theme),
-    r = document.documentElement;
-  for (const [k, v] of Object.entries(t.ui)) r.style.setProperty(k, v);
+    r = document.documentElement,
+    colors = styleColors(t, a.skin);
+  for (const [k, v] of Object.entries(colors)) r.style.setProperty(k, v);
   r.style.colorScheme = t.type;
   r.dataset.mode = t.type; // light | dark: charts pick their colour steps by it
   r.dataset.theme = t.id;
@@ -35,7 +37,7 @@ export function applyAppearance(a) {
   else r.style.removeProperty("--font-ui");
   if (code) r.style.setProperty("--font-mono", code);
   else r.style.removeProperty("--font-mono");
-  document.body.style.background = t.ui["--bg"];
+  document.body.style.background = colors["--bg"];
 }
 
 export function onSystemThemeChange(cb) {

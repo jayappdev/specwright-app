@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../lib/labels.js";
 import { backend } from "../api/backend.js";
 import { openFlowGuide } from "./FlowGuide.jsx";
-import { EmptyState, RefreshButton, usePoll, ListHead, Skeleton } from "../ui.jsx";
+import { EmptyState, RefreshButton, usePoll, ListHead, Skeleton, Badge, useClock } from "../ui.jsx";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg, usageOf, fmtK, fmtMs, isCopilot, refreshExtensions } from "../store.js";
 import { Pill } from "../ui.jsx";
@@ -36,12 +36,7 @@ function Sidebar({ st }) {
     u = st.usage || {},
     ev = usageOf(evs);
   const pct = Math.round(runProgress(st) * 100); // the same measure as the simple view
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!LIVE.includes(st.status)) return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, [st.status]);
+  useClock(LIVE.includes(st.status));
   const elapsed = (st.ended ? Date.parse(st.ended) : Date.now()) - Date.parse(st.started);
   const tokens = Math.max(u.input_tokens + u.output_tokens || 0, ev.in + ev.out);
   const M = ({ v, l }) => (
@@ -309,7 +304,7 @@ export function FlowRun() {
                               .sort((a, b) => a - b)[0];
                             return next ? (
                               <small className="fr-next">
-                                <span className="badge badge-sched">scheduled</span> next{" "}
+                                <Badge className="badge-sched">scheduled</Badge> next{" "}
                                 {next.toLocaleString([], {
                                   weekday: "short",
                                   hour: "2-digit",
@@ -322,7 +317,7 @@ export function FlowRun() {
                             .filter((q) => q.flow === f.id)
                             .map((q) => (
                               <small key={q.id} className="fr-queued">
-                                <span className="badge">waiting</span>{" "}
+                                <Badge>waiting</Badge>{" "}
                                 <span title={q.why}>
                                   {q.triggerName}
                                   {q.attempt ? ` · retry ${q.attempt}` : ""}
@@ -355,11 +350,13 @@ export function FlowRun() {
                                 <span title={new Date(x.started).toLocaleString()}>
                                   {ago(x.started)}
                                   {(x.kind === "flow-trial" || S.flowRuns[x.id]?.trial) && (
-                                    <span className="badge badge-info u-ml6">trial</span>
+                                    <Badge tone="info" className="u-ml6">
+                                      trial
+                                    </Badge>
                                   )}
                                   {(x.trigger || S.flowRuns[x.id]?.options?.trigger) && (
-                                    <span
-                                      className="badge badge-sched u-ml6"
+                                    <Badge
+                                      className="badge-sched u-ml6"
                                       title={
                                         "Started by " +
                                         (x.triggerName ||
@@ -370,7 +367,7 @@ export function FlowRun() {
                                       {x.trigger ||
                                         TAG[S.flowRuns[x.id]?.options?.trigger?.kind] ||
                                         "trigger"}
-                                    </span>
+                                    </Badge>
                                   )}
                                 </span>
                                 <Pill s={pill(live)} label={STATUS_LABEL[live] || live} />

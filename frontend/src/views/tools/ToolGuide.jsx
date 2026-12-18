@@ -8,6 +8,7 @@ import { ModelPicker } from "../../ModelPicker.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
 import { toolGuideSection } from "../flowGuide.js";
 import { tryExample, openFlowGuide } from "../FlowGuide.jsx";
+import { Badge } from "../../ui.jsx";
 
 const clone = (x) => JSON.parse(JSON.stringify(x ?? null));
 const lines = (s) =>
@@ -117,8 +118,8 @@ export function ToolGuideEditor({ tb, d }) {
     <div className="card">
       <div className="card-head">
         <h3>Guide &amp; examples</h3>
-        {d.guide?.updated && <span className="badge">saved</span>}
-        {st.dirty && <span className="badge badge-warn">not saved</span>}
+        {d.guide?.updated && <Badge>saved</Badge>}
+        {st.dirty && <Badge tone="warn">not saved</Badge>}
       </div>
       <p className="wf-desc">
         How to use <code className="inline-code">{d.name}</code> in a flow, with worked examples. The guide

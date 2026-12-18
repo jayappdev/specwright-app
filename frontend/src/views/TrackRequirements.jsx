@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, errMsg } from "../store.js";
-import { Icon, EmptyState, Skeleton } from "../ui.jsx";
+import { Icon, EmptyState, Skeleton, Badge } from "../ui.jsx";
 import { FilterChips } from "../Pager.jsx";
 import { openPreview } from "../FileLinks.jsx";
 
@@ -49,14 +49,11 @@ function Row({ r }) {
     <li className={"req treq" + (r.kind === "REMOVE" ? " treq-removed" : "")}>
       <div className="req-head">
         <code className="req-id">{r.id}</code>
-        {label && <span className={"badge " + cls}>{label}</span>}
+        {label && <Badge className={cls}>{label}</Badge>}
         {untested && (
-          <span
-            className="badge badge-warn"
-            title="No test covers it: a change could break it without anyone noticing"
-          >
+          <Badge tone="warn" title="No test covers it: a change could break it without anyone noticing">
             No test
-          </span>
+          </Badge>
         )}
         {!r.inBaseline && <span className="muted treq-new">new with this work</span>}
       </div>

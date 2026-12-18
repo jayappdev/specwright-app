@@ -1954,6 +1954,49 @@ export function createMockBackend(methods) {
     for (const ch of JSON.stringify(rest)) h = (Math.imul(31, h) + ch.charCodeAt(0)) | 0;
     return (h >>> 0).toString(16);
   };
+  // The three windows that pause work and ask you something only appear part
+  // way through a run, so the preview can open each on its own to check it
+  // (window.__mockAsk("question" | "permission" | "secret")): the same event
+  // a run sends.
+  if (typeof window !== "undefined")
+    window.__mockAsk = (kind = "question") => {
+      const id = `mock-ask-${kind}-${Date.now()}`;
+      const ev = {
+        question: {
+          type: "question.request",
+          id,
+          title: "A question from the AI",
+          for: "Specify step · Search filters",
+          questions: [
+            {
+              id: "share",
+              question: "Should saved filters be shared with the team?",
+              options: ["Only me", "Whole team"],
+              recommended: ["Only me"],
+            },
+          ],
+          deadline: new Date(Date.now() + 10 * 60e3).toISOString(),
+        },
+        permission: {
+          type: "permission.request",
+          id,
+          tool: "Bash",
+          input: { command: "npm test -- search" },
+          target: "npm test -- search",
+          scope: { kind: "command", value: "npm test" },
+        },
+        secret: {
+          type: "secret.request",
+          id,
+          tool: "github",
+          secrets: [{ name: "GITHUB_TOKEN", desc: "GitHub token" }],
+          reason: "Fetch merged PRs needs it to read the repository.",
+        },
+      }[kind];
+      if (!ev) return false;
+      emit({ ts: now(), summary: ev.type, ...ev });
+      return true;
+    };
   // the browser preview's stand-in for an agent editing a flow file
   // (window.__mockEditFlow("todo-report", { name: "…" })), with the event
   // the file watcher sends
@@ -3153,6 +3196,62 @@ export function createMockBackend(methods) {
   const flowMinutes = (f) =>
     f.minutesSaved ||
     f.nodes.reduce((m, n) => m + ({ tool: 10, ai: 20, merge: 5, transform: 5, output: 5 }[n.type] || 0), 0);
+  // The seeded past runs (fixtures/seed.js) have a run record but no recorded
+  // events, so the preview could list them and then fail with "no flow run" when
+  // you opened one. Build the finished state such a run would have left: every
+  // step done, or, for a failed run, the last step failed and nothing after it.
+  const pastFlowState = (id) => {
+    const r = db.runs.find((x) => x.id === id && x.kind === "flow" && x.state !== "running");
+    const f = r && (db.flows || {})[r.workflow];
+    if (!f) return null;
+    const failed = r.state === "failed";
+    const order = flowOrder(f);
+    const steps = order.map((nid, i) => {
+      const n = f.nodes.find((x) => x.id === nid) || { id: nid };
+      const last = i === order.length - 1;
+      return {
+        id: n.id,
+        title: n.title || n.id,
+        type: n.type,
+        tool: n.tool,
+        status: failed && last ? "failed" : "done",
+        error: failed && last ? "The step stopped with an error in this sample run." : "",
+        attempts: 1,
+        durationMs: 400 + 300 * i,
+        notes: [],
+        usage: {},
+      };
+    });
+    const ended = new Date(Date.parse(r.started) + steps.reduce((a, s) => a + s.durationMs, 0)).toISOString();
+    return {
+      id,
+      flowId: f.id,
+      flowName: f.name,
+      status: failed ? "failed" : "done",
+      error: failed ? steps[steps.length - 1]?.error || "" : "",
+      started: r.started,
+      ended,
+      options: {},
+      outputs: [],
+      usage: {
+        input_tokens: 0,
+        output_tokens: 0,
+        cost_usd: 0,
+        premium_requests: 0,
+        model_calls: 0,
+        tool_calls: 0,
+      },
+      agent: r.agent,
+      model: r.model,
+      pass: 1,
+      passes: 1,
+      item: 1,
+      items: 1,
+      changes: [],
+      minutesSaved: failed ? 0 : flowMinutes(f),
+      steps,
+    };
+  };
   const startFlowRun = (f, o) => {
     const id = newRunId(),
       t0 = Date.now();
@@ -9789,7 +9888,8 @@ export function createMockBackend(methods) {
     async FlowRun(id) {
       const l = flowLive.get(id);
       if (l) return l.redact ? l.redact(l.st) : clone(l.st);
-      const st = [...(db.events[id] || [])].reverse().find((e) => e.type === "flow.state")?.state;
+      const st =
+        [...(db.events[id] || [])].reverse().find((e) => e.type === "flow.state")?.state || pastFlowState(id);
       if (!st) throw new Error(`no flow run "${id}"`);
       return clone({
         ...st,

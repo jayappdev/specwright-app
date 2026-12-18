@@ -490,3 +490,13 @@
   width: 72px;
   margin-right: 4px;
 }
+/* A windowed table draws only the rows on screen, so each row keeps one
+   height: one line, the whole value in the cell's tooltip. */
+.cv-table.windowed td {
+  height: 28px;
+  max-width: 320px;
+  padding-block: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -12,7 +12,7 @@ const RUN_STATE = {
 import { backend } from "../api/backend.js";
 import { Pane } from "../Pane.jsx";
 import { S, update, toast, errMsg, fmtK } from "../store.js";
-import { Pill, RefreshButton, usePoll, ListHead, Skeleton, EmptyState, Icon } from "../ui.jsx";
+import { Pill, RefreshButton, usePoll, ListHead, Skeleton, EmptyState, Icon, Badge } from "../ui.jsx";
 import { RunPanel } from "../components/RunPanel.jsx";
 import { continueInPlayground } from "./Playground.jsx";
 import { ago } from "../lib/time.js";
@@ -235,9 +235,9 @@ function RunItem({ r, inJob }) {
           {!inJob && <span className={"pg-turn-kind k-" + runKind(r)}>{RUN_KIND[runKind(r)]}</span>}{" "}
           <b>{inJob ? r.ask || r.title : r.title || (runKind(r) === "flow" ? r.workflow : r.step)}</b>
           {r.trigger && (
-            <span className="badge badge-sched u-ml6" title={"Started by " + (r.triggerName || "a trigger")}>
+            <Badge className="badge-sched u-ml6" title={"Started by " + (r.triggerName || "a trigger")}>
               {r.trigger}
-            </span>
+            </Badge>
           )}
         </span>
         <Pill s={r.state} />
@@ -594,7 +594,7 @@ function RunHoursLine({ id, state }) {
     <span className="run-hours" title={h.how}>
       <Icon.metrics /> <b>{h.hours ? (+h.hours.toFixed(2)).toString() + " h saved" : "0 h saved"}</b>
       <span className="muted"> · {h.how}</span>
-      {tag && <span className="badge">{tag}</span>}
+      {tag && <Badge>{tag}</Badge>}
       {h.ask && (
         <button
           className="link"

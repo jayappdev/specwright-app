@@ -89,7 +89,13 @@ agent · workflow · session · flow · flowrun · extension · builtin · store
 
 - `frontend/src/App.jsx` holds the screens (`VIEWS`, `SECTIONS`), the sidebar and the global dialogs.
 - `store.js` is the one store: a mutable object `S`, `update()` to re-render, and the handlers of backend events.
+  - A plain `update()` redraws the whole app. `update("canvas")` or `update("designer")` redraws only the components that follow that area with `useArea` (the Flow designer, its canvas), for changes made many times a second: a drag, typing in the inspector. An untagged update always redraws everything, so tagging is only ever an optimisation.
+  - `useStore(select)` redraws a `memo` component only when the values it selects change (compared one level deep).
+  - Repeating work runs on one timer, `lib/poller.js`: `usePoll` (lists that reload, and once more when the window comes back to the front), `useEvery` and `useClock` (a run's elapsed time) in `ui.jsx`. Do not add a `setInterval`.
+  - Screens most visits never open (Metrics, Dashboards, History, Admin and a few more) load on first use: `later()` in `App.jsx`.
+  - Long lists draw only the rows on screen with `useWindowed` (`ui/parts.jsx`, maths in `lib/windowing.js`), as the data tables in `ContentView.jsx` do.
 - `views/` are the screens; `components/` and the root hold shared pieces. There is no router and no state library.
+- `ui/parts.jsx` holds the shared parts (Badge, Spinner, Window, Drawer, Field, ListRow, StateView, Stepper, Toolbar, SearchBox, SidePanel, Kbd); `ui.jsx` re-exports them beside Modal, Tabs, Menu and the rest, so a screen imports every part from `ui.jsx`. A part takes words and data, never colours or sizes. `frontend/scripts/parts-check.mjs` (part of `npm run lint`) fails on a hand-made badge, spinner, tab row or dialog scrim.
 - `api/` is the way to the backend: `backend.js`, the generated method list and types (`make api`), and `mockBackend.js` with its `mock/` data, which stands in for the Hub in the browser preview and is loaded only there.
 - `lib/` holds plain helpers, each with its test next to it. A `lib/` file imports only other `lib/` files: no store, no backend, no components.
 - The layout is moving, one area at a time (M10 in `docs/backlog/2026-12-14-whole-project-review.md`), towards `state/` (the store, a file per feature), `features/<name>/` (a screen and its parts) and `ui/` (shared components). Until then, new files go in `api/`, `lib/`, `views/` or `components/`, never the `src` root: `frontend/scripts/layout.mjs` (part of `npm run lint`) lists the files still in the root and fails on a new one.

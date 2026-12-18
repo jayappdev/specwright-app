@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, EmptyState } from "../ui.jsx";
+import { Icon, EmptyState, Badge } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { ago } from "../lib/time.js";
 import { openGitHubImport } from "../components/GitHubImport.jsx";
@@ -210,16 +210,13 @@ export function Skills() {
                     l={l}
                     state={
                       l.managed ? (
-                        <span className="badge badge-ok" title={"Signed by " + l.managed.signer}>
+                        <Badge tone="ok" title={"Signed by " + l.managed.signer}>
                           version {l.managed.version}
-                        </span>
+                        </Badge>
                       ) : (
-                        <span
-                          className="badge"
-                          title="A file in this project only, not published by an admin"
-                        >
+                        <Badge title="A file in this project only, not published by an admin">
                           local copy
-                        </span>
+                        </Badge>
                       )
                     }
                   />
@@ -278,17 +275,15 @@ function SkillCard({ l }) {
   const v = vers()[l.name];
   const use = workflowUse(l);
   const state = l.version ? (
-    <span className="badge badge-ok" title="The skill's folder holds this saved version">
+    <Badge tone="ok" title="The skill's folder holds this saved version">
       version {l.version}
-    </span>
+    </Badge>
   ) : l.versions?.length ? (
-    <span className="badge badge-warn" title="Changed since the last saved version">
+    <Badge tone="warn" title="Changed since the last saved version">
       changed
-    </span>
+    </Badge>
   ) : (
-    <span className="badge" title="No version saved yet">
-      not saved
-    </span>
+    <Badge title="No version saved yet">not saved</Badge>
   );
   return (
     <FileDrop
@@ -379,7 +374,7 @@ function Versions({ l, v }) {
               <tr key={x.version} className={x.current ? "on" : ""}>
                 <td>
                   <b>{x.version}</b>
-                  {x.current && <span className="badge badge-ok">in use</span>}
+                  {x.current && <Badge tone="ok">in use</Badge>}
                 </td>
                 <td className="muted" title={new Date(x.saved).toLocaleString()}>
                   {ago(x.saved)}
