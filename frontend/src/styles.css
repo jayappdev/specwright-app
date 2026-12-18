@@ -162,5 +162,7 @@
 @import "./styles/shell/splash.css" layer(shell);
 @import "./styles/shell/files-fold.css" layer(shell);
 @import "./styles/look/spatial.css" layer(look);
+@import "./styles/look/spatial-templates.css" layer(look);
+@import "./styles/look/spatial-flows.css" layer(look);
 @import "./styles/tool-share.css";
 @import "./styles/utilities.css";

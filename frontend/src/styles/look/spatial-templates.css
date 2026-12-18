@@ -1,0 +1,82 @@
+/* Spatial canvas style: the screen templates (plan §4) that many screens
+   share. Scoped to the style; the screens' own CSS keeps their layout. */
+
+/* ---- List and details: Runs, History, Files, Tools, Ask AI, Chats,
+   Personas. The list is a floating panel; the details lie on the canvas,
+   their cards floating on it. ---- */
+:root[data-skin="spatial"] :is(.files, .hist) {
+  column-gap: var(--gap);
+}
+:root[data-skin="spatial"] :is(.files, .hist) > .ftree,
+:root[data-skin="spatial"] .pe-list {
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  color: var(--fg);
+  box-shadow: var(--sp-shadow);
+  padding: 16px 10px;
+  animation: sp-scale-in 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .pe-list {
+  overflow: auto;
+}
+:root[data-skin="spatial"] :is(.files, .hist) > .fview {
+  padding: 4px 4px 24px;
+}
+:root[data-skin="spatial"] .list-pane-head h1,
+:root[data-skin="spatial"] .pe-list h1 {
+  font-size: 20px;
+  font-weight: 800;
+}
+/* rows in a list: rounded, the open one in the accent's soft tint */
+:root[data-skin="spatial"] .ftree :is(.tree-item, .fr-flow, .hk-row, .tool-row, .run-item) {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] .ftree :is(.tree-item, .hk-row, .run-item):is(.on, .active, [aria-current="true"]) {
+  background: var(--sp-accent-soft);
+  color: var(--sp-accent-text);
+}
+:root[data-skin="spatial"] .ftree input:is([type="search"], .hk-search, .tree-filter) {
+  border-radius: 10px;
+  background: var(--sp-sunken);
+  border-color: transparent;
+}
+:root[data-skin="spatial"] .ftree input:is([type="search"], .hk-search, .tree-filter):focus {
+  background: var(--sp-panel);
+  border-color: var(--sp-accent);
+}
+/* the details: cards float on the canvas */
+:root[data-skin="spatial"] .fview > .fview-in > :is(.card, details.card),
+:root[data-skin="spatial"] .fview > :is(.card, details.card) {
+  border: 0;
+  box-shadow: var(--sp-shadow);
+}
+
+/* ---- Gallery: cards in a grid (Flows › Start, Tools, Knowledge) ---- */
+:root[data-skin="spatial"] :is(.tool-tile, .kn-card, .fi-card, .gallery-card) {
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-shadow);
+  transition:
+    box-shadow 0.18s var(--sp-ease),
+    transform 0.18s var(--sp-ease);
+}
+:root[data-skin="spatial"] :is(.tool-tile, .kn-card, .fi-card, .gallery-card):hover {
+  box-shadow: var(--sp-shadow-lift);
+  transform: translateY(-1px);
+}
+
+/* ---- Overview: Home, Metrics, a dashboard. Numbers lead. ---- */
+:root[data-skin="spatial"] :is(.mstat, .db-tile, .home .card) {
+  border-radius: var(--sp-r-card);
+}
+:root[data-skin="spatial"] .mstat b {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* ---- Under 900 px: the list keeps its panel, the gap shrinks ---- */
+@media (max-width: 900px) {
+  :root[data-skin="spatial"] :is(.files, .hist) {
+    column-gap: 10px;
+  }
+}

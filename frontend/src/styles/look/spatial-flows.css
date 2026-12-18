@@ -1,0 +1,103 @@
+/* Spatial canvas style: the Flows section (plan §6). Every rule is scoped
+   to the style, so the other styles keep their layout. The designer
+   follows the "Canvas and inspector" template: a floating top bar, the
+   steps palette and the inspector as floating panels beside the canvas,
+   and the canvas tools as a floating bar. */
+
+/* ---- designer ---- */
+:root[data-skin="spatial"] .fl-main {
+  gap: var(--gap);
+  padding: 0 0 4px;
+}
+:root[data-skin="spatial"] .fl-bar {
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .fl-bar .btn {
+  height: 34px;
+}
+:root[data-skin="spatial"] .fl-name {
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .fl-work {
+  gap: var(--gap);
+}
+:root[data-skin="spatial"] .fl-palette,
+:root[data-skin="spatial"] .fl-inspector {
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow);
+  animation: sp-scale-in 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .fl-palette:not(.rail) {
+  padding: 12px 8px;
+}
+:root[data-skin="spatial"] .fl-inspector {
+  padding: 16px 18px 24px;
+}
+:root[data-skin="spatial"] .fl-insp-head {
+  border-bottom: 0;
+}
+:root[data-skin="spatial"] .fl-pal-item {
+  border-radius: 8px;
+}
+:root[data-skin="spatial"] .fl-palette:is(:not(.rail), .rail:hover, .rail:focus-within) .fl-pal-head,
+:root[data-skin="spatial"] .fl-pal-cat > .tree-folder {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* the canvas lies on the app's own dotted background */
+:root[data-skin="spatial"] .fl-canvas {
+  background: transparent;
+  border-radius: var(--sp-r-panel);
+}
+:root[data-skin="spatial"] .fl-zoom {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow-lift);
+}
+/* steps: white cards with a soft shadow; the selected one has the accent ring */
+:root[data-skin="spatial"] .fl-node {
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-shadow);
+  transition:
+    box-shadow 0.16s var(--sp-ease),
+    transform 0.16s var(--sp-ease);
+}
+:root[data-skin="spatial"] .fl-node:hover {
+  box-shadow: var(--sp-shadow-lift);
+}
+:root[data-skin="spatial"] .fl-node.sel {
+  border-color: var(--sp-accent);
+  box-shadow:
+    0 0 0 3px var(--sp-accent-soft),
+    var(--sp-shadow-lift);
+}
+/* the inspector's sections read as one panel, folded parts as quiet rows */
+:root[data-skin="spatial"] .insp-sec {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] .insp-sec > summary {
+  font-weight: 700;
+}
+
+/* ---- the flow list (no flow open) and Start ---- */
+:root[data-skin="spatial"] .fl-lib-view .card,
+:root[data-skin="spatial"] .fl-card {
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .fl-card:hover {
+  box-shadow: var(--sp-shadow-lift);
+  transform: translateY(-1px);
+}

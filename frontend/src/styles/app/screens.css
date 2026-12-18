@@ -266,8 +266,12 @@
   text-align: right;
   color: var(--faint);
 }
+/* the pane scrolls; its parts keep their height (a header whose controls
+   wrap to a second line grows instead of spilling over what follows).
+   .fview-in is display: contents, so its children are the pane's items. */
 .wf-pane > *,
-.fview > * {
+.fview > *,
+.fview > .fview-in > * {
   flex-shrink: 0;
 }
 .code.lines .ln-hl {
