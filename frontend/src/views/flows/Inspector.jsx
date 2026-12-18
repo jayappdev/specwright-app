@@ -11,10 +11,10 @@ import { Reliability } from "../../ToolTile.jsx";
 import { TriggersEditor } from "./Triggers.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { stepRef, toolRef, isBuiltin, loopInfo } from "../../lib/flowNames.js";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, featureOn } from "../../store.js";
-import { Icon, Badge } from "../../ui.jsx";
+import { Icon, Badge, Tabs, TabPanel } from "../../ui.jsx";
 import { AttachBar, onPasteAttach } from "../../Attachments.jsx";
 import { SkillPicker } from "../../components/SkillPicker.jsx";
 import { openFlowGuide, GUIDE_TYPES } from "../FlowGuide.jsx";
@@ -79,11 +79,67 @@ export { loopFromInputs } from "./model.jsx";
 
 // --- inspector ----------------------------------------------------------------------------
 
+// In Spatial canvas the inspector's sections sit under tabs (wireframes
+// "Flows · Step data" and "Flows · Flow settings"): each section id names
+// its tab. Every section stays mounted under a hidden tab, so nothing
+// typed is lost on a switch; the tab picked is remembered per kind.
+const TAB_OF = {
+  "step:what": "settings",
+  "step:input": "data",
+  "step:output": "data",
+  "step:advanced": "advanced",
+  "flow:about": "about",
+  "flow:listing": "about",
+  "flow:context": "ai",
+  "flow:skills": "ai",
+  "flow:cost": "limits",
+  "flow:interface": "interface",
+};
+const InspTab = createContext(null);
+
+// InspTabs: the tab row over a set of InspSections (Spatial canvas only;
+// elsewhere the sections fold as before). kind: "step" or "flow".
+export function InspTabs({ kind, items, children }) {
+  const shown = items.filter((t) => !t.hidden);
+  if (S.appearance.skin !== "spatial" || shown.length < 2) return children;
+  const st = (S.inspTab ||= {});
+  const on = shown.some((t) => t.id === st[kind]) ? st[kind] : shown[0].id;
+  const idBase = "insp-" + kind;
+  return (
+    <>
+      <Tabs
+        items={shown}
+        value={on}
+        onChange={(id) => {
+          st[kind] = id;
+          update();
+        }}
+        label={kind === "step" ? "Step settings" : "Flow settings"}
+        idBase={idBase}
+        className="seg insp-tabs"
+        onClass="on"
+      />
+      <TabPanel idBase={idBase} value={on} className="insp-tab-panel">
+        <InspTab.Provider value={on}>{children}</InspTab.Provider>
+      </TabPanel>
+    </>
+  );
+}
+
 // InspSection: a folding group of the inspector's fields, its title and a
-// one-line summary of what it holds; open or not is kept per section
+// one-line summary of what it holds; open or not is kept per section.
+// Under InspTabs it is a plain section, shown while its tab is.
 export function InspSection({ id, title, summary, open: dflt = false, children }) {
+  const tab = useContext(InspTab);
   const st = (S.inspOpen ||= {});
   const open = st[id] ?? dflt;
+  if (tab && TAB_OF[id])
+    return (
+      <section className="insp-sec insp-tab-sec" hidden={TAB_OF[id] !== tab}>
+        <h4 className="insp-sec-title">{title}</h4>
+        <div className="insp-sec-body">{children}</div>
+      </section>
+    );
   return (
     <details
       className="insp-sec"
@@ -135,182 +191,192 @@ function FlowSettings() {
   return (
     <>
       <h3>Flow</h3>
-      <InspSection id="flow:about" title="About" open summary={flow.name}>
-        <Field label="Name">
-          <input
-            value={flow.name}
-            onChange={(e) => {
-              flow.name = e.target.value;
-              changed();
-            }}
-          />
-        </Field>
-        <Field label="Description">
-          <textarea
-            rows={2}
-            value={flow.description || ""}
-            onChange={(e) => {
-              flow.description = e.target.value;
-              changed();
-            }}
-          />
-        </Field>
-        {(flow.revision > 1 || flow.designed) && <VersionNote f={f} flow={flow} />}
-      </InspSection>
-      <InspSection
-        id="flow:listing"
-        title="Listing and hours saved"
-        summary={
-          [
-            flow.group,
-            ...(flow.tags || []).map((t) => "#" + t),
-            flow.minutesSaved ? flow.minutesSaved + " min" : "",
-            flow.reviewMinutes ? flow.reviewMinutes + " min review" : "",
-          ]
-            .filter(Boolean)
-            .join(" · ") || "not in a group, no tags"
-        }
+      <InspTabs
+        kind="flow"
+        items={[
+          { id: "about", label: "About" },
+          { id: "ai", label: "AI" },
+          { id: "limits", label: "Limits" },
+          { id: "interface", label: "Interface" },
+        ]}
       >
-        <Field
-          label="Group"
-          hint="Where the flow is listed, e.g. Releases or Billing / Refunds. Empty: not in a group."
-        >
-          <input
-            value={flow.group || ""}
-            list="fls-group-suggestions"
-            placeholder="e.g. Releases"
-            onChange={(e) => {
-              flow.group = e.target.value;
-              changed();
-            }}
-          />
-          <datalist id="fls-group-suggestions">
-            {allGroups(fl().list).map((g) => (
-              <option key={g} value={g} />
-            ))}
-          </datalist>
-        </Field>
-        {flow.id && (
-          <Field
-            label="Heading"
-            hint="Your own arrangement of the flow lists (you can also drag a flow onto a heading). Kept in Flow Studio, not in the flow."
-          >
-            <HeadingPicker list="flows" id={flow.id} label="" />
+        <InspSection id="flow:about" title="About" open summary={flow.name}>
+          <Field label="Name">
+            <input
+              value={flow.name}
+              onChange={(e) => {
+                flow.name = e.target.value;
+                changed();
+              }}
+            />
           </Field>
-        )}
-        <Field
-          label="Tags"
-          hint="Labels to find the flow by; the flow lists can be searched and filtered by them."
+          <Field label="Description">
+            <textarea
+              rows={2}
+              value={flow.description || ""}
+              onChange={(e) => {
+                flow.description = e.target.value;
+                changed();
+              }}
+            />
+          </Field>
+          {(flow.revision > 1 || flow.designed) && <VersionNote f={f} flow={flow} />}
+        </InspSection>
+        <InspSection
+          id="flow:listing"
+          title="Listing and hours saved"
+          summary={
+            [
+              flow.group,
+              ...(flow.tags || []).map((t) => "#" + t),
+              flow.minutesSaved ? flow.minutesSaved + " min" : "",
+              flow.reviewMinutes ? flow.reviewMinutes + " min review" : "",
+            ]
+              .filter(Boolean)
+              .join(" · ") || "not in a group, no tags"
+          }
         >
-          <TagEditor
-            tags={flow.tags || []}
-            suggestions={allTags(fl().list)}
-            onChange={(t) => {
-              flow.tags = t;
+          <Field
+            label="Group"
+            hint="Where the flow is listed, e.g. Releases or Billing / Refunds. Empty: not in a group."
+          >
+            <input
+              value={flow.group || ""}
+              list="fls-group-suggestions"
+              placeholder="e.g. Releases"
+              onChange={(e) => {
+                flow.group = e.target.value;
+                changed();
+              }}
+            />
+            <datalist id="fls-group-suggestions">
+              {allGroups(fl().list).map((g) => (
+                <option key={g} value={g} />
+              ))}
+            </datalist>
+          </Field>
+          {flow.id && (
+            <Field
+              label="Heading"
+              hint="Your own arrangement of the flow lists (you can also drag a flow onto a heading). Kept in Flow Studio, not in the flow."
+            >
+              <HeadingPicker list="flows" id={flow.id} label="" />
+            </Field>
+          )}
+          <Field
+            label="Tags"
+            hint="Labels to find the flow by; the flow lists can be searched and filtered by them."
+          >
+            <TagEditor
+              tags={flow.tags || []}
+              suggestions={allTags(fl().list)}
+              onChange={(t) => {
+                flow.tags = t;
+                changed();
+              }}
+            />
+          </Field>
+          <Field
+            label="Manual work one run replaces (minutes)"
+            hint="Counted as hours saved in Metrics when a run completes. Empty: estimated from the steps."
+          >
+            <input
+              type="number"
+              min="0"
+              value={flow.minutesSaved || ""}
+              placeholder="estimate"
+              onChange={(e) => {
+                flow.minutesSaved = +e.target.value || 0;
+                changed();
+              }}
+            />
+          </Field>
+          <Field
+            label="Time to review one run's output (minutes)"
+            hint="The time a person spends checking what a run produced. Metrics takes it off hours saved for the net figure. Empty: none."
+          >
+            <input
+              type="number"
+              min="0"
+              value={flow.reviewMinutes || ""}
+              placeholder="0"
+              onChange={(e) => {
+                flow.reviewMinutes = Math.max(0, +e.target.value || 0);
+                changed();
+              }}
+            />
+          </Field>
+        </InspSection>
+        <FlowCostLimit />
+        <FlowInterface />
+        <InspSection
+          id="flow:context"
+          title="AI context"
+          open={!!flow.context.text}
+          summary={
+            flow.context.text
+              ? flow.context.text.slice(0, 60) + (flow.context.text.length > 60 ? "…" : "")
+              : (flow.context.files || []).length
+                ? (flow.context.files || []).length + " file(s)"
+                : "none"
+          }
+        >
+          <p className="muted fl-help">
+            Given to every AI step (and available as {"{{context}}"}): background, conventions, constraints.
+          </p>
+          <textarea
+            rows={6}
+            value={flow.context.text || ""}
+            placeholder="e.g. We build Java 21 Spring services. Specs follow the team template; keep them under two pages."
+            {...track}
+            onPaste={onPasteAttach(ctxFiles.current)}
+            onChange={(e) => {
+              flow.context.text = e.target.value;
               changed();
             }}
           />
-        </Field>
-        <Field
-          label="Manual work one run replaces (minutes)"
-          hint="Counted as hours saved in Metrics when a run completes. Empty: estimated from the steps."
-        >
-          <input
-            type="number"
-            min="0"
-            value={flow.minutesSaved || ""}
-            placeholder="estimate"
-            onChange={(e) => {
-              flow.minutesSaved = +e.target.value || 0;
+          <AttachBar
+            list={ctxFiles.current}
+            insertText={(t) => {
+              flow.context.text = (flow.context.text ? flow.context.text + "\n" : "") + t;
               changed();
             }}
           />
-        </Field>
-        <Field
-          label="Time to review one run's output (minutes)"
-          hint="The time a person spends checking what a run produced. Metrics takes it off hours saved for the net figure. Empty: none."
+          <label
+            className="check"
+            title="Settings › Your preferences, and the project's .codegen/preferences.md"
+          >
+            <input
+              type="checkbox"
+              checked={!flow.noPreferences}
+              onChange={(e) => {
+                flow.noPreferences = !e.target.checked;
+                changed();
+              }}
+            />{" "}
+            Use the person's preferences (off for a flow that must not depend on who runs it)
+          </label>
+        </InspSection>
+        <InspSection
+          id="flow:skills"
+          title="Skills"
+          summary={flow.skills.length ? flow.skills.map((x) => x.name || x.path).join(", ") : "none"}
         >
-          <input
-            type="number"
-            min="0"
-            value={flow.reviewMinutes || ""}
-            placeholder="0"
-            onChange={(e) => {
-              flow.reviewMinutes = Math.max(0, +e.target.value || 0);
+          <p className="muted fl-help">Skill files the AI steps follow ({"{{skills}}"}).</p>
+          <SkillPicker
+            value={flow.skills}
+            onChange={(v) => {
+              flow.skills = v;
               changed();
             }}
           />
-        </Field>
-      </InspSection>
-      <FlowCostLimit />
-      <FlowInterface />
-      <InspSection
-        id="flow:context"
-        title="AI context"
-        open={!!flow.context.text}
-        summary={
-          flow.context.text
-            ? flow.context.text.slice(0, 60) + (flow.context.text.length > 60 ? "…" : "")
-            : (flow.context.files || []).length
-              ? (flow.context.files || []).length + " file(s)"
-              : "none"
-        }
-      >
-        <p className="muted fl-help">
-          Given to every AI step (and available as {"{{context}}"}): background, conventions, constraints.
-        </p>
-        <textarea
-          rows={6}
-          value={flow.context.text || ""}
-          placeholder="e.g. We build Java 21 Spring services. Specs follow the team template; keep them under two pages."
-          {...track}
-          onPaste={onPasteAttach(ctxFiles.current)}
-          onChange={(e) => {
-            flow.context.text = e.target.value;
-            changed();
-          }}
-        />
-        <AttachBar
-          list={ctxFiles.current}
-          insertText={(t) => {
-            flow.context.text = (flow.context.text ? flow.context.text + "\n" : "") + t;
-            changed();
-          }}
-        />
-        <label
-          className="check"
-          title="Settings › Your preferences, and the project's .codegen/preferences.md"
-        >
-          <input
-            type="checkbox"
-            checked={!flow.noPreferences}
-            onChange={(e) => {
-              flow.noPreferences = !e.target.checked;
-              changed();
-            }}
-          />{" "}
-          Use the person's preferences (off for a flow that must not depend on who runs it)
-        </label>
-      </InspSection>
-      <InspSection
-        id="flow:skills"
-        title="Skills"
-        summary={flow.skills.length ? flow.skills.map((x) => x.name || x.path).join(", ") : "none"}
-      >
-        <p className="muted fl-help">Skill files the AI steps follow ({"{{skills}}"}).</p>
-        <SkillPicker
-          value={flow.skills}
-          onChange={(v) => {
-            flow.skills = v;
-            changed();
-          }}
-        />
-        <AttachBar list={skillFiles.current} />
-        <p className="muted fl-help">
-          Attach a skill file (.md) that is not in the project's libraries; it is saved with the project and
-          embedded when you export the flow.
-        </p>
-      </InspSection>
+          <AttachBar list={skillFiles.current} />
+          <p className="muted fl-help">
+            Attach a skill file (.md) that is not in the project's libraries; it is saved with the project and
+            embedded when you export the flow.
+          </p>
+        </InspSection>
+      </InspTabs>
     </>
   );
 }
@@ -1141,7 +1207,14 @@ function StepInspector({ n }) {
           <TriggersEditor />
         </>
       ) : (
-        <>
+        <InspTabs
+          kind="step"
+          items={[
+            { id: "settings", label: "Settings" },
+            { id: "data", label: "Data", hidden: !hasInput && !hasOutput },
+            { id: "advanced", label: "Advanced" },
+          ]}
+        >
           <InspSection id="step:what" title="What it does" open summary={typeName}>
             <div className="fl-row">
               <Field label="Title">
@@ -1787,7 +1860,7 @@ function StepInspector({ n }) {
               />
             </Field>
           </InspSection>
-        </>
+        </InspTabs>
       )}
     </>
   );

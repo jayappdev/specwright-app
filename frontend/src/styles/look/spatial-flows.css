@@ -290,3 +290,49 @@
   text-transform: none;
   white-space: nowrap;
 }
+
+/* ---- inspector tabs (plan 6.5, 6.6): Settings · Data · Advanced for a
+   step, About · AI · Limits · Interface for the flow ---- */
+:root[data-skin="spatial"] .insp-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 4px 0 12px;
+  width: 100%;
+}
+:root[data-skin="spatial"] .insp-tabs > [role="tab"] {
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+:root[data-skin="spatial"] .insp-tabs > [role="tab"]:hover {
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .insp-tabs > [role="tab"].on {
+  background: var(--sp-panel);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+:root[data-skin="spatial"] .insp-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+:root[data-skin="spatial"] .insp-tab-sec[hidden] {
+  display: none;
+}
+:root[data-skin="spatial"] .insp-tab-sec > .insp-sec-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .insp-tab-sec {
+  border: 0;
+  padding: 0;
+  animation: sp-fade 0.18s ease-out both;
+}

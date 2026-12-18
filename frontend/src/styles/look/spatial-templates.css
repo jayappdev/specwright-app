@@ -151,3 +151,12 @@
   border-color: var(--sp-accent);
   color: #fff;
 }
+
+/* Library › Files (plan 7.7): the open file is a floating panel beside the
+   tree, as in the wireframe. */
+:root[data-skin="spatial"] .main[data-view="files"] .files > .fview {
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 16px 18px;
+}
