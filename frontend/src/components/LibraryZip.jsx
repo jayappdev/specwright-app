@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, Modal } from "../ui.jsx";
+import { Icon, Modal, Badge, Spinner } from "../ui.jsx";
 
 export function openLibraryExport(pick = null) {
   S.libZip = { mode: "export", pick, key: Date.now() };
@@ -188,9 +188,9 @@ export function LibraryZipDialog() {
                         <span className="ghi-name">
                           <b>{x.name}</b>
                           {x.exists && (
-                            <span className="badge badge-warn" title="The project has one by this name">
+                            <Badge tone="warn" title="The project has one by this name">
                               in the project
-                            </span>
+                            </Badge>
                           )}
                         </span>
                         {x.desc && <span className="ghi-desc">{x.desc}</span>}
@@ -219,14 +219,14 @@ export function LibraryZipDialog() {
         </button>
         {exporting ? (
           <button className="btn primary" onClick={doExport} disabled={busy || !picked.length}>
-            {busy ? <span className="spinner" aria-hidden="true" /> : <Icon.upload />} Export
+            {busy ? <Spinner /> : <Icon.upload />} Export
             {picked.length ? ` ${picked.length}` : ""}…
           </button>
         ) : (
           <button className="btn primary" onClick={doImport} disabled={busy || !items.length}>
             {busy ? (
               <>
-                <span className="spinner" aria-hidden="true" /> Importing…
+                <Spinner /> Importing…
               </>
             ) : (
               <>

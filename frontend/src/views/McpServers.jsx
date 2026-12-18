@@ -8,7 +8,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, refreshExtensions } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Badge } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { openTool } from "./tools/model.jsx";
 
@@ -147,8 +147,8 @@ export function McpServerView() {
         <h1>
           <Icon.link /> {s.name}
         </h1>
-        <span className="badge">{s.source === "this project" ? "this project" : "found in " + s.source}</span>
-        <span className={"badge cx-badge cx-" + (toneOf(s) || "none")}>{statusOf(s)}</span>
+        <Badge>{s.source === "this project" ? "this project" : "found in " + s.source}</Badge>
+        <Badge className={"cx-badge cx-" + (toneOf(s) || "none")}>{statusOf(s)}</Badge>
       </header>
       <div className="card cx-hero">
         <p className="cx-desc">{HOW}</p>
@@ -162,9 +162,9 @@ export function McpServerView() {
             {s.env.length ? (
               <>
                 {s.env.map((e) => (
-                  <span key={e.name} className="badge cx-dep" title={e.env ? "Read from " + e.env : ""}>
+                  <Badge key={e.name} className="cx-dep" title={e.env ? "Read from " + e.env : ""}>
                     {e.name}
-                  </span>
+                  </Badge>
                 ))}
                 <div className="muted">
                   Values are never copied from a settings file. Each is filled in like a tool's secret: from
@@ -304,9 +304,9 @@ export function McpToolReview({ d, onNext }) {
       <div className="card-head">
         <Icon.link />
         <h3>MCP server tool</h3>
-        <span className={"badge cx-badge cx-" + (needs ? "warn" : "ok")}>
+        <Badge className={"cx-badge cx-" + (needs ? "warn" : "ok")}>
           {needs ? "needs approval" : d.status === "tested" ? "tested" : "approved"}
-        </span>
+        </Badge>
       </div>
       <dl className="kv">
         <dt>Name</dt>

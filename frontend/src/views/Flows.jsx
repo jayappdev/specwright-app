@@ -10,7 +10,7 @@ import { useEffect } from "react";
 import { openFlowRunner } from "./flowrun/model.jsx";
 import { Pane } from "../Pane.jsx";
 import { S, update, refreshExtensions } from "../store.js";
-import { Icon, Menu, usePopover } from "../ui.jsx";
+import { Icon, Menu, usePopover, Badge } from "../ui.jsx";
 import { AIDesigner } from "./flows/AIDesigner.jsx";
 import { FlowWizard, openWizard, wz } from "./flows/FlowWizard.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
@@ -50,7 +50,7 @@ function Issues() {
     p = usePopover();
   const errs = f.issues.filter((i) => i.level === "error").length,
     warns = f.issues.length - errs;
-  if (!f.issues.length) return <span className="badge badge-ok">no problems</span>;
+  if (!f.issues.length) return <Badge tone="ok">no problems</Badge>;
   const label =
     (errs ? `${errs} problem${errs === 1 ? "" : "s"}` : "") +
     (errs && warns ? " · " : "") +
@@ -136,9 +136,9 @@ export function Flows() {
               }}
             />
             {f.flow.nodes.some((n) => n.type === "chat") && (
-              <span className="badge badge-info" title="A Chatflow: chatted with on the Chats screen">
+              <Badge tone="info" title="A Chatflow: chatted with on the Chats screen">
                 chat
-              </span>
+              </Badge>
             )}
             <Issues />
             <Tests />

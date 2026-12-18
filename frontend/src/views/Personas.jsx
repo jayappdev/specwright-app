@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, Tabs, TabPanel, EmptyState, Skeleton } from "../ui.jsx";
+import { Icon, Tabs, TabPanel, EmptyState, Skeleton, Badge } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { NeedWorkspace } from "./Wizard.jsx";
 import { Editor as KBEditor } from "./Knowledge.jsx";
@@ -162,8 +162,7 @@ export function Personas() {
                 <Avatar p={cur} big />
                 <div>
                   <h2>
-                    {cur.name} <span className="badge">v{cur.version}</span>{" "}
-                    <span className="badge">{cur.source}</span>
+                    {cur.name} <Badge>v{cur.version}</Badge> <Badge>{cur.source}</Badge>
                   </h2>
                   <p className="muted">
                     {cur.leads.length ? `Leads ${cur.leads.map(stepName).join(", ")}` : "Leads no step"}
@@ -842,7 +841,7 @@ function PersonaHistory({ cur }) {
             <button className={"pe-item" + (i === sel ? " active" : "")} onClick={() => setSel(i)}>
               <b>
                 {vlabel(x)}
-                {x.current && <span className="badge">in use</span>}
+                {x.current && <Badge>in use</Badge>}
               </b>
               <span className="muted">
                 {x.runs.length ? `${x.runs.length} run${x.runs.length === 1 ? "" : "s"}` : "no runs"}

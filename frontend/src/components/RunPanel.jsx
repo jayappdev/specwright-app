@@ -26,7 +26,7 @@ const ACT_SHOWN = 300;
 // placeOf: each event's place in its run
 const placeOf = cached((evs) => new Map(evs.map((e, i) => [e, i])));
 import { timeSplit } from "../lib/timeSplit.js";
-import { Pill, Chip, Stat, Tabs, TabPanel } from "../ui.jsx";
+import { Pill, Chip, Stat, Tabs, TabPanel, Spinner, Badge } from "../ui.jsx";
 import { toolBase } from "../lib/activity.js";
 
 const EV_TONE = {
@@ -90,7 +90,7 @@ function ActivityRow({ e, evs }) {
           kind={"act-tool" + (res && res.ok === false ? " is-error" : "")}
           extra={
             <span className={"act-state " + (!res ? "run" : res.ok === false ? "bad" : "good")}>
-              {!res ? <span className="spinner" /> : res.ok === false ? "failed" : "ok"}
+              {!res ? <Spinner /> : res.ok === false ? "failed" : "ok"}
               {res?.duration_ms != null ? " · " + fmtMs(res.duration_ms) : ""}
             </span>
           }
@@ -437,14 +437,13 @@ export function RunPanel({ st, evs, running }) {
                 <code>{f.path}</code>
               </td>
               <td>
-                <span
+                <Badge
                   className={
-                    "badge " +
-                    (f.op === "created" ? "badge-ok" : f.op === "deleted" ? "badge-warn" : "badge-info")
+                    f.op === "created" ? "badge-ok" : f.op === "deleted" ? "badge-warn" : "badge-info"
                   }
                 >
                   {f.op}
-                </span>
+                </Badge>
               </td>
               <td className="diffstat">
                 <b className="add">+{f.added}</b>
@@ -586,7 +585,7 @@ export function RunPanel({ st, evs, running }) {
             <div className="dbg-row">
               <span />
               <span />
-              <span className="spinner" />
+              <Spinner />
               <span className="muted">streaming…</span>
             </div>
           )}
@@ -604,7 +603,7 @@ export function RunPanel({ st, evs, running }) {
             {running ? "Running" : "Run"} · <code>{st.cmd}</code>
           </h3>
           {running ? (
-            <span className="spinner" />
+            <Spinner />
           ) : (
             <Pill
               s={st.status}

@@ -15,6 +15,7 @@
 @import "./styles/base/controls.css" layer(base);
 @import "./styles/base/surfaces.css" layer(base);
 @import "./styles/base/badges.css" layer(base);
+@import "./styles/base/parts.css" layer(base);
 @import "./styles/base/gate-steps.css" layer(base);
 @import "./styles/base/transcript.css" layer(base);
 @import "./styles/base/code.css" layer(base);

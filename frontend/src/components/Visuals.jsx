@@ -3,7 +3,7 @@
 // request for charts shows them, not only where they were saved.
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Spinner } from "../ui.jsx";
 import { RenderPreview } from "../ContentView.jsx";
 import { openPreview } from "../FileLinks.jsx";
 
@@ -26,7 +26,7 @@ function Visual({ path }) {
     <figure className="vis">
       <div className="vis-frame">
         {text === null ? (
-          <span className="spinner" aria-label="Loading" />
+          <Spinner label="Loading" />
         ) : text ? (
           <RenderPreview text={text} format="html" />
         ) : (

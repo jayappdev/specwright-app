@@ -6,7 +6,7 @@ import { DateTimeField } from "../../DateTimeField.jsx";
 import { useEffect, useState } from "react";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, fmtMs, refreshExtensions } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Badge } from "../../ui.jsx";
 import { ContentView } from "../../ContentView.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
@@ -251,8 +251,7 @@ export function ToolTester({ tb, d }) {
                 <code className="inline-code" data-nofile>
                   {p.name}
                 </code>
-                {p.required && <span className="err-text"> *</span>}{" "}
-                <span className="badge">{typeLabel(p)}</span>
+                {p.required && <span className="err-text"> *</span>} <Badge>{typeLabel(p)}</Badge>
                 {p.desc && <span className="muted"> {p.desc}</span>}
               </span>
               <ArgField p={p} v={t.vals[p.name] ?? ""} set={(v) => set(p.name, v)} />
@@ -552,9 +551,9 @@ function Cases({ tb, d }) {
           <span className="muted">· the tool counts as tested</span>
         )}
         {res.length > 0 && (
-          <span className={"badge " + (passed === res.length ? "badge-ok" : "badge-warn")}>
+          <Badge tone={passed === res.length ? "ok" : "warn"}>
             {passed} of {res.length} passed
-          </span>
+          </Badge>
         )}
       </div>
       <ul className="tt-cases">

@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, putFlowRun } from "../../store.js";
-import { Icon, Modal, Skeleton } from "../../ui.jsx";
+import { Icon, Modal, Skeleton, Badge } from "../../ui.jsx";
 import { LIVE, frs, openRun, showFlowRun } from "./model.jsx";
 
 export const canRerun = (st, s) => !LIVE.includes(st.status) && s.type !== "start";
@@ -99,7 +99,7 @@ export function RerunPanel() {
                 {i.editable && x.received[i.id] !== i.output && (
                   <>
                     {" "}
-                    · <span className="badge badge-info">changed</span>{" "}
+                    · <Badge tone="info">changed</Badge>{" "}
                     <button
                       className="link"
                       onClick={() => {
@@ -335,15 +335,13 @@ export function CompareDialog() {
                 <div key={id} className={"fr-compare-grid fr-compare-row" + (same ? " same" : "")}>
                   <div className="fr-compare-step">
                     <b>{(b || a).title}</b>
-                    {changedStep && <span className="badge badge-info">changed</span>}
-                    {edited && <span className="badge badge-info">changed by hand</span>}
-                    {reused && <span className="badge">reused</span>}
-                    {!a && <span className="badge badge-info">new</span>}
-                    {!b && <span className="badge">removed</span>}
+                    {changedStep && <Badge tone="info">changed</Badge>}
+                    {edited && <Badge tone="info">changed by hand</Badge>}
+                    {reused && <Badge>reused</Badge>}
+                    {!a && <Badge tone="info">new</Badge>}
+                    {!b && <Badge>removed</Badge>}
                     {a && b && !reused && !edited && (
-                      <span className={"badge " + (same ? "" : "badge-warn")}>
-                        {same ? "same" : "different"}
-                      </span>
+                      <Badge tone={same ? undefined : "warn"}>{same ? "same" : "different"}</Badge>
                     )}
                   </div>
                   <StepCell s={a} />
@@ -362,7 +360,7 @@ function StepCell({ s }) {
   if (!s) return <div className="fr-compare-cell muted">—</div>;
   return (
     <div className={"fr-compare-cell" + (s.status === "failed" ? " failed" : "")}>
-      {s.status !== "done" && <span className="badge">{s.status}</span>}
+      {s.status !== "done" && <Badge>{s.status}</Badge>}
       {s.error ? <pre className="fr-compare-out err">{s.error}</pre> : null}
       {s.output ? (
         <pre className="fr-compare-out">{s.output}</pre>

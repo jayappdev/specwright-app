@@ -2,6 +2,7 @@
 // agent is doing at the moment and how far it has got, rewritten as each
 // event comes in, for following a long step without reading Activity.
 import { toolPhrase, phaseOf } from "../lib/aiPhase.js";
+import { Spinner } from "../ui.jsx";
 
 // 36m 15s, 1h 02m, 8s
 const dur = (ms) => {
@@ -103,7 +104,7 @@ export function RunNow({ evs, running }) {
   return (
     <div className="run-now" aria-live="polite">
       <p className="run-now-head">
-        {running && <span className="spinner" />} {n.headline}
+        {running && <Spinner />} {n.headline}
       </p>
       {n.progress && <p className="run-now-progress">{n.progress}</p>}
       {n.note && (

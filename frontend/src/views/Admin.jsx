@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { confirmDialog, askText } from "../Dialog.jsx";
 import { backend } from "../api/backend.js";
-import { EmptyState, LearnMore, Skeleton } from "../ui.jsx";
+import { EmptyState, LearnMore, Skeleton, Badge } from "../ui.jsx";
 import { S, update, toast, errMsg, refreshAdmin, refreshExtensions, saveText, openText } from "../store.js";
 import { Icon, Card } from "../ui.jsx";
 import { openTool, newManagedTool } from "./tools/model.jsx";
@@ -157,13 +157,13 @@ function LockCard({ a }) {
         <Icon.shield />
         <h3>Admin mode</h3>
         {a.unlocked ? (
-          <span className="badge badge-warn">unlocked</span>
+          <Badge tone="warn">unlocked</Badge>
         ) : (
-          <span className="badge">
+          <Badge>
             <Icon.lock /> locked
-          </span>
+          </Badge>
         )}
-        {!a.keyTrusted && <span className="badge badge-warn">key not trusted here</span>}
+        {!a.keyTrusted && <Badge tone="warn">key not trusted here</Badge>}
       </div>
       <dl className="kv">
         <dt>Admin</dt>
@@ -237,11 +237,11 @@ function HomeCard({ a }) {
         <Icon.home />
         <h3>Flow Studio home</h3>
         {h.requested ? (
-          <span className="badge badge-warn">moves at next start</span>
+          <Badge tone="warn">moves at next start</Badge>
         ) : h.legacy ? (
-          <span className="badge badge-warn">earlier location</span>
+          <Badge tone="warn">earlier location</Badge>
         ) : (
-          <span className="badge">in place</span>
+          <Badge>in place</Badge>
         )}
       </div>
       <p className="muted">
@@ -351,7 +351,7 @@ function ManagedCard({ a }) {
     }
   };
   return (
-    <Card title="Managed tools" badge={<span className="badge">{list.length}</span>}>
+    <Card title="Managed tools" badge={<Badge>{list.length}</Badge>}>
       <p className="wf-desc">Tools every project can run; only an admin can change them.</p>
       <LearnMore summary="Where they are kept">
         Global to the app: available in every project, runnable and testable by everyone, editable only in
@@ -372,9 +372,9 @@ function ManagedCard({ a }) {
             </span>
             <div className="grow">
               <b>{t.name}</b>{" "}
-              <span className={"badge " + (t.managed?.status === "verified" ? "badge-info" : "badge-warn")}>
+              <Badge tone={t.managed?.status === "verified" ? "info" : "warn"}>
                 {t.managed?.status === "verified" ? "v" + t.managed.version : t.managed?.status}
-              </span>
+              </Badge>
               <small>
                 {t.desc} · signed by {t.managed?.signer}{" "}
                 {t.managed?.signedAt ? "on " + new Date(t.managed.signedAt).toLocaleDateString() : ""}
@@ -454,9 +454,9 @@ function BuiltinsCard({ a }) {
     <Card
       title="Built-in tools"
       badge={
-        <span className="badge">
+        <Badge>
           {list.length - off.length} of {list.length} on
-        </span>
+        </Badge>
       }
     >
       <p className="wf-desc">
@@ -515,9 +515,9 @@ function TrustCard({ a }) {
       <ul className="lib-list">
         {(a.trusted || []).map((t) => (
           <li key={t.id + t.source}>
-            <span className={"badge " + (t.source === "policy" ? "badge-ok" : "")}>
+            <Badge tone={t.source === "policy" ? "ok" : undefined}>
               {t.source === "policy" ? "machine policy" : "this user"}
-            </span>
+            </Badge>
             <div className="grow">
               <b>{t.name || "(unnamed)"}</b>
               <small>
@@ -632,9 +632,9 @@ export function Admin() {
       <header className="view-head">
         <h1>Admin</h1>
         {a.unlocked && (
-          <span className="badge badge-warn">
+          <Badge tone="warn">
             <Icon.shield /> admin mode
-          </span>
+          </Badge>
         )}
       </header>
       <p className="wf-desc">Publish signed tools that every project can run and nobody else can change.</p>

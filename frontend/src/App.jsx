@@ -28,7 +28,7 @@ import {
   viewOn,
 } from "./store.js";
 import { applyAppearance, onSystemThemeChange, resolveTheme } from "./theme.js";
-import { Icon, Pill, Tabs, TabPanel } from "./ui.jsx";
+import { Icon, Pill, Tabs, TabPanel, Badge } from "./ui.jsx";
 import { Logo } from "./Logo.jsx";
 import { go as navGo, canBack, canForward, peek } from "./navigation.js";
 import { register } from "./shortcuts.js";
@@ -811,9 +811,9 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
                     step {cur + 1}/{wf.steps.length}
                   </span>
                 )}
-                {id === "workflow" && gate && <span className="badge badge-warn">approval</span>}
+                {id === "workflow" && gate && <Badge tone="warn">approval</Badge>}
                 {id === "flowrun" && flowWait.length > 0 && (
-                  <span className="badge badge-warn">{flowWait.length} waiting</span>
+                  <Badge tone="warn">{flowWait.length} waiting</Badge>
                 )}
               </>
             ),

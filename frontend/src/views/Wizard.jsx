@@ -3,7 +3,7 @@ import { backend } from "../api/backend.js";
 import { Linkify } from "../FileLinks.jsx";
 import { S, update, saveProfile, toast, call, saveText, openWorkspace, openText, errMsg } from "../store.js";
 import { newWindow, forgetFolder, folderName } from "../windows.js";
-import { Icon, Seg, Chip, Card } from "../ui.jsx";
+import { Icon, Seg, Chip, Card, Badge } from "../ui.jsx";
 import { newTool, openTool } from "./tools/model.jsx";
 import { RichText } from "../RichEditor.jsx";
 import { mdToRules, rulesToMd, rulesToHtmlDoc } from "../lib/richtext.js";
@@ -288,11 +288,11 @@ function LibCard({ id, n, title, desc, scope, key2, modeKey }) {
       badge={
         <>
           {g && (
-            <span className={"badge " + (admin ? "badge-warn" : "")}>
+            <Badge tone={admin ? "warn" : undefined}>
               <Icon.lock /> {admin ? "admin mode" : "managed by admin"}
-            </span>
+            </Badge>
           )}
-          <span className="badge">{sel.length} selected</span>
+          <Badge>{sel.length} selected</Badge>
         </>
       }
     >
@@ -317,20 +317,17 @@ function LibCard({ id, n, title, desc, scope, key2, modeKey }) {
               }}
             />
             <label className="grow" htmlFor={l.id}>
-              <b>{l.name}</b>{" "}
-              <span className={"badge " + (l.kind === "skill" ? "badge-info" : "badge-warn")}>{l.kind}</span>
+              <b>{l.name}</b> <Badge tone={l.kind === "skill" ? "info" : "warn"}>{l.kind}</Badge>
               {g &&
                 (l.managed ? (
-                  <span
-                    className="badge badge-ok"
+                  <Badge
+                    tone="ok"
                     title={`Signed by ${l.managed.signer} on ${new Date(l.managed.signedAt).toLocaleString()}${l.managed.source === "machine" ? " · machine catalog" : ""}`}
                   >
                     v{l.managed.version} · {l.managed.signer}
-                  </span>
+                  </Badge>
                 ) : (
-                  <span className="badge" title="A file in this project only, not published by an admin">
-                    local copy
-                  </span>
+                  <Badge title="A file in this project only, not published by an admin">local copy</Badge>
                 ))}
               <small>
                 <Linkify text={l.note || l.path} />
@@ -506,7 +503,7 @@ export function Wizard() {
             >
               <span className="card-index">{i + 1}</span>
               <span className="grow">{l}</span>
-              {count[id] ? <span className="badge">{count[id]}</span> : null}
+              {count[id] ? <Badge>{count[id]}</Badge> : null}
             </a>
           ))}
           <label className="check wiz-all">
@@ -604,12 +601,7 @@ export function Wizard() {
             </ul>
             <BuildRow modeKey="foldersMode" />
           </Card>
-          <Card
-            id="w-rules"
-            index={5}
-            title="Functionality rules"
-            badge={<span className="badge">{p.rules.length}</span>}
-          >
+          <Card id="w-rules" index={5} title="Functionality rules" badge={<Badge>{p.rules.length}</Badge>}>
             <p className="wf-desc">
               Readable rules the agent must follow, with formatting (bold, lists, code, links) kept as
               Markdown. Add them one at a time, or edit them all as one document.
@@ -653,9 +645,9 @@ export function Wizard() {
                 <li key={r.id + i}>
                   <code className="inline-code">{r.id}</code>
                   {r.files?.length > 0 && (
-                    <span className="badge" title="Given only to slices that change a matching file">
+                    <Badge title="Given only to slices that change a matching file">
                       {r.files.join(", ")}
-                    </span>
+                    </Badge>
                   )}
                   {r.text.trim() ? (
                     <RichText md={r.text} className="grow rule-text" />
@@ -702,12 +694,7 @@ export function Wizard() {
               </button>
             </div>
           </Card>
-          <Card
-            id="w-tools"
-            index={6}
-            title="Tools and extensions"
-            badge={<span className="badge">{exts.length}</span>}
-          >
+          <Card id="w-tools" index={6} title="Tools and extensions" badge={<Badge>{exts.length}</Badge>}>
             <p className="wf-desc">
               Tools the agent may call while it runs a workflow step. Describe one in plain language and the
               AI writes it, tests it, and you save it. Approved <code className="inline-code">ext:*</code> npm
@@ -788,13 +775,12 @@ export function Wizard() {
 
 export function StatusBadge({ s }) {
   return (
-    <span
+    <Badge
       className={
-        "badge " +
-        (s === "tested" ? "badge-ok" : s === "in review" || s === "needs approval" ? "badge-warn" : "")
+        s === "tested" ? "badge-ok" : s === "in review" || s === "needs approval" ? "badge-warn" : ""
       }
     >
       {s}
-    </span>
+    </Badge>
   );
 }

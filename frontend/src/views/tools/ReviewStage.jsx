@@ -4,7 +4,7 @@ import { DecisionLog } from "./DecisionLog.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { HeadingPicker } from "../../listLayout.jsx";
 import { S, update } from "../../store.js";
-import { Icon, Tabs } from "../../ui.jsx";
+import { Icon, Tabs, Badge } from "../../ui.jsx";
 import { StatusBadge } from "../Wizard.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
 import { DepsCard, SecretsCard, entryFile } from "./Cards.jsx";
@@ -37,7 +37,7 @@ export function ReviewStage({ tb, d, set, setD }) {
             label: (
               <>
                 {l}
-                {n ? <span className="badge">{n}</span> : null}
+                {n ? <Badge>{n}</Badge> : null}
               </>
             ),
           }))}
@@ -49,8 +49,8 @@ export function ReviewStage({ tb, d, set, setD }) {
             <div className="card">
               <div className="card-head">
                 <h3>{npm ? "npm script" : "Generated tool"}</h3>
-                <span className="badge">revision {d.revision || 1}</span>
-                <span className="badge badge-info">{d.lang || "Bash"}</span>
+                <Badge>revision {d.revision || 1}</Badge>
+                <Badge tone="info">{d.lang || "Bash"}</Badge>
                 {npm && <StatusBadge s={d.status} />}
               </div>
               <div className="two-col">

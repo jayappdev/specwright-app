@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, fmtMs, featureOn } from "../../store.js";
-import { Icon, Pill } from "../../ui.jsx";
+import { Icon, Pill, Badge, Window } from "../../ui.jsx";
 import { ModelPicker } from "../../ModelPicker.jsx";
 import { WizardSessions } from "./WizardSessions.jsx";
 import { AiProgress } from "../../AiProgress.jsx";
@@ -161,76 +161,68 @@ export function FlowWizard() {
   };
   // on the page itself, above the designer's panes (they stack over the canvas)
   return createPortal(
-    <div className="modal-scrim fwz-scrim" role="presentation">
-      <div
-        className="fwz"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Flow wizard"
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && !w.busy) {
-            e.preventDefault();
-            e.stopPropagation();
-            close();
-          }
-        }}
-      >
-        <div className="fwz-head">
-          <Icon.spark />
-          <h3>{s ? s.title : "New flow with AI"}</h3>
-          {s?.intent && <IntentChips i={s.intent} />}
-          {s && (
+    <Window
+      bare
+      className="fwz"
+      scrimClass="fwz-scrim"
+      aria-label="Flow wizard"
+      onClose={() => (w.busy ? false : close())}
+    >
+      <div className="fwz-head">
+        <Icon.spark />
+        <h3>{s ? s.title : "New flow with AI"}</h3>
+        {s?.intent && <IntentChips i={s.intent} />}
+        {s && (
+          <button
+            className="link"
+            onClick={() => {
+              Object.assign(w, { id: "", sess: null, error: "" });
+              update();
+            }}
+          >
+            Sessions
+          </button>
+        )}
+        <button className="link u-ml-auto" aria-label="Close" onClick={close}>
+          <Icon.x />
+        </button>
+      </div>
+      <ol className="fwz-steps" aria-label="Phases">
+        {PHASES.map(([k, l], i) => (
+          <li key={k} className={(view === k ? "on " : "") + (reached(k) ? "reached" : "")}>
             <button
-              className="link"
+              type="button"
+              disabled={!reached(k) || !!w.busy}
+              aria-current={view === k ? "step" : undefined}
               onClick={() => {
-                Object.assign(w, { id: "", sess: null, error: "" });
+                w.view = k;
                 update();
               }}
             >
-              Sessions
+              <span className="fwz-num">{i + 1}</span> {l}
             </button>
+          </li>
+        ))}
+      </ol>
+      <div className="fwz-body">
+        <div className="fwz-main">
+          {w.error && <div className="banner error">{w.error}</div>}
+          {w.busy && (
+            <div className="fwz-busy">
+              <AiProgress phases={BUSY_PHASES[w.busy] || BUSY_PHASES.start} />
+              {S.wizProgress?.msg && <span className="muted">{S.wizProgress.msg}</span>}
+            </div>
           )}
-          <button className="link u-ml-auto" aria-label="Close" onClick={close}>
-            <Icon.x />
-          </button>
+          {!s && <Start />}
+          {s && view === "requirements" && <Requirements s={s} />}
+          {s && view === "clarify" && <Clarify s={s} />}
+          {s && view === "plan" && <Plan s={s} />}
+          {s && view === "drafts" && <Drafts s={s} />}
+          {s && view === "applied" && <Applied s={s} />}
         </div>
-        <ol className="fwz-steps" aria-label="Phases">
-          {PHASES.map(([k, l], i) => (
-            <li key={k} className={(view === k ? "on " : "") + (reached(k) ? "reached" : "")}>
-              <button
-                type="button"
-                disabled={!reached(k) || !!w.busy}
-                aria-current={view === k ? "step" : undefined}
-                onClick={() => {
-                  w.view = k;
-                  update();
-                }}
-              >
-                <span className="fwz-num">{i + 1}</span> {l}
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div className="fwz-body">
-          <div className="fwz-main">
-            {w.error && <div className="banner error">{w.error}</div>}
-            {w.busy && (
-              <div className="fwz-busy">
-                <AiProgress phases={BUSY_PHASES[w.busy] || BUSY_PHASES.start} />
-                {S.wizProgress?.msg && <span className="muted">{S.wizProgress.msg}</span>}
-              </div>
-            )}
-            {!s && <Start />}
-            {s && view === "requirements" && <Requirements s={s} />}
-            {s && view === "clarify" && <Clarify s={s} />}
-            {s && view === "plan" && <Plan s={s} />}
-            {s && view === "drafts" && <Drafts s={s} />}
-            {s && view === "applied" && <Applied s={s} />}
-          </div>
-          {s && <Activity s={s} />}
-        </div>
+        {s && <Activity s={s} />}
       </div>
-    </div>,
+    </Window>,
     document.body,
   );
 }
@@ -744,11 +736,7 @@ function Spec({ s, editSecrets }) {
                     ))}
                   </select>
                 ) : (
-                  x.source && (
-                    <span className="badge">
-                      {SECRET_SOURCES.find(([v]) => v === x.source)?.[1] || x.source}
-                    </span>
-                  )
+                  x.source && <Badge>{SECRET_SOURCES.find(([v]) => v === x.source)?.[1] || x.source}</Badge>
                 )}
                 {x.why && <div className="muted">{x.why}</div>}
               </li>
@@ -1339,7 +1327,7 @@ function RunForm({ s, d, done }) {
         <label key={i.name} className="field">
           <span className="muted">
             {i.label || i.name}
-            {i.required ? " *" : ""} <span className="badge">{i.type}</span>
+            {i.required ? " *" : ""} <Badge>{i.type}</Badge>
           </span>
           {i.type === "secret" && (i.source || "ask") !== "ask" ? (
             <small className="muted">
@@ -1577,9 +1565,9 @@ function IntentChips({ i }) {
   return (
     <span className="fwz-intent">
       {chips.map(([l, t]) => (
-        <span key={l} className="badge" title={t}>
+        <Badge key={l} title={t}>
           {l}
-        </span>
+        </Badge>
       ))}
     </span>
   );
@@ -1603,7 +1591,7 @@ function Activity({ s }) {
             return (
               <li key={k} className={e.error ? "bad" : ""}>
                 <div>
-                  <span className="badge">{e.phase}</span> {e.summary}
+                  <Badge>{e.phase}</Badge> {e.summary}
                 </div>
                 <small className="muted">
                   {new Date(e.at).toLocaleTimeString()}

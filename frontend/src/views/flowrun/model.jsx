@@ -3,7 +3,7 @@
 import { dateDefault } from "../../lib/dates.js";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, putFlowRun } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Badge } from "../../ui.jsx";
 
 export const frs = () =>
   (S.frun ||= {
@@ -283,9 +283,9 @@ export function Commands() {
               : "Commands this flow runs"}
         </h3>
         {todo.length ? (
-          <span className="badge badge-warn">{todo.length} not approved</span>
+          <Badge tone="warn">{todo.length} not approved</Badge>
         ) : (
-          <span className="badge badge-ok">approved</span>
+          <Badge tone="ok">approved</Badge>
         )}
       </div>
       <p className="wf-desc">
@@ -304,7 +304,7 @@ export function Commands() {
               {c.command}
             </code>
             {c.approved ? (
-              <span className="badge badge-ok">approved</span>
+              <Badge tone="ok">approved</Badge>
             ) : (
               <button className="btn secondary" onClick={() => approveCommands([c.step])}>
                 Approve
@@ -382,11 +382,7 @@ export function AIActions() {
       >
         <Icon.shield />
         <h3>What the AI may do without asking</h3>
-        {allowed.length ? (
-          <span className="badge badge-warn">{allowed.length} allowed</span>
-        ) : (
-          <span className="badge">asks first</span>
-        )}
+        {allowed.length ? <Badge tone="warn">{allowed.length} allowed</Badge> : <Badge>asks first</Badge>}
         {!open && (
           <span className="muted fr-ai-sum">
             {allowed.length ? `Unasked: ${names(true)}` : "Asks before every one of them"}

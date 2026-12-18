@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, errMsg, toast } from "../store.js";
-import { Icon, Tabs, TabPanel } from "../ui.jsx";
+import { Icon, Tabs, TabPanel, Spinner } from "../ui.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { ago } from "../lib/time.js";
 import { FileLink } from "../FileLinks.jsx";
@@ -322,7 +322,7 @@ export function KBView({ back = "Knowledge" } = {}) {
             <div className="banner error">{v.err}</div>
           ) : v.docs === null ? (
             <p className="muted">
-              <span className="spinner" /> Loading…
+              <Spinner /> Loading…
             </p>
           ) : !v.docs.length ? (
             <p className="muted">The index holds no documents. Check its sources, then index it again.</p>
@@ -458,7 +458,7 @@ function SearchBox({ v, kb }) {
       </div>
       {v.hits === "busy" && (
         <p className="muted">
-          <span className="spinner" /> Searching…
+          <Spinner /> Searching…
         </p>
       )}
       {v.hits?.error && <div className="banner error">{v.hits.error}</div>}
@@ -507,7 +507,7 @@ function SideBySide({ v }) {
   if (!v.doc)
     return (
       <p className="muted">
-        <span className="spinner" /> Loading…
+        <Spinner /> Loading…
       </p>
     );
   return (
@@ -625,7 +625,7 @@ function Doc({ d, at, kind }) {
   if (!d)
     return (
       <p className="muted">
-        <span className="spinner" /> Loading…
+        <Spinner /> Loading…
       </p>
     );
   if (d.error) return <div className="banner error">{d.error}</div>;
@@ -711,7 +711,7 @@ function KBSettings({ kb, id }) {
   if (!kb)
     return (
       <p className="muted">
-        <span className="spinner" /> Loading…
+        <Spinner /> Loading…
       </p>
     );
   return (
@@ -737,7 +737,7 @@ function KBSettings({ kb, id }) {
             disabled={!!S.kn?.busy}
             onClick={() => knowledge().then((m) => m.index(kb.id))}
           >
-            {S.kn?.busy === kb.id ? <span className="spinner" /> : null} Index again
+            {S.kn?.busy === kb.id ? <Spinner /> : null} Index again
           </button>
         </div>
         {kb.indexed && (

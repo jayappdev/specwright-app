@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Card, Icon } from "../ui.jsx";
+import { Card, Icon, Badge } from "../ui.jsx";
 
 let loading = false;
 export async function loadPackages() {
@@ -131,11 +131,7 @@ export function PackagesCard({ index }) {
       id="w-packages"
       index={index}
       title="Packages & proxy"
-      badge={
-        <span className="badge">
-          {overrides ? `${overrides} override${overrides === 1 ? "" : "s"}` : "inherited"}
-        </span>
-      }
+      badge={<Badge>{overrides ? `${overrides} override${overrides === 1 ? "" : "s"}` : "inherited"}</Badge>}
     >
       <p className="wf-desc">
         Tools that need packages get their own folder under{" "}

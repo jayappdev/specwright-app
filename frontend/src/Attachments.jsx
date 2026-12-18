@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { backend } from "./api/backend.js";
 import { update, toast, errMsg } from "./store.js";
-import { Icon } from "./ui.jsx";
+import { Icon, Spinner } from "./ui.jsx";
 
 const MAX = 25 << 20;
 // Pasted text longer than this (or with several lines) becomes a .txt attachment.
@@ -170,7 +170,7 @@ export function AttachmentChips({ list, onRemove }) {
           >
             {a.name}
           </span>
-          <span className="att-size">{a.saving ? <span className="spinner" /> : fmtSize(a.size)}</span>
+          <span className="att-size">{a.saving ? <Spinner /> : fmtSize(a.size)}</span>
           {onRemove && !a.saving && (
             <button className="att-x" aria-label={"Remove " + a.name} onClick={() => onRemove(k)}>
               <Icon.x />

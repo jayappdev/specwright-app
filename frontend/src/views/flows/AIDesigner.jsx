@@ -12,7 +12,7 @@ import { toolRef } from "../../lib/flowNames.js";
 import { useState } from "react";
 import { backend } from "../../api/backend.js";
 import { update, toast, errMsg, featureOn } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Window, Icon, Badge } from "../../ui.jsx";
 import { compact } from "../../lib/schema.js";
 import { AiProgress } from "../../AiProgress.jsx";
 import { StepIcon, fl, loadList, openFlow, save, tools } from "./model.jsx";
@@ -140,9 +140,9 @@ function OptionCard({ o, improving, apply }) {
     <div className={"ai-option" + (o.recommended ? " recommended" : "")}>
       <div className="ai-option-head">
         <b>{o.title}</b>
-        {o.recommended && <span className="badge badge-ok">Recommended</span>}
-        <span
-          className={"badge " + (o.deterministic ? "badge-info" : "badge-warn")}
+        {o.recommended && <Badge tone="ok">Recommended</Badge>}
+        <Badge
+          className={o.deterministic ? "badge-info" : "badge-warn"}
           title={
             o.deterministic
               ? "Runs the same way every time: tools and plain steps only"
@@ -150,34 +150,34 @@ function OptionCard({ o, improving, apply }) {
           }
         >
           {o.deterministic ? "No AI" : `AI in ${o.aiSteps} step${o.aiSteps === 1 ? "" : "s"}`}
-        </span>
+        </Badge>
         {o.trial && (
-          <span
-            className={"badge " + (o.trial.ok ? "badge-ok" : "badge-warn")}
+          <Badge
+            className={o.trial.ok ? "badge-ok" : "badge-warn"}
             title="Tried with sample data: tools and AI steps mocked, every other step run for real"
           >
             {o.trial.ok ? "✓ Tried" : "✗ Trial failed"}
-          </span>
+          </Badge>
         )}
         {improving && o.fixes > 0 && (
-          <span className="badge badge-ok">
+          <Badge tone="ok">
             Fixes {o.fixes} problem{o.fixes === 1 ? "" : "s"}
-          </span>
+          </Badge>
         )}
         {improving && o.rewrite && (
-          <span className="badge badge-warn" title="It keeps few of the current steps">
+          <Badge tone="warn" title="It keeps few of the current steps">
             Rewrites most of it
-          </span>
+          </Badge>
         )}
         {errs.length > 0 && (
-          <span className="badge badge-warn" title={errs.map((i) => i.message).join("\n")}>
+          <Badge tone="warn" title={errs.map((i) => i.message).join("\n")}>
             {errs.length} problem{errs.length === 1 ? "" : "s"}
-          </span>
+          </Badge>
         )}
         {!errs.length && warns > 0 && (
-          <span className="badge" title={o.issues.map((i) => i.message).join("\n")}>
+          <Badge title={o.issues.map((i) => i.message).join("\n")}>
             {warns} note{warns === 1 ? "" : "s"}
-          </span>
+          </Badge>
         )}
       </div>
       <p>{o.summary}</p>
@@ -372,20 +372,8 @@ export function AIDesigner({ inline }) {
     }
   };
   // over the canvas it is a dialog (choosing between options needs the room); on the empty page it is inline
-  const panel = (
-    <div
-      className={"ai-designer" + (inline ? " inline" : "")}
-      role="dialog"
-      aria-modal={inline ? undefined : "true"}
-      aria-label="AI designer"
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && !inline) {
-          e.preventDefault();
-          e.stopPropagation();
-          set("open", false);
-        }
-      }}
-    >
+  const body = (
+    <>
       <div className="ai-designer-head">
         <Icon.spark />
         <h3>{improving ? `Fix and improve “${f.flow.name}”` : "New flow with AI"}</h3>
@@ -481,13 +469,19 @@ export function AIDesigner({ inline }) {
           </p>
         </>
       )}
-    </div>
+    </>
   );
   return inline ? (
-    panel
+    <div className="ai-designer inline">{body}</div>
   ) : (
-    <div className="modal-scrim ai-scrim" role="presentation">
-      {panel}
-    </div>
+    <Window
+      bare
+      className="ai-designer"
+      scrimClass="ai-scrim"
+      aria-label="AI designer"
+      onClose={() => set("open", false)}
+    >
+      {body}
+    </Window>
   );
 }

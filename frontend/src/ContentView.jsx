@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { S, update, toast, errMsg } from "./store.js";
 import { backend } from "./api/backend.js";
-import { Icon } from "./ui.jsx";
+import { Icon, Badge } from "./ui.jsx";
 
 import { HtmlFrame, MdView } from "./Diagrams.jsx";
 import { highlight } from "./lib/highlight.js";
@@ -222,7 +222,7 @@ export function ContentView({
   return (
     <div className={"cv" + (compact ? " compact" : "")}>
       <div className="cv-bar">
-        <span className="badge cv-fmt">{fmt.toUpperCase()}</span>
+        <Badge className="cv-fmt">{fmt.toUpperCase()}</Badge>
         {canPreview(fmt) && t.trim() && (
           <div className="seg cv-seg" role="group" aria-label="View">
             <button type="button" aria-pressed={mode === "preview"} onClick={() => set("preview")}>

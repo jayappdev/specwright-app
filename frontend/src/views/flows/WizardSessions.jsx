@@ -4,7 +4,7 @@
 // Delete asks in the row; flows already applied stay.
 import { useState } from "react";
 import { S, update } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Badge } from "../../ui.jsx";
 import { ago } from "../../lib/time.js";
 import { paginate, Pager, FilterChips } from "../../Pager.jsx";
 import { WIZ_PHASES, filterSessions, phaseStep, phaseCounts } from "./wizardSessions.js";
@@ -66,7 +66,7 @@ export function WizardSessions({ list, onOpen, onDelete }) {
                       ))}
                     </span>
                     <span className={"wzs-phase" + (x.phase === "applied" ? " is-done" : "")}>{label}</span>
-                    {x.unclear > 0 && <span className="badge badge-warn">{x.unclear} not clear</span>}
+                    {x.unclear > 0 && <Badge tone="warn">{x.unclear} not clear</Badge>}
                     {x.drafts > 0 && (
                       <span className="muted">
                         {x.drafts} draft{x.drafts === 1 ? "" : "s"}

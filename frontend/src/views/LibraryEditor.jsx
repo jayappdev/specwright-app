@@ -2,11 +2,10 @@
 //   Corporate libraries (global): admin mode only; saving signs and publishes
 //   the skill for every project in the app.
 //   Project skills and scripts: anyone; saved as files in the project.
-import { useLayer } from "../shortcuts.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Spinner, Badge, Drawer } from "../ui.jsx";
 import { RichEditor } from "../RichEditor.jsx";
 import { ModelPicker } from "../ModelPicker.jsx";
 
@@ -323,7 +322,7 @@ function ScriptAI() {
         <button className="btn primary" disabled={a.busy || !a.prompt.trim()} onClick={writeWithAI}>
           {a.busy ? (
             <>
-              <span className="spinner" /> Writing…
+              <Spinner /> Writing…
             </>
           ) : has ? (
             "Change script"
@@ -386,20 +385,22 @@ function ScriptAI() {
   );
 }
 
+// Esc and a click beside the drawer close it (not while the AI writes); ⌘S
+// saves, also while typing.
+const LIB_KEYS = [
+  {
+    keys: ["mod+s"],
+    label: "Save the skill or library",
+    inFields: true,
+    run: (k) => {
+      k.preventDefault();
+      save();
+    },
+  },
+];
+
 export function LibraryEditor() {
   const e = ed();
-  // Esc closes (not while the AI writes); ⌘S saves, also while typing
-  useLayer(e, () => (ed()?.ai?.busy ? false : close()), [
-    {
-      keys: ["mod+s"],
-      label: "Save the skill or library",
-      inFields: true,
-      run: (k) => {
-        k.preventDefault();
-        save();
-      },
-    },
-  ]);
   if (!e) return null;
   const g = e.scope === "global",
     script = e.kind === "script",
@@ -430,240 +431,243 @@ export function LibraryEditor() {
     md = doc && isMdDoc(e.name),
     docName = asDocName(e.name);
   return (
-    <div className="drawer-scrim" onMouseDown={(x) => x.target === x.currentTarget && close()}>
-      <aside className="drawer lib-drawer" role="dialog" aria-modal="true" aria-labelledby="le-title">
-        <header className="drawer-head">
-          <h2 id="le-title">{title}</h2>
-          {g ? (
-            <span className="badge badge-warn">
-              <Icon.lock /> admin · all projects
-            </span>
-          ) : (
-            <span className="badge">this project</span>
-          )}
-          <button className="link u-ml-auto" onClick={close} aria-label="Close">
-            Close
-          </button>
-        </header>
-        <p className="wf-desc">
-          {gfile ? (
-            <>
-              Part of the corporate skill <b>{e.skill}</b>: saving signs and publishes the skill again as a
-              new version, and every project gets the file at{" "}
-              <code className="inline-code">
-                {dir}/{script ? "scripts/" + (e.name.trim() || "<file>") : docName || "<path>"}
-              </code>
-              {script ? " (executable)" : ""}. Link to it from SKILL.md with a relative path, e.g.{" "}
-              <code className="inline-code">
-                {script
-                  ? "scripts/" + (e.name.trim() || "check.sh")
-                  : "[notes](" + (docName || "docs/rules.md") + ")"}
-              </code>
-              .
-            </>
-          ) : g ? (
-            "Corporate skills are signed with your admin key and copied into every project on this computer (.codegen/skills/global/). Regular users can read them but not change them; edits to a project's copy are overwritten. Docs in sub-folders and scripts/ can be added to a corporate skill from the wizard (+ Script, + File or doc); they are signed and copied with it."
-          ) : script && e.skill ? (
-            <>
-              Saved as an executable file in{" "}
-              <code className="inline-code">
-                {dir}/scripts/{e.name.trim() || "<file>"}
-              </code>
-              . When the skill is selected, the agent is told the script is there; mention in SKILL.md when to
-              run it, e.g. <code className="inline-code">scripts/{e.name.trim() || "gen.sh"}</code>.
-            </>
-          ) : script ? (
-            <>
-              Saved as an executable file in <code className="inline-code">.codegen/scripts/</code>, shared by
-              the project (the old place for scripts). Select it under Project skills so the agent knows it
-              can run it.
-            </>
-          ) : doc ? (
-            <>
-              Saved as{" "}
-              <code className="inline-code">
-                {dir}/{docName || "<path>"}
-              </code>
-              . Sub-folders are created for you, and a name without an extension is saved as Markdown (
-              <code className="inline-code">.md</code>). Link to it from SKILL.md with a relative path, e.g.{" "}
-              <code className="inline-code">[API notes]({docName || "docs/api.md"})</code>; the agent is told
-              which files the skill has.
-            </>
-          ) : (
-            <>
-              Saved as <code className="inline-code">.codegen/skills/project/&lt;name&gt;/SKILL.md</code>.
-              Write what the agent should know or follow; Markdown formatting is kept. A skill can have more
-              files in its folder (docs, references, <code className="inline-code">scripts/</code>): add them
-              from the wizard and link to them with relative paths such as{" "}
-              <code className="inline-code">[API notes](docs/api.md)</code>.
-            </>
-          )}
-        </p>
-        <div className="two-col">
-          {(e.chooseSkill || ((script || doc) && e.skill)) && (
-            <label className="field">
-              <span className="muted">Skill</span>
-              {e.chooseSkill ? (
-                <select
-                  value={e.skill}
-                  onChange={(x) => {
-                    e.skill = x.target.value;
-                    update();
-                  }}
-                >
-                  {skills.map((l) => (
-                    <option key={l.id} value={l.name}>
-                      {l.name} · {l.dir || ".codegen/skills/project/" + l.name}/scripts/
-                    </option>
-                  ))}
-                  <option value="">No skill · shared .codegen/scripts/</option>
-                </select>
-              ) : (
-                <input value={e.skill} disabled className="u-mono" />
-              )}
-              {e.chooseSkill && !skills.length && (
-                <small className="muted">
-                  This project has no skills of its own yet, so the script goes to the shared folder. To keep
-                  scripts inside a skill (<code className="inline-code">&lt;skill&gt;/scripts/</code>), create
-                  one with <b>New skill</b> first.
-                </small>
-              )}
-            </label>
-          )}
+    <Drawer
+      className="lib-drawer"
+      labelledBy="le-title"
+      onClose={() => (ed()?.ai?.busy ? false : close())}
+      keys={LIB_KEYS}
+    >
+      <header className="drawer-head">
+        <h2 id="le-title">{title}</h2>
+        {g ? (
+          <Badge tone="warn">
+            <Icon.lock /> admin · all projects
+          </Badge>
+        ) : (
+          <Badge>this project</Badge>
+        )}
+        <button className="link u-ml-auto" onClick={close} aria-label="Close">
+          Close
+        </button>
+      </header>
+      <p className="wf-desc">
+        {gfile ? (
+          <>
+            Part of the corporate skill <b>{e.skill}</b>: saving signs and publishes the skill again as a new
+            version, and every project gets the file at{" "}
+            <code className="inline-code">
+              {dir}/{script ? "scripts/" + (e.name.trim() || "<file>") : docName || "<path>"}
+            </code>
+            {script ? " (executable)" : ""}. Link to it from SKILL.md with a relative path, e.g.{" "}
+            <code className="inline-code">
+              {script
+                ? "scripts/" + (e.name.trim() || "check.sh")
+                : "[notes](" + (docName || "docs/rules.md") + ")"}
+            </code>
+            .
+          </>
+        ) : g ? (
+          "Corporate skills are signed with your admin key and copied into every project on this computer (.codegen/skills/global/). Regular users can read them but not change them; edits to a project's copy are overwritten. Docs in sub-folders and scripts/ can be added to a corporate skill from the wizard (+ Script, + File or doc); they are signed and copied with it."
+        ) : script && e.skill ? (
+          <>
+            Saved as an executable file in{" "}
+            <code className="inline-code">
+              {dir}/scripts/{e.name.trim() || "<file>"}
+            </code>
+            . When the skill is selected, the agent is told the script is there; mention in SKILL.md when to
+            run it, e.g. <code className="inline-code">scripts/{e.name.trim() || "gen.sh"}</code>.
+          </>
+        ) : script ? (
+          <>
+            Saved as an executable file in <code className="inline-code">.codegen/scripts/</code>, shared by
+            the project (the old place for scripts). Select it under Project skills so the agent knows it can
+            run it.
+          </>
+        ) : doc ? (
+          <>
+            Saved as{" "}
+            <code className="inline-code">
+              {dir}/{docName || "<path>"}
+            </code>
+            . Sub-folders are created for you, and a name without an extension is saved as Markdown (
+            <code className="inline-code">.md</code>). Link to it from SKILL.md with a relative path, e.g.{" "}
+            <code className="inline-code">[API notes]({docName || "docs/api.md"})</code>; the agent is told
+            which files the skill has.
+          </>
+        ) : (
+          <>
+            Saved as <code className="inline-code">.codegen/skills/project/&lt;name&gt;/SKILL.md</code>. Write
+            what the agent should know or follow; Markdown formatting is kept. A skill can have more files in
+            its folder (docs, references, <code className="inline-code">scripts/</code>): add them from the
+            wizard and link to them with relative paths such as{" "}
+            <code className="inline-code">[API notes](docs/api.md)</code>.
+          </>
+        )}
+      </p>
+      <div className="two-col">
+        {(e.chooseSkill || ((script || doc) && e.skill)) && (
           <label className="field">
-            <span className="muted">
-              {script ? "File name" : doc ? "Path inside the skill folder" : "Name"}
-            </span>
-            <input
-              value={e.name}
-              disabled={g && !gfile && !e.isNew}
-              placeholder={script ? "gen-dto.sh" : doc ? "docs/api.md" : "orders-domain"}
-              aria-invalid={!!e.name && !nameOk}
-              className="u-mono"
-              onChange={(x) => {
-                e.name = x.target.value;
-                if (script && !e.content) e.content = SCRIPT_TEMPLATE(e.name);
-                update();
-              }}
-              onBlur={() => {
-                if (doc && !e.content.trim() && nameOk) {
-                  e.content = DOC_TEMPLATE(e.name.trim());
-                  e.key = Date.now();
+            <span className="muted">Skill</span>
+            {e.chooseSkill ? (
+              <select
+                value={e.skill}
+                onChange={(x) => {
+                  e.skill = x.target.value;
                   update();
-                }
-              }}
-            />
-            {!!e.name && !nameOk && !(doc && e.name.endsWith("/")) && (
-              <small className="err-text">
-                {script
-                  ? "Letters, digits, '.', '-' and '_' only"
-                  : doc
-                    ? "Folders and a file name, e.g. docs/api.md: letters, digits, '.', '-' and '_' (not SKILL.md)"
-                    : "Lowercase letters, digits, '.', '-' and '_' only (it becomes a folder name)"}
+                }}
+              >
+                {skills.map((l) => (
+                  <option key={l.id} value={l.name}>
+                    {l.name} · {l.dir || ".codegen/skills/project/" + l.name}/scripts/
+                  </option>
+                ))}
+                <option value="">No skill · shared .codegen/scripts/</option>
+              </select>
+            ) : (
+              <input value={e.skill} disabled className="u-mono" />
+            )}
+            {e.chooseSkill && !skills.length && (
+              <small className="muted">
+                This project has no skills of its own yet, so the script goes to the shared folder. To keep
+                scripts inside a skill (<code className="inline-code">&lt;skill&gt;/scripts/</code>), create
+                one with <b>New skill</b> first.
               </small>
             )}
           </label>
-          {g && (
-            <label className="field">
-              <span className="muted">Description (shown in the wizard)</span>
-              <input
-                value={e.desc}
-                placeholder="House Java style for services"
-                onChange={(x) => {
-                  e.desc = x.target.value;
-                  update();
-                }}
-              />
-            </label>
-          )}
-        </div>
-        {script && !e.loading && <ScriptAI />}
-        {e.loading ? (
-          <div className="fp-center">
-            <span className="spinner" /> Loading…
-          </div>
-        ) : script ? (
-          <label className="field u-grow">
-            <span className="muted">Script</span>
-            <textarea
-              className="editor lib-code"
-              spellCheck="false"
-              value={e.content}
-              readOnly={e.ai.busy}
-              onChange={(x) => {
-                e.content = x.target.value;
-                update();
-              }}
-              placeholder={SCRIPT_TEMPLATE(e.name || "x.sh") + "# …or use Write it with AI above"}
-            />
-          </label>
-        ) : doc && !md ? (
-          <label className="field u-grow">
-            <span className="muted">File</span>
-            <textarea
-              className="editor lib-code"
-              spellCheck="false"
-              value={e.content}
-              onChange={(x) => {
-                e.content = x.target.value;
-                update();
-              }}
-              placeholder="Text, JSON, YAML, a template…"
-            />
-          </label>
-        ) : doc ? (
-          <div className="field u-grow">
-            <span className="muted">Document (Markdown)</span>
-            <RichEditor
-              key={e.key}
-              value={e.content}
-              onChange={(m) => {
-                e.content = m;
-                update();
-              }}
-              minHeight={320}
-              big
-              label="Document text"
-            />
-          </div>
-        ) : (
-          <div className="field u-grow">
-            <span className="muted">Skill (SKILL.md)</span>
-            <RichEditor
-              key={e.key}
-              value={e.content}
-              onChange={(md) => {
-                e.content = md;
-                update();
-              }}
-              minHeight={320}
-              big
-              label="Skill text"
-            />
-          </div>
         )}
-        <div className="row-actions drawer-actions">
-          <button
-            className="btn primary"
-            disabled={e.busy || e.loading || !nameOk || !e.content.trim()}
-            onClick={save}
-          >
-            {e.busy
-              ? "Saving…"
-              : g
-                ? e.isNew && !gfile
-                  ? "Sign and publish"
-                  : "Sign and publish new version"
-                : "Save"}
-          </button>
-          <button className="btn secondary" onClick={close}>
-            Cancel
-          </button>
-          <span className="muted" style={{ marginLeft: "auto", fontSize: ".85em" }}>
-            ⌘S to save · Esc to close
+        <label className="field">
+          <span className="muted">
+            {script ? "File name" : doc ? "Path inside the skill folder" : "Name"}
           </span>
+          <input
+            value={e.name}
+            disabled={g && !gfile && !e.isNew}
+            placeholder={script ? "gen-dto.sh" : doc ? "docs/api.md" : "orders-domain"}
+            aria-invalid={!!e.name && !nameOk}
+            className="u-mono"
+            onChange={(x) => {
+              e.name = x.target.value;
+              if (script && !e.content) e.content = SCRIPT_TEMPLATE(e.name);
+              update();
+            }}
+            onBlur={() => {
+              if (doc && !e.content.trim() && nameOk) {
+                e.content = DOC_TEMPLATE(e.name.trim());
+                e.key = Date.now();
+                update();
+              }
+            }}
+          />
+          {!!e.name && !nameOk && !(doc && e.name.endsWith("/")) && (
+            <small className="err-text">
+              {script
+                ? "Letters, digits, '.', '-' and '_' only"
+                : doc
+                  ? "Folders and a file name, e.g. docs/api.md: letters, digits, '.', '-' and '_' (not SKILL.md)"
+                  : "Lowercase letters, digits, '.', '-' and '_' only (it becomes a folder name)"}
+            </small>
+          )}
+        </label>
+        {g && (
+          <label className="field">
+            <span className="muted">Description (shown in the wizard)</span>
+            <input
+              value={e.desc}
+              placeholder="House Java style for services"
+              onChange={(x) => {
+                e.desc = x.target.value;
+                update();
+              }}
+            />
+          </label>
+        )}
+      </div>
+      {script && !e.loading && <ScriptAI />}
+      {e.loading ? (
+        <div className="fp-center">
+          <Spinner /> Loading…
         </div>
-      </aside>
-    </div>
+      ) : script ? (
+        <label className="field u-grow">
+          <span className="muted">Script</span>
+          <textarea
+            className="editor lib-code"
+            spellCheck="false"
+            value={e.content}
+            readOnly={e.ai.busy}
+            onChange={(x) => {
+              e.content = x.target.value;
+              update();
+            }}
+            placeholder={SCRIPT_TEMPLATE(e.name || "x.sh") + "# …or use Write it with AI above"}
+          />
+        </label>
+      ) : doc && !md ? (
+        <label className="field u-grow">
+          <span className="muted">File</span>
+          <textarea
+            className="editor lib-code"
+            spellCheck="false"
+            value={e.content}
+            onChange={(x) => {
+              e.content = x.target.value;
+              update();
+            }}
+            placeholder="Text, JSON, YAML, a template…"
+          />
+        </label>
+      ) : doc ? (
+        <div className="field u-grow">
+          <span className="muted">Document (Markdown)</span>
+          <RichEditor
+            key={e.key}
+            value={e.content}
+            onChange={(m) => {
+              e.content = m;
+              update();
+            }}
+            minHeight={320}
+            big
+            label="Document text"
+          />
+        </div>
+      ) : (
+        <div className="field u-grow">
+          <span className="muted">Skill (SKILL.md)</span>
+          <RichEditor
+            key={e.key}
+            value={e.content}
+            onChange={(md) => {
+              e.content = md;
+              update();
+            }}
+            minHeight={320}
+            big
+            label="Skill text"
+          />
+        </div>
+      )}
+      <div className="row-actions drawer-actions">
+        <button
+          className="btn primary"
+          disabled={e.busy || e.loading || !nameOk || !e.content.trim()}
+          onClick={save}
+        >
+          {e.busy
+            ? "Saving…"
+            : g
+              ? e.isNew && !gfile
+                ? "Sign and publish"
+                : "Sign and publish new version"
+              : "Save"}
+        </button>
+        <button className="btn secondary" onClick={close}>
+          Cancel
+        </button>
+        <span className="muted" style={{ marginLeft: "auto", fontSize: ".85em" }}>
+          ⌘S to save · Esc to close
+        </span>
+      </div>
+    </Drawer>
   );
 }

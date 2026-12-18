@@ -5,6 +5,7 @@ import { STATE_LABEL, stepState } from "./steps.jsx";
 import { Lifecycle, LifecycleStrip } from "./Lifecycle.jsx";
 import { NextActions } from "./notes.jsx";
 import { WorkflowEstimate } from "./Estimate.jsx";
+import { Badge } from "../../ui.jsx";
 
 // the lifecycle card: the diagram (or its one-line strip), totals and what comes next
 // Spend: what every run of the workflow spent (reruns, rejected and
@@ -22,9 +23,9 @@ function Spend({ t, version }) {
   const premium = s ? s.premiumRequests : t.premium,
     usd = s ? s.costUSD : t.usd;
   return (
-    <span className="badge" title={s ? `All ${s.runs} runs of this workflow` : undefined}>
+    <Badge title={s ? `All ${s.runs} runs of this workflow` : undefined}>
       {isCopilot() ? premium + " premium req" : "$" + usd.toFixed(3)}
-    </span>
+    </Badge>
   );
 }
 
@@ -51,10 +52,10 @@ export function LifecycleCard({ allDone, cur, keep, lcFull, t, wf }) {
         {!lcFull && <LifecycleStrip wf={wf} cur={cur} allDone={allDone} />}
         {t.in > 0 && (
           <>
-            <span className="badge">{fmtK(t.in + t.out)} tokens</span>
+            <Badge>{fmtK(t.in + t.out)} tokens</Badge>
             <Spend t={t} version={wf.steps.map((s) => s.status + s.lastRun).join()} />
-            <span className="badge">{t.tools} tool calls</span>
-            <span className="badge">{t.files} files</span>
+            <Badge>{t.tools} tool calls</Badge>
+            <Badge>{t.files} files</Badge>
           </>
         )}
         <span className="muted lc-where u-ml-auto">

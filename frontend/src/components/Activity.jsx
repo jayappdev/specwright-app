@@ -3,7 +3,7 @@
 // its icon and title; a step with details opens to them (its input and
 // result). Ask AI, the Start page and Chats use it (activity.js words it).
 import { useState } from "react";
-import { Icon } from "../ui.jsx";
+import { Icon, Spinner } from "../ui.jsx";
 import { summarize } from "../lib/activity.js";
 import { Logo } from "../Logo.jsx";
 
@@ -29,7 +29,7 @@ export function Activity({ steps, defaultOpen = false }) {
   return (
     <div className={"act" + (open ? " is-open" : "")}>
       <button className="act-sum" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {running && <span className="spinner" aria-hidden="true" />}
+        {running && <Spinner />}
         <span>
           {summarize(steps)}
           {running ? "…" : ""}
@@ -48,7 +48,7 @@ export function Activity({ steps, defaultOpen = false }) {
               <li key={s.key} className={"act-step" + (s.state === "failed" ? " is-bad" : "")}>
                 <div className="act-row">
                   <span className="act-icon" aria-hidden="true">
-                    {s.state === "running" ? <span className="spinner" /> : <I />}
+                    {s.state === "running" ? <Spinner /> : <I />}
                   </span>
                   <span className="act-title">{s.title}</span>
                   {s.note && <span className="act-note">{s.note}</span>}

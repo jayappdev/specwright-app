@@ -1,5 +1,5 @@
 import { S, update, loadStepEvents } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Badge } from "../../ui.jsx";
 import { RunSettings } from "../../components/RunSettings.jsx";
 import { STATE_LABEL, stepState } from "./steps.jsx";
 
@@ -47,7 +47,7 @@ export function StepList({ allDone, cur, i, keep, mv, rail, wf }) {
               {k === cur && !allDone && (
                 <>
                   {" "}
-                  <span className="badge badge-info">current</span>
+                  <Badge tone="info">current</Badge>
                 </>
               )}
               <code>{s.cmd}</code>

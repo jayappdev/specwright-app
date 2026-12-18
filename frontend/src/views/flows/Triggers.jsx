@@ -14,7 +14,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../../api/backend.js";
 import { toast, errMsg, featureOn } from "../../store.js";
-import { Icon } from "../../ui.jsx";
+import { Icon, Badge } from "../../ui.jsx";
 import { DateTimeField } from "../../DateTimeField.jsx";
 import { fl, changed, ToolOptions } from "./model.jsx";
 
@@ -248,7 +248,7 @@ function TriggerCard({ t, v, remove, reload }) {
                 <code className="inline-code" data-nofile>
                   {n}
                 </code>{" "}
-                {saved.has(n) && <span className="badge badge-ok">saved</span>}
+                {saved.has(n) && <Badge tone="ok">saved</Badge>}
               </span>
               <span className="fl-trigger-every">
                 <input

@@ -3,7 +3,7 @@
 // the session, the setup apart). An ⓘ on each answer and one in the chat's
 // header show it on hover; the header's opens the whole picture in a dialog.
 import { useState } from "react";
-import { Icon, Modal } from "../ui.jsx";
+import { Icon, Modal, Badge } from "../ui.jsx";
 import { toast } from "../store.js";
 
 export const kfmt = (n) =>
@@ -357,7 +357,7 @@ export function UsageDialog({ s, msgs, onClose }) {
                       <td className="muted">{i + 1}</td>
                       <td className="usage-q" title={qm?.text}>
                         {qm?.text || "—"}
-                        {a.error && <span className="badge badge-warn">{a.error}</span>}
+                        {a.error && <Badge tone="warn">{a.error}</Badge>}
                       </td>
                       <td className="num">{u ? u.prompts || 0 : "—"}</td>
                       <td className="num">
@@ -399,7 +399,7 @@ export function UsageDialog({ s, msgs, onClose }) {
               {tl.map((t) => (
                 <tr key={t.title}>
                   <td>
-                    {t.title} {t.builtin && <span className="badge">built in</span>}
+                    {t.title} {t.builtin && <Badge>built in</Badge>}
                   </td>
                   <td className="num">{t.runs}</td>
                   <td className="num">{t.failed ? <span className="usage-err">{t.failed}</span> : 0}</td>

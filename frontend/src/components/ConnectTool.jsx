@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, Modal } from "../ui.jsx";
+import { Icon, Modal, Spinner } from "../ui.jsx";
 
 // openConnectTool(name, { mode: "chat" | "kb" | "connector", args, connector, onDone })
 //   connector: a connector (Knowledge › Connectors): its name, what it
@@ -393,7 +393,7 @@ export function ConnectToolDialog() {
         >
           {busy ? (
             <>
-              <span className="spinner" /> {fetch && k.mode === "chat" ? "Fetching…" : "Saving…"}
+              <Spinner /> {fetch && k.mode === "chat" ? "Fetching…" : "Saving…"}
             </>
           ) : conn ? (
             "Save connector"

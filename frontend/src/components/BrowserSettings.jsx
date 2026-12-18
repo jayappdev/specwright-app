@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ago } from "../lib/time.js";
 import { backend } from "../api/backend.js";
 import { toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Spinner } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 
 // a domain as typed: "https://wiki.example.com/x" → "wiki.example.com"
@@ -272,8 +272,7 @@ export function BrowserSettings() {
         )}
         {!st.signInOpen && st.checking && (
           <p className="bs-open" role="status">
-            <span className="spinner" aria-hidden="true" /> Checking the sign-in to {st.checking}: reading it
-            once, as the AI would…
+            <Spinner /> Checking the sign-in to {st.checking}: reading it once, as the AI would…
           </p>
         )}
         {domains.length ? (

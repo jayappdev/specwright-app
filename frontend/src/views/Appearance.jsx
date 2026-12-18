@@ -2,7 +2,7 @@ import { useState } from "react";
 import { backend } from "../api/backend.js";
 import { ModelPicker } from "../ModelPicker.jsx";
 import { S, update } from "../store.js";
-import { Tabs } from "../ui.jsx";
+import { Tabs, Badge } from "../ui.jsx";
 import { resolveTheme, applyAppearance, ALL_THEMES, ALL_SKINS } from "../theme.js";
 import { FAMILIES, ANDROID_SEEDS, UI_FONTS, CODE_FONTS } from "../lib/palettes.js";
 import { agentLabel } from "./Setup.jsx";
@@ -185,7 +185,7 @@ export function Appearance() {
                         Light
                       </button>
                     </div>
-                    {custom && <span className="badge badge-ok">in use</span>}
+                    {custom && <Badge tone="ok">in use</Badge>}
                   </div>
                   <p className="muted u-mt6">
                     Material You builds the whole scheme (buttons, containers, surfaces, outlines and code
@@ -232,7 +232,7 @@ export function Appearance() {
                     />
                     <b>
                       {s.name}
-                      {s.isNew && <span className="badge badge-new">New</span>}
+                      {s.isNew && <Badge tone="new">New</Badge>}
                     </b>
                     <span className="muted">{s.note}</span>
                     <span className="sample-row" aria-hidden="true">

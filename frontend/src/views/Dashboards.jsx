@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg, featureOn } from "../store.js";
-import { EmptyState, Icon, Menu } from "../ui.jsx";
+import { EmptyState, Icon, Menu, Tabs } from "../ui.jsx";
 import { askText, askFields, confirmDialog } from "../Dialog.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { Modal } from "../ui.jsx";
@@ -580,20 +580,23 @@ function Pages({ pages: all, page, onPick, editing }) {
   );
   return (
     <nav className="db-pages" aria-label="Dashboard pages">
-      <div role="tablist">
-        {pages.map((p) => (
-          <button
-            key={p.id}
-            role="tab"
-            aria-selected={p.id === page}
-            className={p.id === page ? "on" : ""}
-            onClick={() => onPick(p.id)}
-          >
-            {p.title}
-            {p.hidden && editing ? <span className="muted"> (hidden)</span> : null}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Dashboard pages"
+        className="db-tabs"
+        tabClass=""
+        onClass="on"
+        value={page}
+        onChange={onPick}
+        items={pages.map((p) => ({
+          id: p.id,
+          label: (
+            <>
+              {p.title}
+              {p.hidden && editing ? <span className="muted"> (hidden)</span> : null}
+            </>
+          ),
+        }))}
+      />
       <span className="db-pager">
         <button
           className="link"

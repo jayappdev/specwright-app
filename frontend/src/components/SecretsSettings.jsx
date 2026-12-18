@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, toast, errMsg } from "../store.js";
-import { Icon, Skeleton } from "../ui.jsx";
+import { Icon, Skeleton, Badge } from "../ui.jsx";
 import { confirmDialog } from "../Dialog.jsx";
 import { ago } from "../lib/time.js";
 
@@ -105,12 +105,9 @@ function ProjectSecrets({ uses, reloadUses }) {
                 <td>
                   <Ref text={`{{project_secret.${p.name}}}`} />
                   {!p.readable && (
-                    <span
-                      className="badge badge-warn"
-                      title="Saved with another computer's key: set it again here"
-                    >
+                    <Badge tone="warn" title="Saved with another computer's key: set it again here">
                       set again
-                    </span>
+                    </Badge>
                   )}
                 </td>
                 <td className="muted">{p.desc || "—"}</td>
@@ -290,13 +287,7 @@ function KeychainSecrets({ uses, reloadUses }) {
                   <Ref text={`{{keychain.${u.name}}}`} />
                 </td>
                 <td className="muted">{u.flows.join(", ")}</td>
-                <td>
-                  {u.found ? (
-                    <span className="badge badge-ok">found</span>
-                  ) : (
-                    <span className="badge badge-danger">missing</span>
-                  )}
-                </td>
+                <td>{u.found ? <Badge tone="ok">found</Badge> : <Badge tone="danger">missing</Badge>}</td>
                 <td className="secret-acts">
                   <button className="link" onClick={() => setForm({ name: u.name, value: "" })}>
                     {u.found ? "Replace" : "Add"}
@@ -408,7 +399,7 @@ function KeyCard() {
   if (st.store === "keychain")
     return (
       <div className="card">
-        {head(<span className="badge">system keychain</span>)}
+        {head(<Badge>system keychain</Badge>)}
         <p className="wf-desc">
           Project and trigger secrets are encrypted with a key kept in this computer's keychain.
         </p>
@@ -417,13 +408,7 @@ function KeyCard() {
   if (st.store === "passphrase")
     return (
       <div className="card">
-        {head(
-          st.locked ? (
-            <span className="badge badge-warn">locked</span>
-          ) : (
-            <span className="badge">unlocked</span>
-          ),
-        )}
+        {head(st.locked ? <Badge tone="warn">locked</Badge> : <Badge>unlocked</Badge>)}
         <p className="wf-desc">
           The key is locked with your passphrase. Unlock it once each time the app starts; until then, flows
           and triggers that read a project or trigger secret stop and say so.
@@ -466,7 +451,7 @@ function KeyCard() {
         run(e, () => backend.ProtectSecretKey(p1), "The key is now locked with your passphrase.")
       }
     >
-      {head(<span className="badge badge-warn">plain file</span>)}
+      {head(<Badge tone="warn">plain file</Badge>)}
       <p className="wf-desc">
         This computer has no keychain the app can use, so the key that encrypts project and trigger secrets is
         a file beside them (<code className="inline-code">{st.path}</code>). That stops someone who copies

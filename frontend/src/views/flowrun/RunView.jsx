@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ContentView } from "../../ContentView.jsx";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, fmtMs } from "../../store.js";
-import { Icon, Pill, Crumbs, Tabs } from "../../ui.jsx";
+import { Icon, Pill, Crumbs, Tabs, Badge, Spinner } from "../../ui.jsx";
 import { StepIcon } from "../flows/model.jsx";
 import { RunPanel } from "../../components/RunPanel.jsx";
 import { continueInPlayground } from "../Playground.jsx";
@@ -103,9 +103,7 @@ function ImproveReview({ st }) {
         <h3>
           Review: {rv.title} · round {rv.round} of {rv.rounds}
         </h3>
-        <span className={"badge " + (done ? "badge-ok" : "badge-warn")}>
-          {done ? "the AI thinks it is done" : rv.verdict}
-        </span>
+        <Badge tone={done ? "ok" : "warn"}>{done ? "the AI thinks it is done" : rv.verdict}</Badge>
       </div>
       {rv.reason && (
         <p className="wf-desc">
@@ -182,7 +180,7 @@ function ChoiceReview({ st }) {
       <div className="card-head">
         <span className="fr-review-dot" />
         <h3>Choose the path: {rv.title}</h3>
-        <span className="badge badge-warn">waiting for you</span>
+        <Badge tone="warn">waiting for you</Badge>
       </div>
       <p className="wf-desc">
         <Icon.spark /> {rv.verdict}.{rv.reason ? " " + rv.reason : ""}
@@ -247,7 +245,7 @@ function ReviewStep({ st }) {
       <div className="card-head">
         <span className="fr-review-dot" />
         <h3>Review: {rv.title}</h3>
-        <span className="badge badge-warn">waiting for you</span>
+        <Badge tone="warn">waiting for you</Badge>
       </div>
       <p className="wf-desc">
         Check the result. Continue, stop the flow, or improve it first: the improved result goes on to the
@@ -476,11 +474,11 @@ function Steps({ st }) {
         <Icon.workflow />
         <h3>Steps</h3>
         {st.items > 1 || st.passes > 1 ? (
-          <span className="badge">
+          <Badge>
             {st.passes > 1 ? `run ${st.pass}/${st.passes}` : ""}
             {st.passes > 1 && st.items > 1 ? " · " : ""}
             {st.items > 1 ? `item ${st.item}/${st.items}` : ""}
-          </span>
+          </Badge>
         ) : null}
         {st.itemLabel && <span className="muted fr-item">{st.itemLabel}</span>}
       </div>
@@ -520,7 +518,7 @@ function Steps({ st }) {
                   </small>
                 </span>
                 {s.status === "running" ? (
-                  <span className="spinner" />
+                  <Spinner />
                 ) : (
                   <Pill s={pill(s.status)} label={STATUS_LABEL[s.status] || s.status} />
                 )}
@@ -603,9 +601,9 @@ function Steps({ st }) {
                     <Icon.refresh /> Run again from here
                   </button>
                   {st.trial?.steps?.some((x) => x.id === s.id) && (
-                    <span className="badge badge-info" title={st.trial.steps.find((x) => x.id === s.id)?.why}>
+                    <Badge tone="info" title={st.trial.steps.find((x) => x.id === s.id)?.why}>
                       changed in this trial
-                    </span>
+                    </Badge>
                   )}
                 </div>
               )}
@@ -627,12 +625,12 @@ export function Outputs({ st }) {
       <div className="card-head">
         <Icon.files />
         <h3>Outputs</h3>
-        <span className="badge">{st.outputs.length}</span>
+        <Badge>{st.outputs.length}</Badge>
       </div>
       {st.outputs.map((o, k) => (
         <details key={k} className="fr-out" open={o.show || k === st.outputs.length - 1}>
           <summary>
-            <b>{o.title}</b> <span className="badge">{o.format.toUpperCase()}</span>
+            <b>{o.title}</b> <Badge>{o.format.toUpperCase()}</Badge>
             {o.item && <span className="muted"> · {o.item}</span>}
             {o.saved?.map((p) => (
               <span key={p}>
@@ -640,11 +638,11 @@ export function Outputs({ st }) {
                 · <FileLink path={p}>{p}</FileLink>
               </span>
             ))}
-            {o.copied && <span className="badge badge-ok">copied</span>}
+            {o.copied && <Badge tone="ok">copied</Badge>}
             {o.tools?.map((t) => (
-              <span key={t} className="badge badge-info">
+              <Badge key={t} tone="info">
                 sent to {t}
-              </span>
+              </Badge>
             ))}
             <CopyButton text={o.content} format={o.format === "txt" ? "" : o.format} />
           </summary>

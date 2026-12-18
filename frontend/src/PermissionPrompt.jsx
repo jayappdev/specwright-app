@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
-import { Icon } from "./ui.jsx";
+import { Icon, Badge, Window } from "./ui.jsx";
 import { CopyButton } from "./CopyButton.jsx";
 
 const KIND = [
@@ -65,112 +65,105 @@ export function PermissionPrompt() {
     );
   const input = JSON.stringify(req.input || {}, null, 2);
   return (
-    <div
-      className="modal-scrim"
-      role="presentation"
-      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), !busy && answer("deny"))}
+    <Window
+      className={"perm-modal perm-" + tone}
+      role="alertdialog"
+      labelledBy="pp-title"
+      describedBy="pp-desc"
+      onClose={() => !busy && answer("deny")}
     >
-      <div
-        className={"card modal perm-modal perm-" + tone}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="pp-title"
-        aria-describedby="pp-desc"
-      >
-        <div className="perm-head">
-          <span className="perm-icon" aria-hidden="true">
-            {tone === "warn" ? <Icon.warn /> : <Icon.shield />}
-          </span>
-          <div>
-            <h3 id="pp-title">Allow the AI to {verb}?</h3>
-            <p id="pp-desc" className="muted">
-              {where}{" "}
-              {S.permAsks.length > 1 && <span className="badge">{S.permAsks.length - 1} more waiting</span>}
-            </p>
+      <div className="perm-head">
+        <span className="perm-icon" aria-hidden="true">
+          {tone === "warn" ? <Icon.warn /> : <Icon.shield />}
+        </span>
+        <div>
+          <h3 id="pp-title">Allow the AI to {verb}?</h3>
+          <p id="pp-desc" className="muted">
+            {where} {S.permAsks.length > 1 && <Badge>{S.permAsks.length - 1} more waiting</Badge>}
+          </p>
+        </div>
+      </div>
+      <div className="perm-what">
+        <code className="perm-tool">{req.tool}</code>
+        {req.target && (
+          <div className="perm-target-row">
+            <pre className="perm-target">{req.target}</pre>
+            <CopyButton text={req.target} />
           </div>
-        </div>
-        <div className="perm-what">
-          <code className="perm-tool">{req.tool}</code>
-          {req.target && (
-            <div className="perm-target-row">
-              <pre className="perm-target">{req.target}</pre>
-              <CopyButton text={req.target} />
-            </div>
-          )}
-          {input.length > 2 && input !== JSON.stringify({ command: req.target }, null, 2) && (
-            <button type="button" className="link-btn" onClick={() => setShowAll(!showAll)}>
-              {showAll ? "Hide details" : "Show all details"}
-            </button>
-          )}
-          {showAll && <pre className="perm-input">{input}</pre>}
-        </div>
-        <label className="field perm-note">
-          <span className="muted">If you deny, tell the AI why or what to do instead (optional)</span>
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. Use the local copy in docs/ instead"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                answer("deny");
-              }
-            }}
-          />
-        </label>
-        <div className="perm-actions">
-          <button ref={allowBtn} className="btn primary" disabled={busy} onClick={() => answer("once")}>
-            <Icon.check /> Allow once
+        )}
+        {input.length > 2 && input !== JSON.stringify({ command: req.target }, null, 2) && (
+          <button type="button" className="link-btn" onClick={() => setShowAll(!showAll)}>
+            {showAll ? "Hide details" : "Show all details"}
           </button>
-          {req.conversation ? (
-            <button
-              className="btn secondary"
-              disabled={busy}
-              onClick={() => answer("conversation")}
-              title={"Don't ask again about " + req.tool + " in this conversation, for every later message"}
-            >
-              Allow in this conversation
-            </button>
-          ) : (
-            <button
-              className="btn secondary"
-              disabled={busy}
-              onClick={() => answer("run")}
-              title={"Don't ask again about " + req.tool + " until this run ends"}
-            >
-              Allow for this run
-            </button>
-          )}
-          <span className="spacer" />
-          <button className="btn danger" disabled={busy} onClick={() => answer("deny")}>
-            <Icon.x /> Deny
+        )}
+        {showAll && <pre className="perm-input">{input}</pre>}
+      </div>
+      <label className="field perm-note">
+        <span className="muted">If you deny, tell the AI why or what to do instead (optional)</span>
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="e.g. Use the local copy in docs/ instead"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              answer("deny");
+            }
+          }}
+        />
+      </label>
+      <div className="perm-actions">
+        <button ref={allowBtn} className="btn primary" disabled={busy} onClick={() => answer("once")}>
+          <Icon.check /> Allow once
+        </button>
+        {req.conversation ? (
+          <button
+            className="btn secondary"
+            disabled={busy}
+            onClick={() => answer("conversation")}
+            title={"Don't ask again about " + req.tool + " in this conversation, for every later message"}
+          >
+            Allow in this conversation
           </button>
-        </div>
-        {!req.input?.unapproved && (
-          <div className="perm-always">
-            <span className="muted">Always allow in this project:</span>
-            {req.scope?.match && (
-              <button
-                className="btn ghost btn-sm"
-                disabled={busy}
-                onClick={() => answer("project-scope")}
-                title={req.tool + ", " + req.scope.label + ": never asked again in this project"}
-              >
-                {req.tool}, {req.scope.label}
-              </button>
-            )}
+        ) : (
+          <button
+            className="btn secondary"
+            disabled={busy}
+            onClick={() => answer("run")}
+            title={"Don't ask again about " + req.tool + " until this run ends"}
+          >
+            Allow for this run
+          </button>
+        )}
+        <span className="spacer" />
+        <button className="btn danger" disabled={busy} onClick={() => answer("deny")}>
+          <Icon.x /> Deny
+        </button>
+      </div>
+      {!req.input?.unapproved && (
+        <div className="perm-always">
+          <span className="muted">Always allow in this project:</span>
+          {req.scope?.match && (
             <button
               className="btn ghost btn-sm"
               disabled={busy}
-              onClick={() => answer("project")}
-              title={"Any use of " + req.tool + ": never asked again in this project"}
+              onClick={() => answer("project-scope")}
+              title={req.tool + ", " + req.scope.label + ": never asked again in this project"}
             >
-              any use of {req.tool}
+              {req.tool}, {req.scope.label}
             </button>
-            <small className="muted">Change these in Settings › Approvals.</small>
-          </div>
-        )}
-      </div>
-    </div>
+          )}
+          <button
+            className="btn ghost btn-sm"
+            disabled={busy}
+            onClick={() => answer("project")}
+            title={"Any use of " + req.tool + ": never asked again in this project"}
+          >
+            any use of {req.tool}
+          </button>
+          <small className="muted">Change these in Settings › Approvals.</small>
+        </div>
+      )}
+    </Window>
   );
 }

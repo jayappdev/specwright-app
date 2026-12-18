@@ -3,10 +3,9 @@
 // site; it opens in the panel on the right (a reader view: the page's title
 // and text, read through the person's sign-in for a signed-in site), or
 // with ⌘ / Ctrl / Shift, or Open in browser, in the person's own browser.
-import { useLayer } from "./shortcuts.js";
 import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
-import { Icon } from "./ui.jsx";
+import { Icon, Spinner, Drawer } from "./ui.jsx";
 import { writeText } from "./CopyButton.jsx";
 import { outsideLink } from "./lib/links.js";
 
@@ -83,92 +82,88 @@ const WHY = {
 
 export function LinkPanel() {
   const l = S.link;
-  useLayer(l, closeLink);
   if (!l) return null;
   const p = l.page;
   const url = p?.url || l.url;
   const host = hostOf(url);
   return (
-    <div className="drawer-scrim" onMouseDown={(e) => e.target === e.currentTarget && closeLink()}>
-      <aside className="drawer link-drawer" role="dialog" aria-modal="true" aria-labelledby="lk-title">
-        <header className="drawer-head">
-          <Icon.link />
-          <h2 id="lk-title" className="lk-title">
-            {p?.title || host}
-          </h2>
-          <button className="link u-ml-auto" onClick={closeLink} aria-label="Close">
-            Close
-          </button>
-        </header>
-        <div className="lk-bar">
-          <span className="lk-url" title={url}>
-            {url}
-          </span>
-          <button className="btn primary btn-sm" onClick={() => openInBrowser(url)}>
-            Open in browser
-          </button>
-          <button
-            className="btn secondary btn-sm"
-            onClick={() =>
-              writeText(url).then(
-                () => toast("Link copied"),
-                (e) => toast(errMsg(e), "error"),
-              )
-            }
-            aria-label="Copy link"
-            title="Copy link"
-          >
-            <Icon.copy />
-          </button>
-        </div>
-        {p?.signedIn && !p.problem && (
-          <p className="lk-note muted">
-            <Icon.lock /> Read through your sign-in to {host}: its text only. Open it in your browser for the
-            full page.
+    <Drawer className="link-drawer" labelledBy="lk-title" onClose={closeLink}>
+      <header className="drawer-head">
+        <Icon.link />
+        <h2 id="lk-title" className="lk-title">
+          {p?.title || host}
+        </h2>
+        <button className="link u-ml-auto" onClick={closeLink} aria-label="Close">
+          Close
+        </button>
+      </header>
+      <div className="lk-bar">
+        <span className="lk-url" title={url}>
+          {url}
+        </span>
+        <button className="btn primary btn-sm" onClick={() => openInBrowser(url)}>
+          Open in browser
+        </button>
+        <button
+          className="btn secondary btn-sm"
+          onClick={() =>
+            writeText(url).then(
+              () => toast("Link copied"),
+              (e) => toast(errMsg(e), "error"),
+            )
+          }
+          aria-label="Copy link"
+          title="Copy link"
+        >
+          <Icon.copy />
+        </button>
+      </div>
+      {p?.signedIn && !p.problem && (
+        <p className="lk-note muted">
+          <Icon.lock /> Read through your sign-in to {host}: its text only. Open it in your browser for the
+          full page.
+        </p>
+      )}
+      <div className="lk-body">
+        {l.loading ? (
+          <p className="muted" role="status">
+            <Spinner /> Reading the page…
+          </p>
+        ) : p?.problem ? (
+          <div className="bs-result fail" role="alert">
+            <p className="bs-result-head">
+              <Icon.warn /> <b>This page could not be shown here</b>
+            </p>
+            <p>{WHY[p.problem] || p.error}</p>
+            <div className="bs-acts">
+              <button className="btn primary btn-sm" onClick={() => openInBrowser(url)}>
+                Open in browser
+              </button>
+              {p.signedIn && (
+                <button
+                  className="btn secondary btn-sm"
+                  onClick={async () => {
+                    try {
+                      await backend.BrowserSignIn("https://" + host);
+                      toast("Sign in in the Chrome window, close it, then open the link again");
+                    } catch (e) {
+                      toast(errMsg(e), "error");
+                    }
+                  }}
+                >
+                  Sign in to {host}…
+                </button>
+              )}
+            </div>
+          </div>
+        ) : p?.text ? (
+          <article className="lk-text">{p.text}</article>
+        ) : (
+          <p className="muted">
+            The page has no text the app can show: it may build itself with scripts. Open it in your browser.
           </p>
         )}
-        <div className="lk-body">
-          {l.loading ? (
-            <p className="muted" role="status">
-              <span className="spinner" aria-hidden="true" /> Reading the page…
-            </p>
-          ) : p?.problem ? (
-            <div className="bs-result fail" role="alert">
-              <p className="bs-result-head">
-                <Icon.warn /> <b>This page could not be shown here</b>
-              </p>
-              <p>{WHY[p.problem] || p.error}</p>
-              <div className="bs-acts">
-                <button className="btn primary btn-sm" onClick={() => openInBrowser(url)}>
-                  Open in browser
-                </button>
-                {p.signedIn && (
-                  <button
-                    className="btn secondary btn-sm"
-                    onClick={async () => {
-                      try {
-                        await backend.BrowserSignIn("https://" + host);
-                        toast("Sign in in the Chrome window, close it, then open the link again");
-                      } catch (e) {
-                        toast(errMsg(e), "error");
-                      }
-                    }}
-                  >
-                    Sign in to {host}…
-                  </button>
-                )}
-              </div>
-            </div>
-          ) : p?.text ? (
-            <article className="lk-text">{p.text}</article>
-          ) : (
-            <p className="muted">
-              The page has no text the app can show: it may build itself with scripts. Open it in your
-              browser.
-            </p>
-          )}
-        </div>
-      </aside>
-    </div>
+      </div>
+    </Drawer>
   );
 }

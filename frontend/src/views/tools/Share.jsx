@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, refreshExtensions, saveText, openText } from "../../store.js";
-import { Icon, Menu } from "../../ui.jsx";
+import { Icon, Menu, Badge, Window } from "../../ui.jsx";
 
 const share = () =>
   (S.toolShare ||= { mode: "", names: [], items: null, actions: {}, data: "", busy: false });
@@ -88,15 +88,9 @@ function ShareDialog() {
     update();
   };
   return (
-    <div
-      className="modal-scrim"
-      role="presentation"
-      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), close())}
-    >
-      <div className="card modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title">
-        {s.mode === "export" ? <ExportBody close={close} /> : <ImportBody close={close} />}
-      </div>
-    </div>
+    <Window className="share-modal" labelledBy="share-title" onClose={() => close()}>
+      {s.mode === "export" ? <ExportBody close={close} /> : <ImportBody close={close} />}
+    </Window>
   );
 }
 
@@ -150,7 +144,7 @@ function ExportBody({ close }) {
                     onChange={(e) => toggle(t.name, e.target.checked)}
                   />
                   <b>{t.name}</b> <span className="muted">{t.desc}</span>
-                  {t.dir && <span className="badge">folder</span>}
+                  {t.dir && <Badge>folder</Badge>}
                 </label>
               </li>
             ))}
@@ -174,8 +168,7 @@ function ExportBody({ close }) {
                             update();
                           }}
                         />
-                        <b>{x.name}</b>{" "}
-                        <span className="badge">{x.source === "user" ? "yours" : "this project"}</span>{" "}
+                        <b>{x.name}</b> <Badge>{x.source === "user" ? "yours" : "this project"}</Badge>{" "}
                         <span className="muted">
                           {(x.tools || []).map((t) => t.name).join(", ") || x.desc} · {(x.files || []).length}{" "}
                           file(s)
@@ -275,11 +268,9 @@ function ImportBody({ close }) {
             <li key={t.name} className={a === "skip" ? "skipped" : ""}>
               <div className="share-row">
                 <div className="grow">
-                  <b>{t.name}</b> {t.lang && <span className="badge">{t.lang}</span>}
-                  {it.managed && <span className="badge badge-warn">name of a managed tool</span>}
-                  {it.exists && !it.managed && (
-                    <span className="badge badge-warn">already in this project</span>
-                  )}
+                  <b>{t.name}</b> {t.lang && <Badge>{t.lang}</Badge>}
+                  {it.managed && <Badge tone="warn">name of a managed tool</Badge>}
+                  {it.exists && !it.managed && <Badge tone="warn">already in this project</Badge>}
                   <div className="muted">{t.desc}</div>
                   <small className="muted">
                     {(t.params || []).length} parameter(s)
@@ -346,8 +337,8 @@ function ImportBody({ close }) {
             <li key={k} className={a === "skip" ? "skipped" : ""}>
               <div className="share-row">
                 <div className="grow">
-                  <b>{x.name}</b> <span className="badge">Copilot extension</span>
-                  {x.exists && <span className="badge badge-warn">already in this project</span>}
+                  <b>{x.name}</b> <Badge>Copilot extension</Badge>
+                  {x.exists && <Badge tone="warn">already in this project</Badge>}
                   <div className="muted">{x.desc}</div>
                   <small className="muted">
                     {x.tools?.length ? `adds ${x.tools.join(", ")} · ` : ""}

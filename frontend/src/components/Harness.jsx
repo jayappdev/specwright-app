@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Badge } from "../ui.jsx";
 import { ago } from "../lib/time.js";
 
 export const roleName = (id) => S.harness?.roles?.find((r) => r.id === id)?.name || id || "";
@@ -251,9 +251,7 @@ function Compliance({ step }) {
                 <tr key={r.standard} className={"hn-st-" + r.status.replace(" ", "-")}>
                   <td>{r.standard}</td>
                   <td>
-                    <span className={"badge" + (r.status === "departs" ? " badge-warn" : "")}>
-                      {r.status}
-                    </span>
+                    <Badge tone={r.status === "departs" ? "warn" : undefined}>{r.status}</Badge>
                   </td>
                   <td>{r.reason}</td>
                   <td>{r.design || "—"}</td>
@@ -507,9 +505,9 @@ export function ItemStatus({ it }) {
     <>
       {it.status && (
         <p className="hn-status">
-          <span className="badge badge-warn">
+          <Badge tone="warn">
             {it.status === "superseded" ? `Superseded by ${it.supersededBy}` : "Obsolete"}
-          </span>{" "}
+          </Badge>{" "}
           <span className="muted">
             {it.reason}
             {it.statusBy ? ` · ${it.statusBy}` : ""}
@@ -589,7 +587,7 @@ export function Record() {
                   <td>{e.person || (e.responsible?.length ? e.responsible.join(", ") : "—")}</td>
                   <td>{e.item ? <code className="req-id">{e.item}</code> : e.doc || "—"}</td>
                   <td>
-                    <span className="badge">{ACTION[e.action] || e.action}</span>
+                    <Badge>{ACTION[e.action] || e.action}</Badge>
                   </td>
                   <td className="hn-desc">{e.description}</td>
                 </tr>
@@ -706,7 +704,7 @@ export function Reviews({ step, onRequestChanges }) {
           {r.summary && <p className="hn-review-sum">{r.summary}</p>}
           {r.findings.map((f) => (
             <div key={f.id} className={"hn-finding" + (f.dismissed ? " is-dismissed" : "")}>
-              <span className={"badge " + (SEV[f.severity] || "")}>{f.severity}</span>{" "}
+              <Badge className={SEV[f.severity] || ""}>{f.severity}</Badge>{" "}
               <code className="req-id">{f.id}</code> <b>{f.finding}</b>
               {f.where && <span className="muted"> · {f.where}</span>}
               {(f.why || f.fix) && (

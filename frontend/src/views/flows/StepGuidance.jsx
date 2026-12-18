@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AttachBar } from "../../Attachments.jsx";
 import { SkillPicker } from "../../components/SkillPicker.jsx";
 import { fl } from "./model.jsx";
+import { Badge } from "../../ui.jsx";
 
 // aiStep: the steps whose prompt the AI answers.
 export const aiStep = (n) =>
@@ -40,7 +41,7 @@ export function StepGuidance({ n, set }) {
         onClick={() => setOpen(!open)}
       >
         {open ? "▾" : "▸"} Guidance for this step
-        {count > 0 && <span className="badge">{count}</span>}
+        {count > 0 && <Badge>{count}</Badge>}
       </button>
       {open && (
         <>

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { backend } from "./api/backend.js";
 import { S, update, toast, errMsg } from "./store.js";
-import { Icon } from "./ui.jsx";
+import { Icon, Badge, Window } from "./ui.jsx";
 import { Logo } from "./Logo.jsx";
 
 export function SecretPrompt() {
@@ -60,102 +60,96 @@ export function SecretPrompt() {
     done();
   };
   return (
-    <div
-      className="modal-scrim"
-      role="presentation"
-      onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), decline())}
+    <Window
+      as="form"
+      className="secret-modal"
+      labelledBy="sp-title"
+      onSubmit={submit}
+      autoComplete="off"
+      onClose={() => decline()}
     >
-      <form
-        className="card modal secret-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="sp-title"
-        onSubmit={submit}
-        autoComplete="off"
-      >
-        <div className="card-head">
-          <Logo size={28} />
-          <h3 id="sp-title">
-            <code className="inline-code">{req.tool}</code> needs{" "}
-            {req.secrets.length === 1 ? "a secret" : req.secrets.length + " secrets"}
-          </h3>
-          {S.secretAsks.length > 1 && <span className="badge">{S.secretAsks.length - 1} more waiting</span>}
-        </div>
-        <p className="wf-desc">
-          {req.step ? (
-            <>
-              {S.flowRuns[req.run] ? (
-                <>
-                  The flow <b>{S.flowRuns[req.run].flowName}</b> is paused at <b>{req.step}</b> until you
-                  answer.{" "}
-                </>
-              ) : (
-                <>
-                  The agent is calling this tool during <b>{req.step}</b>.{" "}
-                </>
-              )}
-            </>
-          ) : null}
-          It waits until you answer. Values go only to the tool's process as environment variables; they are
-          never saved, shown to the model or written to history.
-        </p>
-        {req.secrets.map((s, k) => {
-          const bad = missing.includes(s.name) && !vals[s.name];
-          return (
-            <div key={s.name} className="field u-mt8">
-              <label htmlFor={"sp-in-" + s.name}>
-                <code className="inline-code">{s.name}</code> <span className="muted">{s.desc}</span>
-              </label>
-              <span className="secret-row">
-                <input
-                  id={"sp-in-" + s.name}
-                  ref={k === 0 ? first : null}
-                  type={shown[s.name] ? "text" : "password"}
-                  autoComplete="off"
-                  spellCheck="false"
-                  value={vals[s.name] || ""}
-                  aria-invalid={bad || undefined}
-                  aria-describedby={bad ? "sp-err-" + s.name : undefined}
-                  onChange={(e) => setVals({ ...vals, [s.name]: e.target.value })}
-                />
-                <button
-                  type="button"
-                  className="btn secondary secret-eye"
-                  aria-pressed={!!shown[s.name]}
-                  aria-label={(shown[s.name] ? "Hide " : "Show ") + s.name}
-                  title={shown[s.name] ? "Hide the value" : "Show the value"}
-                  onClick={() => setShown({ ...shown, [s.name]: !shown[s.name] })}
-                >
-                  {shown[s.name] ? "Hide" : "Show"}
-                </button>
-              </span>
-              {bad && (
-                <small id={"sp-err-" + s.name} className="field-error">
-                  Enter a value, or choose Don't provide.
-                </small>
-              )}
-            </div>
-          );
-        })}
-        <label className="check u-mt10">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{" "}
-          Remember for this session (until the app quits)
+      <div className="card-head">
+        <Logo size={28} />
+        <h3 id="sp-title">
+          <code className="inline-code">{req.tool}</code> needs{" "}
+          {req.secrets.length === 1 ? "a secret" : req.secrets.length + " secrets"}
+        </h3>
+        {S.secretAsks.length > 1 && <Badge>{S.secretAsks.length - 1} more waiting</Badge>}
+      </div>
+      <p className="wf-desc">
+        {req.step ? (
+          <>
+            {S.flowRuns[req.run] ? (
+              <>
+                The flow <b>{S.flowRuns[req.run].flowName}</b> is paused at <b>{req.step}</b> until you
+                answer.{" "}
+              </>
+            ) : (
+              <>
+                The agent is calling this tool during <b>{req.step}</b>.{" "}
+              </>
+            )}
+          </>
+        ) : null}
+        It waits until you answer. Values go only to the tool's process as environment variables; they are
+        never saved, shown to the model or written to history.
+      </p>
+      {req.secrets.map((s, k) => {
+        const bad = missing.includes(s.name) && !vals[s.name];
+        return (
+          <div key={s.name} className="field u-mt8">
+            <label htmlFor={"sp-in-" + s.name}>
+              <code className="inline-code">{s.name}</code> <span className="muted">{s.desc}</span>
+            </label>
+            <span className="secret-row">
+              <input
+                id={"sp-in-" + s.name}
+                ref={k === 0 ? first : null}
+                type={shown[s.name] ? "text" : "password"}
+                autoComplete="off"
+                spellCheck="false"
+                value={vals[s.name] || ""}
+                aria-invalid={bad || undefined}
+                aria-describedby={bad ? "sp-err-" + s.name : undefined}
+                onChange={(e) => setVals({ ...vals, [s.name]: e.target.value })}
+              />
+              <button
+                type="button"
+                className="btn secondary secret-eye"
+                aria-pressed={!!shown[s.name]}
+                aria-label={(shown[s.name] ? "Hide " : "Show ") + s.name}
+                title={shown[s.name] ? "Hide the value" : "Show the value"}
+                onClick={() => setShown({ ...shown, [s.name]: !shown[s.name] })}
+              >
+                {shown[s.name] ? "Hide" : "Show"}
+              </button>
+            </span>
+            {bad && (
+              <small id={"sp-err-" + s.name} className="field-error">
+                Enter a value, or choose Don't provide.
+              </small>
+            )}
+          </div>
+        );
+      })}
+      <label className="check u-mt10">
+        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember
+        for this session (until the app quits)
+      </label>
+      {kcOK && (
+        <label className="check u-mt4">
+          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Save in the
+          system keychain, so later runs find it without asking
         </label>
-        {kcOK && (
-          <label className="check u-mt4">
-            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Save in the
-            system keychain, so later runs find it without asking
-          </label>
-        )}
-        <div className="row-actions u-mt12">
-          <button className="btn primary" disabled={busy}>
-            <Icon.check /> Provide and run
-          </button>
-          <button type="button" className="btn secondary" onClick={decline}>
-            Don't provide
-          </button>
-        </div>
-      </form>
-    </div>
+      )}
+      <div className="row-actions u-mt12">
+        <button className="btn primary" disabled={busy}>
+          <Icon.check /> Provide and run
+        </button>
+        <button type="button" className="btn secondary" onClick={decline}>
+          Don't provide
+        </button>
+      </div>
+    </Window>
   );
 }

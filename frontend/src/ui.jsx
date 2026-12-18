@@ -2,6 +2,23 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { openLayer, useLayer } from "./shortcuts.js";
 import { STEP_STATUS_LABEL } from "./lib/labels.js";
+
+// The newer shared parts live in ui/parts.jsx; screens import them from here
+// with the rest.
+export {
+  Badge,
+  Drawer,
+  Field,
+  Kbd,
+  ListRow,
+  SearchBox,
+  SidePanel,
+  Spinner,
+  StateView,
+  Stepper,
+  Toolbar,
+  Window,
+} from "./ui/parts.jsx";
 export { STEP_STATUS_LABEL as STATUS_LABEL };
 const svgProps = {
   width: 18,
@@ -357,10 +374,6 @@ export function RefreshButton({ onRefresh, label = "Refresh", every }) {
       <Icon.refresh />
     </button>
   );
-}
-
-export function Spinner({ label }) {
-  return <span className="spinner" aria-label={label} />;
 }
 
 export function Card({ id, index, title, badge, extra, className = "", style, children }) {

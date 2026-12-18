@@ -5,7 +5,7 @@
 // or skips it; nothing changes until they do.
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Spinner, Badge } from "../ui.jsx";
 import { FileLink } from "../FileLinks.jsx";
 
 const fb = (id) => ((S.feedback ||= {})[id] ||= { open: false, rating: "", comment: "", busy: false });
@@ -117,7 +117,7 @@ export function FeedbackPanel(props) {
         <button className="btn btn-sm" disabled={!canPropose} onClick={() => propose(f, props)}>
           {f.busy ? (
             <>
-              <span className="spinner" /> Proposing…
+              <Spinner /> Proposing…
             </>
           ) : (
             "Propose changes"
@@ -138,9 +138,9 @@ export function FeedbackPanel(props) {
           className={"afb-prop" + (p.state === "added" ? " done" : p.state === "skipped" ? " skipped" : "")}
         >
           <div className="afb-prop-head">
-            <span className={"badge " + (p.kind === "skill" ? "badge-info" : "badge-ok")}>
+            <Badge tone={p.kind === "skill" ? "info" : "ok"}>
               {p.kind === "skill" ? "How to do · skill" : "What to do · knowledge"}
-            </span>
+            </Badge>
             <span className="muted">to {where(p)}</span>
           </div>
           {p.why && <p className="muted afb-why">{p.why}</p>}
@@ -176,7 +176,7 @@ export function FeedbackPanel(props) {
                 disabled={p.state === "busy" || !p.text.trim()}
                 onClick={() => apply(p)}
               >
-                {p.state === "busy" ? <span className="spinner" /> : null} Add
+                {p.state === "busy" ? <Spinner /> : null} Add
               </button>
               <button
                 className="btn secondary btn-sm"

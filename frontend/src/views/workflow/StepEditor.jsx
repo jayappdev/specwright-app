@@ -1,6 +1,7 @@
 import { update, toast, saveWorkflow } from "../../store.js";
 import { FileDrop, saveDropped } from "../../Attachments.jsx";
 import { OPTS } from "./actions.js";
+import { Badge } from "../../ui.jsx";
 
 // the heading the step's input lists dropped files under
 const FILES_HEAD = "Files (saved in the project; read them):";
@@ -35,11 +36,7 @@ export function StepEditor({ edit, editable, opts, st }) {
         <div className="card-head">
           <span className="rs-num">1</span>
           <h3>Inputs</h3>
-          {st.input.trim() ? (
-            <span className="badge badge-ok">collected</span>
-          ) : (
-            <span className="badge">needed</span>
-          )}
+          {st.input.trim() ? <Badge tone="ok">collected</Badge> : <Badge>needed</Badge>}
         </div>
         <p className="wf-desc">
           {st.ask}. Passed to <code className="inline-code">{st.cmd}</code> as its argument. Drop files here

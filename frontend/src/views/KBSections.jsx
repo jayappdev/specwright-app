@@ -17,7 +17,7 @@ import { toast, errMsg } from "../store.js";
 import { confirmDialog } from "../Dialog.jsx";
 import { mdRender } from "../lib/markdown.js";
 import { AiProgress } from "../AiProgress.jsx";
-import { Menu } from "../ui.jsx";
+import { Menu, Spinner, Badge } from "../ui.jsx";
 import { openPreview } from "../FileLinks.jsx";
 import { KINDS, TYPES, kindLabel } from "./kbview.js";
 
@@ -177,7 +177,7 @@ export function KBSections({ kb, name, file, markdown, onChanged }) {
   if (!secs)
     return (
       <p className="muted">
-        <span className="spinner" /> Loading the sections…
+        <Spinner /> Loading the sections…
       </p>
     );
   const page = <div className="rich md" dangerouslySetInnerHTML={{ __html: mdRender(markdown || "") }} />;
@@ -470,9 +470,7 @@ function SectionHead({ s, grip, children }) {
           {s.keywords?.length > 0 && (
             <span className="kbs-kw">
               {s.keywords.map((w) => (
-                <span key={w} className="badge">
-                  {w}
-                </span>
+                <Badge key={w}>{w}</Badge>
               ))}
             </span>
           )}
@@ -563,7 +561,7 @@ function SectionForm({ draft, setDraft, busy, ok, onSave, onCancel }) {
       </label>
       <div className="kbs-f-actions">
         <button type="submit" className="btn primary btn-sm" disabled={busy || !draft.title.trim()}>
-          {busy ? <span className="spinner" /> : null} {ok}
+          {busy ? <Spinner /> : null} {ok}
         </button>
         <button type="button" className="btn secondary btn-sm" onClick={onCancel} disabled={busy}>
           Cancel
@@ -849,7 +847,7 @@ function Versions({ kb, doc, part, onRestored, onCancel }) {
         <div className="banner error">{err}</div>
       ) : !list ? (
         <p className="muted">
-          <span className="spinner" /> Loading…
+          <Spinner /> Loading…
         </p>
       ) : !list.length ? (
         <p className="muted">
@@ -918,7 +916,7 @@ function PageEditor({ kb, doc, part, proposal, onSaved, onCancel }) {
   if (!p)
     return (
       <p className="muted">
-        <span className="spinner" /> Loading the page…
+        <Spinner /> Loading the page…
       </p>
     );
   const count = (text.match(/^##\s/gm) || []).length;
@@ -963,7 +961,7 @@ function PageEditor({ kb, doc, part, proposal, onSaved, onCancel }) {
       </label>
       <div className="kbs-f-actions">
         <button type="submit" className="btn primary btn-sm" disabled={busy || !count}>
-          {busy ? <span className="spinner" /> : null} Save the page
+          {busy ? <Spinner /> : null} Save the page
         </button>
         <button type="button" className="btn secondary btn-sm" onClick={onCancel} disabled={busy}>
           Cancel
@@ -1073,7 +1071,7 @@ function Resection({ kb, doc, part, current, onUsed, onEdit, onCancel }) {
                 <span className={"kbs-dot k-" + n.kind} aria-hidden="true" />
                 <b>{n.title}</b>
                 {KINDS[n.kind] && <span className={"kb-kind k-" + n.kind}>{kindLabel(n.kind, n.type)}</span>}
-                {!before.includes(n.title) && <span className="badge">new</span>}
+                {!before.includes(n.title) && <Badge>new</Badge>}
                 {n.summary && <span className="muted kbs-resect-sum">{n.summary}</span>}
               </summary>
               <div className="rich md kbs-body" dangerouslySetInnerHTML={{ __html: mdRender(n.body) }} />
@@ -1083,7 +1081,7 @@ function Resection({ kb, doc, part, current, onUsed, onEdit, onCancel }) {
       </ol>
       <div className="kbs-f-actions">
         <button className="btn primary btn-sm" onClick={use} disabled={busy}>
-          {busy ? <span className="spinner" /> : null} Use the new sections
+          {busy ? <Spinner /> : null} Use the new sections
         </button>
         <button className="btn secondary btn-sm" onClick={() => onEdit(r)} disabled={busy}>
           Edit it first

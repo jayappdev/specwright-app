@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Badge } from "../ui.jsx";
 import { lineDiff, diffCount } from "../views/tools/toolHistory.js";
 import { openPreview } from "../FileLinks.jsx";
 
@@ -145,7 +145,7 @@ export function PendingRevisions({ work, title = "Proposed revisions" }) {
   return (
     <section className="dz-section rev-list" aria-label={title}>
       <h2>
-        {title} <span className="badge">{rs.length}</span>
+        {title} <Badge>{rs.length}</Badge>
       </h2>
       <p className="muted">Proposed in a chat about this work. Nothing is written until you apply it.</p>
       {rs.map((r) => (

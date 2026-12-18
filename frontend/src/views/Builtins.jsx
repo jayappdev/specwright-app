@@ -6,7 +6,7 @@
 import { backend } from "../api/backend.js";
 import { ContentView } from "../ContentView.jsx";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon } from "../ui.jsx";
+import { Icon, Badge } from "../ui.jsx";
 
 const GROUPS = [
   ["read", "Read"],
@@ -140,11 +140,7 @@ export function BuiltinList() {
                 onClick={() => selectBuiltin(t.name)}
               >
                 <code>{t.name}</code>
-                {!t.enabled ? (
-                  <span className="badge badge-warn">off</span>
-                ) : !t.readOnly ? (
-                  <span className="badge">writes</span>
-                ) : null}
+                {!t.enabled ? <Badge tone="warn">off</Badge> : !t.readOnly ? <Badge>writes</Badge> : null}
               </button>
             ))}
           </div>
@@ -194,9 +190,9 @@ export function BuiltinView() {
             {t.title}
           </span>
         </h1>
-        <span className="badge badge-info">
+        <Badge tone="info">
           <Icon.lock /> built-in
-        </span>
+        </Badge>
       </header>
       <div className="banner admin-banner">
         <Icon.lock />
@@ -218,10 +214,10 @@ export function BuiltinView() {
       <div className="card">
         <div className="card-head">
           <h3>What the agent is told</h3>
-          <span className={"badge " + (t.readOnly ? "badge-ok" : "badge-warn")}>
+          <Badge tone={t.readOnly ? "ok" : "warn"}>
             {t.readOnly ? "read-only" : "changes the workspace"}
-          </span>
-          <span className="badge">{t.group}</span>
+          </Badge>
+          <Badge>{t.group}</Badge>
         </div>
         <p className="u-m0">{t.description}</p>
       </div>
