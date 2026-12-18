@@ -861,7 +861,10 @@ function TopTools() {
       <button
         className="top-search"
         title="Search views, flows, chats, tools, runs, files and actions"
-        aria-label="Search or do"
+        // The name keeps what the search button in the sidebar said before it
+        // moved here, and starts with the words you see, so voice control
+        // finds it by them.
+        aria-label="Search or do: views, flows, chats, tools, runs, files and actions"
         aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
         onClick={openPalette}
       >
