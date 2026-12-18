@@ -81,6 +81,13 @@ export function Workflow() {
     update();
     saveWorkflow();
   };
+  // In Spatial canvas what asks you to decide (the gate, open questions)
+  // sits in a column beside the step's cards (wireframe "Spec · Run").
+  const spatial = S.appearance.skin === "spatial";
+  const questions = trackOf(wf).id !== "feature" && (
+    <OpenQuestionsCard st={st} waiting={!!gate} autopilot={wf.autopilot} />
+  );
+  const gateCard = gate && <GateCard blocking={blocking} gate={gate} i={i} st={st} wf={wf} evs={evs} />;
   return (
     <div className={"wf" + (rail ? " wf-rail" : "") + (mv ? " wf-moving wf-" + mv.phase : "")}>
       {!rail && (
@@ -91,98 +98,113 @@ export function Workflow() {
         <LifecycleCard allDone={allDone} cur={cur} keep={keep} lcFull={lcFull} t={t} wf={wf} />
 
         <StepHeader i={i} st={st} state={state} wf={wf} />
-        {wf.steps.some((x) => x.id === "implement" && x.status === "done") && (
-          <div className="banner ok zip-banner">
-            <Icon.check />{" "}
-            <span>
-              <b>Implementation is done.</b> Download the whole project
-              {S.ws.speckit?.project ? (
-                <>
-                  {" "}
-                  (<code className="inline-code">{S.ws.speckit.project}/</code> with the skills, rules and
-                  diagrams it uses)
-                </>
-              ) : null}{" "}
-              as one zip.
-            </span>
-            <button className="btn primary" disabled={S.zipBusy} onClick={() => downloadProjectZip(true)}>
-              {S.zipBusy ? "Zipping…" : "Download project (.zip)"}
-            </button>
-          </div>
-        )}
-        {i !== cur && !allDone && state !== "locked" && (
-          <div className="banner">
-            You are viewing <b>{st.title}</b>. The workflow is currently at <b>{wf.steps[cur].title}</b>.{" "}
-            <button
-              className="link"
-              onClick={() => {
-                S.sel = cur;
-                update();
-                loadStepEvents(cur);
-              }}
-            >
-              Go to current step
-            </button>
-          </div>
-        )}
-        {trackOf(wf).id !== "feature" && <ImpactNote wf={wf} st={st} />}
-        {st.id === "discover" && <CodeMapNote wf={wf} />}
-        {trackOf(wf).id !== "feature" &&
-          (st.id === "discover" || NEEDS_BUILD.has(st.cmd)) &&
-          state !== "done" && <BuildCheckCard st={st} />}
-        {trackOf(wf).intro && i === 0 && state !== "done" && (
-          <div className="banner wf-bug-note">
-            <Icon.info />{" "}
-            <span>
-              <b>{trackOf(wf).name}.</b> {trackOf(wf).intro} Each {trackOf(wf).next} keeps its documents in{" "}
-              <code className="inline-code">{trackOf(wf).folder}/NNN-…/</code>.
-            </span>
-          </div>
-        )}
-        {wf.id?.startsWith("speckit") && <StepPeople stepId={st.id} locked={!editable} />}
-        {!wf.id?.startsWith("speckit") && <TrackLead wf={wf} stepId={st.id} />}
-        <StepQueue step={st} />
-        {trackOf(wf).id !== "feature" && (
-          <OpenQuestionsCard st={st} waiting={!!gate} autopilot={wf.autopilot} />
-        )}
-        {trackOf(wf).slices && i >= wf.steps.findIndex((x) => x.id === "slices") && <SliceCount />}
-        {gate && <GateCard blocking={blocking} gate={gate} i={i} st={st} wf={wf} evs={evs} />}
-        {state === "locked" && (
-          <div className="banner wf-locked">
-            <Icon.lock />
-            <span>
-              <b>{st.title}</b> is locked until <b>{wf.steps[i - 1].title}</b> is approved. You can prepare
-              its inputs and instructions now.
-            </span>
-            {i !== cur && !allDone && (
+        <Split on={spatial} side={[gateCard, questions]}>
+          {wf.steps.some((x) => x.id === "implement" && x.status === "done") && (
+            <div className="banner ok zip-banner">
+              <Icon.check />{" "}
+              <span>
+                <b>Implementation is done.</b> Download the whole project
+                {S.ws.speckit?.project ? (
+                  <>
+                    {" "}
+                    (<code className="inline-code">{S.ws.speckit.project}/</code> with the skills, rules and
+                    diagrams it uses)
+                  </>
+                ) : null}{" "}
+                as one zip.
+              </span>
+              <button className="btn primary" disabled={S.zipBusy} onClick={() => downloadProjectZip(true)}>
+                {S.zipBusy ? "Zipping…" : "Download project (.zip)"}
+              </button>
+            </div>
+          )}
+          {i !== cur && !allDone && state !== "locked" && (
+            <div className="banner">
+              You are viewing <b>{st.title}</b>. The workflow is currently at <b>{wf.steps[cur].title}</b>.{" "}
               <button
-                className="btn secondary"
+                className="link"
                 onClick={() => {
                   S.sel = cur;
                   update();
                   loadStepEvents(cur);
                 }}
               >
-                Go to {wf.steps[cur].title}
+                Go to current step
               </button>
-            )}
-          </div>
-        )}
-        {state === "interrupted" && (
-          <div className="banner error">
-            The app closed while this step was running. Run it again to continue.
-          </div>
-        )}
+            </div>
+          )}
+          {trackOf(wf).id !== "feature" && <ImpactNote wf={wf} st={st} />}
+          {st.id === "discover" && <CodeMapNote wf={wf} />}
+          {trackOf(wf).id !== "feature" &&
+            (st.id === "discover" || NEEDS_BUILD.has(st.cmd)) &&
+            state !== "done" && <BuildCheckCard st={st} />}
+          {trackOf(wf).intro && i === 0 && state !== "done" && (
+            <div className="banner wf-bug-note">
+              <Icon.info />{" "}
+              <span>
+                <b>{trackOf(wf).name}.</b> {trackOf(wf).intro} Each {trackOf(wf).next} keeps its documents in{" "}
+                <code className="inline-code">{trackOf(wf).folder}/NNN-…/</code>.
+              </span>
+            </div>
+          )}
+          {wf.id?.startsWith("speckit") && <StepPeople stepId={st.id} locked={!editable} />}
+          {!wf.id?.startsWith("speckit") && <TrackLead wf={wf} stepId={st.id} />}
+          <StepQueue step={st} />
+          {!spatial && questions}
+          {trackOf(wf).slices && i >= wf.steps.findIndex((x) => x.id === "slices") && <SliceCount />}
+          {!spatial && gateCard}
+          {state === "locked" && (
+            <div className="banner wf-locked">
+              <Icon.lock />
+              <span>
+                <b>{st.title}</b> is locked until <b>{wf.steps[i - 1].title}</b> is approved. You can prepare
+                its inputs and instructions now.
+              </span>
+              {i !== cur && !allDone && (
+                <button
+                  className="btn secondary"
+                  onClick={() => {
+                    S.sel = cur;
+                    update();
+                    loadStepEvents(cur);
+                  }}
+                >
+                  Go to {wf.steps[cur].title}
+                </button>
+              )}
+            </div>
+          )}
+          {state === "interrupted" && (
+            <div className="banner error">
+              The app closed while this step was running. Run it again to continue.
+            </div>
+          )}
 
-        <StepEditor edit={edit} editable={editable} opts={opts} st={st} />
+          <StepEditor edit={edit} editable={editable} opts={opts} st={st} />
 
-        <ReadyCard canRun={canRun} checks={checks} editable={editable} opts={opts} st={st} state={state} />
-        {S.appearance.skin === "spatial" ? (
-          <RunDrawer st={st} evs={evs} running={state === "running"} />
-        ) : (
-          <RunPanel st={st} evs={evs} running={state === "running"} />
-        )}
+          <ReadyCard canRun={canRun} checks={checks} editable={editable} opts={opts} st={st} state={state} />
+          {S.appearance.skin === "spatial" ? (
+            <RunDrawer st={st} evs={evs} running={state === "running"} />
+          ) : (
+            <RunPanel st={st} evs={evs} running={state === "running"} />
+          )}
+        </Split>
       </div>
+    </div>
+  );
+}
+
+// Split: the step's cards, and beside them (Spatial canvas) a column for
+// what waits on you. The column hides when it has nothing to show, and
+// folds under the cards in a narrow pane (spatial-spec.css).
+function Split({ on, side, children }) {
+  if (!on) return children;
+  return (
+    <div className="wf-split">
+      <div className="wf-main">{children}</div>
+      <aside className="wf-side" aria-label="Waiting on you">
+        {side}
+      </aside>
     </div>
   );
 }

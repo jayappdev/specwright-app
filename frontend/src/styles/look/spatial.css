@@ -516,3 +516,15 @@
 :root[data-skin="spatial"] .section-tabs-title {
   white-space: nowrap;
 }
+
+/* the kind-of-work chip keeps to one line; in a narrow window it shows the
+   kind alone (its title still says what it is) */
+:root[data-skin="spatial"] .wk-chip {
+  white-space: nowrap;
+  flex: none;
+}
+@media (max-width: 1099px) {
+  :root[data-skin="spatial"] .wk-chip-k {
+    display: none;
+  }
+}

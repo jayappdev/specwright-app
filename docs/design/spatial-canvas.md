@@ -45,3 +45,14 @@ Buttons in light mode use #C2410C, not the brighter #EA580C, because white text 
 - **Spec › Run (plan 5.7).** The run panel is a drawer along the foot of the step: a bar with the run's state that stays in view as you scroll, raised to show the panel (`RunDrawer` in `views/Workflow.jsx`). It starts raised once the step runs or has run, and remembers a raise or a lower.
 - **Library › Files (plan 7.7).** The open file is a panel beside the tree.
 - **The rail.** In this style the rail starts narrow, an icon with a short label under each, as in the wireframes; "Show labels" widens it, and your choice holds.
+
+## The rest of the screens
+
+- **Spec › Run.** What waits on you (the gate, open questions) sits in a column beside the step's cards (`Split` in `views/Workflow.jsx`); the column hides when nothing waits and stacks above the cards in a narrow pane. The step list is a panel; opened in full, each step shows its state under its title.
+- **Kind of work.** In this style "What are you working on?" opens by itself on Run only, so Setup, Input and what the work made keep their screen; the chip opens it anywhere, and in a narrow window it shows the kind alone.
+- **Spec › Requirements.** The header is a strip; the requirements are rows of one panel with their actions quiet until you point at a row; the documents panel sits beside it.
+- **Runs › review.** The step waiting for you is a column beside the graph, the run's numbers under it; its tabs are one row of pills.
+- **Chats and Ask AI.** The list, the conversation and Context are three floating panels (`styles/look/spatial-chat.css`).
+- **Library › Skills.** Skills are cards in a grid; an open one takes the whole row.
+- **Activity › History.** The open run is a panel beside the list.
+- **The rail.** The narrow rail shows "Spec" for Spec workflow and "Labels" for the button that widens it, so no word is cut off.

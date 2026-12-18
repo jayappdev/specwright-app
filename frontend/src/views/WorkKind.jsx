@@ -26,6 +26,10 @@ const busy = () => S.wf?.steps?.some((s) => s.status === "running" || s.status =
 export function workKindOpen() {
   const k = kw();
   if (k.open !== null) return k.open;
+  // By itself it opens where the work starts: on every Spec tab, or in
+  // Spatial canvas on Run only, so Setup, Input and what the work made keep
+  // their own screen (the chip opens it anywhere).
+  if (S.appearance.skin === "spatial" && S.view !== "workflow") return false;
   return fresh(S.wf) && !k.seen[S.wf.id];
 }
 

@@ -160,3 +160,129 @@
     opacity: 0.35;
   }
 }
+
+/* ---- Spec › Run (plan 5.7, wireframe "Spec · Run"): the step's cards in
+   the centre and, beside them, a column for what waits on you (the gate,
+   open questions). A narrow pane stacks them, the column first. ---- */
+:root[data-skin="spatial"] .wf-pane {
+  container-type: inline-size;
+}
+:root[data-skin="spatial"] .wf-split,
+:root[data-skin="spatial"] .wf-main,
+:root[data-skin="spatial"] .wf-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+:root[data-skin="spatial"] .wf-side:empty {
+  display: none;
+}
+:root[data-skin="spatial"] .wf-split {
+  flex-direction: column-reverse;
+}
+@container (min-width: 900px) {
+  :root[data-skin="spatial"] .wf-split:has(> .wf-side:not(:empty)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    align-items: start;
+  }
+  :root[data-skin="spatial"] .wf-side {
+    position: sticky;
+    top: 0;
+  }
+}
+:root[data-skin="spatial"] .wf-side > .card {
+  border: 0;
+  box-shadow: var(--sp-shadow);
+  border-radius: var(--sp-r-panel);
+}
+
+/* the step list: a floating panel, each step with its state under it */
+:root[data-skin="spatial"] .wf-steps {
+  background: var(--sp-panel);
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .wf-step {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] .wf-step.active {
+  background: var(--sp-accent-soft);
+}
+:root[data-skin="spatial"] .wf-step-state {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+:root[data-skin="spatial"] .wf-rail .wf-step-state {
+  display: none;
+}
+:root[data-skin="spatial"] .wf-step .card-index.done {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+  border-color: transparent;
+}
+
+/* ---- Spec › Requirements (plan 5.9, wireframe "Spec · Requirements"):
+   the List template. The header is a strip; the requirements are rows of
+   one table in a panel, their actions quiet until you point at a row; the
+   documents panel sits beside it. ---- */
+:root[data-skin="spatial"] .req-view > .req-top {
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 16px 18px;
+  border: 0;
+}
+:root[data-skin="spatial"] .req-view .req-top h1 {
+  font-size: 20px;
+  font-weight: 800;
+}
+:root[data-skin="spatial"] .req-main,
+:root[data-skin="spatial"] .req-side {
+  background: var(--sp-panel);
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 14px 16px;
+}
+:root[data-skin="spatial"] .req-list {
+  gap: 0;
+}
+:root[data-skin="spatial"] .req-list > .req {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--sp-line);
+  border-radius: 0;
+  padding: 10px 6px;
+  margin: 0;
+}
+:root[data-skin="spatial"] .req-list > .req:hover {
+  background: var(--sp-sunken);
+}
+:root[data-skin="spatial"] .req-list > .req .req-mark .btn {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+:root[data-skin="spatial"] .req-list > .req:is(:hover, :focus-within) .req-mark .btn {
+  opacity: 1;
+}
+:root[data-skin="spatial"] .req-text {
+  margin: 4px 0 0;
+}
+:root[data-skin="spatial"] .tr-table {
+  border-collapse: collapse;
+}
+:root[data-skin="spatial"] .tr-table :is(th, td) {
+  border-left: 0;
+  border-right: 0;
+  border-color: var(--sp-line);
+}
+:root[data-skin="spatial"] .tr-wrap {
+  border: 0;
+  border-radius: var(--sp-r-card);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow);
+}

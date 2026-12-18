@@ -317,3 +317,53 @@
   font-size: 20px;
   font-weight: 800;
 }
+
+/* ---- Runs › review (plan 6.9): the step waiting for you is a column
+   beside the graph, the run's numbers under it; the graph makes room. ---- */
+:root[data-skin="spatial"] .rg-side {
+  flex: 1 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap, 16px);
+}
+:root[data-skin="spatial"] .rg-side > .rg-stats {
+  flex: none;
+}
+:root[data-skin="spatial"] .rg-wrap:has(> .rg-side) > .rg {
+  flex: 999 1 420px;
+}
+:root[data-skin="spatial"] .rg-side > .fr-review {
+  margin: 0;
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow-lift);
+  animation: sp-scale-in 0.24s var(--sp-ease) both;
+}
+/* the review's tabs: one row of pills that scrolls sideways if it must */
+:root[data-skin="spatial"] .fr-review > .tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sp-sunken);
+  scrollbar-width: none;
+}
+:root[data-skin="spatial"] .fr-review > .tabs > [role="tab"] {
+  flex: none;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+:root[data-skin="spatial"] .fr-review > .tabs > [role="tab"][aria-selected="true"] {
+  background: var(--sp-panel);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+:root[data-skin="spatial"] .fr-review > .row-actions {
+  flex-wrap: wrap;
+}

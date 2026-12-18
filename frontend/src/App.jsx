@@ -120,6 +120,7 @@ const viewOf = (id) => VIEWS.find((v) => v.id === id);
 export const SECTIONS = {
   spec: {
     label: "Spec workflow",
+    short: "Spec",
     icon: Icon.workflow,
     views: ["wizard", "inputs", "workflow", "requirements", "report", "codemap"],
     // the first three are the workflow's steps, numbered; the rest are what it made
@@ -170,7 +171,13 @@ const GROUPS = [
 ];
 const entryOf = (id) =>
   SECTIONS[id]
-    ? { id, label: SECTIONS[id].label, icon: SECTIONS[id].icon, section: SECTIONS[id] }
+    ? {
+        id,
+        label: SECTIONS[id].label,
+        short: SECTIONS[id].short,
+        icon: SECTIONS[id].icon,
+        section: SECTIONS[id],
+      }
     : { ...viewOf(id), label: id === "playground" ? "Ask AI" : viewOf(id).label };
 // ⌘1…⌘9 and the palette: the sidebar's entries in order (a section opens
 // its last tab), then the screens that are only tabs or reached otherwise
@@ -492,7 +499,10 @@ export function App() {
                     onClick={() => openEntry(id)}
                   >
                     <e.icon />
-                    <span className="activity-text">{e.label}</span>
+                    <span className="activity-text">
+                      {/* the narrow rail has room for one short word (its title has the rest) */}
+                      {!S.railOpen && e.short ? e.short : e.label}
+                    </span>
                     {id === "spec" && wf && !allDone && (
                       <span className="activity-meta">
                         {cur + 1}/{wf.steps.length}
@@ -550,7 +560,7 @@ export function App() {
               <span className="rail-chev" aria-hidden="true">
                 {S.railOpen ? "«" : "»"}
               </span>
-              <span className="activity-text">{S.railOpen ? "Hide labels" : "Show labels"}</span>
+              <span className="activity-text">{S.railOpen ? "Hide labels" : "Labels"}</span>
             </button>
           </div>
         </nav>
