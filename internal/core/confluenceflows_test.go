@@ -312,7 +312,7 @@ func TestConfluenceReadFlowSavesTemplateEntries(t *testing.T) {
 		t.Fatalf("%d prompts; the first:\n%.2000s", len(prompts), prompts[0])
 	}
 	// and is told what the templates refused
-	if !strings.Contains(prompts[2], "Rule") {
+	if !strings.Contains(prompts[2], "Rule") || !strings.Contains(prompts[2], "You do not run Save to the knowledge base (builtin:save_knowledge) yourself") {
 		t.Fatalf("the fix round must say what to fix:\n%.3000s", prompts[2])
 	}
 	if s := stepOf(res, "fix"); len(s.Rounds) != 2 {
@@ -346,5 +346,67 @@ func TestConfluenceReadFlowSavesTemplateEntries(t *testing.T) {
 	}
 	if saved = savedEntries(root); len(saved) != 2 || saved["kb-0001"].Entry.Title() != "Refund window" {
 		t.Fatalf("running it again must replace its entries: %+v", saved)
+	}
+
+	// With reviews on, the entries the templates still refuse after the
+	// last round (or when the AI has nothing more to change) come to you. Edited by you, they are saved as you left
+	// them; approved as they are, nothing is saved and the report says why.
+	stopped := func(kb string) FlowRunState {
+		t.Helper()
+		ai.mu.Lock()
+		ai.replies = []string{collated(broken), broken,
+			verdict(false, "Still no Rule.", broken), verdict(false, "Still no Rule.", broken), verdict(false, "Still no Rule.", broken)}
+		ai.mu.Unlock()
+		in["kb"] = kb
+		r, err := h.RunFlow(f.ID, FlowRunOptions{Inputs: in})
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := func(after string) FlowRunState {
+			return waitFlow(t, h, r.ID, func(s FlowRunState) bool {
+				return (s.Status == "review" && s.Review != nil && s.Review.Step != after) || s.Status == "done" || s.Status == "failed"
+			})
+		}
+		st := next("")
+		for st.Status == "review" && st.Review.Step != "fix" { // the steps before it that stop for you
+			if err := h.DecideFlow(r.ID, FlowDecision{Action: "continue"}); err != nil {
+				t.Fatal(err)
+			}
+			st = next(st.Review.Step)
+		}
+		if st.Status != "review" || st.Review.Step != "fix" {
+			t.Fatalf("%s %s %+v", st.Status, st.Error, st.Review)
+		}
+		return st
+	}
+	docs := func(name string) int {
+		for _, k := range h.loadKBs(root) {
+			if k.Name == name {
+				return k.Stats.Documents
+			}
+		}
+		return 0
+	}
+	finish := func(id string) FlowRunState {
+		t.Helper()
+		st := waitFlow(t, h, id, func(s FlowRunState) bool { return s.Status == "done" || s.Status == "failed" })
+		if st.Status != "done" {
+			t.Fatalf("%s: %s", st.Status, st.Error)
+		}
+		return st
+	}
+	st2 := stopped("Edited knowledge")
+	if err := h.DecideFlow(st2.ID, FlowDecision{Action: "edit", Output: twoEntries}); err != nil {
+		t.Fatal(err)
+	}
+	if res = finish(st2.ID); docs("Edited knowledge") != 2 || !strings.Contains(res.Outputs[len(res.Outputs)-1].Content, "Edited knowledge") {
+		t.Fatalf("your edit is what is saved: %d documents\n%s", docs("Edited knowledge"), res.Outputs[len(res.Outputs)-1].Content)
+	}
+	st2 = stopped("Refused knowledge")
+	if err := h.DecideFlow(st2.ID, FlowDecision{Action: "continue"}); err != nil {
+		t.Fatal(err)
+	}
+	if res = finish(st2.ID); docs("Refused knowledge") != 0 || !strings.Contains(res.Outputs[len(res.Outputs)-1].Content, "did not accept it") {
+		t.Fatalf("approved as refused: %d documents\n%s", docs("Refused knowledge"), res.Outputs[len(res.Outputs)-1].Content)
 	}
 }

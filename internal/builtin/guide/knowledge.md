@@ -336,6 +336,9 @@ over https; it is never in the flow file or shown to the AI.
      and indexes it. The app checks every entry against its template
      first: what it refuses goes back to the AI with what to fix, for up
      to three rounds, and the run stops for you to check the entries.
+     If you edit them there, your version is checked and saved; if you
+     approve entries the app still refuses, none is saved and the report
+     says what to fix.
 
   The report lists the places where pages disagree and the open
   questions to ask the owners. The entries are drafts until you set them

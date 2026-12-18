@@ -96,6 +96,7 @@ How to use it:
 - “The tool after it”: connect it to one tool step. The AI produces a result (say what in the prompt); the tool checks it, and its findings go back to the AI, which revises the result.
 - Write “Done when”: what a good result looks like. Every round the AI judges against it and says why it is or is not done.
 - Choose who decides: the AI alone, the AI then a person confirms, or a person after every round. A person can approve, edit the result, stop, or send feedback for another round.
+- With the tool after it, the flow runs the tool; the AI does not. When a person edits the result, the tool runs once more on the edit, so its output is for the version that goes on. When a person approves a result the tool still refused, the tool's output says so to the steps after it.
 - Its result is the final one: the tool's last output (tool before) or the AI's last version (tool after). Steps after it get that.
 - Each round the AI gets the goal, the current result and findings, and a short note per earlier round, not their full text, so long runs stay within its context window. Every round's result is saved in the run's results folder.
 
