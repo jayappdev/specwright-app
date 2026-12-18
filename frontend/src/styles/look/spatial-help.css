@@ -1,0 +1,50 @@
+/* Spatial: Help. The help panel floats beside the screen with a gap and a
+   rounded edge instead of sitting against the window edge; the command
+   palette and the keyboard sheet are floating windows with the accent on the
+   chosen row, as in the wireframes. */
+:root[data-skin="spatial"] .help-panel {
+  top: 10px;
+  right: 10px;
+  bottom: 34px; /* the status bar stays readable below it */
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow-lift);
+  overflow: hidden;
+  animation: sp-scale-in 0.18s var(--sp-ease);
+  transform-origin: right center;
+}
+
+:root[data-skin="spatial"] .cmd {
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow-lift);
+  overflow: hidden;
+  animation: sp-scale-in 0.16s var(--sp-ease);
+}
+:root[data-skin="spatial"] .cmd-input {
+  margin: 10px;
+  width: calc(100% - 20px);
+  border-radius: 10px;
+  border: 1.5px solid var(--sp-accent);
+  background: var(--sp-panel);
+}
+:root[data-skin="spatial"] .cmd-list li {
+  margin: 0 8px;
+  border-radius: 9px;
+}
+:root[data-skin="spatial"] .cmd-list li.on {
+  background: var(--sp-accent-soft);
+  color: var(--sp-accent-text);
+  font-weight: 600;
+}
+:root[data-skin="spatial"] .cmd-foot {
+  border-top: 1px solid var(--sp-line);
+}
+
+:root[data-skin="spatial"] .keys-sheet kbd {
+  border-radius: 6px;
+  background: var(--sp-sunken);
+  border-color: var(--sp-line);
+}
