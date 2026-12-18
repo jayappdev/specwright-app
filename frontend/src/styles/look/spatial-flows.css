@@ -83,6 +83,108 @@
     0 0 0 3px var(--sp-accent-soft),
     var(--sp-shadow-lift);
 }
+/* As in the wireframe: no coloured edge on the Inputs and output cards (the
+   icon already says what a step is); small ports, the outgoing one a dot in
+   the accent; quiet grey links with the accent where you point. */
+:root[data-skin="spatial"] .fl-node:is(.t-start, .t-output) {
+  border-left-width: 1px;
+  border-right-width: 1px;
+}
+:root[data-skin="spatial"] .fl-node:not(.sel, .has-err, .has-warn) {
+  border-color: transparent;
+}
+:root[data-skin="spatial"] .fl-node-text b {
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .fl-port {
+  top: 25px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--sp-line);
+  background: var(--sp-panel);
+}
+:root[data-skin="spatial"] .fl-port.in {
+  left: -6px;
+}
+:root[data-skin="spatial"] .fl-port.out {
+  right: -6px;
+  border-color: var(--sp-panel);
+  background: var(--sp-accent);
+  box-shadow: 0 0 0 1px var(--sp-accent);
+}
+:root[data-skin="spatial"] .fl-port.out:hover {
+  background: var(--sp-accent);
+  border-color: var(--sp-panel);
+  transform: scale(1.35);
+}
+:root[data-skin="spatial"] .fl-edge .line {
+  stroke: color-mix(in srgb, var(--fg) 28%, transparent);
+  stroke-width: 1.5;
+}
+:root[data-skin="spatial"] .fl-edge:hover .line,
+:root[data-skin="spatial"] .fl-edge.sel .line {
+  stroke: var(--sp-accent);
+}
+:root[data-skin="spatial"] #fl-arrow path {
+  fill: color-mix(in srgb, var(--fg) 35%, transparent);
+}
+
+/* the bar: "Saved" as a green chip, unsaved changes in the warning colour */
+:root[data-skin="spatial"] .fl-saved {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .fl-saved.muted {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+:root[data-skin="spatial"] .fl-saved.is-dirty {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+/* the inspector's head: the step's icon, its name and kind, then quiet
+   actions (the accent only where you point) */
+:root[data-skin="spatial"] .fl-insp-head {
+  padding: 2px 0 12px;
+}
+:root[data-skin="spatial"] .fl-insp-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+:root[data-skin="spatial"] .fl-insp-head .link {
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+:root[data-skin="spatial"] .fl-insp-head .link:hover {
+  color: var(--sp-accent-text, var(--link));
+  text-decoration: underline;
+}
+
+/* the palette, open: each step a compact row with its icon and name (what
+   it does is the row's tooltip) */
+:root[data-skin="spatial"] .fl-palette:not(.rail) .fl-pal-item {
+  gap: 10px;
+  padding: 5px 8px;
+}
+:root[data-skin="spatial"] .fl-palette:not(.rail) .fl-pal-item small {
+  display: none;
+}
+:root[data-skin="spatial"] .fl-palette:not(.rail) .fl-pal-item b {
+  font-weight: 600;
+}
+:root[data-skin="spatial"] .fl-palette:not(.rail) .fl-pal-item > :first-child {
+  transform: scale(0.82);
+}
+:root[data-skin="spatial"] .fl-palette:not(.rail) .fl-search {
+  border-radius: 10px;
+  background: var(--sp-sunken);
+  border-color: transparent;
+}
+
 /* the inspector's sections read as one panel, folded parts as quiet rows */
 :root[data-skin="spatial"] .insp-sec {
   border-radius: 10px;
@@ -181,4 +283,10 @@
   background: var(--sp-accent);
   border-color: var(--sp-accent);
   color: #fff;
+}
+:root[data-skin="spatial"] .fl-palette:not(.rail) .fl-pal-head .link {
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
 }

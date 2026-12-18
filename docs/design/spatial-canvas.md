@@ -28,3 +28,9 @@ Buttons in light mode use #C2410C, not the brighter #EA580C, because white text 
 - `frontend/src/styles/look/spatial.css`: every rule is scoped to `:root[data-skin="spatial"]` and sits in the `look` cascade layer, which wins over the shell.
 - `frontend/src/lib/spatial.js`: the palette and `styleColors`, which `applyAppearance` in `theme.js` uses.
 - `frontend/src/App.jsx`: `TopBar` and `TopTools`, shown only with this style.
+
+## Designer and live run (plan 6.4 and 6.8)
+
+- **Designer.** The steps palette starts open, one compact row per step with its icon and name (what it does is the row's tooltip). It starts folded in a window under 1,100 px wide, and once you fold or open it your choice holds. Step cards have no coloured edge, the outgoing port is a dot in the accent and links are quiet grey. "Saved" is a green chip. The inspector's Copy and Delete are quiet until you point at them. `styles/look/spatial-flows.css`.
+- **Live run.** `views/flowrun/RunGraph.jsx` draws the run's steps on the canvas, in columns by how far along the flow they are, wrapping onto bands that run back the other way so a long flow fits the width. A finished step gets a green tick that pops in while you watch, the running one a turning ring and the accent border, a step waiting for you a pause badge, a failed one a red cross, and steps still to come are faded. Links turn green once the step before them is done. Beside the graph (under it when there is no room) a card shows the steps done, time, AI calls, tokens and cost. A step waiting for your review shows above the graph. Details is one panel with tabs (Activity, Outputs, Debug) under the run's timeline, one bar per step. Click a step's card to go to it in Details. `styles/look/spatial-run.css`.
+- Other styles keep the run page and the designer as they were.

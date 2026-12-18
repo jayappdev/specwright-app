@@ -957,7 +957,20 @@ export const CLIP_FORMAT = "specwright-steps";
 // while the pointer or focus is on it. The inspector shows only while it
 // has something to show (a selected step or arrow, or Flow settings), unless
 // kept open, so the canvas gets the room the rest of the time.
-export const palRail = () => !S.layout["flows:pal:full"];
+// The palette folds to an icon rail by default. In the Spatial canvas
+// style it starts open, with each step's name, as in its wireframe, unless
+// the window is too narrow to leave the canvas room; once you fold or open
+// it, your choice holds (its own key, so each style keeps its own).
+const PAL_FOLD = "flows:pal:fold";
+export const palRail = () =>
+  S.appearance.skin === "spatial"
+    ? (S.layout[PAL_FOLD] ?? window.innerWidth < 1100)
+    : !S.layout["flows:pal:full"];
+export function togglePal() {
+  if (S.appearance.skin !== "spatial") return togglePane("flows:pal:full");
+  S.layout[PAL_FOLD] = !palRail();
+  update();
+}
 export function inspAway() {
   const f = fl();
   if (S.layout["flows:insp:keep"] || f.showSettings) return false;

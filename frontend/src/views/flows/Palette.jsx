@@ -11,7 +11,7 @@ import {
   builtinTools,
   fl,
   projectTools,
-  togglePane,
+  togglePal,
   palRail,
 } from "./model.jsx";
 import { groupByCategory } from "../../lib/toolCategories.js";
@@ -139,7 +139,7 @@ export function Palette() {
               ? "Keep steps and tools open (now they fold to icons and open when you point at them)"
               : "Fold steps and tools to icons; they open when you point at them"
           }
-          onClick={() => togglePane("flows:pal:full")}
+          onClick={togglePal}
         >
           <Icon.panelL />
         </button>

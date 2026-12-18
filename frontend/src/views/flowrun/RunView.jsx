@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ContentView } from "../../ContentView.jsx";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg, fmtMs } from "../../store.js";
-import { Icon, Pill, Crumbs, Tabs, Badge, Spinner } from "../../ui.jsx";
+import { Icon, Pill, Crumbs, Tabs, TabPanel, Badge, Spinner } from "../../ui.jsx";
 import { StepIcon } from "../flows/model.jsx";
 import { RunPanel } from "../../components/RunPanel.jsx";
 import { continueInPlayground } from "../Playground.jsx";
@@ -20,6 +20,7 @@ import { canRerun, openRerun, RerunPanel, openEdit, EditStepPanel } from "./Reru
 import { FLOW_STATUS_LABEL as STATUS_LABEL } from "../../lib/labels.js";
 import { LIVE, decide, frs, pill } from "./model.jsx";
 import { RunSimple } from "./RunSimple.jsx";
+import { RunGraph, RunStats, RunTimeline, pickStep, spatialRun } from "./RunGraph.jsx";
 import { Closable } from "../../components/Closable.jsx";
 import { openChatSession } from "../Chats.jsx";
 import { confirmDialog } from "../../Dialog.jsx";
@@ -47,6 +48,9 @@ async function stopRun(st) {
 // the details (steps, outputs, the activity log) or the simple view; the
 // choice is remembered (S.layout is saved with the preferences)
 const DETAILS = "frun:details";
+// the Spatial canvas style's Details: one panel with tabs, like the
+// wireframe's bottom drawer (the tab is kept with the layout)
+const TAB = "frun:tab";
 const setDetails = (on) => {
   S.layout[DETAILS] = on;
   update();
@@ -487,7 +491,7 @@ function Steps({ st }) {
           const n = f?.nodes.find((x) => x.id === s.id) || { type: s.type, tool: s.tool };
           const can = !!(s.output || s.error || s.args || s.rounds?.length || s.context || s.why);
           return (
-            <li key={s.id} className={"fr-step s-" + s.status}>
+            <li key={s.id} className={"fr-step s-" + s.status} data-step={s.id}>
               <button
                 className="fr-step-head"
                 disabled={!can}
@@ -732,11 +736,59 @@ function ChatRunNote({ st }) {
   );
 }
 
+// RunTabs: Details in the Spatial canvas style. The same parts as the other
+// styles' Details (the steps, the outputs, the activity log), each on a tab,
+// under the run's timeline.
+function RunTabs({ st, evs, live }) {
+  const tab = S.layout[TAB] || "activity";
+  const set = (t) => {
+    S.layout[TAB] = t;
+    update();
+  };
+  return (
+    <section className="rg-drawer" aria-label="Run details">
+      <Tabs
+        items={[
+          { id: "activity", label: "Activity" },
+          { id: "outputs", label: `Outputs${st.outputs?.length ? " · " + st.outputs.length : ""}` },
+          { id: "debug", label: `Debug · ${evs.length}` },
+        ]}
+        value={tab}
+        onChange={set}
+        label="Run details"
+        idBase="frun-tab"
+        className="seg rg-tabs"
+        tabClass=""
+        onClass="on"
+      />
+      <RunTimeline st={st} />
+      <TabPanel idBase="frun-tab" value={tab} className="rg-tab-body">
+        {tab === "activity" && (
+          <>
+            {st.status === "running" && <AiProgress evs={evs} />}
+            <Steps st={st} />
+          </>
+        )}
+        {tab === "outputs" &&
+          (st.outputs?.length ? <Outputs st={st} /> : <p className="muted">No outputs yet.</p>)}
+        {tab === "debug" && (
+          <RunPanel
+            st={{ id: "flow", cmd: st.flowName, status: live ? "running" : st.status, lastRun: st.id }}
+            evs={evs}
+            running={live}
+          />
+        )}
+      </TabPanel>
+    </section>
+  );
+}
+
 export function RunView({ st }) {
   const r = frs(),
     evs = S.events[st.id] || [],
     live = LIVE.includes(st.status),
-    details = !!S.layout[DETAILS];
+    details = !!S.layout[DETAILS],
+    spatial = spatialRun();
   return (
     <>
       {!S.runner && (
@@ -856,6 +908,14 @@ export function RunView({ st }) {
         </div>
       </header>
       <ChatRunNote st={st} />
+      {/* a step waiting for you comes first, above the graph, in this style */}
+      {spatial && st.status === "review" && st.review && <Review st={st} />}
+      {spatial && (
+        <div className="rg-wrap">
+          <RunGraph st={st} onPick={(id) => pickStep(id, setDetails)} />
+          <RunStats st={st} />
+        </div>
+      )}
       {!details && <RunSimple st={st} runs={r.runs} onDetails={() => setDetails(true)} />}
       {details && st.status === "scheduled" && (
         <div className="banner">
@@ -882,12 +942,13 @@ export function RunView({ st }) {
           <Icon.check /> Saved to the flow: {st.changes.join("; ")}
         </div>
       )}
-      {st.status === "review" && st.review && <Review st={st} />}
-      {details && st.status === "running" && <AiProgress evs={evs} />}
-      {!live && st.outputs?.length > 0 && <Outputs st={st} />}
-      {details && <Steps st={st} />}
-      {details && (live || !st.outputs?.length) && <Outputs st={st} />}
-      {details && (
+      {!spatial && st.status === "review" && st.review && <Review st={st} />}
+      {details && spatial && <RunTabs st={st} evs={evs} live={live} />}
+      {details && !spatial && st.status === "running" && <AiProgress evs={evs} />}
+      {!live && st.outputs?.length > 0 && !(details && spatial) && <Outputs st={st} />}
+      {details && !spatial && <Steps st={st} />}
+      {details && !spatial && (live || !st.outputs?.length) && <Outputs st={st} />}
+      {details && !spatial && (
         <details className="fr-activity">
           <summary className="muted">Activity and debug log · {evs.length} events</summary>
           <RunPanel
