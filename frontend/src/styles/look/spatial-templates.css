@@ -32,7 +32,9 @@
 :root[data-skin="spatial"] .ftree :is(.tree-item, .fr-flow, .hk-row, .tool-row, .run-item) {
   border-radius: 10px;
 }
-:root[data-skin="spatial"] .ftree :is(.tree-item, .hk-row, .run-item):is(.on, .active, [aria-current="true"]) {
+:root[data-skin="spatial"]
+  .ftree
+  :is(.tree-item, .hk-row, .run-item):is(.on, .active, [aria-current="true"]) {
   background: var(--sp-accent-soft);
   color: var(--sp-accent-text);
 }
