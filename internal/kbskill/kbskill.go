@@ -24,10 +24,13 @@ const (
 	Technical = "technical"
 )
 
-// Types are each kind's types, in the order the skill lists them.
+// Types are each kind's types, in the order the skill lists them; the
+// knowledge entries' types (entrytypes.go) come after the first ten of each.
 var Types = map[string][]string{
-	Business:  {"capability", "sub-capability", "entity", "concept", "rule", "process", "role", "metric", "decision", "glossary"},
-	Technical: {"system", "component", "api", "data-model", "integration", "config", "runbook", "troubleshooting", "convention", "reference"},
+	Business: {"capability", "sub-capability", "entity", "concept", "rule", "process", "role", "metric", "decision", "glossary",
+		"term", "how-to", "policy", "business-rule", "reference", "profile", "meeting-summary", "incident"},
+	Technical: {"system", "component", "api", "data-model", "integration", "config", "runbook", "troubleshooting", "convention", "reference",
+		"interface", "data-dictionary", "connector"},
 }
 
 // defaultType is a kind's type when nothing says more.
@@ -40,9 +43,11 @@ func ValidKind(k string) bool { return k == Business || k == Technical }
 func ValidType(k, t string) bool { return slices.Contains(Types[k], t) }
 
 // KindOfType is the kind a type belongs to ("" when none).
+// "reference" is a type of both: a bare one stays technical, as before
+// the entries' factual reference came.
 func KindOfType(t string) string {
-	for k, ts := range Types {
-		if slices.Contains(ts, t) {
+	for _, k := range []string{Technical, Business} {
+		if slices.Contains(Types[k], t) {
 			return k
 		}
 	}

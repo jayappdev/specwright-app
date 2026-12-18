@@ -1,11 +1,14 @@
 // Save as knowledge (Flows › Start): a conversation into a knowledge base,
 // in three steps.
-//   1 Condense  the AI writes Markdown notes: the business context, what was
-//               found, the SQL and commands that got it (knowledgeNotes.js)
-//   2 Review    the person edits them, or asks the AI to change them
+//   1 Condense  the AI writes knowledge entries in the app's templates (the
+//               request, with the templates, is the backend's
+//               KnowledgeEntriesPrompt)
+//   2 Review    the person edits them, or asks the AI to change them; the
+//               app checks each entry against its template as they go, and
+//               an entry that fails a blocking check cannot be saved
 //   3 Save      into a new or an existing knowledge base, indexed
-//               (core knowledgenotes.go); saving again from the same
-//               conversation replaces its notes file
+//               (core knowledgeentries.go); saving again from the same
+//               conversation replaces its entries
 import { useEffect } from "react";
 import { backend } from "../../api/backend.js";
 import { S, update, toast, errMsg } from "../../store.js";
@@ -17,7 +20,7 @@ import { toolSteps } from "../Playground.jsx";
 import { loadKnowledge } from "../Knowledge.jsx";
 import { openKBView } from "../KBView.jsx";
 import { answerOf, endOf } from "./intro.js";
-import { CONDENSE, revise, notesOf, titleOf, descOf } from "./knowledgeNotes.js";
+import { revise, fixPrompt, notesOf, titleOf, descOf, entryTitles, problemGroups } from "./knowledgeNotes.js";
 
 const STEPS = ["Condense", "Review", "Save"];
 
@@ -48,13 +51,45 @@ async function runAI(x, prompt, title) {
   }
 }
 
-const condense = (x) => {
+// sourceOf: the conversation's name, written in each entry's source
+const sourceOf = (x) => (x.turns[0]?.q || "").split("\n")[0].slice(0, 80).trim();
+
+const condense = async (x) => {
   const s = sv(x);
   s.run = "";
   s.took = "";
   s.step = 0;
-  runAI(x, CONDENSE, "Save as knowledge: " + (x.turns[0]?.q || "").split("\n")[0].slice(0, 80));
+  s.problems = null;
+  let prompt;
+  try {
+    prompt = await backend.KnowledgeEntriesPrompt(sourceOf(x));
+  } catch (e) {
+    return toast(errMsg(e), "error");
+  }
+  runAI(x, prompt, "Save as knowledge: " + sourceOf(x));
 };
+
+// check: the app's checks on the entries as they are now (a moment after
+// the last change, and only the newest answer counts)
+let checkTimer = 0;
+function check(x, now = false) {
+  const s = sv(x);
+  clearTimeout(checkTimer);
+  const md = s.md;
+  const go = async () => {
+    try {
+      const ps = await backend.CheckKnowledgeEntries({ kb: s.kb || "", markdown: md, source: sourceOf(x) });
+      if (s.md === md) {
+        s.problems = ps || [];
+        update();
+      }
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
+  if (now) go();
+  else checkTimer = setTimeout(go, 400);
+}
 
 export function openSaveKnowledge(x, open = true) {
   const s = sv(x);
@@ -83,6 +118,8 @@ export function SaveKnowledge({ x, busy }) {
     if (first || !s.name) s.name = titleOf(md);
     if (first || !s.desc) s.desc = descOf(md);
     s.step = 1;
+    s.problems = null;
+    check(x, true);
     update();
   }, [s.run, ended]);
   return (
@@ -99,8 +136,8 @@ export function SaveKnowledge({ x, busy }) {
         <span className="fi-auto-title">
           <b>Save as knowledge</b>
           <span className="muted">
-            The AI condenses this conversation into notes (the business context, what was found, the SQL that
-            got it), you review them, and they go into a knowledge base the AI can search later.
+            The AI turns this conversation into knowledge entries, one topic each, written to the app's
+            templates. You review them, and they go into a knowledge base the AI can search later.
           </span>
         </span>
         <span className="fi-auto-chev" aria-hidden="true">
@@ -142,7 +179,7 @@ function Condense({ x, evs, working, ended }) {
       {working ? (
         <>
           <p className="skn-working">
-            <Spinner /> Condensing the conversation into notes…
+            <Spinner /> Writing the conversation as knowledge entries…
           </p>
           <Activity steps={toolSteps(evs, sv(x).run)} />
         </>
@@ -151,7 +188,7 @@ function Condense({ x, evs, working, ended }) {
           {problem && (
             <div className="banner error">{problem.summary || problem.message || "It failed."}</div>
           )}
-          {ended && !problem && <p className="muted">The AI wrote no notes.</p>}
+          {ended && !problem && <p className="muted">The AI wrote no entries.</p>}
           <button className="btn primary" onClick={() => condense(x)}>
             {ended ? "Try again" : "Condense this conversation"}
           </button>
@@ -166,13 +203,17 @@ function Review({ x, evs, working }) {
   const ask = () => {
     const c = (s.change || "").trim();
     if (!c || working) return;
-    runAI(x, revise(s.md, c), "Revise the knowledge notes");
+    runAI(x, revise(s.md, c), "Revise the knowledge entries");
   };
+  const { block, warn } = problemGroups(s.problems);
+  const checking = s.problems == null;
+  const titles = entryTitles(s.md);
   return (
     <div className="skn-step">
       <div className="skn-bar">
         <span className="muted">
-          Check the notes: they are what the AI will find later. Edit them, or ask for a change.
+          {titles.length === 1 ? "1 entry" : `${titles.length} entries`}. Check them: they are what the AI
+          will find later. Edit them, or ask for a change.
         </span>
         <span className="seg" role="group" aria-label="Show">
           <button aria-pressed={!s.preview} onClick={() => ((s.preview = false), update())}>
@@ -188,21 +229,22 @@ function Review({ x, evs, working }) {
       ) : (
         <textarea
           className="skn-md"
-          aria-label="The notes, in Markdown"
+          aria-label="The entries, in Markdown"
           value={s.md}
           disabled={working}
           spellCheck={false}
-          onChange={(e) => ((s.md = e.target.value), update())}
+          onChange={(e) => ((s.md = e.target.value), check(x), update())}
         />
       )}
+      <Checks block={block} warn={warn} checking={checking} />
       <div className="skn-ask">
         <input
           type="text"
           value={s.change || ""}
           disabled={working}
-          aria-label="Ask the AI to change the notes"
+          aria-label="Ask the AI to change the entries"
           placeholder={
-            working ? "Changing the notes…" : "Ask for a change, e.g. add the region column to the SQL"
+            working ? "Changing the entries…" : "Ask for a change, e.g. add the region column to the SQL"
           }
           onChange={(e) => ((s.change = e.target.value), update())}
           onKeyDown={(e) => e.key === "Enter" && ask()}
@@ -222,14 +264,71 @@ function Review({ x, evs, working }) {
         <button className="btn secondary" disabled={working} onClick={() => condense(x)}>
           Condense again
         </button>
+        {block.length > 0 && (
+          <button
+            className="btn secondary"
+            disabled={working}
+            onClick={() => runAI(x, fixPrompt(s.md, block), "Fix the knowledge entries")}
+          >
+            Fix with AI
+          </button>
+        )}
         <button
           className="btn primary"
-          disabled={working || !s.md.trim()}
+          disabled={working || !s.md.trim() || checking || block.length > 0}
+          title={block.length ? "Fix what the checks found first" : ""}
           onClick={() => ((s.step = 2), update())}
         >
           Next: save
         </button>
       </div>
+    </div>
+  );
+}
+
+// Checks: what the app's checks found in the entries
+function Checks({ block, warn, checking }) {
+  if (checking)
+    return (
+      <p className="muted skn-checks">
+        <Spinner /> Checking the entries against their templates…
+      </p>
+    );
+  if (!block.length && !warn.length)
+    return (
+      <p className="skn-checks ok">
+        <Icon.check /> Every entry follows its template.
+      </p>
+    );
+  const where = (p) => (p.entry ? `${p.title || "Entry " + p.entry}: ` : "");
+  return (
+    <div className="skn-checks" role="status">
+      {block.length > 0 && (
+        <>
+          <b>Fix before saving</b>
+          <ul className="skn-problems is-block">
+            {block.map((p, i) => (
+              <li key={i}>
+                {where(p)}
+                {p.text}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {warn.length > 0 && (
+        <details open={!block.length}>
+          <summary>Worth a look ({warn.length})</summary>
+          <ul className="skn-problems">
+            {warn.map((p, i) => (
+              <li key={i}>
+                {where(p)}
+                {p.text}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
@@ -242,15 +341,15 @@ function Save({ x }) {
     s.saving = true;
     update();
     try {
-      const r = await backend.SaveKnowledgeNotes({
+      const r = await backend.SaveKnowledgeEntries({
         kb: s.kb,
         name: s.name,
         desc: s.desc,
-        file: s.saved && s.saved.kb === s.kb ? s.saved.file : "",
-        title: titleOf(s.md) || s.name,
+        files: s.saved && s.saved.kb === s.kb ? s.saved.files : [],
+        source: sourceOf(x),
         markdown: s.md,
       });
-      s.saved = { kb: r.kb.id, name: r.kb.name, file: r.file, docs: r.kb.stats?.documents || 0 };
+      s.saved = { kb: r.kb.id, name: r.kb.name, files: r.files || [], docs: r.kb.stats?.documents || 0 };
       s.kb = r.kb.id; // saving again replaces these notes
       await loadKnowledge();
     } catch (e) {
@@ -304,8 +403,8 @@ function Save({ x }) {
       <p className="muted skn-file">
         <Icon.file />{" "}
         {s.saved && s.saved.kb === s.kb
-          ? `Replaces ${s.saved.file}`
-          : "Saved as a Markdown file under .codegen/knowledge/notes, then indexed."}
+          ? `Replaces the ${s.saved.files.length === 1 ? "entry" : s.saved.files.length + " entries"} saved before`
+          : "Each entry is saved as its own Markdown file under .codegen/knowledge/notes, then indexed."}
       </p>
       <div className="skn-acts">
         <button className="btn secondary" onClick={() => ((s.step = 1), update())}>

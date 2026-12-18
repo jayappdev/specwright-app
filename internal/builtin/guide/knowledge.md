@@ -383,7 +383,7 @@ Ask the AI to keep something ("save what we found about late orders to the
 knowledge base", "add docs/ to a knowledge base called Support docs") and
 it calls `save_knowledge`:
 
-- `content`: Markdown notes, saved as a file under
+- `content`: knowledge entries (below), each saved as its own file under
   `.codegen/knowledge/notes/` in the project;
 - `paths`: the project's own files or folders, added as sources (only
   inside the project, never the app's `.codegen` folder);
@@ -393,6 +393,36 @@ it calls `save_knowledge`:
 The knowledge base is indexed straight away, and shows in
 **Library › Knowledge**. Its files are in the project, in the hidden
 `.codegen/knowledge` folder (in Finder, **Cmd + Shift + .** shows it).
+
+### Knowledge entries
+
+Whenever the AI writes knowledge from a conversation, in Ask AI, Chats, a
+flow step or **Flows › Start › Save as knowledge**, it writes it as
+entries: one topic each, of one type, so that people and the AI find the
+same things in the same places.
+
+- Each entry starts with a short block of fields: its id, title, type,
+  status, owner, tags, the date it was updated and its source, and the
+  fields its type needs (the date of a decision, who issued a policy, the
+  system and version of an interface).
+- Then the headings of its type, always in the same order, from
+  **Summary** to **Sources**. A section the conversation said nothing
+  about reads "Not stated in source." rather than a guess.
+- The types: decision, meeting summary and incident (dated events);
+  policy and business rule (what must or must not happen); how-to, process
+  and runbook (steps); system, interface and data dictionary (how systems
+  are built); reference and profile (values to look up); concept and term
+  (what something means).
+
+The app checks every entry before it is saved. An entry with a missing
+heading, a long summary, a broken link or anything that looks like a
+secret is not saved: the AI is told what to fix and tries again. In Save as
+knowledge you see the checks under the entries as you edit them, with
+**Fix with AI** for the ones that stop the save, and what is only worth a
+look (no owner yet, a new tag) listed separately.
+
+New entries are drafts. Each gets a permanent id (`kb-0001`), and entries
+link to each other by it, so renaming one breaks nothing.
 
 ## Feedback on answers
 

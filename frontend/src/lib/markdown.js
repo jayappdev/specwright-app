@@ -398,15 +398,60 @@ export function dropComments(lines) {
   return out;
 }
 
+// frontMatter: a knowledge entry's "---" metadata block (its id, type,
+// owner, tags…) shown as a table of its fields rather than as a rule and
+// run-on text: the one a page starts with, and each one after it when the
+// text holds several entries (a block of "field: value" lines with a type
+// or a title)
+function frontMatter(lines) {
+  const out = [];
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (/^(```|~~~)/.test(t)) fence = !fence;
+    if (fence || t !== "---") {
+      out.push(lines[i]);
+      continue;
+    }
+    let end = -1;
+    for (let j = i + 1; j < lines.length && j < i + 60; j++)
+      if (lines[j].trim() === "---") {
+        end = j;
+        break;
+      }
+    const fields = end > i + 1 ? lines.slice(i + 1, end) : [];
+    const ok =
+      fields.length > 0 &&
+      fields.every((l) => /^[A-Za-z_][\w-]*:(\s|$)/.test(l)) &&
+      (i === 0 || fields.some((l) => /^(type|title):\s*\S/.test(l)));
+    if (!ok) {
+      out.push(lines[i]);
+      continue;
+    }
+    const rows = [];
+    for (const l of fields) {
+      const m = l.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
+      const v = m[2].replace(/^\[(.*)\]$/, "$1").replace(/^["'](.*)["']$/, "$1");
+      if (v) rows.push(`| ${m[1].replace(/_/g, " ")} | ${v.replace(/\|/g, "\\|")} |`);
+    }
+    if (out.length && out[out.length - 1].trim() !== "") out.push("");
+    out.push("| Field | Value |", "|---|---|", ...rows, "");
+    i = end;
+  }
+  return out;
+}
+
 export function mdRender(md = "") {
   const text = String(md ?? "");
   try {
     return blocks(
       dropComments(
-        text
-          .replace(/\r\n?/g, "\n")
-          .replace(/^\ufeff/, "")
-          .split("\n"),
+        frontMatter(
+          text
+            .replace(/\r\n?/g, "\n")
+            .replace(/^\ufeff/, "")
+            .split("\n"),
+        ),
       ),
     );
   } catch (e) {

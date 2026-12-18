@@ -30,6 +30,12 @@ it.
 | troubleshooting | symptoms, causes and fixes |
 | convention | coding, naming or design rules to follow |
 | reference | other technical facts |
+| interface | a knowledge entry: an API, event or file interface |
+| data-dictionary | a knowledge entry: the fields of a table, file or message |
+| connector | a knowledge entry, written by a person: a live system to ask for fresh data |
+
+The knowledge entries' types (and system, runbook) are the templates for
+knowledge saved from a conversation: see the entries skill.
 
 ## A system page
 

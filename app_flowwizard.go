@@ -9,6 +9,7 @@ import (
 	"workflowstudio/internal/core"
 	"workflowstudio/internal/features"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/kbskill"
 	"workflowstudio/internal/store"
 )
 
@@ -562,21 +563,28 @@ func (a *App) KnowledgeBrief(ids []string, q string) (string, error) {
 	return ok(a.hub.KnowledgeBrief(ids, q))
 }
 
-// SavedNotes is what SaveKnowledgeNotes made: the knowledge base, indexed,
-// and the notes file's project path.
-type SavedNotes struct {
-	KB   core.KnowledgeBase `json:"kb"`
-	File string             `json:"file"`
+// KnowledgeEntriesPrompt is what the AI is asked to turn a conversation
+// into knowledge entries with (Flows › Start › Save as knowledge): the
+// entries skill's templates, which the app's checks then hold the entries
+// to. source names the conversation.
+func (a *App) KnowledgeEntriesPrompt(source string) string {
+	return core.KnowledgeEntriesPrompt(source)
 }
 
-// SaveKnowledgeNotes saves a conversation's condensed notes into a
-// knowledge base (Flows › Start › Save as knowledge) and indexes it.
-func (a *App) SaveKnowledgeNotes(n core.KnowledgeNotes) (SavedNotes, error) {
+// CheckKnowledgeEntries checks entries against their templates without
+// saving them, for the Review step.
+func (a *App) CheckKnowledgeEntries(n core.KnowledgeEntries) ([]kbskill.Problem, error) {
+	return ok(a.hub.CheckKnowledgeEntries(n))
+}
+
+// SaveKnowledgeEntries saves a conversation's knowledge entries, which you
+// reviewed, into a knowledge base and indexes it. Entries that fail a
+// blocking check are not saved.
+func (a *App) SaveKnowledgeEntries(n core.KnowledgeEntries) (core.SavedEntries, error) {
 	if err := gate(features.Knowledge); err != nil {
-		return SavedNotes{}, err
+		return core.SavedEntries{}, err
 	}
-	kb, file, err := a.hub.SaveKnowledgeNotes(n)
-	return ok(SavedNotes{kb, file}, err)
+	return ok(a.hub.SaveKnowledgeEntries(n, true))
 }
 
 // KBSections lists a document's sections in its condensed copy.

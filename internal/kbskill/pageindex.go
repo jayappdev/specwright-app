@@ -156,8 +156,20 @@ func WithIndex(doc, md string, props []Prop) string {
 	block := b.String()
 	// after the title and the page marker, else at the top
 	lines := strings.Split(md, "\n")
-	at := 0
+	at, from := 0, 0
+	// a knowledge entry's metadata block stays first
+	if len(lines) > 0 && strings.TrimSpace(lines[0]) == "---" {
+		for j := 1; j < len(lines); j++ {
+			if strings.TrimSpace(lines[j]) == "---" {
+				at, from = j+1, j+1
+				break
+			}
+		}
+	}
 	for i, l := range lines {
+		if i < from {
+			continue
+		}
 		t := strings.TrimSpace(l)
 		if t == "" {
 			continue

@@ -244,14 +244,20 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 type SaveKnowledgeArgs struct {
 	KB      string   // an existing knowledge base's id or name, or a new one's name
 	Desc    string   // a new knowledge base: what it holds
-	Title   string   // the notes' title
-	Content string   // Markdown notes to save
+	Title   string   // the source the entries came from (their source field when they name none)
+	Content string   // knowledge entries to save, in the knowledge skill's templates
 	Paths   []string // project files or folders to add as sources
 }
 
 func saveKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 	if b.saveKnowledge == nil {
 		return "", errors.New("saving to a knowledge base is not available here")
+	}
+	// the templates notes are written in: asked for before writing, so the
+	// first save is right (a save that does not follow them is refused
+	// with what to fix)
+	if a.flag("templates") && a.str("content") == "" {
+		return kbskill.EntriesGuide(), nil
 	}
 	return b.saveKnowledge(ctx, SaveKnowledgeArgs{KB: a.str("kb"), Desc: a.str("description"), Title: a.str("title"), Content: a.str("content"), Paths: a.strs("paths")})
 }

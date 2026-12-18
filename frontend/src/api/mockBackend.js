@@ -5911,16 +5911,19 @@ export function createMockBackend(methods) {
         };
         setTimeout(() => emit({ type: "question.request", ...pendingQs[id] }), 300);
       }
-      // Flows › Start › Save as knowledge: the condensed notes, or a change to them
+      // Flows › Start › Save as knowledge: the entries, or a change to them
       if (
-        /^Condense this conversation into notes for a knowledge base/.test(q) ||
-        /^Here are the knowledge-base notes as they are now:/.test(q)
+        /^Turn this conversation into knowledge base entries/.test(q) ||
+        /^Here are the knowledge base entries as they are now:/.test(q)
       ) {
         const was =
           q.match(/as they are now:\n\n([\s\S]*)\n\nChange them as asked: ([\s\S]*?)\n\nKeep the rest/) || [];
+        const today = new Date().toISOString().slice(0, 10);
         const notes = was[1]
-          ? was[1] + `\n\n> Changed as asked: ${was[2]}`
-          : "# Failed orders last week\n\nWhy orders failed last week and how to find them again, for the support and operations teams.\n\n## Business context\n\nAn order *fails* when payment is declined or the warehouse rejects it. Support follows up on failed orders within one working day; operations reviews the reasons every Monday.\n\n## What we found\n\n- 42 orders failed in the 7 days to Sunday, 31 of them for declined payments.\n- Declines doubled on Thursday, when the card provider had an outage.\n\n## How to get it\n\nCounts by reason, for the last 7 days (`orders.status`, `orders.fail_reason`, `orders.created_at`):\n\n```sql\nSELECT fail_reason, COUNT(*) AS orders\nFROM orders\nWHERE status = 'FAILED'\n  AND created_at >= CURRENT_DATE - INTERVAL '7 days'\nGROUP BY fail_reason\nORDER BY orders DESC;\n```\n\n## Caveats and open questions\n\n- Orders retried by the customer appear twice.\n- Does the warehouse log rejections with the same reason codes?";
+          ? /fix these problems/.test(was[2])
+            ? was[1].replace(/^tags: \[\]$/m, "tags: [order, payment]")
+            : was[1] + `\n\nChanged as asked: ${was[2]}`
+          : `---\nid: new-1\ntitle: Failed order\ntype: concept\nstatus: draft\nowner: Support\ntags: [order, payment]\nupdated: ${today}\nsource: Why did orders fail last week?\nrelated: [new-2]\n---\n\n## Summary\nA failed order is an order that payment declined or the warehouse rejected. Support follows up on each failed order within one working day.\n\n## Definition\nA failed order is an order whose \`orders.status\` is \`FAILED\`: payment was declined, or the warehouse rejected it.\n\n## Why it matters\nFailed orders are lost revenue until support follows them up. Operations reviews the reasons every Monday.\n\n## Example\n42 orders failed in the 7 days to Sunday, 31 of them for declined payments.\n\n## Sources\nWhy did orders fail last week?\n\n---\nid: new-2\ntitle: Failed orders by reason\ntype: reference\nstatus: draft\nowner: unassigned\ntags: []\nupdated: ${today}\nsource: Why did orders fail last week?\nas_of: ${today}\nrelated: [new-1]\n---\n\n## Summary\nThe count of failed orders by reason over the last 7 days, and the SQL that gives it.\n\n## Data\n| Reason | Orders |\n| --- | --- |\n| Payment declined | 31 |\n| Warehouse rejected | 11 |\n\n## Notes\nOrders retried by the customer appear twice.\n\n\`\`\`sql\nSELECT fail_reason, COUNT(*) AS orders\nFROM orders\nWHERE status = 'FAILED'\n  AND created_at >= CURRENT_DATE - INTERVAL '7 days'\nGROUP BY fail_reason\nORDER BY orders DESC;\n\`\`\`\n\n## Sources\nWhy did orders fail last week?`;
         return startRunP({
           id: "playground",
           title: "Playground",
@@ -7059,23 +7062,36 @@ export function createMockBackend(methods) {
       persist();
       return clone(kb);
     },
-    async SaveKnowledgeNotes(n) {
-      const md = String(n.markdown || "").trim();
-      if (!md) throw new Error("the notes are empty");
+    // Save as knowledge: the browser preview checks entries roughly (the
+    // app checks every template: kbskill entries.go)
+    async KnowledgeEntriesPrompt(source) {
+      return `Turn this conversation into knowledge base entries in the app's templates. The source is this conversation: write source: ${source || "Conversation"}. Answer with the entries only, each starting with its "---" metadata block.`;
+    },
+    async CheckKnowledgeEntries(n) {
+      return mockEntryChecks(String(n.markdown || "")).problems;
+    },
+    async SaveKnowledgeEntries(n) {
+      const { entries, problems } = mockEntryChecks(String(n.markdown || ""));
+      if (problems.some((p) => p.block))
+        throw new Error(
+          "Nothing was saved: these knowledge entries do not follow their templates. Fix them and save again.",
+        );
       let kb = n.kb ? (db.kbs || []).find((k) => k.id === n.kb) : { name: n.name, desc: n.desc, sources: [] };
       if (!kb) throw new Error("no knowledge base " + n.kb);
-      let file = n.file;
-      if (!file) {
-        const base = slug(n.title || kb.name || "") || "notes";
-        file = `.codegen/knowledge/notes/${base}.md`;
-        for (let i = 2; db.files[file] != null; i++) file = `.codegen/knowledge/notes/${base}-${i}.md`;
+      let sources = (kb.sources || []).filter((x) => !(n.files || []).includes(x.value));
+      for (const f of n.files || []) delete db.files[f];
+      const files = [];
+      for (const e of entries) {
+        db.entryIds = (db.entryIds || 0) + 1;
+        const id = "kb-" + String(db.entryIds).padStart(4, "0");
+        const file = `.codegen/knowledge/notes/${id}-${slug(e.title) || "entry"}.md`;
+        db.files[file] =
+          e.text.replace(/^id:.*$/m, "id: " + id).replace(/^status:.*$/m, "status: draft") + "\n";
+        files.push(file);
+        if (!sources.some((x) => x.value === file)) sources.push({ kind: "file", value: file });
       }
-      db.files[file] = md + "\n";
-      const sources = [...(kb.sources || [])];
-      if (!sources.some((x) => x.kind === "file" && x.value === file))
-        sources.push({ kind: "file", value: file });
-      kb = await api.SaveKnowledgeBase({ ...kb, sources });
-      return { kb: await api.IndexKnowledgeBase(kb.id), file };
+      kb = await api.SaveKnowledgeBase({ ...kb, desc: kb.desc || n.desc || "", sources });
+      return { kb: await api.IndexKnowledgeBase(kb.id), files, ids: [], problems: problems };
     },
     // Knowledge › View: the documents as indexed (the browser preview splits
     // the project's files at their headings; a folder shows sample documents)
@@ -11391,4 +11407,42 @@ export function createMockBackend(methods) {
     };
   Object.defineProperty(api, "missing", { value: missing });
   return api;
+}
+
+// mockEntryChecks: the browser preview's rough version of the app's checks
+// on knowledge entries: a metadata block with title, type and tags, and a
+// Summary and Sources section in each
+function mockEntryChecks(md) {
+  const parts = md.split(/^---\s*$/m);
+  const entries = [];
+  for (let i = 1; i + 1 < parts.length; i += 2) {
+    const head = parts[i];
+    const body = parts[i + 1] || "";
+    const field = (k) => (head.match(new RegExp("^" + k + ":\\s*(.*)$", "m"))?.[1] || "").trim();
+    entries.push({
+      title: field("title"),
+      type: field("type"),
+      tags: field("tags"),
+      body,
+      text: `---${head}---${body}`.trim(),
+    });
+  }
+  const problems = [];
+  if (!entries.length)
+    problems.push({
+      entry: 0,
+      check: "B1",
+      block: true,
+      text: 'No entries: each entry starts with a "---" metadata block.',
+    });
+  entries.forEach((e, i) => {
+    const add = (check, block, text) => problems.push({ entry: i + 1, title: e.title, check, block, text });
+    if (!e.title || !e.type) add("B1", true, "The metadata block lacks a title or a type.");
+    if (!e.tags || e.tags === "[]") add("B3", true, "Give 1 to 5 tags.");
+    if (!/^##\s+Summary\s*$/m.test(e.body)) add("B5", true, "It lacks ## Summary.");
+    if (!/^##\s+Sources\s*$/m.test(e.body)) add("B5", true, "It lacks ## Sources.");
+    if (/Not stated in source\./.test(e.body))
+      add("B11", false, 'Some sections are "Not stated in source.": check whether you know the answer.');
+  });
+  return { entries, problems };
 }

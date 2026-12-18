@@ -49,7 +49,7 @@ func TestKnowledgeInLinkedAppFolder(t *testing.T) {
 		t.Fatal(out)
 	}
 	// refined: the same notes saved again are found at once, the old text gone
-	if _, err := h.tools.Call(ctx, "save_knowledge", map[string]any{"kb": "agate", "title": "Agate", "content": "# Agate\n\nAgate forms in volcanic rock cavities."}); err != nil {
+	if _, err := h.tools.Call(ctx, "save_knowledge", map[string]any{"kb": "agate", "title": "Agate", "content": testEntry("Agate", "Agate forms in volcanic rock cavities.")}); err != nil {
 		t.Fatal(err)
 	}
 	if out, _ := h.tools.Call(ctx, "search_knowledge", map[string]any{"query": "volcanic cavities"}); !strings.Contains(out, "volcanic") {
