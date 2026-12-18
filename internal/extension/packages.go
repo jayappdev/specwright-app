@@ -145,7 +145,7 @@ func (p *PackageStore) Save(s PackageSettings) error {
 		return err
 	}
 	b, _ := json.MarshalIndent(s, "", "  ")
-	return os.WriteFile(p.path(), append(b, '\n'), 0o644)
+	return os.WriteFile(p.path(), append(b, '\n'), 0o600) // may name registries with tokens in them
 }
 
 func passwordOf(u *url.Userinfo) string { pw, _ := u.Password(); return pw }

@@ -37,6 +37,12 @@ func SendsOut(name string, a map[string]any) (bool, string) {
 	switch name {
 	case "http_request":
 		m := strings.ToUpper(firstStr(strings.TrimSpace(x.str("method")), "GET"))
+		if name := strings.TrimSpace(x.str("auth_secret")); name != "" {
+			// A read that carries a secret still sends the secret out: a
+			// page the AI read could otherwise steer a GET with
+			// auth_secret to a host of its own and collect the key.
+			return true, fmt.Sprintf("%s %s with the secret %s", m, x.str("url"), name)
+		}
 		if m == "GET" || m == "HEAD" {
 			return false, ""
 		}

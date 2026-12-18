@@ -82,7 +82,8 @@ export function ApprovalsSettings() {
         <p className="muted">
           Saved from a permission prompt with <b>Always allow in this project</b>. Every AI run in the project
           (conversations, flows, workflow steps) uses these without asking. Kept in{" "}
-          <code>.codegen/permissions.json</code>.
+          <code>.codegen/permissions.json</code>. A rule counts only on the computer where you allowed it, so
+          one that comes with a cloned project is not used.
         </p>
         {rules === null ? (
           <Skeleton rows={2} />
@@ -103,6 +104,14 @@ export function ApprovalsSettings() {
                       : "only starting “" + r.match + "”"}
                 </span>
                 {r.added && <small className="muted">since {new Date(r.added).toLocaleDateString()}</small>}
+                {r.off && (
+                  <small
+                    className="muted"
+                    title="It came with the project, or another program wrote it. Choose Always allow in this project in a prompt to use it on this computer."
+                  >
+                    Not used on this computer
+                  </small>
+                )}
                 <button
                   className="btn ghost btn-sm"
                   onClick={() => remove(r)}

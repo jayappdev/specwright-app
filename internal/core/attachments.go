@@ -85,7 +85,7 @@ func (h *Hub) SaveAttachment(name, dataB64 string) (Attachment, error) {
 		}
 		file = fmt.Sprintf("%s-%d-%s", time.Now().Format("20060102-150405"), i, base)
 	}
-	if err := os.WriteFile(filepath.Join(dir, file), data, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, file), data, 0o600); err != nil {
 		return Attachment{}, err
 	}
 	return Attachment{Path: AttachmentsDir + "/" + file, Name: name, Size: int64(len(data)), Mime: strings.Split(mt, ";")[0], Kind: attachmentKind(mt, ext)}, nil

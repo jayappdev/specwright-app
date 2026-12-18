@@ -19,4 +19,21 @@ func NoWindow(cmd *exec.Cmd) {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}
 	cmd.SysProcAttr.CreationFlags |= CreateNoWindow
+	guardBatch(cmd)
+}
+
+// guardBatch gives a batch file a command line cmd.exe cannot misread
+// (batch.go), or makes the command fail to start when an argument would.
+func guardBatch(cmd *exec.Cmd) {
+	if !isBatch(cmd.Path) || cmd.SysProcAttr.CmdLine != "" || len(cmd.Args) == 0 {
+		return
+	}
+	line, err := batchCmdLine(cmd.Path, cmd.Args[1:])
+	if err != nil {
+		if cmd.Err == nil {
+			cmd.Err = err
+		}
+		return
+	}
+	cmd.SysProcAttr.CmdLine = line
 }

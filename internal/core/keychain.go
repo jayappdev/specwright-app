@@ -42,7 +42,7 @@ var keychainRead = func(ref flow.KeychainRef) (string, bool) {
 		if ref.Kind == "internet" {
 			what = "find-internet-password"
 		}
-		cmd = procutil.CommandContext(ctx, "security", what, "-s", ref.Service, "-a", ref.Account, "-w")
+		cmd = procutil.CommandContext(ctx, procutil.System("security"), what, "-s", ref.Service, "-a", ref.Account, "-w")
 	case "linux":
 		if _, err := exec.LookPath("secret-tool"); err != nil {
 			return "", false
@@ -79,7 +79,7 @@ var keychainWrite = func(ref flow.KeychainRef, value string) error {
 		}
 		// interactive mode reads the command from standard input, so the
 		// value is not in the process list; -U updates an existing entry
-		cmd := procutil.CommandContext(ctx, "security", "-i")
+		cmd := procutil.CommandContext(ctx, procutil.System("security"), "-i")
 		cmd.Stdin = strings.NewReader(securityLine("add-generic-password", "-U", "-s", ref.Service, "-a", ref.Account, "-l", label, "-w", value) + "\n")
 		out, err := cmd.CombinedOutput()
 		if msg := strings.TrimSpace(string(out)); err != nil || strings.Contains(msg, "returned -") || strings.Contains(msg, "SecKeychain") {
@@ -120,7 +120,7 @@ var keychainRemove = func(ref flow.KeychainRef) error {
 	defer cancel()
 	switch runtime.GOOS {
 	case "darwin":
-		return run(procutil.CommandContext(ctx, "security", "delete-generic-password", "-s", ref.Service, "-a", ref.Account))
+		return run(procutil.CommandContext(ctx, procutil.System("security"), "delete-generic-password", "-s", ref.Service, "-a", ref.Account))
 	case "linux":
 		return run(procutil.CommandContext(ctx, "secret-tool", "clear", "service", ref.Service, "account", ref.Account))
 	case "windows":

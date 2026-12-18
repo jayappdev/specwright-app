@@ -12,15 +12,21 @@ import (
 )
 
 var (
-	svgDropRE    = regexp.MustCompile(`(?is)<(script|foreignObject|iframe|object|embed|audio|video|handler|listener)\b.*?</(script|foreignObject|iframe|object|embed|audio|video|handler|listener)\s*>|<(script|foreignObject|iframe|object|embed|audio|video|handler|listener)\b[^>]*/>`)
-	svgOnRE      = regexp.MustCompile(`(?i)\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
-	svgHrefRE    = regexp.MustCompile(`(?i)\s+(xlink:href|href)\s*=\s*("([^"]*)"|'([^']*)')`)
+	// <style> too: the picture goes into the app's own page, where its CSS
+	// would restyle the whole app (hide or relabel an approval dialog)
+	svgDropRE = regexp.MustCompile(`(?is)<(script|style|foreignObject|iframe|object|embed|audio|video|handler|listener)\b.*?</(script|style|foreignObject|iframe|object|embed|audio|video|handler|listener)\s*>|<(script|style|foreignObject|iframe|object|embed|audio|video|handler|listener)\b[^>]*/?>`)
+	// an attribute may follow a "/" as well as a space: <rect/onclick=…>
+	svgOnRE      = regexp.MustCompile(`(?i)[\s/]+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
+	svgHrefRE    = regexp.MustCompile(`(?i)[\s/]+(xlink:href|href)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>"']+))`)
 	svgPIRE      = regexp.MustCompile(`(?s)<\?xml.*?\?>|<!DOCTYPE[^>]*(\[.*?\])?\s*>|<!--.*?-->`)
 	svgStyleURL  = regexp.MustCompile(`(?i)url\(\s*['"]?\s*(https?:|//|javascript:)[^)]*\)`)
 	svgImportRE  = regexp.MustCompile(`(?i)@import[^;]*;?`)
 	svgIDRE      = regexp.MustCompile(`\sid\s*=\s*"([^"]+)"|\sid\s*=\s*'([^']+)'`)
 	svgSetAttrRE = regexp.MustCompile(`(?is)<(set|animate)\b[^>]*attributeName\s*=\s*["']?(href|xlink:href|on[a-z]+)["']?[^>]*>`)
 )
+
+// fixedPosRE: CSS that would lay a picture's part over the whole window.
+var fixedPosRE = regexp.MustCompile(`(?i)position\s*:\s*(fixed|sticky)\s*;?`)
 
 // CleanSVG takes out of an SVG what could run or load something: scripts,
 // foreign HTML, event handlers, links that are not to its own parts (#id)
@@ -33,7 +39,7 @@ func CleanSVG(svg string) string {
 	svg = svgOnRE.ReplaceAllString(svg, "")
 	svg = svgHrefRE.ReplaceAllStringFunc(svg, func(m string) string {
 		sm := svgHrefRE.FindStringSubmatch(m)
-		v := strings.TrimSpace(sm[3] + sm[4])
+		v := strings.TrimSpace(sm[3] + sm[4] + sm[5])
 		low := strings.ToLower(v)
 		if strings.HasPrefix(v, "#") || strings.HasPrefix(low, "data:image/png") || strings.HasPrefix(low, "data:image/jpeg") || strings.HasPrefix(low, "data:image/gif") || strings.HasPrefix(low, "data:image/webp") {
 			return m
@@ -42,6 +48,7 @@ func CleanSVG(svg string) string {
 	})
 	svg = svgStyleURL.ReplaceAllString(svg, "none")
 	svg = svgImportRE.ReplaceAllString(svg, "")
+	svg = fixedPosRE.ReplaceAllString(svg, "")
 	if i := strings.Index(strings.ToLower(svg), "<svg"); i > 0 {
 		svg = svg[i:]
 	}

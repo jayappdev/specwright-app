@@ -31,6 +31,15 @@ var askBefore = map[string]string{
 	SaveToolTool:     "save a tool",
 	// commit and branch; push and pull_request are asked as sending out
 	"git_commit": "commit or create a branch in the project's git repository",
+	// These run the project's own scripts and build files (package.json
+	// scripts, ./gradlew, conftest.py, eslint.config.js), which a cloned
+	// repository or the AI's own file edits control: as good as a command.
+	"test_runner":      "run the project's tests (its own test scripts)",
+	"affected_tests":   "run the tests the changes touch (the project's own test scripts)",
+	"coverage":         "run the project's tests to measure coverage",
+	"lint_format":      "run the project's linters and formatters",
+	"dependency_audit": "run the project's package tools to audit its dependencies",
+	"get_problems":     "build the project to list its problems",
 }
 
 type byPersonKey struct{}

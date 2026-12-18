@@ -45,3 +45,11 @@ describe("findFileRefs", () => {
       "~/Library/Application Support/FlowWright/x.json",
     ));
 });
+
+describe("network shares", () => {
+  it("are never file links", () => {
+    expect(wholeFileRef("\\\\attacker.example\\share\\report.pdf")).toBe(null);
+    expect(wholeFileRef("//attacker.example/share/report.pdf")).toBe(null);
+    expect(wholeFileRef("docs/report.pdf")).not.toBe(null);
+  });
+});

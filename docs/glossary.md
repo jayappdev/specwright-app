@@ -16,7 +16,7 @@ and settings must keep working.
 | `codegen.prefs.v1` | the window's saved preferences (`frontend/src/store.js`) | the app keeps people's layout and settings |
 | `<user config>/codegen` | where data lived before `~/.flowwright` (`internal/apphome`, `internal/store`) | moving out of it is an admin action |
 | keychain service `SpecWright` | Flow Studio's own secrets (`flow.DefaultKeychainService`) | saved secrets are found under it |
-| `/Library/Application Support/SpecWright/policy.json` (Windows: `%ProgramData%\SpecWright\policy.json`) | the admin policy (`internal/core/admin.go`) | IT deploys it there |
+| `/Library/Application Support/SpecWright/policy.json` (Windows: `%ProgramData%\SpecWright\policy.json`) | the admin policy (`internal/core/admin.go`) | IT deploys it there; used only when an administrator (root, Administrators, SYSTEM) owns the file and its folder |
 | `~/.flowwright` (`FLOWWRIGHT_HOME`) | Flow Studio's home: data, projects' working files, the library (`internal/apphome`); in code `FlowWrightHome` | every install has its files there, and moving them is an admin action |
 | `<user config>/FlowWright/projects` | where projects' working files lived before `~/.flowwright` (`apphome.LegacyProjects`) | an install from then is still found |
 | `FLOWWRIGHT_WORK_DIR`, `FLOWWRIGHT_WORKSPACE`, `FLOWWRIGHT_HOME` | what a tool is told about where it runs | saved tools read them |

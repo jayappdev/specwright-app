@@ -186,6 +186,13 @@ func editInside(tool string, input map[string]any, dirs []string) bool {
 		}
 	}
 	f := real(path)
+	// Changes in a .git folder are always asked: git runs what its config
+	// and hooks name on its next call, which would skip the command question.
+	for _, part := range strings.Split(filepath.ToSlash(f), "/") {
+		if strings.EqualFold(strings.TrimRight(part, ". "), ".git") {
+			return false
+		}
+	}
 	inside := func(d string) bool {
 		rel, err := filepath.Rel(real(d), f)
 		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)

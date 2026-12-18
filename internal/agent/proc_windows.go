@@ -18,5 +18,5 @@ func killGroup(cmd *exec.Cmd) error {
 		return nil
 	}
 	// taskkill /T ends the CLI and its children
-	return procutil.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid)).Run()
+	return procutil.Command(procutil.System("taskkill"), "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid)).Run()
 }

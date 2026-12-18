@@ -172,7 +172,7 @@ func httpBatchSendsOut(a args) (bool, string) {
 		// when it runs): count it as sending unless it only reads, so the
 		// step is listed for approval rather than let through.
 		m := strings.ToUpper(firstStr(strings.TrimSpace(a.str("method")), "GET"))
-		if (m == "GET" || m == "HEAD") && a["requests"] == nil {
+		if (m == "GET" || m == "HEAD") && a["requests"] == nil && strings.TrimSpace(a.str("auth_secret")) == "" {
 			return false, ""
 		}
 		return true, "send requests that are known only when it runs"
@@ -181,9 +181,14 @@ func httpBatchSendsOut(a args) (bool, string) {
 	first := ""
 	for _, r := range reqs {
 		m := strings.ToUpper(firstStr(strings.TrimSpace(r.str("method")), "GET"))
-		if m != "GET" && m != "HEAD" {
+		// A request with a secret sends the secret out, whatever its method.
+		secret := strings.TrimSpace(r.str("auth_secret"))
+		if m != "GET" && m != "HEAD" || secret != "" {
 			if writes == 0 {
 				first = m + " " + r.str("url")
+				if secret != "" {
+					first += " with the secret " + secret
+				}
 			}
 			writes++
 		}

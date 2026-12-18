@@ -13,7 +13,10 @@ package flow
 // `grep "{{inputs.q}}" f` all pass the value as one literal argument.
 //
 // Windows (cmd /C) has no reliable quoting: a value with characters cmd
-// treats specially is refused, with a message, rather than run.
+// treats specially is refused, with a message, rather than run. Any other
+// value is put in double quotes (unless the template quotes it already), so
+// it stays one argument. A command that runs PowerShell also refuses the
+// characters PowerShell reads as syntax.
 
 import (
 	"fmt"
@@ -33,6 +36,8 @@ const (
 func RenderShell(tpl string, d Data, windows bool) (string, error) {
 	var b strings.Builder
 	state, last := qNone, 0
+	low := strings.ToLower(tpl)
+	ps := windows && (strings.Contains(low, "powershell") || strings.Contains(low, "pwsh"))
 	scan := func(s string) { // the quoting state after s, in the template's own text
 		for i := 0; i < len(s); i++ {
 			c := s[i]
@@ -70,7 +75,19 @@ func RenderShell(tpl string, d Data, windows bool) (string, error) {
 				return "", fmt.Errorf("{{%s}} has the character %q, which a Windows command cannot take safely: pass it on standard input (the step's input) or through a file instead",
 					strings.TrimSpace(tpl[m[2]:m[3]]), v[bad])
 			}
-			b.WriteString(v)
+			if ps && strings.ContainsAny(v, ";$'{}@\u2018\u2019\u201a\u201b\u201c\u201d\u201e") {
+				// PowerShell reads ; $ ' { } @ (and the curly quotes) as
+				// its own syntax even inside a quoted argument
+				return "", fmt.Errorf("{{%s}} has a character PowerShell would read as a command (; $ ' { } @ or a curly quote): pass it on standard input (the step's input) or through a file instead",
+					strings.TrimSpace(tpl[m[2]:m[3]]))
+			}
+			if strings.Count(tpl[:m[0]], `"`)%2 == 1 {
+				b.WriteString(v) // the template quotes it already
+			} else {
+				// one argument, whatever spaces it holds: without quotes
+				// "a b" would be two arguments
+				b.WriteString(`"` + v + strings.Repeat(`\`, len(v)-len(strings.TrimRight(v, `\`))) + `"`)
+			}
 		} else {
 			b.WriteString(quoteFor(v, state))
 		}

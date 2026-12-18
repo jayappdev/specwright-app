@@ -113,13 +113,51 @@ func Target(root string) string {
 	return filepath.Clean(t)
 }
 
+// Trusted says whether a .codegen link's target is one of Flow Studio's own
+// folders (the projects folder or the shared library). A link from a cloned
+// repository could lead anywhere, "/" included, and every file tool, agent
+// and watcher counts a kept folder as part of the workspace, so any other
+// target is refused rather than followed.
+func Trusted(t string) bool {
+	if t == "" {
+		return false
+	}
+	real := t
+	if r, err := filepath.EvalSymlinks(t); err == nil {
+		real = r
+	}
+	for _, home := range []string{apphome.ProjectsDir(), apphome.LegacyProjects(), filepath.Join(apphome.Home(), "library")} {
+		if home == "" {
+			continue
+		}
+		h := filepath.Clean(home)
+		if inside(h, real) {
+			return true
+		}
+		if r, err := filepath.EvalSymlinks(h); err == nil && inside(r, real) {
+			return true
+		}
+	}
+	return false
+}
+
+// inside: p is root or under it.
+func inside(root, p string) bool {
+	r, err := filepath.Rel(root, p)
+	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) && !filepath.IsAbs(r)
+}
+
+// ErrUntrustedLink: a folder's .codegen is a link that leads outside Flow
+// Studio's own folders.
+var ErrUntrustedLink = errors.New("its .codegen is a link to a folder outside Flow Studio's own folders; remove the link and open the folder again")
+
 // KeptDirs is where root's Flow Studio files really are, when kept on this
 // computer: the folder .codegen leads to, and the folders its own links
 // lead to (flows/, knowledge/ and tools/: the shared library,
 // internal/library). Each counts as root's. Nil when .codegen is no link.
 func KeptDirs(root string) []string {
 	t := Target(root)
-	if t == "" {
+	if !Trusted(t) {
 		return nil
 	}
 	out := []string{t}
@@ -133,7 +171,9 @@ func KeptDirs(root string) []string {
 			if !filepath.IsAbs(l) {
 				l = filepath.Join(t, l)
 			}
-			out = append(out, filepath.Clean(l))
+			if l = filepath.Clean(l); Trusted(l) {
+				out = append(out, l)
+			}
 		}
 	}
 	return out
@@ -146,6 +186,9 @@ func Repair(root string) error {
 	t := Target(root)
 	if t == "" {
 		return nil
+	}
+	if !Trusted(t) {
+		return ErrUntrustedLink
 	}
 	if _, err := os.Stat(t); errors.Is(err, fs.ErrNotExist) {
 		return os.MkdirAll(t, 0o755)

@@ -193,7 +193,7 @@ func (h *Hub) bringInFolder(dir string) (rep library.Report, moved bool, err err
 		return rep, false, nil
 	}
 	t := storage.Target(dir)
-	if t == "" || library.Linked(t) {
+	if !storage.Trusted(t) || library.Linked(t) {
 		return rep, moved, nil
 	}
 	rep, err = library.Join(t, library.Dir(), dir)

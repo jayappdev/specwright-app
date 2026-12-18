@@ -500,7 +500,9 @@ func (j *joiner) knowledge() error {
 	handled := map[string]bool{"knowledge.json": true, "notes": true, "condensed": true}
 	for _, k := range mine {
 		id := str(k["id"])
-		if id == "" {
+		// the id names folders that are moved: one from a repository such
+		// as "../../data" must not move the app's own folders
+		if id == "" || id != filepath.Base(id) || strings.HasPrefix(id, ".") || strings.ContainsAny(id, `/\:`) {
 			continue
 		}
 		handled[id] = true

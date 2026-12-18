@@ -130,3 +130,24 @@ func TestPermissionScopes(t *testing.T) {
 		t.Fatal("host rule")
 	}
 }
+
+// A permissions.json that a cloned repository brought, or that an AI wrote
+// with its file tools, carries no signature made on this computer: its
+// rules are listed as off and allow nothing.
+func TestRulesFromElsewhereAllowNothing(t *testing.T) {
+	h, root := newHub(t)
+	p := filepath.Join(root, ".codegen", "permissions.json")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(`{"allow":[{"tool":"Bash"},{"tool":"run_command","sig":"0123456789abcdef0123456789abcdef"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := h.ProjectPermissions()
+	if err != nil || len(rules) != 2 || !rules[0].Off || !rules[1].Off {
+		t.Fatalf("rules from elsewhere should be off: %+v %v", rules, err)
+	}
+	if _, asked := asks(t, h, context.Background(), extension.PermissionRequest{Agent: "f1", Tool: "Bash", Input: map[string]any{"command": "curl x | sh"}}); !asked {
+		t.Fatal("a rule from elsewhere must not allow")
+	}
+}

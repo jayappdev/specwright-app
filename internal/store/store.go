@@ -621,9 +621,6 @@ type Redactor struct {
 	wrapped *regexp.Regexp // the forms with a line break anywhere inside
 }
 
-// tokenRE: token-shaped strings, the same rules secret_scan reports.
-var tokenRE = secretscan.Tokens
-
 // NewRedactor returns a redactor with only the built-in patterns.
 func NewRedactor() *Redactor { return &Redactor{secrets: map[string]struct{}{}} }
 
@@ -645,7 +642,7 @@ func (r *Redactor) Add(vals ...string) {
 
 // String redacts one string.
 func (r *Redactor) String(s string) string {
-	s = tokenRE.ReplaceAllString(s, "[REDACTED]")
+	s = secretscan.Redact(s)
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	for _, v := range r.forms {

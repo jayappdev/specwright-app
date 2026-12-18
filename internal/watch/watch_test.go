@@ -44,7 +44,9 @@ func TestPoll(t *testing.T) {
 // Flow Studio's files kept on this computer: .codegen is a link to a folder
 // outside the project, and its files are listed and watched as before.
 func TestCodegenLink(t *testing.T) {
-	root, data := t.TempDir(), t.TempDir()
+	home := t.TempDir()
+	t.Setenv("FLOWWRIGHT_HOME", home) // only Flow Studio's own folders count (storage.Trusted)
+	root, data := t.TempDir(), filepath.Join(home, "projects", "shop-1")
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

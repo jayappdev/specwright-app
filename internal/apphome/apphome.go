@@ -287,7 +287,12 @@ func Link(target, at string) error {
 	if err == nil || runtime.GOOS != "windows" {
 		return err
 	}
-	out, jerr := procutil.Command("cmd", "/c", "mklink", "/J", at, target).CombinedOutput()
+	// cmd.exe reads these as its own syntax in a path without spaces (Go
+	// quotes only paths with spaces): a folder named "x&calc&" would run calc
+	if strings.ContainsAny(at+target, "&|<>^%!()\"") {
+		return fmt.Errorf("could not link %s: %v (its path has a character Windows commands cannot take)", at, err)
+	}
+	out, jerr := procutil.Command(procutil.System("cmd"), "/c", "mklink", "/J", at, target).CombinedOutput()
 	if jerr != nil {
 		return fmt.Errorf("could not link %s: %v (%s)", at, err, strings.TrimSpace(string(out)))
 	}

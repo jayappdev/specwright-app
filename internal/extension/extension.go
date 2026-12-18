@@ -8,7 +8,6 @@ package extension
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -165,14 +164,40 @@ func (e Extension) Fingerprint() string {
 	if len(e.Deps) > 0 { // approval covers the dependencies too
 		k += "\x00" + strings.Join(e.Deps, "\n")
 	}
+	if len(e.Secrets) > 0 { // and which secrets it is given
+		var names []string
+		for _, s := range e.Secrets {
+			names = append(names, fmt.Sprintf("%s=%s/%s/%v", s.Name, s.Env, s.Source, s.Optional))
+		}
+		k += "\x00secrets\x00" + strings.Join(names, "\n")
+	}
 	if e.Kind == KindCopilot { // and, for a Copilot extension, all its files
 		k += "\x00" + e.Dir + "\x00" + e.Tool + "\x00" + e.Tree
 	}
 	if e.Kind == KindMCP { // and, for an MCP server's tool, its program files
 		k += "\x00" + e.Entry + "\x00" + e.Tool + "\x00" + e.Tree
 	}
-	h := sha256.Sum256([]byte(k))
-	return hex.EncodeToString(h[:12])
+	return hex.EncodeToString(sum([]byte(k))[:12])
+}
+
+// ScriptUnchanged checks that a script tool's file on disk is still the
+// script that was approved. Approval covers the script text kept in
+// extensions.json, but the command runs the file, which an AI's file tools,
+// a git pull or another program could have rewritten since.
+func ScriptUnchanged(root string, e Extension) error {
+	if (e.Kind != "" && e.Kind != "script") || e.ScriptPath == "" || e.Script == "" || root == "" {
+		return nil
+	}
+	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(e.ScriptPath)))
+	if err != nil {
+		return nil // not there: the command itself reports the missing file
+	}
+	// git may turn line endings around on Windows; that is no change
+	norm := func(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
+	if norm(string(b)) != norm(e.Script) {
+		return fmt.Errorf("the script file of tool %s (%s) changed since it was approved; open the tool and approve it again", e.Name, e.ScriptPath)
+	}
+	return nil
 }
 
 // Runnable reports whether the agent may call e now.
@@ -539,6 +564,9 @@ func ExecInput(ctx context.Context, root string, e Extension, args map[string]an
 	}
 	if e.Kind == KindMCP {
 		return execMCP(ctx, root, e, args, secrets, extraEnv, timeout)
+	}
+	if err := ScriptUnchanged(root, e); err != nil {
+		return RunResult{Error: err.Error()}
 	}
 	var argv []string
 	words := SplitWords(e.Command)

@@ -79,7 +79,9 @@ if (-not $SignOnly) {
   # which optional features this build has: fixed in the app (scripts/edition)
   $flags = & go run ./scripts/edition -features "$Features"
   if ($LASTEXITCODE -ne 0) { throw "choosing the features failed (exit $LASTEXITCODE)" }
-  $wailsArgs = @("build", "-clean", "-platform", "windows/$Arch", "-ldflags", "$flags")
+  # -trimpath: no paths of the build computer in the app (they would show
+  # in crash reports); wails adds -s -w itself for a production build
+  $wailsArgs = @("build", "-clean", "-trimpath", "-platform", "windows/$Arch", "-ldflags", "$flags")
   if ($Installer) { $wailsArgs += "-nsis" }
   Write-Host "> wails build -clean -platform windows/$Arch (features: $(if ($Features) { $Features } else { 'core only' }))"
   & wails @wailsArgs

@@ -225,6 +225,7 @@ func workspaceChanges(ctx context.Context, b *Box, a args) (string, error) {
 	git := func(args ...string) (string, error) {
 		c := procutil.CommandContext(ctx, "git", append([]string{"-c", "core.quotepath=false", "--no-pager"}, args...)...)
 		c.Dir = root
+		c.Env = safeenv.Clean(os.Environ()) // as the other git calls: no secrets for a repository's own config to read
 		var out bytes.Buffer
 		c.Stdout, c.Stderr = &out, &out
 		err := c.Run()

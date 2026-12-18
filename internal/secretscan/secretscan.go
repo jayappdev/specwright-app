@@ -8,6 +8,7 @@ package secretscan
 import (
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -176,4 +177,44 @@ func entropy(v string) float64 {
 		h -= p * math.Log2(p)
 	}
 	return h
+}
+
+// redactRules are the high-confidence scan rules the run store also
+// redacts, beside Tokens: shapes that are almost never anything but a
+// secret, so masking them in saved runs, chats and search costs nothing.
+var redactRules = []string{"openai", "google", "stripe", "gitlab", "npm", "azure-storage", "jwt", "url-password"}
+
+// basicAuth: an Authorization header's Basic credential (user:password in
+// base64), and the values of cookie headers. Only as headers: "basic
+// configuration" in prose is no secret.
+var basicAuth = regexp.MustCompile(`(?i)(\bauthorization:\s*basic\s+)[A-Za-z0-9+/]{8,}={0,2}|(\b(?:set-)?cookie:[ \t]*)[^\r\n]+`)
+
+// Redact replaces every token-shaped string and high-confidence secret in
+// s with "[REDACTED]". For rules whose secret is a part of the match (the
+// password of a URL), only that part is replaced.
+func Redact(s string) string {
+	s = Tokens.ReplaceAllString(s, "[REDACTED]")
+	s = basicAuth.ReplaceAllString(s, "${1}${2}[REDACTED]")
+	for _, r := range scanRules {
+		if !slices.Contains(redactRules, r.ID) || !r.re.MatchString(s) {
+			continue
+		}
+		if r.group == 0 {
+			s = r.re.ReplaceAllStringFunc(s, func(m string) string {
+				if r.minEntropy > 0 && entropy(m) < r.minEntropy {
+					return m
+				}
+				return "[REDACTED]"
+			})
+			continue
+		}
+		s = r.re.ReplaceAllStringFunc(s, func(m string) string {
+			sub := r.re.FindStringSubmatchIndex(m)
+			if len(sub) <= 2*r.group+1 || sub[2*r.group] < 0 {
+				return m
+			}
+			return m[:sub[2*r.group]] + "[REDACTED]" + m[sub[2*r.group+1]:]
+		})
+	}
+	return s
 }

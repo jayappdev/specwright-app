@@ -4,6 +4,7 @@ package main
 // itself, its start and its shutdown stay in app.go.
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -46,7 +47,25 @@ func (a *App) UnlockSecretKey(passphrase string) (core.SecretKeyStatus, error) {
 func (a *App) LockSecretKey() core.SecretKeyStatus { return a.hub.LockSecretKey() }
 func (a *App) AdminPolicySnippet() (string, error) { return ok(a.hub.AdminPolicySnippet()) }
 func (a *App) TrustAdminKey(name, publicKey string) error {
+	// A trusted key makes the tools it signs run as verified, so the
+	// person confirms it in a dialog of the system's own: script in the
+	// page (were any ever to run) cannot press its button.
+	if !a.confirmNative("Trust this admin key?", "Tools signed with the key of "+strings.TrimSpace(name)+" will run as verified tools on this computer. Trust it only if you got the key from your IT or admin yourself.", "Trust") {
+		return errors.New("the key was not trusted")
+	}
 	return a.hub.TrustAdminKey(name, publicKey)
+}
+
+// confirmNative asks the person in a native dialog. Without a window (the
+// browser preview's dev server, reached only with its own token) there is
+// no dialog to show, and the page's own confirmation stands.
+func (a *App) confirmNative(title, message, yes string) bool {
+	if a.ctx == nil {
+		return true
+	}
+	res, err := runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: title, Message: message,
+		Buttons: []string{yes, "Cancel"}, DefaultButton: "Cancel", CancelButton: "Cancel"})
+	return err == nil && (res == yes || res == "Yes") // Windows shows Yes and No
 }
 func (a *App) UntrustAdminKey(id string) error     { return a.hub.UntrustAdminKey(id) }
 func (a *App) ManagedTools() []extension.Extension { return val(a.hub.ManagedTools()) }

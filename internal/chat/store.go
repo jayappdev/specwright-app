@@ -267,7 +267,7 @@ func (s *Store) write(d string, sess Session) error {
 		return err
 	}
 	tmp := filepath.Join(d, ".session.json.tmp")
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	if err := os.WriteFile(tmp, b, 0o600); err != nil { // chats are private: other accounts on a shared computer may not read them
 		return err
 	}
 	return fsutil.Replace(tmp, filepath.Join(d, "session.json"))
@@ -361,7 +361,7 @@ func (s *Store) Append(flow, id string, m Message) (Message, error) {
 		return Message{}, err
 	}
 	s.mu.Lock()
-	f, err := os.OpenFile(filepath.Join(d, "messages.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(d, "messages.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err == nil {
 		_, err = f.Write(append(b, '\n'))
 		f.Close()
@@ -424,7 +424,7 @@ func (s *Store) PutData(flow, id string, item Data, content string) (Data, error
 	if !dataRE.MatchString(item.Name) {
 		return Data{}, fmt.Errorf("data name %q", item.Name)
 	}
-	if err := os.WriteFile(filepath.Join(d, "data", item.Name), []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(d, "data", item.Name), []byte(content), 0o600); err != nil {
 		return Data{}, err
 	}
 	item.Bytes, item.At = len(content), time.Now()
@@ -453,7 +453,7 @@ func (s *Store) PutFile(flow, id, name string, content []byte) (string, error) {
 	if err := os.MkdirAll(filepath.Join(d, "files"), 0o755); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(d, "files", name), content, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(d, "files", name), content, 0o600); err != nil {
 		return "", err
 	}
 	return s.Path(flow, id) + "/files/" + name, nil

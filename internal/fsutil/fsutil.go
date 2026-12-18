@@ -133,3 +133,20 @@ func Under(root, p string) string {
 func Rooted(p string) bool {
 	return filepath.IsAbs(p) || strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`)
 }
+
+// IsNetworkPath says whether p names a network location: a UNC path
+// (\\server\share, //server/share), a device or long path (\\?\, \\.\),
+// or a file: URL with a host. On Windows, merely opening or stat-ing one
+// makes the system sign in to that server with the person's Windows
+// login, which sends a hash of it that can be cracked or relayed. So paths
+// that come from files, AI answers or other people are refused when they
+// are network paths, whatever OS this is.
+func IsNetworkPath(p string) bool {
+	p = strings.TrimSpace(p)
+	if strings.HasPrefix(strings.ToLower(p), "file:") {
+		rest := p[len("file:"):]
+		return strings.HasPrefix(rest, "////") || strings.HasPrefix(rest, `\\`) ||
+			(strings.HasPrefix(rest, "//") && !strings.HasPrefix(rest, "///") && len(rest) > 2)
+	}
+	return strings.HasPrefix(p, `\\`) || strings.HasPrefix(p, "//") || strings.HasPrefix(p, `\/`) || strings.HasPrefix(p, `/\`)
+}

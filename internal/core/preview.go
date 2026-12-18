@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"workflowstudio/internal/apphome"
+	"workflowstudio/internal/fsutil"
 	"workflowstudio/internal/procutil"
 	"workflowstudio/internal/watch"
 )
@@ -145,6 +146,10 @@ func (h *Hub) resolvePreview(p string) (string, []string, error) {
 	if p == "" {
 		return "", nil, errors.New("no path")
 	}
+	if fsutil.IsNetworkPath(p) {
+		// opening it would sign in to that server with your Windows login
+		return "", nil, fmt.Errorf("%s is on a network share; open it from Explorer or Finder instead", p)
+	}
 	p = strings.TrimPrefix(p, "file://")
 	p = apphome.ExpandHome(p)
 	exists := func(x string) bool { _, err := os.Stat(x); return err == nil }
@@ -207,6 +212,9 @@ func (h *Hub) ExistingFiles(paths []string) []string {
 	var listed []string
 	for _, p := range paths {
 		q := strings.TrimSpace(strings.Trim(p, "`'\""))
+		if fsutil.IsNetworkPath(q) {
+			continue // never looked up: see resolvePreview
+		}
 		q = strings.TrimPrefix(q, "file://")
 		if q == "" {
 			continue
@@ -256,9 +264,9 @@ func (h *Hub) RevealPath(rel string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = procutil.Command("open", "-R", abs)
+		cmd = procutil.Command(procutil.System("open"), "-R", abs)
 	case "windows":
-		cmd = procutil.Command("explorer", "/select,", abs)
+		cmd = procutil.Command(procutil.System("explorer"), "/select,", abs)
 	default:
 		cmd = procutil.Command("xdg-open", filepath.Dir(abs))
 	}

@@ -72,7 +72,7 @@ func (h *Hub) DetectCredentials() []CredentialSource {
 		cl.Found, cl.Who = true, "signed in with `claude`"
 	} else if runtime.GOOS == "darwin" {
 		// presence check only: without -w the password is not printed
-		if procutil.CommandContext(ctx, "security", "find-generic-password", "-s", "Claude Code-credentials").Run() == nil {
+		if procutil.CommandContext(ctx, procutil.System("security"), "find-generic-password", "-s", "Claude Code-credentials").Run() == nil {
 			cl.Found, cl.Who = true, "signed in with `claude` (keychain)"
 		}
 	}
@@ -591,7 +591,9 @@ func BuildCommand(build, root string) []string {
 	wrap := func(w, fallback string, args ...string) []string {
 		if _, err := os.Stat(filepath.Join(root, w)); err == nil {
 			if runtime.GOOS == "windows" {
-				return append([]string{w + ".cmd"}, args...)
+				// by its full path: Go does not run a program from the
+				// current folder by a bare name (exec.ErrDot)
+				return append([]string{filepath.Join(root, w+".cmd")}, args...)
 			}
 			return append([]string{"./" + w}, args...)
 		}
