@@ -65,6 +65,8 @@ Some things the AI always asks for:
 - sending a request that carries a saved secret (`http_request` or `http_batch` with `auth_secret`), whatever the method;
 - changing anything in the project's `.git` folder (it is refused).
 
+Flow triggers work the same way: a flow whose file changed outside Flow Studio doesn't start by itself until you turn its triggers on in the flow's Triggers panel (see Running flows in the flows guide).
+
 Network shares (`\\server\share`) are not opened from a link, a trigger or a knowledge-base source. On Windows, opening one signs in to that server with your Windows login.
 
 ## Permission prompts

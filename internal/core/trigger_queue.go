@@ -107,7 +107,7 @@ func (h *Hub) processQueue(root string) {
 		if x.NotBefore.After(now) {
 			continue // a retry, later
 		}
-		f, err := flow.Load(root, x.Flow)
+		f, err := h.forTriggers(root, x.Flow)
 		var t *flow.Trigger
 		if err == nil {
 			for i := range f.Triggers {
@@ -142,7 +142,7 @@ func (h *Hub) retryLater(root string, run FlowRunState) {
 	if tr == nil || run.Status != "failed" || !h.Store.HasDB() {
 		return
 	}
-	f, err := flow.Load(root, run.FlowID)
+	f, err := h.forTriggers(root, run.FlowID)
 	if err != nil {
 		return
 	}
