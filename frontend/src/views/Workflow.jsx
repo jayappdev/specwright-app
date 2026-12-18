@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Pane } from "../Pane.jsx";
 import {
   S,
@@ -216,13 +217,18 @@ function Split({ on, side, children }) {
 const RP_KEY = "spec:rp:open";
 function RunDrawer({ st, evs, running }) {
   const open = S.layout[RP_KEY] ?? (running || evs.length > 0);
+  const box = useRef(null);
+  // raised, the panel opens where the bar is and comes into view; lowered,
+  // the bar stays at the foot of the screen (spatial-spec.css)
   const toggle = () => {
     S.layout[RP_KEY] = !open;
     update();
+    if (!open)
+      requestAnimationFrame(() => box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
   const status = running ? "Running" : evs.length ? "Last run" : "Not run yet";
   return (
-    <section className={"rp-drawer" + (open ? " open" : "")} aria-label="Run">
+    <section ref={box} className={"rp-drawer" + (open ? " open" : "")} aria-label="Run">
       <button type="button" className="rp-drawer-bar" aria-expanded={open} onClick={toggle}>
         <span className={"rp-drawer-dot" + (running ? " live" : "")} aria-hidden="true" />
         <b>Run</b>

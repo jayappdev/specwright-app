@@ -56,3 +56,10 @@ Buttons in light mode use #C2410C, not the brighter #EA580C, because white text 
 - **Library › Skills.** Skills are cards in a grid; an open one takes the whole row.
 - **Activity › History.** The open run is a panel beside the list.
 - **The rail.** The narrow rail shows "Spec" for Spec workflow and "Labels" for the button that widens it, so no word is cut off.
+
+## Requirements table, Setup stepper and run tabs
+
+- **Spec › Requirements as a table.** The requirements and success criteria are short rows: id, the text (two lines at most), kind and how many problems. Click a row (or its id, with the keyboard) and the whole item opens in the side panel over the documents, with its problems, Capitalise and Mark obsolete, so nothing the list did is lost. When the panels stack (900 px and under), the item opens under its row. `ReqTable` in `views/Requirements.jsx`. Traceability and Record are unchanged.
+- **Spec › Setup as a stepper.** The sections are one numbered row over the content (wireframe `spec-setup`): the steps before the one shown are ticked off in green, the one shown is in the accent. Under 1,500 px only the shown step has its name (the others have it as a tooltip, and screen readers read every name). "Show all sections" sits at the row's end, and the Back and Next buttons are a panel under the section.
+- **Spec › Run.** Raised, the run drawer sits in place under the cards instead of over them, and comes into view; lowered, its bar still follows you. In the side column the gate's buttons wrap, the main one across the column.
+- **Activity › History.** The open run's tabs (Now, Activity, Files changed, Debug) are a row of pills, as in Runs › review. They show for a run with recorded events.

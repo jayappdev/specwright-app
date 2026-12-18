@@ -494,7 +494,8 @@ export function Wizard() {
             <a
               key={id}
               href={"#" + id}
-              className={cur === id ? "active" : ""}
+              className={cur === id ? "active" : i < ci ? "past" : ""}
+              title={l}
               aria-current={cur === id ? "step" : undefined}
               onClick={(e) => {
                 e.preventDefault();

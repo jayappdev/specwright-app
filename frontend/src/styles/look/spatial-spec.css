@@ -286,3 +286,213 @@
   background: var(--sp-panel);
   box-shadow: var(--sp-shadow);
 }
+/* raised, the drawer sits in place (it would cover the step's cards if it
+   stayed on top of them); lowered, only its bar follows you */
+:root[data-skin="spatial"] .rp-drawer.open {
+  position: relative;
+  border-radius: var(--sp-r-panel);
+}
+/* the gate's answers in the narrow column: each button on one line, the
+   main one full width */
+:root[data-skin="spatial"] .wf-side .gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root[data-skin="spatial"] .wf-side .gate-actions > .btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+:root[data-skin="spatial"] .wf-side .gate-actions > .btn.primary {
+  flex-basis: 100%;
+}
+/* Requirements as a table: short rows, the picked one opens in the side
+   panel (Requirements.jsx ReqTable) */
+:root[data-skin="spatial"] .req-table-wrap {
+  overflow-x: auto;
+}
+:root[data-skin="spatial"] .req-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+:root[data-skin="spatial"] .req-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, inherit);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-skin="spatial"] .req-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--sp-line);
+  vertical-align: top;
+}
+:root[data-skin="spatial"] .req-table tbody tr {
+  cursor: pointer;
+}
+:root[data-skin="spatial"] .req-table tbody tr:hover {
+  background: var(--sp-sunken);
+}
+:root[data-skin="spatial"] .req-table tbody tr.on {
+  background: var(--sp-accent-soft);
+  box-shadow: inset 3px 0 0 var(--sp-accent);
+}
+:root[data-skin="spatial"] .req-table tr.is-gone .req-cell-text {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+:root[data-skin="spatial"] .req-cell-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+:root[data-skin="spatial"] .req-table td:not(.req-cell-text) {
+  white-space: nowrap;
+}
+:root[data-skin="spatial"] .req-pick {
+  all: unset;
+  cursor: pointer;
+  border-radius: 6px;
+}
+:root[data-skin="spatial"] .req-pick:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 2px;
+}
+:root[data-skin="spatial"] .req-probs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+:root[data-skin="spatial"] .req-probs.err {
+  color: var(--danger, #c0392b);
+}
+:root[data-skin="spatial"] .req-probs svg {
+  width: 14px;
+  height: 14px;
+}
+:root[data-skin="spatial"] .req-detail {
+  margin: -2px -4px 14px;
+  padding: 10px 12px;
+  border-radius: var(--sp-r-card);
+  background: var(--sp-sunken);
+  animation: sp-fade 0.2s var(--sp-ease);
+}
+:root[data-skin="spatial"] .req-detail .req-list > .req {
+  border: 0;
+  padding: 0;
+}
+:root[data-skin="spatial"] .req-detail .req-list > .req:hover {
+  background: transparent;
+}
+:root[data-skin="spatial"] .req-detail .req-mark .btn {
+  opacity: 1;
+}
+:root[data-skin="spatial"] .req-row-detail {
+  display: none;
+  cursor: default;
+}
+:root[data-skin="spatial"] .req-table tbody tr.req-row-detail:hover {
+  background: transparent;
+}
+@media (max-width: 900px) {
+  :root[data-skin="spatial"] .req-row-detail {
+    display: table-row;
+  }
+  :root[data-skin="spatial"] .req-row-detail > td {
+    background: var(--sp-sunken);
+  }
+  :root[data-skin="spatial"] .req-row-detail .req-list > .req {
+    border: 0;
+    padding: 2px 0;
+  }
+  :root[data-skin="spatial"] .req-side > .req-detail {
+    display: none;
+  }
+}
+:root[data-skin="spatial"] :is(.req-detail, .req-row-detail) .req-f {
+  flex-wrap: wrap;
+}
+
+/* Setup as a stepper (wireframe spec-setup): the sections are a numbered
+   row over the content, the steps before the one shown are ticked off.
+   Below 1500 px only the current step shows its name; the others show
+   their number, and screen readers still read every name. */
+:root[data-skin="spatial"] .wiz {
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+}
+:root[data-skin="spatial"] .wiz-nav {
+  position: static;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  padding: 12px 16px;
+}
+:root[data-skin="spatial"] .wiz-nav a {
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+:root[data-skin="spatial"] .wiz-nav a:not(:first-child)::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 2px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--sp-line);
+}
+:root[data-skin="spatial"] .wiz-nav a:is(.past, .active)::before {
+  background: var(--ok, var(--sp-accent));
+}
+:root[data-skin="spatial"] .wiz-nav a .card-index {
+  border-radius: 999px;
+}
+:root[data-skin="spatial"] .wiz-nav a.past .card-index {
+  background: var(--ok);
+  color: #fff;
+}
+:root[data-skin="spatial"] .wiz-nav a.active .card-index {
+  background: var(--sp-accent);
+  color: #fff;
+}
+:root[data-skin="spatial"] .wiz-nav a.active,
+:root[data-skin="spatial"] .wiz-nav a[aria-current] {
+  background: transparent;
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .wiz-nav .wiz-all {
+  flex: 0 0 auto;
+  margin: 0 0 0 auto;
+  padding-left: 16px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+@container (max-width: 1500px) {
+  :root[data-skin="spatial"] .wiz-nav a:not(.active) .badge {
+    display: none;
+  }
+  :root[data-skin="spatial"] .wiz-nav a:not(.active) .grow {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :root[data-skin="spatial"] .wiz-nav a:not(:first-child)::before {
+    width: 18px;
+  }
+}
+:root[data-skin="spatial"] .wiz-body .wiz-steps {
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 12px 16px;
+}

@@ -303,6 +303,76 @@ function Item({ it, active }) {
   );
 }
 
+// Spatial style: the requirements as a table of short rows; the one you pick
+// opens in the side panel as the full item (its problems, Mark obsolete,
+// Capitalise), so nothing the list does is lost (docs/design/spatial-canvas.md).
+function ReqTable({ items, sel, onPick, detail }) {
+  return (
+    <div className="req-table-wrap">
+      <table className="req-table">
+        <thead>
+          <tr>
+            <th scope="col">Id</th>
+            <th scope="col">Requirement</th>
+            <th scope="col">Kind</th>
+            <th scope="col">Problems</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((it) => {
+            const fs = it.status ? [] : it.ears?.findings || [];
+            const err = fs.some((f) => f.level === "error");
+            return [
+              <tr
+                key={it.id}
+                className={(it.id === sel ? "on" : "") + (it.removed || it.status ? " is-gone" : "")}
+                aria-selected={it.id === sel}
+                onClick={() => onPick(it.id)}
+              >
+                <td>
+                  <button className="req-pick" onClick={() => onPick(it.id)} aria-label={"Open " + it.id}>
+                    <code className="req-id">{it.id}</code>
+                  </button>
+                </td>
+                <td className="req-cell-text">{it.text}</td>
+                <td>
+                  {it.removed ? (
+                    <Badge>removed</Badge>
+                  ) : it.status ? (
+                    <Badge>{it.status}</Badge>
+                  ) : it.kind === "requirement" ? (
+                    <Badge tone={it.pattern ? undefined : "warn"}>
+                      {PATTERNS[it.pattern] || "No pattern"}
+                    </Badge>
+                  ) : (
+                    <Badge>Criterion</Badge>
+                  )}
+                </td>
+                <td>
+                  {fs.length ? (
+                    <span className={"req-probs" + (err ? " err" : "")}>
+                      {err ? <Icon.warn /> : <Icon.info />} {fs.length}
+                    </span>
+                  ) : (
+                    <span className="muted">None</span>
+                  )}
+                </td>
+              </tr>,
+              // narrow screens stack the side panel under the table, so the
+              // picked item also opens here, under its row (spatial-spec.css)
+              it.id === sel && detail && (
+                <tr key={it.id + "-d"} className="req-row-detail">
+                  <td colSpan={4}>{detail}</td>
+                </tr>
+              ),
+            ];
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // Requirements: a feature's (Spec Kit) on the Feature track; on the
 // others, the baseline's with what the piece of work does to them
 export function Requirements() {
@@ -369,6 +439,10 @@ function FeatureRequirements() {
                 ? !x.pattern
                 : x.pattern === r.filter),
   );
+  // the spatial table holds the success criteria too, under the requirements
+  const table = S.appearance.skin === "spatial" && (r.mode || "requirements") === "requirements";
+  const tableItems = table ? [...shown, ...(r.filter ? [] : crit)] : [];
+  const picked = table ? tableItems.find((x) => x.id === r.sel) || tableItems[0] : null;
   return (
     <section className="view req-view">
       <header className="view-head req-top">
@@ -504,7 +578,20 @@ function FeatureRequirements() {
                 options={opts}
                 onChange={(v) => ((r.filter = v), update())}
               />
-              {shown.length ? (
+              {table && tableItems.length ? (
+                <ReqTable
+                  items={tableItems}
+                  sel={picked?.id}
+                  onPick={(id) => ((r.sel = id), update())}
+                  detail={
+                    picked && (
+                      <ul className="req-list">
+                        <Item it={picked} active={activeItems} />
+                      </ul>
+                    )
+                  }
+                />
+              ) : shown.length ? (
                 <ul className="req-list">
                   {shown.map((it) => (
                     <Item key={it.id} it={it} active={activeItems} />
@@ -537,7 +624,7 @@ function FeatureRequirements() {
                   </ul>
                 </>
               )}
-              {crit.length > 0 && !r.filter && (
+              {crit.length > 0 && !r.filter && !table && (
                 <>
                   <h2 className="req-h2">Success criteria</h2>
                   <ul className="req-list">
@@ -552,6 +639,13 @@ function FeatureRequirements() {
         </div>
 
         <aside className="req-side">
+          {picked && (
+            <div className="req-detail" aria-live="polite">
+              <ul className="req-list">
+                <Item it={picked} active={activeItems} />
+              </ul>
+            </div>
+          )}
           <h2 className="req-h2">Documents, by section</h2>
           <p className="muted">
             Steps read these through <code className="inline-code">spec_index</code>: the outline first, then
