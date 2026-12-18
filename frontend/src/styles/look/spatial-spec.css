@@ -56,3 +56,32 @@
     display: none;
   }
 }
+
+/* Requirements: the list and the side column are floating panels, as in the
+   wireframe; the prepare and proposal banners stay notices above them. */
+:root[data-skin="spatial"] .req-main,
+:root[data-skin="spatial"] .req-side {
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 14px 16px;
+  animation: sp-rise 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .req-side {
+  align-self: start;
+}
+
+/* Change report and Code map: tiles and review cards float. */
+:root[data-skin="spatial"] .dz-tile,
+:root[data-skin="spatial"] .rev-card {
+  border-color: transparent;
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .dz-tile.dz-tile-alert {
+  border-color: var(--error);
+}
+:root[data-skin="spatial"] .dz-tiles {
+  animation: sp-rise 0.22s var(--sp-ease);
+}

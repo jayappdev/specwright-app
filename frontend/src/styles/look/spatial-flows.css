@@ -101,3 +101,84 @@
   box-shadow: var(--sp-shadow-lift);
   transform: translateY(-1px);
 }
+
+/* In a narrow window the designer bar keeps to one line: the spacer may
+   shrink to nothing and the flow name gives up a little width (the whole
+   name is still there when you click into it), so the ⋯ menu does not drop
+   onto a second line under the bar. */
+@media (max-width: 999px) {
+  :root[data-skin="spatial"] .fl-bar .status-spacer {
+    min-width: 0;
+  }
+  :root[data-skin="spatial"] .fl-bar .fl-name {
+    width: 120px;
+    min-width: 0;
+  }
+}
+
+/* The AI flow wizard: a floating window whose phases read as one stepper
+   line, as in the wireframe: a green tick for a phase you have been through,
+   the accent for the one you are on, a line joining them. The phases are
+   still buttons, so you can step back to any phase you have reached. */
+:root[data-skin="spatial"] .fwz {
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow-lift);
+  animation: sp-scale-in 0.18s var(--sp-ease);
+}
+:root[data-skin="spatial"] .fwz-steps {
+  gap: 0;
+  align-items: center;
+  padding: 6px 16px 12px;
+  border-bottom-color: var(--sp-line);
+}
+:root[data-skin="spatial"] .fwz-steps li {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+:root[data-skin="spatial"] .fwz-steps li:last-child {
+  flex: none;
+}
+:root[data-skin="spatial"] .fwz-steps li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  margin: 0 8px;
+  border-radius: 2px;
+  background: var(--sp-line);
+}
+:root[data-skin="spatial"] .fwz-steps li.reached:not(.on):not(:last-child)::after {
+  background: var(--ok, #1a7f37);
+}
+:root[data-skin="spatial"] .fwz-steps button {
+  border: 0;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+:root[data-skin="spatial"] .fwz-steps li.on button {
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .fwz-num {
+  width: 22px;
+  height: 22px;
+  font-weight: 700;
+  border-color: var(--sp-line);
+}
+:root[data-skin="spatial"] .fwz-steps li.reached:not(.on) .fwz-num {
+  background: var(--ok, #1a7f37);
+  border-color: var(--ok, #1a7f37);
+  color: #fff;
+  font-size: 0;
+}
+:root[data-skin="spatial"] .fwz-steps li.reached:not(.on) .fwz-num::before {
+  content: "✓";
+  font-size: 12px;
+}
+:root[data-skin="spatial"] .fwz-steps li.on .fwz-num {
+  background: var(--sp-accent);
+  border-color: var(--sp-accent);
+  color: #fff;
+}

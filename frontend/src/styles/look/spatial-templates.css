@@ -99,3 +99,55 @@
 :root[data-skin="spatial"] .kn-cards > .card:hover {
   box-shadow: var(--sp-shadow-lift);
 }
+
+/* The New tool wizard: its four steps read as one stepper line in a floating
+   bar, like the flow wizard's phases: a green tick for a step you have done,
+   the accent for the one you are on, a line joining them. */
+:root[data-skin="spatial"] .tb-steps {
+  gap: 0;
+  align-items: center;
+  margin: 10px 0 16px;
+  padding: 12px 16px;
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .tb-steps li {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  min-width: 0;
+}
+:root[data-skin="spatial"] .tb-steps li:last-child {
+  flex: none;
+}
+:root[data-skin="spatial"] .tb-steps li::after {
+  position: static;
+  flex: 1;
+  height: 2px;
+  margin: 0 10px;
+  border-radius: 2px;
+  background: var(--sp-line);
+}
+:root[data-skin="spatial"] .tb-steps li:last-child::after {
+  display: none;
+}
+:root[data-skin="spatial"] .tb-steps li.done::after {
+  background: var(--ok);
+}
+:root[data-skin="spatial"] .tb-steps li.on::after {
+  background: var(--sp-line);
+}
+:root[data-skin="spatial"] .tb-steps button {
+  white-space: nowrap;
+}
+:root[data-skin="spatial"] .tb-steps li.done .tb-step-dot {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+:root[data-skin="spatial"] .tb-steps li.on .tb-step-dot {
+  background: var(--sp-accent);
+  border-color: var(--sp-accent);
+  color: #fff;
+}
