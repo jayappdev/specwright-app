@@ -48,26 +48,29 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	var calls atomic.Int32
 	old := condenseCall
 	t.Cleanup(func() { condenseCall = old })
+	refund := func(extra string) string {
+		return testCondensedEntry("new-1", "Refund rules", "- Opened items: return within 30 days.\n- Refunds over 500 EUR: finance approves."+extra+"\n- To refund: open the order, run `refund --order <id>`.")
+	}
+	ship := func() string {
+		return testCondensedEntry("new-1", "Shipping times", "- Islands: 5 days.\n- Over 30 kg: freight.")
+	}
 	script := func(prompt string) (string, store.Usage, error) {
 		u := store.Usage{InputTokens: 100, OutputTokens: 20}
 		switch {
 		case strings.HasPrefix(prompt, "Below are the condensed documents"):
 			return "## Topics\n- Refunds and shipping\n\n## Key terms\nrefund (money back), freight (pallet)\n\n## Answers questions like\n- Can I return an opened item?", u, nil
-		case strings.Contains(prompt, "WHAT THE ORIGINAL SAYS ABOUT THEM"): // only the lines to add
-			if strings.Contains(prompt, "=== DOCUMENT 2") {
+		case strings.Contains(prompt, "THE ENTRIES LEAVE OUT"): // what they left out, put back
+			if strings.Contains(prompt, "Islands take 5 days") {
 				t.Error("only the refunds left something out")
 			}
 			if !strings.Contains(prompt, "FIN-7") {
-				return "## What to do\n- Islands: 5 days.", u, nil // it cannot fix this one
+				return ship(), u, nil // it cannot fix this one
 			}
-			if strings.Contains(prompt, "Open the order") {
-				t.Error("a put-back is shown only the paragraphs with the items")
-			}
-			return "=== DOCUMENT 1\n## What to do\n- Refunds over 500 EUR: rule FIN-7.", u, nil
+			return refund("\n- Refunds over 500 EUR: rule FIN-7."), u, nil
 		case strings.Contains(prompt, "=== DOCUMENT 2"): // both short documents in one call
-			return "=== DOCUMENT 1\n```markdown\n## What to do\n- Opened items: return within 30 days.\n- Refunds over 500 EUR: finance approves.\n\n## How to do\n1. Open the order.\n2. Run `refund --order <id>`.\n```\n=== DOCUMENT 2\n## What to do\n- Islands: 5 days.\n- Over 30 kg: freight.", u, nil
+			return "=== DOCUMENT 1\n```markdown\n" + refund("") + "```\n=== DOCUMENT 2\n" + ship(), u, nil
 		default:
-			return "## What to do\n- Islands: 5 days.\n- Over 30 kg: freight.", u, nil
+			return ship(), u, nil
 		}
 	}
 	var pmu sync.Mutex
@@ -104,22 +107,23 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	if st.Error != "" || len(st.Docs) != 2 || st.Done != 2 || !strings.Contains(st.Summary, "## Key terms") || st.Usage.InputTokens == 0 {
 		t.Fatalf("%+v", st)
 	}
-	if n := calls.Load(); n != 3 { // both documents in one call, one put-back, the summary
+	if n := calls.Load(); n != 3 { // both documents in one call, one fix for what refunds left out, the summary
 		t.Fatal("AI calls:", n)
 	}
-	if st.Calls != 3 || st.CallsPlan != 3 { // planned 2, the put-back added one
+	if st.Calls != 3 || st.CallsPlan != 3 { // planned 2, the fix added one
 		t.Fatalf("progress: %d of %d requests", st.Calls, st.CallsPlan)
 	}
 	if st.Conversation != "run-1" || st.Run != "run-3" || !slices.Equal(parents, []string{"", "run-1", "run-1"}) {
 		t.Fatalf("one Ask AI conversation: %s %s %v", st.Conversation, st.Run, parents)
 	}
 	for _, d := range st.Docs {
-		if len(d.Missing) != 0 || d.Error != "" || d.Size == 0 {
+		if len(d.Missing) != 0 || d.Error != "" || d.Size == 0 || d.Entry == "" || d.Source == "" {
 			t.Fatalf("%+v", d)
 		}
 	}
+	// each document is the knowledge entries it became, one page each
 	doc, err := h.CondensedDocument(kb.ID, "policy/refunds.md")
-	if err != nil || !strings.Contains(doc.Markdown, "finance approves.\n- Refunds over 500 EUR: rule FIN-7.\n\n## How to do") || strings.Contains(doc.Markdown, "```markdown") {
+	if err != nil || !strings.Contains(doc.Markdown, "finance approves.\n- Refunds over 500 EUR: rule FIN-7.") || !strings.Contains(doc.Markdown, "type: reference") || strings.Contains(doc.Markdown, "```markdown") {
 		t.Fatal(err, doc.Markdown)
 	}
 	// search reads the condensed versions once asked to; the key terms
@@ -161,12 +165,12 @@ func TestCondenseKnowledgeBase(t *testing.T) {
 	h.IndexKnowledgeBase(kb.ID)
 	h.CondenseKnowledgeBase(kb.ID, false)
 	st = wait()
-	if st.Total != 1 || calls.Load() != 3 { // the document, a retry for what it dropped, the summary
+	if st.Total != 1 || calls.Load() != 3 { // the document, a fix for what it dropped, the summary
 		t.Fatalf("%d calls %+v", calls.Load(), st)
 	}
 	// the AI's version of shipping still lacks "2 days": flagged for review
 	for _, d := range st.Docs {
-		if d.Name == "policy/shipping.md" && !slices.Contains(d.Missing, "2 days") {
+		if d.srcKey() == "policy/shipping.md" && d.Bytes > 0 && !slices.Contains(d.Missing, "2 days") {
 			t.Fatalf("not flagged: %+v", d)
 		}
 	}
@@ -246,7 +250,7 @@ func TestCondenseRunsThreeAtATime(t *testing.T) {
 		if strings.HasPrefix(prompt, "Below are the condensed documents") {
 			return "## Topics\n- Orders", id, store.Usage{}, nil
 		}
-		return "## What to do\n- Orders ship from the warehouse.", id, store.Usage{}, nil
+		return testCondensedEntry("new-1", "Warehouse shipping", "- Orders ship from the warehouse."), id, store.Usage{}, nil
 	}
 	if _, err := h.CondenseKnowledgeBase(kb.ID, false); err != nil {
 		t.Fatal(err)
@@ -280,7 +284,8 @@ func TestCondenseMergesALongDocumentsParts(t *testing.T) {
 	if mergeParts([]string{"x"}) != "x" {
 		t.Fatal("one part stays as it is")
 	}
-	// the parts are named in Ask AI, and the result is one document
+	// the parts are named in Ask AI, and the result is their entries
+	// together, each part's temporary ids moved past the ones before
 	h, _ := flowHub(t)
 	var asks []string
 	var mu sync.Mutex
@@ -292,10 +297,10 @@ func TestCondenseMergesALongDocumentsParts(t *testing.T) {
 		n := len(asks)
 		mu.Unlock()
 		c.Started(fmt.Sprint("run-", n))
-		return fmt.Sprintf("## What to do\n### Orders\n- Fact %d.", n), "", store.Usage{}, nil
+		return testCondensedEntry("new-1", fmt.Sprint("Orders part ", n), fmt.Sprintf("- Fact %d.", n)), "", store.Usage{}, nil
 	}
 	job := &condenseJob{state: &CondenseState{}}
-	md, _, _, err := h.condenseDoc(context.Background(), h.jobAI(context.Background(), KnowledgeBase{Name: "Big"}, job, ""),
+	md, _, _, err := h.condenseDocEntries(context.Background(), h.jobAI(context.Background(), KnowledgeBase{Name: "Big"}, job, ""),
 		condenseSource{name: "big.md", title: "big.md", text: strings.Repeat("Orders ship from the warehouse.\n\n", 1400)})
 	if err != nil {
 		t.Fatal(err)
@@ -303,12 +308,17 @@ func TestCondenseMergesALongDocumentsParts(t *testing.T) {
 	if !slices.Equal(asks, []string{"Condense big.md, part 1 of 3", "Condense big.md, part 2 of 3", "Condense big.md, part 3 of 3"}) {
 		t.Fatal(asks)
 	}
-	if md != "## What to do\n### Orders\n- Fact 1.\n- Fact 2.\n- Fact 3." || job.state.Calls != 3 {
-		t.Fatalf("%q %d", md, job.state.Calls)
+	for _, want := range []string{"id: new-1\ntitle: Orders part 1", "id: new-2\ntitle: Orders part 2", "id: new-3\ntitle: Orders part 3", "- Fact 3."} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("%q not in %s", want, md)
+		}
+	}
+	if job.state.Calls != 3 {
+		t.Fatal(job.state.Calls)
 	}
 }
 
-// a long document's parts are checked once, merged: one put-back request
+// a long document's entries are checked once, together: one fix request
 func TestCondenseOnePutBackPerDocument(t *testing.T) {
 	h, _ := flowHub(t)
 	var asks []string
@@ -321,28 +331,28 @@ func TestCondenseOnePutBackPerDocument(t *testing.T) {
 		n := len(asks)
 		mu.Unlock()
 		c.Started(fmt.Sprint("run-", n))
-		if strings.Contains(prompt, "WHAT THE ORIGINAL SAYS ABOUT THEM") {
-			return "=== DOCUMENT 1\n## What to do\n- Codes: ORD-1, ORD-2, ORD-3.", "", store.Usage{}, nil
+		if strings.Contains(prompt, "THE ENTRIES LEAVE OUT") {
+			return testCondensedEntry("new-1", "Order codes", "- Codes: ORD-1, ORD-2, ORD-3."), "", store.Usage{}, nil
 		}
-		return "## What to do\n- Orders ship.", "", store.Usage{}, nil // drops each part's code
+		return testCondensedEntry("new-1", fmt.Sprint("Orders ", n), "- Orders ship."), "", store.Usage{}, nil // drops each part's code
 	}
 	var text strings.Builder
 	for p := 1; p <= 3; p++ {
 		fmt.Fprintf(&text, "Code ORD-%d applies.\n\n%s", p, strings.Repeat("Orders ship from the warehouse.\n\n", 600))
 	}
 	job := &condenseJob{state: &CondenseState{}}
-	md, missing, _, err := h.condenseDoc(context.Background(), h.jobAI(context.Background(), KnowledgeBase{Name: "Big"}, job, ""),
+	md, missing, _, err := h.condenseDocEntries(context.Background(), h.jobAI(context.Background(), KnowledgeBase{Name: "Big"}, job, ""),
 		condenseSource{name: "big.md", title: "big.md", text: text.String()})
 	if err != nil || len(missing) != 0 || !strings.Contains(md, "ORD-3") {
 		t.Fatal(err, missing, md)
 	}
 	puts := 0
 	for _, a := range asks {
-		if strings.Contains(a, "put back") {
+		if strings.Contains(a, "fix its entries") {
 			puts++
 		}
 	}
-	if len(asks) != 4 || puts != 1 || job.state.Calls != 4 || job.state.CallsPlan != 4 { // three parts, one put-back
+	if len(asks) != 4 || puts != 1 || job.state.Calls != 4 || job.state.CallsPlan != 4 { // three parts, one fix
 		t.Fatalf("%d %v plan %d", puts, asks, job.state.CallsPlan)
 	}
 	if got := aroundItems("a\n\nhas ORD-2 here\n\nb", []string{"ORD-2"}, 100); got != "has ORD-2 here" {
@@ -386,19 +396,21 @@ func TestCondenseInSectionsAndReadOnDemand(t *testing.T) {
 		if strings.Contains(prompt, "WHAT THE ORIGINAL SAYS ABOUT THEM") {
 			return "", "", store.Usage{}, nil
 		}
+		doc := prompt[strings.LastIndex(prompt, "DOCUMENT: "):] // the document, not the skill
 		var b strings.Builder
-		b.WriteString("## What to do\n")
 		seen := map[string]bool{}
-		for _, m := range codes.FindAllString(prompt, -1) {
+		for _, m := range codes.FindAllString(doc, -1) {
 			if !seen[m] {
 				seen[m] = true
 				fmt.Fprintf(&b, "- Rule %s applies.\n", m)
 			}
 		}
-		if strings.Contains(prompt, "Office opens") {
+		title := "Order rules"
+		if strings.Contains(doc, "Office opens") {
 			b.WriteString("- Office opens at 9.\n")
+			title = "Office hours"
 		}
-		return b.String(), "", store.Usage{}, nil
+		return testCondensedEntry("new-1", title, strings.TrimSpace(b.String())), "", store.Usage{}, nil
 	}
 	run := func() CondenseState {
 		t.Helper()
@@ -419,28 +431,32 @@ func TestCondenseInSectionsAndReadOnDemand(t *testing.T) {
 		t.Fatalf("%v %+v", err, plan)
 	}
 	st := run()
+	// each part, and the short document, became an entry: a page of its own
+	// under its document, in the document's order
 	var names []string
+	reID := regexp.MustCompile(`kb-\d{4}`)
 	for _, d := range st.Docs {
-		names = append(names, fmt.Sprintf("%s|%s|%d", d.Name, d.Doc, d.Part))
+		names = append(names, reID.ReplaceAllString(fmt.Sprintf("%s|%s|%s|%d", d.Name, d.Source, d.Doc, d.Part), "ID"))
 	}
-	want := []string{"docs/manual.md#manual-refunds|docs/manual.md|1", "docs/manual.md#manual-shipping|docs/manual.md|2", "docs/manual.md#manual-warranty|docs/manual.md|3", "docs/short.md||0"}
+	want := []string{"docs/manual.md#manual-refunds#ID|docs/manual.md#manual-refunds|docs/manual.md|1001", "docs/manual.md#manual-shipping#ID|docs/manual.md#manual-shipping|docs/manual.md|2001",
+		"docs/manual.md#manual-warranty#ID|docs/manual.md#manual-warranty|docs/manual.md|3001", "docs/short.md#ID|docs/short.md|docs/short.md|1"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("%v", names)
 	}
-	// a long document's sections: a folder of their own, numbered in order
+	// a document's entries: a folder of its own, each named by its id
 	files := []string{}
 	for _, d := range st.Docs {
 		if d.Error != "" || d.File == "" {
 			t.Fatalf("%+v", d)
 		}
-		files = append(files, strings.TrimPrefix(d.File, kbCondensedDir+"/"+kb.ID+"/docs/"))
+		files = append(files, reID.ReplaceAllString(strings.TrimPrefix(d.File, kbCondensedDir+"/"+kb.ID+"/docs/"), "ID"))
 	}
-	if !slices.Equal(files, []string{"docs-manual/01-manual-refunds.md", "docs-manual/02-manual-shipping.md", "docs-manual/03-manual-warranty.md", "docs-short.md"}) {
+	if !slices.Equal(files, []string{"docs-manual/ID-order-rules.md", "docs-manual/ID-order-rules.md", "docs-manual/ID-order-rules.md", "docs-short/ID-office-hours.md"}) {
 		t.Fatal(files)
 	}
 	// a table of contents beside them
 	contents, _ := os.ReadFile(filepath.Join(condenseDir(root, kb.ID), contentsFile))
-	for _, want := range []string{"# Contents of Docs", "2 documents in 4 parts", "## docs/manual.md", "[Manual › Warranty](docs/docs-manual/03-manual-warranty.md) — `docs/manual.md#manual-warranty`", "to review"} {
+	for _, want := range []string{"# Contents of Docs", "2 documents in 4 parts", "## docs/manual.md", "[Manual › Warranty › Order rules](docs/docs-manual/kb-", "— `docs/manual.md#manual-warranty#kb-", "to review"} {
 		if !strings.Contains(string(contents), want) {
 			t.Fatalf("%q not in\n%s", want, contents)
 		}

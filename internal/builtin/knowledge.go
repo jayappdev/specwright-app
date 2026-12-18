@@ -244,14 +244,20 @@ func searchKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 type SaveKnowledgeArgs struct {
 	KB      string   // an existing knowledge base's id or name, or a new one's name
 	Desc    string   // a new knowledge base: what it holds
-	Title   string   // the notes' title
-	Content string   // Markdown notes to save
+	Title   string   // the source the entries came from (their source field when they name none)
+	Content string   // knowledge entries to save, in the knowledge skill's templates
 	Paths   []string // project files or folders to add as sources
 }
 
 func saveKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 	if b.saveKnowledge == nil {
 		return "", errors.New("saving to a knowledge base is not available here")
+	}
+	// the templates notes are written in: asked for before writing, so the
+	// first save is right (a save that does not follow them is refused
+	// with what to fix)
+	if a.flag("templates") && a.str("content") == "" {
+		return kbskill.EntriesGuide(), nil
 	}
 	return b.saveKnowledge(ctx, SaveKnowledgeArgs{KB: a.str("kb"), Desc: a.str("description"), Title: a.str("title"), Content: a.str("content"), Paths: a.strs("paths")})
 }
@@ -421,6 +427,20 @@ func kbRead(k KnowledgeInfo, names []string, from int) (string, error) {
 				break
 			}
 		}
+		if !found { // a condensed document, or part, is the knowledge entries it became
+			for _, x := range idx {
+				if names := kbEntriesOf(x, n); len(names) > 0 {
+					for _, e := range names {
+						ps, _ := x.Passages(e)
+						if len(ps) > 0 {
+							add(ps[0].Title, ps)
+						}
+					}
+					found = true
+					break
+				}
+			}
+		}
 		if !found {
 			missing = append(missing, n)
 		}
@@ -464,6 +484,46 @@ func kbText(ps []chat.Passage) string {
 // kbName: the index's name for n: itself, or one that differs only in
 // case, or a section named by its heading ("doc#Refund rules" for
 // "doc#refund-rules")
+// kbEntriesOf: the entries a condensed document or part became (named
+// "<document>#kb-0001", "<document>#<part>#kb-0002"), for a read of the
+// document or part by its name ("docs/manual.md", "docs/manual.md#Warranty")
+func kbEntriesOf(x *chat.Index, n string) []string {
+	cat, err := x.Catalog()
+	if err != nil {
+		return nil
+	}
+	groups := map[string][]string{}
+	var keys []string
+	for _, e := range cat {
+		if i := strings.LastIndex(e.Name, "#kb-"); i > 0 {
+			k := e.Name[:i]
+			if groups[k] == nil {
+				keys = append(keys, k)
+			}
+			groups[k] = append(groups[k], e.Name)
+		}
+	}
+	doc, head, sec := strings.Cut(n, "#")
+	for _, match := range []func(string, string) bool{chat.SlugMatch, chat.SlugEnds} { // exact first
+		for _, k := range keys {
+			if strings.EqualFold(k, n) {
+				return groups[k]
+			}
+			if d, h, ok := strings.Cut(k, "#"); ok && sec && strings.EqualFold(d, doc) && match(h, head) {
+				return groups[k]
+			}
+		}
+	}
+	// a long document by its name: all its parts' entries
+	var all []string
+	for _, k := range keys {
+		if d, _, _ := strings.Cut(k, "#"); !sec && strings.EqualFold(d, n) {
+			all = append(all, groups[k]...)
+		}
+	}
+	return all
+}
+
 func kbName(x *chat.Index, n string) string {
 	cat, err := x.Catalog()
 	if err != nil {

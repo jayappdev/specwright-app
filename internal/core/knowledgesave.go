@@ -15,7 +15,7 @@ import (
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/builtin"
-	"workflowstudio/internal/textutil"
+	"workflowstudio/internal/kbskill"
 )
 
 // saveKnowledgeForTool runs one save_knowledge call.
@@ -61,26 +61,31 @@ func (h *Hub) saveKnowledgeForTool(_ context.Context, a builtin.SaveKnowledgeArg
 			added = append(added, rel)
 		}
 	}
-	var notes string
+	var notes []string
+	var warnings []kbskill.Problem
 	if content != "" {
-		// SaveKnowledgeNotes adds the notes file, saves and indexes
-		n := KnowledgeNotes{Title: textutil.FirstNonEmpty(strings.TrimSpace(a.Title), kb.Name), Markdown: content, Name: kb.Name, Desc: kb.Desc}
-		if found {
-			if len(added) > 0 || kb.Desc != "" {
-				if kb, err = h.SaveKnowledgeBase(kb); err != nil {
-					return "", err
-				}
-			}
-			n.KB = kb.ID
-		} else if len(added) > 0 {
+		// knowledge the AI writes is saved only as entries in the templates:
+		// a save that does not follow them is refused with what to fix
+		if found && (len(added) > 0 || kb.Desc != "") {
 			if kb, err = h.SaveKnowledgeBase(kb); err != nil {
 				return "", err
 			}
-			n.KB = kb.ID
 		}
-		if kb, notes, err = h.SaveKnowledgeNotes(n); err != nil {
+		ref := kb.ID
+		if !found {
+			ref = ""
+			if len(added) > 0 { // a new knowledge base with its paths: made first
+				if kb, err = h.SaveKnowledgeBase(kb); err != nil {
+					return "", err
+				}
+				ref = kb.ID
+			}
+		}
+		r, err := h.SaveKnowledgeEntries(KnowledgeEntries{KB: ref, Name: kb.Name, Desc: kb.Desc, Source: strings.TrimSpace(a.Title), Markdown: content}, false)
+		if err != nil {
 			return "", err
 		}
+		kb, notes, warnings = r.KB, r.Files, r.Problems
 	} else {
 		if len(added) == 0 {
 			return fmt.Sprintf("Knowledge base %q (kb %q) already has those paths; nothing changed.", kb.Name, kb.ID), nil
@@ -98,8 +103,8 @@ func (h *Hub) saveKnowledgeForTool(_ context.Context, a builtin.SaveKnowledgeArg
 		verb = "Made"
 	}
 	fmt.Fprintf(&o, "%s the knowledge base %q (kb %q)", verb, kb.Name, kb.ID)
-	if notes != "" {
-		fmt.Fprintf(&o, "; the notes are in %s", notes)
+	if len(notes) > 0 {
+		fmt.Fprintf(&o, "; %d entries: %s", len(notes), strings.Join(notes, ", "))
 	}
 	if len(added) > 0 {
 		fmt.Fprintf(&o, "; added %s", strings.Join(added, ", "))
@@ -107,6 +112,13 @@ func (h *Hub) saveKnowledgeForTool(_ context.Context, a builtin.SaveKnowledgeArg
 	fmt.Fprintf(&o, ". Indexed: %d documents, %d passages, %d tables.", kb.Stats.Documents, kb.Stats.Passages, kb.Stats.Tables)
 	if len(kb.Stats.Skipped) > 0 {
 		fmt.Fprintf(&o, " Skipped: %s.", strings.Join(kb.Stats.Skipped, "; "))
+	}
+	if len(warnings) > 0 {
+		o.WriteString(" For the person to check:")
+		for _, w := range warnings {
+			fmt.Fprintf(&o, "\n- entry %d (%s): %s", w.Entry, w.Title, w.Text)
+		}
+		o.WriteString("\n")
 	}
 	o.WriteString(" Search it with search_knowledge; people find it in Library › Knowledge.")
 	return o.String(), nil

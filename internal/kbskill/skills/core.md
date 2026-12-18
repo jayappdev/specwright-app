@@ -42,6 +42,15 @@ of its pages and sections.
 - Never write secrets (passwords, tokens, keys), even when the source has
   them: write "(secret, not copied)".
 
+## Knowledge entries
+
+A page that starts with a `---` block of fields (id, title, type, status,
+owner, tags, updated, source) is a knowledge entry, written to its type's
+template. When you condense, rewrite or move it, keep that block and its
+`##` headings exactly as they are, in the same order; change only the text
+under them. Knowledge written from a conversation is always written as
+entries: the entries skill gives their templates.
+
 ## The section marker
 
 Put a marker on the line right after each section's heading (## or ###):

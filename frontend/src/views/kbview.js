@@ -30,6 +30,14 @@ export const TYPES = {
     "metric",
     "decision",
     "glossary",
+    "term",
+    "how-to",
+    "policy",
+    "business-rule",
+    "reference",
+    "profile",
+    "meeting-summary",
+    "incident",
   ],
   technical: [
     "system",
@@ -42,6 +50,9 @@ export const TYPES = {
     "troubleshooting",
     "convention",
     "reference",
+    "interface",
+    "data-dictionary",
+    "connector",
   ],
 };
 

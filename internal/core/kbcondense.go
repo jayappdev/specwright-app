@@ -28,6 +28,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -90,6 +91,38 @@ type CondensedDoc struct {
 	// Changed: the original changed since it was condensed; it was kept
 	// because you edited it
 	Changed bool `json:"changed,omitempty"`
+	// Source: the document (or long document's part) it was condensed
+	// from, when it is one of the knowledge entries that document became;
+	// Entry: that entry's id
+	Source string `json:"source,omitempty"`
+	Entry  string `json:"entry,omitempty"`
+}
+
+// srcKey: the document, or part, a condensed version was condensed from
+func (d CondensedDoc) srcKey() string { return textutil.FirstNonEmpty(d.Source, d.Name) }
+
+// bySource groups condensed versions by what they were condensed from
+func bySource(ds []CondensedDoc) map[string][]CondensedDoc {
+	out := map[string][]CondensedDoc{}
+	for _, d := range ds {
+		out[d.srcKey()] = append(out[d.srcKey()], d)
+	}
+	return out
+}
+
+// allCurrent: every condensed version of a source is current
+func allCurrent(root string, ds []CondensedDoc, s condenseSource) bool {
+	for _, d := range ds {
+		if !d.current(root, s) {
+			return false
+		}
+	}
+	return len(ds) > 0
+}
+
+// anyEdited: one of them you edited by hand
+func anyEdited(root string, ds []CondensedDoc) bool {
+	return slices.ContainsFunc(ds, func(d CondensedDoc) bool { return d.keptEdited(root) })
 }
 
 // keptEdited: a condensed version you edited, which condensing again
@@ -100,8 +133,10 @@ func (d CondensedDoc) keptEdited(root string) bool {
 
 // condenseFormat: the format condensed documents are written in. 1 (or
 // none): "What to do" and "How to do"; 2: the knowledge skill's sections,
-// each marked business or technical, with the document's own index.
-const condenseFormat = 2
+// each marked business or technical, with the document's own index; 3:
+// knowledge entries in the template packs, one page each
+// (kbcondense_entries.go). One in an older format is condensed again.
+const condenseFormat = 3
 
 // current: a condensed version that condensing again would keep
 func (d CondensedDoc) current(root string, s condenseSource) bool {
@@ -234,6 +269,9 @@ type condenseJob struct {
 	// Confluence): its Ask AI title, and its own progress event
 	title    string
 	progress func(msg string)
+	// prev: the condensed versions each source had before, which its new
+	// entries replace (their ids go to the entries with the same title)
+	prev map[string][]CondensedDoc
 }
 
 var (
@@ -468,10 +506,7 @@ func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
 	if err != nil {
 		return CondensePlan{}, err
 	}
-	old := map[string]CondensedDoc{}
-	for _, d := range loadCondensed(root, id).Docs {
-		old[d.Name] = d
-	}
+	old := bySource(loadCondensed(root, id).Docs)
 	p := CondensePlan{Parts: len(srcs), Tables: len(tables), Parallel: condenseParallel, Model: h.cheapModel("")}
 	docs, split := map[string]bool{}, map[string]bool{}
 	for _, s := range srcs {
@@ -483,11 +518,11 @@ func (h *Hub) PlanCondense(id string) (CondensePlan, error) {
 	p.Documents, p.Split = len(docs), len(split)
 	var todo []condenseSource
 	for _, s := range srcs {
-		d, ok := old[s.name]
-		if ok && d.current(root, s) {
+		ds, ok := old[s.name]
+		if ok && allCurrent(root, ds, s) {
 			continue
 		}
-		if ok && d.keptEdited(root) {
+		if ok && anyEdited(root, ds) {
 			p.Edited++
 		}
 		todo = append(todo, s)
@@ -533,37 +568,38 @@ func (h *Hub) CondenseKnowledgeBase(id string, redoEdited bool) (CondenseState, 
 	st := loadCondensed(root, id)
 	st.Running, st.Done, st.Total, st.Error, st.Started, st.Finished, st.Tables = true, 0, 0, "", time.Now(), time.Time{}, tables
 	st.Usage = store.Usage{}
-	old := map[string]CondensedDoc{}
-	for _, d := range st.Docs {
-		old[d.Name] = d
-	}
+	old := bySource(st.Docs)
 	var todo []condenseSource
 	var keep []CondensedDoc
+	prev := map[string][]CondensedDoc{}
 	for _, s := range srcs {
-		d, ok := old[s.name]
-		if ok && d.current(root, s) {
-			keep = append(keep, d)
+		ds, ok := old[s.name]
+		if ok && allCurrent(root, ds, s) {
+			keep = append(keep, ds...)
 			continue
 		}
-		if ok && !redoEdited && d.keptEdited(root) {
-			d.Changed = d.Changed || d.Stamp != s.stamp
-			keep = append(keep, d)
+		if ok && !redoEdited && anyEdited(root, ds) {
+			for _, d := range ds {
+				d.Changed = d.Changed || d.Stamp != s.stamp
+				keep = append(keep, d)
+			}
 			continue
 		}
-		if ok {
+		for _, d := range ds {
 			keepVersion(root, id, d, "condense") // condensing it again replaces it
 		}
+		prev[s.name] = ds
 		todo = append(todo, s)
 	}
 	st.Docs, st.Total = keep, len(todo)
 	ctx, cancel := context.WithCancel(h.ctx)
-	job := &condenseJob{cancel: cancel, state: &st}
+	job := &condenseJob{cancel: cancel, state: &st, prev: prev}
 	condenseJobs[key] = job
 	snapshot := st
 	condenseMu.Unlock()
 	// what the knowledge base no longer has: its condensed files go
 	gone := map[string]bool{}
-	for name, d := range old {
+	for name, ds := range old {
 		gone[name] = true
 		for _, s := range srcs {
 			if s.name == name {
@@ -571,8 +607,10 @@ func (h *Hub) CondenseKnowledgeBase(id string, redoEdited bool) (CondenseState, 
 			}
 		}
 		if gone[name] {
-			keepVersion(root, id, d, "remove")
-			_ = os.Remove(filepath.Join(root, filepath.FromSlash(d.File)))
+			for _, d := range ds {
+				keepVersion(root, id, d, "remove")
+				_ = os.Remove(filepath.Join(root, filepath.FromSlash(d.File)))
+			}
 		}
 	}
 	go h.runCondense(ctx, root, list[i], todo, job, len(gone) > 0 || len(todo) > 0 || st.Summary == "")
@@ -629,24 +667,22 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 		used[strings.TrimPrefix(d.File, docsDir)] = true
 	}
 	// save keeps one document's condensed version (or its error)
+	// save keeps one document's entries, each a page (or its error)
 	save := func(s condenseSource, md string, missing []string, u store.Usage, err error) {
-		d := CondensedDoc{Name: s.name, Title: s.title, Stamp: s.stamp, Bytes: len(s.text), Missing: missing, At: time.Now(), Doc: s.doc, Part: s.part, Format: condenseFormat}
-		if err == nil {
-			md = condensedPage(s, md)
-		}
+		now := time.Now()
 		condenseMu.Lock()
-		if err != nil {
-			d.Error = kbfiles.ShortErr(err)
-		} else {
-			rel := docsDir + condensePath(s, used)
-			_ = os.MkdirAll(filepath.Dir(filepath.Join(root, filepath.FromSlash(rel))), 0o755)
-			if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(md+"\n"), 0o644); err != nil {
-				d.Error = kbfiles.ShortErr(err)
-			} else {
-				d.File, d.Size = rel, len(md)
-			}
+		var ds []CondensedDoc
+		if err == nil {
+			ds, err = writeCondensedEntries(root, docsDir, s, md, missing, job.prev[s.name], used)
 		}
-		st.Docs = append(st.Docs, d)
+		if err != nil {
+			ds = []CondensedDoc{{Name: s.name, Title: s.title, Stamp: s.stamp, Bytes: len(s.text), Missing: missing, Doc: s.doc, Part: s.part, Format: condenseFormat,
+				Error: kbfiles.ShortErr(err)}}
+		}
+		for i := range ds {
+			ds[i].At = now
+		}
+		st.Docs = append(st.Docs, ds...)
 		st.Done++
 		st.Usage.Add(u)
 		snap := *st
@@ -700,48 +736,12 @@ func (h *Hub) runCondense(ctx context.Context, root string, kb KnowledgeBase, to
 	docs := append([]CondensedDoc(nil), st.Docs...)
 	sum := st.Summary
 	condenseMu.Unlock()
+	sortCondensed(docs) // in the documents' order: they finish in any
 	if err := h.indexCondensed(root, kb.ID, docs, sum); err != nil {
 		condenseMu.Lock()
 		st.Error = "its index: " + kbfiles.ShortErr(err)
 		condenseMu.Unlock()
 	}
-}
-
-// condensedPage puts a condensed document's title and its own index at its
-// top: its properties (the document it condenses, the kinds of knowledge
-// it holds) and each section with its kind, type, summary and keywords.
-func condensedPage(s condenseSource, md string) string {
-	md = strings.TrimSpace(md)
-	if !strings.HasPrefix(md, "# ") {
-		md = "# " + s.title + "\n\n" + md
-	}
-	n := kbskill.Counts(kbskill.Outline(s.name, md))
-	props := []kbskill.Prop{
-		{Name: "Condensed from", Value: textutil.FirstNonEmpty(s.doc, s.name)},
-		{Name: "Holds", Value: kbskill.KindsLabel(n)},
-		{Name: "Sections", Value: fmt.Sprintf("%d business, %d technical", n[kbskill.Business], n[kbskill.Technical])},
-	}
-	return strings.TrimSpace(kbskill.WithIndex(s.name, md, props))
-}
-
-// condensePath: where a condensed version goes in docs/: a document as
-// one file named after it; a long document's sections in a folder named
-// after it, one file each, numbered in its order ("manual/02-refunds.md")
-func condensePath(s condenseSource, used map[string]bool) string {
-	if s.doc == "" {
-		return condenseFileName(s.name, used)
-	}
-	folder := strings.TrimSuffix(condenseFileName(s.doc, map[string]bool{}), ".md")
-	_, sec, _ := strings.Cut(s.name, "#")
-	sub := map[string]bool{}
-	for f := range used {
-		if rest, ok := strings.CutPrefix(f, folder+"/"); ok {
-			sub[rest] = true
-		}
-	}
-	f := folder + "/" + condenseFileName(fmt.Sprintf("%02d-%s", s.part, sec), sub)
-	used[f] = true
-	return f
 }
 
 // condenseFileName: the document's condensed file, named after it
@@ -760,39 +760,6 @@ func condenseFileName(name string, used map[string]bool) string {
 	used[f] = true
 	return f
 }
-
-// condenseRules: how a condensed document is written; the knowledge
-// skill (kbskill.Prompt) goes with it
-const condenseRules = `Rules:
-- Follow the knowledge skill above: classify every section business or technical, and put its marker on the line right after its heading.
-- Keep every fact: each number, amount, percentage, date, limit, name, ID, code, command, SQL, path and URL, every condition and every exception, written exactly as in the document.
-- Remove only repetition, filler and boilerplate (greetings, navigation, repeated notices).
-- Add nothing that is not in the document, and do not generalise or interpret.
-- One "##" section per topic of the document, named in the words a reader would search with, and "###" for its parts. A section that mixes business rules and how a system does it is split in two.
-- Business rules follow the business skill's rule format; technical details the technical skill's formats; procedures as numbered steps; commands, code and SQL in code blocks, unchanged.
-- Keep tables whole (as Markdown tables).
-- Do not write a title, page properties or an "On this page" index: the app adds them.`
-
-const condensePrompt = `Rewrite one document of a knowledge base so that it is concise and precise, and loses nothing.
-
-%s
-
-` + condenseRules + `
-- Reply with the Markdown only: no preamble, no notes about what you did.
-
-DOCUMENT: %s
-<<<
-%s
->>>`
-
-const condenseBatchPrompt = `Rewrite each document of a knowledge base below so that it is concise and precise, and loses nothing. Each one on its own: do not merge them.
-
-%s
-
-` + condenseRules + `
-- Reply with each document's Markdown after a line "=== DOCUMENT <its number>", in order, and nothing else: no preamble, no notes.
-
-%s`
 
 const condensePutBack = `For each document below, its condensed version left out the items listed, word for word. Write only what to add so that each item is back, with what the original says about it, each line under the heading of the condensed version where it belongs:
 ### <a heading of the condensed version, written exactly as there>
@@ -845,48 +812,16 @@ func unitCalls(u condenseUnit) int {
 
 var reBatchDoc = regexp.MustCompile(`(?m)^=== DOCUMENT (\d+)[^\n]*$`)
 
-// condenseUnit condenses a unit and saves each of its documents. A batch's
-// document the reply lacks is condensed on its own.
+// condenseUnit condenses a unit into knowledge entries and saves each of
+// its documents (kbcondense_entries.go). A batch's document the reply
+// lacks is condensed on its own.
 func (h *Hub) condenseUnit(ctx context.Context, ai aiFunc, un condenseUnit, save func(condenseSource, string, []string, store.Usage, error)) {
 	if len(un) == 1 {
-		md, missing, u, err := h.condenseDoc(ctx, ai, un[0])
+		md, missing, u, err := h.condenseDocEntries(ctx, ai, un[0])
 		save(un[0], md, missing, u, err)
 		return
 	}
-	var b strings.Builder
-	titles := make([]string, len(un))
-	for i, s := range un {
-		fmt.Fprintf(&b, "=== DOCUMENT %d: %s\n<<<\n%s\n>>>\n\n", i+1, s.title, s.text)
-		titles[i] = s.title
-	}
-	out, u, err := ai.call(fmt.Sprintf(condenseBatchPrompt, kbskill.Prompt(), b.String()), fmt.Sprintf("Condense %d documents: %s", len(un), strings.Join(titles, ", ")))
-	parts := map[int]string{}
-	if err == nil {
-		parts = splitBatch(out)
-	}
-	var done []putBackItem
-	for i, s := range un {
-		if ctx.Err() != nil {
-			return
-		}
-		md := cleanCondensed(parts[i+1])
-		if md == "" { // not in the reply: on its own
-			md2, missing, u2, err := h.condenseDoc(ctx, ai, s)
-			u2.Add(u)
-			u = store.Usage{}
-			save(s, md2, missing, u2, err)
-			continue
-		}
-		done = append(done, putBackItem{src: s, md: md, missing: condenseMissing(s.text, md)})
-	}
-	// what they left out: one put-back request for them all
-	var pu store.Usage
-	h.putBack(ctx, ai, done, &pu)
-	u.Add(pu)
-	for _, d := range done {
-		save(d.src, d.md, showMissing(condenseMissing(d.src.text, d.md)), u, nil)
-		u = store.Usage{} // the calls' usage, counted once
-	}
+	h.condenseBatchEntries(ctx, ai, un, save)
 }
 
 // splitBatch: a batch reply's documents, by their number
@@ -909,41 +844,6 @@ func showMissing(missing []string) []string {
 		missing = append(missing[:condenseShowMax], fmt.Sprintf("… and %d more", len(missing)-condenseShowMax))
 	}
 	return missing
-}
-
-// condenseDoc condenses one document (in parts when long), checks it
-// against the original, and asks once for what it dropped.
-func (h *Hub) condenseDoc(ctx context.Context, ai aiFunc, s condenseSource) (string, []string, store.Usage, error) {
-	var total store.Usage
-	var parts []string
-	chunks := splitChunks(s.text, condenseChunk)
-	for i, chunk := range chunks {
-		if ctx.Err() != nil {
-			return "", nil, total, ctx.Err()
-		}
-		ask, title := "Condense "+s.title, s.title
-		if len(chunks) > 1 { // a long document: in parts, merged after
-			ask = fmt.Sprintf("Condense %s, part %d of %d", s.title, i+1, len(chunks))
-			title = fmt.Sprintf("%s (part %d of %d)", s.title, i+1, len(chunks))
-		}
-		md, u, err := ai.call(fmt.Sprintf(condensePrompt, kbskill.Prompt(), title, chunk), ask)
-		total.Add(u)
-		if err != nil {
-			return "", nil, total, err
-		}
-		parts = append(parts, cleanCondensed(md))
-	}
-	md := mergeParts(parts)
-	if strings.TrimSpace(md) == "" {
-		return "", nil, total, errors.New("the AI gave nothing back")
-	}
-	// what it left out: one put-back for the whole document, its parts merged
-	if missing := condenseMissing(s.text, md); len(missing) > 0 {
-		items := []putBackItem{{src: s, md: md, missing: missing}}
-		h.putBack(ctx, ai, items, &total)
-		md = items[0].md
-	}
-	return md, showMissing(condenseMissing(s.text, md)), total, nil
 }
 
 // putBackItem is a condensed document and what it left out
@@ -1393,11 +1293,16 @@ func (h *Hub) indexCondensed(root, id string, docs []CondensedDoc, summary strin
 		return err
 	}
 	x.Classify = true
+	added := map[string]bool{}
 	for _, d := range docs {
-		if s, ok := orig[d.Name]; ok && d.Review == ReviewRejected {
-			if _, err := x.Add(chat.Data{Name: d.Name, Title: d.Title + " (original)"}, s.text); err != nil {
-				x.Close()
-				return err
+		if s, ok := orig[d.srcKey()]; ok && d.Review == ReviewRejected {
+			// the original once, in place of all its entries
+			if !added[s.name] {
+				added[s.name] = true
+				if _, err := x.Add(chat.Data{Name: s.name, Title: s.title + " (original)"}, s.text); err != nil {
+					x.Close()
+					return err
+				}
 			}
 			continue
 		}
@@ -1470,7 +1375,7 @@ func (h *Hub) condensedDocument(id, name string) (CondensedDocument, error) {
 	var out CondensedDocument
 	var md []string
 	for _, d := range loadCondensed(root, id).Docs { // in order (sortCondensed)
-		if d.Doc != name {
+		if d.Doc != name && d.Source != name { // a document, or a part of one: its entries too
 			continue
 		}
 		if out.Name == "" {
@@ -1681,7 +1586,7 @@ func (h *Hub) ReviewCondensed(id string, names []string, verdict string) (Conden
 	}
 	n := 0
 	for i, d := range st.Docs {
-		if (want[d.Name] || want[d.Doc]) && (d.File != "" || verdict != ReviewApproved) {
+		if (want[d.Name] || want[d.Doc] || want[d.Source]) && (d.File != "" || verdict != ReviewApproved) {
 			st.Docs[i].Review = verdict
 			n++
 		}

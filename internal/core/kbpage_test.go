@@ -140,10 +140,11 @@ func TestCondenseKeepsEdited(t *testing.T) {
 		t.Fatal(err)
 	}
 	st = wait()
-	if len(st.Docs) != 1 || st.Docs[0].Changed || !st.Docs[0].Edited.IsZero() {
+	if len(st.Docs) != 1 || st.Docs[0].Changed || !st.Docs[0].Edited.IsZero() || st.Docs[0].Entry == "" {
 		t.Fatalf("redone: %+v", st.Docs)
 	}
-	if secs, _ := h.KBSections(kb, doc); titles(secs) != "Returns | Refund job" {
+	// condensed again as a knowledge entry, in its type's template
+	if secs, _ := h.KBSections(kb, doc); titles(secs) != "Summary | Data | Sources" {
 		t.Fatalf("condensed again: %s", titles(secs))
 	}
 }

@@ -31,7 +31,7 @@ func init() {
 	// making and changing knowledge bases; searching and reading the ones
 	// there are (a library's, a persona's) stays in every build
 	add(one(features.Knowledge), "SaveKnowledgeBase", "DeleteKnowledgeBase", "PickKnowledgeFile", "PickKnowledgeFolder",
-		"SaveKnowledgeNotes", "PlanCondense", "CondenseKnowledgeBase", "StopCondense", "ReviewCondensed", "SetKnowledgeUse")
+		"SaveKnowledgeEntries", "PlanCondense", "CondenseKnowledgeBase", "StopCondense", "ReviewCondensed", "SetKnowledgeUse")
 	add(one(features.Chats), "ChatSessions", "ChatSession", "ChatMessages", "ChatCatalog", "ChatData", "StartChatSession",
 		"SendChatMessage", "AttachChatFile", "RefreshChatSession", "StopChatMessage", "RenameChatSession",
 		"DeleteChatSession", "ArchiveChatSession", "ExportChatSession", "ChatRecipeMatch", "RunChatRecipe",

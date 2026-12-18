@@ -70,11 +70,15 @@ quick and to the point:
 documents to be concise and precise, losing nothing (a document over
 about 16,000 characters is done in sections cut at its headings: they run
 side by side, an edit redoes only its section, and Knowledge › Open shows
-the sections joined back as one document). Each condensed document has
-one section per topic, each labelled **business** or **technical** with
-its type (a rule, an entity, an API, a runbook…), a one-line summary and
-its keywords, and starts with its properties and an index of its sections
-(see [Business and technical knowledge](#business-and-technical-knowledge)).
+the sections joined back as one document). Each document becomes one or
+more **knowledge entries**, one per topic, each its own page: its type (a
+decision, a policy, a how-to, a system, an interface, a term…), its
+properties block (id, owner, status, tags and the fields its type needs)
+and the headings of its type's template, with "Not stated in source." where
+the document says nothing (see [Knowledge entries](#knowledge-entries)).
+Each entry is checked against its template, and one the AI can't make
+follow it is listed to review. Each entry is saved as its own file, named
+by its id (kb-0001 and so on), and keeps its id when you condense again.
 Facts and rules become short points, procedures numbered steps, and
 commands, code and SQL stay unchanged. Documents condensed by an older
 version of the app are counted on the card and redone the next time you
@@ -383,7 +387,7 @@ Ask the AI to keep something ("save what we found about late orders to the
 knowledge base", "add docs/ to a knowledge base called Support docs") and
 it calls `save_knowledge`:
 
-- `content`: Markdown notes, saved as a file under
+- `content`: knowledge entries (below), each saved as its own file under
   `.codegen/knowledge/notes/` in the project;
 - `paths`: the project's own files or folders, added as sources (only
   inside the project, never the app's `.codegen` folder);
@@ -393,6 +397,36 @@ it calls `save_knowledge`:
 The knowledge base is indexed straight away, and shows in
 **Library › Knowledge**. Its files are in the project, in the hidden
 `.codegen/knowledge` folder (in Finder, **Cmd + Shift + .** shows it).
+
+### Knowledge entries
+
+Whenever the AI writes knowledge from a conversation, in Ask AI, Chats, a
+flow step or **Flows › Start › Save as knowledge**, it writes it as
+entries: one topic each, of one type, so that people and the AI find the
+same things in the same places.
+
+- Each entry starts with a short block of fields: its id, title, type,
+  status, owner, tags, the date it was updated and its source, and the
+  fields its type needs (the date of a decision, who issued a policy, the
+  system and version of an interface).
+- Then the headings of its type, always in the same order, from
+  **Summary** to **Sources**. A section the conversation said nothing
+  about reads "Not stated in source." rather than a guess.
+- The types: decision, meeting summary and incident (dated events);
+  policy and business rule (what must or must not happen); how-to, process
+  and runbook (steps); system, interface and data dictionary (how systems
+  are built); reference and profile (values to look up); concept and term
+  (what something means).
+
+The app checks every entry before it is saved. An entry with a missing
+heading, a long summary, a broken link or anything that looks like a
+secret is not saved: the AI is told what to fix and tries again. In Save as
+knowledge you see the checks under the entries as you edit them, with
+**Fix with AI** for the ones that stop the save, and what is only worth a
+look (no owner yet, a new tag) listed separately.
+
+New entries are drafts. Each gets a permanent id (`kb-0001`), and entries
+link to each other by it, so renaming one breaks nothing.
 
 ## Feedback on answers
 

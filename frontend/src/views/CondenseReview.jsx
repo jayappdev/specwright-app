@@ -148,8 +148,11 @@ export function CondenseReview({ embedded = false } = {}) {
           {!embedded && <h1>Review condensed: {r.name}</h1>}
           <p className="muted">
             {docsN} document{docsN === 1 ? "" : "s"}
-            {all.length > docsN ? ` in ${all.length} parts` : ""} · {k(before)} → {k(after)} characters (
-            {shorter(before, after)}){st?.finished ? ` · condensed ${ago(st.finished)}` : ""}
+            {all.length > docsN
+              ? ` in ${all.length} ${all.some((d) => d.entry) ? "entries" : "parts"}`
+              : ""}{" "}
+            · {k(before)} → {k(after)} characters ({shorter(before, after)})
+            {st?.finished ? ` · condensed ${ago(st.finished)}` : ""}
           </p>
         </div>
         <div className="cr-head-acts">
@@ -235,7 +238,11 @@ export function CondenseReview({ embedded = false } = {}) {
                 <span className="cr-row-main">
                   <span className="cr-row-title">{headOf(x)}</span>
                   <span className="cr-row-meta">
-                    {k(x.bytes)} → {k(x.size)} · {shorter(x.bytes, x.size)}
+                    {/* a document's later entries carry no size of the original:
+                        its first entry has it */}
+                    {x.bytes
+                      ? `${k(x.bytes)} → ${k(x.size)} · ${shorter(x.bytes, x.size)}`
+                      : `${k(x.size)} characters`}
                     {x.missing?.length > 0 && (
                       <span className="cr-miss"> · {x.missing.length} may be missing</span>
                     )}
@@ -256,7 +263,10 @@ export function CondenseReview({ embedded = false } = {}) {
                   <h2>{sel ? headOf(sel) : r.sel}</h2>
                   <p className="muted">
                     {sel?.doc ? sel.doc + " · " : ""}
-                    {sel && `${k(sel.bytes)} → ${k(sel.size)} characters`}
+                    {sel &&
+                      (sel.bytes
+                        ? `${k(sel.bytes)} → ${k(sel.size)} characters`
+                        : `${k(sel.size)} characters`)}
                     {d?.file && (
                       <>
                         {" · "}

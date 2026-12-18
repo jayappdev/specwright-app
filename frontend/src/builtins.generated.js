@@ -618,13 +618,13 @@ export const BUILTINS = [
     title: "Save to a knowledge base",
     group: "edit",
     description:
-      "Save something worth keeping into one of the project's knowledge bases, so later runs, chats and flows can find it with search_knowledge: `content` is Markdown notes (what was found, decisions, how something works, the SQL that answered a question), saved as a file in the knowledge base; `paths` adds the project's own files or folders (e.g. docs/, README.md) as its sources. `kb` names an existing knowledge base (its id or name); a name that matches none makes a new one (give it a `description`). The knowledge base is indexed straight away. Save only what the person asked to keep or will want again, never secrets.",
+      "Save something worth keeping into one of the project's knowledge bases, so later runs, chats and flows can find it with search_knowledge. `content` is knowledge entries: one topic each, of one type (decision, meeting-summary, incident, policy, business-rule, how-to, process, runbook, system, interface, data-dictionary, reference, profile, concept, term), each starting with a `---` metadata block (id: new-1, title, type, status: draft, owner, tags, updated, source, and its kind's own fields) and then exactly its type's headings, from ## Summary to ## Sources. Call first with `templates: true` (and no content) to get the templates and how to choose a type; entries that do not follow them are not saved and the answer says what to fix. `paths` adds the project's own files or folders (e.g. docs/, README.md) as its sources. `kb` names an existing knowledge base (its id or name); a name that matches none makes a new one (give it a `description`). The knowledge base is indexed straight away. Save only what the person asked to keep or will want again, never secrets.",
     inputSchema: {
       additionalProperties: false,
       properties: {
         content: {
           description:
-            "Markdown notes to save (with a heading and enough context to be understood on their own)",
+            "Knowledge entries in the templates, one after another, each starting with its --- metadata block",
           type: "string",
         },
         description: {
@@ -643,8 +643,13 @@ export const BUILTINS = [
           },
           type: "array",
         },
+        templates: {
+          description: "Return the entry templates and how to choose a type (no content: nothing is saved)",
+          type: "boolean",
+        },
         title: {
-          description: "The notes' title: names their file (default: the knowledge base's name)",
+          description:
+            "Where the knowledge came from (each entry's source when it names none), e.g. the conversation's subject",
           type: "string",
         },
       },

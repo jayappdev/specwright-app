@@ -790,8 +790,8 @@ function KBSettings({ kb, id }) {
               )}
             </div>
             <p className="muted">
-              The AI rewrites the documents concisely, one section per topic, keeping every number, name and
-              link. Condensing again asks before replacing a copy you edited.
+              The AI rewrites the documents into knowledge entries, one page per topic, keeping every number,
+              name and link. Condensing again asks before replacing a copy you edited.
             </p>
           </>
         )}

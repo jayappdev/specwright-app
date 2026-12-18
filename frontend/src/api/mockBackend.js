@@ -5914,16 +5914,19 @@ export function createMockBackend(methods) {
         };
         setTimeout(() => emit({ type: "question.request", ...pendingQs[id] }), 300);
       }
-      // Flows › Start › Save as knowledge: the condensed notes, or a change to them
+      // Flows › Start › Save as knowledge: the entries, or a change to them
       if (
-        /^Condense this conversation into notes for a knowledge base/.test(q) ||
-        /^Here are the knowledge-base notes as they are now:/.test(q)
+        /^Turn this conversation into knowledge base entries/.test(q) ||
+        /^Here are the knowledge base entries as they are now:/.test(q)
       ) {
         const was =
           q.match(/as they are now:\n\n([\s\S]*)\n\nChange them as asked: ([\s\S]*?)\n\nKeep the rest/) || [];
+        const today = new Date().toISOString().slice(0, 10);
         const notes = was[1]
-          ? was[1] + `\n\n> Changed as asked: ${was[2]}`
-          : "# Failed orders last week\n\nWhy orders failed last week and how to find them again, for the support and operations teams.\n\n## Business context\n\nAn order *fails* when payment is declined or the warehouse rejects it. Support follows up on failed orders within one working day; operations reviews the reasons every Monday.\n\n## What we found\n\n- 42 orders failed in the 7 days to Sunday, 31 of them for declined payments.\n- Declines doubled on Thursday, when the card provider had an outage.\n\n## How to get it\n\nCounts by reason, for the last 7 days (`orders.status`, `orders.fail_reason`, `orders.created_at`):\n\n```sql\nSELECT fail_reason, COUNT(*) AS orders\nFROM orders\nWHERE status = 'FAILED'\n  AND created_at >= CURRENT_DATE - INTERVAL '7 days'\nGROUP BY fail_reason\nORDER BY orders DESC;\n```\n\n## Caveats and open questions\n\n- Orders retried by the customer appear twice.\n- Does the warehouse log rejections with the same reason codes?";
+          ? /fix these problems/.test(was[2])
+            ? was[1].replace(/^tags: \[\]$/m, "tags: [order, payment]")
+            : was[1] + `\n\nChanged as asked: ${was[2]}`
+          : `---\nid: new-1\ntitle: Failed order\ntype: concept\nstatus: draft\nowner: Support\ntags: [order, payment]\nupdated: ${today}\nsource: Why did orders fail last week?\nrelated: [new-2]\n---\n\n## Summary\nA failed order is an order that payment declined or the warehouse rejected. Support follows up on each failed order within one working day.\n\n## Definition\nA failed order is an order whose \`orders.status\` is \`FAILED\`: payment was declined, or the warehouse rejected it.\n\n## Why it matters\nFailed orders are lost revenue until support follows them up. Operations reviews the reasons every Monday.\n\n## Example\n42 orders failed in the 7 days to Sunday, 31 of them for declined payments.\n\n## Sources\nWhy did orders fail last week?\n\n---\nid: new-2\ntitle: Failed orders by reason\ntype: reference\nstatus: draft\nowner: unassigned\ntags: []\nupdated: ${today}\nsource: Why did orders fail last week?\nas_of: ${today}\nrelated: [new-1]\n---\n\n## Summary\nThe count of failed orders by reason over the last 7 days, and the SQL that gives it.\n\n## Data\n| Reason | Orders |\n| --- | --- |\n| Payment declined | 31 |\n| Warehouse rejected | 11 |\n\n## Notes\nOrders retried by the customer appear twice.\n\n\`\`\`sql\nSELECT fail_reason, COUNT(*) AS orders\nFROM orders\nWHERE status = 'FAILED'\n  AND created_at >= CURRENT_DATE - INTERVAL '7 days'\nGROUP BY fail_reason\nORDER BY orders DESC;\n\`\`\`\n\n## Sources\nWhy did orders fail last week?`;
         return startRunP({
           id: "playground",
           title: "Playground",
@@ -7062,23 +7065,36 @@ export function createMockBackend(methods) {
       persist();
       return clone(kb);
     },
-    async SaveKnowledgeNotes(n) {
-      const md = String(n.markdown || "").trim();
-      if (!md) throw new Error("the notes are empty");
+    // Save as knowledge: the browser preview checks entries roughly (the
+    // app checks every template: kbskill entries.go)
+    async KnowledgeEntriesPrompt(source) {
+      return `Turn this conversation into knowledge base entries in the app's templates. The source is this conversation: write source: ${source || "Conversation"}. Answer with the entries only, each starting with its "---" metadata block.`;
+    },
+    async CheckKnowledgeEntries(n) {
+      return mockEntryChecks(String(n.markdown || "")).problems;
+    },
+    async SaveKnowledgeEntries(n) {
+      const { entries, problems } = mockEntryChecks(String(n.markdown || ""));
+      if (problems.some((p) => p.block))
+        throw new Error(
+          "Nothing was saved: these knowledge entries do not follow their templates. Fix them and save again.",
+        );
       let kb = n.kb ? (db.kbs || []).find((k) => k.id === n.kb) : { name: n.name, desc: n.desc, sources: [] };
       if (!kb) throw new Error("no knowledge base " + n.kb);
-      let file = n.file;
-      if (!file) {
-        const base = slug(n.title || kb.name || "") || "notes";
-        file = `.codegen/knowledge/notes/${base}.md`;
-        for (let i = 2; db.files[file] != null; i++) file = `.codegen/knowledge/notes/${base}-${i}.md`;
+      let sources = (kb.sources || []).filter((x) => !(n.files || []).includes(x.value));
+      for (const f of n.files || []) delete db.files[f];
+      const files = [];
+      for (const e of entries) {
+        db.entryIds = (db.entryIds || 0) + 1;
+        const id = "kb-" + String(db.entryIds).padStart(4, "0");
+        const file = `.codegen/knowledge/notes/${id}-${slug(e.title) || "entry"}.md`;
+        db.files[file] =
+          e.text.replace(/^id:.*$/m, "id: " + id).replace(/^status:.*$/m, "status: draft") + "\n";
+        files.push(file);
+        if (!sources.some((x) => x.value === file)) sources.push({ kind: "file", value: file });
       }
-      db.files[file] = md + "\n";
-      const sources = [...(kb.sources || [])];
-      if (!sources.some((x) => x.kind === "file" && x.value === file))
-        sources.push({ kind: "file", value: file });
-      kb = await api.SaveKnowledgeBase({ ...kb, sources });
-      return { kb: await api.IndexKnowledgeBase(kb.id), file };
+      kb = await api.SaveKnowledgeBase({ ...kb, desc: kb.desc || n.desc || "", sources });
+      return { kb: await api.IndexKnowledgeBase(kb.id), files, ids: [], problems: problems };
     },
     // Knowledge › View: the documents as indexed (the browser preview splits
     // the project's files at their headings; a folder shows sample documents)
@@ -7112,13 +7128,13 @@ export function createMockBackend(methods) {
       const parts = condenseParts(docs);
       const done = new Set(
         ((db.condense || {})[id]?.docs || [])
-          .filter((d) => d.review !== "rejected" && d.format === 2)
-          .map((d) => d.name),
+          .filter((d) => d.review !== "rejected" && d.format === 3)
+          .map((d) => d.source || d.name),
       );
       const toDo = parts.filter((d) => !done.has(d.name)).length;
       // of those, the ones you edited by hand: kept unless you choose otherwise
       const edited = ((db.condense || {})[id]?.docs || []).filter(
-        (d) => d.edited && d.file && !done.has(d.name),
+        (d) => d.edited && d.file && !done.has(d.source || d.name),
       ).length;
       return {
         edited,
@@ -7134,7 +7150,7 @@ export function createMockBackend(methods) {
     },
     async CondenseStatus(id) {
       const st = clone((db.condense || {})[id] || { kb: id, docs: [] });
-      st.oldFormat = (st.docs || []).filter((d) => d.file && d.format !== 2).length;
+      st.oldFormat = (st.docs || []).filter((d) => d.file && d.format !== 3).length;
       return st;
     },
     async StopCondense(id) {
@@ -7148,9 +7164,9 @@ export function createMockBackend(methods) {
       const prev = db.condense[id] || { docs: [] };
       // done again, unless you edited it by hand and did not ask to redo those
       prev.docs = prev.docs.filter(
-        (d) => (d.review !== "rejected" && d.format === 2) || (d.edited && d.file && !redoEdited),
+        (d) => (d.review !== "rejected" && d.format === 3) || (d.edited && d.file && !redoEdited),
       );
-      const have = new Set(prev.docs.map((d) => d.name));
+      const have = new Set(prev.docs.map((d) => d.source || d.name));
       const todo = condenseParts(kbDocs(kb).filter((d) => d.kind !== "table")).filter(
         (d) => !have.has(d.name),
       );
@@ -7193,28 +7209,42 @@ export function createMockBackend(methods) {
           });
           await wait(500);
           for (let i = 0; live && i < 100; i++) await wait(200);
-          const md =
-            `# ${d.title}\n\n<!-- kb-index -->\n| Page property | Value |\n|---|---|\n| Condensed from | ${d.doc || d.name} |\n| Holds | Business and technical |\n\n` +
-            `**On this page**\n\n| Section | Kind | Type | Summary | Keywords |\n|---|---|---|---|---|\n` +
-            `| [Rules](#rules) | Business | rule | The rules, in short. | ${d.title.toLowerCase()} |\n| [How it is done](#how-it-is-done) | Technical | runbook | The steps, in order. | steps |\n<!-- /kb-index -->\n\n` +
-            `## Rules\n<!-- kb: business rule | summary: The rules, in short. -->\n- ${d.title}: the facts and rules, in short.\n\n` +
-            `## How it is done\n<!-- kb: technical runbook | summary: The steps, in order. -->\n1. The steps, in order.`;
-          const file = d.doc
-            ? `.codegen/knowledge/condensed/${id}/docs/${slug(d.doc)}/${String(d.part).padStart(2, "0")}-${slug(d.name.split("#")[1])}.md`
-            : `.codegen/knowledge/condensed/${id}/docs/${slug(d.name)}.md`;
-          db.files[file] = md + "\n";
-          st.docs.push({
-            name: d.name,
-            title: d.title,
-            doc: d.doc || "",
-            part: d.part || 0,
-            original: d.text,
-            file,
-            bytes: d.text.length,
-            size: Math.round(d.text.length * 0.45),
-            missing: st.docs.length === 1 ? ["FIN-7", "2 days"] : [],
-            at: now(),
-            format: 2,
+          // one knowledge entry per topic, as core kbcondense_entries.go
+          // writes them: the properties block, then the type's template
+          const src = d.doc || d.name;
+          const entries = [
+            { type: "business-rule", kind: "rules and policy", title: d.title + " rules" },
+            { type: "how-to", kind: "procedural", title: "How to handle " + d.title.toLowerCase() },
+          ];
+          db.entryIds ||= 0;
+          entries.forEach((e, i) => {
+            const kbid = "kb-" + String(++db.entryIds).padStart(4, "0");
+            const extra =
+              e.type === "how-to"
+                ? "actor: support agent\n"
+                : "effective: unknown\nauthority: Not stated in source.\n";
+            const body =
+              e.type === "how-to"
+                ? `## Summary\n<!-- kb: ${e.kind} how-to | The steps, in order. -->\nThe steps for ${d.title.toLowerCase()}, in order.\n\n## Before you start\nNot stated in source.\n\n## Steps\n1. The steps, in order.\n\n## Expected result\nNot stated in source.`
+                : `## Summary\n<!-- kb: ${e.kind} business-rule | The rules, in short. -->\n${d.title}: the facts and rules, in short.\n\n## Rule\n- ${d.title}: the facts and rules, in short.\n\n## Exceptions\nNot stated in source.`;
+            const md = `---\nid: ${kbid}\ntitle: ${e.title}\ntype: ${e.type}\nstatus: draft\nowner: unassigned\ntags: [${slug(d.title)}]\nupdated: ${new Date().toISOString().slice(0, 10)}\nsource: ${src}\n${extra}schema: 1\n---\n\n# ${e.title}\n\n${body}`;
+            const file = `.codegen/knowledge/condensed/${id}/docs/${slug(src)}/${kbid}-${slug(e.title)}.md`;
+            db.files[file] = md + "\n";
+            st.docs.push({
+              name: d.name + "#" + kbid,
+              title: d.title + " › " + e.title,
+              doc: src,
+              part: (d.part || 0) * 1000 + i + 1,
+              source: d.name,
+              entry: kbid,
+              original: d.text,
+              file,
+              bytes: i === 0 ? d.text.length : 0,
+              size: Math.round(d.text.length * 0.25),
+              missing: i === 0 && st.docs.length === 0 ? ["FIN-7", "2 days"] : [],
+              at: now(),
+              format: 3,
+            });
           });
           st.done++;
         }
@@ -7242,7 +7272,8 @@ export function createMockBackend(methods) {
       const docs = (db.condense || {})[id]?.docs || [];
       const d = docs.find((x) => x.name === name);
       if (d) return { ...clone(d), markdown: db.files[d.file] || "" };
-      const secs = docs.filter((x) => x.doc === name);
+      // a document's or a part's entries (core condensedDocument)
+      const secs = docs.filter((x) => x.doc === name || x.source === name);
       if (!secs.length) throw new Error(name + " is not condensed yet");
       const rv = secs.some((x) => x.review === "rejected")
         ? "rejected"
@@ -7259,7 +7290,7 @@ export function createMockBackend(methods) {
         markdown: secs
           .map((x) => `# ${x.title.split(" › ").slice(1).join(" › ")}\n\n${db.files[x.file] || ""}`)
           .join("\n\n"),
-        original: secs.map((x) => x.original || "").join("\n\n"),
+        original: [...new Map(secs.map((x) => [x.source || x.name, x.original || ""])).values()].join("\n\n"),
       };
     },
     async ReviewCondensed(id, names, verdict) {
@@ -7349,10 +7380,10 @@ export function createMockBackend(methods) {
         .flatMap((d) => kbPassages(d.name, d.title, d.text));
       const cond = (db.condense || {})[id]?.docs || [];
       return {
-        source: cond.length && cond.every((d) => d.format === 2) ? "condensed" : "original",
+        source: cond.length && cond.every((d) => d.format === 3) ? "condensed" : "original",
         business: ps.filter((p) => p.kind === "business").length,
         technical: ps.filter((p) => p.kind === "technical").length,
-        oldFormat: cond.filter((d) => d.file && d.format !== 2).length,
+        oldFormat: cond.filter((d) => d.file && d.format !== 3).length,
         pages: ((db.confluence || {})[id]?.tree?.pages || []).length,
         model: "gpt-5-mini",
       };
@@ -11394,4 +11425,42 @@ export function createMockBackend(methods) {
     };
   Object.defineProperty(api, "missing", { value: missing });
   return api;
+}
+
+// mockEntryChecks: the browser preview's rough version of the app's checks
+// on knowledge entries: a metadata block with title, type and tags, and a
+// Summary and Sources section in each
+function mockEntryChecks(md) {
+  const parts = md.split(/^---\s*$/m);
+  const entries = [];
+  for (let i = 1; i + 1 < parts.length; i += 2) {
+    const head = parts[i];
+    const body = parts[i + 1] || "";
+    const field = (k) => (head.match(new RegExp("^" + k + ":\\s*(.*)$", "m"))?.[1] || "").trim();
+    entries.push({
+      title: field("title"),
+      type: field("type"),
+      tags: field("tags"),
+      body,
+      text: `---${head}---${body}`.trim(),
+    });
+  }
+  const problems = [];
+  if (!entries.length)
+    problems.push({
+      entry: 0,
+      check: "B1",
+      block: true,
+      text: 'No entries: each entry starts with a "---" metadata block.',
+    });
+  entries.forEach((e, i) => {
+    const add = (check, block, text) => problems.push({ entry: i + 1, title: e.title, check, block, text });
+    if (!e.title || !e.type) add("B1", true, "The metadata block lacks a title or a type.");
+    if (!e.tags || e.tags === "[]") add("B3", true, "Give 1 to 5 tags.");
+    if (!/^##\s+Summary\s*$/m.test(e.body)) add("B5", true, "It lacks ## Summary.");
+    if (!/^##\s+Sources\s*$/m.test(e.body)) add("B5", true, "It lacks ## Sources.");
+    if (/Not stated in source\./.test(e.body))
+      add("B11", false, 'Some sections are "Not stated in source.": check whether you know the answer.');
+  });
+  return { entries, problems };
 }

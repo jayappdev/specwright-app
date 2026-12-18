@@ -1,44 +1,69 @@
-// Save as knowledge (Flows › Start): the AI condenses the conversation into
-// Markdown notes, the person reviews them, and they are saved into a
-// knowledge base (core knowledgenotes.go).
+// Save as knowledge (Flows › Start): the AI turns the conversation into
+// knowledge entries in the app's templates (the request comes from the
+// backend, KnowledgeEntriesPrompt, with the templates in it), the person
+// reviews them while the app checks each one, and they are saved into a
+// knowledge base (core knowledgeentries.go).
 
-export const CONDENSE = `Condense this conversation into notes for a knowledge base that the AI and colleagues will search later. Answer with the Markdown only: no preamble, no closing remarks.
-
-- Start with "# " and a short title naming the subject.
-- Then one paragraph: what this is about and why it matters.
-- Then the sections that fit, in this order:
-  ## Business context: the terms, rules and systems involved, who uses it and for what.
-  ## What we found: the facts, numbers and decisions, each with its reason.
-  ## How to get it: every SQL query, command or API call that gave a result, in a fenced block with its language (\`\`\`sql), each with one line on what it returns and the tables and columns it uses.
-  ## Caveats and open questions.
-- Write paragraphs and short lists, not a transcript. Keep exact names (tables, columns, systems, files), values and links.
-- Leave out greetings, dead ends, retries and the back-and-forth.
-- Use only what is in the conversation. When an answer does not show the exact SQL or tool input that was run, read it in the run's results folder.
-- Never include passwords, tokens, keys, or connection strings with credentials.`;
-
-// revise: the person's change to the notes as they are now
+// revise: the person's change to the entries as they are now
 export const revise = (md, change) =>
-  `Here are the knowledge-base notes as they are now:\n\n${md}\n\nChange them as asked: ${change.trim()}\n\nKeep the rest as it is. Answer with the whole revised Markdown only.`;
+  `Here are the knowledge base entries as they are now:\n\n${md}\n\nChange them as asked: ${change.trim()}\n\nKeep the rest as it is, and keep them knowledge entries: each one's "---" metadata block, and exactly its type's headings in order. Answer with all the entries only.`;
+
+// fixPrompt: the blocking problems the app's checks found, for the AI to
+// put right
+export function fixPrompt(md, problems) {
+  const lines = (problems || [])
+    .filter((p) => p.block)
+    .map(
+      (p) => `- ${p.entry ? `Entry ${p.entry}${p.title ? ` (${p.title})` : ""}` : "The entries"}: ${p.text}`,
+    );
+  return revise(md, "fix these problems the app's checks found:\n" + lines.join("\n"));
+}
 
 // notesOf: the AI's answer as Markdown (unwrapped when it put it all in a
-// \`\`\`markdown block)
+// ```markdown block)
 export function notesOf(answer) {
   const t = String(answer || "").trim();
   const m = t.match(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i);
   return (m ? m[1] : t).trim();
 }
 
-// titleOf: the notes' first "# " heading
-export const titleOf = (md) => (String(md || "").match(/^#\s+(.+)$/m)?.[1] || "").trim();
+// entryTitles: each entry's title, from its metadata block
+export function entryTitles(md) {
+  const out = [];
+  let inBlock = false;
+  for (const l of String(md || "").split("\n")) {
+    if (l.trim() === "---") inBlock = !inBlock;
+    else if (inBlock && /^title:\s*\S/.test(l))
+      out.push(
+        l
+          .replace(/^title:\s*/, "")
+          .trim()
+          .replace(/^["']|["']$/g, ""),
+      );
+  }
+  return out;
+}
 
-// descOf: the first paragraph after the title, for the knowledge base's
-// description (the AI reads it to decide when to search)
+// titleOf: the first entry's title (or the first "# " heading)
+export const titleOf = (md) =>
+  entryTitles(md)[0] || (String(md || "").match(/^#\s+(.+)$/m)?.[1] || "").trim();
+
+// descOf: the first entry's Summary (else the first paragraph), for the
+// knowledge base's description (the AI reads it to decide when to search)
 export function descOf(md) {
-  for (const p of String(md || "").split(/\n\s*\n/)) {
+  const text = String(md || "");
+  const sum = text.match(/^##\s+Summary\s*\n+([\s\S]*?)(?=\n##\s|\n---\s*\n|$)/m)?.[1];
+  for (const p of (sum || text).split(/\n\s*\n/)) {
     const t = p.trim();
-    if (!t || /^(#|```|[-*] |\d+\. |\|)/.test(t)) continue;
+    if (!t || /^(#|```|[-*] |\d+\. |\||---|[a-z_]+:\s)/.test(t)) continue;
     const s = t.replace(/\s+/g, " ");
     return s.length > 240 ? s.slice(0, 237).replace(/\s+\S*$/, "") + "…" : s;
   }
   return "";
+}
+
+// problemGroups: the checks' findings, those that stop the save first
+export function problemGroups(problems) {
+  const ps = problems || [];
+  return { block: ps.filter((p) => p.block), warn: ps.filter((p) => !p.block) };
 }

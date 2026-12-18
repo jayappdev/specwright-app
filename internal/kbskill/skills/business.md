@@ -32,6 +32,17 @@ are the rules" and "who decides".
 | metric | a measure or KPI: definition, formula, unit, target |
 | decision | a decision taken: what, when, why, what else was considered |
 | glossary | a list of terms with their meanings and synonyms |
+| term | a knowledge entry: a word or acronym with a short definition |
+| how-to | a knowledge entry: one task one person does, step by step |
+| policy | a knowledge entry: requirements people must follow |
+| business-rule | a knowledge entry: conditions and outcomes, as a table |
+| reference | a knowledge entry: values to look up (rates, limits, codes, contacts) |
+| profile | a knowledge entry: the attributes of one thing |
+| meeting-summary | a knowledge entry: what a meeting decided, and its actions |
+| incident | a knowledge entry: what went wrong, its impact, cause and fix |
+
+The knowledge entries' types (and concept, process, decision) are the
+templates for knowledge saved from a conversation: see the entries skill.
 
 ## A capability page
 

@@ -1,6 +1,6 @@
 // Condense a knowledge base (core kbcondense.go): the AI rewrites each
-// document concisely, one section per topic, each labelled business or
-// technical (the app's knowledge skill), keeping every number, ID, code
+// document into knowledge entries, one page per topic, each following its
+// type's template (the app's knowledge skill), keeping every number, ID, code
 // and link; what it may have dropped is listed for
 // review. A summary (topics, key terms, the questions it answers) helps the
 // AI pick what to search. The person chooses what search reads: the
@@ -80,7 +80,7 @@ async function start(kb) {
     (plan.split
       ? `${plan.split === 1 ? "One long document is" : plan.split + " long documents are"} condensed in sections cut at ${plan.split === 1 ? "its" : "their"} headings, side by side, so ${plan.split === 1 ? "it" : "they"} can be read part by part and only changed sections are done again. `
       : "") +
-      `The AI rewrites ${plan.toDo} of its ${plan.parts || plan.documents} ${plan.split ? "documents and sections" : "documents"} concisely, one section per topic, each labelled business or technical, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
+      `The AI rewrites ${plan.toDo} of its ${plan.parts || plan.documents} ${plan.split ? "documents and sections" : "documents"} into knowledge entries, one page per topic, each following its type's template, keeping every number, name, ID, code and link, and writes a summary of the whole.` +
       ` That is about ${plan.calls} AI request${plan.calls === 1 ? "" : "s"} (short documents go several to a request), ${plan.parallel || 1} at a time, with ` +
       (plan.model ? `the agent's fast model (${plan.model})` : "the agent and model in Settings") +
       (plan.toDo < (plan.parts || plan.documents)

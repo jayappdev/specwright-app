@@ -540,6 +540,8 @@ export interface CoreCondensedDoc {
   format?: number;
   edited?: string;
   changed?: boolean;
+  source?: string;
+  entry?: string;
 }
 
 export interface CoreCondensedDocument {
@@ -558,6 +560,8 @@ export interface CoreCondensedDocument {
   format?: number;
   edited?: string;
   changed?: boolean;
+  source?: string;
+  entry?: string;
   markdown: string;
   original: string;
 }
@@ -1295,12 +1299,12 @@ export interface CoreKnowledgeBase {
   use?: string;
 }
 
-export interface CoreKnowledgeNotes {
+export interface CoreKnowledgeEntries {
   kb: string;
-  name: string;
+  name?: string;
   desc?: string;
-  file?: string;
-  title: string;
+  files?: (string)[];
+  source?: string;
   markdown: string;
 }
 
@@ -1708,6 +1712,13 @@ export interface CoreRunResults {
   abs: string;
   files: (string)[];
   ready: boolean;
+}
+
+export interface CoreSavedEntries {
+  kb: CoreKnowledgeBase;
+  files: (string)[];
+  ids: (string)[];
+  problems?: (KbskillProblem)[];
 }
 
 export interface CoreScriptDraft {
@@ -3693,6 +3704,14 @@ export interface KbpagesTree {
   pages: (KbpagesPage)[];
 }
 
+export interface KbskillProblem {
+  entry: number;
+  title?: string;
+  check: string;
+  block: boolean;
+  text: string;
+}
+
 export interface LibraryReport {
   added?: number;
   same?: number;
@@ -4093,11 +4112,6 @@ export interface WorkflowWorkflow {
   autoModels?: boolean;
 }
 
-export interface WorkflowstudioSavedNotes {
-  kb: CoreKnowledgeBase;
-  file: string;
-}
-
 export interface WorkflowstudioTextFile {
   name: string;
   text: string;
@@ -4157,6 +4171,7 @@ export interface Backend {
   ChatSummaries(a1: string): Promise<(MemorySummary)[]>;
   Chatflows(): Promise<(CoreChatflowInfo)[]>;
   CheckKeychain(a1: FlowKeychainRef): Promise<CoreKeychainStatus>;
+  CheckKnowledgeEntries(a1: CoreKnowledgeEntries): Promise<(KbskillProblem)[]>;
   CheckRegistries(): Promise<(ExtensionRegistryCheck)[]>;
   ChooseFolder(): Promise<string>;
   CleanUpNow(): Promise<CoreHousekeepingSettings>;
@@ -4285,6 +4300,7 @@ export interface Backend {
   KnowledgeChanged(): Promise<(string)[]>;
   KnowledgeDocument(a1: string, a2: string): Promise<CoreKBDoc>;
   KnowledgeDocuments(a1: string): Promise<(ChatEntry)[]>;
+  KnowledgeEntriesPrompt(a1: string): Promise<string>;
   LastCrash(): Promise<CrashlogReport | null>;
   Libraries(): Promise<(WorkflowLibrary)[]>;
   ListFiles(): Promise<(string)[]>;
@@ -4414,7 +4430,7 @@ export interface Backend {
   SaveKBPage(a1: CoreKBPageSave): Promise<(CoreKBSection)[]>;
   SaveKBSection(a1: CoreKBSectionEdit): Promise<(CoreKBSection)[]>;
   SaveKnowledgeBase(a1: CoreKnowledgeBase): Promise<CoreKnowledgeBase>;
-  SaveKnowledgeNotes(a1: CoreKnowledgeNotes): Promise<WorkflowstudioSavedNotes>;
+  SaveKnowledgeEntries(a1: CoreKnowledgeEntries): Promise<CoreSavedEntries>;
   SaveListLayout(a1: CoreListLayout): Promise<CoreListLayout>;
   SaveManagedLibrary(a1: string, a2: string, a3: string): Promise<(WorkflowLibrary)[]>;
   SaveManagedLibraryFile(a1: string, a2: string, a3: string, a4: string): Promise<(WorkflowLibrary)[]>;

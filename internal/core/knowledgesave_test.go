@@ -18,7 +18,7 @@ func TestSaveKnowledgeTool(t *testing.T) {
 
 	// a new knowledge base from project files and notes, indexed at once
 	out, err := call(map[string]any{"kb": "Support docs", "description": "Support policies", "paths": []any{"docs"},
-		"title": "Shipping", "content": "# Shipping\n\nParcels to islands take 5 days."})
+		"title": "Shipping", "content": testEntry("Shipping to islands", "Parcels to islands take 5 days.")})
 	if err != nil || !strings.Contains(out, `Made the knowledge base "Support docs" (kb "support-docs")`) || !strings.Contains(out, "added docs") {
 		t.Fatal(err, out)
 	}
@@ -32,7 +32,7 @@ func TestSaveKnowledgeTool(t *testing.T) {
 		}
 	}
 	// by name, case aside: more notes go into the same knowledge base
-	if out, err = call(map[string]any{"kb": "support DOCS", "title": "Warranty", "content": "# Warranty\n\nTwo years."}); err != nil || !strings.HasPrefix(out, "Saved to") {
+	if out, err = call(map[string]any{"kb": "support DOCS", "title": "Warranty", "content": testEntry("Warranty period", "The warranty lasts two years.")}); err != nil || !strings.HasPrefix(out, "Saved to") {
 		t.Fatal(err, out)
 	}
 	if kbs = h.loadKBs(root); len(kbs) != 1 || len(kbs[0].Sources) != 3 {
@@ -44,6 +44,7 @@ func TestSaveKnowledgeTool(t *testing.T) {
 	}
 	for name, a := range map[string]map[string]any{
 		"no kb":          {"content": "x"},
+		"not an entry":   {"kb": "x", "content": "# Notes\n\nfree text"},
 		"nothing":        {"kb": "x"},
 		"outside":        {"kb": "x", "paths": []any{"../secret.txt"}},
 		"absolute":       {"kb": "x", "paths": []any{filepath.Join(filepath.Dir(root), "elsewhere")}},
