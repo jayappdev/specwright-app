@@ -70,11 +70,15 @@ quick and to the point:
 documents to be concise and precise, losing nothing (a document over
 about 16,000 characters is done in sections cut at its headings: they run
 side by side, an edit redoes only its section, and Knowledge › Open shows
-the sections joined back as one document). Each condensed document has
-one section per topic, each labelled **business** or **technical** with
-its type (a rule, an entity, an API, a runbook…), a one-line summary and
-its keywords, and starts with its properties and an index of its sections
-(see [Business and technical knowledge](#business-and-technical-knowledge)).
+the sections joined back as one document). Each document becomes one or
+more **knowledge entries**, one per topic, each its own page: its type (a
+decision, a policy, a how-to, a system, an interface, a term…), its
+properties block (id, owner, status, tags and the fields its type needs)
+and the headings of its type's template, with "Not stated in source." where
+the document says nothing (see [Knowledge entries](#knowledge-entries)).
+Each entry is checked against its template, and one the AI can't make
+follow it is listed to review. Each entry is saved as its own file, named
+by its id (kb-0001 and so on), and keeps its id when you condense again.
 Facts and rules become short points, procedures numbered steps, and
 commands, code and SQL stay unchanged. Documents condensed by an older
 version of the app are counted on the card and redone the next time you

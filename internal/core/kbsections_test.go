@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"workflowstudio/internal/kbskill"
 	"workflowstudio/internal/store"
 )
 
@@ -26,8 +27,11 @@ func condensedKB(t *testing.T) (*Hub, string, string) {
 	if kb, err = h.IndexKnowledgeBase(kb.ID); err != nil {
 		t.Fatal(err)
 	}
+	// the condensed page as condensing left it: the section editing works
+	// on any page, whatever wrote it
 	old := condenseCall
 	t.Cleanup(func() { condenseCall = old })
+	// condensing it again: the AI writes it as an entry
 	condenseCall = func(_ *Hub, _ context.Context, prompt string, c sideCall) (string, string, store.Usage, error) {
 		if c.Started != nil {
 			c.Started("run-1")
@@ -35,23 +39,40 @@ func condensedKB(t *testing.T) (*Hub, string, string) {
 		if strings.HasPrefix(prompt, "Below are the condensed documents") {
 			return "## Topics\n- Refunds", "run-1", store.Usage{}, nil
 		}
-		return "## Returns\n<!-- kb: business rule | summary: When items come back | keywords: return, refund -->\n\n- Opened items: 30 days.\n- Over 500 EUR: finance (FIN-7).\n\n### Exceptions\n<!-- kb: business rule | summary: What is excluded -->\n\n- None.\n\n## Refund job\n<!-- kb: technical runbook | summary: The nightly job -->\n\n```sh\n## not a heading\nrefund --order <id>\n```\n\nRuns at 02:00.", "run-1", store.Usage{}, nil
+		return testCondensedEntry("new-1", "Refund window", "Opened items may be returned within 45 days. Refunds over 500 EUR need finance (rule FIN-7). The refund job runs `refund --order <id>` nightly at 02:00."), "run-1", store.Usage{}, nil
 	}
-	if _, err := h.CondenseKnowledgeBase(kb.ID, false); err != nil {
+	seedCondensed(t, h, kb.ID, "## Returns\n<!-- kb: business rule | summary: When items come back | keywords: return, refund -->\n\n- Opened items: 30 days.\n- Over 500 EUR: finance (FIN-7).\n\n### Exceptions\n<!-- kb: business rule | summary: What is excluded -->\n\n- None.\n\n## Refund job\n<!-- kb: technical runbook | summary: The nightly job -->\n\n```sh\n## not a heading\nrefund --order <id>\n```\n\nRuns at 02:00.")
+	st, _ := h.CondenseStatus(kb.ID)
+	if len(st.Docs) != 1 || st.Docs[0].File == "" {
+		t.Fatalf("%+v", st)
+	}
+	return h, kb.ID, st.Docs[0].Name
+}
+
+// seedCondensed writes a knowledge base's only document's condensed page
+// and its state, and indexes them, as condensing would
+func seedCondensed(t *testing.T, h *Hub, id, md string) {
+	t.Helper()
+	root := h.Root()
+	srcs, _, err := h.condenseSources(id)
+	if err != nil || len(srcs) != 1 {
+		t.Fatal(err, srcs)
+	}
+	s := srcs[0]
+	rel := kbCondensedDir + "/" + id + "/docs/" + condenseFileName(s.name, map[string]bool{})
+	page := strings.TrimSpace(kbskill.WithIndex(s.name, "# "+s.title+"\n\n"+md, nil))
+	os.MkdirAll(filepath.Dir(filepath.Join(root, filepath.FromSlash(rel))), 0o755)
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(page+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; ; i++ {
-		st, _ := h.CondenseStatus(kb.ID)
-		if !st.Running {
-			if len(st.Docs) != 1 || st.Docs[0].File == "" {
-				t.Fatalf("%+v", st)
-			}
-			return h, kb.ID, st.Docs[0].Name
-		}
-		if i > 200 {
-			t.Fatal("still condensing")
-		}
-		time.Sleep(20 * time.Millisecond)
+	st := loadCondensed(root, id)
+	st.Docs = []CondensedDoc{{Name: s.name, Title: s.title, File: rel, Stamp: s.stamp, Bytes: len(s.text), Size: len(page), At: time.Now(), Format: condenseFormat}}
+	st.Summary = "## Topics\n- Refunds"
+	if err := saveCondensed(root, st); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.indexCondensed(root, id, st.Docs, st.Summary); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -160,4 +181,11 @@ func TestRedoKBSection(t *testing.T) {
 	if again[1].Stamp != secs[1].Stamp {
 		t.Fatal("the redo was saved")
 	}
+}
+
+// testCondensedEntry: a reference entry, as the AI writes a condensed
+// document
+func testCondensedEntry(id, title, facts string) string {
+	return "---\nid: " + id + "\ntitle: " + title + "\ntype: reference\nstatus: draft\nowner: Support\ntags: [policy]\nupdated: 2026-12-18\nsource: The document\nas_of: unknown\n---\n\n" +
+		"## Summary\nThe facts of " + strings.ToLower(title) + ".\n\n## Data\n" + facts + "\n\n## Sources\nThe document\n"
 }

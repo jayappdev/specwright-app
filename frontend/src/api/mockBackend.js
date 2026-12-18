@@ -7125,13 +7125,13 @@ export function createMockBackend(methods) {
       const parts = condenseParts(docs);
       const done = new Set(
         ((db.condense || {})[id]?.docs || [])
-          .filter((d) => d.review !== "rejected" && d.format === 2)
-          .map((d) => d.name),
+          .filter((d) => d.review !== "rejected" && d.format === 3)
+          .map((d) => d.source || d.name),
       );
       const toDo = parts.filter((d) => !done.has(d.name)).length;
       // of those, the ones you edited by hand: kept unless you choose otherwise
       const edited = ((db.condense || {})[id]?.docs || []).filter(
-        (d) => d.edited && d.file && !done.has(d.name),
+        (d) => d.edited && d.file && !done.has(d.source || d.name),
       ).length;
       return {
         edited,
@@ -7147,7 +7147,7 @@ export function createMockBackend(methods) {
     },
     async CondenseStatus(id) {
       const st = clone((db.condense || {})[id] || { kb: id, docs: [] });
-      st.oldFormat = (st.docs || []).filter((d) => d.file && d.format !== 2).length;
+      st.oldFormat = (st.docs || []).filter((d) => d.file && d.format !== 3).length;
       return st;
     },
     async StopCondense(id) {
@@ -7161,9 +7161,9 @@ export function createMockBackend(methods) {
       const prev = db.condense[id] || { docs: [] };
       // done again, unless you edited it by hand and did not ask to redo those
       prev.docs = prev.docs.filter(
-        (d) => (d.review !== "rejected" && d.format === 2) || (d.edited && d.file && !redoEdited),
+        (d) => (d.review !== "rejected" && d.format === 3) || (d.edited && d.file && !redoEdited),
       );
-      const have = new Set(prev.docs.map((d) => d.name));
+      const have = new Set(prev.docs.map((d) => d.source || d.name));
       const todo = condenseParts(kbDocs(kb).filter((d) => d.kind !== "table")).filter(
         (d) => !have.has(d.name),
       );
@@ -7206,28 +7206,42 @@ export function createMockBackend(methods) {
           });
           await wait(500);
           for (let i = 0; live && i < 100; i++) await wait(200);
-          const md =
-            `# ${d.title}\n\n<!-- kb-index -->\n| Page property | Value |\n|---|---|\n| Condensed from | ${d.doc || d.name} |\n| Holds | Business and technical |\n\n` +
-            `**On this page**\n\n| Section | Kind | Type | Summary | Keywords |\n|---|---|---|---|---|\n` +
-            `| [Rules](#rules) | Business | rule | The rules, in short. | ${d.title.toLowerCase()} |\n| [How it is done](#how-it-is-done) | Technical | runbook | The steps, in order. | steps |\n<!-- /kb-index -->\n\n` +
-            `## Rules\n<!-- kb: business rule | summary: The rules, in short. -->\n- ${d.title}: the facts and rules, in short.\n\n` +
-            `## How it is done\n<!-- kb: technical runbook | summary: The steps, in order. -->\n1. The steps, in order.`;
-          const file = d.doc
-            ? `.codegen/knowledge/condensed/${id}/docs/${slug(d.doc)}/${String(d.part).padStart(2, "0")}-${slug(d.name.split("#")[1])}.md`
-            : `.codegen/knowledge/condensed/${id}/docs/${slug(d.name)}.md`;
-          db.files[file] = md + "\n";
-          st.docs.push({
-            name: d.name,
-            title: d.title,
-            doc: d.doc || "",
-            part: d.part || 0,
-            original: d.text,
-            file,
-            bytes: d.text.length,
-            size: Math.round(d.text.length * 0.45),
-            missing: st.docs.length === 1 ? ["FIN-7", "2 days"] : [],
-            at: now(),
-            format: 2,
+          // one knowledge entry per topic, as core kbcondense_entries.go
+          // writes them: the properties block, then the type's template
+          const src = d.doc || d.name;
+          const entries = [
+            { type: "business-rule", kind: "rules and policy", title: d.title + " rules" },
+            { type: "how-to", kind: "procedural", title: "How to handle " + d.title.toLowerCase() },
+          ];
+          db.entryIds ||= 0;
+          entries.forEach((e, i) => {
+            const kbid = "kb-" + String(++db.entryIds).padStart(4, "0");
+            const extra =
+              e.type === "how-to"
+                ? "actor: support agent\n"
+                : "effective: unknown\nauthority: Not stated in source.\n";
+            const body =
+              e.type === "how-to"
+                ? `## Summary\n<!-- kb: ${e.kind} how-to | The steps, in order. -->\nThe steps for ${d.title.toLowerCase()}, in order.\n\n## Before you start\nNot stated in source.\n\n## Steps\n1. The steps, in order.\n\n## Expected result\nNot stated in source.`
+                : `## Summary\n<!-- kb: ${e.kind} business-rule | The rules, in short. -->\n${d.title}: the facts and rules, in short.\n\n## Rule\n- ${d.title}: the facts and rules, in short.\n\n## Exceptions\nNot stated in source.`;
+            const md = `---\nid: ${kbid}\ntitle: ${e.title}\ntype: ${e.type}\nstatus: draft\nowner: unassigned\ntags: [${slug(d.title)}]\nupdated: ${new Date().toISOString().slice(0, 10)}\nsource: ${src}\n${extra}schema: 1\n---\n\n# ${e.title}\n\n${body}`;
+            const file = `.codegen/knowledge/condensed/${id}/docs/${slug(src)}/${kbid}-${slug(e.title)}.md`;
+            db.files[file] = md + "\n";
+            st.docs.push({
+              name: d.name + "#" + kbid,
+              title: d.title + " › " + e.title,
+              doc: src,
+              part: (d.part || 0) * 1000 + i + 1,
+              source: d.name,
+              entry: kbid,
+              original: d.text,
+              file,
+              bytes: i === 0 ? d.text.length : 0,
+              size: Math.round(d.text.length * 0.25),
+              missing: i === 0 && st.docs.length === 0 ? ["FIN-7", "2 days"] : [],
+              at: now(),
+              format: 3,
+            });
           });
           st.done++;
         }
@@ -7255,7 +7269,8 @@ export function createMockBackend(methods) {
       const docs = (db.condense || {})[id]?.docs || [];
       const d = docs.find((x) => x.name === name);
       if (d) return { ...clone(d), markdown: db.files[d.file] || "" };
-      const secs = docs.filter((x) => x.doc === name);
+      // a document's or a part's entries (core condensedDocument)
+      const secs = docs.filter((x) => x.doc === name || x.source === name);
       if (!secs.length) throw new Error(name + " is not condensed yet");
       const rv = secs.some((x) => x.review === "rejected")
         ? "rejected"
@@ -7272,7 +7287,7 @@ export function createMockBackend(methods) {
         markdown: secs
           .map((x) => `# ${x.title.split(" › ").slice(1).join(" › ")}\n\n${db.files[x.file] || ""}`)
           .join("\n\n"),
-        original: secs.map((x) => x.original || "").join("\n\n"),
+        original: [...new Map(secs.map((x) => [x.source || x.name, x.original || ""])).values()].join("\n\n"),
       };
     },
     async ReviewCondensed(id, names, verdict) {
@@ -7362,10 +7377,10 @@ export function createMockBackend(methods) {
         .flatMap((d) => kbPassages(d.name, d.title, d.text));
       const cond = (db.condense || {})[id]?.docs || [];
       return {
-        source: cond.length && cond.every((d) => d.format === 2) ? "condensed" : "original",
+        source: cond.length && cond.every((d) => d.format === 3) ? "condensed" : "original",
         business: ps.filter((p) => p.kind === "business").length,
         technical: ps.filter((p) => p.kind === "technical").length,
-        oldFormat: cond.filter((d) => d.file && d.format !== 2).length,
+        oldFormat: cond.filter((d) => d.file && d.format !== 3).length,
         pages: ((db.confluence || {})[id]?.tree?.pages || []).length,
         model: "gpt-5-mini",
       };

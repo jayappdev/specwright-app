@@ -540,6 +540,8 @@ export interface CoreCondensedDoc {
   format?: number;
   edited?: string;
   changed?: boolean;
+  source?: string;
+  entry?: string;
 }
 
 export interface CoreCondensedDocument {
@@ -558,6 +560,8 @@ export interface CoreCondensedDocument {
   format?: number;
   edited?: string;
   changed?: boolean;
+  source?: string;
+  entry?: string;
   markdown: string;
   original: string;
 }

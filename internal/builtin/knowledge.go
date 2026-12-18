@@ -427,6 +427,20 @@ func kbRead(k KnowledgeInfo, names []string, from int) (string, error) {
 				break
 			}
 		}
+		if !found { // a condensed document, or part, is the knowledge entries it became
+			for _, x := range idx {
+				if names := kbEntriesOf(x, n); len(names) > 0 {
+					for _, e := range names {
+						ps, _ := x.Passages(e)
+						if len(ps) > 0 {
+							add(ps[0].Title, ps)
+						}
+					}
+					found = true
+					break
+				}
+			}
+		}
 		if !found {
 			missing = append(missing, n)
 		}
@@ -470,6 +484,46 @@ func kbText(ps []chat.Passage) string {
 // kbName: the index's name for n: itself, or one that differs only in
 // case, or a section named by its heading ("doc#Refund rules" for
 // "doc#refund-rules")
+// kbEntriesOf: the entries a condensed document or part became (named
+// "<document>#kb-0001", "<document>#<part>#kb-0002"), for a read of the
+// document or part by its name ("docs/manual.md", "docs/manual.md#Warranty")
+func kbEntriesOf(x *chat.Index, n string) []string {
+	cat, err := x.Catalog()
+	if err != nil {
+		return nil
+	}
+	groups := map[string][]string{}
+	var keys []string
+	for _, e := range cat {
+		if i := strings.LastIndex(e.Name, "#kb-"); i > 0 {
+			k := e.Name[:i]
+			if groups[k] == nil {
+				keys = append(keys, k)
+			}
+			groups[k] = append(groups[k], e.Name)
+		}
+	}
+	doc, head, sec := strings.Cut(n, "#")
+	for _, match := range []func(string, string) bool{chat.SlugMatch, chat.SlugEnds} { // exact first
+		for _, k := range keys {
+			if strings.EqualFold(k, n) {
+				return groups[k]
+			}
+			if d, h, ok := strings.Cut(k, "#"); ok && sec && strings.EqualFold(d, doc) && match(h, head) {
+				return groups[k]
+			}
+		}
+	}
+	// a long document by its name: all its parts' entries
+	var all []string
+	for _, k := range keys {
+		if d, _, _ := strings.Cut(k, "#"); !sec && strings.EqualFold(d, n) {
+			all = append(all, groups[k]...)
+		}
+	}
+	return all
+}
+
 func kbName(x *chat.Index, n string) string {
 	cat, err := x.Catalog()
 	if err != nil {
