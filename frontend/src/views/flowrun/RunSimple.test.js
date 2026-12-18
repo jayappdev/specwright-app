@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runProgress, usualMs, leftMs, mood } from "./RunSimple.jsx";
+import { runProgress, usualMs, leftMs, mood, whereNow } from "./RunSimple.jsx";
 
 const st = (status, steps) => ({
   status,
@@ -56,5 +56,20 @@ describe("simple run view", () => {
     expect(mood(st("review", []), null, 1, 0, 0).hot).toBe(true);
     expect(mood(st("done", []), null, 30000, 60000, 0).line).toMatch(/quicker than usual/);
     expect(mood(st("failed", []), null, 1, 0, 0).art).toBe("🙈");
+  });
+});
+
+describe("where the run is", () => {
+  it("names the step a failed run stopped at, not 'Getting ready'", () => {
+    const r = st("failed", [{ status: "done" }, { status: "failed", title: "Publish" }]);
+    expect(whereNow(r, undefined)).toBe("Failed at Publish");
+  });
+  it("says a finished, stopped or interrupted run has ended", () => {
+    expect(whereNow(st("done", [{ status: "done" }]))).toBe("Finished");
+    expect(whereNow(st("stopped", [{ status: "done" }]))).toBe("Stopped");
+    expect(whereNow(st("interrupted", [{ status: "done" }]))).toBe("Stopped part way");
+  });
+  it("still says what a running run is doing", () => {
+    expect(whereNow(st("running", []), undefined)).toBe("Getting ready");
   });
 });

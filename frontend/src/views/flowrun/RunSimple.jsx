@@ -49,6 +49,26 @@ export function leftMs(st, elapsed, usual) {
   return (elapsed / p) * (1 - p);
 }
 
+// "Where we are" for a run that has ended, in plain words; null while it is
+// still going. A failed run used to read "Getting ready" here, because no
+// step is running once it has stopped.
+const ENDED = ["done", "failed", "stopped", "interrupted"];
+export function whereNow(st, cur) {
+  switch (st.status) {
+    case "done":
+      return "Finished";
+    case "failed": {
+      const bad = workSteps(st).find((s) => s.status === "failed");
+      return bad ? `Failed at ${bad.title}` : "Failed";
+    }
+    case "stopped":
+      return "Stopped";
+    case "interrupted":
+      return "Stopped part way";
+  }
+  return doing(cur, st);
+}
+
 // a step in plain words
 function doing(s, st) {
   if (!s) return st.status === "scheduled" ? "Waiting for its start time" : "Getting ready";
@@ -188,8 +208,8 @@ export function RunSimple({ st, runs, onDetails }) {
       <div className="frs-facts">
         <div>
           <small className="muted">Where we are</small>
-          <b>{st.status === "done" ? "Finished" : doing(cur, st)}</b>
-          {steps.length > 0 && st.status !== "done" && (
+          <b>{whereNow(st, cur)}</b>
+          {steps.length > 0 && !ENDED.includes(st.status) && (
             <small className="muted">
               Step {Math.max(1, Math.min(idx, steps.length))} of {steps.length} · {pct}%
             </small>
