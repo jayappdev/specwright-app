@@ -51,6 +51,7 @@ export function StepList({ allDone, cur, i, keep, mv, rail, wf }) {
                 </>
               )}
               <code>{s.cmd}</code>
+              {S.appearance.skin === "spatial" && <small className="wf-step-state">{STATE_LABEL[ks]}</small>}
             </span>
           </button>
         );

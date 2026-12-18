@@ -908,12 +908,19 @@ export function RunView({ st }) {
         </div>
       </header>
       <ChatRunNote st={st} />
-      {/* a step waiting for you comes first, above the graph, in this style */}
-      {spatial && st.status === "review" && st.review && <Review st={st} />}
+      {/* in this style a step waiting for you sits beside the graph, over
+          the run's numbers (wireframe "Runs · Review"); under it when narrow */}
       {spatial && (
         <div className="rg-wrap">
           <RunGraph st={st} onPick={(id) => pickStep(id, setDetails)} />
-          <RunStats st={st} />
+          {st.status === "review" && st.review ? (
+            <div className="rg-side">
+              <Review st={st} />
+              <RunStats st={st} />
+            </div>
+          ) : (
+            <RunStats st={st} />
+          )}
         </div>
       )}
       {!details && <RunSimple st={st} runs={r.runs} onDetails={() => setDetails(true)} />}

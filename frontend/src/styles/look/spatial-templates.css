@@ -152,11 +152,58 @@
   color: #fff;
 }
 
-/* Library › Files (plan 7.7): the open file is a floating panel beside the
-   tree, as in the wireframe. */
-:root[data-skin="spatial"] .main[data-view="files"] .files > .fview {
+/* Library › Files and Activity › History (plans 7.7, 7.8): the open file
+   or run is a floating panel beside the list, as in the wireframes. */
+:root[data-skin="spatial"] .main[data-view="files"] .files > .fview,
+:root[data-skin="spatial"] .hist > .fview {
   background: var(--sp-panel);
   border-radius: var(--sp-r-panel);
   box-shadow: var(--sp-shadow);
   padding: 16px 18px;
+}
+
+/* Library › Skills (plan 7.5): the Gallery template. Skills are cards in a
+   grid; an open one (its versions and files) takes the whole row. */
+:root[data-skin="spatial"] .sk-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+:root[data-skin="spatial"] .sk-list > .sk-card {
+  margin: 0;
+  min-width: 0;
+}
+:root[data-skin="spatial"] .sk-list > .sk-card.open {
+  grid-column: 1 / -1;
+}
+:root[data-skin="spatial"] .sk-row {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  align-items: flex-start;
+  min-height: 64px;
+}
+:root[data-skin="spatial"] .sk-list .sk-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 8px;
+  text-align: left;
+}
+:root[data-skin="spatial"] .sk-list .sk-row > .sk-note {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  white-space: normal;
+  overflow: visible;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+:root[data-skin="spatial"] .hist > .fview .transcript {
+  border: 0;
+  background: var(--sp-sunken);
+  border-radius: var(--sp-r-card);
+}
+:root[data-skin="spatial"] .hist > .fview .view-head h1 {
+  font-size: 20px;
+  font-weight: 800;
 }

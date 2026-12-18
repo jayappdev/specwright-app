@@ -168,6 +168,7 @@
 @import "./styles/look/spatial-windows.css" layer(look);
 @import "./styles/look/spatial-home.css" layer(look);
 @import "./styles/look/spatial-board.css" layer(look);
+@import "./styles/look/spatial-chat.css" layer(look);
 @import "./styles/look/spatial-spec.css" layer(look);
 @import "./styles/look/spatial-settings.css" layer(look);
 @import "./styles/look/spatial-help.css" layer(look);

@@ -45,3 +45,21 @@ Buttons in light mode use #C2410C, not the brighter #EA580C, because white text 
 - **Spec › Run (plan 5.7).** The run panel is a drawer along the foot of the step: a bar with the run's state that stays in view as you scroll, raised to show the panel (`RunDrawer` in `views/Workflow.jsx`). It starts raised once the step runs or has run, and remembers a raise or a lower.
 - **Library › Files (plan 7.7).** The open file is a panel beside the tree.
 - **The rail.** In this style the rail starts narrow, an icon with a short label under each, as in the wireframes; "Show labels" widens it, and your choice holds.
+
+## The rest of the screens
+
+- **Spec › Run.** What waits on you (the gate, open questions) sits in a column beside the step's cards (`Split` in `views/Workflow.jsx`); the column hides when nothing waits and stacks above the cards in a narrow pane. The step list is a panel; opened in full, each step shows its state under its title.
+- **Kind of work.** In this style "What are you working on?" opens by itself on Run only, so Setup, Input and what the work made keep their screen; the chip opens it anywhere, and in a narrow window it shows the kind alone.
+- **Spec › Requirements.** The header is a strip; the requirements are rows of one panel with their actions quiet until you point at a row; the documents panel sits beside it.
+- **Runs › review.** The step waiting for you is a column beside the graph, the run's numbers under it; its tabs are one row of pills.
+- **Chats and Ask AI.** The list, the conversation and Context are three floating panels (`styles/look/spatial-chat.css`).
+- **Library › Skills.** Skills are cards in a grid; an open one takes the whole row.
+- **Activity › History.** The open run is a panel beside the list.
+- **The rail.** The narrow rail shows "Spec" for Spec workflow and "Labels" for the button that widens it, so no word is cut off.
+
+## Requirements table, Setup stepper and run tabs
+
+- **Spec › Requirements as a table.** The requirements and success criteria are short rows: id, the text (two lines at most), kind and how many problems. Click a row (or its id, with the keyboard) and the whole item opens in the side panel over the documents, with its problems, Capitalise and Mark obsolete, so nothing the list did is lost. When the panels stack (900 px and under), the item opens under its row. `ReqTable` in `views/Requirements.jsx`. Traceability and Record are unchanged.
+- **Spec › Setup as a stepper.** The sections are one numbered row over the content (wireframe `spec-setup`): the steps before the one shown are ticked off in green, the one shown is in the accent. Under 1,500 px only the shown step has its name (the others have it as a tooltip, and screen readers read every name). "Show all sections" sits at the row's end, and the Back and Next buttons are a panel under the section.
+- **Spec › Run.** Raised, the run drawer sits in place under the cards instead of over them, and comes into view; lowered, its bar still follows you. In the side column the gate's buttons wrap, the main one across the column.
+- **Activity › History.** The open run's tabs (Now, Activity, Files changed, Debug) are a row of pills, as in Runs › review. They show for a run with recorded events.

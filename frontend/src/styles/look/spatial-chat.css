@@ -1,0 +1,48 @@
+/* Spatial canvas: Chats and Ask AI as the Conversation template (plans
+   6.12 and 6.13, wireframes "Flows · Chats" and "Flows · Ask AI"). The
+   list, the conversation and Context are three floating panels; the
+   composer is a raised card at the foot of the conversation. */
+:root[data-skin="spatial"] .files.chats > .chat-main,
+:root[data-skin="spatial"] .files.chats > .chat-panel {
+  background: var(--sp-panel);
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  min-height: 0;
+  overflow: hidden;
+  animation: sp-scale-in 0.22s var(--sp-ease);
+}
+:root[data-skin="spatial"] .files.chats > .chat-panel {
+  overflow: auto;
+  padding: 14px 14px 18px;
+  transform-origin: right center;
+}
+:root[data-skin="spatial"] .files.chats {
+  column-gap: var(--gap, 16px);
+}
+:root[data-skin="spatial"] .chat-head {
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-skin="spatial"] .chat-msg.chat-user > * {
+  border-radius: 14px 14px 4px 14px;
+}
+:root[data-skin="spatial"] .chat-composer {
+  padding: 10px 14px 14px;
+  border-top: 0;
+  background: transparent;
+}
+:root[data-skin="spatial"] .chat-compose-card {
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-shadow);
+}
+:root[data-skin="spatial"] .ctx-sec {
+  border-color: var(--sp-line);
+}
+:root[data-skin="spatial"] .ctx-h {
+  font-weight: 700;
+}
+/* the empty conversation: a centred start card */
+:root[data-skin="spatial"] .chat-main .empty {
+  border: 0;
+}
