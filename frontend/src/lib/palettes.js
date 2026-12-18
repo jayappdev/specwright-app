@@ -317,6 +317,13 @@ export const EXTRA_SKINS = [
     family: "copilot",
     note: "Copilot's look: Mona Sans, soft rounded panels, gradient primary buttons, a glowing focus ring.",
   },
+  {
+    id: "spatial",
+    name: "Spatial canvas",
+    family: "spatial",
+    isNew: true,
+    note: "The new look: a dotted canvas, floating panels, a floating rail and top bar, one orange accent, Manrope.",
+  },
 ];
 
 const SYSTEM_UI = `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
@@ -330,6 +337,7 @@ export const UI_FONTS = [
   { id: "inter", name: "Inter", stack: `"Inter Variable", ${SYSTEM_UI}` },
   { id: "roboto", name: "Roboto", stack: `"Roboto Variable", Roboto, ${SYSTEM_UI}` },
   { id: "mona", name: "Mona Sans", stack: `"Mona Sans Variable", ${SYSTEM_UI}` },
+  { id: "manrope", name: "Manrope", stack: `"Manrope Variable", ${SYSTEM_UI}` },
 ];
 export const CODE_FONTS = [
   { id: "", name: "Style default" },

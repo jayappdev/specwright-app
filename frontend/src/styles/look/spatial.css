@@ -1,0 +1,513 @@
+/* ---- Spatial canvas style ([data-skin="spatial"]) ----------------------------
+   The new look (docs/design/spatial-canvas.md): a dotted canvas, panels that
+   float on it with a soft shadow, a floating rail and top bar, one accent,
+   Manrope for words and JetBrains Mono for code. This layer comes after the
+   shell layer, so it can move the shell; every rule is scoped to the style,
+   so with any other style nothing here applies.
+   Colours stay theme variables: lib/spatial.js swaps in the warm palette for
+   the plain themes, and every --sp-* token below is worked out from the
+   theme, so high contrast and colour-blind themes keep their colours. */
+
+:root[data-skin="spatial"] {
+  --font-ui: "Manrope Variable", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
+  --radius: 8px;
+  --gap: 16px;
+  --pad: 24px;
+  --row-pad: 7px;
+
+  --sp-canvas: var(--bg);
+  --sp-dot: color-mix(in srgb, var(--fg) 13%, var(--bg));
+  --sp-panel: var(--surface);
+  --sp-sunken: color-mix(in srgb, var(--fg) 4%, var(--surface));
+  --sp-line: var(--border);
+  --sp-strong: var(--input-border);
+  --sp-accent: var(--focus);
+  --sp-accent-text: var(--link);
+  --sp-accent-soft: var(--select-bg);
+  --sp-accent-line: color-mix(in srgb, var(--focus) 35%, var(--surface));
+  --sp-ok-soft: color-mix(in srgb, var(--ok) 14%, var(--surface));
+  --sp-warn-soft: color-mix(in srgb, var(--warn) 16%, var(--surface));
+  --sp-bad-soft: color-mix(in srgb, var(--error) 14%, var(--surface));
+  --sp-info-soft: color-mix(in srgb, var(--info) 14%, var(--surface));
+  --sp-shadow: 0 1px 2px rgb(28 25 23 / 0.06), 0 10px 30px rgb(28 25 23 / 0.1);
+  --sp-shadow-lift: 0 2px 4px rgb(28 25 23 / 0.08), 0 16px 36px rgb(28 25 23 / 0.14);
+  --sp-shadow-window: 0 24px 60px rgb(0 0 0 / 0.25);
+  --sp-scrim: rgb(28 25 23 / 0.28);
+  --sp-r-card: 12px;
+  --sp-r-panel: 14px;
+  --sp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-skin="spatial"][data-mode="dark"] {
+  --sp-shadow: 0 0 0 1px var(--border), 0 12px 32px rgb(0 0 0 / 0.5);
+  --sp-shadow-lift: 0 0 0 1px var(--input-border), 0 16px 36px rgb(0 0 0 / 0.55);
+  --sp-shadow-window: 0 0 0 1px var(--input-border), 0 24px 60px rgb(0 0 0 / 0.6);
+  --sp-scrim: rgb(0 0 0 / 0.55);
+}
+/* high contrast: a 2 px outline instead of a shadow */
+:root[data-skin="spatial"][data-theme*="high-contrast"] {
+  --sp-shadow: 0 0 0 2px var(--border);
+  --sp-shadow-lift: 0 0 0 2px var(--focus);
+  --sp-shadow-window: 0 0 0 2px var(--fg);
+}
+
+/* ---- type ---- */
+:root[data-skin="spatial"] body {
+  font-size: calc(var(--font-size) + 1px);
+  line-height: 1.45;
+}
+:root[data-skin="spatial"] h1 {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+:root[data-skin="spatial"] h3 {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+:root[data-skin="spatial"] h4 {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* ---- the canvas and the shell ---- */
+:root[data-skin="spatial"] body,
+:root[data-skin="spatial"] .app {
+  background-color: var(--sp-canvas);
+  background-image: radial-gradient(var(--sp-dot) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+:root[data-skin="spatial"] .app {
+  grid-template-columns: 76px 1fr;
+  grid-template-rows: 1fr 26px;
+  column-gap: 16px;
+  padding: 16px 16px 0;
+}
+:root[data-skin="spatial"] .app.rail-open {
+  grid-template-columns: var(--rail-w, 220px) 1fr;
+}
+:root[data-skin="spatial"] .app.runner-mode,
+:root[data-skin="spatial"] .app:has(> .main-full) {
+  padding: 0;
+}
+
+/* the rail: one floating panel */
+:root[data-skin="spatial"] .activity {
+  background: var(--sp-panel);
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow);
+  padding: 10px 6px;
+  gap: 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  animation: sp-scale-in 0.28s var(--sp-ease) both;
+}
+:root[data-skin="spatial"] .activity-group,
+:root[data-skin="spatial"] .activity-tools {
+  border-top: 0;
+  padding: 4px 0;
+}
+:root[data-skin="spatial"] .activity-tools {
+  border-top: 1px solid var(--sp-line);
+  margin-top: 4px;
+}
+:root[data-skin="spatial"] .activity-label {
+  display: none;
+}
+/* icon and a short label under it, like the wireframe's rail */
+:root[data-skin="spatial"] .app:not(.rail-open) .activity-btn {
+  width: 62px;
+  height: auto;
+  min-height: 48px;
+  padding: 7px 0 6px;
+  margin: 1px 0;
+  border: 0;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--muted);
+}
+:root[data-skin="spatial"] .app:not(.rail-open) .activity-btn svg {
+  width: 19px;
+  height: 19px;
+}
+:root[data-skin="spatial"] .app:not(.rail-open) .activity-text {
+  display: block;
+  max-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .app:not(.rail-open) .activity-text kbd {
+  display: none;
+}
+:root[data-skin="spatial"] .activity-btn:hover {
+  background: var(--sp-sunken);
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .activity-btn.active,
+:root[data-skin="spatial"] .app.rail-open .activity .activity-btn.active {
+  background: var(--sp-accent-soft);
+  color: var(--sp-accent-text);
+  box-shadow: none;
+  border-left: 0;
+}
+:root[data-skin="spatial"] .activity-btn.active svg {
+  color: var(--sp-accent);
+}
+:root[data-skin="spatial"] .app.rail-open .activity .activity-btn {
+  height: 36px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+:root[data-skin="spatial"] .activity-dot {
+  top: 6px;
+  right: 12px;
+  box-shadow: 0 0 0 2px var(--sp-panel);
+}
+:root[data-skin="spatial"] .activity-count {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+}
+:root[data-skin="spatial"] .app.rail-open .activity .activity-count {
+  position: static;
+}
+:root[data-skin="spatial"] .brand-mark {
+  margin: 0 auto 6px;
+}
+
+/* the main area: content floats on the canvas; the section's top bar is a
+   floating panel; everything inside keeps its own layout */
+:root[data-skin="spatial"] .main {
+  background: transparent;
+  border-radius: var(--sp-r-panel) var(--sp-r-panel) 0 0;
+}
+:root[data-skin="spatial"] .section-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 52px;
+  margin: 0 0 16px;
+  padding: 0 8px 0 16px;
+  gap: 10px;
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-shadow);
+  animation: sp-scale-in 0.28s var(--sp-ease) both;
+}
+:root[data-skin="spatial"] .section-tabs-title {
+  font-size: 15px;
+  font-weight: 800;
+  border-right: 0;
+  padding-right: 4px;
+}
+:root[data-skin="spatial"] .section-tabs-list {
+  align-self: center;
+  gap: 2px;
+}
+:root[data-skin="spatial"] .section-tab {
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  margin: 0;
+  border-radius: 9px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+:root[data-skin="spatial"] .section-tab:hover {
+  background: var(--sp-sunken);
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .section-tab.on {
+  background: var(--sp-sunken);
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .section-tab-after {
+  font-weight: 600;
+}
+:root[data-skin="spatial"] .section-tab-num {
+  background: var(--sp-sunken);
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .section-tab.on .section-tab-num {
+  background: var(--sp-accent);
+  color: var(--btn-fg);
+}
+:root[data-skin="spatial"] .section-tab-first-after {
+  margin-left: 9px;
+}
+:root[data-skin="spatial"] .section-tab-first-after::before {
+  left: -6px;
+}
+
+/* the top bar's own parts: the title of a screen without tabs, search and
+   the open folder (App.jsx TopBar, TopTools) */
+:root[data-skin="spatial"] .topbar .section-tabs-title {
+  margin: 0;
+  display: block;
+}
+:root[data-skin="spatial"] .top-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+:root[data-skin="spatial"] .top-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  width: 210px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--sp-sunken);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+}
+:root[data-skin="spatial"] .top-search:hover {
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .top-search svg {
+  width: 15px;
+  height: 15px;
+}
+:root[data-skin="spatial"] .top-search kbd {
+  margin-left: auto;
+  font: 600 11px/1 var(--font-mono);
+  padding: 3px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--sp-line);
+  background: var(--sp-panel);
+}
+:root[data-skin="spatial"] .top-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+}
+:root[data-skin="spatial"] .top-folder span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-skin="spatial"] .top-folder svg {
+  color: var(--muted);
+  flex: none;
+}
+/* the rail's Search moves to the top bar, where there is one */
+:root[data-skin="spatial"] .app:has(.section-tabs) .activity-tools .activity-btn[aria-label^="Search"] {
+  display: none;
+}
+
+/* the status bar: a quiet line on the canvas */
+:root[data-skin="spatial"] .statusbar {
+  grid-column: 2;
+  background: transparent;
+  border-top: 0;
+  color: var(--muted);
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+/* ---- panels, cards, controls ---- */
+:root[data-skin="spatial"] .card {
+  border-radius: var(--sp-r-card);
+  border-color: var(--sp-line);
+  background: var(--sp-panel);
+  padding: 14px 16px;
+}
+:root[data-skin="spatial"] .view > .card,
+:root[data-skin="spatial"] .home .card {
+  box-shadow: var(--sp-shadow);
+  border-color: transparent;
+}
+:root[data-skin="spatial"] .btn {
+  border-radius: 8px;
+  padding: 6px 14px;
+  min-height: 34px;
+  font-weight: 700;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s var(--sp-ease);
+}
+:root[data-skin="spatial"] .btn.secondary {
+  background: var(--sp-panel);
+  border-color: var(--sp-strong);
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .btn.secondary:hover:not(:disabled) {
+  background: var(--sp-sunken);
+}
+:root[data-skin="spatial"] .btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+:root[data-skin="spatial"] .icon-btn {
+  border-radius: 8px;
+}
+:root[data-skin="spatial"] input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+:root[data-skin="spatial"] select,
+:root[data-skin="spatial"] textarea {
+  border-radius: 8px;
+  border-color: var(--sp-strong);
+}
+:root[data-skin="spatial"] input:focus,
+:root[data-skin="spatial"] select:focus,
+:root[data-skin="spatial"] textarea:focus {
+  outline: none;
+  border-color: var(--sp-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sp-accent) 22%, transparent);
+}
+:root[data-skin="spatial"] .chip,
+:root[data-skin="spatial"] .stepchip,
+:root[data-skin="spatial"] .badge,
+:root[data-skin="spatial"] .pill {
+  border-radius: 999px;
+}
+:root[data-skin="spatial"] .badge,
+:root[data-skin="spatial"] .pill {
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .chip[aria-pressed="true"] {
+  background: var(--sp-accent-soft);
+  border-color: var(--sp-accent-line);
+  color: var(--fg);
+}
+:root[data-skin="spatial"] .banner {
+  border-radius: var(--sp-r-card);
+}
+:root[data-skin="spatial"] .tree-item,
+:root[data-skin="spatial"] .run-item {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] .tree-item.active,
+:root[data-skin="spatial"] .run-item.active {
+  background: var(--sp-accent-soft);
+}
+:root[data-skin="spatial"] .tabs .tab {
+  border-radius: 9px 9px 0 0;
+  font-weight: 700;
+}
+:root[data-skin="spatial"] .seg {
+  background: var(--sp-sunken);
+  border-radius: 10px;
+  padding: 2px;
+}
+:root[data-skin="spatial"] .code,
+:root[data-skin="spatial"] .transcript {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] code,
+:root[data-skin="spatial"] .inline-code {
+  border-radius: 6px;
+}
+
+/* ---- windows, menus, toasts: they come from where they open ---- */
+:root[data-skin="spatial"] .modal-scrim {
+  background: var(--sp-scrim);
+  backdrop-filter: none;
+  animation: sp-fade 0.24s ease-out both;
+}
+:root[data-skin="spatial"] .modal,
+:root[data-skin="spatial"] .cmd {
+  border: 0;
+  border-radius: var(--sp-r-panel);
+  box-shadow: var(--sp-shadow-window);
+  animation: sp-scale-in 0.24s var(--sp-ease) both;
+}
+:root[data-skin="spatial"] .cmd-input {
+  padding: 14px 16px;
+  font-size: 15px;
+}
+:root[data-skin="spatial"] .cmd-list li {
+  border-radius: 10px;
+}
+:root[data-skin="spatial"] .cmd-list li.on {
+  background: var(--sp-accent-soft);
+}
+:root[data-skin="spatial"] .toast {
+  right: auto;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  z-index: 50;
+}
+:root[data-skin="spatial"] .toast > * {
+  border: 0;
+  border-radius: var(--sp-r-card);
+  background: var(--sp-panel);
+  color: var(--fg);
+  box-shadow: var(--sp-shadow-window);
+  animation: sp-rise 0.32s var(--sp-ease) both;
+}
+
+/* ---- motion: only what explains a change ---- */
+@keyframes sp-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes sp-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="spatial"] *,
+  :root[data-skin="spatial"] *::before,
+  :root[data-skin="spatial"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- narrow windows: the rail stays, gaps shrink ---- */
+@media (max-width: 1099px) {
+  :root[data-skin="spatial"] .app {
+    column-gap: 10px;
+    padding: 10px 10px 0;
+  }
+  :root[data-skin="spatial"] .section-tabs {
+    margin-bottom: 10px;
+  }
+  :root[data-skin="spatial"] .topbar .section-tabs-title {
+    display: block;
+  }
+  /* search shrinks to its icon */
+  :root[data-skin="spatial"] .top-search {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  :root[data-skin="spatial"] .top-search-text,
+  :root[data-skin="spatial"] .top-search kbd {
+    display: none;
+  }
+}

@@ -1,13 +1,14 @@
 /* The app's styles, in cascade layers: a later layer wins over an earlier
    one whatever the selectors' specificity. Skins restyle the base and app
    styles; component and view styles (sizes for a particular place) win over
-   a skin; the shell (layout of the window) wins over everything.
+   a skin; the shell (layout of the window) wins over all of those, and the
+   look layer (the Spatial canvas style, which moves the shell) over that.
    Colors come only from theme variables (themes.generated.js).
    Each layer is a folder under styles/, one file per feature, imported
    below in cascade order: within a layer a later file wins a tie, so keep
    the order. Unlayered rules (tool-share.css, and utilities.css, which
    stands in for inline styles) win over every layer. */
-@layer base, app, skins, components, flow-designer, activity, runs, metrics, report, shell;
+@layer base, app, skins, components, flow-designer, activity, runs, metrics, report, shell, look;
 @import "./styles/base/tokens.css" layer(base);
 @import "./styles/base/shell.css" layer(base);
 @import "./styles/base/views.css" layer(base);
@@ -159,5 +160,6 @@
 @import "./styles/shell/keys-sheet.css" layer(shell);
 @import "./styles/shell/splash.css" layer(shell);
 @import "./styles/shell/files-fold.css" layer(shell);
+@import "./styles/look/spatial.css" layer(look);
 @import "./styles/tool-share.css";
 @import "./styles/utilities.css";

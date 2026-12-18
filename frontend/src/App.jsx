@@ -414,6 +414,8 @@ export function App() {
   const view = viewOf(S.view) || VIEWS[0];
   const sec = sectionOf(S.view);
   if (sec) lastTab[sec] = S.view;
+  // the Spatial canvas style gives every screen a floating top bar
+  const spatial = S.appearance.skin === "spatial";
   // a section's tabs, above its screen (not while a flow is open in the
   // designer, or in a runner window: they use the whole window)
   const tabs = sec && !S.runner && !(S.view === "flows" && S.fl?.flow) ? SECTIONS[sec] : null;
@@ -557,10 +559,11 @@ export function App() {
             className="rail-handle"
           />
         )}
-        <main className={"main" + (tabs ? " has-tabs" : "")} data-view={S.view}>
+        <main className={"main" + (tabs || spatial ? " has-tabs" : "")} data-view={S.view}>
           {tabs && (
             <SectionTabs sec={tabs} wf={wf} cur={cur} allDone={allDone} gate={gate} flowWait={flowWait} />
           )}
+          {!tabs && spatial && !(S.view === "flows" && S.fl?.flow) && <TopBar title={placeLabel(view.id)} />}
           {tabs === SECTIONS.spec && <WorkKindWizard />}
           {tabs ? (
             // the selected section tab's panel (SectionTabs idBase "sec")
@@ -823,7 +826,52 @@ function SectionTabs({ sec, wf, cur, allDone, gate, flowWait }) {
         }}
       />
       {sec === SECTIONS.spec && <WorkKindChip />}
+      {S.appearance.skin === "spatial" && <TopTools />}
     </nav>
+  );
+}
+
+// TopBar: the Spatial canvas style's bar above a screen that has no section
+// tabs (Home, Settings, Admin): where you are, and the same tools as beside
+// the tabs.
+function TopBar({ title }) {
+  return (
+    <nav className="section-tabs topbar" aria-label={title}>
+      <h2 className="section-tabs-title">{title}</h2>
+      <TopTools />
+    </nav>
+  );
+}
+
+// TopTools: search (the command palette) and the open folder, at the right
+// of the top bar. They do what the rail's Search and the status bar's folder
+// do, where the wireframes put them.
+function TopTools() {
+  const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform || navigator.userAgent);
+  return (
+    <div className="top-tools">
+      <button
+        className="top-search"
+        title="Search views, flows, chats, tools, runs, files and actions"
+        aria-label="Search or do"
+        aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
+        onClick={openPalette}
+      >
+        <Icon.search />
+        <span className="top-search-text">Search or do</span>
+        <kbd>{mac ? "⌘K" : "Ctrl+K"}</kbd>
+      </button>
+      {S.ws && (
+        <button
+          className="btn secondary top-folder"
+          title={S.ws.root + " · open Spec workflow › Input"}
+          onClick={() => go("inputs")}
+        >
+          <Icon.folder />
+          <span>{S.ws.root.split(/[\\/]/).filter(Boolean).pop()}</span>
+        </button>
+      )}
+    </div>
   );
 }
 

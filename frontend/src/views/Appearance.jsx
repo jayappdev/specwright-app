@@ -230,7 +230,10 @@ export function Appearance() {
                       checked={a.skin === s.id}
                       onChange={() => set("skin", s.id)}
                     />
-                    <b>{s.name}</b>
+                    <b>
+                      {s.name}
+                      {s.isNew && <span className="badge badge-new">New</span>}
+                    </b>
                     <span className="muted">{s.note}</span>
                     <span className="sample-row" aria-hidden="true">
                       <span className="sample-btn">Run</span>
@@ -326,8 +329,8 @@ export function Appearance() {
                 </span>
               </div>
               <p className="muted u-mt6">
-                Roboto, Roboto Mono, Mona Sans, Inter and JetBrains Mono ship with the app (SIL Open Font
-                License), so they work offline.
+                Roboto, Roboto Mono, Mona Sans, Inter, Manrope and JetBrains Mono ship with the app (SIL Open
+                Font License), so they work offline.
               </p>
             </div>
           </>
