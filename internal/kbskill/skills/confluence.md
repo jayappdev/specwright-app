@@ -54,21 +54,26 @@ To bring it together:
    topic or a part of it, as knowledge sections, and keep it exact. Note
    what the page calls things: another page may use another word for the
    same thing.
-2. **One place for each fact.** Organise by the topic's own hierarchy (a
-   capability and its sub-capabilities and entities, or a system and its
-   components), never page by page. Where pages use different words for
-   the same thing, use the most common one and give the others under Key
-   terms.
+2. **Entries, not pages.** Write what the pages say as knowledge entries,
+   following "Knowledge skill: knowledge entries" below: plan the topic's
+   parts, give each part one entry of the type that fits it (a policy, a
+   process, a system, a term…), and write each with its type's template,
+   exactly. Organise by the topic's own parts, never page by page. Where
+   pages use different words for the same thing, use the most common one
+   and give the others as synonyms or under the entry they belong to.
 3. **Merge, do not repeat.** Say once what several pages say; keep every
    distinct fact, number, condition, exception, step and name.
-4. **Sources.** Under each section, the pages it comes from, as links.
+4. **Sources.** Each entry's `source` is `Confluence: <topic>`, and its
+   `## Sources` section lists the pages it comes from, as Markdown links
+   with their version dates.
 5. **Conflicts.** Where pages disagree (another number, rule, owner, step
    or name for the same thing), keep each version with its page and its
-   date, in a section "Conflicting information"; say which is newer, but do
-   not choose for the reader.
-6. **Gaps.** Questions about the topic the pages leave open, or answer only
-   in part, in a section "Gaps": they are what to ask the owners.
-7. **Nothing added.** What no page says is not in the document, however
+   date, in the entry it belongs to; say which is newer, but do not choose
+   for the reader. List each disagreement for the person as well.
+6. **Gaps.** A required section no page fills says `Not stated in
+   source.`. List the questions the pages leave open for the person: they
+   are what to ask the owners.
+7. **Nothing added.** What no page says is not in the entries, however
    likely it seems.
 
 ## Writing a page

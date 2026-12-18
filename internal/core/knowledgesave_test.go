@@ -59,3 +59,22 @@ func TestSaveKnowledgeTool(t *testing.T) {
 		t.Fatalf("a failed call made a knowledge base: %+v", kbs)
 	}
 }
+
+// check only checks: what the templates refuse fails with what to fix, what
+// passes is said to pass, and neither saves a thing.
+func TestSaveKnowledgeToolCheckSavesNothing(t *testing.T) {
+	h, _ := flowHub(t)
+	root := h.Root()
+	call := func(a map[string]any) (string, error) { return h.tools.Call(context.Background(), "save_knowledge", a) }
+	broken := strings.Replace(twoEntries, "## Rule\n- R1: A refund request must be made within 30 days of purchase.\n\n", "", 1)
+	if _, err := call(map[string]any{"kb": "Refunds", "content": broken, "check": true}); err == nil || !strings.Contains(err.Error(), "Rule") {
+		t.Fatal("a refused entry must fail with what to fix:", err)
+	}
+	out, err := call(map[string]any{"kb": "Refunds", "content": twoEntries, "check": true})
+	if err != nil || !strings.Contains(out, "All 2 entries pass") {
+		t.Fatal(out, err)
+	}
+	if len(savedEntries(root)) != 0 || len(h.loadKBs(root)) != 0 {
+		t.Fatal("check must save nothing")
+	}
+}

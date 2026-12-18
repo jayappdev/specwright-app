@@ -97,7 +97,12 @@ func batchRequests(a args) ([]args, error) {
 		}
 	}
 	var out []args
-	if list, ok := a["requests"].([]any); ok && len(list) > 0 {
+	if list, ok := a["requests"].([]any); ok && len(list) == 0 {
+		// An empty list on purpose is nothing to send, not a mistake: a flow
+		// step that builds its requests (the links still to follow, say) can
+		// find none, and the flow goes on with no answers.
+		return nil, nil
+	} else if ok {
 		for i, r := range list {
 			switch x := r.(type) {
 			case string:

@@ -149,7 +149,7 @@ var registry = []Tool{
 			"from":        p("integer", "Where read goes on"),
 		})},
 	{Name: "save_knowledge", Title: "Save to a knowledge base", Group: "edit", run: saveKnowledge,
-		Desc: "Save something worth keeping into one of the project's knowledge bases, so later runs, chats and flows can find it with search_knowledge. `content` is knowledge entries: one topic each, of one type (decision, meeting-summary, incident, policy, business-rule, how-to, process, runbook, system, interface, data-dictionary, reference, profile, concept, term), each starting with a `---` metadata block (id: new-1, title, type, status: draft, owner, tags, updated, source, and its kind's own fields) and then exactly its type's headings, from ## Summary to ## Sources. Call first with `templates: true` (and no content) to get the templates and how to choose a type; entries that do not follow them are not saved and the answer says what to fix. `paths` adds the project's own files or folders (e.g. docs/, README.md) as its sources. `kb` names an existing knowledge base (its id or name); a name that matches none makes a new one (give it a `description`). The knowledge base is indexed straight away. Save only what the person asked to keep or will want again, never secrets.",
+		Desc: "Save something worth keeping into one of the project's knowledge bases, so later runs, chats and flows can find it with search_knowledge. `content` is knowledge entries: one topic each, of one type (decision, meeting-summary, incident, policy, business-rule, how-to, process, runbook, system, interface, data-dictionary, reference, profile, concept, term), each starting with a `---` metadata block (id: new-1, title, type, status: draft, owner, tags, updated, source, and its kind's own fields) and then exactly its type's headings, from ## Summary to ## Sources. Call first with `templates: true` (and no content) to get the templates and how to choose a type; entries that do not follow them are not saved and the answer says what to fix. `paths` adds the project's own files or folders (e.g. docs/, README.md) as its sources. `kb` names an existing knowledge base (its id or name); a name that matches none makes a new one (give it a `description`). The knowledge base is indexed straight away. `check: true` only checks the entries and saves nothing. `replace: true` replaces the entries an earlier save with the same `title` made in that knowledge base, keeping their ids. Save only what the person asked to keep or will want again, never secrets.",
 		Schema: obj(map[string]any{
 			"kb":          p("string", "The knowledge base: an existing one's id or name, or a new one's name"),
 			"content":     p("string", "Knowledge entries in the templates, one after another, each starting with its --- metadata block"),
@@ -157,6 +157,8 @@ var registry = []Tool{
 			"title":       p("string", "Where the knowledge came from (each entry's source when it names none), e.g. the conversation's subject"),
 			"paths":       arr(p("string", "path"), "Project files or folders to add, relative to the project root"),
 			"description": p("string", "A new knowledge base: what it holds (the AI reads it to decide when to search it)"),
+			"check":       p("boolean", "Only check the entries against the templates: nothing is saved, and the answer says what to fix"),
+			"replace":     p("boolean", "Replace the entries an earlier save with the same title made in this knowledge base (their ids are kept)"),
 		}, "kb")},
 	// --- search -----------------------------------------------------------
 	{Name: "file_search", Title: "Find files", Group: "search", ReadOnly: true, run: fileSearch,
@@ -553,7 +555,7 @@ var registry = []Tool{
 		})},
 	// --- other services ------------------------------------------------------
 	{Name: "http_batch", Title: "HTTP requests in a batch", Group: "web", run: httpBatch,
-		Desc: "Send many HTTP requests a few at a time, with a rate limit and retries (busy servers, 429 with Retry-After), and get each answer as JSON. Give requests (addresses, or {url, method, json…}) or url with {{field}} filled from each of items. Shared method, headers, query and auth_secret as in http_request; GET and HEAD run at once, others need approval. fields keeps only those parts of each JSON answer.",
+		Desc: "Send many HTTP requests a few at a time, with a rate limit and retries (busy servers, 429 with Retry-After), and get each answer as JSON. Give requests (addresses, or {url, method, json…}) or url with {{field}} filled from each of items. Shared method, headers, query and auth_secret as in http_request; GET and HEAD run at once, others need approval. fields keeps only those parts of each JSON answer. An empty requests list sends nothing and answers with no results.",
 		Schema: obj(map[string]any{
 			"requests":        map[string]any{"type": "array", "description": "The requests: addresses, or objects with url and optionally id, method, query, headers, json, body"},
 			"url":             p("string", "Or: an address with {{field}} for each item, e.g. https://api.example.com/orders/{{id}}"),

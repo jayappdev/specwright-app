@@ -314,18 +314,34 @@ over https; it is never in the flow file or shown to the AI.
   1. has the AI widen the search: the other words pages use for it
      (synonyms, older names, acronyms, the systems and entities involved)
      and the labels they may carry;
-  2. runs a search for each, keeps the pages that match best (a page found
-     by several searches, or with the topic in its title, comes first),
-     and also reads the pages they link to most;
-  3. takes the parts about the topic out of each page, with its source;
-  4. collates them into one knowledge document organised by the topic, not
-     by page: each fact once, its sources under each section, the places
-     where pages disagree under **Conflicting information**, and the open
-     questions under **Gaps**. The run stops for you to check it.
+  2. runs a search for each and keeps the pages that match best (a page
+     found by several searches, or with the topic in its title, comes
+     first);
+  3. follows their links: the pages they link to most (Confluence links,
+     and web links to your site's pages), then the pages those link to,
+     up to **How far to follow links** steps away (2 unless you change it,
+     3 at most), and at most **Pages from their links** pages in all. A
+     page is read once, however many pages link to it;
+  4. reads the pages under the ones the search found: their child pages,
+     and pages further down that mention the topic (at most **Pages under
+     them**; 0 for none);
+  5. takes the parts about the topic out of each page, with its source and
+     how it was found;
+  6. collates them into knowledge entries that follow the template packs
+     (see Knowledge entries above): organised by the topic, not by page,
+     one topic per entry, each of the type that fits it (a policy, a
+     process, a system, a term…), every fact once, and under each entry's
+     **Sources** the pages it comes from;
+  7. saves the entries into the knowledge base you name (made when new)
+     and indexes it. The app checks every entry against its template
+     first: what it refuses goes back to the AI with what to fix, for up
+     to three rounds, and the run stops for you to check the entries.
 
-  The document is saved in the folder you give; add the folder to a
-  knowledge base and index it to search it. What each page gave is in the
-  run's history.
+  The report lists the places where pages disagree and the open
+  questions to ask the owners. The entries are drafts until you set them
+  to active. Running the flow again for the same topic replaces its
+  entries and keeps their ids. What each page gave is in the run's
+  history.
 - **Confluence: write a knowledge page** (`confluence-write.flow.json`):
   give the site, the space key, a page title and a Markdown or text file
   from the project (a condensed document works well). The AI writes the
@@ -392,7 +408,12 @@ it calls `save_knowledge`:
 - `paths`: the project's own files or folders, added as sources (only
   inside the project, never the app's `.codegen` folder);
 - `kb`: an existing knowledge base's id or name; a name that matches none
-  makes a new one, with its `description`.
+  makes a new one, with its `description`;
+- `check: true`: only checks the entries against their templates and
+  saves nothing;
+- `replace: true`: replaces the entries an earlier save with the same
+  `title` made in that knowledge base, keeping their ids (a flow run again
+  for the same topic does this).
 
 The knowledge base is indexed straight away, and shows in
 **Library › Knowledge**. Its files are in the project, in the hidden

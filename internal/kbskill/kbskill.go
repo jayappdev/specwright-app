@@ -95,11 +95,13 @@ const ConfluenceSkillName = "confluence-knowledge"
 
 // ConfluenceSkill is the whole skill, with how to read and write Confluence
 // pages, as a SKILL.md: the importable Confluence flows carry it, so the
-// pages they read and write follow the same format as the app's own.
+// pages they read and write follow the same format as the app's own, and
+// what they collate is saved as knowledge entries in the template packs
+// (EntriesGuide), the way the app saves knowledge itself.
 func ConfluenceSkill() string {
 	return "---\nname: " + ConfluenceSkillName + "\n" +
-		"description: Read Confluence Cloud pages into knowledge, and write knowledge to Confluence pages, as business or technical knowledge with page properties and a section index.\n" +
-		"---\n\n" + Prompt() + "\n\n---\n\n" + page("confluence") + "\n"
+		"description: Read Confluence Cloud pages into knowledge entries that follow the template packs, and write knowledge to Confluence pages, as business or technical knowledge with page properties and a section index.\n" +
+		"---\n\n" + Prompt() + "\n\n---\n\n" + page("confluence") + "\n\n---\n\n" + EntriesGuide() + "\n"
 }
 
 // ---- section markers ----
