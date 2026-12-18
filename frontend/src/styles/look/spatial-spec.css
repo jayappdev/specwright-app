@@ -85,3 +85,78 @@
 :root[data-skin="spatial"] .dz-tiles {
   animation: sp-rise 0.22s var(--sp-ease);
 }
+
+/* ---- Spec › Run: the run panel as a bottom drawer (plan 5.7). The bar
+   stays at the foot of the step while you scroll; raised, the panel opens
+   above it with its own scroll. ---- */
+:root[data-skin="spatial"] .rp-drawer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin-top: 4px;
+  background: var(--sp-panel);
+  border-radius: var(--sp-r-panel) var(--sp-r-panel) 0 0;
+  box-shadow:
+    0 -8px 24px rgb(0 0 0 / 0.08),
+    var(--sp-shadow);
+  flex-shrink: 0;
+}
+:root[data-skin="spatial"] .rp-drawer-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+:root[data-skin="spatial"] .rp-drawer-bar::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: var(--sp-line);
+}
+:root[data-skin="spatial"] .rp-drawer-bar:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: -2px;
+  border-radius: var(--sp-r-panel) var(--sp-r-panel) 0 0;
+}
+:root[data-skin="spatial"] .rp-drawer-hint {
+  margin-left: auto;
+  font-size: 12px;
+}
+:root[data-skin="spatial"] .rp-drawer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+:root[data-skin="spatial"] .rp-drawer-dot.live {
+  background: var(--sp-accent);
+  animation: sp-pulse 1.4s ease-in-out infinite;
+}
+:root[data-skin="spatial"] .rp-drawer-body {
+  max-height: min(60vh, 560px);
+  overflow: auto;
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--sp-line);
+  animation: sp-rise 0.24s var(--sp-ease) both;
+}
+:root[data-skin="spatial"] .rp-drawer-body > .transcript {
+  border: 0;
+}
+@keyframes sp-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}

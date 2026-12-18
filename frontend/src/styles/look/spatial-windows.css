@@ -124,7 +124,9 @@
   border-radius: var(--sp-r-card);
   background: var(--sp-panel);
   padding: 10px 12px;
-  transition: border-color 0.15s, background-color 0.15s;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
 }
 :root[data-skin="spatial"] .qa-opt:hover {
   border-color: color-mix(in srgb, var(--sp-accent) 45%, var(--sp-line));

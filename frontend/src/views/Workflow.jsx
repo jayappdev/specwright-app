@@ -177,8 +177,43 @@ export function Workflow() {
         <StepEditor edit={edit} editable={editable} opts={opts} st={st} />
 
         <ReadyCard canRun={canRun} checks={checks} editable={editable} opts={opts} st={st} state={state} />
-        <RunPanel st={st} evs={evs} running={state === "running"} />
+        {S.appearance.skin === "spatial" ? (
+          <RunDrawer st={st} evs={evs} running={state === "running"} />
+        ) : (
+          <RunPanel st={st} evs={evs} running={state === "running"} />
+        )}
       </div>
     </div>
+  );
+}
+
+// RunDrawer: in Spatial canvas the run panel is a drawer along the bottom
+// of the step (plan 5.7): a bar with the run's state that stays in view,
+// raised to show the panel. It starts raised while the step runs or has
+// run, and remembers a raise or a lower.
+const RP_KEY = "spec:rp:open";
+function RunDrawer({ st, evs, running }) {
+  const open = S.layout[RP_KEY] ?? (running || evs.length > 0);
+  const toggle = () => {
+    S.layout[RP_KEY] = !open;
+    update();
+  };
+  const status = running ? "Running" : evs.length ? "Last run" : "Not run yet";
+  return (
+    <section className={"rp-drawer" + (open ? " open" : "")} aria-label="Run">
+      <button type="button" className="rp-drawer-bar" aria-expanded={open} onClick={toggle}>
+        <span className={"rp-drawer-dot" + (running ? " live" : "")} aria-hidden="true" />
+        <b>Run</b>
+        <span className="muted">
+          {status} · {st.title}
+        </span>
+        <span className="rp-drawer-hint muted">{open ? "Lower" : "Raise"}</span>
+      </button>
+      {open && (
+        <div className="rp-drawer-body">
+          <RunPanel st={st} evs={evs} running={running} />
+        </div>
+      )}
+    </section>
   );
 }

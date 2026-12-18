@@ -127,6 +127,10 @@ describe("Window and Drawer", () => {
     expect(html(h(Window, { bare: true, className: "fwz", "aria-label": "Flow wizard" }, ""))).toContain(
       '<div class="fwz" role="dialog" aria-modal="true" aria-label="Flow wizard">',
     );
+    // a size is a class the style sizes; without one the box keeps its own width
+    expect(html(h(Window, { size: "m", className: "q", labelledBy: "t" }, ""))).toContain(
+      'class="card modal win-m q"',
+    );
     const d = html(h(Drawer, { className: "lib-drawer", labelledBy: "t", onClose: () => {} }, "x"));
     expect(d).toContain(
       '<aside class="drawer lib-drawer" role="dialog" aria-modal="true" aria-labelledby="t">',

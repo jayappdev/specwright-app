@@ -98,10 +98,10 @@
 /* the work queue: warning tint, the hand-raised look of the wireframe */
 :root[data-skin="spatial"] .home-col:first-child .home-sec:first-of-type .home-row {
   border-color: transparent;
-  background: color-mix(in srgb, var(--warn) 14%, var(--sp-panel));
+  background: color-mix(in srgb, var(--warn) 11%, var(--sp-panel));
 }
 :root[data-skin="spatial"] .home-col:first-child .home-sec:first-of-type .home-row:hover {
-  background: color-mix(in srgb, var(--warn) 22%, var(--sp-panel));
+  background: color-mix(in srgb, var(--warn) 17%, var(--sp-panel));
 }
 :root[data-skin="spatial"] .home-col:first-child .home-sec:first-of-type .home-row-icon {
   background: transparent;
