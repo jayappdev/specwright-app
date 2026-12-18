@@ -7,7 +7,7 @@ func TestBatchCmdLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `"C:\Program Files\nodejs\npm.cmd" "test" "--" "-t" "a & b" "dir\\"`; got != want {
+	if want := `cmd.exe /d /v:off /s /c ""C:\Program Files\nodejs\npm.cmd" "test" "--" "-t" "a & b" "dir\\""`; got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 	for _, bad := range []string{`x" & calc & "`, "%PATH%", "a\nb"} {

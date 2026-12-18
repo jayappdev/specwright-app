@@ -3,7 +3,10 @@
 package procutil
 
 import (
+	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 )
 
@@ -35,5 +38,19 @@ func guardBatch(cmd *exec.Cmd) {
 		}
 		return
 	}
+	// cmd.exe from System32 runs the batch file (batch.go says why), so
+	// a cmd.exe in the project folder or earlier on PATH is never used.
+	shell := System("cmd")
+	if !filepath.IsAbs(shell) {
+		// No SystemRoot: ComSpec names cmd.exe the same way.
+		shell = os.Getenv("ComSpec")
+	}
+	if shell == "" {
+		if cmd.Err == nil {
+			cmd.Err = errors.New("cannot find cmd.exe to run " + filepath.Base(cmd.Path))
+		}
+		return
+	}
+	cmd.Path = shell
 	cmd.SysProcAttr.CmdLine = line
 }

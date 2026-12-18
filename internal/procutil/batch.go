@@ -16,7 +16,8 @@ func isBatch(path string) bool {
 	return false
 }
 
-// batchCmdLine is the command line for a batch file with these arguments.
+// batchCmdLine is the cmd.exe command line that runs a batch file with
+// these arguments.
 //
 // Windows runs a batch file through cmd.exe, which reads the command line
 // with its own rules: Go's quoting (made for programs that parse it with
@@ -25,6 +26,14 @@ func isBatch(path string) bool {
 // double quotes, where cmd.exe reads & | < > ^ ( ) as plain text, and an
 // argument that would still escape (a quote, a %VAR% that cmd.exe expands
 // even inside quotes, a line break) is refused.
+//
+// cmd.exe is run by name with /s, which removes exactly the outer pair of
+// quotes around what follows /c. Handing the batch file to Windows
+// directly does not work: when that line starts with a quote and holds
+// more than two, cmd.exe drops the first and last quote itself, which
+// splits a path such as "C:\Program Files\nodejs\npm.cmd" at its space.
+// /d skips the AutoRun commands in the registry and /v:off keeps !VAR!
+// from being expanded.
 func batchCmdLine(path string, args []string) (string, error) {
 	parts := []string{quoteBatch(path)}
 	for _, a := range args {
@@ -33,7 +42,7 @@ func batchCmdLine(path string, args []string) (string, error) {
 		}
 		parts = append(parts, quoteBatch(a))
 	}
-	return strings.Join(parts, " "), nil
+	return `cmd.exe /d /v:off /s /c "` + strings.Join(parts, " ") + `"`, nil
 }
 
 // quoteBatch puts s in double quotes. Backslashes before the closing
