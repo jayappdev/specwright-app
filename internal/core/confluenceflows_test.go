@@ -180,3 +180,132 @@ func mustJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+// The read flow's end, run for real with a scripted AI: what it collates is
+// written as knowledge entries in the template packs (its skill carries
+// them), an entry the templates refuse goes back to the AI with what to fix,
+// and the fixed entries are saved into the knowledge base, indexed. Running
+// it again for the same topic replaces its entries, keeping their ids.
+func TestConfluenceReadFlowSavesTemplateEntries(t *testing.T) {
+	h, root := newHub(t)
+	src, err := os.ReadFile(filepath.Join("..", "..", "examples/flows/confluence-read.flow.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := h.ImportFlow(string(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the flow from its collate step on: the parts each page gave come in
+	// as an input, in place of Confluence's answers
+	f := *st.Flow
+	keep := map[string]bool{"start": true, "collate": true, "fix": true, "save": true, "report": true}
+	var nodes []flow.Node
+	for _, n := range f.Nodes {
+		if keep[n.ID] {
+			nodes = append(nodes, n)
+		}
+	}
+	// and what the searches found, which the report says
+	nodes = append(nodes,
+		flow.Node{ID: "queries", Type: "transform", Op: "jsonata", Expr: `{"searched": "Refunds, refund window"}`, X: 100},
+		flow.Node{ID: "ranked", Type: "transform", Op: "jsonata", Expr: `{"found": 3}`, X: 200},
+		flow.Node{ID: "pages", Type: "transform", Op: "jsonata", Expr: `{"searched": 2, "linked": 1}`, X: 300},
+		flow.Node{ID: "done", Type: "transform", Op: "template", Template: "{{inputs.blocks}}", X: 400})
+	f.Nodes = nodes
+	f.Edges = []flow.Edge{{From: "start", To: "queries"}, {From: "queries", To: "ranked"}, {From: "ranked", To: "pages"}, {From: "pages", To: "done"},
+		{From: "done", To: "collate"}, {From: "collate", To: "fix"}, {From: "fix", To: "save"}, {From: "save", To: "report"}}
+	f.Inputs = append(f.Inputs, flow.Input{Name: "blocks", Label: "Blocks", Type: "multiline"})
+	f.ID, f.Name, f.Rev = "confluence-tail", "Confluence tail", ""
+	if _, err := h.SaveFlow(f); err != nil {
+		t.Fatal(err)
+	}
+
+	broken := strings.Replace(twoEntries, "## Rule\n- R1: A refund request must be made within 30 days of purchase.\n\n", "", 1)
+	collated := func(entries string) string {
+		b, _ := json.Marshal(map[string]any{"summary": "Refunds within 30 days.", "used": 2, "conflicts": "- The FAQ says 14 days.", "gaps": "- Who approves late refunds?", "entries": entries})
+		return string(b)
+	}
+	verdict := func(done bool, reason, output string) string {
+		v := map[string]any{"done": done, "reason": reason}
+		if output != "" {
+			v["output"] = output
+		}
+		b, _ := json.Marshal(v)
+		return string(b)
+	}
+	ai := &scripted{replies: []string{
+		collated(broken),
+		broken, // the first result: the entries as collated
+		verdict(false, "The policy lacks its Rule section.", twoEntries),
+		verdict(true, "Saved.", ""),
+	}}
+	h.Agents.Add(ai)
+	h.mu.Lock()
+	h.agentName = "scripted"
+	h.mu.Unlock()
+
+	in := map[string]string{"site": "acme.atlassian.net", "topic": "Refunds", "kb": "Refund knowledge", "secret": "CONFLUENCE_AUTH",
+		"blocks": "=== SOURCE: Refunds | https://acme.atlassian.net/wiki/spaces/KB/pages/1 | version 3 of 2026-11-02 | found by the search\n\n## Refund window\nWithin 30 days."}
+	run := func() FlowRunState {
+		t.Helper()
+		r, err := h.RunFlow(f.ID, FlowRunOptions{Review: "none", Inputs: in})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return waitFlow(t, h, r.ID, func(s FlowRunState) bool { return s.Status == "done" || s.Status == "failed" })
+	}
+	res := run()
+	if res.Status != "done" {
+		t.Fatalf("%s: %s %+v", res.Status, res.Error, res.Steps)
+	}
+	ai.mu.Lock()
+	prompts := append([]string(nil), ai.prompts...)
+	ai.mu.Unlock()
+	// the AI writes with the template packs in front of it: the flow's
+	// skill, which its prompt names, holds them
+	skill := st.Flow.Skills[0].Path
+	b, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(skill)))
+	if !strings.Contains(string(b), "### policy (rules and policy)") || !strings.Contains(string(b), "## Choosing the type") {
+		t.Fatal("the flow's skill must carry the template packs")
+	}
+	if len(prompts) != 4 || !strings.Contains(prompts[0], skill) || !strings.Contains(prompts[0], "Knowledge skill: knowledge entries") {
+		t.Fatalf("%d prompts; the first:\n%.2000s", len(prompts), prompts[0])
+	}
+	// and is told what the templates refused
+	if !strings.Contains(prompts[2], "Rule") {
+		t.Fatalf("the fix round must say what to fix:\n%.3000s", prompts[2])
+	}
+	if s := stepOf(res, "fix"); len(s.Rounds) != 2 {
+		t.Fatalf("%+v", s)
+	}
+	var kb KnowledgeBase
+	for _, k := range h.loadKBs(root) {
+		if k.Name == "Refund knowledge" {
+			kb = k
+		}
+	}
+	if kb.ID == "" || len(kb.Sources) != 2 || kb.Stats.Documents != 2 {
+		t.Fatalf("%+v", kb)
+	}
+	saved := savedEntries(root)
+	if len(saved) != 2 || saved["kb-0001"].Entry.Fields["type"] != "policy" || saved["kb-0002"].Entry.Fields["type"] != "how-to" ||
+		strings.Join(saved["kb-0002"].Entry.List("depends_on"), ",") != "kb-0001" {
+		t.Fatalf("%+v", saved)
+	}
+	report := res.Outputs[len(res.Outputs)-1].Content
+	if !strings.Contains(report, "Refund knowledge") || !strings.Contains(report, "Pages that matched: 3") || !strings.Contains(report, "The FAQ says 14 days") || !strings.Contains(report, "Who approves late refunds") {
+		t.Fatal(report)
+	}
+
+	// the same topic again: its entries are replaced, not added to
+	ai.mu.Lock()
+	ai.replies = []string{collated(twoEntries), twoEntries, verdict(true, "Saved.", "")}
+	ai.mu.Unlock()
+	if res = run(); res.Status != "done" {
+		t.Fatalf("%s: %s", res.Status, res.Error)
+	}
+	if saved = savedEntries(root); len(saved) != 2 || saved["kb-0001"].Entry.Title() != "Refund window" {
+		t.Fatalf("running it again must replace its entries: %+v", saved)
+	}
+}

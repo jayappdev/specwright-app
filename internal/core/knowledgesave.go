@@ -6,12 +6,17 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
+
+	"workflowstudio/internal/fsutil"
 
 	"workflowstudio/internal/apphome"
 	"workflowstudio/internal/builtin"
@@ -41,6 +46,9 @@ func (h *Hub) saveKnowledgeForTool(_ context.Context, a builtin.SaveKnowledgeArg
 	}
 	if found && kb.Desc == "" && strings.TrimSpace(a.Desc) != "" {
 		kb.Desc = strings.TrimSpace(a.Desc)
+	}
+	if a.Check {
+		return h.checkKnowledgeForTool(root, kb, found, a)
 	}
 	var added []string
 	has := func(rel string) bool {
@@ -81,9 +89,16 @@ func (h *Hub) saveKnowledgeForTool(_ context.Context, a builtin.SaveKnowledgeArg
 				ref = kb.ID
 			}
 		}
-		r, err := h.SaveKnowledgeEntries(KnowledgeEntries{KB: ref, Name: kb.Name, Desc: kb.Desc, Source: strings.TrimSpace(a.Title), Markdown: content}, false)
+		n := KnowledgeEntries{KB: ref, Name: kb.Name, Desc: kb.Desc, Source: strings.TrimSpace(a.Title), Markdown: content}
+		if a.Replace && ref != "" {
+			n.Files = h.earlierSave(root, ref, a.Title)
+		}
+		r, err := h.SaveKnowledgeEntries(n, false)
 		if err != nil {
 			return "", err
+		}
+		if a.Replace {
+			h.noteSave(root, r.KB.ID, a.Title, r.Files)
 		}
 		kb, notes, warnings = r.KB, r.Files, r.Problems
 	} else {
@@ -151,4 +166,77 @@ func kbProjectPath(root, p string) (string, string, error) {
 		return rel, "folder", nil
 	}
 	return rel, "file", nil
+}
+
+// checkKnowledgeForTool runs save_knowledge's checks only: a flow has the AI
+// fix its entries until they pass, and saves them after. It fails with what
+// to fix, so the step that checks fails too.
+func (h *Hub) checkKnowledgeForTool(root string, kb KnowledgeBase, found bool, a builtin.SaveKnowledgeArgs) (string, error) {
+	content := strings.TrimSpace(a.Content)
+	if content == "" {
+		return "", errors.New(`give "content": the entries to check`)
+	}
+	ref := ""
+	if found {
+		ref = kb.ID
+	}
+	es, ps, err := h.prepareEntries(root, KnowledgeEntries{KB: ref, Source: strings.TrimSpace(a.Title), Markdown: content}, false)
+	if err != nil {
+		return "", err
+	}
+	if kbskill.Blocking(ps) {
+		return "", &ErrEntries{Problems: ps, Message: kbskill.FixMessage(es, ps)}
+	}
+	var o strings.Builder
+	fmt.Fprintf(&o, "All %d entries pass the checks; nothing was saved.", len(es))
+	for _, p := range ps {
+		fmt.Fprintf(&o, "\n- entry %d (%s), for the person to check: %s", p.Entry, p.Title, p.Text)
+	}
+	return o.String(), nil
+}
+
+// entrySaves keeps which entry files each titled save made in a knowledge
+// base, so that save_knowledge with replace swaps them for the new ones.
+const entrySavesFile = kbDir + "/entry-saves.json"
+
+var entrySavesMu sync.Mutex
+
+func entrySaveKey(kbID, title string) string {
+	return kbID + "\x00" + strings.ToLower(strings.TrimSpace(title))
+}
+
+func readEntrySaves(root string) map[string][]string {
+	m := map[string][]string{}
+	if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(entrySavesFile))); err == nil {
+		_ = json.Unmarshal(b, &m)
+	}
+	return m
+}
+
+// earlierSave is the entry files the last save titled title made in kbID.
+func (h *Hub) earlierSave(root, kbID, title string) []string {
+	if strings.TrimSpace(title) == "" {
+		return nil
+	}
+	entrySavesMu.Lock()
+	defer entrySavesMu.Unlock()
+	return readEntrySaves(root)[entrySaveKey(kbID, title)]
+}
+
+// noteSave records the entry files a save titled title made in kbID.
+func (h *Hub) noteSave(root, kbID, title string, files []string) {
+	if strings.TrimSpace(title) == "" || kbID == "" {
+		return
+	}
+	entrySavesMu.Lock()
+	defer entrySavesMu.Unlock()
+	m := readEntrySaves(root)
+	m[entrySaveKey(kbID, title)] = files
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err == nil {
+		err = fsutil.WriteFileAtomic(filepath.Join(root, filepath.FromSlash(entrySavesFile)), b, 0o644)
+	}
+	if err != nil {
+		slog.Warn("knowledge: could not note which entries a save made; running it again adds new ones", "err", err)
+	}
 }

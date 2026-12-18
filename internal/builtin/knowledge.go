@@ -247,6 +247,12 @@ type SaveKnowledgeArgs struct {
 	Title   string   // the source the entries came from (their source field when they name none)
 	Content string   // knowledge entries to save, in the knowledge skill's templates
 	Paths   []string // project files or folders to add as sources
+	// Check: run the checks on Content and save nothing (a flow checks its
+	// entries, and has the AI fix them, before it saves)
+	Check bool
+	// Replace: the entries an earlier save with the same Title made in the
+	// knowledge base are replaced (a flow run again for the same topic)
+	Replace bool
 }
 
 func saveKnowledge(ctx context.Context, b *Box, a args) (string, error) {
@@ -259,7 +265,8 @@ func saveKnowledge(ctx context.Context, b *Box, a args) (string, error) {
 	if a.flag("templates") && a.str("content") == "" {
 		return kbskill.EntriesGuide(), nil
 	}
-	return b.saveKnowledge(ctx, SaveKnowledgeArgs{KB: a.str("kb"), Desc: a.str("description"), Title: a.str("title"), Content: a.str("content"), Paths: a.strs("paths")})
+	return b.saveKnowledge(ctx, SaveKnowledgeArgs{KB: a.str("kb"), Desc: a.str("description"), Title: a.str("title"), Content: a.str("content"), Paths: a.strs("paths"),
+		Check: a.flag("check"), Replace: a.flag("replace")})
 }
 
 // kbReadMax: the characters read returns at once (more: call again with from)

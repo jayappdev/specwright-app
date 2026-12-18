@@ -2,7 +2,7 @@
   "version": 1,
   "id": "confluence-read",
   "name": "Confluence: collate a topic into knowledge",
-  "description": "Brings together everything a Confluence Cloud space says about a topic, however scattered: the AI widens the search to the words pages use, the flow searches, follows links from the pages it finds, takes the parts about the topic out of each page, and collates them into one knowledge document with its sources, the conflicts between pages and the gaps.",
+  "description": "Brings together everything a Confluence Cloud space says about a topic, however scattered: the AI widens the search to the words pages use, the flow searches, follows links from the pages it finds, takes the parts about the topic out of each page, and collates them into knowledge entries that follow the template packs (one topic each, of the type that fits it, with its sources). The entries are checked against the templates and fixed until they pass, then saved into a knowledge base, which is indexed. The report lists the conflicts between pages and the gaps.",
   "group": "Knowledge",
   "tags": [
     "confluence",
@@ -50,12 +50,12 @@
       "description": "Also read at most this many pages that those pages link to (0: none)"
     },
     {
-      "name": "folder",
-      "label": "Save it in",
+      "name": "kb",
+      "label": "Knowledge base",
       "type": "text",
       "required": true,
-      "default": "knowledge/confluence",
-      "description": "A folder in the project; add it to a knowledge base as a source"
+      "default": "Confluence knowledge",
+      "description": "Where the entries go: an existing knowledge base's name, or a new one's. Running the flow again for the same topic replaces its entries."
     },
     {
       "name": "secret",
@@ -266,74 +266,75 @@
       "title": "Collate and make sense of it",
       "x": 880,
       "y": 460,
-      "review": true,
-      "prompt": "Collate what the Confluence pages say about \"{{inputs.topic}}\" into one knowledge document that makes sense of it all, following the skill's \"Collating a topic from many pages\". The input has one block per page (=== SOURCE: title | link | version | how it was found) with the parts of it about the topic; pages marked NOT ABOUT IT had nothing.\n\n- Organise it by the skill's hierarchy, not page by page: decide whether the topic is a business capability, a sub-capability or business entity, or a technical system or component, and use that page format. Put each fact in the one section it belongs to, business and technical apart; ### parts under a section where it has several.\n- Where several pages say the same thing, say it once. Keep every distinct fact, number, condition, step and name exactly; add nothing the pages do not say.\n- Under each section, a line \"Sources:\" with the pages it comes from, as Markdown links.\n- Where pages disagree (another number, rule, owner, step or name for the same thing), keep both and put each disagreement in a section \"## Conflicting information\": what each page says, with links, and which page is newer.\n- A section \"## Gaps\": questions about the topic that the pages leave open, or answer only in part.\n- A section \"## Sources\": every page used, with its link and version date, then the pages that were not about the topic.\n- Start with \"# {{inputs.topic}}\", the page marker, a properties table (Kind, Type, Topic, Pages used, Collated: {{date}}) and a short summary of the topic in plain words.\n\nReply with the JSON below; markdown is the whole document.",
+      "prompt": "Collate what the Confluence pages say about \"{{inputs.topic}}\" into knowledge entries, following the skill's \"Collating a topic from many pages\" and its \"Knowledge skill: knowledge entries\": plan the topic's parts, give each part one entry of the type that fits it, and write each entry with its type's template, exactly. The input has one block per page (=== SOURCE: title | link | version | how it was found) with the parts of it about the topic; pages marked NOT ABOUT IT had nothing.\n\n- One topic per entry, organised by the topic's own parts, not page by page. Where several pages say the same thing, say it once. Keep every distinct fact, number, condition, step and name exactly; add nothing the pages do not say.\n- Every entry: `status: draft`, `source: Confluence: {{inputs.topic}}`, `updated: {{date}}`, and under `## Sources` the pages it comes from, as Markdown links with their version dates.\n- Where pages disagree, keep each version with its page and date in the entry it belongs to, and list the disagreement in conflicts as well.\n- A required section no page fills says `Not stated in source.`; list the questions the pages leave open in gaps.\n\nReply with the JSON below; entries is all the entries, one after another, each starting with its --- metadata block.",
       "outputSchema": {
         "type": "object",
         "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "business",
-              "technical"
-            ]
-          },
-          "type": {
-            "type": "string",
-            "description": "the document's type, e.g. capability, entity, process, system"
-          },
           "summary": {
             "type": "string",
             "description": "the topic in two or three plain sentences"
           },
           "used": {
             "type": "integer",
-            "description": "the pages the document uses"
+            "description": "the pages the entries use"
           },
           "conflicts": {
-            "type": "integer",
-            "description": "the disagreements listed"
+            "type": "string",
+            "description": "each disagreement between pages as a Markdown list item, with the pages' links; empty when none"
           },
           "gaps": {
-            "type": "integer",
-            "description": "the open questions listed"
-          },
-          "markdown": {
             "type": "string",
-            "description": "the collated knowledge document"
+            "description": "each question the pages leave open as a Markdown list item; empty when none"
+          },
+          "entries": {
+            "type": "string",
+            "description": "the knowledge entries, one after another, each starting with its --- metadata block"
           }
         },
         "required": [
-          "kind",
-          "type",
           "summary",
-          "markdown"
+          "used",
+          "conflicts",
+          "gaps",
+          "entries"
         ]
       }
     },
     {
+      "id": "fix",
+      "type": "improve",
+      "title": "Fix until the templates accept them",
+      "x": 40,
+      "y": 660,
+      "pair": "after",
+      "prompt": "These knowledge entries collate what Confluence says about \"{{inputs.topic}}\". The step after this one saves them into the knowledge base, and refuses entries that do not follow the template packs, saying what to fix. Reply with all the entries, one after another, each starting with its --- metadata block: as they are the first time, then with exactly what the save says fixed, and every fact kept.\n\n{{collate.buffer_output.json.entries}}",
+      "goal": "The save says it saved the entries, with no problem left to fix.",
+      "rounds": 3,
+      "approve": "done"
+    },
+    {
       "id": "save",
-      "type": "output",
-      "title": "Save the document",
-      "x": 1160,
-      "y": 400,
-      "format": "md",
-      "template": "{{collate.buffer_output.json.markdown}}",
-      "actions": [
-        {
-          "type": "save",
-          "path": "{{inputs.folder}}/{{queries.buffer_output.json.slug}}.md"
-        }
-      ]
+      "type": "tool",
+      "title": "Save to the knowledge base",
+      "x": 320,
+      "y": 660,
+      "tool": "builtin:save_knowledge",
+      "args": {
+        "kb": "{{inputs.kb}}",
+        "content": "{{steps.fix}}",
+        "title": "Confluence: {{inputs.topic}}",
+        "replace": "true",
+        "description": "Knowledge collated from Confluence pages: rules, processes, systems and terms, each entry with the pages it comes from."
+      }
     },
     {
       "id": "report",
       "type": "output",
       "title": "What was found",
-      "x": 1160,
-      "y": 540,
+      "x": 600,
+      "y": 660,
       "format": "md",
-      "template": "# {{inputs.topic}}: collated from Confluence\n\n{{collate.buffer_output.json.summary}}\n\n- Searched for: {{queries.buffer_output.json.searched}}\n- Pages that matched: {{ranked.buffer_output.json.found}}; read the best {{pages.buffer_output.json.searched}}, and {{pages.buffer_output.json.linked}} more that they link to\n- Used: {{collate.buffer_output.json.used}} pages; {{collate.buffer_output.json.conflicts}} conflicts and {{collate.buffer_output.json.gaps}} gaps listed in the document\n- Saved as `{{inputs.folder}}/{{queries.buffer_output.json.slug}}.md`\n\nTo search it with the rest of your knowledge, add the folder `{{inputs.folder}}` to a knowledge base and index it. What each page gave is in this run's history, under \"Take out what is about the topic\".",
+      "template": "# {{inputs.topic}}: collated from Confluence\n\n{{collate.buffer_output.json.summary}}\n\n- Searched for: {{queries.buffer_output.json.searched}}\n- Pages that matched: {{ranked.buffer_output.json.found}}; read the best {{pages.buffer_output.json.searched}}, and {{pages.buffer_output.json.linked}} more that they link to\n- Used: {{collate.buffer_output.json.used}} pages\n\n## Saved\n\n{{steps.save}}\n\n## Conflicts between pages\n\n{{collate.buffer_output.json.conflicts}}\n\n## Gaps to ask the owners about\n\n{{collate.buffer_output.json.gaps}}\n\nThe entries are drafts: check them in Library › Knowledge and set them to active. What each page gave is in this run's history, under \"Take out what is about the topic\".",
       "actions": [
         {
           "type": "show"
@@ -396,10 +397,14 @@
     },
     {
       "from": "collate",
+      "to": "fix"
+    },
+    {
+      "from": "fix",
       "to": "save"
     },
     {
-      "from": "collate",
+      "from": "save",
       "to": "report"
     }
   ]
