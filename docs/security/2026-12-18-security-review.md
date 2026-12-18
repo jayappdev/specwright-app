@@ -29,7 +29,7 @@ Severity:
 | 6 | High | Windows | Arguments to `.cmd` and `.bat` programs (npm, mvn, gradle) could break out into cmd.exe (**fixed**) |
 | 7 | High | Windows | "Run a command" values reached PowerShell unquoted (**fixed**) |
 | 8 | High | Tools | `duckdb_data_query` could read and write any file (**fixed**) |
-| 9 | High | Triggers | A cloned project's flows join the shared library and their triggers start by themselves (**open**) |
+| 9 | High | Triggers | A cloned project's flows join the shared library and their triggers start by themselves (**fixed**) |
 | 10 | Medium | Windows | Network share paths (`\\server\share`) leaked your Windows login hash when opened (**fixed**) |
 | 11 | Medium | Files | Knowledge-base state could name files outside the project, and its ids could move the app's own folders (**fixed**) |
 | 12 | Medium | Trust | Any Windows user could create the machine policy before IT did (**fixed**) |
@@ -133,17 +133,17 @@ Severity:
 - **Test:** `library/tools/duckdb_data_query/test/limits.test.js`.
 - **Open:** with connections the DuckDB limit is not applied (attached databases need DuckDB's network access). A connection string the AI writes can still name any host, with a saved `${DB_*}` password in it.
 
-### 9. Repository flows and triggers (High, open)
+### 9. Repository flows and triggers (High)
 
-- **Where:** opening a folder moves its `.codegen` into the shared library (`internal/core/hub.go` `openWorkspace`, `library.Join`). The scheduler fires any `enabled` schedule trigger in a flow file (`internal/core/triggers.go` `checkTriggers`).
-- **Now limited by the fixes above:**
-  - a repository's tools are not approved here (item 2);
-  - its command steps need approval here (flow command approvals were already per computer);
-  - its file triggers on network paths are skipped (item 10).
-- **Still open:** an AI step in such a flow can run unattended when the folder is opened.
-- **To do:**
-  - Keep "enabled on this computer" for each trigger in the data folder, off until a person turns it on.
-  - Do not join a newly seen project's flows into the shared library without showing what it brings.
+- **Where:** opening a folder moves its `.codegen` into the shared library (`internal/core/hub.go` `openWorkspace`, `library.Join`). The scheduler fired any `enabled` trigger in a flow file (`internal/core/triggers.go` `checkTriggers`), so an AI step in a cloned flow could run unattended once the folder was opened.
+- **Fix:** `internal/core/triggerallow.go`.
+  - Every save of a flow by the app records the file's revision in the data folder (`triggers/allowed.json`, 0600), which the project can't write.
+  - The scheduler loads flows through `forTriggers`, which turns off the triggers of a flow whose file doesn't match its recorded revision. That covers schedules, after-a-flow, file changes, watches, the queue and retries.
+  - A save keeps the standing of the flow it came from. A flow that isn't allowed stays so after a tag change, a rename, a repair or a new version. An imported flow starts off.
+  - The flow's Triggers panel says so and offers **Turn on triggers** (`AllowFlowTriggers`). **Run now** still works.
+  - A test checks that no file in `internal/core` calls `flow.Save` directly.
+- **Kept as is:** the headless `serve` command runs the folder's triggers as they are, because a person names the folder (often a checkout on a build machine). Joining a new project's flows into the shared library still happens. The flows only list there, and their triggers stay off until turned on.
+- **After the update:** existing flows' triggers count as changed elsewhere, so each flow with triggers needs **Turn on triggers** once.
 
 ### 10. Network share paths on Windows (Medium)
 

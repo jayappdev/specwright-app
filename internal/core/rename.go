@@ -45,7 +45,7 @@ func (h *Hub) RenameFlow(id, name string) (FlowState, error) {
 	}
 	newID = flow.UniqueID(root, newID)
 	f.ID, f.Rev = newID, ""
-	if err := flow.Save(root, f); err != nil {
+	if err := h.saveFlowFrom(root, f, id); err != nil { // the renamed flow keeps its standing
 		return FlowState{}, err
 	}
 	if err := flow.Delete(root, id); err != nil {
@@ -59,7 +59,7 @@ func (h *Hub) RenameFlow(id, name string) (FlowState, error) {
 				continue
 			}
 			if g, err := flow.Load(root, s.ID); err == nil && renameFlowRefs(g, id, newID) {
-				_ = flow.Save(root, g)
+				_ = h.saveFlow(root, g)
 			}
 		}
 	}
@@ -184,7 +184,7 @@ func (h *Hub) RenameTool(old, name string) (extension.Extension, error) {
 				}
 			}
 			if changed {
-				_ = flow.Save(root, g)
+				_ = h.saveFlow(root, g)
 			}
 		}
 	}

@@ -111,6 +111,7 @@ type Hub struct {
 	reviewing map[string]bool // the reviews running now (reviews.go)
 	testCalls chan testCall
 	trig      *triggerStore  // triggers.go: the open project's trigger state
+	allow     *flowAllow     // triggerallow.go: the flows whose triggers may start here
 	sched     sync.WaitGroup // the triggers' scheduler goroutines (Close waits for them)
 	afterRun  sync.WaitGroup // what a step does once its run is over (its record; Close waits)
 

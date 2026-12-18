@@ -2007,6 +2007,8 @@ export function createMockBackend(methods) {
     window.__mockEditFlow = (id, patch) => {
       if (!db.flows[id]) return false;
       Object.assign(db.flows[id], patch, { updated: new Date().toISOString() });
+      // changed outside Flow Studio: its triggers are off here until turned on (core/triggerallow.go)
+      (db.notHere ||= {})[id] = true;
       persist();
       setTimeout(
         () =>
@@ -4322,7 +4324,7 @@ export function createMockBackend(methods) {
     const output = (run.outputs || []).find((x) => String(x.content || "").trim())?.content || "";
     for (const g of Object.values(db.flows))
       for (const t of g.triggers || []) {
-        if (t.kind !== "flow" || !t.enabled || t.after?.flow !== f.id) continue;
+        if (t.kind !== "flow" || !t.enabled || t.after?.flow !== f.id || db.notHere?.[g.id]) continue;
         if (!(t.after.on?.length ? t.after.on : ["done"]).includes(status)) continue;
         const st = ((db.trig ||= {})[g.id + "/" + t.id] ||= { runs: 0, missed: 0, since: now() });
         if (chain.includes(g.id) || chain.length >= 5) {
@@ -9730,6 +9732,8 @@ export function createMockBackend(methods) {
       f.id = uniqueFlowId(f.id || slug(f.name));
       f.updated = new Date().toISOString();
       db.flows[f.id] = f;
+      // an imported flow's triggers stay off here until turned on (core/triggerallow.go)
+      if ((f.triggers || []).length) (db.notHere ||= {})[f.id] = true;
       persist();
       return { flow: clone(f), issues: validateFlow(f), notes: [] };
     },
@@ -9948,10 +9952,17 @@ export function createMockBackend(methods) {
             secretsNeeded: (f.inputs || []).filter((i) => i.type === "secret").map((i) => i.name),
             secretsSaved: Object.keys(st.secrets || {}),
             keyIn: "keychain",
+            notHere: !!t.enabled && !!db.notHere?.[f.id],
           });
         }
       }
       return out;
+    },
+    async AllowFlowTriggers(flowID) {
+      await wait(40);
+      if (!db.flows[flowID]) throw new Error(`no flow "${flowID}"`);
+      if (db.notHere) delete db.notHere[flowID];
+      persist();
     },
     async PreviewSchedule(s) {
       const p = checkSchedule(s);

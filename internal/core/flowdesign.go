@@ -724,9 +724,9 @@ func (h *Hub) SaveFlowVersion(baseID string, f flow.Flow) (FlowState, error) {
 	keepListing(&f, base)
 	if base.Revision == 0 && base.Parent == "" { // the original becomes v1
 		base.Revision = 1
-		_ = flow.Save(root, base)
+		_ = h.saveFlow(root, base)
 	}
-	st, err := h.SaveFlow(f)
+	st, err := h.flows.saveFlowAs(f, base.ID) // the new version keeps the original's standing
 	if err == nil {
 		h.keepHeading(base.ID, st.Flow.ID)
 	}

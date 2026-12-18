@@ -105,6 +105,10 @@ type TriggerView struct {
 	SecretsNeeded []string `json:"secretsNeeded"`
 	SecretsSaved  []string `json:"secretsSaved"`
 	KeyIn         string   `json:"keyIn"` // where the encryption key is: keychain | file
+	// NotHere: the trigger is on in the flow, but the flow's file changed
+	// outside Flow Studio, so it does not start by itself on this
+	// computer until the person turns it on (triggerallow.go)
+	NotHere bool `json:"notHere,omitempty"`
 }
 
 type triggerStore struct {
@@ -374,13 +378,16 @@ func (h *Hub) FlowTriggers(flowID string) ([]TriggerView, error) {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
 	for _, f := range flows {
+		here := h.flowAllowedHere(root, f)
 		for _, t := range f.Triggers {
 			st := *ts.get(trigKey(f.ID, t.ID))
 			if st.Hash != t.Hash() {
 				st = TriggerState{Secrets: st.Secrets} // settings changed: shown as new
 			}
 			st.Queued = queued[trigKey(f.ID, t.ID)]
-			out = append(out, h.triggerView(root, f, t, st))
+			v := h.triggerView(root, f, t, st)
+			v.NotHere = t.Enabled && !here
+			out = append(out, v)
 		}
 	}
 	return out, nil
@@ -640,7 +647,7 @@ func (h *Hub) checkTriggers(root string) {
 	ts.mu.Lock()
 	changed := false
 	for _, sum := range list {
-		f, err := flow.Load(root, sum.ID)
+		f, err := h.forTriggers(root, sum.ID)
 		if err != nil || len(f.Triggers) == 0 || f.IsChatflow() { // a Chatflow is chatted with, not run
 			continue
 		}
@@ -805,7 +812,7 @@ func (h *Hub) onFlowFinished(root string, run FlowRunState) {
 	vars := map[string]string{"flow": run.FlowID, "run": run.ID, "status": run.Status, "output": trunc(output, 20000), "error": run.Error}
 	ts := h.triggers(root)
 	for _, sum := range list {
-		f, err := flow.Load(root, sum.ID)
+		f, err := h.forTriggers(root, sum.ID)
 		if err != nil || f.IsChatflow() {
 			continue
 		}
@@ -880,7 +887,7 @@ func (h *Hub) noteChangesFor(root string, chs []fileChange, closed bool) {
 	}
 	ts := h.triggers(root)
 	for _, sum := range list {
-		f, err := flow.Load(root, sum.ID)
+		f, err := h.forTriggers(root, sum.ID)
 		if err != nil {
 			continue
 		}
@@ -925,7 +932,7 @@ func (h *Hub) fireFiles(root, flowID, trigID string) {
 	}
 	ts := h.triggers(root)
 	key := trigKey(flowID, trigID)
-	f, err := flow.Load(root, flowID)
+	f, err := h.forTriggers(root, flowID)
 	var t *flow.Trigger
 	if err == nil {
 		for i := range f.Triggers {
@@ -978,7 +985,7 @@ func (h *Hub) syncExternalWatches(root string) {
 	problem := map[string]string{}
 	keys := map[string]flow.Trigger{}
 	for _, sum := range list {
-		f, err := flow.Load(root, sum.ID)
+		f, err := h.forTriggers(root, sum.ID)
 		if err != nil {
 			continue
 		}
