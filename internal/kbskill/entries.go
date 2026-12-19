@@ -529,6 +529,8 @@ func packCheck(p Pack) string {
 		return "T"
 	case "connector":
 		return "C"
+	case "metadata":
+		return "M"
 	}
 	return "B"
 }
@@ -646,6 +648,13 @@ func packProblems(n int, e Entry, t EntryType, titles, texts []string) []Problem
 		if name := strings.ToLower(e.Title()); def != "" && name != "" && strings.Count(def, name) > 1 && len(strings.Fields(def)) < 25 {
 			add("S2", false, "The definition repeats %q: define it by a broader thing and what sets it apart.", e.Title())
 		}
+	case "metadata":
+		if t.Name == "data-classification" {
+			c := strings.ToLower(sectionText(titles, texts, "Classification"))
+			if c != "" && !slices.ContainsFunc(Sensitivities, func(v string) bool { return strings.Contains(c, v) }) {
+				add("M1", false, "## Classification names no sensitivity: public, internal, confidential or restricted.")
+			}
+		}
 	case "episodic":
 		if v := e.Get("event_date"); v != "" && v != "unknown" && !strings.Contains(e.Body, v) && !strings.Contains(sectionText(titles, texts, "Summary"), v[:min(4, len(v))]) {
 			add("E1", false, "The Summary should say when it happened (%s).", v)
@@ -710,6 +719,24 @@ func Render(e Entry) string {
 	t, _ := LookupType(e.Type())
 	kind := t.Kind()
 	var b strings.Builder
+	front(&b, e, t)
+	b.WriteString("\n# " + e.Title() + "\n\n")
+	return render(&b, e, t, kind)
+}
+
+// Source writes an entry as it is written to be saved (save_knowledge's
+// content): its metadata block, then its body, without the page's index
+// and markers. ParseEntries reads it back the same.
+func Source(e Entry) string {
+	t, _ := LookupType(e.Type())
+	var b strings.Builder
+	front(&b, e, t)
+	b.WriteString("\n" + strings.TrimSpace(e.Body) + "\n")
+	return b.String()
+}
+
+// front writes the metadata block, in the type's field order.
+func front(b *strings.Builder, e Entry, t EntryType) {
 	b.WriteString("---\n")
 	written := map[string]bool{}
 	order := fieldOrder(t)
@@ -728,12 +755,15 @@ func Render(e Entry) string {
 			for i, v := range l {
 				q[i] = yamlScalar(v)
 			}
-			fmt.Fprintf(&b, "%s: [%s]\n", k, strings.Join(q, ", "))
+			fmt.Fprintf(b, "%s: [%s]\n", k, strings.Join(q, ", "))
 		} else {
-			fmt.Fprintf(&b, "%s: %s\n", k, yamlScalar(e.Fields[k]))
+			fmt.Fprintf(b, "%s: %s\n", k, yamlScalar(e.Fields[k]))
 		}
 	}
-	b.WriteString("---\n\n# " + e.Title() + "\n\n")
+	b.WriteString("---\n")
+}
+
+func render(b *strings.Builder, e Entry, t EntryType, kind string) string {
 	// the sections, marked
 	keywords := append(slices.Clone(e.List("tags")), e.List("synonyms")...)
 	if a := e.Get("acronym"); a != "" {

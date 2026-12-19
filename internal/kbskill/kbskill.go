@@ -28,7 +28,8 @@ const (
 // knowledge entries' types (entrytypes.go) come after the first ten of each.
 var Types = map[string][]string{
 	Business: {"capability", "sub-capability", "entity", "concept", "rule", "process", "role", "metric", "decision", "glossary",
-		"term", "how-to", "policy", "business-rule", "reference", "profile", "meeting-summary", "incident"},
+		"term", "how-to", "policy", "business-rule", "reference", "profile", "meeting-summary", "incident",
+		"data-ownership", "data-classification", "data-lineage"},
 	Technical: {"system", "component", "api", "data-model", "integration", "config", "runbook", "troubleshooting", "convention", "reference",
 		"interface", "data-dictionary", "connector"},
 }

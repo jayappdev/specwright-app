@@ -3,6 +3,7 @@
 // It mirrors the Go API method-for-method and emits events with the same
 // flattened shape as bus.Event, driven by a scripted agent.
 
+import { KB_ENTRY_TYPES } from "./kbtypes.generated.js";
 import { packRows, PACKED_COLS } from "../views/metricsSlice.js";
 import { resolveDate, dateDefault } from "../lib/dates.js";
 import { inferParams, checkArgs } from "../lib/toolParams.js";
@@ -4443,6 +4444,373 @@ export function createMockBackend(methods) {
         };
       });
     });
+  // the Knowledge Builder's Gather in the preview (internal/kbbuild)
+  const kbBuildFixed = (st) => {
+    const budget = Math.min(Math.max(Number(st.budget) || 24000, 1000), 400000);
+    const batches = Math.min(Number(st.batches) > 0 ? Number(st.batches) : 4, 50);
+    const priority = Object.fromEntries(
+      Object.entries(st.priority || {}).filter(([, v]) => v === "high" || v === "low"),
+    );
+    return { goal: String(st.goal || "").trim(), budget, batches, priority };
+  };
+  // texts (when given) is filled with each item's words: key → { it, original }
+  const kbGather = (ws, sources, kb, texts) => {
+    const set = ws.settings;
+    const edits = ws.edits || {};
+    const textOf = (key, t) => edits[key]?.text || t;
+    const tok = (t) => Math.ceil(t.length / 4);
+    const stop = new Set(
+      "the and for with that this what from are was will should about into which when where how why who all any not but can has have its our your their them they then than there these those does did".split(
+        " ",
+      ),
+    );
+    const words = [...new Set(set.goal.toLowerCase().split(/[^a-z0-9_]+/))].filter(
+      (w) => w.length > 2 && !stop.has(w),
+    );
+    const score = (t) => words.reduce((n, w) => n + (t.toLowerCase().includes(w) ? 1 : 0), 0);
+    const norm = (t) => t.toLowerCase().split(/\s+/).join(" ");
+    const srcOf = (name) =>
+      (kb.sources || [])
+        .map((x) => ({ key: x.kind + ":" + x.value, p: x.value.replace(/\/$/, "") }))
+        .filter((m) => name === m.p || name.startsWith(m.p + "/"))
+        .sort((a, b) => b.p.length - a.p.length)[0]?.key || "";
+    const seen = new Map();
+    const items = [];
+    for (const d of kbDocs(kb)) {
+      const parts =
+        d.kind === "table"
+          ? [{ heading: d.title, text: d.text.trim().split("\n").slice(0, 21).join("\n"), kind: "table" }]
+          : kbPassages(d.name, d.title, d.text);
+      const docItems = parts.map((p0, i) => {
+        const key = d.name + "#" + (i + 1);
+        const p = { ...p0, text: textOf(key, p0.text) };
+        const it = {
+          key,
+          doc: d.name,
+          title: d.title,
+          heading: p.heading || "",
+          source: srcOf(d.name),
+          kind: p.kind,
+          type: p.type || "",
+          preview: p.text.replace(/\s+/g, " ").slice(0, 320),
+          tokens: tok(p.text),
+          kept: false,
+          reason: "",
+          pin: ws.pins[key] || "",
+          ...(edits[key]?.text ? { edited: edits[key].by } : {}),
+          score: score((p.heading || "") + " " + p.text) + (i === 0 ? 0.5 : 0),
+          idx: i,
+        };
+        if (texts) texts[key] = { it, original: p0.text };
+        if (it.pin === "drop") it.reason = "left out by you";
+        else if (seen.has(norm(p.text)) && it.pin !== "keep")
+          (it.reason = "repeat"), (it.repeatOf = seen.get(norm(p.text)));
+        else seen.set(norm(p.text), key);
+        return it;
+      });
+      // with a goal, the parts about nothing in it are left out (the start stays)
+      const live = docItems.filter((it) => !it.reason && it.pin !== "keep");
+      if (words.length && live.some((it) => (it.idx > 0 && it.score > 0) || it.score > 0.5))
+        for (const it of live) if (it.idx > 0 && it.score === 0) it.reason = "not about the goal";
+      items.push(...docItems);
+    }
+    const cap = set.budget * set.batches;
+    let used = 0;
+    for (const it of items.filter((x) => x.pin === "keep" && x.reason !== "left out by you"))
+      (it.kept = true), (it.reason = "kept by you"), (used += it.tokens);
+    const w = (it) => ({ high: 3, low: 1 })[set.priority[it.source]] || 2;
+    for (const it of items.filter((x) => !x.reason).sort((a, b) => b.score * w(b) - a.score * w(a)))
+      if (used + it.tokens <= cap) (it.kept = true), (it.reason = "kept"), (used += it.tokens);
+      else it.reason = "did not fit the budget";
+    // the person's order: the items it names first, each other one after
+    // the item it came after in its source
+    if (ws.order?.length) {
+      const pos = new Map(ws.order.map((k, i) => [k, i]));
+      let last = -1;
+      let sub = 0;
+      const rank = new Map();
+      items.forEach((it) => {
+        if (pos.has(it.key)) (last = pos.get(it.key)), (sub = 0), rank.set(it.key, [last, 0]);
+        else rank.set(it.key, [last, ++sub]);
+      });
+      items.sort(
+        (a, b) => rank.get(a.key)[0] - rank.get(b.key)[0] || rank.get(a.key)[1] - rank.get(b.key)[1],
+      );
+    }
+    let batch = 1;
+    let room = set.budget;
+    let planned = 0;
+    for (const it of items) {
+      delete it.score, delete it.idx;
+      if (!it.kept) continue;
+      if (it.tokens > room && room < set.budget) (batch += 1), (room = set.budget);
+      (it.batch = batch), (room -= it.tokens), (planned = batch);
+    }
+    const sums = [
+      ...sources,
+      ...(items.some((x) => !x.source) ? [{ key: "", label: "Other documents", kind: "other" }] : []),
+    ].map((src) => {
+      const mine = items.filter((x) => x.source === src.key);
+      return {
+        ...src,
+        priority: set.priority[src.key] || "normal",
+        items: mine.length,
+        kept: mine.filter((x) => x.kept).length,
+        tokens: mine.reduce((n, x) => n + x.tokens, 0),
+        keptTokens: mine.filter((x) => x.kept).reduce((n, x) => n + x.tokens, 0),
+      };
+    });
+    const count = (r) => items.filter((x) => x.reason === r).length;
+    const present = new Set(items.map((x) => x.key));
+    const conflicts = (ws.conflicts || [])
+      .map((c) => ({ ...c, sides: c.sides.filter((sd) => present.has(sd.key)) }))
+      .filter((c) => c.sides.length >= 2);
+    for (const c of conflicts)
+      if (!c.choice)
+        for (const sd of c.sides) {
+          const it = items.find((x) => x.key === sd.key);
+          it.conflict ||= c.id;
+        }
+    const lost = Object.entries(edits)
+      .filter(([k, e]) => e.text && !present.has(k))
+      .map(([k, e]) => ({ key: k, doc: e.doc, title: e.title, heading: e.heading || "", text: e.text }));
+    return {
+      settings: set,
+      focus: words,
+      total: items.reduce((n, x) => n + x.tokens, 0),
+      used,
+      cap,
+      planned,
+      items,
+      sources: sums,
+      counts: {
+        kept: count("kept"),
+        keptByYou: count("kept by you"),
+        repeat: count("repeat"),
+        offTopic: count("not about the goal"),
+        overBudget: count("did not fit the budget"),
+        leftByYou: count("left out by you"),
+        edited: items.filter((x) => x.edited).length,
+        conflicts: conflicts.filter((c) => !c.choice).length,
+      },
+      conflicts,
+      ...(lost.length ? { lost } : {}),
+    };
+  };
+  // Structure in the preview (internal/kbbuild structure.go): the same
+  // plan, a few rules for the AI's types, entries written from the
+  // templates' headings, and the preview's rough checks
+  const KB_TYPE = Object.fromEntries(KB_ENTRY_TYPES.map((t) => [t.name, t]));
+  const KB_GUESS = {
+    capability: "concept",
+    "sub-capability": "concept",
+    entity: "concept",
+    rule: "business-rule",
+    role: "concept",
+    metric: "concept",
+    glossary: "term",
+    component: "system",
+    api: "interface",
+    "data-model": "data-dictionary",
+    integration: "system",
+    config: "reference",
+    troubleshooting: "runbook",
+    convention: "policy",
+  };
+  const kbGuess = (it) =>
+    KB_TYPE[it.type]
+      ? { type: it.type, sure: 50, by: "guess" }
+      : KB_GUESS[it.type]
+        ? { type: KB_GUESS[it.type], sure: 40, by: "guess" }
+        : it.kind === "table"
+          ? { type: "reference", sure: 40, by: "guess" }
+          : { type: it.kind === "technical" ? "system" : "concept", sure: 15, by: "guess" };
+  const kbClassOf = (ws, it) => (ws.classes?.[it.key]?.type ? ws.classes[it.key] : kbGuess(it));
+  const kbWords = (t) => (String(t).match(/\S+/g) || []).length;
+  const kbHash = (t) => {
+    let h = 5381;
+    for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
+    return h.toString(16).padStart(8, "0");
+  };
+  const kbPieces = (text, parts) => {
+    if (parts <= 1) return [text];
+    const words = text.split(/\s+/).filter(Boolean);
+    const each = Math.ceil(words.length / parts);
+    return Array.from({ length: parts }, (_, i) => words.slice(i * each, (i + 1) * each).join(" ")).filter(
+      Boolean,
+    );
+  };
+  const kbPlanText = (p, text) =>
+    p.items.map((k) => (p.parts > 1 ? kbPieces(text(k), p.parts)[p.part - 1] || "" : text(k))).join("\n\n");
+  const kbNamed = (ps) => {
+    const ids = {};
+    const titles = {};
+    for (const p of ps) {
+      let id = "e" + kbHash(p.type + "\n" + p.items.join("\n") + "\n" + (p.part || 0));
+      if (ids[id]) id += "-" + (ids[id] + 1);
+      ids[id] = (ids[id] || 0) + 1;
+      p.id = id;
+      p.title = String(p.title || "").trim() || "Untitled";
+      const k = p.title.toLowerCase();
+      if (titles[k]) p.title += ` (${titles[k] + 1})`;
+      titles[k] = (titles[k] || 0) + 1;
+    }
+    return ps;
+  };
+  const kbTitleOf = (it) => (it.heading || "").split("›").pop().trim() || it.title;
+  const kbPlanEntries = (ws, kept, text) => {
+    const out = [];
+    let cur = null;
+    let n = 0;
+    for (const it of kept) {
+      const c = kbClassOf(ws, it);
+      const w = kbWords(text(it.key));
+      if (w > 600) {
+        if (cur) out.push(cur), (cur = null);
+        const parts = Math.ceil(w / 400);
+        for (let p = 1; p <= parts; p++)
+          out.push({
+            title: `${kbTitleOf(it)} (${p} of ${parts})`,
+            type: c.type,
+            items: [it.key],
+            part: p,
+            parts,
+          });
+        continue;
+      }
+      if (cur && cur.type === c.type && cur.doc === it.doc && n + w <= 400) {
+        cur.items.push(it.key);
+        n += w;
+        continue;
+      }
+      if (cur) out.push(cur);
+      cur = { title: kbTitleOf(it), type: c.type, items: [it.key], doc: it.doc };
+      n = w;
+    }
+    if (cur) out.push(cur);
+    return kbNamed(out.map(({ doc: _d, ...p }) => p));
+  };
+  const kbCarry = (plan, before) => {
+    const old = Object.fromEntries((before || []).map((p) => [p.id, p]));
+    let next = Math.max(0, ...(before || []).map((p) => p.num || 0));
+    const used = new Set();
+    for (const p of plan) {
+      const o = old[p.id];
+      if (o?.num && !used.has(o.num)) (p.num = o.num), used.add(o.num);
+      else p.num = 0;
+      if (o?.markdown) {
+        Object.assign(p, { markdown: o.markdown, stamp: o.stamp, by: o.by, written: o.written });
+        if (o.title !== p.title) p.markdown = p.markdown.replace(/^title:.*$/m, "title: " + p.title);
+      } else for (const k of ["markdown", "stamp", "by", "written"]) delete p[k];
+    }
+    for (const p of plan) if (!p.num) p.num = ++next;
+    return plan;
+  };
+  const kbStructure = (ws, g, text) => {
+    const at = Object.fromEntries(g.items.map((it) => [it.key, it]));
+    const inEntry = {};
+    for (const p of ws.entries || []) for (const k of p.items) inEntry[k] ||= p.id;
+    const items = [];
+    const packs = {};
+    let unsure = 0;
+    for (const it of g.items.filter((x) => x.kept)) {
+      const c = kbClassOf(ws, it);
+      const pack = KB_TYPE[c.type]?.pack || "";
+      items.push({
+        key: it.key,
+        type: c.type,
+        pack,
+        sure: c.sure,
+        by: c.by,
+        ...(inEntry[it.key] ? { entry: inEntry[it.key] } : {}),
+      });
+      packs[pack] = (packs[pack] || 0) + 1;
+      if (c.by !== "you" && c.sure < 60) unsure++;
+    }
+    let written = 0;
+    let blocked = 0;
+    const entries = (ws.entries || []).map((p) => {
+      const live = p.items.every((k) => at[k]?.kept);
+      const v = {
+        ...p,
+        pack: KB_TYPE[p.type]?.pack || "",
+        kind: KB_TYPE[p.type]?.pack === "technical" || p.type === "runbook" ? "technical" : "business",
+        words: kbWords(kbPlanText(p, text)),
+        stale: !live,
+        problems: [],
+        block: false,
+        sources: [...new Set(p.items.map((k) => at[k]?.title).filter(Boolean))],
+      };
+      if (p.markdown) {
+        written++;
+        v.stale = !live || kbStamp(kbPlanText(p, text)) !== p.stamp;
+        v.problems = mockEntryChecks(p.markdown).problems;
+        v.block = v.problems.some((x) => x.block);
+        v.words = kbWords(p.markdown.replace(/^---[\s\S]*?---/, ""));
+        if (v.block) blocked++;
+      }
+      return v;
+    });
+    return {
+      types: KB_ENTRY_TYPES,
+      items,
+      entries,
+      packs,
+      unsure,
+      unplaced: items.filter((x) => !x.entry).map((x) => x.key),
+      written,
+      blocked,
+    };
+  };
+  // an entry written from its template's headings and its passages
+  const kbWriteEntry = (p, passages, sources) => {
+    const t = KB_TYPE[p.type];
+    const sentences = passages.match(/[^.!?]+[.!?]+/g) || [passages];
+    const body = t.headings
+      .filter((h) => !h.endsWith("(optional)"))
+      .map((h, i) =>
+        h === "Summary"
+          ? `## Summary\n${sentences[0].trim()}`
+          : h === "Sources"
+            ? `## Sources\n${sources.join("; ") || "The knowledge base"}`
+            : i === 1
+              ? `## ${h}\n${passages.trim()}`
+              : `## ${h}\nNot stated in source.`,
+      )
+      .join("\n\n");
+    const tags = [...new Set((p.title.toLowerCase().match(/[a-z]{4,}/g) || ["knowledge"]).slice(0, 3))];
+    return `---\nid: new-${p.num}\ntitle: ${p.title}\ntype: ${p.type}\nstatus: draft\nowner: unassigned\ntags: [${tags.join(", ")}]\nupdated: ${new Date().toISOString().slice(0, 10)}\nsource: ${sources[0] || "The knowledge base"}\n---\n\n${body}\n`;
+  };
+  // a passage's words as they are, named so a change made from them is
+  // refused once they changed (core: a hash; here, the words' length and ends)
+  const kbStamp = (t) => `${t.length}:${t.slice(0, 12)}:${t.slice(-12)}`;
+  async function kbShape$(id) {
+    const st = await api.KnowledgeBuild(id);
+    if (!st.gathered) throw new Error("index this knowledge base first");
+    const texts = {};
+    const ws = db.kbBuild[id];
+    const kb = db.kbs.find((k) => k.id === id);
+    const g = kbGather(ws, st.sources, kb, texts);
+    const text = (k) => ws.edits?.[k]?.text || texts[k].original;
+    return { ws, g, texts, text };
+  }
+  function kbSetEdit(ws, x, text, by, note) {
+    ws.edits ||= {};
+    const e = (ws.edits[x.it.key] ||= { text: "", by: "", versions: [] });
+    const cur = e.text || x.original;
+    if (cur.trim() === text.trim()) return;
+    e.versions = [...(e.versions || []), { text: cur, by: e.text ? e.by : "source", at: now() }].slice(-10);
+    Object.assign(e, {
+      doc: x.it.doc,
+      title: x.it.title,
+      heading: x.it.heading,
+      at: now(),
+      by,
+      note: note || "",
+    });
+    e.text = text.trim() === x.original.trim() ? "" : text;
+    if (!e.text) (e.by = ""), (e.note = "");
+  }
   // condenseParts: the documents Condense does one by one, a document with
   // three or more "##" headings in sections (core kbcondense.go splitSections)
   const condenseParts = (docs) => {
@@ -7023,12 +7391,20 @@ export function createMockBackend(methods) {
       const sources = (kb.sources || []).filter((x) => String(x.value || "").trim());
       if (!sources.length)
         throw new Error("add at least one source: a folder, a file, a web page, a GitHub link or a tool");
-      for (const x of sources)
+      for (const x of sources) {
         if (x.kind === "github") {
           const g = parseGitHub(x.value);
           if (!g) throw new Error(`"${x.value}" is not a GitHub link: use ${GITHUB_HINT}`);
           x.value = g.link;
         }
+        // the Knowledge Builder's kinds (core kbsources.go)
+        if (["website", "signedin", "confluence"].includes(x.kind) && !/^https?:\/\/[^/\s]+/i.test(x.value))
+          throw new Error(`${x.value}: give the whole address, starting with https://`);
+        if (x.kind === "confluence" && !String(x.args?.secret || "").trim())
+          throw new Error(
+            `${x.value}: name the secret that holds your Confluence token (Settings › Secrets)`,
+          );
+      }
       db.kbs ||= [];
       const i = db.kbs.findIndex((k) => k.id === kb.id);
       let id = kb.id || slug(name) || "knowledge";
@@ -7050,11 +7426,24 @@ export function createMockBackend(methods) {
       const kb = (db.kbs || []).find((k) => k.id === id);
       if (!kb) throw new Error("no knowledge base " + id);
       await wait(900);
-      const docs = kb.sources.reduce(
-        (n, x) => n + (x.kind === "folder" ? 12 : x.kind === "github" ? 8 : 1),
-        0,
-      );
+      // what each source gives in the preview
+      const per = (x) =>
+        x.kind === "folder"
+          ? 12
+          : x.kind === "github"
+            ? 8
+            : x.kind === "confluence"
+              ? 14
+              : x.kind === "website" || x.kind === "signedin"
+                ? 1 + 2 * (Number(x.args?.follow) || 0)
+                : 1;
+      const docs = kb.sources.reduce((n, x) => n + per(x), 0);
       kb.stats = {
+        sources: kb.sources.map((x) => ({
+          key: x.kind + ":" + x.value,
+          documents: per(x),
+          ...(x.args?.exclude ? { filtered: 1 } : {}),
+        })),
         documents: docs,
         passages: docs * 7,
         tables: kb.sources.some((x) => /\.(csv|json)$/.test(x.value)) ? 1 : 0,
@@ -7119,6 +7508,412 @@ export function createMockBackend(methods) {
         return { ...e, head, rowsShown: rows, file: db.files[name] != null ? name : "" };
       }
       return { ...e, passages: kbPassages(name, d.title, text), file: db.files[name] != null ? name : "" };
+    },
+    // the Knowledge Builder (core kbbuild.go, internal/kbbuild): the
+    // preview fits the passages to the budget the same way, a little
+    // simpler (no shares by priority, only an order by it)
+    async KnowledgeBuild(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      const ws = ((db.kbBuild ||= {})[id] ||= { kb: id, step: "sources", settings: {}, pins: {} });
+      ws.settings = kbBuildFixed(ws.settings);
+      const sources = (kb.sources || []).map((x) => ({
+        key: x.kind + ":" + x.value,
+        label:
+          (x.args?.from || x.value) +
+          (x.args?.sheets || x.args?.cells
+            ? " (" + [x.args.sheets, x.args.cells].filter(Boolean).join(", ") + ")"
+            : ""),
+        kind: x.kind,
+      }));
+      const out = { workspace: structuredClone(ws), sources, indexed: kb.indexed || "" };
+      if (kb.indexed) {
+        const texts = {};
+        out.gathered = kbGather(ws, sources, kb, texts);
+        out.structure = kbStructure(ws, out.gathered, (k) => ws.edits?.[k]?.text || texts[k]?.original || "");
+      }
+      return out;
+    },
+    async SaveKnowledgeBuild(id, step, settings) {
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      if (["sources", "gather", "shape", "structure", "publish"].includes(step)) ws.step = step;
+      ws.settings = kbBuildFixed(settings || {});
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async PinKnowledgeItems(id, keys, pin) {
+      if (!["", "keep", "drop"].includes(pin || "")) throw new Error(`"${pin}": keep, drop, or empty`);
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      for (const k of keys || []) {
+        if (pin) ws.pins[k] = pin;
+        else delete ws.pins[k];
+      }
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    // Shape (core kbshape.go): the preview's AI is a few rules: shorten,
+    // merge, a replacement named in the note, an order by title, and
+    // conflicts between passages under the same heading with other numbers
+    async KnowledgeItem(id, key) {
+      const { ws, texts, text } = await kbShape$(id);
+      const x = texts[key];
+      if (!x) throw new Error("that passage is no longer in the knowledge base");
+      const t = text(key);
+      return {
+        key,
+        doc: x.it.doc,
+        title: x.it.title,
+        heading: x.it.heading,
+        text: t,
+        original: x.original,
+        stamp: kbStamp(t),
+        edited: x.it.edited || "",
+        versions: structuredClone(ws.edits?.[key]?.versions || []),
+      };
+    },
+    async SaveKnowledgeItem(id, key, text, stamp) {
+      if (!String(text || "").trim())
+        throw new Error("a passage needs some words: to leave it out, use Leave out");
+      const { ws, texts, text: cur } = await kbShape$(id);
+      if (!texts[key]) throw new Error("that passage is no longer in the knowledge base");
+      if (kbStamp(cur(key)) !== stamp)
+        throw new Error("this passage changed since you opened it: open it again");
+      kbSetEdit(ws, texts[key], text.replace(/[ \n]+$/, ""), "you");
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async RestoreKnowledgeItem(id, key, version) {
+      const { ws, texts } = await kbShape$(id);
+      const x = texts[key];
+      if (!x) throw new Error("that passage is no longer in the knowledge base");
+      const vs = ws.edits?.[key]?.versions || [];
+      if (version >= vs.length) throw new Error("no such version");
+      kbSetEdit(ws, x, version < 0 ? x.original : vs[version].text, "you");
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async ForgetKnowledgeEdit(id, key) {
+      await api.KnowledgeBuild(id);
+      delete db.kbBuild[id].edits?.[key];
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async CorrectKnowledgeItems(id, keys, note) {
+      if (!String(note || "").trim()) throw new Error("say what to correct");
+      if (!keys?.length) throw new Error("choose the passages to correct");
+      const { g, texts, text } = await kbShape$(id);
+      await wait(700);
+      const xs = g.items.filter((it) => keys.includes(it.key)).map((it) => texts[it.key]);
+      const changes = [];
+      const mk = (x, after, remove) => ({
+        key: x.it.key,
+        title: x.it.title,
+        heading: x.it.heading,
+        before: text(x.it.key),
+        ...(remove ? { remove: true } : { after }),
+        stamp: kbStamp(text(x.it.key)),
+        by: "ai",
+        note,
+      });
+      if (/merge|combine/i.test(note) && xs.length > 1) {
+        changes.push(mk(xs[0], xs.map((x) => text(x.it.key).trim()).join("\n\n")));
+        for (const x of xs.slice(1)) changes.push(mk(x, "", true));
+      } else
+        for (const x of xs) {
+          const t = text(x.it.key);
+          const sentences = t.match(/[^.!?]+[.!?]+/g) || [t];
+          const after = /short|brief|condense/i.test(note)
+            ? sentences.length > 1
+              ? sentences[0].trim()
+              : t
+                  .split(/\s+/)
+                  .slice(0, Math.max(4, Math.ceil(t.split(/\s+/).length * 0.6)))
+                  .join(" ") + "…"
+            : t
+                .replace(/\s+([,.])/g, "$1")
+                .replace(/  +/g, " ")
+                .trim();
+          if (after && after !== t.trim()) changes.push(mk(x, after));
+        }
+      return { changes, unchanged: xs.length - changes.length, runs: ["preview"] };
+    },
+    async FindKnowledgeChanges(id, find, withText, note) {
+      find = String(find || "").trim();
+      if (!find) throw new Error("say what to find");
+      const { g, texts, text } = await kbShape$(id);
+      const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      let to = withText || "";
+      if (note) {
+        await wait(600);
+        to = (note.match(/(?:write it|to|as|into)\s+["“]?([^\s"”]+)/i) || [])[1] || "";
+      }
+      const out = { changes: [], unchanged: 0, runs: note ? ["preview"] : [] };
+      for (const it of g.items) {
+        const t = text(it.key);
+        if (!t.toLowerCase().includes(find.toLowerCase())) continue;
+        const after = to || !note ? t.replace(re, to) : t;
+        if (after === t) {
+          out.unchanged++;
+          continue;
+        }
+        const x = texts[it.key];
+        out.changes.push({
+          key: it.key,
+          title: x.it.title,
+          heading: x.it.heading,
+          before: t,
+          after,
+          stamp: kbStamp(t),
+          by: note ? "ai" : "you",
+          note: note || `${find} → ${withText}`,
+        });
+      }
+      return out;
+    },
+    async ApplyKnowledgeChanges(id, changes) {
+      if (!changes?.length) throw new Error("choose the changes to keep");
+      const { ws, texts, text } = await kbShape$(id);
+      for (const c of changes) {
+        if (!texts[c.key]) throw new Error("that passage is no longer in the knowledge base");
+        if (kbStamp(text(c.key)) !== c.stamp)
+          throw new Error(
+            `"${texts[c.key].it.title}" changed since this was proposed: nothing was kept. Propose it again`,
+          );
+      }
+      for (const c of changes)
+        if (c.remove) ws.pins[c.key] = "drop";
+        else if (String(c.after || "").trim())
+          kbSetEdit(ws, texts[c.key], c.after, c.by === "ai" ? "ai" : "you", c.note);
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async OrderKnowledgeItems(id) {
+      const { g } = await kbShape$(id);
+      const kept = g.items.filter((it) => it.kept);
+      if (kept.length < 2) throw new Error("there is nothing to order: fewer than two passages are kept");
+      await wait(600);
+      const keys = [...kept]
+        .sort((a, b) => (a.heading || a.title).localeCompare(b.heading || b.title))
+        .map((it) => it.key);
+      return { keys, run: "preview" };
+    },
+    async SaveKnowledgeOrder(id, keys) {
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      if (keys?.length) ws.order = [...new Set(keys)];
+      else delete ws.order;
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async FindKnowledgeConflicts(id) {
+      const { ws, g, text } = await kbShape$(id);
+      await wait(800);
+      const kept = g.items.filter((it) => it.kept);
+      const nums = (t) => (t.match(/\d+(?:[.,]\d+)?/g) || []).join(",");
+      const found = [];
+      for (let i = 0; i < kept.length; i++)
+        for (let j = i + 1; j < kept.length; j++) {
+          const a = kept[i];
+          const b = kept[j];
+          const h = (it) =>
+            (it.heading || it.title)
+              .split("›")
+              .pop()
+              .trim()
+              .toLowerCase()
+              .replace(/\s*period$/, "");
+          if (h(a) !== h(b) || a.doc === b.doc) continue;
+          if (!nums(text(a.key)) || nums(text(a.key)) === nums(text(b.key))) continue;
+          const says = (it) => (text(it.key).match(/[^.!?]*\d[^.!?]*[.!?]?/) || [text(it.key)])[0].trim();
+          found.push({
+            id: "c-" + a.key + "-" + b.key,
+            topic: a.heading || a.title,
+            sides: [
+              { key: a.key, says: says(a) },
+              { key: b.key, says: says(b) },
+            ],
+            found: now(),
+          });
+        }
+      const settled = (ws.conflicts || []).filter((c) => c.choice);
+      ws.conflicts = [...settled, ...found.filter((c) => !settled.some((x) => x.id === c.id))];
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async ResolveKnowledgeConflict(id, conflict, choice, use, note) {
+      if (!["", "use", "both", "ask"].includes(choice || "")) throw new Error(`"${choice}": use, both, ask`);
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      const c = (ws.conflicts || []).find((x) => x.id === conflict);
+      if (!c) throw new Error("that conflict is no longer there: find conflicts again");
+      for (const k of c.pinned || []) if (ws.pins[k] === "drop") delete ws.pins[k];
+      Object.assign(c, { pinned: [], use: "", note: "" });
+      if (choice === "use") {
+        if (!c.sides.some((sd) => sd.key === use)) throw new Error("choose one of the conflict's passages");
+        c.use = use;
+        for (const sd of c.sides)
+          if (sd.key !== use && !ws.pins[sd.key]) (ws.pins[sd.key] = "drop"), c.pinned.push(sd.key);
+      }
+      if (choice === "ask") c.note = String(note || "").trim();
+      c.choice = choice || "";
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    // Structure (core kbstructure.go) in the preview
+    async SortKnowledgeItems(id) {
+      const { ws, g, text } = await kbShape$(id);
+      await wait(800);
+      ws.classes ||= {};
+      for (const it of g.items.filter((x) => x.kept)) {
+        if (ws.classes[it.key]?.by === "you") continue;
+        const t = text(it.key);
+        const c = /\b(must|must not|may not|should)\b/i.test(t)
+          ? ["business-rule", 80]
+          : /\b(within|until|at most|only when|limit)\b/i.test(t)
+            ? ["business-rule", 70]
+            : /\b(open|ships?|carriers?)\b.*\d|\d.*\b(working days|days)\b/i.test(t)
+              ? ["reference", 65]
+              : /^\s*(how to|1\.)/im.test(it.heading + "\n" + t)
+                ? ["how-to", 70]
+                : /\b(owner|steward)\b/i.test(t)
+                  ? ["data-ownership", 75]
+                  : /\b(confidential|restricted|retention|retain)\b/i.test(t)
+                    ? ["data-classification", 75]
+                    : /\b(comes from|feeds|lineage|loaded into)\b/i.test(t)
+                      ? ["data-lineage", 70]
+                      : it.kind === "table"
+                        ? ["reference", 75]
+                        : /\b(is a|means|stands for)\b/i.test(t)
+                          ? [kbWords(t) < 40 ? "term" : "concept", 65]
+                          : [kbGuess(it).type, 45];
+        ws.classes[it.key] = { type: c[0], sure: c[1], by: "ai" };
+      }
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async SetKnowledgeTypes(id, keys, type) {
+      if (type && !KB_TYPE[type]) throw new Error(`"${type}" is not a type of entry the AI writes`);
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      ws.classes ||= {};
+      for (const k of keys || [])
+        if (type) ws.classes[k] = { type, sure: 100, by: "you" };
+        else delete ws.classes[k];
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async PlanKnowledgeEntries(id) {
+      const { ws, g, text } = await kbShape$(id);
+      const kept = g.items.filter((x) => x.kept);
+      if (!kept.length) throw new Error("nothing is kept: keep passages in Gather first");
+      ws.entries = kbCarry(kbPlanEntries(ws, kept, text), ws.entries);
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async RepartitionKnowledge(id, note) {
+      const { ws, g } = await kbShape$(id);
+      const kept = g.items.filter((x) => x.kept);
+      if (kept.length < 2) throw new Error("there is nothing to group: fewer than two passages are kept");
+      await wait(800);
+      // the preview's AI: one entry per type across the documents
+      const by = new Map();
+      for (const it of kept) {
+        const t = kbClassOf(ws, it).type;
+        if (!by.has(t)) by.set(t, []);
+        by.get(t).push(it.key);
+      }
+      const entries = [...by].map(([type, items]) => ({
+        title: (KB_TYPE[type]?.pick || type).replace(/^./, (c) => c.toUpperCase()).slice(0, 70),
+        type,
+        items,
+      }));
+      return { entries: kbNamed(entries), run: "preview", note };
+    },
+    async SaveKnowledgePlan(id, entries) {
+      const { ws, g } = await kbShape$(id);
+      const kept = new Set(g.items.filter((x) => x.kept).map((x) => x.key));
+      const seen = new Map();
+      const plan = (entries || []).map((e) => {
+        const p = {
+          title: String(e.title || "").slice(0, 70),
+          type: e.type,
+          items: [...new Set(e.items || [])],
+          ...(e.parts > 1 ? { part: e.part, parts: e.parts } : {}),
+        };
+        if (!p.title.trim()) throw new Error("an entry needs a title");
+        if (!KB_TYPE[p.type]) throw new Error(`"${p.title}": "${p.type}" is not a type the AI writes`);
+        if (!p.items.length) throw new Error(`"${p.title}" has no passages`);
+        for (const k of p.items) {
+          if (!kept.has(k)) throw new Error(`"${p.title}" has a passage that is not kept`);
+          if (seen.has(k) && !(p.parts > 1 && seen.get(k) === p.items[0]))
+            throw new Error(`a passage is in two entries, "${p.title}" and another: move it to one`);
+          seen.set(k, p.items[0]);
+        }
+        return p;
+      });
+      ws.entries = kbCarry(kbNamed(plan), ws.entries);
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async WriteKnowledgeEntries(id, ids) {
+      const st = await api.KnowledgeBuild(id);
+      const { ws, text } = await kbShape$(id);
+      const todo = st.structure.entries.filter((e) =>
+        ids?.length ? ids.includes(e.id) : !e.markdown || e.stale,
+      );
+      if (!todo.length) throw new Error("every entry is written: choose one to write again");
+      await wait(900);
+      for (const e of todo.slice(0, 40)) {
+        const p = ws.entries.find((x) => x.id === e.id);
+        const passages = kbPlanText(p, text);
+        Object.assign(p, {
+          markdown: kbWriteEntry(p, passages, e.sources),
+          stamp: kbStamp(passages),
+          by: "ai",
+          written: now(),
+        });
+      }
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async SaveKnowledgeEntry(id, entry, markdown, by) {
+      const { entries } = mockEntryChecks(String(markdown || ""));
+      if (entries.length !== 1) throw new Error('an entry is one "---" metadata block and its headings');
+      const { ws, text } = await kbShape$(id);
+      const p = (ws.entries || []).find((x) => x.id === entry);
+      if (!p) throw new Error("that entry is no longer planned: open Structure again");
+      if (KB_TYPE[entries[0].type]) p.type = entries[0].type;
+      if (entries[0].title) p.title = entries[0].title.slice(0, 70);
+      Object.assign(p, {
+        markdown: markdown.replace(/^id:.*$/m, "id: new-" + p.num),
+        stamp: kbStamp(kbPlanText(p, text)),
+        by: by === "ai" ? "ai" : "you",
+        written: now(),
+      });
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async FixKnowledgeEntry(id, entry, note) {
+      const st = await api.KnowledgeBuild(id);
+      const e = st.structure.entries.find((x) => x.id === entry);
+      if (!e) throw new Error("that entry is no longer planned: open Structure again");
+      if (!e.markdown) throw new Error("write it first");
+      if (!e.problems.length && !String(note || "").trim())
+        throw new Error("it has no problems: say what to change");
+      await wait(700);
+      let after = e.markdown;
+      if (!/^##\s+Summary\s*$/m.test(after))
+        after = after.replace(/\n---\n/, "\n---\n\n## Summary\nWhat this entry covers.\n");
+      if (!/^##\s+Sources\s*$/m.test(after))
+        after = after.trimEnd() + `\n\n## Sources\n${e.sources.join("; ")}\n`;
+      if (/^tags:\s*\[\s*\]\s*$/m.test(after)) after = after.replace(/^tags:.*$/m, "tags: [knowledge]");
+      after = after.replace(
+        /\nNot stated in source\./g,
+        "\nNot stated in source. (Check it with the owner.)",
+      );
+      return { entry, before: e.markdown, after, problems: mockEntryChecks(after).problems, run: "preview" };
     },
     // condensing a knowledge base (core kbcondense.go): the preview
     // shortens each document a little and flags one for review; a document

@@ -93,3 +93,130 @@ describe("the seeded past flow runs", () => {
     await expect(api.FlowRun("no-such-run")).rejects.toThrow(/no flow run/);
   });
 });
+
+describe("the mock Knowledge Builder", () => {
+  it("gathers within the budget, and keeps what you keep by hand", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Builder test",
+      sources: [
+        { kind: "url", value: "https://example.com/a" },
+        { kind: "url", value: "https://example.com/b" },
+      ],
+    });
+    await api.IndexKnowledgeBase(kb.id);
+    let st = await api.KnowledgeBuild(kb.id);
+    expect(st.workspace.step).toBe("sources");
+    st = await api.SaveKnowledgeBuild(kb.id, "gather", { goal: "zzzz", budget: 1000, batches: 1 });
+    const g = st.gathered;
+    expect(st.workspace.step).toBe("gather");
+    expect(g.cap).toBe(1000);
+    expect(g.used).toBeLessThanOrEqual(g.cap);
+    expect(g.items.length).toBeGreaterThan(0);
+    const first = g.items[0];
+    st = await api.PinKnowledgeItems(kb.id, [first.key], "drop");
+    let it = st.gathered.items.find((x) => x.key === first.key);
+    expect([it.kept, it.reason, it.pin]).toEqual([false, "left out by you", "drop"]);
+    st = await api.PinKnowledgeItems(kb.id, [first.key], "keep");
+    it = st.gathered.items.find((x) => x.key === first.key);
+    expect([it.kept, it.reason]).toEqual([true, "kept by you"]);
+    st = await api.PinKnowledgeItems(kb.id, [first.key], "");
+    expect(st.workspace.pins).toEqual({});
+    await expect(api.PinKnowledgeItems(kb.id, ["x"], "maybe")).rejects.toThrow();
+  });
+  it("shapes passages: edits with versions, proposals, order and conflicts", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Shape test",
+      sources: [
+        { kind: "url", value: "https://example.com/a" },
+        { kind: "url", value: "https://example.com/b" },
+      ],
+    });
+    await api.IndexKnowledgeBase(kb.id);
+    let st = await api.KnowledgeBuild(kb.id);
+    const [a, b] = st.gathered.items;
+    let x = await api.KnowledgeItem(kb.id, a.key);
+    await expect(api.SaveKnowledgeItem(kb.id, a.key, "New words.", "stale")).rejects.toThrow(/changed/);
+    st = await api.SaveKnowledgeItem(kb.id, a.key, "New words.", x.stamp);
+    expect(st.gathered.items.find((it) => it.key === a.key).edited).toBe("you");
+    x = await api.KnowledgeItem(kb.id, a.key);
+    expect([x.text, x.versions.length, x.versions[0].by]).toEqual(["New words.", 1, "source"]);
+    st = await api.RestoreKnowledgeItem(kb.id, a.key, -1);
+    expect(st.gathered.items.find((it) => it.key === a.key).edited).toBeUndefined();
+
+    const ch = await api.CorrectKnowledgeItems(kb.id, [a.key, b.key], "merge them");
+    expect(ch.changes.map((c) => !!c.remove)).toEqual([false, true]);
+    st = await api.ApplyKnowledgeChanges(kb.id, ch.changes);
+    expect(st.gathered.items.find((it) => it.key === b.key).pin).toBe("drop");
+    expect(st.gathered.items.find((it) => it.key === a.key).edited).toBe("ai");
+    await expect(api.ApplyKnowledgeChanges(kb.id, ch.changes)).rejects.toThrow(/changed since/);
+
+    const keys = st.gathered.items.map((it) => it.key).reverse();
+    st = await api.SaveKnowledgeOrder(kb.id, keys);
+    expect(st.gathered.items[0].key).toBe(keys[0]);
+    st = await api.SaveKnowledgeOrder(kb.id, []);
+    expect(st.workspace.order).toBeUndefined();
+    st = await api.FindKnowledgeConflicts(kb.id);
+    expect(Array.isArray(st.gathered.conflicts)).toBe(true);
+  });
+  it("structures passages: types, a plan, entries written and fixed", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Structure test",
+      sources: [
+        { kind: "url", value: "https://example.com/a" },
+        { kind: "url", value: "https://example.com/b" },
+      ],
+    });
+    await api.IndexKnowledgeBase(kb.id);
+    let st = await api.KnowledgeBuild(kb.id);
+    expect(st.structure.types.some((t) => t.name === "data-lineage" && t.pack === "metadata")).toBe(true);
+    const keys = st.structure.items.map((x) => x.key);
+    await expect(api.SetKnowledgeTypes(kb.id, keys, "connector")).rejects.toThrow();
+    st = await api.SetKnowledgeTypes(kb.id, keys, "term");
+    expect(st.structure.items.every((x) => x.type === "term" && x.by === "you")).toBe(true);
+    st = await api.PlanKnowledgeEntries(kb.id);
+    expect(st.structure.entries.length).toBeGreaterThan(0);
+    expect(st.structure.unplaced).toEqual([]);
+    const part = await api.RepartitionKnowledge(kb.id, "one per type");
+    st = await api.SaveKnowledgePlan(kb.id, part.entries);
+    expect(st.structure.entries.length).toBe(1);
+    await expect(
+      api.SaveKnowledgePlan(kb.id, [
+        ...part.entries,
+        { title: "Twice", type: "term", items: keys.slice(0, 1) },
+      ]),
+    ).rejects.toThrow(/two entries/);
+    st = await api.WriteKnowledgeEntries(kb.id, []);
+    const e = st.structure.entries[0];
+    expect([st.structure.written, e.by, e.stale]).toEqual([1, "ai", false]);
+    expect(e.markdown).toMatch(/^---\nid: new-\d+\ntitle: /);
+    st = await api.SaveKnowledgeEntry(kb.id, e.id, e.markdown.replace(/## Sources[\s\S]*$/, ""), "");
+    expect(st.structure.entries[0].block).toBe(true);
+    const fix = await api.FixKnowledgeEntry(kb.id, e.id, "");
+    expect(fix.problems.some((x) => x.block)).toBe(false);
+    st = await api.SaveKnowledgeEntry(kb.id, e.id, fix.after, "ai");
+    expect(st.structure.entries[0].block).toBe(false);
+  });
+  it("checks the new sources and says what each gave", async () => {
+    const api = createMockBackend(METHODS);
+    const conf = { kind: "confluence", value: "https://acme.atlassian.net/wiki/spaces/FEES" };
+    await expect(api.SaveKnowledgeBase({ name: "S", sources: [conf] })).rejects.toThrow(/secret/i);
+    await expect(
+      api.SaveKnowledgeBase({ name: "S", sources: [{ kind: "website", value: "acme" }] }),
+    ).rejects.toThrow();
+    const kb = await api.SaveKnowledgeBase({
+      name: "Sources test",
+      sources: [
+        { ...conf, args: { secret: "CONFLUENCE_AUTH", exclude: "draft" } },
+        { kind: "website", value: "https://example.com/docs", args: { follow: "1" } },
+      ],
+    });
+    const done = await api.IndexKnowledgeBase(kb.id);
+    expect(done.stats.sources).toEqual([
+      { key: conf.kind + ":" + conf.value, documents: 14, filtered: 1 },
+      { key: "website:https://example.com/docs", documents: 3 },
+    ]);
+  });
+});

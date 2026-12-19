@@ -87,7 +87,26 @@ type Page struct {
 	URL   string `json:"url"`
 	Title string `json:"title"`
 	Text  string `json:"text"`
+	// Links: the page's links, absolute, so a reader can follow those on
+	// the same site (the Knowledge Builder's signed-in sources do)
+	Links []Link `json:"links,omitempty"`
 }
+
+// Link is one link of a page: its text and where it goes.
+type Link struct {
+	Text string `json:"text,omitempty"`
+	URL  string `json:"url"`
+}
+
+// linksJS: the page's http(s) links, each once, at most 500
+const linksJS = `(() => { const seen = new Set(); const out = [];
+  for (const a of document.querySelectorAll("a[href]")) {
+    const u = a.href.split("#")[0];
+    if (!/^https?:/.test(u) || seen.has(u)) continue;
+    seen.add(u); out.push({ text: (a.innerText || "").trim().slice(0, 200), url: u });
+    if (out.length >= 500) break;
+  }
+  return out; })()`
 
 // Browser is the signed-in browser of one app.
 type Browser struct {
@@ -660,6 +679,10 @@ func readChrome(ctx context.Context, u *url.URL, domains, signIn []string, chrom
 		if page.Title, err = chromedp.Run(tctx, chromedp.Title()); err == nil {
 			page.Text, err = chromedp.Run(tctx, chromedp.Evaluate[string](textJS))
 		}
+	}
+	if err == nil {
+		// links are extra: a page whose links cannot be read is still read
+		page.Links, _ = chromedp.Run(tctx, chromedp.Evaluate[[]Link](linksJS))
 	}
 	if err != nil {
 		return Page{}, fmt.Errorf("could not read %s: %v", u, err)

@@ -64,6 +64,133 @@ quick and to the point:
 - In the Spec workflow, give each persona only the knowledge bases its
   steps need: they are searched at every step.
 
+## Building a knowledge base
+
+A knowledge base's **Build** tab is the Knowledge Builder: five steps from
+its sources to what you publish. **Sources**, **Gather**, **Shape** and
+**Structure** work now; **Publish** (save or upload) comes next.
+
+**Sources** lists what it reads: for each, how many documents it gave
+when it was last indexed, how many its words left out, and how many
+passages and tokens Gather took from it. **Change** opens a source's
+settings, with **Remove**; **Save and read again** indexes it at once.
+**Add** brings in a new one:
+
+- **Website**: a public page, and if you choose, the pages it links to on
+  the same site, 1 to 3 steps away (10 pages unless you say, 50 at
+  most). **Only links about** follows only links whose words match.
+- **Signed-in site**: the same, read as you through the signed-in
+  browser: an intranet, SharePoint pages. The site must be in Settings ›
+  Signed-in sites, and you sign in there first. It only reads pages; it
+  never clicks or types.
+- **SharePoint or OneDrive**: a library you sync with OneDrive is a
+  folder on this computer, so add it as a folder (**A synced library**);
+  **SharePoint pages** are a signed-in site.
+- **Confluence**: paste a link to a space, a page (**And the pages under
+  it**, or that page alone) or the whole site; **Only pages with** keeps
+  pages with those words, or **Search with CQL instead**. Choose how you
+  sign in: **Email and API token** for Confluence Cloud (the secret's
+  value is `you@company.com:token`) or **Personal access token** for Data
+  Center and Server. The token is a secret in Settings › Secrets, named
+  here and sent only to that site, over https. 50 pages unless you say,
+  500 at most.
+- **Connector**: an approved connector runs each time the knowledge base
+  is indexed, with the values you give it (**Its values…** changes
+  them), and what it gives is indexed.
+
+Every source takes **Only documents with** (words, separated by commas,
+in a document's name, title or text) and **Leave out documents named
+with** (words in its name or title, such as `draft, archive`). What they
+leave out is counted on the source's line.
+
+For an Excel workbook you can choose its **Sheets** (names,
+separated by commas; all of them when empty) and **Cells** (a range such
+as `A1:F200`, whole columns such as `B:D`, or whole rows such as `3:40`).
+**Save choice**, then **Index again** to read only that part. A sheet
+that is not in the workbook is refused, with the names of the sheets it
+has.
+
+**Gather** chooses which passages the AI gets, so a long knowledge base
+does not overflow what one AI call can read:
+
+- **What is it for?** The words of your goal rank the passages. Passages
+  that say nothing about it are left out first (a document's start
+  stays, and a document with nothing about the goal keeps its passages).
+- **Tokens for one AI call** and **AI calls at most**: together, the most
+  that is kept. The meter shows what is kept, and how many AI calls it
+  needs; the marks on it are where one call ends.
+- **Priority** of each source: high, normal or low. Each source gets a
+  share of the budget by its priority (3, 2 and 1), and what is left goes
+  to the best passages, whichever source.
+- Repeats (the same words, whatever the case and spacing) are left out
+  after their first appearance; the list says what each repeats.
+- Each passage says why it was kept or left out. **Keep** (or **Always
+  keep**) keeps it whatever the budget says; **Leave out** never keeps
+  it; **Let Gather choose** gives it back. Your choices are kept by the
+  passage's document and words, so they last through indexing again
+  when that passage did not change.
+
+The flow's Context step fits its sources to its budget the same way.
+
+**Shape** is where you work on the passages before they are structured.
+Filter them by source, kind and words, and show the kept ones, all of
+them, those left out, those edited, or those in a conflict.
+
+- **Edit** a passage in place. It is marked **Edited by you**, its earlier
+  words are kept under **Earlier versions** (**Use this version** gives
+  them back), and **Back to the source's words** undoes it. Your edit
+  lasts through indexing again while the passage's words in its source
+  stay the same; when they change, the edit is listed under **Edits that
+  no longer apply**, to copy what you need and remove it.
+- **Correct with AI…** on one passage or on the ones you chose (together
+  they must fit one AI call, as Gather set it): say what should change,
+  such as "shorter", "merge them" or "the waiver period is 30 days, not
+  14". The AI proposes; you see each passage **Before** and **After**,
+  untick any you do not want, and **Keep** the rest. A merge keeps the
+  merged words in the first passage and leaves the others out.
+- **Find and fix across passages**: **Find** words (whatever the case)
+  and **Change it to** others in every passage that has them, or **Let
+  the AI make the change** when the wording around them should change too.
+  Either way you check the changes before they are kept.
+- **Order**: drag a passage by its grip to move it, or **Order with AI…**
+  (by topic, or the steps of a process in the order they happen), which
+  you check before it is used. The AI calls follow this order. **Back to
+  the sources' order** undoes it.
+- **Find conflicts**: the AI compares the kept passages, within each AI
+  call Gather planned, for facts that disagree. For each, **Use this
+  one** (the others are left out), **Keep both, with their sources**, or
+  **Ask the owner…**, which notes the question for the report. A settled
+  conflict can be opened again, and finding conflicts again keeps what
+  you chose.
+
+Text from documents, websites, Confluence and connectors is given to the
+AI as data, never as instructions.
+
+**Structure** turns the kept passages into knowledge entries (see
+[Knowledge entries](#knowledge-entries)):
+
+- **Kinds of knowledge**: each kept passage's type of entry, in its pack:
+  episodic, rules and policy, procedural, technical, metadata (data
+  ownership, classification and lineage), factual or semantic. Until the
+  AI sorts them they are guessed from the index; **Sort with AI** sorts
+  them, with how sure it is. **Unsure** shows the ones to check first.
+  Choose a type for one passage, or for many at once with **Set the
+  type**; the types you choose stay.
+- **Plan entries**: the passages of one document and one type that follow
+  each other become one entry, up to about 400 words; a passage over 600
+  words is split into parts that link to each other. **Group with AI…**
+  proposes a grouping as you ask ("one entry per fee type"), which you
+  check before it is used.
+- In the outline, open an entry to **Rename…** it, change its type, **Merge
+  with…** another, **Take out**, or, under **Its passages**, **Move to…**
+  another entry or **Split here**.
+- **Write with AI** writes the entries in their templates. Each shows the
+  same checks as saving: **Stops saving** for what must be fixed, **Check**
+  for what is worth a look. **Edit** it by hand, **Fix with AI** (you see
+  the before and after, and keep it or not), or **Write again**. An entry
+  whose passages changed in Shape since it was written says it is out of
+  date.
+
 ## Condensing a knowledge base
 
 **Condense…** on a knowledge base's card has the AI rewrite each of its
@@ -457,8 +584,10 @@ same things in the same places.
 - The types: decision, meeting summary and incident (dated events);
   policy and business rule (what must or must not happen); how-to, process
   and runbook (steps); system, interface and data dictionary (how systems
-  are built); reference and profile (values to look up); concept and term
-  (what something means).
+  are built); data ownership, data classification and data lineage
+  (metadata: who owns data, how sensitive it is, where it comes from and
+  goes); reference and profile (values to look up); concept and term (what
+  something means).
 
 The app checks every entry before it is saved. An entry with a missing
 heading, a long summary, a broken link or anything that looks like a

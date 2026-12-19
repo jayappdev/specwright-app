@@ -1,0 +1,319 @@
+/* Knowledge › View › Build (views/KnowledgeBuild.jsx). It is made of the
+   other tabs' parts: the Documents tab's segmented tabs for the steps, the
+   Settings tab's cards (kbv-settings, kbv-set) and its sections (kbv-sec);
+   only what those do not say is here. */
+.kbb {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kbb-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+/* a card across the whole grid */
+.kbb-wide {
+  grid-column: 1 / -1;
+}
+.kbb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.kbb-between {
+  justify-content: space-between;
+}
+.kbb-between .hk-search {
+  flex: 0 1 240px;
+  width: auto;
+}
+.kbb-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.kbb-row input[type="number"] {
+  width: 110px;
+}
+.kbb-excel {
+  margin: 4px 0 6px;
+}
+.kbb-excel input {
+  width: 150px;
+}
+.kbv-set textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.kbb-prio li + li {
+  margin-top: 4px;
+}
+.kbb-prio select {
+  font-size: 12px;
+}
+
+/* the meter: the run view's track (runs/run-simple.css), with a mark where
+   each AI call ends */
+.kbb-track {
+  position: relative;
+  height: 12px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.kbb-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--focus);
+  transition: width 0.4s ease;
+}
+.kbb-track.over .kbb-fill {
+  background: var(--warn);
+}
+.kbb-track > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--surface);
+}
+
+/* a passage, as the Documents tab shows a section, with a line between */
+.kbb-item {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.kbb-item p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.kbb-item.out p {
+  color: var(--muted);
+}
+.kbb-acts {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kbb-fill {
+    transition: none;
+  }
+}
+/* the Sources step: each source's Change button, and the add or change
+   form under it */
+.kbb-srclist > li + li {
+  margin-top: 6px;
+}
+.kbb-change {
+  margin-left: 4px;
+}
+.kbb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0;
+}
+.kbb-form h3 {
+  margin: 0;
+}
+.kbb-form p {
+  margin: 0;
+  font-size: 13px;
+}
+.kbb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.kbb-row label.kbb-grow {
+  flex: 1 1 240px;
+}
+.kbb-grow input {
+  flex: 1;
+  min-width: 0;
+}
+.kbb-wide-input {
+  width: 100%;
+  margin-top: 6px;
+}
+.kbb-skips {
+  margin: 4px 0;
+  font-size: 12px;
+}
+/* the include and leave-out words: their long labels above the inputs */
+.kbb-row label.kbb-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+/* Shape (views/KnowledgeShape.jsx): the passage's grip to drag it, the
+   place it would drop, the bar for the chosen passages, and a change's
+   before and after side by side */
+.kbb-grip {
+  cursor: grab;
+  color: var(--muted);
+  user-select: none;
+  padding: 0 2px;
+}
+.kbb-item.over {
+  box-shadow: inset 0 3px 0 var(--focus);
+}
+.kbb-selbar {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.kbb-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 6px 0;
+}
+.kbb-sides > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.kbb-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 13px;
+}
+.kbb-form textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+}
+.kbb-versions {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kbb-order {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  font-size: 13px;
+}
+.kbb-prop {
+  border-color: var(--focus);
+}
+/* Structure (views/KnowledgeStructure.jsx): the outline of entries beside
+   the entry open; at 900 px they stack */
+.kbb-struct {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .kbb-struct {
+    grid-template-columns: 1fr;
+  }
+}
+.kbb-outline {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  max-height: 520px;
+  overflow: auto;
+}
+.kbb-outline h4 {
+  margin: 6px 4px 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.kbb-outline ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kbb-out {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.kbb-out:hover,
+.kbb-out.on {
+  background: color-mix(in srgb, var(--focus) 14%, transparent);
+}
+.kbb-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.kbb-entry .kbv-sec-head {
+  margin: 0;
+}
+.kbb-entry select,
+.kbb-types select,
+.kbb-selbar select {
+  font-size: 12px;
+}
+.kbb-types {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.kbb-types li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kbb-types .kbb-grow {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.kbb-problems {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kbb-md {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+textarea.kbb-md {
+  max-height: none;
+}

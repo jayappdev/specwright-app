@@ -14,9 +14,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"workflowstudio/internal/fsutil"
@@ -25,6 +28,7 @@ import (
 	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/kbbuild"
 	"workflowstudio/internal/kbfiles"
 	"workflowstudio/internal/textutil"
 )
@@ -61,7 +65,21 @@ type KBStats struct {
 	Bytes     int      `json:"bytes"`
 	Skipped   []string `json:"skipped,omitempty"` // and why
 	Kept      int      `json:"kept,omitempty"`    // documents unchanged since the last indexing, not read again
+	// Sources: what each source gave, in the order of the sources
+	Sources []KBSourceRead `json:"sources,omitempty"`
 }
+
+// KBSourceRead is what one source gave when it was last read.
+type KBSourceRead struct {
+	Key       string   `json:"key"` // kbbuild.SourceKey
+	Documents int      `json:"documents"`
+	Filtered  int      `json:"filtered,omitempty"` // left out by its include and leave-out words
+	Skipped   []string `json:"skipped,omitempty"`
+}
+
+// kbOwnersFile: which source gave each document (name → source key),
+// written with the index, so the builder need not guess from names
+const kbOwnersFile = "sources.json"
 
 const (
 	kbDir      = apphome.ProjectDirName + "/knowledge"
@@ -156,8 +174,15 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 				if err != nil {
 					return kb, fmt.Errorf("%s: %v", s.Value, err)
 				}
-				s.Args = map[string]string{"from": abs}
+				s.Args = maps.Clone(s.Args) // the sheets and cells chosen stay
+				if s.Args == nil {
+					s.Args = map[string]string{}
+				}
+				s.Args["from"] = abs
 				s.Value = rel
+			}
+			if err := kbCheckExcelChoice(s, abs); err != nil {
+				return kb, fmt.Errorf("%s: %v", s.Value, err)
 			}
 		case "url":
 			if !strings.HasPrefix(s.Value, "http://") && !strings.HasPrefix(s.Value, "https://") {
@@ -170,6 +195,18 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 			}
 			s.Value = g.String()
 		case "tool":
+		case "website", "signedin":
+			if err := h.kbCheckWebSource(s); err != nil {
+				return kb, fmt.Errorf("%s: %v", s.Value, err)
+			}
+		case "confluence":
+			if _, err := kbParseConfluence(s); err != nil {
+				return kb, fmt.Errorf("%s: %v", s.Value, err)
+			}
+		case "connector":
+			if _, err := h.connectorTool(s.Value); err != nil {
+				return kb, err
+			}
 		default:
 			return kb, fmt.Errorf("unknown source kind %q", s.Kind)
 		}
@@ -221,6 +258,7 @@ func (h *Hub) DeleteKnowledgeBase(id string) error {
 			}
 		}
 	}
+	_ = os.Remove(kbBuildPath(root, id)) // the builder's choices: nothing in it is the person's writing
 	if err := h.saveKBs(root, append(list[:i], list[i+1:]...)); err != nil {
 		return err
 	}
@@ -393,7 +431,9 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 		}
 		return false
 	}
+	owners := map[string]string{}
 	sink := kbSink{
+		owners: owners,
 		// a file of the project (or a copy): kept when unchanged
 		unchanged: func(name string, fi os.FileInfo) bool {
 			if !incremental || full() {
@@ -439,6 +479,9 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 		}
 	}
 	x.Close()
+	if err := fsutil.WriteJSON(filepath.Join(tmp, kbOwnersFile), owners, 0o644); err != nil {
+		slog.Warn("knowledge: which source gave each document is not saved", "kb", id, "err", err)
+	}
 	_ = os.RemoveAll(dir)
 	if err := fsutil.Replace(tmp, dir); err != nil {
 		return kb, err
@@ -459,11 +502,61 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 type kbSink struct {
 	unchanged func(name string, fi os.FileInfo) bool
 	add       func(name, title, content string, fi os.FileInfo)
+	// owners: which source gave each document (filled by kbRead)
+	owners map[string]string
 }
 
-// kbRead adds one source's documents.
+// kbRead adds one source's documents: with its include and leave-out
+// words, and noting what it gave and which documents are its own.
 func (h *Hub) kbRead(root string, s KBSource, add kbSink, st *KBStats) {
+	key := kbbuild.SourceKey(s.Kind, s.Value)
+	read := KBSourceRead{Key: key}
+	skipped, docs := len(st.Skipped), st.Documents
+	f := kbFilterOf(s)
+	inner := add
+	inner.add = func(name, title, content string, fi os.FileInfo) {
+		if f.active() && !f.keep(name, title, content) {
+			read.Filtered++
+			return
+		}
+		before := st.Documents
+		add.add(name, title, content, fi)
+		if st.Documents > before && add.owners != nil {
+			add.owners[name] = key
+		}
+	}
+	switch {
+	case f.active():
+		// read again each time: a file unchanged since the last indexing
+		// may not match words that changed since
+		inner.unchanged = nil
+	case add.unchanged != nil:
+		inner.unchanged = func(name string, fi os.FileInfo) bool {
+			ok := add.unchanged(name, fi)
+			if ok && add.owners != nil {
+				add.owners[name] = key
+			}
+			return ok
+		}
+	}
+	h.kbReadKind(root, s, inner, st)
+	read.Documents = st.Documents - docs
+	read.Skipped = append([]string(nil), st.Skipped[skipped:]...)
+	if read.Filtered > 0 {
+		st.Skipped = append(st.Skipped, fmt.Sprintf("%s: %d left out by its include and leave-out words", s.Value, read.Filtered))
+	}
+	st.Sources = append(st.Sources, read)
+}
+
+// kbReadKind reads one source by its kind.
+func (h *Hub) kbReadKind(root string, s KBSource, add kbSink, st *KBStats) {
 	switch s.Kind {
+	case "website", "signedin":
+		h.kbReadWeb(s, add, st)
+	case "confluence":
+		h.kbReadConfluence(s, add, st)
+	case "connector":
+		h.kbReadConnector(s, add, st)
 	case "folder", "file":
 		abs, outside, err := kbSourcePath(root, s.Value)
 		if err != nil {
@@ -500,6 +593,17 @@ func (h *Hub) kbRead(root string, s KBSource, add kbSink, st *KBStats) {
 				return from
 			}
 			return name(p)
+		}
+		if !fi.IsDir() && kbExcelChoice(s) {
+			// only the sheets or cells chosen; read again at each indexing,
+			// since a new choice leaves the file itself unchanged
+			t, err := kbfiles.ExcelRead(abs, kbSheets(s), s.Args["cells"])
+			if err != nil {
+				st.Skipped = append(st.Skipped, s.Value+": "+err.Error())
+				return
+			}
+			add.add(name(abs), title(abs), t, fi)
+			return
 		}
 		kbReadTree(abs, fi.IsDir(), s.Value, name, title, add, st)
 	case "github":
@@ -711,4 +815,42 @@ func kbChangedSince(abs string, t time.Time) bool {
 		return nil
 	})
 	return changed
+}
+
+// kbExcelChoice: a file source that keeps to some sheets or cells of an
+// Excel workbook (args "sheets", comma-separated, and "cells", a range).
+func kbExcelChoice(s KBSource) bool {
+	ext := strings.ToLower(filepath.Ext(s.Value))
+	return s.Kind == "file" && (ext == ".xlsx" || ext == ".xlsm") && (strings.TrimSpace(s.Args["sheets"]) != "" || strings.TrimSpace(s.Args["cells"]) != "")
+}
+
+func kbSheets(s KBSource) []string {
+	var out []string
+	for _, n := range strings.Split(s.Args["sheets"], ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// kbCheckExcelChoice says, when the source is saved, that a range cannot
+// be read or a sheet chosen is not in the workbook.
+func kbCheckExcelChoice(s KBSource, abs string) error {
+	if !kbExcelChoice(s) {
+		return nil
+	}
+	if _, err := kbfiles.ParseRange(s.Args["cells"]); err != nil {
+		return err
+	}
+	have, err := kbfiles.ExcelSheets(abs)
+	if err != nil {
+		return err
+	}
+	for _, want := range kbSheets(s) {
+		if !slices.ContainsFunc(have, func(h string) bool { return strings.EqualFold(h, want) }) {
+			return fmt.Errorf("no sheet named %q; its sheets: %s", want, strings.Join(have, ", "))
+		}
+	}
+	return nil
 }

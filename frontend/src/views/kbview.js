@@ -38,6 +38,9 @@ export const TYPES = {
     "profile",
     "meeting-summary",
     "incident",
+    "data-ownership",
+    "data-classification",
+    "data-lineage",
   ],
   technical: [
     "system",
@@ -68,3 +71,16 @@ export const stripMarkers = (t) =>
   String(t || "")
     .replace(/<!--\s*\/?kb[\s\S]*?-->/g, "")
     .trim();
+
+// SOURCE_KINDS: a source's kind, as people read it
+export const SOURCE_KINDS = {
+  folder: "Folder",
+  file: "File",
+  url: "Web page",
+  github: "GitHub",
+  tool: "Tool output",
+  website: "Website",
+  signedin: "Signed-in site",
+  confluence: "Confluence",
+  connector: "Connector",
+};

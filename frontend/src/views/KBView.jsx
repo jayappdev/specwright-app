@@ -26,13 +26,14 @@ import { openLibraryExport } from "../components/LibraryZip.jsx";
 // Ask AI, at a run's conversation (loaded on use)
 const openConversation = (id) => import("./Playground.jsx").then((m) => m.openConversation(id));
 import { ConfluencePanel, loadConfluence } from "./KnowledgeConfluence.jsx";
+import { BuildPanel } from "./KnowledgeBuild.jsx";
 
 const kv = () =>
   (S.knView ||= { id: "", docs: null, doc: null, open: "", q: "", filter: "", hits: null, err: "" });
 
 // review: show only the documents whose condensed version may lack
 // something, condensed
-// tab: docs (the default), review, confluence or settings
+// tab: docs (the default), build, review, confluence or settings
 export function openKBView(id, { review = false, tab = "" } = {}) {
   S.knView = {
     id,
@@ -299,6 +300,7 @@ export function KBView({ back = "Knowledge" } = {}) {
           idBase="kbv"
           items={[
             { id: "docs", label: "Documents" },
+            { id: "build", label: "Build", title: "Gather, shape and publish what it holds" },
             condensed.length > 0 && {
               id: "review",
               label: <>Review{todo > 0 && <span className="kbv-tab-n">{todo}</span>}</>,
@@ -314,6 +316,8 @@ export function KBView({ back = "Knowledge" } = {}) {
         <TabPanel idBase="kbv" value={tab} className="kbv-panel">
           {tab === "review" && S.knReview?.id === v.id ? (
             <CondenseReview embedded />
+          ) : tab === "build" && kb ? (
+            <BuildPanel kb={kb} />
           ) : tab === "confluence" && kb ? (
             <ConfluencePanel kb={kb} />
           ) : tab === "settings" ? (

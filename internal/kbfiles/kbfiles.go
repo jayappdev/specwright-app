@@ -561,3 +561,127 @@ func colIndex(ref string) int {
 	}
 	return n - 1
 }
+
+// ExcelSheets names a workbook's sheets, in the workbook's order.
+func ExcelSheets(p string) ([]string, error) {
+	kind, parts, err := Document(p)
+	if err != nil {
+		return nil, err
+	}
+	if kind != "Excel" {
+		return nil, errors.New("this is not an Excel workbook")
+	}
+	out := make([]string, len(parts))
+	for i, pt := range parts {
+		out[i] = pt.Title
+	}
+	return out, nil
+}
+
+// ExcelRead reads only some of a workbook: the sheets named (all when
+// none are) and, in each, the cells in a range such as "A1:F200" ("" for
+// all of them). A sheet name is matched without regard to case.
+func ExcelRead(p string, sheets []string, cells string) (string, error) {
+	kind, parts, err := Document(p)
+	if err != nil {
+		return "", err
+	}
+	if kind != "Excel" {
+		return "", errors.New("this is not an Excel workbook")
+	}
+	r, err := ParseRange(cells)
+	if err != nil {
+		return "", err
+	}
+	want := map[string]bool{}
+	for _, s := range sheets {
+		if s = strings.ToLower(strings.TrimSpace(s)); s != "" {
+			want[s] = true
+		}
+	}
+	var out []Part
+	for _, pt := range parts {
+		if len(want) > 0 && !want[strings.ToLower(pt.Title)] {
+			continue
+		}
+		pt.Text = r.cut(pt.Text)
+		out = append(out, pt)
+	}
+	if len(out) == 0 {
+		return "", errors.New("none of the sheets named is in the workbook")
+	}
+	return JoinParts(out), nil
+}
+
+// Range is a block of cells: rows and columns from 0, -1 for no end.
+type Range struct{ Row0, Col0, Row1, Col1 int }
+
+// ParseRange reads "A1:F200", "B:D" (whole columns) or "3:40" (whole
+// rows); "" is every cell.
+func ParseRange(s string) (Range, error) {
+	r := Range{Row1: -1, Col1: -1}
+	s = strings.ToUpper(strings.ReplaceAll(s, " ", ""))
+	if s == "" {
+		return r, nil
+	}
+	a, b, ok := strings.Cut(s, ":")
+	if !ok {
+		b = a
+	}
+	cell := func(c string) (row, col int, err error) {
+		i := 0
+		for i < len(c) && c[i] >= 'A' && c[i] <= 'Z' {
+			i++
+		}
+		col, row = -1, -1
+		if i > 0 {
+			col = colIndex(c[:i])
+		}
+		if i < len(c) {
+			n, err := strconv.Atoi(c[i:])
+			if err != nil || n < 1 {
+				return 0, 0, fmt.Errorf("%q is not a cell range such as A1:F200", s)
+			}
+			row = n - 1
+		}
+		if i == 0 && row < 0 {
+			return 0, 0, fmt.Errorf("%q is not a cell range such as A1:F200", s)
+		}
+		return row, col, nil
+	}
+	r0, c0, err := cell(a)
+	if err != nil {
+		return r, err
+	}
+	r1, c1, err := cell(b)
+	if err != nil {
+		return r, err
+	}
+	r.Row0, r.Col0, r.Row1, r.Col1 = max(r0, 0), max(c0, 0), r1, c1
+	if (r1 >= 0 && r1 < r.Row0) || (c1 >= 0 && c1 < r.Col0) {
+		return r, fmt.Errorf("%q ends before it starts", s)
+	}
+	return r, nil
+}
+
+// cut keeps the range's cells of tab-separated rows.
+func (r Range) cut(text string) string {
+	rows := strings.Split(text, "\n")
+	var out []string
+	for i, row := range rows {
+		if i < r.Row0 || (r.Row1 >= 0 && i > r.Row1) {
+			continue
+		}
+		cells := strings.Split(row, "\t")
+		end := len(cells)
+		if r.Col1 >= 0 {
+			end = min(end, r.Col1+1)
+		}
+		if r.Col0 >= end {
+			out = append(out, "")
+			continue
+		}
+		out = append(out, strings.Join(cells[r.Col0:end], "\t"))
+	}
+	return strings.Join(out, "\n")
+}

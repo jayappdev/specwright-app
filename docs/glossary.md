@@ -57,6 +57,11 @@ designed flow.
 | **Library** | `internal/library`, `~/.flowwright/library` | flows, knowledge bases, tools, skills and scripts shared by every project |
 | skill, script | `workflow.Library` (`Kind`: `skill` or `script`) | files given to the AI as instructions or helpers |
 | **Knowledge base** | `core/knowledge*.go` | documents the AI reads from, condensed and searchable |
+| **Knowledge Builder** (Build tab) | `core/kbbuild.go`, `internal/kbbuild` | a knowledge base's five steps: Sources, Gather, Shape, Structure, Publish; its workspace is `.codegen/knowledge/.build/<id>.json` |
+| **Gather** | `kbbuild.Gather`, `internal/ctxfit` | chooses the passages that fit a budget of tokens per AI call and a most number of calls; the Context step fits the same way |
+| **Shape** | `core/kbshape.go`, `kbbuild/shape.go` | the step after Gather: edit passages (with earlier versions), correct them with AI and check the before and after, find and fix across passages, order them, and settle conflicts |
+| **Structure** | `core/kbstructure.go`, `kbbuild/structure.go` | the step after Shape: each kept passage gets an entry type, passages are planned into entries, written in their templates and checked as saving checks them |
+| **Metadata pack** | `kbskill` pack `metadata` | entry types about data itself: data ownership, data classification, data lineage |
 | **Business knowledge**, **technical knowledge** | `internal/kbskill` (`Business`, `Technical`, `Types`, `ClassifyDoc`) | the two kinds of section in a knowledge base: what the business does and why (capabilities, entities, rules), and how the systems do it (systems, components, APIs, runbooks) |
 | **Knowledge skill** | `internal/kbskill/skills/*.md` (`kbskill.Prompt`) | the app's own instructions for writing knowledge, given to the AI when it condenses or prepares pages; not shown in Skills |
 | **Section marker**, **page index** | `kbskill.Marker`, `kbskill.WithIndex` | the `<!-- kb: … -->` comment that labels a section, and the properties and section table at the top of a condensed document or page |

@@ -19,9 +19,10 @@ import (
 
 // BrowsedPage is what browse_page reads.
 type BrowsedPage struct {
-	URL   string `json:"url"`
-	Title string `json:"title"`
-	Text  string `json:"text"`
+	URL   string      `json:"url"`
+	Title string      `json:"title"`
+	Text  string      `json:"text"`
+	Links []BatchLink `json:"links,omitempty"` // the page's links, absolute
 }
 
 // BrowseJSONShape is browse_page's output with format=json.
@@ -29,6 +30,10 @@ var BrowseJSONShape = &flow.Schema{Type: "object", Required: []string{"url", "ti
 	{Name: "url", Schema: &flow.Schema{Type: "string", Description: "the page's address, after redirects"}},
 	{Name: "title", Schema: &flow.Schema{Type: "string"}},
 	{Name: "text", Schema: &flow.Schema{Type: "string", Description: "the page's readable text"}},
+	{Name: "links", Schema: &flow.Schema{Type: "array", Description: "the page's links, absolute", Items: &flow.Schema{Type: "object", Properties: flow.Props{
+		{Name: "text", Schema: &flow.Schema{Type: "string"}},
+		{Name: "url", Schema: &flow.Schema{Type: "string"}},
+	}}}},
 }}
 
 func browsePage(ctx context.Context, b *Box, a args) (string, error) {

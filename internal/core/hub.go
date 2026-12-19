@@ -91,7 +91,10 @@ type Hub struct {
 	flows     *flowsService     // the flow designer (flows.go)
 	results   *resultsService   // run results folders, digests, threads (results.go)
 	tools     *builtin.Box      // built-in agent tools (read_file, edit_file, …)
-	aiShimDir string            // claude/copilot launchers put first on tools' PATH ("" = off)
+	// kbBrowse reads a signed-in page for a knowledge base (nil: the
+	// signed-in browser); tests give a stand-in
+	kbBrowse  func(ctx context.Context, url string) (builtin.BrowsedPage, error)
+	aiShimDir string // claude/copilot launchers put first on tools' PATH ("" = off)
 	// Chatflow memory: the open project's .codegen/memory.db (chatmemory.go)
 	memMu     sync.Mutex
 	mem       *memory.DB

@@ -136,6 +136,10 @@ const SRC = {
   url: [Icon.link, "Web page"],
   github: [Icon.repo, "GitHub"],
   tool: [Icon.tool, "Tool output"],
+  website: [Icon.link, "Website"],
+  signedin: [Icon.lock, "Signed-in site"],
+  confluence: [Icon.book, "Confluence"],
+  connector: [Icon.tool, "Connector"],
 };
 // a source's short text: a GitHub link as owner/repo/path
 // a file or folder from outside the project is kept as a copy in it (args

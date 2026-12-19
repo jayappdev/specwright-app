@@ -608,7 +608,7 @@ export const BUILTINS = [
     "name": "save_knowledge",
     "title": "Save to a knowledge base",
     "group": "edit",
-    "description": "Save something worth keeping into one of the project's knowledge bases, so later runs, chats and flows can find it with search_knowledge. `content` is knowledge entries: one topic each, of one type (decision, meeting-summary, incident, policy, business-rule, how-to, process, runbook, system, interface, data-dictionary, reference, profile, concept, term), each starting with a `---` metadata block (id: new-1, title, type, status: draft, owner, tags, updated, source, and its kind's own fields) and then exactly its type's headings, from ## Summary to ## Sources. Call first with `templates: true` (and no content) to get the templates and how to choose a type; entries that do not follow them are not saved and the answer says what to fix. `paths` adds the project's own files or folders (e.g. docs/, README.md) as its sources. `kb` names an existing knowledge base (its id or name); a name that matches none makes a new one (give it a `description`). The knowledge base is indexed straight away. `check: true` only checks the entries and saves nothing. `replace: true` replaces the entries an earlier save with the same `title` made in that knowledge base, keeping their ids. Save only what the person asked to keep or will want again, never secrets.",
+    "description": "Save something worth keeping into one of the project's knowledge bases, so later runs, chats and flows can find it with search_knowledge. `content` is knowledge entries: one topic each, of one type (decision, meeting-summary, incident, policy, business-rule, how-to, process, runbook, system, interface, data-dictionary, data-ownership, data-classification, data-lineage, reference, profile, concept, term), each starting with a `---` metadata block (id: new-1, title, type, status: draft, owner, tags, updated, source, and its kind's own fields) and then exactly its type's headings, from ## Summary to ## Sources. Call first with `templates: true` (and no content) to get the templates and how to choose a type; entries that do not follow them are not saved and the answer says what to fix. `paths` adds the project's own files or folders (e.g. docs/, README.md) as its sources. `kb` names an existing knowledge base (its id or name); a name that matches none makes a new one (give it a `description`). The knowledge base is indexed straight away. `check: true` only checks the entries and saves nothing. `replace: true` replaces the entries an earlier save with the same `title` made in that knowledge base, keeping their ids. Save only what the person asked to keep or will want again, never secrets.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1400,6 +1400,21 @@ export const BUILTINS = [
             "text": {
               "type": "string",
               "description": "the page's readable text"
+            },
+            "links": {
+              "type": "array",
+              "description": "the page's links, absolute",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           },
           "required": [
