@@ -1179,6 +1179,18 @@ export interface CoreKBChanges {
   runs?: (string)[];
 }
 
+export interface CoreKBChatResult {
+  kb: CoreKnowledgeBase;
+  file: string;
+  error?: string;
+}
+
+export interface CoreKBChatTurn {
+  run?: string;
+  q: string;
+  answer?: string;
+}
+
 export interface CoreKBDoc {
   name: string;
   title: string;
@@ -1201,6 +1213,16 @@ export interface CoreKBEntryFix {
   after: string;
   problems: (KbskillProblem)[];
   run?: string;
+}
+
+export interface CoreKBFromChat {
+  kb: string;
+  name: string;
+  desc?: string;
+  title: string;
+  file?: string;
+  turns: (CoreKBChatTurn)[];
+  sources?: (CoreKBSource)[];
 }
 
 export interface CoreKBHit {
@@ -3856,6 +3878,14 @@ export interface KbbuildLost {
   text: string;
 }
 
+export interface KbbuildOrigin {
+  title: string;
+  source: string;
+  file: string;
+  turns: number;
+  at: string;
+}
+
 export interface KbbuildPlan {
   id: string;
   num: number;
@@ -3934,6 +3964,7 @@ export interface KbbuildWorkspace {
   conflicts?: (KbbuildConflict)[];
   classes?: Record<string, KbbuildClass>;
   entries?: (KbbuildPlan)[];
+  from?: KbbuildOrigin | null;
   updated?: string;
 }
 
@@ -4565,6 +4596,7 @@ export interface Backend {
   KnowledgeDocument(a1: string, a2: string): Promise<CoreKBDoc>;
   KnowledgeDocuments(a1: string): Promise<(ChatEntry)[]>;
   KnowledgeEntriesPrompt(a1: string): Promise<string>;
+  KnowledgeFromChat(a1: CoreKBFromChat): Promise<CoreKBChatResult>;
   KnowledgeItem(a1: string, a2: string): Promise<CoreKBItemText>;
   LastCrash(): Promise<CrashlogReport | null>;
   Libraries(): Promise<(WorkflowLibrary)[]>;

@@ -4435,7 +4435,7 @@ export function createMockBackend(methods) {
         const lines = d.text.trim().split("\n");
         return {
           ...d,
-          title: d.name,
+          title: x.args?.chat ? "Conversation: " + x.args.chat : d.name,
           kind: table ? "table" : "text",
           bytes: d.text.length,
           ...(table
@@ -7520,7 +7520,7 @@ export function createMockBackend(methods) {
       const sources = (kb.sources || []).map((x) => ({
         key: x.kind + ":" + x.value,
         label:
-          (x.args?.from || x.value) +
+          (x.args?.chat ? "Conversation: " + x.args.chat : x.args?.from || x.value) +
           (x.args?.sheets || x.args?.cells
             ? " (" + [x.args.sheets, x.args.cells].filter(Boolean).join(", ") + ")"
             : ""),
@@ -7533,6 +7533,54 @@ export function createMockBackend(methods) {
         out.structure = kbStructure(ws, out.gathered, (k) => ws.edits?.[k]?.text || texts[k]?.original || "");
       }
       return out;
+    },
+    // a conversation into the builder (core kbchat.go): saved as a file,
+    // added as a source with any of its own the person ticked, indexed, and
+    // the builder at Shape with it first. The preview has no recorded runs,
+    // so the answers are the screen's.
+    async KnowledgeFromChat(c) {
+      const turns = (c.turns || []).filter((t) => String(t.answer || "").trim());
+      if (!turns.length) throw new Error("the conversation has no answers yet");
+      let kb = c.kb
+        ? (db.kbs || []).find((k) => k.id === c.kb)
+        : { name: (c.name || "").trim(), desc: c.desc || "", sources: [] };
+      if (!kb) throw new Error("no knowledge base " + c.kb);
+      if (!kb.name) throw new Error("name the knowledge base");
+      const firstQ = ((c.turns || []).find((t) => (t.q || "").trim())?.q || "").trim();
+      const title = ((c.title || "").trim() || firstQ.replace(/\s+/g, " ") || "Conversation").slice(0, 80);
+      let file = c.file || "";
+      if (file && !/^\.codegen\/knowledge\/chats\/[^/]+\.md$/.test(file))
+        throw new Error(file + " is not a saved file of this kind");
+      if (!file) {
+        const base = slug(title) || "notes";
+        file = `.codegen/knowledge/chats/${base}.md`;
+        for (let i = 2; db.files[file] != null; i++) file = `.codegen/knowledge/chats/${base}-${i}.md`;
+      }
+      // each question a heading, the answer's own headings a level down
+      db.files[file] = turns
+        .map(
+          (t) =>
+            `# ${(t.q || "Answer").replace(/\s+/g, " ").slice(0, 90)}\n\n${t.answer.replace(/^(#{1,5})(\s)/gm, "#$1$2").trim()}\n`,
+        )
+        .join("\n");
+      const sources = [...(kb.sources || [])];
+      const add = (x) => !sources.some((y) => y.kind === x.kind && y.value === x.value) && sources.push(x);
+      add({ kind: "file", value: file, args: { chat: title } });
+      for (const x of c.sources || [])
+        if (["folder", "file", "url"].includes(x.kind) && x.value) add({ kind: x.kind, value: x.value });
+      kb = await api.SaveKnowledgeBase({ ...kb, sources });
+      await api.KnowledgeBuild(kb.id);
+      const ws = db.kbBuild[kb.id],
+        key = "file:" + file;
+      ws.step = "shape";
+      ws.from = { title, source: key, file, turns: turns.length, at: new Date().toISOString() };
+      ws.settings = kbBuildFixed({
+        ...ws.settings,
+        goal: ws.settings.goal || firstQ.slice(0, 200),
+        priority: { ...(ws.settings.priority || {}), [key]: "high" },
+      });
+      persist();
+      return { kb: await api.IndexKnowledgeBase(kb.id), file };
     },
     async SaveKnowledgeBuild(id, step, settings) {
       await api.KnowledgeBuild(id);

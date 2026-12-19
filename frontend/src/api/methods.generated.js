@@ -192,6 +192,7 @@ export const METHODS = [
   "KnowledgeDocument",
   "KnowledgeDocuments",
   "KnowledgeEntriesPrompt",
+  "KnowledgeFromChat",
   "KnowledgeItem",
   "LastCrash",
   "Libraries",

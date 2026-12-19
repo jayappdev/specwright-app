@@ -86,10 +86,16 @@ func (h *Hub) SaveKnowledgeNotes(n KnowledgeNotes) (KnowledgeBase, string, error
 // notesPath: the file to replace when it is a notes file, else a new one
 // named from the title (never over another conversation's notes)
 func (h *Hub) notesPath(root, file, title string) (string, error) {
+	return notesPathIn(root, kbNotesDir, file, title)
+}
+
+// notesPathIn is notesPath for any folder of saved Markdown under the
+// knowledge folder (notes, conversations).
+func notesPathIn(root, dir, file, title string) (string, error) {
 	if f := strings.TrimSpace(file); f != "" {
 		f = path.Clean(filepath.ToSlash(f))
-		if path.Dir(f) != kbNotesDir || path.Ext(f) != ".md" {
-			return "", fmt.Errorf("%s is not a notes file", file)
+		if path.Dir(f) != dir || path.Ext(f) != ".md" {
+			return "", fmt.Errorf("%s is not a saved file of this kind", file)
 		}
 		return f, nil
 	}
@@ -100,11 +106,11 @@ func (h *Hub) notesPath(root, file, title string) (string, error) {
 	if len(base) > 60 {
 		base = strings.TrimRight(base[:60], "-")
 	}
-	rel := kbNotesDir + "/" + base + ".md"
+	rel := dir + "/" + base + ".md"
 	for i := 2; ; i++ {
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); os.IsNotExist(err) {
 			return rel, nil
 		}
-		rel = fmt.Sprintf("%s/%s-%d.md", kbNotesDir, base, i)
+		rel = fmt.Sprintf("%s/%s-%d.md", dir, base, i)
 	}
 }

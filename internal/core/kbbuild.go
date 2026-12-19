@@ -173,6 +173,8 @@ func kbBuildSources(kb KnowledgeBase) []kbbuild.Source {
 	for _, s := range kb.Sources {
 		label := s.Value
 		switch {
+		case s.Args["chat"] != "": // a conversation saved as a source (kbchat.go)
+			label = "Conversation: " + s.Args["chat"]
 		case s.Args["from"] != "":
 			label = s.Args["from"]
 		case s.Kind == "github":

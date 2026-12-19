@@ -191,6 +191,23 @@ AI as data, never as instructions.
   whose passages changed in Shape since it was written says it is out of
   date.
 
+### From a conversation
+
+Under an answer on **Flows › Start**, and under a conversation in **Ask
+AI**, **Build a knowledge base from this** opens the builder on that
+conversation. Choose a new knowledge base (named from your first question)
+or one there is, and tick any folders, files or web pages the conversation
+used to read them too. **Open in the builder** saves the conversation in
+the knowledge folder's `chats` folder (each question a heading, its whole
+answer under it), adds it to the knowledge base's sources as
+"Conversation: …", reads it, and opens the builder at **Shape** with the
+conversation read first. Shape says which conversation it started from:
+**Show only its passages** filters to them, and **Change sources** goes
+back to step 1 to add websites, Confluence or connectors, or take a source
+out. Building again from the same conversation into the same knowledge
+base replaces its copy. If a source cannot be read, the builder opens at
+Sources so you can correct it.
+
 ## Condensing a knowledge base
 
 **Condense…** on a knowledge base's card has the AI rewrite each of its

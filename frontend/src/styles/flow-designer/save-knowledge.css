@@ -106,3 +106,28 @@
   cursor: pointer;
   color: var(--muted);
 }
+
+/* Build a knowledge base from this conversation (views/flows/BuildFromChat.jsx) */
+.kbc-body {
+  padding: 4px 16px 16px;
+}
+.kbc-srcs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.kbc-srcs legend {
+  padding: 0 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.kbc-src {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}

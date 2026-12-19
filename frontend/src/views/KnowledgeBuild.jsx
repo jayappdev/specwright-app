@@ -148,6 +148,7 @@ export function BuildPanel({ kb }) {
             pin={pin}
             fmtTokens={fmtTokens}
             next={() => save(id, "structure", b.st.workspace.settings)}
+            back={() => save(id, "sources", b.st.workspace.settings)}
           />
         ) : step === "structure" ? (
           <StructureStep kb={kb} b={b} setSt={(st) => ((b.st = st), update())} />

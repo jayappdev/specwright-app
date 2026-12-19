@@ -581,9 +581,12 @@ func (h *Hub) kbReadKind(root string, s KBSource, add kbSink, st *KBStats) {
 			}
 			return "outside/" + base
 		}
-		from := s.Args["from"] // a copy: titled with where the original was
+		from := s.Args["from"]      // a copy: titled with where the original was
+		chatTitle := s.Args["chat"] // a conversation saved as a source (kbchat.go)
 		title := func(p string) string {
 			switch {
+			case chatTitle != "":
+				return "Conversation: " + chatTitle
 			case outside:
 				return p
 			case from != "":

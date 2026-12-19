@@ -317,3 +317,15 @@
 textarea.kbb-md {
   max-height: none;
 }
+
+/* Shape: the conversation the builder was started from (BuildFromChat.jsx) */
+.kbb-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.kbb-from .kbv-set-acts {
+  margin: 0;
+}

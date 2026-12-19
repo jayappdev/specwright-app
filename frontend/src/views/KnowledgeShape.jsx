@@ -30,7 +30,8 @@ const shape$ = (b) => (b.shape ||= { q: "", src: "", kind: "", status: "kept", s
 
 const where = (it) => it.title + (it.heading && it.heading !== it.title ? " › " + it.heading : "");
 
-export function ShapeStep({ kb, b, setSt, pin, fmtTokens, next }) {
+// back: to the Sources step, to add or take out what it reads
+export function ShapeStep({ kb, b, setSt, pin, fmtTokens, next, back }) {
   const g = b.st.gathered;
   const s = shape$(b);
   const [busy, setBusy] = useState(""); // what is running
@@ -89,8 +90,33 @@ export function ShapeStep({ kb, b, setSt, pin, fmtTokens, next }) {
     keys.splice(keys.indexOf(to), 0, from);
     run("order", () => backend.SaveKnowledgeOrder(kb.id, keys));
   };
+  const from = b.st.workspace.from;
   return (
     <div className="kbv-settings">
+      {from && (
+        <div className="banner info kbb-from kbb-wide" role="status">
+          <span>
+            Started from the conversation <b>{from.title}</b> ({from.turns} answer
+            {from.turns === 1 ? "" : "s"}, {ago(from.at)}). Its passages are read first.
+          </span>
+          <span className="kbv-set-acts">
+            {g.sources.some((x) => x.key === from.source) && (
+              <button
+                className="btn secondary btn-sm"
+                aria-pressed={s.src === from.source}
+                onClick={() => set("src", s.src === from.source ? "" : from.source)}
+              >
+                {s.src === from.source ? "Show every source" : "Show only its passages"}
+              </button>
+            )}
+            {back && (
+              <button className="btn secondary btn-sm" onClick={back}>
+                Change sources
+              </button>
+            )}
+          </span>
+        </div>
+      )}
       {s.prop && <Proposal kb={kb} s={s} run={run} busy={busy} items={g.items} />}
       {g.conflicts.length > 0 && <Conflicts kb={kb} g={g} run={run} />}
       <FindFix kb={kb} s={s} run={run} busy={busy} />

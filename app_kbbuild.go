@@ -187,3 +187,13 @@ func (a *App) FixKnowledgeEntry(id, entry, note string) (core.KBEntryFix, error)
 	}
 	return ok(a.hub.FixKnowledgeEntry(id, entry, note))
 }
+
+// KnowledgeFromChat saves a conversation (Flows › Start, Ask AI) as a
+// source of a knowledge base, made when new, indexes it, and opens the
+// builder at Shape on it.
+func (a *App) KnowledgeFromChat(c core.KBFromChat) (core.KBChatResult, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBChatResult{}, err
+	}
+	return ok(a.hub.KnowledgeFromChat(c))
+}

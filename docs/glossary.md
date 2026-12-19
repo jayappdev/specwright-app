@@ -60,6 +60,7 @@ designed flow.
 | **Knowledge Builder** (Build tab) | `core/kbbuild.go`, `internal/kbbuild` | a knowledge base's five steps: Sources, Gather, Shape, Structure, Publish; its workspace is `.codegen/knowledge/.build/<id>.json` |
 | **Gather** | `kbbuild.Gather`, `internal/ctxfit` | chooses the passages that fit a budget of tokens per AI call and a most number of calls; the Context step fits the same way |
 | **Shape** | `core/kbshape.go`, `kbbuild/shape.go` | the step after Gather: edit passages (with earlier versions), correct them with AI and check the before and after, find and fix across passages, order them, and settle conflicts |
+| **Build a knowledge base from this** | `core/kbchat.go`, `views/flows/BuildFromChat.jsx` | on Flows › Start and in Ask AI: the conversation saved as a source of a knowledge base, and the builder opened at Shape on it |
 | **Structure** | `core/kbstructure.go`, `kbbuild/structure.go` | the step after Shape: each kept passage gets an entry type, passages are planned into entries, written in their templates and checked as saving checks them |
 | **Metadata pack** | `kbskill` pack `metadata` | entry types about data itself: data ownership, data classification, data lineage |
 | **Business knowledge**, **technical knowledge** | `internal/kbskill` (`Business`, `Technical`, `Types`, `ClassifyDoc`) | the two kinds of section in a knowledge base: what the business does and why (capabilities, entities, rules), and how the systems do it (systems, components, APIs, runbooks) |
