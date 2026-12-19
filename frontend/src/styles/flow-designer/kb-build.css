@@ -108,3 +108,51 @@
     transition: none;
   }
 }
+/* the Sources step: each source's Change button, and the add or change
+   form under it */
+.kbb-srclist > li + li {
+  margin-top: 6px;
+}
+.kbb-change {
+  margin-left: 4px;
+}
+.kbb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0;
+}
+.kbb-form h3 {
+  margin: 0;
+}
+.kbb-form p {
+  margin: 0;
+  font-size: 13px;
+}
+.kbb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.kbb-row label.kbb-grow {
+  flex: 1 1 240px;
+}
+.kbb-grow input {
+  flex: 1;
+  min-width: 0;
+}
+.kbb-wide-input {
+  width: 100%;
+  margin-top: 6px;
+}
+.kbb-skips {
+  margin: 4px 0;
+  font-size: 12px;
+}
+/* the include and leave-out words: their long labels above the inputs */
+.kbb-row label.kbb-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}

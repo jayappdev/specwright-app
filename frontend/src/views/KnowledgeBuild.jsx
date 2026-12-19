@@ -10,12 +10,17 @@ import { S, update, toast, errMsg } from "../store.js";
 import { Spinner, EmptyState, Tabs, TabPanel, Chip } from "../ui.jsx";
 import { Badge } from "../ui/parts.jsx";
 import { kindLabel, KINDS } from "./kbview.js";
+import { SourceList } from "./KnowledgeSources.jsx";
 import { ago } from "../lib/time.js";
 
 const knowledge = () => import("./Knowledge.jsx");
 
 export const BUILD_STEPS = [
-  ["sources", "Sources", "What it reads, and which part of a workbook."],
+  [
+    "sources",
+    "Sources",
+    "What it reads: folders, files, websites, Confluence and connectors, and which words to leave out.",
+  ],
   ["gather", "Gather", "Which passages fit what the AI can read."],
   ["shape", "Shape", "Edit and correct the passages: coming next."],
   ["structure", "Structure", "Sort them into the knowledge templates: coming next."],
@@ -144,23 +149,17 @@ function Sources({ kb, b }) {
   const sums = Object.fromEntries((g?.sources || []).map((s) => [s.key, s]));
   return (
     <div className="kbv-settings">
-      <section className="kbv-set">
+      <section className="kbv-set kbb-wide">
         <h3>Sources</h3>
-        <ul className="kbv-srcs">
-          {kb.sources.map((x, i) => {
+        <SourceList
+          kb={kb}
+          labels={kb.sources.map((x, i) => b.st.sources[i]?.label || x.value)}
+          note={(x) => {
             const sum = sums[x.kind + ":" + x.value];
-            return (
-              <li key={x.kind + ":" + x.value}>
-                <code className="inline-code">{b.st.sources[i]?.label || x.value}</code>{" "}
-                <span className="muted">
-                  {x.kind}
-                  {sum ? ` · ${plural(sum.items, "passage")}, ${fmtTokens(sum.tokens)} tokens` : ""}
-                </span>
-                {isExcel(x) && <ExcelChoice kb={kb} at={i} />}
-              </li>
-            );
-          })}
-        </ul>
+            return sum ? ` · Gather: ${plural(sum.items, "passage")}, ${fmtTokens(sum.tokens)} tokens` : "";
+          }}
+          extra={(x, i) => isExcel(x) && <ExcelChoice kb={kb} at={i} />}
+        />
         <div className="kbv-set-acts">
           <button
             className="btn secondary btn-sm"

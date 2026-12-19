@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"os"
 	"path"
@@ -27,6 +28,7 @@ import (
 	"workflowstudio/internal/builtin"
 	"workflowstudio/internal/chat"
 	"workflowstudio/internal/flow"
+	"workflowstudio/internal/kbbuild"
 	"workflowstudio/internal/kbfiles"
 	"workflowstudio/internal/textutil"
 )
@@ -63,7 +65,21 @@ type KBStats struct {
 	Bytes     int      `json:"bytes"`
 	Skipped   []string `json:"skipped,omitempty"` // and why
 	Kept      int      `json:"kept,omitempty"`    // documents unchanged since the last indexing, not read again
+	// Sources: what each source gave, in the order of the sources
+	Sources []KBSourceRead `json:"sources,omitempty"`
 }
+
+// KBSourceRead is what one source gave when it was last read.
+type KBSourceRead struct {
+	Key       string   `json:"key"` // kbbuild.SourceKey
+	Documents int      `json:"documents"`
+	Filtered  int      `json:"filtered,omitempty"` // left out by its include and leave-out words
+	Skipped   []string `json:"skipped,omitempty"`
+}
+
+// kbOwnersFile: which source gave each document (name → source key),
+// written with the index, so the builder need not guess from names
+const kbOwnersFile = "sources.json"
 
 const (
 	kbDir      = apphome.ProjectDirName + "/knowledge"
@@ -179,6 +195,18 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 			}
 			s.Value = g.String()
 		case "tool":
+		case "website", "signedin":
+			if err := h.kbCheckWebSource(s); err != nil {
+				return kb, fmt.Errorf("%s: %v", s.Value, err)
+			}
+		case "confluence":
+			if _, err := kbParseConfluence(s); err != nil {
+				return kb, fmt.Errorf("%s: %v", s.Value, err)
+			}
+		case "connector":
+			if _, err := h.connectorTool(s.Value); err != nil {
+				return kb, err
+			}
 		default:
 			return kb, fmt.Errorf("unknown source kind %q", s.Kind)
 		}
@@ -403,7 +431,9 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 		}
 		return false
 	}
+	owners := map[string]string{}
 	sink := kbSink{
+		owners: owners,
 		// a file of the project (or a copy): kept when unchanged
 		unchanged: func(name string, fi os.FileInfo) bool {
 			if !incremental || full() {
@@ -449,6 +479,9 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 		}
 	}
 	x.Close()
+	if err := fsutil.WriteJSON(filepath.Join(tmp, kbOwnersFile), owners, 0o644); err != nil {
+		slog.Warn("knowledge: which source gave each document is not saved", "kb", id, "err", err)
+	}
 	_ = os.RemoveAll(dir)
 	if err := fsutil.Replace(tmp, dir); err != nil {
 		return kb, err
@@ -469,11 +502,61 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 type kbSink struct {
 	unchanged func(name string, fi os.FileInfo) bool
 	add       func(name, title, content string, fi os.FileInfo)
+	// owners: which source gave each document (filled by kbRead)
+	owners map[string]string
 }
 
-// kbRead adds one source's documents.
+// kbRead adds one source's documents: with its include and leave-out
+// words, and noting what it gave and which documents are its own.
 func (h *Hub) kbRead(root string, s KBSource, add kbSink, st *KBStats) {
+	key := kbbuild.SourceKey(s.Kind, s.Value)
+	read := KBSourceRead{Key: key}
+	skipped, docs := len(st.Skipped), st.Documents
+	f := kbFilterOf(s)
+	inner := add
+	inner.add = func(name, title, content string, fi os.FileInfo) {
+		if f.active() && !f.keep(name, title, content) {
+			read.Filtered++
+			return
+		}
+		before := st.Documents
+		add.add(name, title, content, fi)
+		if st.Documents > before && add.owners != nil {
+			add.owners[name] = key
+		}
+	}
+	switch {
+	case f.active():
+		// read again each time: a file unchanged since the last indexing
+		// may not match words that changed since
+		inner.unchanged = nil
+	case add.unchanged != nil:
+		inner.unchanged = func(name string, fi os.FileInfo) bool {
+			ok := add.unchanged(name, fi)
+			if ok && add.owners != nil {
+				add.owners[name] = key
+			}
+			return ok
+		}
+	}
+	h.kbReadKind(root, s, inner, st)
+	read.Documents = st.Documents - docs
+	read.Skipped = append([]string(nil), st.Skipped[skipped:]...)
+	if read.Filtered > 0 {
+		st.Skipped = append(st.Skipped, fmt.Sprintf("%s: %d left out by its include and leave-out words", s.Value, read.Filtered))
+	}
+	st.Sources = append(st.Sources, read)
+}
+
+// kbReadKind reads one source by its kind.
+func (h *Hub) kbReadKind(root string, s KBSource, add kbSink, st *KBStats) {
 	switch s.Kind {
+	case "website", "signedin":
+		h.kbReadWeb(s, add, st)
+	case "confluence":
+		h.kbReadConfluence(s, add, st)
+	case "connector":
+		h.kbReadConnector(s, add, st)
 	case "folder", "file":
 		abs, outside, err := kbSourcePath(root, s.Value)
 		if err != nil {

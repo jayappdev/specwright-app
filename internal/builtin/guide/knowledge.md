@@ -71,8 +71,40 @@ its sources to what you publish. **Sources** and **Gather** work now;
 **Shape** (edit and correct), **Structure** (sort into templates) and
 **Publish** (save or upload) come next.
 
-**Sources** lists what it reads, with how many passages and tokens each
-gave. For an Excel workbook you can choose its **Sheets** (names,
+**Sources** lists what it reads: for each, how many documents it gave
+when it was last indexed, how many its words left out, and how many
+passages and tokens Gather took from it. **Change** opens a source's
+settings, with **Remove**; **Save and read again** indexes it at once.
+**Add** brings in a new one:
+
+- **Website**: a public page, and if you choose, the pages it links to on
+  the same site, 1 to 3 steps away (10 pages unless you say, 50 at
+  most). **Only links about** follows only links whose words match.
+- **Signed-in site**: the same, read as you through the signed-in
+  browser: an intranet, SharePoint pages. The site must be in Settings ›
+  Signed-in sites, and you sign in there first. It only reads pages; it
+  never clicks or types.
+- **SharePoint or OneDrive**: a library you sync with OneDrive is a
+  folder on this computer, so add it as a folder (**A synced library**);
+  **SharePoint pages** are a signed-in site.
+- **Confluence**: paste a link to a space, a page (**And the pages under
+  it**, or that page alone) or the whole site; **Only pages with** keeps
+  pages with those words, or **Search with CQL instead**. Choose how you
+  sign in: **Email and API token** for Confluence Cloud (the secret's
+  value is `you@company.com:token`) or **Personal access token** for Data
+  Center and Server. The token is a secret in Settings › Secrets, named
+  here and sent only to that site, over https. 50 pages unless you say,
+  500 at most.
+- **Connector**: an approved connector runs each time the knowledge base
+  is indexed, with the values you give it (**Its values…** changes
+  them), and what it gives is indexed.
+
+Every source takes **Only documents with** (words, separated by commas,
+in a document's name, title or text) and **Leave out documents named
+with** (words in its name or title, such as `draft, archive`). What they
+leave out is counted on the source's line.
+
+For an Excel workbook you can choose its **Sheets** (names,
 separated by commas; all of them when empty) and **Cells** (a range such
 as `A1:F200`, whole columns such as `B:D`, or whole rows such as `3:40`).
 **Save choice**, then **Index again** to read only that part. A sheet

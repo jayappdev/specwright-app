@@ -7138,12 +7138,20 @@ export function createMockBackend(methods) {
       const sources = (kb.sources || []).filter((x) => String(x.value || "").trim());
       if (!sources.length)
         throw new Error("add at least one source: a folder, a file, a web page, a GitHub link or a tool");
-      for (const x of sources)
+      for (const x of sources) {
         if (x.kind === "github") {
           const g = parseGitHub(x.value);
           if (!g) throw new Error(`"${x.value}" is not a GitHub link: use ${GITHUB_HINT}`);
           x.value = g.link;
         }
+        // the Knowledge Builder's kinds (core kbsources.go)
+        if (["website", "signedin", "confluence"].includes(x.kind) && !/^https?:\/\/[^/\s]+/i.test(x.value))
+          throw new Error(`${x.value}: give the whole address, starting with https://`);
+        if (x.kind === "confluence" && !String(x.args?.secret || "").trim())
+          throw new Error(
+            `${x.value}: name the secret that holds your Confluence token (Settings › Secrets)`,
+          );
+      }
       db.kbs ||= [];
       const i = db.kbs.findIndex((k) => k.id === kb.id);
       let id = kb.id || slug(name) || "knowledge";
@@ -7165,11 +7173,24 @@ export function createMockBackend(methods) {
       const kb = (db.kbs || []).find((k) => k.id === id);
       if (!kb) throw new Error("no knowledge base " + id);
       await wait(900);
-      const docs = kb.sources.reduce(
-        (n, x) => n + (x.kind === "folder" ? 12 : x.kind === "github" ? 8 : 1),
-        0,
-      );
+      // what each source gives in the preview
+      const per = (x) =>
+        x.kind === "folder"
+          ? 12
+          : x.kind === "github"
+            ? 8
+            : x.kind === "confluence"
+              ? 14
+              : x.kind === "website" || x.kind === "signedin"
+                ? 1 + 2 * (Number(x.args?.follow) || 0)
+                : 1;
+      const docs = kb.sources.reduce((n, x) => n + per(x), 0);
       kb.stats = {
+        sources: kb.sources.map((x) => ({
+          key: x.kind + ":" + x.value,
+          documents: per(x),
+          ...(x.args?.exclude ? { filtered: 1 } : {}),
+        })),
         documents: docs,
         passages: docs * 7,
         tables: kb.sources.some((x) => /\.(csv|json)$/.test(x.value)) ? 1 : 0,

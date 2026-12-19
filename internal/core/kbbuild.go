@@ -10,10 +10,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -144,7 +146,7 @@ func (h *Hub) kbBuildState(root, id string, ws kbbuild.Workspace) (KBBuildState,
 	if kb.Indexed.IsZero() {
 		return st, nil
 	}
-	docs, err := h.kbBuildDocs(id, kbDocSource(kb))
+	docs, err := h.kbBuildDocs(id, kbDocSource(kb, h.kbIndexDir(root, id)))
 	if err != nil {
 		return st, err
 	}
@@ -167,6 +169,14 @@ func kbBuildSources(kb KnowledgeBase) []kbbuild.Source {
 				label = g.Label()
 			}
 		}
+		switch s.Kind {
+		case "confluence":
+			label = "Confluence " + kbConfLabel(s)
+		case "website", "signedin":
+			if n := kbArgNum(s, "follow", 0, 0, kbWebStepsMax); n > 0 {
+				label += fmt.Sprintf(" (and links %d step%s away)", n, map[bool]string{true: "", false: "s"}[n == 1])
+			}
+		}
 		if kbExcelChoice(s) {
 			var bits []string
 			if sh := kbSheets(s); len(sh) > 0 {
@@ -182,10 +192,15 @@ func kbBuildSources(kb KnowledgeBase) []kbbuild.Source {
 	return out
 }
 
-// kbDocSource finds which source gave a document, by the names indexing
-// gives documents (kbRead): the longest match wins, so a file listed on
+// kbDocSource finds which source gave a document: as indexing noted it
+// (kbOwnersFile), else (an index from before that) by the names indexing
+// gives documents (kbRead), the longest match winning, so a file listed on
 // its own is not counted in the folder around it.
-func kbDocSource(kb KnowledgeBase) func(name string) string {
+func kbDocSource(kb KnowledgeBase, dir string) func(name string) string {
+	var owners map[string]string
+	if b, err := os.ReadFile(filepath.Join(dir, kbOwnersFile)); err == nil {
+		_ = json.Unmarshal(b, &owners)
+	}
 	type match struct {
 		key, prefix string
 		exact       bool
@@ -207,6 +222,9 @@ func kbDocSource(kb KnowledgeBase) func(name string) string {
 		}
 	}
 	return func(name string) string {
+		if k, ok := owners[name]; ok {
+			return k
+		}
 		best, n := "", -1
 		for _, m := range ms {
 			ok := name == m.prefix
@@ -276,4 +294,30 @@ func kbTableText(x *chat.Index, e chat.Entry) string {
 		fmt.Fprintf(&b, "\n… and %d more rows", max(e.Rows-len(rows), 0))
 	}
 	return b.String()
+}
+
+// kbConfLabel says what a Confluence source reads.
+func kbConfLabel(s KBSource) string {
+	c, err := kbParseConfluence(s)
+	if err != nil {
+		return s.Value
+	}
+	u, _ := url.Parse(c.Base)
+	what := ""
+	switch {
+	case c.CQL != "":
+		what = "search " + c.CQL
+	case c.Page != "" && s.Args["children"] == "no":
+		what = "page " + c.Page
+	case c.Page != "":
+		what = "page " + c.Page + " and the pages under it"
+	case c.Space != "":
+		what = "space " + c.Space
+	default:
+		what = "the whole site"
+	}
+	if c.Words != "" && c.CQL == "" {
+		what += ", pages with " + strconv.Quote(c.Words)
+	}
+	return u.Host + " · " + what
 }

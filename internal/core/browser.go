@@ -44,7 +44,11 @@ func (h *Hub) browsePage(ctx context.Context, url string, wait time.Duration) (b
 		return builtin.BrowsedPage{}, err
 	}
 	red := h.Store.Redactor()
-	return builtin.BrowsedPage{URL: red.String(p.URL), Title: red.String(p.Title), Text: red.String(p.Text)}, nil
+	out := builtin.BrowsedPage{URL: red.String(p.URL), Title: red.String(p.Title), Text: red.String(p.Text)}
+	for _, l := range p.Links {
+		out.Links = append(out.Links, builtin.BatchLink{Text: red.String(l.Text), URL: red.String(l.URL)})
+	}
+	return out, nil
 }
 
 // pageShot takes page_screenshot's picture: a page on this computer, with a

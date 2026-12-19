@@ -124,4 +124,24 @@ describe("the mock Knowledge Builder", () => {
     expect(st.workspace.pins).toEqual({});
     await expect(api.PinKnowledgeItems(kb.id, ["x"], "maybe")).rejects.toThrow();
   });
+  it("checks the new sources and says what each gave", async () => {
+    const api = createMockBackend(METHODS);
+    const conf = { kind: "confluence", value: "https://acme.atlassian.net/wiki/spaces/FEES" };
+    await expect(api.SaveKnowledgeBase({ name: "S", sources: [conf] })).rejects.toThrow(/secret/i);
+    await expect(
+      api.SaveKnowledgeBase({ name: "S", sources: [{ kind: "website", value: "acme" }] }),
+    ).rejects.toThrow();
+    const kb = await api.SaveKnowledgeBase({
+      name: "Sources test",
+      sources: [
+        { ...conf, args: { secret: "CONFLUENCE_AUTH", exclude: "draft" } },
+        { kind: "website", value: "https://example.com/docs", args: { follow: "1" } },
+      ],
+    });
+    const done = await api.IndexKnowledgeBase(kb.id);
+    expect(done.stats.sources).toEqual([
+      { key: conf.kind + ":" + conf.value, documents: 14, filtered: 1 },
+      { key: "website:https://example.com/docs", documents: 3 },
+    ]);
+  });
 });

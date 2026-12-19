@@ -1271,6 +1271,13 @@ export interface CoreKBSource {
   args?: Record<string, string>;
 }
 
+export interface CoreKBSourceRead {
+  key: string;
+  documents: number;
+  filtered?: number;
+  skipped?: (string)[];
+}
+
 export interface CoreKBStats {
   documents: number;
   passages: number;
@@ -1278,6 +1285,7 @@ export interface CoreKBStats {
   bytes: number;
   skipped?: (string)[];
   kept?: number;
+  sources?: (CoreKBSourceRead)[];
 }
 
 export interface CoreKBUse {
