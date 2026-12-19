@@ -156,3 +156,61 @@
   align-items: stretch;
   gap: 4px;
 }
+/* Shape (views/KnowledgeShape.jsx): the passage's grip to drag it, the
+   place it would drop, the bar for the chosen passages, and a change's
+   before and after side by side */
+.kbb-grip {
+  cursor: grab;
+  color: var(--muted);
+  user-select: none;
+  padding: 0 2px;
+}
+.kbb-item.over {
+  box-shadow: inset 0 3px 0 var(--focus);
+}
+.kbb-selbar {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.kbb-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 6px 0;
+}
+.kbb-sides > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.kbb-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 13px;
+}
+.kbb-form textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+}
+.kbb-versions {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kbb-order {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  font-size: 13px;
+}
+.kbb-prop {
+  border-color: var(--focus);
+}

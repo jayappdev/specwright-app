@@ -1160,6 +1160,24 @@ export interface CoreKBBuildState {
   gathered?: KbbuildGathered | null;
 }
 
+export interface CoreKBChange {
+  key: string;
+  title: string;
+  heading?: string;
+  before: string;
+  after?: string;
+  remove?: boolean;
+  stamp: string;
+  by: string;
+  note?: string;
+}
+
+export interface CoreKBChanges {
+  changes: (CoreKBChange)[];
+  unchanged: number;
+  runs?: (string)[];
+}
+
 export interface CoreKBDoc {
   name: string;
   title: string;
@@ -1184,6 +1202,23 @@ export interface CoreKBHit {
   kind?: string;
   type?: string;
   version: string;
+}
+
+export interface CoreKBItemText {
+  key: string;
+  doc: string;
+  title: string;
+  heading?: string;
+  text: string;
+  original: string;
+  stamp: string;
+  edited?: string;
+  versions: (KbbuildVersion)[];
+}
+
+export interface CoreKBOrder {
+  keys: (string)[];
+  run?: string;
 }
 
 export interface CoreKBPage {
@@ -3697,6 +3732,17 @@ export interface HarnessTrackStepLead {
   tracks: (string)[];
 }
 
+export interface KbbuildConflict {
+  id: string;
+  topic: string;
+  sides: (KbbuildSide)[];
+  choice?: string;
+  use?: string;
+  note?: string;
+  pinned?: (string)[];
+  found: string;
+}
+
 export interface KbbuildCounts {
   kept: number;
   keptByYou: number;
@@ -3704,6 +3750,19 @@ export interface KbbuildCounts {
   offTopic: number;
   overBudget: number;
   leftByYou: number;
+  edited: number;
+  conflicts: number;
+}
+
+export interface KbbuildEdit {
+  text: string;
+  by: string;
+  at: string;
+  note?: string;
+  doc?: string;
+  title?: string;
+  heading?: string;
+  versions?: (KbbuildVersion)[];
 }
 
 export interface KbbuildGathered {
@@ -3716,6 +3775,8 @@ export interface KbbuildGathered {
   items: (KbbuildItem)[];
   sources: (KbbuildSourceSum)[];
   counts: KbbuildCounts;
+  conflicts: (KbbuildConflict)[];
+  lost?: (KbbuildLost)[];
 }
 
 export interface KbbuildItem {
@@ -3733,6 +3794,16 @@ export interface KbbuildItem {
   pin?: string;
   batch?: number;
   repeatOf?: string;
+  edited?: string;
+  conflict?: string;
+}
+
+export interface KbbuildLost {
+  key: string;
+  doc: string;
+  title: string;
+  heading?: string;
+  text: string;
 }
 
 export interface KbbuildSettings {
@@ -3740,6 +3811,11 @@ export interface KbbuildSettings {
   budget?: number;
   batches?: number;
   priority?: Record<string, string>;
+}
+
+export interface KbbuildSide {
+  key: string;
+  says: string;
 }
 
 export interface KbbuildSource {
@@ -3759,11 +3835,20 @@ export interface KbbuildSourceSum {
   keptTokens: number;
 }
 
+export interface KbbuildVersion {
+  text: string;
+  by: string;
+  at: string;
+}
+
 export interface KbbuildWorkspace {
   kb: string;
   step?: string;
   settings: KbbuildSettings;
   pins?: Record<string, string>;
+  edits?: Record<string, KbbuildEdit>;
+  order?: (string)[];
+  conflicts?: (KbbuildConflict)[];
   updated?: string;
 }
 
@@ -4218,6 +4303,7 @@ export interface Backend {
   AnswerQuestions(a1: string, a2: (BuiltinAnswer)[], a3: boolean): Promise<void>;
   AnswerSecrets(a1: string, a2: Record<string, string>, a3: boolean): Promise<void>;
   ApplyFeedback(a1: CoreFeedbackProposal): Promise<CoreFeedbackApplied>;
+  ApplyKnowledgeChanges(a1: string, a2: (CoreKBChange)[]): Promise<CoreKBBuildState>;
   ApplyRevision(a1: string): Promise<CoreRevision>;
   ApplyStepFix(a1: string): Promise<CoreFlowState>;
   ApproveDoc(a1: string, a2: string, a3: string): Promise<CoreHarnessView>;
@@ -4276,6 +4362,7 @@ export interface Backend {
   ConnectorCredentials(a1: string, a2: string): Promise<(CoreConnectorCredential)[]>;
   Connectors(): Promise<(CoreConnector)[]>;
   CopilotExtensions(): Promise<(ExtensionCopilotExt)[]>;
+  CorrectKnowledgeItems(a1: string, a2: (string)[], a3: string): Promise<CoreKBChanges>;
   CreateAdminKey(a1: string, a2: string): Promise<CoreAdminStatus>;
   DashboardAlerts(a1: string): Promise<(CoreAlertView)[]>;
   DashboardChatflow(a1: string): Promise<string>;
@@ -4337,6 +4424,8 @@ export interface Backend {
   Features(): Promise<FeaturesEdition>;
   FileChanges(a1: string): Promise<CoreFileDiff>;
   FileCompare(a1: string, a2: string, a3: string): Promise<CoreFileDiff>;
+  FindKnowledgeChanges(a1: string, a2: string, a3: string, a4: string): Promise<CoreKBChanges>;
+  FindKnowledgeConflicts(a1: string): Promise<CoreKBBuildState>;
   FixCodeMap(): Promise<string>;
   FixFlowStep(a1: CoreStepFixRequest): Promise<CoreStepFix>;
   FixRequirementCase(a1: string, a2: (string)[]): Promise<CoreSpecReport>;
@@ -4356,6 +4445,7 @@ export interface Backend {
   FlowTriggers(a1: string): Promise<(CoreTriggerView)[]>;
   FlowWrightHome(): Promise<CoreHomeStatus>;
   Flows(): Promise<(FlowSummary)[]>;
+  ForgetKnowledgeEdit(a1: string, a2: string): Promise<CoreKBBuildState>;
   GenerateExtension(a1: CoreGenerateRequest): Promise<ExtensionExtension>;
   GenerateExtensionTrace(a1: CoreGenerateRequest): Promise<CoreGenTrace>;
   GenerateScript(a1: CoreScriptRequest): Promise<CoreScriptDraft>;
@@ -4389,6 +4479,7 @@ export interface Backend {
   KnowledgeDocument(a1: string, a2: string): Promise<CoreKBDoc>;
   KnowledgeDocuments(a1: string): Promise<(ChatEntry)[]>;
   KnowledgeEntriesPrompt(a1: string): Promise<string>;
+  KnowledgeItem(a1: string, a2: string): Promise<CoreKBItemText>;
   LastCrash(): Promise<CrashlogReport | null>;
   Libraries(): Promise<(WorkflowLibrary)[]>;
   ListFiles(): Promise<(string)[]>;
@@ -4423,6 +4514,7 @@ export interface Backend {
   OpenTextFile(a1: string, a2: string): Promise<WorkflowstudioTextFile | null>;
   OpenURL(a1: string): Promise<void>;
   OpenWorkspace(a1: string): Promise<CoreWorkspaceState>;
+  OrderKnowledgeItems(a1: string, a2: string): Promise<CoreKBOrder>;
   PackageSettings(): Promise<CorePackageView>;
   ParseSchema(a1: string): Promise<FlowSchema | null>;
   PendingQuestions(): Promise<(CoreQuestionRequest)[]>;
@@ -4480,8 +4572,10 @@ export interface Backend {
   ResectionKBPage(a1: string, a2: string, a3: string): Promise<CoreKBResection>;
   ResetPersona(a1: string): Promise<(HarnessPersona)[]>;
   ResetWorkflow(): Promise<void>;
+  ResolveKnowledgeConflict(a1: string, a2: string, a3: string, a4: string, a5: string): Promise<CoreKBBuildState>;
   RestoreDashboardVersion(a1: string, a2: string): Promise<DashboardDashboard | null>;
   RestoreKBPage(a1: string, a2: string, a3: string): Promise<(CoreKBSection)[]>;
+  RestoreKnowledgeItem(a1: string, a2: string, a3: number): Promise<CoreKBBuildState>;
   RevealPath(a1: string): Promise<void>;
   ReviewCondensed(a1: string, a2: (string)[], a3: string): Promise<CoreCondenseState>;
   ReviewStep(a1: string): Promise<CoreHarnessView>;
@@ -4521,6 +4615,8 @@ export interface Backend {
   SaveKnowledgeBase(a1: CoreKnowledgeBase): Promise<CoreKnowledgeBase>;
   SaveKnowledgeBuild(a1: string, a2: string, a3: KbbuildSettings): Promise<CoreKBBuildState>;
   SaveKnowledgeEntries(a1: CoreKnowledgeEntries): Promise<CoreSavedEntries>;
+  SaveKnowledgeItem(a1: string, a2: string, a3: string, a4: string): Promise<CoreKBBuildState>;
+  SaveKnowledgeOrder(a1: string, a2: (string)[]): Promise<CoreKBBuildState>;
   SaveListLayout(a1: CoreListLayout): Promise<CoreListLayout>;
   SaveManagedLibrary(a1: string, a2: string, a3: string): Promise<(WorkflowLibrary)[]>;
   SaveManagedLibraryFile(a1: string, a2: string, a3: string, a4: string): Promise<(WorkflowLibrary)[]>;

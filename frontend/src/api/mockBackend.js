@@ -4452,8 +4452,11 @@ export function createMockBackend(methods) {
     );
     return { goal: String(st.goal || "").trim(), budget, batches, priority };
   };
-  const kbGather = (ws, sources, kb) => {
+  // texts (when given) is filled with each item's words: key → { it, original }
+  const kbGather = (ws, sources, kb, texts) => {
     const set = ws.settings;
+    const edits = ws.edits || {};
+    const textOf = (key, t) => edits[key]?.text || t;
     const tok = (t) => Math.ceil(t.length / 4);
     const stop = new Set(
       "the and for with that this what from are was will should about into which when where how why who all any not but can has have its our your their them they then than there these those does did".split(
@@ -4477,8 +4480,9 @@ export function createMockBackend(methods) {
         d.kind === "table"
           ? [{ heading: d.title, text: d.text.trim().split("\n").slice(0, 21).join("\n"), kind: "table" }]
           : kbPassages(d.name, d.title, d.text);
-      const docItems = parts.map((p, i) => {
+      const docItems = parts.map((p0, i) => {
         const key = d.name + "#" + (i + 1);
+        const p = { ...p0, text: textOf(key, p0.text) };
         const it = {
           key,
           doc: d.name,
@@ -4492,9 +4496,11 @@ export function createMockBackend(methods) {
           kept: false,
           reason: "",
           pin: ws.pins[key] || "",
+          ...(edits[key]?.text ? { edited: edits[key].by } : {}),
           score: score((p.heading || "") + " " + p.text) + (i === 0 ? 0.5 : 0),
           idx: i,
         };
+        if (texts) texts[key] = { it, original: p0.text };
         if (it.pin === "drop") it.reason = "left out by you";
         else if (seen.has(norm(p.text)) && it.pin !== "keep")
           (it.reason = "repeat"), (it.repeatOf = seen.get(norm(p.text)));
@@ -4515,6 +4521,21 @@ export function createMockBackend(methods) {
     for (const it of items.filter((x) => !x.reason).sort((a, b) => b.score * w(b) - a.score * w(a)))
       if (used + it.tokens <= cap) (it.kept = true), (it.reason = "kept"), (used += it.tokens);
       else it.reason = "did not fit the budget";
+    // the person's order: the items it names first, each other one after
+    // the item it came after in its source
+    if (ws.order?.length) {
+      const pos = new Map(ws.order.map((k, i) => [k, i]));
+      let last = -1;
+      let sub = 0;
+      const rank = new Map();
+      items.forEach((it) => {
+        if (pos.has(it.key)) (last = pos.get(it.key)), (sub = 0), rank.set(it.key, [last, 0]);
+        else rank.set(it.key, [last, ++sub]);
+      });
+      items.sort(
+        (a, b) => rank.get(a.key)[0] - rank.get(b.key)[0] || rank.get(a.key)[1] - rank.get(b.key)[1],
+      );
+    }
     let batch = 1;
     let room = set.budget;
     let planned = 0;
@@ -4539,6 +4560,19 @@ export function createMockBackend(methods) {
       };
     });
     const count = (r) => items.filter((x) => x.reason === r).length;
+    const present = new Set(items.map((x) => x.key));
+    const conflicts = (ws.conflicts || [])
+      .map((c) => ({ ...c, sides: c.sides.filter((sd) => present.has(sd.key)) }))
+      .filter((c) => c.sides.length >= 2);
+    for (const c of conflicts)
+      if (!c.choice)
+        for (const sd of c.sides) {
+          const it = items.find((x) => x.key === sd.key);
+          it.conflict ||= c.id;
+        }
+    const lost = Object.entries(edits)
+      .filter(([k, e]) => e.text && !present.has(k))
+      .map(([k, e]) => ({ key: k, doc: e.doc, title: e.title, heading: e.heading || "", text: e.text }));
     return {
       settings: set,
       focus: words,
@@ -4555,9 +4589,43 @@ export function createMockBackend(methods) {
         offTopic: count("not about the goal"),
         overBudget: count("did not fit the budget"),
         leftByYou: count("left out by you"),
+        edited: items.filter((x) => x.edited).length,
+        conflicts: conflicts.filter((c) => !c.choice).length,
       },
+      conflicts,
+      ...(lost.length ? { lost } : {}),
     };
   };
+  // a passage's words as they are, named so a change made from them is
+  // refused once they changed (core: a hash; here, the words' length and ends)
+  const kbStamp = (t) => `${t.length}:${t.slice(0, 12)}:${t.slice(-12)}`;
+  async function kbShape$(id) {
+    const st = await api.KnowledgeBuild(id);
+    if (!st.gathered) throw new Error("index this knowledge base first");
+    const texts = {};
+    const ws = db.kbBuild[id];
+    const kb = db.kbs.find((k) => k.id === id);
+    const g = kbGather(ws, st.sources, kb, texts);
+    const text = (k) => ws.edits?.[k]?.text || texts[k].original;
+    return { ws, g, texts, text };
+  }
+  function kbSetEdit(ws, x, text, by, note) {
+    ws.edits ||= {};
+    const e = (ws.edits[x.it.key] ||= { text: "", by: "", versions: [] });
+    const cur = e.text || x.original;
+    if (cur.trim() === text.trim()) return;
+    e.versions = [...(e.versions || []), { text: cur, by: e.text ? e.by : "source", at: now() }].slice(-10);
+    Object.assign(e, {
+      doc: x.it.doc,
+      title: x.it.title,
+      heading: x.it.heading,
+      at: now(),
+      by,
+      note: note || "",
+    });
+    e.text = text.trim() === x.original.trim() ? "" : text;
+    if (!e.text) (e.by = ""), (e.note = "");
+  }
   // condenseParts: the documents Condense does one by one, a document with
   // three or more "##" headings in sections (core kbcondense.go splitSections)
   const condenseParts = (docs) => {
@@ -7293,6 +7361,214 @@ export function createMockBackend(methods) {
         if (pin) ws.pins[k] = pin;
         else delete ws.pins[k];
       }
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    // Shape (core kbshape.go): the preview's AI is a few rules: shorten,
+    // merge, a replacement named in the note, an order by title, and
+    // conflicts between passages under the same heading with other numbers
+    async KnowledgeItem(id, key) {
+      const { ws, texts, text } = await kbShape$(id);
+      const x = texts[key];
+      if (!x) throw new Error("that passage is no longer in the knowledge base");
+      const t = text(key);
+      return {
+        key,
+        doc: x.it.doc,
+        title: x.it.title,
+        heading: x.it.heading,
+        text: t,
+        original: x.original,
+        stamp: kbStamp(t),
+        edited: x.it.edited || "",
+        versions: structuredClone(ws.edits?.[key]?.versions || []),
+      };
+    },
+    async SaveKnowledgeItem(id, key, text, stamp) {
+      if (!String(text || "").trim())
+        throw new Error("a passage needs some words: to leave it out, use Leave out");
+      const { ws, texts, text: cur } = await kbShape$(id);
+      if (!texts[key]) throw new Error("that passage is no longer in the knowledge base");
+      if (kbStamp(cur(key)) !== stamp)
+        throw new Error("this passage changed since you opened it: open it again");
+      kbSetEdit(ws, texts[key], text.replace(/[ \n]+$/, ""), "you");
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async RestoreKnowledgeItem(id, key, version) {
+      const { ws, texts } = await kbShape$(id);
+      const x = texts[key];
+      if (!x) throw new Error("that passage is no longer in the knowledge base");
+      const vs = ws.edits?.[key]?.versions || [];
+      if (version >= vs.length) throw new Error("no such version");
+      kbSetEdit(ws, x, version < 0 ? x.original : vs[version].text, "you");
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async ForgetKnowledgeEdit(id, key) {
+      await api.KnowledgeBuild(id);
+      delete db.kbBuild[id].edits?.[key];
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async CorrectKnowledgeItems(id, keys, note) {
+      if (!String(note || "").trim()) throw new Error("say what to correct");
+      if (!keys?.length) throw new Error("choose the passages to correct");
+      const { g, texts, text } = await kbShape$(id);
+      await wait(700);
+      const xs = g.items.filter((it) => keys.includes(it.key)).map((it) => texts[it.key]);
+      const changes = [];
+      const mk = (x, after, remove) => ({
+        key: x.it.key,
+        title: x.it.title,
+        heading: x.it.heading,
+        before: text(x.it.key),
+        ...(remove ? { remove: true } : { after }),
+        stamp: kbStamp(text(x.it.key)),
+        by: "ai",
+        note,
+      });
+      if (/merge|combine/i.test(note) && xs.length > 1) {
+        changes.push(mk(xs[0], xs.map((x) => text(x.it.key).trim()).join("\n\n")));
+        for (const x of xs.slice(1)) changes.push(mk(x, "", true));
+      } else
+        for (const x of xs) {
+          const t = text(x.it.key);
+          const sentences = t.match(/[^.!?]+[.!?]+/g) || [t];
+          const after = /short|brief|condense/i.test(note)
+            ? sentences.length > 1
+              ? sentences[0].trim()
+              : t
+                  .split(/\s+/)
+                  .slice(0, Math.max(4, Math.ceil(t.split(/\s+/).length * 0.6)))
+                  .join(" ") + "…"
+            : t
+                .replace(/\s+([,.])/g, "$1")
+                .replace(/  +/g, " ")
+                .trim();
+          if (after && after !== t.trim()) changes.push(mk(x, after));
+        }
+      return { changes, unchanged: xs.length - changes.length, runs: ["preview"] };
+    },
+    async FindKnowledgeChanges(id, find, withText, note) {
+      find = String(find || "").trim();
+      if (!find) throw new Error("say what to find");
+      const { g, texts, text } = await kbShape$(id);
+      const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      let to = withText || "";
+      if (note) {
+        await wait(600);
+        to = (note.match(/(?:write it|to|as|into)\s+["“]?([^\s"”]+)/i) || [])[1] || "";
+      }
+      const out = { changes: [], unchanged: 0, runs: note ? ["preview"] : [] };
+      for (const it of g.items) {
+        const t = text(it.key);
+        if (!t.toLowerCase().includes(find.toLowerCase())) continue;
+        const after = to || !note ? t.replace(re, to) : t;
+        if (after === t) {
+          out.unchanged++;
+          continue;
+        }
+        const x = texts[it.key];
+        out.changes.push({
+          key: it.key,
+          title: x.it.title,
+          heading: x.it.heading,
+          before: t,
+          after,
+          stamp: kbStamp(t),
+          by: note ? "ai" : "you",
+          note: note || `${find} → ${withText}`,
+        });
+      }
+      return out;
+    },
+    async ApplyKnowledgeChanges(id, changes) {
+      if (!changes?.length) throw new Error("choose the changes to keep");
+      const { ws, texts, text } = await kbShape$(id);
+      for (const c of changes) {
+        if (!texts[c.key]) throw new Error("that passage is no longer in the knowledge base");
+        if (kbStamp(text(c.key)) !== c.stamp)
+          throw new Error(
+            `"${texts[c.key].it.title}" changed since this was proposed: nothing was kept. Propose it again`,
+          );
+      }
+      for (const c of changes)
+        if (c.remove) ws.pins[c.key] = "drop";
+        else if (String(c.after || "").trim())
+          kbSetEdit(ws, texts[c.key], c.after, c.by === "ai" ? "ai" : "you", c.note);
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async OrderKnowledgeItems(id) {
+      const { g } = await kbShape$(id);
+      const kept = g.items.filter((it) => it.kept);
+      if (kept.length < 2) throw new Error("there is nothing to order: fewer than two passages are kept");
+      await wait(600);
+      const keys = [...kept]
+        .sort((a, b) => (a.heading || a.title).localeCompare(b.heading || b.title))
+        .map((it) => it.key);
+      return { keys, run: "preview" };
+    },
+    async SaveKnowledgeOrder(id, keys) {
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      if (keys?.length) ws.order = [...new Set(keys)];
+      else delete ws.order;
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async FindKnowledgeConflicts(id) {
+      const { ws, g, text } = await kbShape$(id);
+      await wait(800);
+      const kept = g.items.filter((it) => it.kept);
+      const nums = (t) => (t.match(/\d+(?:[.,]\d+)?/g) || []).join(",");
+      const found = [];
+      for (let i = 0; i < kept.length; i++)
+        for (let j = i + 1; j < kept.length; j++) {
+          const a = kept[i];
+          const b = kept[j];
+          const h = (it) =>
+            (it.heading || it.title)
+              .split("›")
+              .pop()
+              .trim()
+              .toLowerCase()
+              .replace(/\s*period$/, "");
+          if (h(a) !== h(b) || a.doc === b.doc) continue;
+          if (!nums(text(a.key)) || nums(text(a.key)) === nums(text(b.key))) continue;
+          const says = (it) => (text(it.key).match(/[^.!?]*\d[^.!?]*[.!?]?/) || [text(it.key)])[0].trim();
+          found.push({
+            id: "c-" + a.key + "-" + b.key,
+            topic: a.heading || a.title,
+            sides: [
+              { key: a.key, says: says(a) },
+              { key: b.key, says: says(b) },
+            ],
+            found: now(),
+          });
+        }
+      const settled = (ws.conflicts || []).filter((c) => c.choice);
+      ws.conflicts = [...settled, ...found.filter((c) => !settled.some((x) => x.id === c.id))];
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async ResolveKnowledgeConflict(id, conflict, choice, use, note) {
+      if (!["", "use", "both", "ask"].includes(choice || "")) throw new Error(`"${choice}": use, both, ask`);
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      const c = (ws.conflicts || []).find((x) => x.id === conflict);
+      if (!c) throw new Error("that conflict is no longer there: find conflicts again");
+      for (const k of c.pinned || []) if (ws.pins[k] === "drop") delete ws.pins[k];
+      Object.assign(c, { pinned: [], use: "", note: "" });
+      if (choice === "use") {
+        if (!c.sides.some((sd) => sd.key === use)) throw new Error("choose one of the conflict's passages");
+        c.use = use;
+        for (const sd of c.sides)
+          if (sd.key !== use && !ws.pins[sd.key]) (ws.pins[sd.key] = "drop"), c.pinned.push(sd.key);
+      }
+      if (choice === "ask") c.note = String(note || "").trim();
+      c.choice = choice || "";
       persist();
       return api.KnowledgeBuild(id);
     },

@@ -124,6 +124,42 @@ describe("the mock Knowledge Builder", () => {
     expect(st.workspace.pins).toEqual({});
     await expect(api.PinKnowledgeItems(kb.id, ["x"], "maybe")).rejects.toThrow();
   });
+  it("shapes passages: edits with versions, proposals, order and conflicts", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Shape test",
+      sources: [
+        { kind: "url", value: "https://example.com/a" },
+        { kind: "url", value: "https://example.com/b" },
+      ],
+    });
+    await api.IndexKnowledgeBase(kb.id);
+    let st = await api.KnowledgeBuild(kb.id);
+    const [a, b] = st.gathered.items;
+    let x = await api.KnowledgeItem(kb.id, a.key);
+    await expect(api.SaveKnowledgeItem(kb.id, a.key, "New words.", "stale")).rejects.toThrow(/changed/);
+    st = await api.SaveKnowledgeItem(kb.id, a.key, "New words.", x.stamp);
+    expect(st.gathered.items.find((it) => it.key === a.key).edited).toBe("you");
+    x = await api.KnowledgeItem(kb.id, a.key);
+    expect([x.text, x.versions.length, x.versions[0].by]).toEqual(["New words.", 1, "source"]);
+    st = await api.RestoreKnowledgeItem(kb.id, a.key, -1);
+    expect(st.gathered.items.find((it) => it.key === a.key).edited).toBeUndefined();
+
+    const ch = await api.CorrectKnowledgeItems(kb.id, [a.key, b.key], "merge them");
+    expect(ch.changes.map((c) => !!c.remove)).toEqual([false, true]);
+    st = await api.ApplyKnowledgeChanges(kb.id, ch.changes);
+    expect(st.gathered.items.find((it) => it.key === b.key).pin).toBe("drop");
+    expect(st.gathered.items.find((it) => it.key === a.key).edited).toBe("ai");
+    await expect(api.ApplyKnowledgeChanges(kb.id, ch.changes)).rejects.toThrow(/changed since/);
+
+    const keys = st.gathered.items.map((it) => it.key).reverse();
+    st = await api.SaveKnowledgeOrder(kb.id, keys);
+    expect(st.gathered.items[0].key).toBe(keys[0]);
+    st = await api.SaveKnowledgeOrder(kb.id, []);
+    expect(st.workspace.order).toBeUndefined();
+    st = await api.FindKnowledgeConflicts(kb.id);
+    expect(Array.isArray(st.gathered.conflicts)).toBe(true);
+  });
   it("checks the new sources and says what each gave", async () => {
     const api = createMockBackend(METHODS);
     const conf = { kind: "confluence", value: "https://acme.atlassian.net/wiki/spaces/FEES" };

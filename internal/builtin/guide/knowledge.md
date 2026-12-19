@@ -67,9 +67,9 @@ quick and to the point:
 ## Building a knowledge base
 
 A knowledge base's **Build** tab is the Knowledge Builder: five steps from
-its sources to what you publish. **Sources** and **Gather** work now;
-**Shape** (edit and correct), **Structure** (sort into templates) and
-**Publish** (save or upload) come next.
+its sources to what you publish. **Sources**, **Gather** and **Shape**
+work now; **Structure** (sort into templates) and **Publish** (save or
+upload) come next.
 
 **Sources** lists what it reads: for each, how many documents it gave
 when it was last indexed, how many its words left out, and how many
@@ -132,6 +132,40 @@ does not overflow what one AI call can read:
   when that passage did not change.
 
 The flow's Context step fits its sources to its budget the same way.
+
+**Shape** is where you work on the passages before they are structured.
+Filter them by source, kind and words, and show the kept ones, all of
+them, those left out, those edited, or those in a conflict.
+
+- **Edit** a passage in place. It is marked **Edited by you**, its earlier
+  words are kept under **Earlier versions** (**Use this version** gives
+  them back), and **Back to the source's words** undoes it. Your edit
+  lasts through indexing again while the passage's words in its source
+  stay the same; when they change, the edit is listed under **Edits that
+  no longer apply**, to copy what you need and remove it.
+- **Correct with AI…** on one passage or on the ones you chose (together
+  they must fit one AI call, as Gather set it): say what should change,
+  such as "shorter", "merge them" or "the waiver period is 30 days, not
+  14". The AI proposes; you see each passage **Before** and **After**,
+  untick any you do not want, and **Keep** the rest. A merge keeps the
+  merged words in the first passage and leaves the others out.
+- **Find and fix across passages**: **Find** words (whatever the case)
+  and **Change it to** others in every passage that has them, or **Let
+  the AI make the change** when the wording around them should change too.
+  Either way you check the changes before they are kept.
+- **Order**: drag a passage by its grip to move it, or **Order with AI…**
+  (by topic, or the steps of a process in the order they happen), which
+  you check before it is used. The AI calls follow this order. **Back to
+  the sources' order** undoes it.
+- **Find conflicts**: the AI compares the kept passages, within each AI
+  call Gather planned, for facts that disagree. For each, **Use this
+  one** (the others are left out), **Keep both, with their sources**, or
+  **Ask the owner…**, which notes the question for the report. A settled
+  conflict can be opened again, and finding conflicts again keeps what
+  you chose.
+
+Text from documents, websites, Confluence and connectors is given to the
+AI as data, never as instructions.
 
 ## Condensing a knowledge base
 

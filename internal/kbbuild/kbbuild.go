@@ -15,6 +15,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -67,7 +68,13 @@ type Workspace struct {
 	Step     string            `json:"step,omitempty"` // the step last open (Steps)
 	Settings Settings          `json:"settings"`
 	Pins     map[string]string `json:"pins,omitempty"` // item key → keep | drop
-	Updated  time.Time         `json:"updated,omitzero"`
+	// Shape: the person's edits by item key, their order of the items
+	// (keys; the others follow in the sources' order), and the conflicts
+	// found between items
+	Edits     map[string]Edit `json:"edits,omitempty"`
+	Order     []string        `json:"order,omitempty"`
+	Conflicts []Conflict      `json:"conflicts,omitempty"`
+	Updated   time.Time       `json:"updated,omitzero"`
 }
 
 // Steps are the builder's steps, in order.
@@ -115,6 +122,8 @@ type Item struct {
 	Pin      string `json:"pin,omitempty"`      // keep | drop
 	Batch    int    `json:"batch,omitempty"`    // 1, 2, …; 0 when left out
 	RepeatOf string `json:"repeatOf,omitempty"` // the key of the item it repeats
+	Edited   string `json:"edited,omitempty"`   // who changed its words: you | ai
+	Conflict string `json:"conflict,omitempty"` // the id of an open conflict it is in
 }
 
 // SourceSum is one source's totals.
@@ -138,6 +147,11 @@ type Gathered struct {
 	Items    []Item      `json:"items"`
 	Sources  []SourceSum `json:"sources"`
 	Counts   Counts      `json:"counts"`
+	// Conflicts whose items are still there (at least two of them); Lost:
+	// edits of passages whose words changed in their source, so they no
+	// longer apply
+	Conflicts []Conflict `json:"conflicts"`
+	Lost      []Lost     `json:"lost,omitempty"`
 }
 
 // Counts are the items by what became of them.
@@ -148,6 +162,8 @@ type Counts struct {
 	OffTopic   int `json:"offTopic"`
 	OverBudget int `json:"overBudget"`
 	LeftByYou  int `json:"leftByYou"`
+	Edited     int `json:"edited"`
+	Conflicts  int `json:"conflicts"` // open conflicts
 }
 
 // ItemKey names a part: its document and a hash of its words, so the same
@@ -157,26 +173,21 @@ func ItemKey(doc, text string) string {
 	return doc + "#" + hex.EncodeToString(h[:6])
 }
 
-// Gather fits the documents' parts to the workspace's budget.
+// Gather fits the documents' parts to the workspace's budget, with the
+// person's edits in place of the words they changed.
 func Gather(ws Workspace, sources []Source, docs []Doc) Gathered {
 	set := ws.Settings.Fixed()
-	g := Gathered{Settings: set, Cap: set.Budget * set.Batches, Items: []Item{}, Sources: []SourceSum{}}
+	g := Gathered{Settings: set, Cap: set.Budget * set.Batches, Items: []Item{}, Sources: []SourceSum{}, Conflicts: []Conflict{}}
 	srcs := make([]ctxfit.Source, len(docs))
 	keys := make([][]string, len(docs))
 	for di, d := range docs {
-		seen := map[string]int{}
+		keys[di] = PartKeys(d)
 		pins := make([]ctxfit.Pin, len(d.Parts))
 		texts := make([]string, len(d.Parts))
 		heads := make([]string, len(d.Parts))
 		for pi, p := range d.Parts {
-			base := ItemKey(d.Name, p.Text)
-			k := base
-			if n := seen[base]; n > 0 { // the same words twice in one document
-				k = fmt.Sprintf("%s-%d", base, n+1)
-			}
-			seen[base]++
-			keys[di] = append(keys[di], k)
-			texts[pi], heads[pi] = p.Text, p.Heading // the heading is worth ranking by
+			k := keys[di][pi]
+			texts[pi], heads[pi] = ws.textOf(k, p.Text), p.Heading // the heading is worth ranking by
 			switch ws.Pins[k] {
 			case "keep":
 				pins[pi] = ctxfit.Keep
@@ -210,25 +221,22 @@ func Gather(ws Workspace, sources []Source, docs []Doc) Gathered {
 	for _, src := range sources {
 		sum(src.Key)
 	}
-	batch, room := 1, set.Budget
+	present := map[string]bool{}
 	for di, d := range docs {
 		s := sum(d.Source)
 		for pi, p := range d.Parts {
 			pu := fit.Sources[di].Parts[pi]
-			it := Item{Key: keys[di][pi], Doc: d.Name, Title: d.Title, Heading: p.Heading, Source: d.Source,
-				Kind: p.Kind, Type: p.Type, Preview: preview(p.Text), Tokens: pu.Tokens, Kept: pu.Kept, Reason: pu.Reason,
-				Pin: ws.Pins[keys[di][pi]]}
+			k := keys[di][pi]
+			present[k] = true
+			it := Item{Key: k, Doc: d.Name, Title: d.Title, Heading: p.Heading, Source: d.Source,
+				Kind: p.Kind, Type: p.Type, Preview: preview(ws.textOf(k, p.Text)), Tokens: pu.Tokens, Kept: pu.Kept, Reason: pu.Reason,
+				Pin: ws.Pins[k]}
+			if e, ok := ws.Edits[k]; ok && e.Text != "" {
+				it.Edited = e.By
+				g.Counts.Edited++
+			}
 			if pu.Reason == ctxfit.Repeat {
 				it.RepeatOf = keys[pu.RepeatOf[0]][pu.RepeatOf[1]]
-			}
-			if it.Kept {
-				// kept items go to the batches in their order; one that is
-				// bigger than a whole batch has one of its own
-				if it.Tokens > room && room < set.Budget {
-					batch, room = batch+1, set.Budget
-				}
-				it.Batch, room = batch, room-it.Tokens
-				g.Planned = batch
 			}
 			g.Total += it.Tokens
 			s.Items++
@@ -241,10 +249,72 @@ func Gather(ws Workspace, sources []Source, docs []Doc) Gathered {
 			g.Items = append(g.Items, it)
 		}
 	}
+	g.Items = Ordered(g.Items, ws.Order)
+	// kept items go to the batches in their order; one that is bigger than
+	// a whole batch has one of its own
+	batch, room := 1, set.Budget
+	for i := range g.Items {
+		it := &g.Items[i]
+		if !it.Kept {
+			continue
+		}
+		if it.Tokens > room && room < set.Budget {
+			batch, room = batch+1, set.Budget
+		}
+		it.Batch, room = batch, room-it.Tokens
+		g.Planned = batch
+	}
+	at := map[string]int{}
+	for i, it := range g.Items {
+		at[it.Key] = i
+	}
+	for _, c := range ws.Conflicts {
+		var sides []Side
+		for _, sd := range c.Sides {
+			if present[sd.Key] {
+				sides = append(sides, sd)
+			}
+		}
+		if len(sides) < 2 {
+			continue // an item of it is gone: nothing to choose between
+		}
+		c.Sides = sides
+		g.Conflicts = append(g.Conflicts, c)
+		if c.Choice == "" {
+			g.Counts.Conflicts++
+			for _, sd := range sides {
+				if g.Items[at[sd.Key]].Conflict == "" {
+					g.Items[at[sd.Key]].Conflict = c.ID
+				}
+			}
+		}
+	}
+	for k, e := range ws.Edits {
+		if !present[k] && e.Text != "" {
+			g.Lost = append(g.Lost, Lost{Key: k, Doc: e.Doc, Title: e.Title, Heading: e.Heading, Text: e.Text})
+		}
+	}
+	slices.SortFunc(g.Lost, func(a, b Lost) int { return strings.Compare(a.Key, b.Key) })
 	for _, k := range order {
 		g.Sources = append(g.Sources, *sums[k])
 	}
 	return g
+}
+
+// PartKeys are the keys of a document's parts: ItemKey, and the same words
+// twice in one document numbered on.
+func PartKeys(d Doc) []string {
+	seen := map[string]int{}
+	out := make([]string, len(d.Parts))
+	for i, p := range d.Parts {
+		base := ItemKey(d.Name, p.Text)
+		out[i] = base
+		if n := seen[base]; n > 0 {
+			out[i] = fmt.Sprintf("%s-%d", base, n+1)
+		}
+		seen[base]++
+	}
+	return out
 }
 
 func (c *Counts) add(reason string) {
