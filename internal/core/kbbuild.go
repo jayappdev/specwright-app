@@ -31,6 +31,9 @@ type KBBuildState struct {
 	Sources   []kbbuild.Source  `json:"sources"`
 	Indexed   time.Time         `json:"indexed,omitzero"` // zero: not indexed yet, so there is nothing to gather
 	Gathered  *kbbuild.Gathered `json:"gathered,omitempty"`
+	// Structure: the kept passages' types and the entries planned, each
+	// written one checked (kbstructure.go)
+	Structure *kbbuild.Structured `json:"structure,omitempty"`
 }
 
 // kbBuildMu keeps two saves of a workspace from crossing.
@@ -152,6 +155,14 @@ func (h *Hub) kbBuildState(root, id string, ws kbbuild.Workspace) (KBBuildState,
 	}
 	g := kbbuild.Gather(ws, st.Sources, docs)
 	st.Gathered = &g
+	orig := map[string]string{}
+	for _, d := range docs {
+		for i, k := range kbbuild.PartKeys(d) {
+			orig[k] = d.Parts[i].Text
+		}
+	}
+	str := kbbuild.Structure(ws, g, func(k string) string { return ws.TextOf(k, orig[k]) }, kbCheckOptions(kb, ws))
+	st.Structure = &str
 	return st, nil
 }
 

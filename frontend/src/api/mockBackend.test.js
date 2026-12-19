@@ -160,6 +160,45 @@ describe("the mock Knowledge Builder", () => {
     st = await api.FindKnowledgeConflicts(kb.id);
     expect(Array.isArray(st.gathered.conflicts)).toBe(true);
   });
+  it("structures passages: types, a plan, entries written and fixed", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Structure test",
+      sources: [
+        { kind: "url", value: "https://example.com/a" },
+        { kind: "url", value: "https://example.com/b" },
+      ],
+    });
+    await api.IndexKnowledgeBase(kb.id);
+    let st = await api.KnowledgeBuild(kb.id);
+    expect(st.structure.types.some((t) => t.name === "data-lineage" && t.pack === "metadata")).toBe(true);
+    const keys = st.structure.items.map((x) => x.key);
+    await expect(api.SetKnowledgeTypes(kb.id, keys, "connector")).rejects.toThrow();
+    st = await api.SetKnowledgeTypes(kb.id, keys, "term");
+    expect(st.structure.items.every((x) => x.type === "term" && x.by === "you")).toBe(true);
+    st = await api.PlanKnowledgeEntries(kb.id);
+    expect(st.structure.entries.length).toBeGreaterThan(0);
+    expect(st.structure.unplaced).toEqual([]);
+    const part = await api.RepartitionKnowledge(kb.id, "one per type");
+    st = await api.SaveKnowledgePlan(kb.id, part.entries);
+    expect(st.structure.entries.length).toBe(1);
+    await expect(
+      api.SaveKnowledgePlan(kb.id, [
+        ...part.entries,
+        { title: "Twice", type: "term", items: keys.slice(0, 1) },
+      ]),
+    ).rejects.toThrow(/two entries/);
+    st = await api.WriteKnowledgeEntries(kb.id, []);
+    const e = st.structure.entries[0];
+    expect([st.structure.written, e.by, e.stale]).toEqual([1, "ai", false]);
+    expect(e.markdown).toMatch(/^---\nid: new-\d+\ntitle: /);
+    st = await api.SaveKnowledgeEntry(kb.id, e.id, e.markdown.replace(/## Sources[\s\S]*$/, ""), "");
+    expect(st.structure.entries[0].block).toBe(true);
+    const fix = await api.FixKnowledgeEntry(kb.id, e.id, "");
+    expect(fix.problems.some((x) => x.block)).toBe(false);
+    st = await api.SaveKnowledgeEntry(kb.id, e.id, fix.after, "ai");
+    expect(st.structure.entries[0].block).toBe(false);
+  });
   it("checks the new sources and says what each gave", async () => {
     const api = createMockBackend(METHODS);
     const conf = { kind: "confluence", value: "https://acme.atlassian.net/wiki/spaces/FEES" };

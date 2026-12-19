@@ -1158,6 +1158,7 @@ export interface CoreKBBuildState {
   sources: (KbbuildSource)[];
   indexed?: string;
   gathered?: KbbuildGathered | null;
+  structure?: KbbuildStructured | null;
 }
 
 export interface CoreKBChange {
@@ -1192,6 +1193,14 @@ export interface CoreKBDoc {
   rowsShown?: ((string)[])[];
   more?: boolean;
   file?: string;
+}
+
+export interface CoreKBEntryFix {
+  entry: string;
+  before: string;
+  after: string;
+  problems: (KbskillProblem)[];
+  run?: string;
 }
 
 export interface CoreKBHit {
@@ -1251,6 +1260,11 @@ export interface CoreKBPageVersionText {
   size: number;
   sections?: (string)[];
   text: string;
+}
+
+export interface CoreKBPartition {
+  entries: (KbbuildPlan)[];
+  run?: string;
 }
 
 export interface CoreKBResection {
@@ -3732,6 +3746,12 @@ export interface HarnessTrackStepLead {
   tracks: (string)[];
 }
 
+export interface KbbuildClass {
+  type: string;
+  sure: number;
+  by: string;
+}
+
 export interface KbbuildConflict {
   id: string;
   topic: string;
@@ -3763,6 +3783,27 @@ export interface KbbuildEdit {
   title?: string;
   heading?: string;
   versions?: (KbbuildVersion)[];
+}
+
+export interface KbbuildEntryView {
+  id: string;
+  num: number;
+  title: string;
+  type: string;
+  items: (string)[];
+  part?: number;
+  parts?: number;
+  markdown?: string;
+  stamp?: string;
+  by?: string;
+  written?: string;
+  pack: string;
+  kind: string;
+  words: number;
+  stale: boolean;
+  problems: (KbskillProblem)[];
+  block: boolean;
+  sources: (string)[];
 }
 
 export interface KbbuildGathered {
@@ -3798,12 +3839,35 @@ export interface KbbuildItem {
   conflict?: string;
 }
 
+export interface KbbuildItemType {
+  key: string;
+  type: string;
+  pack: string;
+  sure: number;
+  by: string;
+  entry?: string;
+}
+
 export interface KbbuildLost {
   key: string;
   doc: string;
   title: string;
   heading?: string;
   text: string;
+}
+
+export interface KbbuildPlan {
+  id: string;
+  num: number;
+  title: string;
+  type: string;
+  items: (string)[];
+  part?: number;
+  parts?: number;
+  markdown?: string;
+  stamp?: string;
+  by?: string;
+  written?: string;
 }
 
 export interface KbbuildSettings {
@@ -3835,6 +3899,25 @@ export interface KbbuildSourceSum {
   keptTokens: number;
 }
 
+export interface KbbuildStructured {
+  types: (KbbuildTypeInfo)[];
+  items: (KbbuildItemType)[];
+  entries: (KbbuildEntryView)[];
+  packs: Record<string, number>;
+  unsure: number;
+  unplaced: (string)[];
+  written: number;
+  blocked: number;
+}
+
+export interface KbbuildTypeInfo {
+  name: string;
+  pack: string;
+  label: string;
+  pick: string;
+  headings: (string)[];
+}
+
 export interface KbbuildVersion {
   text: string;
   by: string;
@@ -3849,6 +3932,8 @@ export interface KbbuildWorkspace {
   edits?: Record<string, KbbuildEdit>;
   order?: (string)[];
   conflicts?: (KbbuildConflict)[];
+  classes?: Record<string, KbbuildClass>;
+  entries?: (KbbuildPlan)[];
   updated?: string;
 }
 
@@ -4428,6 +4513,7 @@ export interface Backend {
   FindKnowledgeConflicts(a1: string): Promise<CoreKBBuildState>;
   FixCodeMap(): Promise<string>;
   FixFlowStep(a1: CoreStepFixRequest): Promise<CoreStepFix>;
+  FixKnowledgeEntry(a1: string, a2: string, a3: string): Promise<CoreKBEntryFix>;
   FixRequirementCase(a1: string, a2: (string)[]): Promise<CoreSpecReport>;
   FlowAIActions(a1: string): Promise<CoreFlowAIActions>;
   FlowAlertTriggers(a1: string): Promise<(CoreAlertRef)[]>;
@@ -4532,6 +4618,7 @@ export interface Backend {
   PinKnowledgeItems(a1: string, a2: (string)[], a3: string): Promise<CoreKBBuildState>;
   PlanCondense(a1: string): Promise<CoreCondensePlan>;
   PlanConfluence(a1: string): Promise<CoreConfluencePlan>;
+  PlanKnowledgeEntries(a1: string): Promise<CoreKBBuildState>;
   PlanRerun(a1: string, a2: string): Promise<CoreRerunPlan>;
   PrepareConfluence(a1: string, a2: (string)[]): Promise<CoreConfluenceState>;
   PrepareConnectors(a1: (string)[]): Promise<(CoreConnectorCheck)[]>;
@@ -4566,6 +4653,7 @@ export interface Backend {
   RenameFlow(a1: string, a2: string): Promise<CoreFlowState>;
   RenameTool(a1: string, a2: string): Promise<ExtensionExtension>;
   RenderPlantUML(a1: string): Promise<string>;
+  RepartitionKnowledge(a1: string, a2: string): Promise<CoreKBPartition>;
   ReportTimeSaved(a1: string, a2: number): Promise<CoreRunHours>;
   RequestHomeMove(): Promise<CoreHomeStatus>;
   RerunFromStep(a1: CoreRerunRequest): Promise<FlowrunFlowRunState>;
@@ -4615,8 +4703,10 @@ export interface Backend {
   SaveKnowledgeBase(a1: CoreKnowledgeBase): Promise<CoreKnowledgeBase>;
   SaveKnowledgeBuild(a1: string, a2: string, a3: KbbuildSettings): Promise<CoreKBBuildState>;
   SaveKnowledgeEntries(a1: CoreKnowledgeEntries): Promise<CoreSavedEntries>;
+  SaveKnowledgeEntry(a1: string, a2: string, a3: string, a4: string): Promise<CoreKBBuildState>;
   SaveKnowledgeItem(a1: string, a2: string, a3: string, a4: string): Promise<CoreKBBuildState>;
   SaveKnowledgeOrder(a1: string, a2: (string)[]): Promise<CoreKBBuildState>;
+  SaveKnowledgePlan(a1: string, a2: (KbbuildPlan)[]): Promise<CoreKBBuildState>;
   SaveListLayout(a1: CoreListLayout): Promise<CoreListLayout>;
   SaveManagedLibrary(a1: string, a2: string, a3: string): Promise<(WorkflowLibrary)[]>;
   SaveManagedLibraryFile(a1: string, a2: string, a3: string, a4: string): Promise<(WorkflowLibrary)[]>;
@@ -4664,6 +4754,7 @@ export interface Backend {
   SetFlowAIActions(a1: string, a2: (string)[]): Promise<CoreFlowAIActions>;
   SetFlowTags(a1: string, a2: (string)[]): Promise<(string)[]>;
   SetItemBudget(a1: string, a2: number, a3: number): Promise<CoreStepQueueView>;
+  SetKnowledgeTypes(a1: string, a2: (string)[], a3: string): Promise<CoreKBBuildState>;
   SetKnowledgeUse(a1: string, a2: string): Promise<CoreKnowledgeBase>;
   SetPersonaKnowledge(a1: string, a2: string, a3: (string)[]): Promise<(HarnessPersona)[]>;
   SetProjectSecret(a1: string, a2: string, a3: string): Promise<void>;
@@ -4681,6 +4772,7 @@ export interface Backend {
   SkipBuildCheck(a1: string): Promise<CoreBuildCheck>;
   SliceProgress(): Promise<CoreSliceProgress>;
   SnoozeDashboardAlert(a1: string, a2: string, a3: number): Promise<void>;
+  SortKnowledgeItems(a1: string): Promise<CoreKBBuildState>;
   SpecAttention(): Promise<(CoreSpecWaiting)[]>;
   SpecFolders(): Promise<(CoreSpecFolder)[]>;
   SpecHarness(a1: string): Promise<CoreHarnessView>;
@@ -4747,4 +4839,5 @@ export interface Backend {
   WorkflowSpend(): Promise<CoreWorkflowSpend>;
   Works(): Promise<(CoreWorkRef)[]>;
   Workspace(): Promise<CoreWorkspaceState>;
+  WriteKnowledgeEntries(a1: string, a2: (string)[]): Promise<CoreKBBuildState>;
 }

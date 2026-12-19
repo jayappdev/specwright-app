@@ -38,6 +38,9 @@ export const TYPES = {
     "profile",
     "meeting-summary",
     "incident",
+    "data-ownership",
+    "data-classification",
+    "data-lineage",
   ],
   technical: [
     "system",

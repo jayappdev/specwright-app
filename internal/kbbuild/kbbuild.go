@@ -74,7 +74,10 @@ type Workspace struct {
 	Edits     map[string]Edit `json:"edits,omitempty"`
 	Order     []string        `json:"order,omitempty"`
 	Conflicts []Conflict      `json:"conflicts,omitempty"`
-	Updated   time.Time       `json:"updated,omitzero"`
+	// Structure: the items' types (by key) and the entries planned
+	Classes map[string]Class `json:"classes,omitempty"`
+	Entries []Plan           `json:"entries,omitempty"`
+	Updated time.Time        `json:"updated,omitzero"`
 }
 
 // Steps are the builder's steps, in order.

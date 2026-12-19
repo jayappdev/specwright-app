@@ -120,3 +120,70 @@ func (a *App) ResolveKnowledgeConflict(id, conflict, choice, use, note string) (
 	}
 	return ok(a.hub.ResolveKnowledgeConflict(id, conflict, choice, use, note))
 }
+
+// Structure (core/kbstructure.go): the passages' entry types, the entries
+// planned, written in their templates and checked.
+
+// SortKnowledgeItems has the AI give each kept passage an entry type.
+func (a *App) SortKnowledgeItems(id string) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.SortKnowledgeItems(id))
+}
+
+// SetKnowledgeTypes gives passages your type ("": back to the AI's).
+func (a *App) SetKnowledgeTypes(id string, keys []string, typ string) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.SetKnowledgeTypes(id, keys, typ))
+}
+
+// PlanKnowledgeEntries partitions the kept passages into entries, without AI.
+func (a *App) PlanKnowledgeEntries(id string) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.PlanKnowledgeEntries(id))
+}
+
+// RepartitionKnowledge has the AI propose a partition, as the note asks.
+func (a *App) RepartitionKnowledge(id, note string) (core.KBPartition, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBPartition{}, err
+	}
+	return ok(a.hub.RepartitionKnowledge(id, note))
+}
+
+// SaveKnowledgePlan keeps a partition of the passages into entries.
+func (a *App) SaveKnowledgePlan(id string, entries []kbbuild.Plan) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.SaveKnowledgePlan(id, entries))
+}
+
+// WriteKnowledgeEntries has the AI write entries in their templates.
+func (a *App) WriteKnowledgeEntries(id string, ids []string) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.WriteKnowledgeEntries(id, ids))
+}
+
+// SaveKnowledgeEntry keeps an entry's words (yours, or a fix accepted).
+func (a *App) SaveKnowledgeEntry(id, entry, markdown, by string) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.SaveKnowledgeEntry(id, entry, markdown, by))
+}
+
+// FixKnowledgeEntry has the AI propose a fix for an entry's problems.
+func (a *App) FixKnowledgeEntry(id, entry, note string) (core.KBEntryFix, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBEntryFix{}, err
+	}
+	return ok(a.hub.FixKnowledgeEntry(id, entry, note))
+}

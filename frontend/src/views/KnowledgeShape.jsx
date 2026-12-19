@@ -30,7 +30,7 @@ const shape$ = (b) => (b.shape ||= { q: "", src: "", kind: "", status: "kept", s
 
 const where = (it) => it.title + (it.heading && it.heading !== it.title ? " › " + it.heading : "");
 
-export function ShapeStep({ kb, b, setSt, pin, fmtTokens }) {
+export function ShapeStep({ kb, b, setSt, pin, fmtTokens, next }) {
   const g = b.st.gathered;
   const s = shape$(b);
   const [busy, setBusy] = useState(""); // what is running
@@ -139,6 +139,14 @@ export function ShapeStep({ kb, b, setSt, pin, fmtTokens }) {
             {busy === "conflicts" ? <Spinner /> : null} Find conflicts
           </button>
           {g.counts.conflicts > 0 && <Badge tone="warn">{g.counts.conflicts} to settle</Badge>}
+        </div>
+        <div className="kbv-set-acts">
+          <button className="btn primary btn-sm" disabled={!!busy} onClick={next}>
+            Next: Structure
+          </button>
+          {g.counts.conflicts > 0 && (
+            <span className="muted">Settle the conflicts first, or come back to them.</span>
+          )}
         </div>
       </section>
 

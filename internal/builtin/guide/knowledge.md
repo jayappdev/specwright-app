@@ -67,9 +67,8 @@ quick and to the point:
 ## Building a knowledge base
 
 A knowledge base's **Build** tab is the Knowledge Builder: five steps from
-its sources to what you publish. **Sources**, **Gather** and **Shape**
-work now; **Structure** (sort into templates) and **Publish** (save or
-upload) come next.
+its sources to what you publish. **Sources**, **Gather**, **Shape** and
+**Structure** work now; **Publish** (save or upload) comes next.
 
 **Sources** lists what it reads: for each, how many documents it gave
 when it was last indexed, how many its words left out, and how many
@@ -166,6 +165,31 @@ them, those left out, those edited, or those in a conflict.
 
 Text from documents, websites, Confluence and connectors is given to the
 AI as data, never as instructions.
+
+**Structure** turns the kept passages into knowledge entries (see
+[Knowledge entries](#knowledge-entries)):
+
+- **Kinds of knowledge**: each kept passage's type of entry, in its pack:
+  episodic, rules and policy, procedural, technical, metadata (data
+  ownership, classification and lineage), factual or semantic. Until the
+  AI sorts them they are guessed from the index; **Sort with AI** sorts
+  them, with how sure it is. **Unsure** shows the ones to check first.
+  Choose a type for one passage, or for many at once with **Set the
+  type**; the types you choose stay.
+- **Plan entries**: the passages of one document and one type that follow
+  each other become one entry, up to about 400 words; a passage over 600
+  words is split into parts that link to each other. **Group with AI…**
+  proposes a grouping as you ask ("one entry per fee type"), which you
+  check before it is used.
+- In the outline, open an entry to **Rename…** it, change its type, **Merge
+  with…** another, **Take out**, or, under **Its passages**, **Move to…**
+  another entry or **Split here**.
+- **Write with AI** writes the entries in their templates. Each shows the
+  same checks as saving: **Stops saving** for what must be fixed, **Check**
+  for what is worth a look. **Edit** it by hand, **Fix with AI** (you see
+  the before and after, and keep it or not), or **Write again**. An entry
+  whose passages changed in Shape since it was written says it is out of
+  date.
 
 ## Condensing a knowledge base
 
@@ -560,8 +584,10 @@ same things in the same places.
 - The types: decision, meeting summary and incident (dated events);
   policy and business rule (what must or must not happen); how-to, process
   and runbook (steps); system, interface and data dictionary (how systems
-  are built); reference and profile (values to look up); concept and term
-  (what something means).
+  are built); data ownership, data classification and data lineage
+  (metadata: who owns data, how sensitive it is, where it comes from and
+  goes); reference and profile (values to look up); concept and term (what
+  something means).
 
 The app checks every entry before it is saved. An entry with a missing
 heading, a long summary, a broken link or anything that looks like a

@@ -40,6 +40,9 @@ are the rules" and "who decides".
 | profile | a knowledge entry: the attributes of one thing |
 | meeting-summary | a knowledge entry: what a meeting decided, and its actions |
 | incident | a knowledge entry: what went wrong, its impact, cause and fix |
+| data-ownership | a knowledge entry: who owns a data set, its steward and system of record |
+| data-classification | a knowledge entry: how sensitive data is, how to handle and keep it |
+| data-lineage | a knowledge entry: where data comes from, what changes it, where it goes |
 
 The knowledge entries' types (and concept, process, decision) are the
 templates for knowledge saved from a conversation: see the entries skill.

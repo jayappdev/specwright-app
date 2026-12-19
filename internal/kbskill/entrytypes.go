@@ -97,6 +97,15 @@ var Packs = []Pack{
 			"Pin versions; state the environment. Link to code longer than 30 lines instead of copying it.",
 			"One system, interface or data set per entry; every field it lists is described.",
 		}},
+	{Name: "metadata", Label: "Metadata", Choose: "Is it about data itself: who owns it, how sensitive it is, where it comes from and where it goes?",
+		Required: []string{"data_set"}, Optional: []string{"system_of_record", "steward", "retention"},
+		Rules: []string{
+			"One data set per entry (a table, file, report or group of fields); data_set names it as its system does.",
+			"Owners and stewards are roles or teams; name the system of record when the source does.",
+			"Sensitivity is one of public, internal, confidential or restricted; say how to handle it and how long to keep it.",
+			"Lineage in order: where the data comes from, each job or step that changes it, where it goes. Exact job and system names.",
+			"Describe the data; never copy its values.",
+		}},
 	{Name: "factual", Label: "Factual", Choose: "Is it values to look up: lists, rates, limits, contacts, attributes?",
 		Required: []string{"as_of"}, Optional: []string{"valid_until", "system_of_record", "refresh"},
 		Rules: []string{
@@ -184,6 +193,18 @@ var EntryTypes = []EntryType{
 	{Name: "data-dictionary", Pack: "technical", Pick: "the fields of a table, file or message",
 		Sections: []TemplateSection{summary("what data set this is and where it lives"), sec("Fields", "A table: Field | Type | Required | Meaning"),
 			opt("Keys and links", "Primary key, and the fields that link to other data"), opt("Notes", "Limits, caveats or how to read the fields"), sources()}},
+	// metadata
+	{Name: "data-ownership", Pack: "metadata", Pick: "who owns a data set, who looks after it, and its system of record",
+		Sections: []TemplateSection{summary("what data this is and who owns it"), sec("Data", "The data set, and the fields or reports it covers"),
+			sec("Ownership", "A table: Data | Owner | Steward | System of record"), opt("Decisions", "What the owner decides: access, changes, quality"), sources()}},
+	{Name: "data-classification", Pack: "metadata", Pick: "how sensitive data is, how to handle it and how long to keep it",
+		Sections: []TemplateSection{summary("what data this is and how sensitive"), sec("Data", "The data set, and the fields or reports it covers"),
+			sec("Classification", "A table: Data | Sensitivity | Handling, sensitivity public, internal, confidential or restricted"),
+			sec("Retention", "How long it is kept, and what happens then"), opt("Exceptions", "Each exception and who approved it"), sources()}},
+	{Name: "data-lineage", Pack: "metadata", Pick: "where data comes from, what changes it, and where it goes",
+		Sections: []TemplateSection{summary("what data this is and how it flows"), sec("Comes from", "A table: Source | What it gives"),
+			sec("Changes", "1. Each job or step that changes it, in order, with its system"), sec("Goes to", "A table: Target | What it receives"),
+			opt("Timing", "When it runs and how fresh the data is"), sources()}},
 	// factual
 	{Name: "reference", Pack: "factual", Pick: "a list or table of values: rates, limits, codes, contacts",
 		Sections: []TemplateSection{summary("what facts this entry lists and what they are for"), sec("Data", "A table: Item | Attribute | Attribute, one row per item, values with units"),
@@ -313,6 +334,8 @@ func fieldHelp(f string) string {
 		return "<the system's name as the source writes it, or unknown>"
 	case "version":
 		return "<the version, or unknown>"
+	case "data_set":
+		return "<the data set, table or report, as its system names it>"
 	case "access":
 		return "<read | read-write>"
 	case "freshness":

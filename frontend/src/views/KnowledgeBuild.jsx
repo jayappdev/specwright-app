@@ -1,6 +1,7 @@
 // The Knowledge Builder, a knowledge base's Build tab (core kbbuild.go):
-// five steps over its indexed passages. Sources, Gather and Shape
-// (KnowledgeShape.jsx) work now; Structure and Publish come next (docs/design/2026-12-19-knowledge-builder.md).
+// five steps over its indexed passages. Sources, Gather, Shape
+// (KnowledgeShape.jsx) and Structure (KnowledgeStructure.jsx) work now;
+// Publish comes next (docs/design/2026-12-19-knowledge-builder.md).
 //   BuildPanel   the steps (the segmented tabs the Documents tab uses) and
 //                the step open, in the Settings tab's cards
 //   loadBuild    reads the builder again (after indexing, say)
@@ -12,6 +13,7 @@ import { Badge } from "../ui/parts.jsx";
 import { kindLabel, KINDS } from "./kbview.js";
 import { SourceList } from "./KnowledgeSources.jsx";
 import { ShapeStep } from "./KnowledgeShape.jsx";
+import { StructureStep } from "./KnowledgeStructure.jsx";
 import { ago } from "../lib/time.js";
 
 const knowledge = () => import("./Knowledge.jsx");
@@ -24,10 +26,10 @@ export const BUILD_STEPS = [
   ],
   ["gather", "Gather", "Which passages fit what the AI can read."],
   ["shape", "Shape", "Edit and correct the passages, put them in order and settle what disagrees."],
-  ["structure", "Structure", "Sort them into the knowledge templates: coming next."],
+  ["structure", "Structure", "Sort them into the template packs and write them as entries, checked."],
   ["publish", "Publish", "Save them, or upload them to Confluence: coming next."],
 ];
-const READY = new Set(["sources", "gather", "shape"]);
+const READY = new Set(["sources", "gather", "shape", "structure"]);
 
 // Why an item was kept or left out (kbbuild/ctxfit reasons), as filters
 export const REASONS = [
@@ -139,7 +141,16 @@ export function BuildPanel({ kb }) {
         {step === "gather" ? (
           <Gather kb={kb} b={b} />
         ) : step === "shape" ? (
-          <ShapeStep kb={kb} b={b} setSt={(st) => ((b.st = st), update())} pin={pin} fmtTokens={fmtTokens} />
+          <ShapeStep
+            kb={kb}
+            b={b}
+            setSt={(st) => ((b.st = st), update())}
+            pin={pin}
+            fmtTokens={fmtTokens}
+            next={() => save(id, "structure", b.st.workspace.settings)}
+          />
+        ) : step === "structure" ? (
+          <StructureStep kb={kb} b={b} setSt={(st) => ((b.st = st), update())} />
         ) : (
           <Sources kb={kb} b={b} />
         )}

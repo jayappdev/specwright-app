@@ -190,3 +190,61 @@ func TestEntriesGuideHasEveryTemplate(t *testing.T) {
 		t.Error("a bare reference marker stays technical")
 	}
 }
+
+// The metadata pack: a data classification entry passes, and one that
+// names no sensitivity is warned; Source writes an entry back so it reads
+// the same.
+func TestMetadataPackAndSource(t *testing.T) {
+	md := `---
+id: new-1
+title: Customer table classification
+type: data-classification
+status: draft
+owner: Data office
+tags: [customers, privacy]
+updated: 2026-12-19
+source: Data handbook
+data_set: crm.customers
+---
+
+## Summary
+The CRM customer table is confidential and kept for seven years after the account closes.
+
+## Data
+The crm.customers table: names, addresses and phone numbers.
+
+## Classification
+| Data | Sensitivity | Handling |
+|---|---|---|
+| Names, addresses | confidential | Only support and billing may read them |
+
+## Retention
+Seven years after the account closes, then deleted.
+
+## Sources
+Data handbook`
+	es, stray, err := ParseEntries(md)
+	if err != nil || stray != "" || len(es) != 1 {
+		t.Fatalf("%v %q %d", err, stray, len(es))
+	}
+	o := CheckOptions{Today: "2026-12-19", Source: "Data handbook", Tags: []string{"customers", "privacy"}}
+	if ps := Check(es, "", o); Blocking(ps) || len(ps) != 0 {
+		t.Fatalf("%+v", ps)
+	}
+	if KindOfType("data-lineage") != Business || PackOf("metadata").Label != "Metadata" {
+		t.Fatal("the metadata types are business knowledge, in the Metadata pack")
+	}
+	back, _, err := ParseEntries(Source(es[0]))
+	if err != nil || len(back) != 1 || back[0].Get("data_set") != "crm.customers" || strings.TrimSpace(back[0].Body) != strings.TrimSpace(es[0].Body) {
+		t.Fatalf("%v %+v", err, back)
+	}
+	bad := strings.Replace(md, "| Names, addresses | confidential |", "| Names, addresses | private |", 1)
+	es, _, _ = ParseEntries(bad)
+	ps := Check(es, "", o)
+	if len(ps) != 1 || ps[0].Check != "M1" || ps[0].Block {
+		t.Fatalf("%+v", ps)
+	}
+	if !strings.Contains(EntriesGuide(), "type: data-lineage\n") {
+		t.Fatal("the guide has the metadata templates")
+	}
+}
