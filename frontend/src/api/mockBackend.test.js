@@ -93,3 +93,35 @@ describe("the seeded past flow runs", () => {
     await expect(api.FlowRun("no-such-run")).rejects.toThrow(/no flow run/);
   });
 });
+
+describe("the mock Knowledge Builder", () => {
+  it("gathers within the budget, and keeps what you keep by hand", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Builder test",
+      sources: [
+        { kind: "url", value: "https://example.com/a" },
+        { kind: "url", value: "https://example.com/b" },
+      ],
+    });
+    await api.IndexKnowledgeBase(kb.id);
+    let st = await api.KnowledgeBuild(kb.id);
+    expect(st.workspace.step).toBe("sources");
+    st = await api.SaveKnowledgeBuild(kb.id, "gather", { goal: "zzzz", budget: 1000, batches: 1 });
+    const g = st.gathered;
+    expect(st.workspace.step).toBe("gather");
+    expect(g.cap).toBe(1000);
+    expect(g.used).toBeLessThanOrEqual(g.cap);
+    expect(g.items.length).toBeGreaterThan(0);
+    const first = g.items[0];
+    st = await api.PinKnowledgeItems(kb.id, [first.key], "drop");
+    let it = st.gathered.items.find((x) => x.key === first.key);
+    expect([it.kept, it.reason, it.pin]).toEqual([false, "left out by you", "drop"]);
+    st = await api.PinKnowledgeItems(kb.id, [first.key], "keep");
+    it = st.gathered.items.find((x) => x.key === first.key);
+    expect([it.kept, it.reason]).toEqual([true, "kept by you"]);
+    st = await api.PinKnowledgeItems(kb.id, [first.key], "");
+    expect(st.workspace.pins).toEqual({});
+    await expect(api.PinKnowledgeItems(kb.id, ["x"], "maybe")).rejects.toThrow();
+  });
+});

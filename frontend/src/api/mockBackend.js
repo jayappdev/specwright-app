@@ -4443,6 +4443,121 @@ export function createMockBackend(methods) {
         };
       });
     });
+  // the Knowledge Builder's Gather in the preview (internal/kbbuild)
+  const kbBuildFixed = (st) => {
+    const budget = Math.min(Math.max(Number(st.budget) || 24000, 1000), 400000);
+    const batches = Math.min(Number(st.batches) > 0 ? Number(st.batches) : 4, 50);
+    const priority = Object.fromEntries(
+      Object.entries(st.priority || {}).filter(([, v]) => v === "high" || v === "low"),
+    );
+    return { goal: String(st.goal || "").trim(), budget, batches, priority };
+  };
+  const kbGather = (ws, sources, kb) => {
+    const set = ws.settings;
+    const tok = (t) => Math.ceil(t.length / 4);
+    const stop = new Set(
+      "the and for with that this what from are was will should about into which when where how why who all any not but can has have its our your their them they then than there these those does did".split(
+        " ",
+      ),
+    );
+    const words = [...new Set(set.goal.toLowerCase().split(/[^a-z0-9_]+/))].filter(
+      (w) => w.length > 2 && !stop.has(w),
+    );
+    const score = (t) => words.reduce((n, w) => n + (t.toLowerCase().includes(w) ? 1 : 0), 0);
+    const norm = (t) => t.toLowerCase().split(/\s+/).join(" ");
+    const srcOf = (name) =>
+      (kb.sources || [])
+        .map((x) => ({ key: x.kind + ":" + x.value, p: x.value.replace(/\/$/, "") }))
+        .filter((m) => name === m.p || name.startsWith(m.p + "/"))
+        .sort((a, b) => b.p.length - a.p.length)[0]?.key || "";
+    const seen = new Map();
+    const items = [];
+    for (const d of kbDocs(kb)) {
+      const parts =
+        d.kind === "table"
+          ? [{ heading: d.title, text: d.text.trim().split("\n").slice(0, 21).join("\n"), kind: "table" }]
+          : kbPassages(d.name, d.title, d.text);
+      const docItems = parts.map((p, i) => {
+        const key = d.name + "#" + (i + 1);
+        const it = {
+          key,
+          doc: d.name,
+          title: d.title,
+          heading: p.heading || "",
+          source: srcOf(d.name),
+          kind: p.kind,
+          type: p.type || "",
+          preview: p.text.replace(/\s+/g, " ").slice(0, 320),
+          tokens: tok(p.text),
+          kept: false,
+          reason: "",
+          pin: ws.pins[key] || "",
+          score: score((p.heading || "") + " " + p.text) + (i === 0 ? 0.5 : 0),
+          idx: i,
+        };
+        if (it.pin === "drop") it.reason = "left out by you";
+        else if (seen.has(norm(p.text)) && it.pin !== "keep")
+          (it.reason = "repeat"), (it.repeatOf = seen.get(norm(p.text)));
+        else seen.set(norm(p.text), key);
+        return it;
+      });
+      // with a goal, the parts about nothing in it are left out (the start stays)
+      const live = docItems.filter((it) => !it.reason && it.pin !== "keep");
+      if (words.length && live.some((it) => (it.idx > 0 && it.score > 0) || it.score > 0.5))
+        for (const it of live) if (it.idx > 0 && it.score === 0) it.reason = "not about the goal";
+      items.push(...docItems);
+    }
+    const cap = set.budget * set.batches;
+    let used = 0;
+    for (const it of items.filter((x) => x.pin === "keep" && x.reason !== "left out by you"))
+      (it.kept = true), (it.reason = "kept by you"), (used += it.tokens);
+    const w = (it) => ({ high: 3, low: 1 })[set.priority[it.source]] || 2;
+    for (const it of items.filter((x) => !x.reason).sort((a, b) => b.score * w(b) - a.score * w(a)))
+      if (used + it.tokens <= cap) (it.kept = true), (it.reason = "kept"), (used += it.tokens);
+      else it.reason = "did not fit the budget";
+    let batch = 1;
+    let room = set.budget;
+    let planned = 0;
+    for (const it of items) {
+      delete it.score, delete it.idx;
+      if (!it.kept) continue;
+      if (it.tokens > room && room < set.budget) (batch += 1), (room = set.budget);
+      (it.batch = batch), (room -= it.tokens), (planned = batch);
+    }
+    const sums = [
+      ...sources,
+      ...(items.some((x) => !x.source) ? [{ key: "", label: "Other documents", kind: "other" }] : []),
+    ].map((src) => {
+      const mine = items.filter((x) => x.source === src.key);
+      return {
+        ...src,
+        priority: set.priority[src.key] || "normal",
+        items: mine.length,
+        kept: mine.filter((x) => x.kept).length,
+        tokens: mine.reduce((n, x) => n + x.tokens, 0),
+        keptTokens: mine.filter((x) => x.kept).reduce((n, x) => n + x.tokens, 0),
+      };
+    });
+    const count = (r) => items.filter((x) => x.reason === r).length;
+    return {
+      settings: set,
+      focus: words,
+      total: items.reduce((n, x) => n + x.tokens, 0),
+      used,
+      cap,
+      planned,
+      items,
+      sources: sums,
+      counts: {
+        kept: count("kept"),
+        keptByYou: count("kept by you"),
+        repeat: count("repeat"),
+        offTopic: count("not about the goal"),
+        overBudget: count("did not fit the budget"),
+        leftByYou: count("left out by you"),
+      },
+    };
+  };
   // condenseParts: the documents Condense does one by one, a document with
   // three or more "##" headings in sections (core kbcondense.go splitSections)
   const condenseParts = (docs) => {
@@ -7119,6 +7234,46 @@ export function createMockBackend(methods) {
         return { ...e, head, rowsShown: rows, file: db.files[name] != null ? name : "" };
       }
       return { ...e, passages: kbPassages(name, d.title, text), file: db.files[name] != null ? name : "" };
+    },
+    // the Knowledge Builder (core kbbuild.go, internal/kbbuild): the
+    // preview fits the passages to the budget the same way, a little
+    // simpler (no shares by priority, only an order by it)
+    async KnowledgeBuild(id) {
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (!kb) throw new Error("no knowledge base " + id);
+      const ws = ((db.kbBuild ||= {})[id] ||= { kb: id, step: "sources", settings: {}, pins: {} });
+      ws.settings = kbBuildFixed(ws.settings);
+      const sources = (kb.sources || []).map((x) => ({
+        key: x.kind + ":" + x.value,
+        label:
+          (x.args?.from || x.value) +
+          (x.args?.sheets || x.args?.cells
+            ? " (" + [x.args.sheets, x.args.cells].filter(Boolean).join(", ") + ")"
+            : ""),
+        kind: x.kind,
+      }));
+      const out = { workspace: structuredClone(ws), sources, indexed: kb.indexed || "" };
+      if (kb.indexed) out.gathered = kbGather(ws, sources, kb);
+      return out;
+    },
+    async SaveKnowledgeBuild(id, step, settings) {
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      if (["sources", "gather", "shape", "structure", "publish"].includes(step)) ws.step = step;
+      ws.settings = kbBuildFixed(settings || {});
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async PinKnowledgeItems(id, keys, pin) {
+      if (!["", "keep", "drop"].includes(pin || "")) throw new Error(`"${pin}": keep, drop, or empty`);
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      for (const k of keys || []) {
+        if (pin) ws.pins[k] = pin;
+        else delete ws.pins[k];
+      }
+      persist();
+      return api.KnowledgeBuild(id);
     },
     // condensing a knowledge base (core kbcondense.go): the preview
     // shortens each document a little and flags one for review; a document

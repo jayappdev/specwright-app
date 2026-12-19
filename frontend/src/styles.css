@@ -72,6 +72,7 @@
 @import "./styles/flow-designer/skills.css" layer(flow-designer);
 @import "./styles/flow-designer/save-knowledge.css" layer(flow-designer);
 @import "./styles/flow-designer/kb-view.css" layer(flow-designer);
+@import "./styles/flow-designer/kb-build.css" layer(flow-designer);
 @import "./styles/flow-designer/condense-review.css" layer(flow-designer);
 @import "./styles/flow-designer/kb-versions.css" layer(flow-designer);
 @import "./styles/flow-designer/kb-confluence.css" layer(flow-designer);

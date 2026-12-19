@@ -1153,6 +1153,13 @@ export interface CoreKBAddon {
   added: boolean;
 }
 
+export interface CoreKBBuildState {
+  workspace: KbbuildWorkspace;
+  sources: (KbbuildSource)[];
+  indexed?: string;
+  gathered?: KbbuildGathered | null;
+}
+
 export interface CoreKBDoc {
   name: string;
   title: string;
@@ -3682,6 +3689,76 @@ export interface HarnessTrackStepLead {
   tracks: (string)[];
 }
 
+export interface KbbuildCounts {
+  kept: number;
+  keptByYou: number;
+  repeat: number;
+  offTopic: number;
+  overBudget: number;
+  leftByYou: number;
+}
+
+export interface KbbuildGathered {
+  settings: KbbuildSettings;
+  focus?: (string)[];
+  total: number;
+  used: number;
+  cap: number;
+  planned: number;
+  items: (KbbuildItem)[];
+  sources: (KbbuildSourceSum)[];
+  counts: KbbuildCounts;
+}
+
+export interface KbbuildItem {
+  key: string;
+  doc: string;
+  title: string;
+  heading?: string;
+  source?: string;
+  kind?: string;
+  type?: string;
+  preview: string;
+  tokens: number;
+  kept: boolean;
+  reason: string;
+  pin?: string;
+  batch?: number;
+  repeatOf?: string;
+}
+
+export interface KbbuildSettings {
+  goal?: string;
+  budget?: number;
+  batches?: number;
+  priority?: Record<string, string>;
+}
+
+export interface KbbuildSource {
+  key: string;
+  label: string;
+  kind: string;
+}
+
+export interface KbbuildSourceSum {
+  key: string;
+  label: string;
+  kind: string;
+  priority: string;
+  items: number;
+  kept: number;
+  tokens: number;
+  keptTokens: number;
+}
+
+export interface KbbuildWorkspace {
+  kb: string;
+  step?: string;
+  settings: KbbuildSettings;
+  pins?: Record<string, string>;
+  updated?: string;
+}
+
 export interface KbpagesPage {
   id: string;
   title: string;
@@ -4299,6 +4376,7 @@ export interface Backend {
   KeychainAvailable(): Promise<boolean>;
   KnowledgeBases(): Promise<(CoreKnowledgeBase)[]>;
   KnowledgeBrief(a1: (string)[], a2: string): Promise<string>;
+  KnowledgeBuild(a1: string): Promise<CoreKBBuildState>;
   KnowledgeChanged(): Promise<(string)[]>;
   KnowledgeDocument(a1: string, a2: string): Promise<CoreKBDoc>;
   KnowledgeDocuments(a1: string): Promise<(ChatEntry)[]>;
@@ -4351,6 +4429,7 @@ export interface Backend {
   PickKnowledgeFolder(): Promise<string>;
   PickLibraryZip(): Promise<CoreLibraryPreview>;
   PinDashboard(a1: CorePin): Promise<void>;
+  PinKnowledgeItems(a1: string, a2: (string)[], a3: string): Promise<CoreKBBuildState>;
   PlanCondense(a1: string): Promise<CoreCondensePlan>;
   PlanConfluence(a1: string): Promise<CoreConfluencePlan>;
   PlanRerun(a1: string, a2: string): Promise<CoreRerunPlan>;
@@ -4432,6 +4511,7 @@ export interface Backend {
   SaveKBPage(a1: CoreKBPageSave): Promise<(CoreKBSection)[]>;
   SaveKBSection(a1: CoreKBSectionEdit): Promise<(CoreKBSection)[]>;
   SaveKnowledgeBase(a1: CoreKnowledgeBase): Promise<CoreKnowledgeBase>;
+  SaveKnowledgeBuild(a1: string, a2: string, a3: KbbuildSettings): Promise<CoreKBBuildState>;
   SaveKnowledgeEntries(a1: CoreKnowledgeEntries): Promise<CoreSavedEntries>;
   SaveListLayout(a1: CoreListLayout): Promise<CoreListLayout>;
   SaveManagedLibrary(a1: string, a2: string, a3: string): Promise<(WorkflowLibrary)[]>;

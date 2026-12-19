@@ -64,6 +64,43 @@ quick and to the point:
 - In the Spec workflow, give each persona only the knowledge bases its
   steps need: they are searched at every step.
 
+## Building a knowledge base
+
+A knowledge base's **Build** tab is the Knowledge Builder: five steps from
+its sources to what you publish. **Sources** and **Gather** work now;
+**Shape** (edit and correct), **Structure** (sort into templates) and
+**Publish** (save or upload) come next.
+
+**Sources** lists what it reads, with how many passages and tokens each
+gave. For an Excel workbook you can choose its **Sheets** (names,
+separated by commas; all of them when empty) and **Cells** (a range such
+as `A1:F200`, whole columns such as `B:D`, or whole rows such as `3:40`).
+**Save choice**, then **Index again** to read only that part. A sheet
+that is not in the workbook is refused, with the names of the sheets it
+has.
+
+**Gather** chooses which passages the AI gets, so a long knowledge base
+does not overflow what one AI call can read:
+
+- **What is it for?** The words of your goal rank the passages. Passages
+  that say nothing about it are left out first (a document's start
+  stays, and a document with nothing about the goal keeps its passages).
+- **Tokens for one AI call** and **AI calls at most**: together, the most
+  that is kept. The meter shows what is kept, and how many AI calls it
+  needs; the marks on it are where one call ends.
+- **Priority** of each source: high, normal or low. Each source gets a
+  share of the budget by its priority (3, 2 and 1), and what is left goes
+  to the best passages, whichever source.
+- Repeats (the same words, whatever the case and spacing) are left out
+  after their first appearance; the list says what each repeats.
+- Each passage says why it was kept or left out. **Keep** (or **Always
+  keep**) keeps it whatever the budget says; **Leave out** never keeps
+  it; **Let Gather choose** gives it back. Your choices are kept by the
+  passage's document and words, so they last through indexing again
+  when that passage did not change.
+
+The flow's Context step fits its sources to its budget the same way.
+
 ## Condensing a knowledge base
 
 **Condense…** on a knowledge base's card has the AI rewrite each of its

@@ -23,13 +23,11 @@ package flow
 // ranking and the budget. Gathering (files, history, web) is in core.
 
 import (
-	"crypto/sha256"
 	"fmt"
-	"math"
 	"slices"
-	"sort"
 	"strings"
-	"unicode"
+
+	"workflowstudio/internal/ctxfit"
 )
 
 // CtxSource is one source a Context step lists.
@@ -55,7 +53,6 @@ const (
 	DefaultCtxBudget = 8000 // tokens
 	MinCtxBudget     = 500
 	MaxCtxBudget     = 100000
-	ctxChunkChars    = 1200
 )
 
 // CtxBudget is a Context step's budget in tokens.
@@ -133,7 +130,7 @@ func (f *Flow) checkContext(n Node, parents []string, add func(node, level, form
 }
 
 // Tokens estimates the tokens of a text (about 4 characters each).
-func Tokens(s string) int { return (len(s) + 3) / 4 }
+func Tokens(s string) int { return ctxfit.Tokens(s) }
 
 // CtxPiece is gathered text, before refining.
 type CtxPiece struct {
@@ -172,230 +169,61 @@ type CtxSourceUse struct {
 	Note       string `json:"note,omitempty"`
 }
 
-type ctxChunk struct {
-	src, idx int
-	text     string
-	score    float64
-	keep     bool
-}
-
-var stopWords = map[string]bool{"the": true, "and": true, "for": true, "with": true, "that": true, "this": true, "what": true, "from": true, "are": true, "was": true, "will": true, "should": true, "about": true, "into": true, "which": true, "when": true, "where": true, "how": true, "why": true, "who": true, "all": true, "any": true, "not": true, "but": true, "can": true, "has": true, "have": true, "its": true, "our": true, "your": true, "their": true, "them": true, "they": true, "then": true, "than": true, "there": true, "these": true, "those": true, "does": true, "did": true, "is": true, "be": true, "to": true, "of": true, "in": true, "on": true, "a": true, "an": true, "or": true, "it": true, "as": true, "at": true, "by": true, "we": true, "if": true, "so": true, "do": true, "us": true}
-
 // FocusWords are the words a purpose ranks by.
-func FocusWords(s string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' }) {
-		if len(w) < 3 || stopWords[w] || seen[w] {
-			continue
-		}
-		seen[w] = true
-		out = append(out, w)
-	}
-	return out
-}
+func FocusWords(s string) []string { return ctxfit.FocusWords(s) }
 
-// chunks cuts a text at blank lines, then at lines, into pieces of about
-// ctxChunkChars.
-func chunks(s string) []string {
-	var out []string
-	var cur strings.Builder
-	flush := func() {
-		if t := strings.TrimSpace(cur.String()); t != "" {
-			out = append(out, t)
-		}
-		cur.Reset()
-	}
-	for _, para := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n\n") {
-		if cur.Len() > 0 && cur.Len()+len(para) > ctxChunkChars {
-			flush()
-		}
-		if len(para) <= ctxChunkChars {
-			if cur.Len() > 0 {
-				cur.WriteString("\n\n")
-			}
-			cur.WriteString(para)
-			continue
-		}
-		for _, line := range strings.Split(para, "\n") { // a long paragraph (code): by lines
-			for len(line) > ctxChunkChars {
-				flush()
-				cur.WriteString(line[:ctxChunkChars])
-				flush()
-				line = line[ctxChunkChars:]
-			}
-			if cur.Len()+len(line) > ctxChunkChars {
-				flush()
-			}
-			if cur.Len() > 0 {
-				cur.WriteString("\n")
-			}
-			cur.WriteString(line)
-		}
-		flush()
-	}
-	flush()
-	return out
-}
-
-func score(text string, words []string) float64 {
-	if len(words) == 0 {
-		return 0
-	}
-	low := strings.ToLower(text)
-	s := 0.0
-	for _, w := range words {
-		if c := strings.Count(low, w); c > 0 {
-			s += 1 + math.Log(float64(c))
-		}
-	}
-	return s / math.Sqrt(float64(len(low)/400+1)) // a little in favour of short, dense chunks
-}
-
-func weight(p string) float64 {
-	switch p {
-	case "high":
-		return 3
-	case "low":
-		return 1
-	}
-	return 2
-}
+func chunks(s string) []string { return ctxfit.Chunks(s) }
 
 // BuildContext refines gathered pieces into a pack within the budget.
 func BuildContext(title, purpose string, budget int, pieces []CtxPiece) (string, CtxReport) {
-	focus := FocusWords(purpose)
-	rep := CtxReport{Budget: budget, Focus: focus, Sources: []CtxSourceUse{}}
-	var all [][]*ctxChunk
-	seen := map[[32]byte]bool{}
-	for si, p := range pieces {
+	srcs := make([]ctxfit.Source, len(pieces))
+	for i, p := range pieces {
 		parts := p.Parts
 		if parts == nil {
 			parts = chunks(p.Text)
 		}
-		use := CtxSourceUse{ID: p.ID, Label: p.Label, Kind: p.Kind, Note: p.Note}
-		for _, t := range parts {
-			use.Tokens += Tokens(t)
-		}
-		words := append(append([]string{}, focus...), FocusWords(p.Focus)...)
-		var cs []*ctxChunk
-		for i, t := range parts {
-			use.Chunks++
-			h := sha256.Sum256([]byte(strings.Join(strings.Fields(strings.ToLower(t)), " ")))
-			if seen[h] {
-				use.Duplicates++
-				continue
-			}
-			seen[h] = true
-			sc := score(t, words)
-			if i == 0 {
-				sc += 0.5 // a source's start (its title, its summary) is worth keeping
-			}
-			cs = append(cs, &ctxChunk{src: si, idx: i, text: t, score: sc})
-		}
-		// with a purpose, the parts that say nothing about it are left out
-		// (a source's start stays); a source with no part about it at all
-		// keeps its parts in order, so nothing goes missing without a word
-		if len(words) > 0 {
-			about := false
-			for _, c := range cs {
-				about = about || (c.idx > 0 && c.score > 0) || c.score > 0.5
-			}
-			if about {
-				var on []*ctxChunk
-				for _, c := range cs {
-					if c.idx == 0 || c.score > 0 {
-						on = append(on, c)
-					} else {
-						use.Off++
-					}
-				}
-				cs = on
-			}
-		}
-		all = append(all, cs)
-		rep.Sources = append(rep.Sources, use)
+		srcs[i] = ctxfit.Source{Priority: p.Priority, Focus: p.Focus, Parts: parts}
 	}
-	// shares by priority; each source takes its best chunks within its share
-	total := 0.0
-	for si := range pieces {
-		if len(all[si]) > 0 {
-			total += weight(pieces[si].Priority)
-		}
-	}
-	left := budget
-	rank := func(cs []*ctxChunk) []*ctxChunk {
-		r := append([]*ctxChunk{}, cs...)
-		sort.SliceStable(r, func(i, j int) bool { return r[i].score > r[j].score })
-		return r
-	}
-	for si := range pieces {
-		if total == 0 || len(all[si]) == 0 {
-			continue
-		}
-		share := int(float64(budget) * weight(pieces[si].Priority) / total)
-		for _, c := range rank(all[si]) {
-			t := Tokens(c.text)
-			if t > share {
-				continue
-			}
-			c.keep, share, left = true, share-t, left-t
-		}
-	}
-	// what is left goes to the best chunks not kept yet, whichever source
-	var rest []*ctxChunk
-	for si := range pieces {
-		for _, c := range all[si] {
-			if !c.keep {
-				rest = append(rest, c)
-			}
-		}
-	}
-	sort.SliceStable(rest, func(i, j int) bool {
-		wi, wj := rest[i].score*weight(pieces[rest[i].src].Priority), rest[j].score*weight(pieces[rest[j].src].Priority)
-		return wi > wj
-	})
-	for _, c := range rest {
-		if t := Tokens(c.text); t <= left {
-			c.keep, left = true, left-t
-		}
-	}
-	// the pack, sources in order, kept chunks in their order
+	fit := ctxfit.Fit(purpose, budget, srcs)
+	rep := CtxReport{Budget: budget, Focus: fit.Focus, Sources: []CtxSourceUse{}}
+	// the pack, sources in order, kept parts in their order
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Context: %s\n", title)
 	if strings.TrimSpace(purpose) != "" {
 		fmt.Fprintf(&b, "Purpose: %s\n", strings.TrimSpace(purpose))
 	}
 	for si, p := range pieces {
-		use := &rep.Sources[si]
+		f := fit.Sources[si]
+		use := CtxSourceUse{ID: p.ID, Label: p.Label, Kind: p.Kind, Note: p.Note, Tokens: f.Tokens, Kept: f.Kept,
+			Chunks: f.Chunks, KeptChunks: f.KeptChunks, Duplicates: f.Duplicates, Off: f.Off}
 		var kept []string
 		last := -1
-		for _, c := range all[si] {
-			if !c.keep {
+		for i, pu := range f.Parts {
+			if !pu.Kept {
 				continue
 			}
-			if last >= 0 && c.idx != last+1 {
+			// "…" where something was left out: before the first part kept,
+			// and between kept parts that were not next to each other
+			if i != last+1 {
 				kept = append(kept, "…")
 			}
-			kept = append(kept, c.text)
-			last = c.idx
-			use.Kept += Tokens(c.text)
-			use.KeptChunks++
+			kept = append(kept, srcs[si].Parts[i])
+			last = i
 		}
-		if len(kept) > 0 && (all[si][0].idx > 0 || !all[si][0].keep) {
-			kept = append([]string{"…"}, kept...)
-		}
-		if use.KeptChunks == 0 {
+		switch {
+		case use.KeptChunks == 0:
 			if use.Chunks > 0 && use.Note == "" {
 				use.Note = "nothing fitted the budget"
 			}
-			continue
-		}
-		if use.KeptChunks < use.Chunks-use.Duplicates && use.Note == "" {
+		case use.KeptChunks < use.Chunks-use.Duplicates && use.Note == "":
 			use.Note = fmt.Sprintf("kept the %d most relevant of %d parts", use.KeptChunks, use.Chunks-use.Duplicates)
 			if use.Off > 0 {
 				use.Note += fmt.Sprintf(" (%d not about the purpose)", use.Off)
 			}
+		}
+		rep.Sources = append(rep.Sources, use)
+		if use.KeptChunks == 0 {
+			continue
 		}
 		rep.Used += use.Kept
 		fmt.Fprintf(&b, "\n## [%s] %s\n%s\n", p.ID, p.Label, strings.Join(kept, "\n\n"))

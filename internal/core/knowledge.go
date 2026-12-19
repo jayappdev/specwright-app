@@ -14,9 +14,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"workflowstudio/internal/fsutil"
@@ -156,8 +158,15 @@ func (h *Hub) SaveKnowledgeBase(kb KnowledgeBase) (KnowledgeBase, error) {
 				if err != nil {
 					return kb, fmt.Errorf("%s: %v", s.Value, err)
 				}
-				s.Args = map[string]string{"from": abs}
+				s.Args = maps.Clone(s.Args) // the sheets and cells chosen stay
+				if s.Args == nil {
+					s.Args = map[string]string{}
+				}
+				s.Args["from"] = abs
 				s.Value = rel
+			}
+			if err := kbCheckExcelChoice(s, abs); err != nil {
+				return kb, fmt.Errorf("%s: %v", s.Value, err)
 			}
 		case "url":
 			if !strings.HasPrefix(s.Value, "http://") && !strings.HasPrefix(s.Value, "https://") {
@@ -221,6 +230,7 @@ func (h *Hub) DeleteKnowledgeBase(id string) error {
 			}
 		}
 	}
+	_ = os.Remove(kbBuildPath(root, id)) // the builder's choices: nothing in it is the person's writing
 	if err := h.saveKBs(root, append(list[:i], list[i+1:]...)); err != nil {
 		return err
 	}
@@ -501,6 +511,17 @@ func (h *Hub) kbRead(root string, s KBSource, add kbSink, st *KBStats) {
 			}
 			return name(p)
 		}
+		if !fi.IsDir() && kbExcelChoice(s) {
+			// only the sheets or cells chosen; read again at each indexing,
+			// since a new choice leaves the file itself unchanged
+			t, err := kbfiles.ExcelRead(abs, kbSheets(s), s.Args["cells"])
+			if err != nil {
+				st.Skipped = append(st.Skipped, s.Value+": "+err.Error())
+				return
+			}
+			add.add(name(abs), title(abs), t, fi)
+			return
+		}
 		kbReadTree(abs, fi.IsDir(), s.Value, name, title, add, st)
 	case "github":
 		// fetched again at each indexing (only the folder or file named),
@@ -711,4 +732,42 @@ func kbChangedSince(abs string, t time.Time) bool {
 		return nil
 	})
 	return changed
+}
+
+// kbExcelChoice: a file source that keeps to some sheets or cells of an
+// Excel workbook (args "sheets", comma-separated, and "cells", a range).
+func kbExcelChoice(s KBSource) bool {
+	ext := strings.ToLower(filepath.Ext(s.Value))
+	return s.Kind == "file" && (ext == ".xlsx" || ext == ".xlsm") && (strings.TrimSpace(s.Args["sheets"]) != "" || strings.TrimSpace(s.Args["cells"]) != "")
+}
+
+func kbSheets(s KBSource) []string {
+	var out []string
+	for _, n := range strings.Split(s.Args["sheets"], ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// kbCheckExcelChoice says, when the source is saved, that a range cannot
+// be read or a sheet chosen is not in the workbook.
+func kbCheckExcelChoice(s KBSource, abs string) error {
+	if !kbExcelChoice(s) {
+		return nil
+	}
+	if _, err := kbfiles.ParseRange(s.Args["cells"]); err != nil {
+		return err
+	}
+	have, err := kbfiles.ExcelSheets(abs)
+	if err != nil {
+		return err
+	}
+	for _, want := range kbSheets(s) {
+		if !slices.ContainsFunc(have, func(h string) bool { return strings.EqualFold(h, want) }) {
+			return fmt.Errorf("no sheet named %q; its sheets: %s", want, strings.Join(have, ", "))
+		}
+	}
+	return nil
 }
