@@ -4659,6 +4659,13 @@ export function createMockBackend(methods) {
   };
   const kbTitleOf = (it) => (it.heading || "").split("›").pop().trim() || it.title;
   const kbPlanEntries = (ws, kept, text) => {
+    const across = ws.group === "type";
+    if (across) {
+      // each type's passages together, types in the order first seen
+      const first = {};
+      kept.forEach((it, i) => (first[kbClassOf(ws, it).type] ??= i));
+      kept = [...kept].sort((a, b) => first[kbClassOf(ws, a).type] - first[kbClassOf(ws, b).type]);
+    }
     const out = [];
     let cur = null;
     let n = 0;
@@ -4678,7 +4685,7 @@ export function createMockBackend(methods) {
           });
         continue;
       }
-      if (cur && cur.type === c.type && cur.doc === it.doc && n + w <= 400) {
+      if (cur && cur.type === c.type && (across || cur.doc === it.doc) && n + w <= 400) {
         cur.items.push(it.key);
         n += w;
         continue;
@@ -4700,11 +4707,18 @@ export function createMockBackend(methods) {
       else p.num = 0;
       if (o?.markdown) {
         Object.assign(p, { markdown: o.markdown, stamp: o.stamp, by: o.by, written: o.written });
+        if (o.versions?.length) p.versions = o.versions;
         if (o.title !== p.title) p.markdown = p.markdown.replace(/^title:.*$/m, "title: " + p.title);
       } else for (const k of ["markdown", "stamp", "by", "written"]) delete p[k];
     }
     for (const p of plan) if (!p.num) p.num = ++next;
     return plan;
+  };
+  // the words an entry had become a version (core kbbuild.Plan.Rewrite)
+  const kbRewrite = (p, markdown, stamp, by) => {
+    if (p.markdown && p.markdown.trim() !== markdown.trim())
+      p.versions = [...(p.versions || []), { text: p.markdown, by: p.by, at: p.written }].slice(-10);
+    Object.assign(p, { markdown, stamp, by, written: now() });
   };
   const kbStructure = (ws, g, text) => {
     const at = Object.fromEntries(g.items.map((it) => [it.key, it]));
@@ -7852,10 +7866,11 @@ export function createMockBackend(methods) {
       persist();
       return api.KnowledgeBuild(id);
     },
-    async PlanKnowledgeEntries(id) {
+    async PlanKnowledgeEntries(id, group) {
       const { ws, g, text } = await kbShape$(id);
       const kept = g.items.filter((x) => x.kept);
       if (!kept.length) throw new Error("nothing is kept: keep passages in Gather first");
+      ws.group = group === "type" ? "type" : "";
       ws.entries = kbCarry(kbPlanEntries(ws, kept, text), ws.entries);
       persist();
       return api.KnowledgeBuild(id);
@@ -7916,12 +7931,7 @@ export function createMockBackend(methods) {
       for (const e of todo.slice(0, 40)) {
         const p = ws.entries.find((x) => x.id === e.id);
         const passages = kbPlanText(p, text);
-        Object.assign(p, {
-          markdown: kbWriteEntry(p, passages, e.sources),
-          stamp: kbStamp(passages),
-          by: "ai",
-          written: now(),
-        });
+        kbRewrite(p, kbWriteEntry(p, passages, e.sources), kbStamp(passages), "ai");
       }
       persist();
       return api.KnowledgeBuild(id);
@@ -7934,12 +7944,22 @@ export function createMockBackend(methods) {
       if (!p) throw new Error("that entry is no longer planned: open Structure again");
       if (KB_TYPE[entries[0].type]) p.type = entries[0].type;
       if (entries[0].title) p.title = entries[0].title.slice(0, 70);
-      Object.assign(p, {
-        markdown: markdown.replace(/^id:.*$/m, "id: new-" + p.num),
-        stamp: kbStamp(kbPlanText(p, text)),
-        by: by === "ai" ? "ai" : "you",
-        written: now(),
-      });
+      kbRewrite(
+        p,
+        markdown.replace(/^id:.*$/m, "id: new-" + p.num),
+        kbStamp(kbPlanText(p, text)),
+        by === "ai" ? "ai" : "you",
+      );
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async RestoreKnowledgeEntry(id, entry, version) {
+      const { ws, text } = await kbShape$(id);
+      const p = (ws.entries || []).find((x) => x.id === entry);
+      if (!p) throw new Error("that entry is no longer planned: open Structure again");
+      const v = (p.versions || [])[version];
+      if (!v) throw new Error("no such version: open the entry again");
+      kbRewrite(p, v.text.replace(/^title:.*$/m, "title: " + p.title), kbStamp(kbPlanText(p, text)), "you");
       persist();
       return api.KnowledgeBuild(id);
     },

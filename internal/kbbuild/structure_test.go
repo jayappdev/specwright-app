@@ -1,9 +1,11 @@
 package kbbuild
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"workflowstudio/internal/kbskill"
 )
@@ -83,5 +85,53 @@ func TestParseSortAndPartition(t *testing.T) {
 	p := ParsePartition("ENTRY: Refund rules | business-rule | 1, 2\n- ENTRY: Terms | term | 3, 1\nENTRY: nothing | term |", 3)
 	if len(p) != 2 || !reflect.DeepEqual(p[0].Nums, []int{1, 2}) || !reflect.DeepEqual(p[1].Nums, []int{3}) {
 		t.Fatalf("%+v", p)
+	}
+}
+
+func TestPlanAcrossDocuments(t *testing.T) {
+	docs := []Doc{
+		{Name: "a.md", Title: "Refunds", Parts: []Part{
+			{Heading: "Refunds › Limit", Text: "A refund over 500 EUR must be approved.", Kind: "business", Type: "rule"},
+			{Heading: "Refunds › Refund", Text: "A refund is money paid back.", Kind: "business", Type: "glossary"},
+		}},
+		{Name: "b.md", Title: "Returns", Parts: []Part{
+			{Heading: "Returns › Window", Text: "A return must be asked for within 30 days.", Kind: "business", Type: "rule"},
+		}},
+	}
+	ws := Workspace{Settings: Settings{Budget: 400000}}
+	g := Gather(ws, nil, docs)
+	text := func(string) string { return "a few words" }
+	shape := func(ps []Plan) []string {
+		var got []string
+		for _, p := range ps {
+			got = append(got, p.Type+"|"+strings.Repeat("x", len(p.Items)))
+		}
+		return got
+	}
+	if got := shape(PlanEntries(ws, g.Items, text)); !reflect.DeepEqual(got, []string{"business-rule|x", "term|x", "business-rule|x"}) {
+		t.Fatalf("by document: %v", got)
+	}
+	ws.Group = GroupType
+	if got := shape(PlanEntries(ws, g.Items, text)); !reflect.DeepEqual(got, []string{"business-rule|xx", "term|x"}) {
+		t.Fatalf("across documents: %v", got)
+	}
+}
+
+func TestPlanRewrite(t *testing.T) {
+	var p Plan
+	now := time.Now()
+	p.Rewrite("one", "s", "ai", now)
+	if len(p.Versions) != 0 {
+		t.Fatal("the first words are no version")
+	}
+	p.Rewrite("one\n", "s", "you", now)
+	if len(p.Versions) != 0 || p.By != "you" {
+		t.Fatal("the same words make no version")
+	}
+	for i := range MaxVersions + 3 {
+		p.Rewrite(fmt.Sprint("v", i), "s", "ai", now)
+	}
+	if len(p.Versions) != MaxVersions || p.Versions[len(p.Versions)-1].Text != fmt.Sprint("v", MaxVersions+1) || p.Markdown != fmt.Sprint("v", MaxVersions+2) {
+		t.Fatalf("%d %+v", len(p.Versions), p.Versions[len(p.Versions)-1])
 	}
 }

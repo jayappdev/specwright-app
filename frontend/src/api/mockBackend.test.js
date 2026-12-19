@@ -212,7 +212,7 @@ describe("the mock Knowledge Builder", () => {
       st.structure.items.map((x) => x.key),
       "term",
     );
-    await api.PlanKnowledgeEntries(kb.id);
+    await api.PlanKnowledgeEntries(kb.id, "");
     await expect(api.PublishKnowledge(kb.id, {}, true, [])).rejects.toThrow(/where/);
     await expect(api.PublishKnowledge(kb.id, { drafts: true }, true, [])).rejects.toThrow(/no entries/);
     st = await api.WriteKnowledgeEntries(kb.id, []);
@@ -266,9 +266,13 @@ describe("the mock Knowledge Builder", () => {
     await expect(api.SetKnowledgeTypes(kb.id, keys, "connector")).rejects.toThrow();
     st = await api.SetKnowledgeTypes(kb.id, keys, "term");
     expect(st.structure.items.every((x) => x.type === "term" && x.by === "you")).toBe(true);
-    st = await api.PlanKnowledgeEntries(kb.id);
-    expect(st.structure.entries.length).toBeGreaterThan(0);
+    st = await api.PlanKnowledgeEntries(kb.id, "");
+    const perDoc = st.structure.entries.length;
+    expect(perDoc).toBeGreaterThan(0);
     expect(st.structure.unplaced).toEqual([]);
+    st = await api.PlanKnowledgeEntries(kb.id, "type");
+    expect(st.workspace.group).toBe("type");
+    expect(st.structure.entries.length).toBeLessThan(perDoc);
     const part = await api.RepartitionKnowledge(kb.id, "one per type");
     st = await api.SaveKnowledgePlan(kb.id, part.entries);
     expect(st.structure.entries.length).toBe(1);
@@ -288,6 +292,12 @@ describe("the mock Knowledge Builder", () => {
     expect(fix.problems.some((x) => x.block)).toBe(false);
     st = await api.SaveKnowledgeEntry(kb.id, e.id, fix.after, "ai");
     expect(st.structure.entries[0].block).toBe(false);
+    // each rewrite keeps the words before it; a restore brings them back
+    expect(st.structure.entries[0].versions.map((v) => v.by)).toEqual(["ai", "you"]);
+    const broken = st.structure.entries[0].versions[1].text;
+    st = await api.RestoreKnowledgeEntry(kb.id, e.id, 1);
+    expect(st.structure.entries[0].markdown).toBe(broken);
+    expect(st.structure.entries[0].versions.length).toBe(3);
   });
   it("checks the new sources and says what each gave", async () => {
     const api = createMockBackend(METHODS);

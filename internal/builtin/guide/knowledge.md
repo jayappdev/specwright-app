@@ -68,7 +68,13 @@ quick and to the point:
 
 A knowledge base's **Build** tab is the Knowledge Builder: five steps from
 its sources to what you publish: **Sources**, **Gather**, **Shape**,
-**Structure** and **Publish**.
+**Structure** and **Publish**. **Build** under **⋯** on a knowledge base's
+card opens it.
+
+The builder does what Condense, Review and the Confluence tab do, with
+more say over each part: Condense and Review point to **Structure**, the
+Confluence tab to **Publish** (**Open Build › Structure**, **Open Build ›
+Publish**). Those screens still work as before.
 
 **Sources** lists what it reads: for each, how many documents it gave
 when it was last indexed, how many its words left out, and how many
@@ -178,7 +184,10 @@ AI as data, never as instructions.
   type**; the types you choose stay.
 - **Plan entries**: the passages of one document and one type that follow
   each other become one entry, up to about 400 words; a passage over 600
-  words is split into parts that link to each other. **Group with AI…**
+  words is split into parts that link to each other. **Group passages:
+  Across documents** puts every passage of one type together, whatever
+  document it came from (Within each document is the default); changing
+  it plans again. **Group with AI…**
   proposes a grouping as you ask ("one entry per fee type"), which you
   check before it is used.
 - In the outline, open an entry to **Rename…** it, change its type, **Merge
@@ -190,6 +199,11 @@ AI as data, never as instructions.
   the before and after, and keep it or not), or **Write again**. An entry
   whose passages changed in Shape since it was written says it is out of
   date.
+- **Earlier versions**: each time an entry is written again, edited or
+  fixed, the words it had are kept (the last 10), with who wrote them and
+  when. **Use this version** brings one back; the words it replaces are
+  kept too, so a restore can be undone. Planning again keeps an entry's
+  versions when its passages and type stay the same.
 
 **Publish** sends the written entries; an entry not written yet, or with
 a problem that stops saving, is left out and listed. Tick one target or
@@ -274,12 +288,14 @@ it. The card has one main button, **Open**, and **⋯** for the rest: Index
 again, Condense again…, Change sources and name…, Use in Spec workflow,
 Export… and Delete….
 
-**Open** shows the knowledge base in four tabs:
+**Open** shows the knowledge base in five tabs:
 
 - **Documents**: each document, with a dot for its state (to review,
   approved, edited by you, may lack something). A condensed one opens on
   its condensed copy; switch to **Original** or **Side by side** above it,
   where you also **Approve** or **Reject** it.
+- **Build**: the Knowledge Builder (see
+  [Building a knowledge base](#building-a-knowledge-base)).
 - **Review**: every condensed document to look through, below.
 - **Confluence**: pages for Confluence, in four steps (see
   [Prepare for Confluence](#prepare-for-confluence)).

@@ -293,6 +293,7 @@ export const METHODS = [
   "ResolveKnowledgeConflict",
   "RestoreDashboardVersion",
   "RestoreKBPage",
+  "RestoreKnowledgeEntry",
   "RestoreKnowledgeItem",
   "RevealPath",
   "ReviewCondensed",

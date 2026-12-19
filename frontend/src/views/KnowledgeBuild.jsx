@@ -5,6 +5,8 @@
 //   BuildPanel   the steps (the segmented tabs the Documents tab uses) and
 //                the step open, in the Settings tab's cards
 //   loadBuild    reads the builder again (after indexing, say)
+//   BuildHint    a line on the older screens (Condense, Review,
+//                Confluence) that opens the builder's matching step
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
@@ -93,6 +95,36 @@ async function pin(id, keys, how) {
     toast(errMsg(e), "error");
   }
   update();
+}
+
+// buildStep: the builder at one step, its settings as they are
+export async function buildStep(id, step) {
+  try {
+    const st = await backend.KnowledgeBuild(id);
+    await save(id, step, st.workspace.settings);
+  } catch (e) {
+    toast(errMsg(e), "error");
+  }
+}
+
+// BuildHint: where the builder does what this screen does. The older
+// screens stay as they were; this only shows the way to the step.
+export function BuildHint({ kb, step, onOpen, children }) {
+  const label = BUILD_STEPS.find(([s]) => s === step)?.[1] || "";
+  return (
+    <p className="muted kbb-hint">
+      {children}{" "}
+      <button
+        className="link"
+        onClick={async () => {
+          await buildStep(kb.id, step);
+          onOpen();
+        }}
+      >
+        Open Build › {label}
+      </button>
+    </p>
+  );
 }
 
 export const fmtTokens = (n) =>

@@ -3833,6 +3833,7 @@ export interface KbbuildEntryView {
   stamp?: string;
   by?: string;
   written?: string;
+  versions?: (KbbuildVersion)[];
   pack: string;
   kind: string;
   words: number;
@@ -3922,6 +3923,7 @@ export interface KbbuildPlan {
   stamp?: string;
   by?: string;
   written?: string;
+  versions?: (KbbuildVersion)[];
 }
 
 export interface KbbuildPublishSettings {
@@ -4012,6 +4014,7 @@ export interface KbbuildWorkspace {
   conflicts?: (KbbuildConflict)[];
   classes?: Record<string, KbbuildClass>;
   entries?: (KbbuildPlan)[];
+  group?: string;
   from?: KbbuildOrigin | null;
   publish: KbbuildPublishSettings;
   published: KbbuildPublished;
@@ -4701,7 +4704,7 @@ export interface Backend {
   PinKnowledgeItems(a1: string, a2: (string)[], a3: string): Promise<CoreKBBuildState>;
   PlanCondense(a1: string): Promise<CoreCondensePlan>;
   PlanConfluence(a1: string): Promise<CoreConfluencePlan>;
-  PlanKnowledgeEntries(a1: string): Promise<CoreKBBuildState>;
+  PlanKnowledgeEntries(a1: string, a2: string): Promise<CoreKBBuildState>;
   PlanRerun(a1: string, a2: string): Promise<CoreRerunPlan>;
   PrepareConfluence(a1: string, a2: (string)[]): Promise<CoreConfluenceState>;
   PrepareConnectors(a1: (string)[]): Promise<(CoreConnectorCheck)[]>;
@@ -4747,6 +4750,7 @@ export interface Backend {
   ResolveKnowledgeConflict(a1: string, a2: string, a3: string, a4: string, a5: string): Promise<CoreKBBuildState>;
   RestoreDashboardVersion(a1: string, a2: string): Promise<DashboardDashboard | null>;
   RestoreKBPage(a1: string, a2: string, a3: string): Promise<(CoreKBSection)[]>;
+  RestoreKnowledgeEntry(a1: string, a2: string, a3: number): Promise<CoreKBBuildState>;
   RestoreKnowledgeItem(a1: string, a2: string, a3: number): Promise<CoreKBBuildState>;
   RevealPath(a1: string): Promise<void>;
   ReviewCondensed(a1: string, a2: (string)[], a3: string): Promise<CoreCondenseState>;
