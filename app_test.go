@@ -113,12 +113,17 @@ func TestAppRunsAPrompt(t *testing.T) {
 	if !found {
 		t.Fatalf("run %s not listed in %d runs", id, len(runs))
 	}
+	// The brief first: the run can still record an event after run.end, so
+	// the full list read second has at least as many.
+	brief, err := a.RunEventsBrief(id, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
 	evs, err := a.RunEvents(id)
 	if err != nil || len(evs) == 0 {
 		t.Fatalf("RunEvents: %d, %v", len(evs), err)
 	}
-	brief, err := a.RunEventsBrief(id, 3)
-	if err != nil || len(brief) == 0 || len(brief) > len(evs) {
+	if len(brief) == 0 || len(brief) > len(evs) {
 		t.Fatalf("RunEventsBrief: %d of %d, %v", len(brief), len(evs), err)
 	}
 }
