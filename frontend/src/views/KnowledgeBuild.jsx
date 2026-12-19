@@ -1,22 +1,25 @@
 // The Knowledge Builder, a knowledge base's Build tab (core kbbuild.go):
 // five steps over its indexed passages. Sources and Gather work now; Shape,
 // Structure and Publish come next (docs/design/2026-12-19-knowledge-builder.md).
-//   BuildPanel   the stepper and the step open
+//   BuildPanel   the steps (the segmented tabs the Documents tab uses) and
+//                the step open, in the Settings tab's cards
 //   loadBuild    reads the builder again (after indexing, say)
 import { useEffect, useState } from "react";
 import { backend } from "../api/backend.js";
 import { S, update, toast, errMsg } from "../store.js";
-import { Icon, Spinner, EmptyState } from "../ui.jsx";
+import { Spinner, EmptyState, Tabs, TabPanel, Chip } from "../ui.jsx";
+import { Badge } from "../ui/parts.jsx";
+import { kindLabel, KINDS } from "./kbview.js";
 import { ago } from "../lib/time.js";
 
 const knowledge = () => import("./Knowledge.jsx");
 
 export const BUILD_STEPS = [
-  ["sources", "Sources", "What it reads"],
-  ["gather", "Gather", "What fits"],
-  ["shape", "Shape", "Edit and correct"],
-  ["structure", "Structure", "Sort into templates"],
-  ["publish", "Publish", "Save or upload"],
+  ["sources", "Sources", "What it reads, and which part of a workbook."],
+  ["gather", "Gather", "Which passages fit what the AI can read."],
+  ["shape", "Shape", "Edit and correct the passages: coming next."],
+  ["structure", "Structure", "Sort them into the knowledge templates: coming next."],
+  ["publish", "Publish", "Save them, or upload them to Confluence: coming next."],
 ];
 const READY = new Set(["sources", "gather"]);
 
@@ -107,93 +110,101 @@ export function BuildPanel({ kb }) {
   const step = b.st.workspace.step || "sources";
   const go = (s) => save(id, s, b.st.workspace.settings);
   return (
-    <div className="kbb">
-      <ol className="kbb-steps" aria-label="Builder steps">
-        {BUILD_STEPS.map(([s, l, sub], i) => (
-          <li key={s}>
-            <button
-              type="button"
-              className={"kbb-step" + (s === step ? " on" : "")}
-              aria-current={s === step ? "step" : undefined}
-              disabled={!READY.has(s)}
-              title={READY.has(s) ? sub : "Coming next"}
-              onClick={() => go(s)}
-            >
-              <span className="kbb-step-n">{i + 1}</span>
-              <span className="kbb-step-l">
-                {l}
-                <small>{READY.has(s) ? sub : "Coming next"}</small>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      {step === "gather" ? <Gather kb={kb} b={b} /> : <Sources kb={kb} b={b} />}
-    </div>
+    <section className="kbb" aria-label="Build">
+      <div className="kbb-top">
+        <Tabs
+          className="seg kc-tabs"
+          tabClass=""
+          onClass="on"
+          label="Build step"
+          idBase="kbb"
+          items={BUILD_STEPS.map(([s, l, sub], i) => ({
+            id: s,
+            label: `${i + 1}. ${l}`,
+            title: sub,
+            disabled: !READY.has(s) || (s !== "sources" && !b.st.indexed),
+          }))}
+          value={step}
+          onChange={go}
+        />
+        <span className="muted">{BUILD_STEPS.find(([s]) => s === step)?.[2]}</span>
+      </div>
+      <TabPanel idBase="kbb" value={step}>
+        {step === "gather" ? <Gather kb={kb} b={b} /> : <Sources kb={kb} b={b} />}
+      </TabPanel>
+    </section>
   );
 }
 
 const isExcel = (x) => x.kind === "file" && /\.xlsx$|\.xlsm$/i.test(x.value);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 function Sources({ kb, b }) {
-  const sums = Object.fromEntries((b.st.gathered?.sources || []).map((s) => [s.key, s]));
+  const g = b.st.gathered;
+  const sums = Object.fromEntries((g?.sources || []).map((s) => [s.key, s]));
   return (
-    <div className="kbb-body">
-      <p className="muted">
-        What this knowledge base reads. Change the list in its settings; for an Excel workbook, choose its
-        sheets and cells here.
-      </p>
-      <ul className="kbb-srcs">
-        {kb.sources.map((x, i) => {
-          const key = x.kind + ":" + x.value;
-          const label = b.st.sources[i]?.label || x.value;
-          const sum = sums[key];
-          return (
-            <li key={key} className="kbb-src">
-              <div className="kbb-src-head">
-                {x.kind === "folder" ? <Icon.folder /> : x.kind === "url" ? <Icon.link /> : <Icon.file />}
-                <code className="inline-code">{label}</code>
-                <span className="muted">{x.kind}</span>
-                {sum && (
-                  <span className="muted kbb-src-n">
-                    {sum.items} passage{sum.items === 1 ? "" : "s"} · {fmtTokens(sum.tokens)} tokens
-                  </span>
-                )}
-              </div>
-              {isExcel(x) && <ExcelChoice kb={kb} at={i} />}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="row-actions">
-        <button
-          className="btn secondary btn-sm"
-          onClick={() =>
-            knowledge().then((m) => import("./KBView.jsx").then((v) => (v.closeKBView(), m.editKB(kb))))
-          }
-        >
-          Change sources…
-        </button>
-        <button
-          className="btn secondary btn-sm"
-          disabled={!!S.kn?.busy}
-          onClick={() => knowledge().then((m) => m.index(kb.id))}
-        >
-          {S.kn?.busy === kb.id ? <Spinner /> : null} Index again
-        </button>
-        <button
-          className="btn primary btn-sm"
-          disabled={!b.st.indexed}
-          onClick={() => save(kb.id, "gather", b.st.workspace.settings)}
-        >
-          Next: Gather ›
-        </button>
-      </div>
-      {b.st.indexed ? (
-        <p className="muted">Indexed {ago(b.st.indexed)}.</p>
-      ) : (
-        <p className="muted">Index it first, so Gather has passages to work with.</p>
-      )}
+    <div className="kbv-settings">
+      <section className="kbv-set">
+        <h3>Sources</h3>
+        <ul className="kbv-srcs">
+          {kb.sources.map((x, i) => {
+            const sum = sums[x.kind + ":" + x.value];
+            return (
+              <li key={x.kind + ":" + x.value}>
+                <code className="inline-code">{b.st.sources[i]?.label || x.value}</code>{" "}
+                <span className="muted">
+                  {x.kind}
+                  {sum ? ` · ${plural(sum.items, "passage")}, ${fmtTokens(sum.tokens)} tokens` : ""}
+                </span>
+                {isExcel(x) && <ExcelChoice kb={kb} at={i} />}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="kbv-set-acts">
+          <button
+            className="btn secondary btn-sm"
+            onClick={() =>
+              knowledge().then((m) => import("./KBView.jsx").then((v) => (v.closeKBView(), m.editKB(kb))))
+            }
+          >
+            Change sources and name…
+          </button>
+          <button
+            className="btn secondary btn-sm"
+            disabled={!!S.kn?.busy}
+            onClick={() => knowledge().then((m) => m.index(kb.id))}
+          >
+            {S.kn?.busy === kb.id ? <Spinner /> : null} Index again
+          </button>
+        </div>
+        <p className="muted">
+          {b.st.indexed
+            ? `Indexed ${ago(b.st.indexed)}.`
+            : "Not indexed yet: index it, so Gather has passages to work with."}{" "}
+          For an Excel workbook, choose its sheets and cells, then index it again.
+        </p>
+      </section>
+      <section className="kbv-set">
+        <h3>Next: Gather</h3>
+        {g ? (
+          <p className="muted">
+            {plural(g.items.length, "passage")}, {fmtTokens(g.total)} tokens in all. Gather chooses the ones
+            that fit what the AI can read, best first.
+          </p>
+        ) : (
+          <p className="muted">Index it first.</p>
+        )}
+        <div className="kbv-set-acts">
+          <button
+            className="btn primary btn-sm"
+            disabled={!b.st.indexed}
+            onClick={() => save(kb.id, "gather", b.st.workspace.settings)}
+          >
+            Gather ›
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
@@ -226,18 +237,12 @@ function ExcelChoice({ kb, at }) {
     }
   };
   return (
-    <div className="kbb-excel">
+    <div className="kbb-row kbb-excel">
       <label>
-        <span>Sheets</span>
-        <input value={sheets} placeholder="All sheets" onChange={(e) => setSheets(e.target.value)} />
+        Sheets <input value={sheets} placeholder="All sheets" onChange={(e) => setSheets(e.target.value)} />
       </label>
       <label>
-        <span>Cells</span>
-        <input
-          value={cells}
-          placeholder="All cells, or e.g. A1:F200"
-          onChange={(e) => setCells(e.target.value)}
-        />
+        Cells <input value={cells} placeholder="All, or A1:F200" onChange={(e) => setCells(e.target.value)} />
       </label>
       <button className="btn secondary btn-sm" disabled={!changed || busy} onClick={apply}>
         {busy ? <Spinner /> : null} Save choice
@@ -273,7 +278,7 @@ function Gather({ kb, b }) {
       (!b.reason || it.reason === b.reason) &&
       (!q || (it.title + " " + (it.heading || "") + " " + it.preview).toLowerCase().includes(q)),
   );
-  const pct = (n) => Math.min(100, (n / Math.max(g.cap, 1)) * 100);
+  const pct = Math.min(100, (g.used / Math.max(g.cap, 1)) * 100);
   const byKey = Object.fromEntries(g.items.map((it) => [it.key, it]));
   const srcLabel = Object.fromEntries(g.sources.map((s) => [s.key, s.label]));
   const counts = {
@@ -285,173 +290,160 @@ function Gather({ kb, b }) {
     "left out by you": g.counts.leftByYou,
   };
   return (
-    <div className="kbb-body">
+    <div className="kbv-settings">
       <form
-        className="kbb-form"
+        className="kbv-set"
         onSubmit={(e) => {
           e.preventDefault();
           apply();
         }}
       >
-        <label className="kbb-goal">
-          <span>What is it for?</span>
-          <textarea
-            rows={2}
-            value={d.goal}
-            placeholder="For example: how refunds are handled, for the support team"
-            onChange={(e) => set("goal", e.target.value)}
-          />
-          <small className="muted">Passages that say nothing about this are left out first.</small>
-        </label>
-        <label>
-          <span>Tokens for one AI call</span>
-          <input
-            type="number"
-            min={1000}
-            max={400000}
-            step={1000}
-            value={d.budget}
-            onChange={(e) => set("budget", e.target.value)}
-          />
-        </label>
-        <label>
-          <span>AI calls at most</span>
-          <input
-            type="number"
-            min={1}
-            max={50}
-            value={d.batches}
-            onChange={(e) => set("batches", e.target.value)}
-          />
-        </label>
-        <button type="submit" className="btn primary btn-sm" disabled={!dirty || b.busy}>
-          {b.busy ? <Spinner /> : null} Gather again
-        </button>
+        <h3>What it is for</h3>
+        <textarea
+          rows={2}
+          value={d.goal}
+          aria-label="What it is for"
+          placeholder="For example: how refunds are handled, for the support team"
+          onChange={(e) => set("goal", e.target.value)}
+        />
+        <p className="muted">Passages that say nothing about this are left out first.</p>
+        <div className="kbb-row">
+          <label>
+            Tokens for one AI call{" "}
+            <input
+              type="number"
+              min={1000}
+              max={400000}
+              step={1000}
+              value={d.budget}
+              onChange={(e) => set("budget", e.target.value)}
+            />
+          </label>
+          <label>
+            AI calls at most{" "}
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={d.batches}
+              onChange={(e) => set("batches", e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="kbv-set-acts">
+          <button type="submit" className="btn primary btn-sm" disabled={!dirty || b.busy}>
+            {b.busy ? <Spinner /> : null} Gather again
+          </button>
+          {dirty && <span className="muted">Not applied yet.</span>}
+        </div>
       </form>
 
-      <div className="kbb-meter" role="group" aria-label="How much fits">
-        <div className="kbb-meter-head">
-          <b>
-            {fmtTokens(g.used)} of {fmtTokens(g.cap)} tokens kept
-          </b>
-          <span className="muted">
-            {" "}
-            · {fmtTokens(g.total)} in all · {g.planned || 0} AI call{g.planned === 1 ? "" : "s"} of{" "}
-            {fmtTokens(saved.budget)}
-          </span>
-        </div>
+      <section className="kbv-set" aria-label="How much fits">
+        <h3>How much fits</h3>
         <div
-          className={"kbb-bar" + (g.used > g.cap ? " over" : "")}
+          className={"kbb-track" + (g.used > g.cap ? " over" : "")}
           role="meter"
           aria-valuemin={0}
           aria-valuemax={g.cap}
           aria-valuenow={g.used}
           aria-label="Tokens kept"
         >
-          <span style={{ width: pct(g.used) + "%" }} />
+          <div className="kbb-fill" style={{ width: pct + "%" }} />
           {Array.from({ length: Math.max(saved.batches - 1, 0) }, (_, i) => (
             <i key={i} style={{ left: ((i + 1) / saved.batches) * 100 + "%" }} />
           ))}
         </div>
-        {g.used > g.cap && <p className="kbb-warn">What you kept by hand is more than the budget.</p>}
-        {g.focus?.length > 0 && <p className="muted kbb-focus">Ranked by: {g.focus.join(", ")}</p>}
-      </div>
-
-      {g.sources.length > 1 && (
-        <table className="kbb-table kbb-prio">
-          <thead>
-            <tr>
-              <th>Source</th>
-              <th>Kept</th>
-              <th>Priority</th>
-            </tr>
-          </thead>
-          <tbody>
+        <p>
+          <b>
+            {fmtTokens(g.used)} of {fmtTokens(g.cap)} tokens kept
+          </b>{" "}
+          <span className="muted">
+            · {fmtTokens(g.total)} in all · {plural(g.planned || 0, "AI call")} of {fmtTokens(saved.budget)}
+          </span>
+        </p>
+        {g.used > g.cap && <div className="banner warn">What you kept by hand is more than the budget.</div>}
+        {g.focus?.length > 0 && <p className="muted">Ranked by: {g.focus.join(", ")}.</p>}
+        {g.sources.length > 1 && (
+          <p className="muted">Each source's priority sets its share of the budget.</p>
+        )}
+        {g.sources.length > 1 && (
+          <ul className="kbv-srcs kbb-prio">
             {g.sources.map((s) => (
-              <tr key={s.key}>
-                <td>
-                  <code className="inline-code">{s.label}</code>
-                </td>
-                <td className="muted">
-                  {s.kept} of {s.items} · {fmtTokens(s.keptTokens)} of {fmtTokens(s.tokens)}
-                </td>
-                <td>
-                  {s.kind === "other" ? (
-                    <span className="muted">Normal</span>
-                  ) : (
-                    <select
-                      aria-label={"Priority of " + s.label}
-                      value={d.priority[s.key] || "normal"}
-                      onChange={(e) => {
-                        const p = { ...d.priority };
-                        if (e.target.value === "normal") delete p[s.key];
-                        else p[s.key] = e.target.value;
-                        set("priority", p);
-                      }}
-                    >
-                      <option value="high">High</option>
-                      <option value="normal">Normal</option>
-                      <option value="low">Low</option>
-                    </select>
-                  )}
-                </td>
-              </tr>
+              <li key={s.key}>
+                <code className="inline-code">{s.label}</code>{" "}
+                {s.kind !== "other" && (
+                  <select
+                    aria-label={"Priority of " + s.label}
+                    value={d.priority[s.key] || "normal"}
+                    onChange={(e) => {
+                      const p = { ...d.priority };
+                      if (e.target.value === "normal") delete p[s.key];
+                      else p[s.key] = e.target.value;
+                      set("priority", p);
+                    }}
+                  >
+                    <option value="high">High</option>
+                    <option value="normal">Normal</option>
+                    <option value="low">Low</option>
+                  </select>
+                )}{" "}
+                <span className="muted">
+                  {s.kept} of {s.items} kept · {fmtTokens(s.keptTokens)} of {fmtTokens(s.tokens)} tokens
+                </span>
+              </li>
             ))}
-          </tbody>
-        </table>
-      )}
+          </ul>
+        )}
+      </section>
 
-      <div className="kbb-filters">
-        <div className="kbb-chips" role="group" aria-label="Show">
+      <section className="kbv-set kbb-wide" aria-label="Passages">
+        <div className="kbb-row kbb-between">
+          <h3>Passages</h3>
+          <input
+            type="search"
+            className="hk-search"
+            value={b.q}
+            placeholder="Filter passages"
+            aria-label="Filter passages"
+            onChange={(e) => ((b.q = e.target.value), (b.shown = PAGE), update())}
+          />
+        </div>
+        <div className="kbb-row" role="group" aria-label="Show">
           {REASONS.map(([r, l]) => {
             const n = r ? counts[r] : g.items.length;
             if (r && !n) return null;
             return (
-              <button
-                key={r}
-                type="button"
-                className="chip"
-                aria-pressed={b.reason === r}
-                onClick={() => ((b.reason = r), (b.shown = PAGE), update())}
-              >
-                {l} <span className="muted">{n}</span>
-              </button>
+              <Chip key={r} on={b.reason === r} onClick={() => ((b.reason = r), (b.shown = PAGE), update())}>
+                {l} · {n}
+              </Chip>
             );
           })}
         </div>
-        <input
-          type="search"
-          className="hk-search"
-          value={b.q}
-          placeholder="Filter passages"
-          aria-label="Filter passages"
-          onChange={(e) => ((b.q = e.target.value), (b.shown = PAGE), update())}
-        />
-      </div>
-
-      {!items.length ? (
-        <p className="muted">No passages here.</p>
-      ) : (
-        <ul className="kbb-items">
-          {items.slice(0, b.shown).map((it) => (
-            <li key={it.key} className={"kbb-item" + (it.kept ? " kept" : "")}>
-              <div className="kbb-item-head">
-                <b>{it.title}</b>
-                {it.heading && <span className="muted"> › {it.heading}</span>}
-                <span className={"kbb-why " + (it.kept ? "ok" : "out")}>
+        {!items.length ? (
+          <p className="muted">No passages here.</p>
+        ) : (
+          items.slice(0, b.shown).map((it) => (
+            <article key={it.key} className={"kbv-sec kbb-item" + (it.kept ? "" : " out")}>
+              <h3 className="kbv-sec-head">
+                {it.title}
+                {it.heading ? " › " + it.heading : ""}
+                {KINDS[it.kind] ? (
+                  <span className={"kb-kind k-" + it.kind}>{kindLabel(it.kind, it.type)}</span>
+                ) : it.kind === "table" ? (
+                  <span className="kb-kind">Table</span>
+                ) : null}
+              </h3>
+              <p>{it.preview}</p>
+              <div className="kbv-set-acts">
+                <Badge tone={it.kept ? "ok" : undefined}>
                   {it.reason === "repeat" && byKey[it.repeatOf]
                     ? "Repeats " + byKey[it.repeatOf].title
                     : it.reason.charAt(0).toUpperCase() + it.reason.slice(1)}
+                </Badge>
+                <span className="muted">
+                  {fmtTokens(it.tokens)} tokens{it.batch ? ` · AI call ${it.batch}` : ""}
+                  {g.sources.length > 1 ? " · " + (srcLabel[it.source] || "Other documents") : ""}
                 </span>
-                <span className="muted kbb-item-n">
-                  {fmtTokens(it.tokens)} tokens{it.batch ? ` · call ${it.batch}` : ""}
-                </span>
-              </div>
-              <p className="kbb-preview">{it.preview}</p>
-              <div className="kbb-item-foot">
-                {g.sources.length > 1 && (
-                  <span className="muted">{srcLabel[it.source] || "Other documents"}</span>
-                )}
                 <span className="kbb-acts">
                   {it.pin !== "keep" && (
                     <button
@@ -474,15 +466,17 @@ function Gather({ kb, b }) {
                   )}
                 </span>
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {items.length > b.shown && (
-        <button className="btn secondary btn-sm" onClick={() => ((b.shown += PAGE), update())}>
-          Show {Math.min(PAGE, items.length - b.shown)} more of {items.length - b.shown}
-        </button>
-      )}
+            </article>
+          ))
+        )}
+        {items.length > b.shown && (
+          <div className="kbv-set-acts">
+            <button className="btn secondary btn-sm" onClick={() => ((b.shown += PAGE), update())}>
+              Show {Math.min(PAGE, items.length - b.shown)} more of {items.length - b.shown}
+            </button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
