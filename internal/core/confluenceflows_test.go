@@ -83,6 +83,22 @@ func TestConfluenceExampleFlows(t *testing.T) {
 		t.Fatal(cql)
 	}
 	queries := out
+	if site := q["site"].(map[string]any); site["base"] != "https://acme.atlassian.net/wiki" || site["host"] != "acme.atlassian.net" || site["scheme"] != "Basic" {
+		t.Fatal(site)
+	}
+	// Data Center or Server: the address as given, with its path (no
+	// /wiki), and a personal access token sent as Bearer
+	dc := map[string]string{"site": " https://wiki.acme.com/confluence/ ", "topic": "Refunds", "auth": "Personal access token (Data Center or Server)"}
+	out, _ = preview(read, "queries", flow.Data{Inputs: dc, Input: terms, Steps: map[string]string{"terms": terms}})
+	if site := parse(out)["site"].(map[string]any); site["base"] != "https://wiki.acme.com/confluence" || site["host"] != "wiki.acme.com" || site["scheme"] != "Bearer" ||
+		!strings.Contains(out, `"url": "https://wiki.acme.com/confluence/rest/api/content/search"`) {
+		t.Fatal(out)
+	}
+	for _, step := range []string{"search", "fetch", "follow1", "follow2", "follow3", "under"} {
+		if a := read.Flow.Node(step).Args["auth_scheme"]; a != "{{queries.buffer_output.json.site.scheme}}" {
+			t.Errorf("%s signs in with %q", step, a)
+		}
+	}
 	rank := func(search string) (string, string) {
 		return preview(read, "ranked", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "search": search}})
 	}
@@ -112,7 +128,7 @@ func TestConfluenceExampleFlows(t *testing.T) {
 		{"id": "2", "ok": true, "status": 200, "json": ` + page("2", "Returns FAQ", `<p><ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link> <ac:link><ri:page ri:content-title=\"Refund approval\" /></ac:link></p>`) + `}]}`
 	level := func(step, prev, b string) map[string]any {
 		t.Helper()
-		out, errText := preview(read, step, flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched, "links1": prev, "links2": prev, "follow1": b, "follow2": b}})
+		out, errText := preview(read, step, flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "ranked": ranked, "fetch": fetched, "links1": prev, "links2": prev, "follow1": b, "follow2": b}})
 		if errText != "" {
 			t.Fatal(step, errText)
 		}
@@ -135,9 +151,9 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	// leaving out what was read or asked for already
 	in["links"], in["depth"] = "5", "2"
 	l1 = level("links1", "", "")
-	followed := `{"results": [{"id": "Refund approval", "ok": true, "status": 200, "json": {"results": [` + page("9", "Refund approval", `<p>Over 500 EUR needs a manager: <a href=\"https://acme.atlassian.net/wiki/spaces/OPS/pages/77/Limits\">limits</a>, <a href=\"/wiki/spaces/KB/pages/1/Refunds\">back</a>, <a href=\"https://other.atlassian.net/wiki/spaces/X/pages/55/X\">elsewhere</a>, <ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link></p>`) + `, ` + page("2", "Returns FAQ", "") + `]}}]}`
+	followed := `{"results": [{"id": "Refund approval", "ok": true, "status": 200, "json": {"results": [` + page("9", "Refund approval", `<p>Over 500 EUR needs a manager: <a href=\"https://acme.atlassian.net/wiki/spaces/OPS/pages/77/Limits\">limits</a>, <a href=\"/wiki/spaces/KB/pages/1/Refunds\">back</a>, <a href=\"https://other.atlassian.net/wiki/spaces/X/pages/55/X\">elsewhere</a>, <a href=\"/pages/viewpage.action?spaceKey=KB&amp;pageId=78\">more</a>, <ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link></p>`) + `, ` + page("2", "Returns FAQ", "") + `]}}]}`
 	l2 := level("links2", mustJSON(l1), followed)
-	if reqs := mustJSON(l2["requests"]); l2["level"] != 2.0 || !strings.Contains(reqs, `"url":"https://acme.atlassian.net/wiki/rest/api/content/77"`) || strings.Contains(reqs, "/55") || strings.Contains(reqs, "content/1\"") || strings.Contains(reqs, "Card") {
+	if reqs := mustJSON(l2["requests"]); l2["level"] != 2.0 || !strings.Contains(reqs, `"url":"https://acme.atlassian.net/wiki/rest/api/content/77"`) || !strings.Contains(reqs, `/content/78"`) || strings.Contains(reqs, "/55") || strings.Contains(reqs, "content/1\"") || strings.Contains(reqs, "Card") {
 		t.Fatal(l2)
 	}
 	in["depth"] = "1"
@@ -149,7 +165,7 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	in["children"] = "4"
 	out, errText = preview(read, "children", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "ranked": ranked, "links3": mustJSON(l2)}})
 	if errText != "" || !strings.Contains(out, `type = page AND ancestor in (\"1\",\"2\") AND (parent in (\"1\",\"2\") OR text ~ \"Refunds\" OR text ~ \"refund window\"`) ||
-		!strings.Contains(out, `AND id not in (\"1\",\"2\",\"9\",\"77\")`) || !strings.Contains(out, `"limit": "4"`) {
+		!strings.Contains(out, `AND id not in (\"1\",\"2\",\"9\",\"77\",\"78\")`) || !strings.Contains(out, `"limit": "4"`) {
 		t.Fatal(out, errText)
 	}
 	in["children"] = "0"
@@ -159,7 +175,7 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	none := `{"count": 0, "results": []}`
 	deeper := `{"results": [{"id": "page 77", "ok": true, "status": 200, "json": ` + page("77", "Limits", "<p>Max 2000 EUR.</p>") + `}]}`
 	under := `{"results": [{"id": "under the pages found", "ok": true, "status": 200, "json": {"results": [` + page("12", "Refunds in shops", "<p>Cash only.</p>") + `, ` + page("9", "Refund approval", "") + `]}}]}`
-	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"fetch": fetched, "follow1": followed, "follow2": deeper, "follow3": none, "under": under}})
+	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "fetch": fetched, "follow1": followed, "follow2": deeper, "follow3": none, "under": under, "web": none, "webmore": none}})
 	all := parse(out)
 	ps, _ := all["pages"].([]any)
 	if errText != "" || all["searched"] != 2.0 || all["linked"] != 2.0 || all["under"] != 1.0 || len(ps) != 5 {
@@ -180,12 +196,72 @@ func TestConfluenceExampleFlows(t *testing.T) {
 		t.Fatal(out)
 	}
 
+	// other websites: the addresses you gave (a bare one gets https, a
+	// comment line is skipped), their pages about the topic on the same
+	// sites, and each page as a source with the date it was read
+	in["websites"] = "docs.supplier.com/refunds\n# a note\n https://regulator.example.org/rules \nftp://nope\ndocs.supplier.com/refunds"
+	out, errText = preview(read, "sites", flow.Data{Inputs: in})
+	if sr := mustJSON(parse(out)["requests"]); errText != "" || sr != `[{"id":"https://docs.supplier.com/refunds","url":"https://docs.supplier.com/refunds"},{"id":"https://regulator.example.org/rules","url":"https://regulator.example.org/rules"}]` {
+		t.Fatal(out, errText)
+	}
+	in["websites"] = ""
+	if out, _ = preview(read, "sites", flow.Data{Inputs: in}); !strings.Contains(out, `"requests": []`) {
+		t.Fatal(out)
+	}
+	web := `{"results": [{"id": "https://docs.supplier.com/refunds", "url": "https://docs.supplier.com/refunds", "ok": true, "status": 200, "title": "Supplier refunds", "body": "Refunds take 10 days.", "links": [
+		{"text": "Refund window explained", "url": "https://docs.supplier.com/window"},
+		{"text": "Pricing", "url": "https://docs.supplier.com/pricing"},
+		{"text": "More", "url": "https://docs.supplier.com/refunds-faq"},
+		{"text": "Refunds elsewhere", "url": "https://other.example.com/refunds"},
+		{"text": "Back", "url": "https://docs.supplier.com/refunds"}]},
+		{"id": "https://down.example.com", "url": "https://down.example.com", "ok": false, "status": 503}]}`
+	in["web_links"] = "5"
+	out, errText = preview(read, "weblinks", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "web": web}})
+	if wl := mustJSON(parse(out)["requests"]); errText != "" || !strings.Contains(wl, "/window") || !strings.Contains(wl, "/refunds-faq") ||
+		strings.Contains(wl, "pricing") || strings.Contains(wl, "other.example.com") || strings.Contains(wl, `"https://docs.supplier.com/refunds"`) {
+		t.Fatal(out, errText)
+	}
+	in["web_links"] = "0"
+	if out, _ = preview(read, "weblinks", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "web": web}}); !strings.Contains(out, `"requests": []`) {
+		t.Fatal(out)
+	}
+	more := `{"results": [{"id": "https://docs.supplier.com/window", "url": "https://docs.supplier.com/window", "ok": true, "status": 200, "body": "Thirty days."}]}`
+	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "fetch": fetched, "follow1": none, "follow2": none, "follow3": none, "under": none, "web": web, "webmore": more}})
+	all = parse(out)
+	ps, _ = all["pages"].([]any)
+	if errText != "" || all["web"] != 2.0 || len(ps) != 4 {
+		t.Fatal(out, errText)
+	}
+	if w := ps[2].(map[string]any); w["title"] != "Supplier refunds" || w["link"] != "https://docs.supplier.com/refunds" || w["via"] != "a website you named" || w["space"] != "docs.supplier.com" || w["body"] != "Refunds take 10 days." {
+		t.Fatal(w)
+	}
+	if w := ps[3].(map[string]any); w["title"] != "https://docs.supplier.com/window" || w["via"] != "a link on a website you named" {
+		t.Fatal(w)
+	}
+	out, errText = preview(read, "block", flow.Data{Inputs: in, Steps: map[string]string{"extract": `{"relevant": true, "about": "window", "notes": "## Window"}`}, Item: mustJSON(ps[2])})
+	if errText != "" || !strings.HasPrefix(out, "=== SOURCE: Supplier refunds | https://docs.supplier.com/refunds | web page, read 20") || !strings.Contains(out, "| found by a website you named") {
+		t.Fatalf("%q %s", out, errText)
+	}
+	for _, step := range []string{"web", "webmore"} {
+		if a := read.Flow.Node(step).Args; a["auth_secret"] != "" || a["as_text"] != "true" {
+			t.Errorf("%s: no secret goes to other websites, and pages are read as text: %v", step, a)
+		}
+	}
+
 	// writing: a new page, an update of one it made, and a page it did not make
 	in = map[string]string{"site": "acme.atlassian.net", "space": "KB", "title": "Refunds", "parent_id": "99", "secret": "CONFLUENCE_AUTH"}
 	draft := `{"kind": "business", "type": "Sub capability", "summary": "Refunds.", "storage": "<p>Refunds within 30 days.</p>"}`
+	where, errText := preview(flows["write"], "site", flow.Data{Inputs: in})
+	if w := parse(where); errText != "" || w["base"] != "https://acme.atlassian.net/wiki" || w["scheme"] != "Basic" {
+		t.Fatal(where, errText)
+	}
+	if a := flows["write"].Flow.Node("existing").Args; a["url"] != "{{site.buffer_output.json.base}}/rest/api/content" || a["auth_scheme"] != "{{site.buffer_output.json.scheme}}" ||
+		flows["write"].Flow.Node("send").Args["auth_scheme"] != a["auth_scheme"] {
+		t.Fatal(a)
+	}
 	write := func(existing string) (map[string]any, string) {
 		t.Helper()
-		out, errText := preview(flows["write"], "request", flow.Data{Inputs: in, Steps: map[string]string{"page": draft, "existing": existing}})
+		out, errText := preview(flows["write"], "request", flow.Data{Inputs: in, Steps: map[string]string{"site": where, "page": draft, "existing": existing}})
 		if errText != "" {
 			return nil, errText
 		}
@@ -209,9 +285,24 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	if _, errText = write(`{"status": 403, "ok": false, "json": {}}`); !strings.Contains(errText, "403") {
 		t.Fatal(errText)
 	}
-	out, errText = preview(flows["write"], "result", flow.Data{Inputs: in, Input: `{"status": 200, "ok": true, "json": {"version": {"number": 5}, "_links": {"webui": "/spaces/KB/pages/123/Refunds"}}}`})
+	saved := `{"status": 200, "ok": true, "json": {"version": {"number": 5}, "_links": {"webui": "/spaces/KB/pages/123/Refunds"}}}`
+	out, errText = preview(flows["write"], "result", flow.Data{Inputs: in, Steps: map[string]string{"site": where, "send": saved}})
 	if r := parse(out); errText != "" || r["link"] != "https://acme.atlassian.net/wiki/spaces/KB/pages/123/Refunds" || r["version"] != 5.0 {
 		t.Fatal(out, errText)
+	}
+	// Data Center or Server, with a personal access token: its own address
+	in["site"], in["auth"] = "wiki.acme.com/confluence", "Personal access token (Data Center or Server)"
+	where, _ = preview(flows["write"], "site", flow.Data{Inputs: in})
+	if w := parse(where); w["base"] != "https://wiki.acme.com/confluence" || w["scheme"] != "Bearer" {
+		t.Fatal(where)
+	}
+	if r, errText = write(`{"status": 200, "ok": true, "json": {"results": [], "size": 0}}`); errText != "" || r["url"] != "https://wiki.acme.com/confluence/rest/api/content" {
+		t.Fatal(r, errText)
+	}
+	// the read and write flows find the site in the same way
+	if q := read.Flow.Node("queries").Expr; !strings.Contains(q, `$address := $replace($replace($replace($trim($string($inputs.site))`) ||
+		!strings.Contains(flows["write"].Flow.Node("site").Expr, `$address := $replace($replace($replace($trim($string($inputs.site))`) {
+		t.Fatal("the read and write flows must work out the site's address alike")
 	}
 }
 
@@ -312,7 +403,7 @@ func TestConfluenceReadFlowSavesTemplateEntries(t *testing.T) {
 		t.Fatalf("%d prompts; the first:\n%.2000s", len(prompts), prompts[0])
 	}
 	// and is told what the templates refused
-	if !strings.Contains(prompts[2], "Rule") {
+	if !strings.Contains(prompts[2], "Rule") || !strings.Contains(prompts[2], "You do not run Save to the knowledge base (builtin:save_knowledge) yourself") {
 		t.Fatalf("the fix round must say what to fix:\n%.3000s", prompts[2])
 	}
 	if s := stepOf(res, "fix"); len(s.Rounds) != 2 {
@@ -346,5 +437,67 @@ func TestConfluenceReadFlowSavesTemplateEntries(t *testing.T) {
 	}
 	if saved = savedEntries(root); len(saved) != 2 || saved["kb-0001"].Entry.Title() != "Refund window" {
 		t.Fatalf("running it again must replace its entries: %+v", saved)
+	}
+
+	// With reviews on, the entries the templates still refuse after the
+	// last round (or when the AI has nothing more to change) come to you. Edited by you, they are saved as you left
+	// them; approved as they are, nothing is saved and the report says why.
+	stopped := func(kb string) FlowRunState {
+		t.Helper()
+		ai.mu.Lock()
+		ai.replies = []string{collated(broken), broken,
+			verdict(false, "Still no Rule.", broken), verdict(false, "Still no Rule.", broken), verdict(false, "Still no Rule.", broken)}
+		ai.mu.Unlock()
+		in["kb"] = kb
+		r, err := h.RunFlow(f.ID, FlowRunOptions{Inputs: in})
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := func(after string) FlowRunState {
+			return waitFlow(t, h, r.ID, func(s FlowRunState) bool {
+				return (s.Status == "review" && s.Review != nil && s.Review.Step != after) || s.Status == "done" || s.Status == "failed"
+			})
+		}
+		st := next("")
+		for st.Status == "review" && st.Review.Step != "fix" { // the steps before it that stop for you
+			if err := h.DecideFlow(r.ID, FlowDecision{Action: "continue"}); err != nil {
+				t.Fatal(err)
+			}
+			st = next(st.Review.Step)
+		}
+		if st.Status != "review" || st.Review.Step != "fix" {
+			t.Fatalf("%s %s %+v", st.Status, st.Error, st.Review)
+		}
+		return st
+	}
+	docs := func(name string) int {
+		for _, k := range h.loadKBs(root) {
+			if k.Name == name {
+				return k.Stats.Documents
+			}
+		}
+		return 0
+	}
+	finish := func(id string) FlowRunState {
+		t.Helper()
+		st := waitFlow(t, h, id, func(s FlowRunState) bool { return s.Status == "done" || s.Status == "failed" })
+		if st.Status != "done" {
+			t.Fatalf("%s: %s", st.Status, st.Error)
+		}
+		return st
+	}
+	st2 := stopped("Edited knowledge")
+	if err := h.DecideFlow(st2.ID, FlowDecision{Action: "edit", Output: twoEntries}); err != nil {
+		t.Fatal(err)
+	}
+	if res = finish(st2.ID); docs("Edited knowledge") != 2 || !strings.Contains(res.Outputs[len(res.Outputs)-1].Content, "Edited knowledge") {
+		t.Fatalf("your edit is what is saved: %d documents\n%s", docs("Edited knowledge"), res.Outputs[len(res.Outputs)-1].Content)
+	}
+	st2 = stopped("Refused knowledge")
+	if err := h.DecideFlow(st2.ID, FlowDecision{Action: "continue"}); err != nil {
+		t.Fatal(err)
+	}
+	if res = finish(st2.ID); docs("Refused knowledge") != 0 || !strings.Contains(res.Outputs[len(res.Outputs)-1].Content, "did not accept it") {
+		t.Fatalf("approved as refused: %d documents\n%s", docs("Refused knowledge"), res.Outputs[len(res.Outputs)-1].Content)
 	}
 }

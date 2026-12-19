@@ -38,7 +38,7 @@ func (a *pageAI) Run(_ context.Context, r agent.Request, _ func(agent.Event)) (a
 	if strings.Contains(r.Prompt, "List the searches to run") {
 		return agent.Result{Text: a.terms}, nil
 	}
-	if strings.Contains(r.Prompt, "The input is one Confluence page") {
+	if strings.Contains(r.Prompt, "The input is one page, ") {
 		for title, reply := range a.extract {
 			if strings.Contains(r.Prompt, `page, "`+title+`"`) {
 				return agent.Result{Text: reply}, nil
@@ -61,6 +61,7 @@ func (a *pageAI) Run(_ context.Context, r agent.Request, _ func(agent.Event)) (a
 // entries, has them checked and saved into a knowledge base, and reports.
 func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	const secret = "me@example.com:api-token"
+	const pat = "pat-0123456789" // a Data Center personal access token
 	page := func(id, title, body string) map[string]any {
 		return map[string]any{"id": id, "title": title, "type": "page", "space": map[string]any{"key": "KB"},
 			"version": map[string]any{"number": 4, "when": "2026-12-01T10:00:00Z"}, "ancestors": []any{map[string]any{"title": "Payments"}},
@@ -76,11 +77,37 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var asked []string
+	leaked := false
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		asked = append(asked, r.URL.Path+"?"+r.URL.RawQuery)
 		mu.Unlock()
-		if r.Header.Get("Authorization") != "Basic "+base64.StdEncoding.EncodeToString([]byte(secret)) {
+		// Another website, under /site: public pages, which must never get
+		// the Confluence secret.
+		if strings.HasPrefix(r.URL.Path, "/site/") {
+			if r.Header.Get("Authorization") != "" {
+				leaked = true
+			}
+			w.Header().Set("Content-Type", "text/html")
+			switch r.URL.Path {
+			case "/site/refunds":
+				_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><title>Supplier refunds</title></head><body><p>Suppliers refund within 10 days.</p>
+<a href="refund-window">The refund window</a> <a href="/site/pricing">Pricing</a></body></html>`))
+			case "/site/refund-window":
+				_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><title>Supplier refund window</title></head><body><p>Claims after 60 days are refused.</p></body></html>`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+			return
+		}
+		// Cloud answers under /wiki and takes email:token as Basic; Data
+		// Center answers under its own path and takes a personal access
+		// token as Bearer.
+		want, path := "Basic "+base64.StdEncoding.EncodeToString([]byte(secret)), strings.TrimPrefix(r.URL.Path, "/wiki")
+		if strings.HasPrefix(r.URL.Path, "/confluence/") {
+			want, path = "Bearer "+pat, strings.TrimPrefix(r.URL.Path, "/confluence")
+		}
+		if r.Header.Get("Authorization") != want {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -92,8 +119,10 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"results": list, "size": len(list)})
 		}
-		const content = "/wiki/rest/api/content/"
-		if r.URL.Path == content+"search" {
+		const content = "/rest/api/content/"
+		mu.Lock()
+		defer mu.Unlock()
+		if path == content+"search" {
 			cql := r.URL.Query().Get("cql")
 			switch {
 			case strings.Contains(cql, "ancestor in"):
@@ -109,7 +138,7 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 			}
 			return
 		}
-		if p, ok := pages[strings.TrimPrefix(r.URL.Path, content)]; ok {
+		if p, ok := pages[strings.TrimPrefix(path, content)]; ok {
 			_ = json.NewEncoder(w).Encode(p)
 			return
 		}
@@ -121,7 +150,8 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	saved := http.DefaultTransport
 	http.DefaultTransport = srv.Client().Transport
 	defer func() { http.DefaultTransport = saved }()
-	site := strings.TrimPrefix(srv.URL, "https://")
+	host := strings.TrimPrefix(srv.URL, "https://")
+	site := host + "/wiki" // a Cloud site's address, as yourcompany.atlassian.net becomes
 	t.Setenv("NO_PROXY", "127.0.0.1")
 
 	h, root := newHub(t)
@@ -142,10 +172,12 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	ai := &pageAI{
 		terms: `{"terms": ["refund window"], "labels": []}`,
 		extract: map[string]string{
-			"Refunds":          part("Refund window", "Within 30 days."),
-			"Refund approval":  part("Approval", "Over 500 EUR needs a manager."),
-			"Limits":           part("Limits", "At most 2000 EUR."),
-			"Refunds in shops": part("In shops", "Cash refunds only in shops."),
+			"Refunds":                part("Refund window", "Within 30 days."),
+			"Refund approval":        part("Approval", "Over 500 EUR needs a manager."),
+			"Limits":                 part("Limits", "At most 2000 EUR."),
+			"Refunds in shops":       part("In shops", "Cash refunds only in shops."),
+			"Supplier refunds":       part("Suppliers", "Suppliers refund within 10 days."),
+			"Supplier refund window": part("Supplier window", "Claims after 60 days are refused."),
 		},
 		rest: []string{string(collated), twoEntries, `{"done": true, "reason": "Saved."}`},
 	}
@@ -155,7 +187,7 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	h.mu.Unlock()
 
 	// You approve the steps that call Confluence once, as in the app.
-	if _, err := h.ApproveFlowCommands(st.Flow.ID, []string{"search", "fetch", "follow1", "follow2", "follow3", "under"}); err != nil {
+	if _, err := h.ApproveFlowCommands(st.Flow.ID, []string{"search", "fetch", "follow1", "follow2", "follow3", "under", "web", "webmore"}); err != nil {
 		t.Fatal(err)
 	}
 	run := func(more map[string]string) FlowRunState {
@@ -174,7 +206,7 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 		}
 		return res
 	}
-	res := run(nil)
+	res := run(map[string]string{"websites": "https://" + host + "/site/refunds"})
 
 	// what was asked of Confluence: the searches, the pages, a link from a
 	// found page, a link from that one, and the pages under the found ones;
@@ -207,23 +239,35 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	var collate string
 	extracts := 0
 	for _, p := range prompts {
-		if strings.Contains(p, "The input is one Confluence page") {
+		if strings.Contains(p, "The input is one page, ") {
 			extracts++
 		}
-		if strings.Contains(p, "Collate what the Confluence pages say") {
+		if strings.Contains(p, "Collate what the pages (Confluence, and any other websites) say") {
 			collate = p
 		}
 	}
-	if extracts != 5 {
-		t.Errorf("%d pages had their part taken out, want 5", extracts)
+	if extracts != 7 {
+		t.Errorf("%d pages had their part taken out, want 7 (5 from Confluence, 2 from the website)", extracts)
+	}
+	mu.Lock()
+	if leaked {
+		t.Error("the Confluence secret went to another website")
+	}
+	mu.Unlock()
+	if !strings.Contains(all, "/site/refund-window?") || strings.Contains(all, "/site/pricing") {
+		t.Errorf("the website's page about the topic is read, not its others:\n%s", all)
 	}
 	for _, want := range []string{
-		"=== SOURCE: Refunds | https://" + site + "/wiki/spaces/KB/pages/1 | version 4 of 2026-12-01 | found by the search",
-		"=== SOURCE: Refund approval | https://" + site + "/wiki/spaces/KB/pages/9 | version 4 of 2026-12-01 | found by a link from another page",
-		"=== SOURCE: Limits | https://" + site + "/wiki/spaces/KB/pages/77 | version 4 of 2026-12-01 | found by a link from a linked page",
-		"=== SOURCE: Refunds in shops | https://" + site + "/wiki/spaces/KB/pages/12 | version 4 of 2026-12-01 | found by being under a page the search found",
+		"=== SOURCE: Refunds | https://" + host + "/wiki/spaces/KB/pages/1 | version 4 of 2026-12-01 | found by the search",
+		"=== SOURCE: Refund approval | https://" + host + "/wiki/spaces/KB/pages/9 | version 4 of 2026-12-01 | found by a link from another page",
+		"=== SOURCE: Limits | https://" + host + "/wiki/spaces/KB/pages/77 | version 4 of 2026-12-01 | found by a link from a linked page",
+		"=== SOURCE: Refunds in shops | https://" + host + "/wiki/spaces/KB/pages/12 | version 4 of 2026-12-01 | found by being under a page the search found",
 		"=== NOT ABOUT IT: Returns FAQ",
 		"At most 2000 EUR.",
+		"=== SOURCE: Supplier refunds | https://" + host + "/site/refunds | web page, read 20",
+		"| found by a website you named\n\n## Suppliers\nSuppliers refund within 10 days.",
+		"=== SOURCE: Supplier refund window | https://" + host + "/site/refund-window | web page, read 20",
+		"| found by a link on a website you named",
 	} {
 		if !strings.Contains(collate, want) {
 			t.Errorf("the collate step's input lacks %q:\n%.4000s", want, collate)
@@ -236,7 +280,7 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 		t.Fatalf("%+v", entries)
 	}
 	report := res.Outputs[len(res.Outputs)-1].Content
-	for _, want := range []string{"Pages that matched: 2", "read the best 2, 2 more that they link to (up to 2 steps away), and 1 under them", "Refund knowledge", "Who approves late refunds"} {
+	for _, want := range []string{"Pages that matched: 2", "read the best 2, 2 more that they link to (up to 2 steps away), and 1 under them", "Other websites: read 2 pages", "Refund knowledge", "Who approves late refunds"} {
 		if !strings.Contains(report, want) {
 			t.Errorf("the report lacks %q:\n%s", want, report)
 		}
@@ -262,5 +306,33 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	}
 	if entries = savedEntries(root); len(entries) != 2 {
 		t.Fatalf("running it again replaces its entries: %+v", entries)
+	}
+
+	// Data Center with a personal access token: the address with its path,
+	// the token as Bearer, and a link in the Data Center form (pageId=)
+	h.SetSecret("CONFLUENCE_AUTH", pat)
+	mu.Lock()
+	asked = nil
+	pages["9"]["body"] = map[string]any{"storage": map[string]any{"value": `<p>Over 500 EUR needs a manager, up to the <a href="https://` + host + `/confluence/pages/viewpage.action?spaceKey=KB&amp;pageId=77">limits</a>.</p>`}}
+	mu.Unlock()
+	ai.mu.Lock()
+	ai.rest = []string{string(collated), twoEntries, `{"done": true, "reason": "Saved."}`}
+	ai.prompts = nil
+	ai.mu.Unlock()
+	res = run(map[string]string{"site": "https://" + host + "/confluence/", "auth": "Personal access token (Data Center or Server)"})
+	mu.Lock()
+	all = strings.Join(asked, "\n")
+	mu.Unlock()
+	if strings.Contains(all, "/wiki/") || !strings.Contains(all, "/confluence/rest/api/content/77?") {
+		t.Errorf("Data Center is asked under its own path, the pageId link followed:\n%s", all)
+	}
+	ai.mu.Lock()
+	prompts = append([]string(nil), ai.prompts...)
+	ai.mu.Unlock()
+	if p := strings.Join(prompts, "\n"); !strings.Contains(p, "=== SOURCE: Limits | https://"+host+"/confluence/spaces/KB/pages/77 |") {
+		t.Errorf("a Data Center page's link is under its address:\n%.3000s", p)
+	}
+	if report := res.Outputs[len(res.Outputs)-1].Content; !strings.Contains(report, "Pages that matched: 2") {
+		t.Errorf("%s", report)
 	}
 }

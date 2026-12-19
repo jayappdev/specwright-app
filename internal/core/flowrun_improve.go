@@ -87,6 +87,11 @@ func (h *Hub) runImprove(ctx context.Context, root string, fr *flowRun, n *flow.
 		res := pairedResult{Out: p.check, Err: p.toolErr}
 		if !p.after {
 			res.Out = p.result
+		} else if p.toolErr != "" {
+			// You accepted a result the tool still refused: the steps after
+			// it (a report, say) get what the tool said, not an empty
+			// answer that looks like success.
+			res.Out = strings.TrimSpace(p.check + "\n\n" + toolTitle(p.t) + " did not accept it: " + p.toolErr)
 		}
 		fr.Mu.Lock()
 		if fr.Paired == nil {
@@ -187,6 +192,13 @@ func (h *Hub) runImprove(ctx context.Context, root string, fr *flowRun, n *flow.
 			case "edit":
 				h.learnFromEdit(fr, n.ID, final, dec.Output) // a small correction is a lesson (lessons.go)
 				h.improveNote(fr, n.ID, fmt.Sprintf("Edited by you after round %d", round))
+				if p.after && dec.Output != p.result {
+					// The tool's last run was for the result before your
+					// edit: run it on what goes on, so that its output (a
+					// save, a check) is for your version.
+					p.result = dec.Output
+					h.improveCheck(ctx, root, fr, p, d, nil)
+				}
 				return dec.Output, u, nil
 			case "stop":
 				return "", u, errFlowStopped
@@ -410,6 +422,9 @@ func (h *Hub) improvePrompt(fr *flowRun, p *improvePair, d flow.Data, round, lim
 	var b strings.Builder
 	if p.after {
 		fmt.Fprintf(&b, "You are improving a result until it is good enough. You produced it; %s checked it. This is round %d of at most %d.\n", toolTitle(t), round, limit)
+		// An agent that has tools of its own otherwise looks for this one,
+		// says it cannot find it, and spends the round on that.
+		fmt.Fprintf(&b, "You do not run %s yourself, and need no tool to judge: the flow ran it on your result, and what it found is below. Judge from that; the flow runs it again on the result you reply with.\n", toolTitle(t))
 		b.WriteString("\n## The task\n" + flow.Render(n.Prompt, d) + "\n")
 	} else {
 		fmt.Fprintf(&b, "You are improving the result of the tool %s until it is good enough: judge its result and, when it is not good enough, change how the tool is run. This is round %d of at most %d.\n", toolTitle(t), round, limit)

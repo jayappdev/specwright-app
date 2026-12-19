@@ -293,22 +293,33 @@ unzipped folder; **Copy the commands** copies them.
 
 ## Reading and writing Confluence with a flow
 
-Two ready-made flows read Confluence Cloud pages into knowledge and write
+Two ready-made flows read Confluence pages (Cloud, Data Center or Server)
+into knowledge and write
 knowledge to Confluence pages, both in the format above. They are in the
 repository's `examples/flows` folder; bring one in with **⋯ › Import a
 flow…** in Flows. Each carries a skill, *Confluence knowledge*, that every
 AI step in it follows.
 
-First, once: make an API token at id.atlassian.com (Security › API
-tokens), then in **Settings › Secrets** add a secret named
-`CONFLUENCE_AUTH` whose value is your email, a colon and the token
-(`you@company.com:token`). The flows send it only to your Confluence site,
-over https; it is never in the flow file or shown to the AI.
+First, once, in **Settings › Secrets** add a secret named
+`CONFLUENCE_AUTH`:
+
+- **Confluence Cloud**: make an API token at id.atlassian.com (Security ›
+  API tokens); the secret's value is your email, a colon and the token
+  (`you@company.com:token`). Leave **How you sign in** at *Email and API
+  token*.
+- **Confluence Data Center or Server**: make a personal access token in
+  Confluence (your profile › Personal Access Tokens); the secret's value
+  is the token alone. Set **How you sign in** to *Personal access token*.
+
+The flows send it only to your Confluence site, over https; it is never in
+the flow file or shown to the AI. Give the site as its address:
+`yourcompany.atlassian.net` for Cloud (the flows add `/wiki`), or your
+Data Center's address with any path before `/rest`
+(`confluence.yourcompany.com`, `yourcompany.com/confluence`).
 
 - **Confluence: collate a topic into knowledge**
   (`confluence-read.flow.json`): for a topic whose information is
-  scattered over a Confluence site. Give the site
-  (`yourcompany.atlassian.net`), the topic ("refund rules"), any other
+  scattered over a Confluence site. Give the site, the topic ("refund rules"), any other
   words for it, and the spaces to search (or none, for every space you can
   read). The flow:
   1. has the AI widen the search: the other words pages use for it
@@ -325,17 +336,27 @@ over https; it is never in the flow file or shown to the AI.
   4. reads the pages under the ones the search found: their child pages,
      and pages further down that mention the topic (at most **Pages under
      them**; 0 for none);
-  5. takes the parts about the topic out of each page, with its source and
+  5. reads any **Other websites to research** you give (addresses of
+     pages, one per line: a supplier's documentation, a regulator's
+     page), and the pages of the same sites they link to about the topic
+     (at most **Pages from the websites' links**). It reads them as text,
+     sends them no secret, and treats what they say as a source like any
+     Confluence page: where a website and Confluence disagree, the report
+     lists it;
+  6. takes the parts about the topic out of each page, with its source and
      how it was found;
-  6. collates them into knowledge entries that follow the template packs
+  7. collates them into knowledge entries that follow the template packs
      (see Knowledge entries above): organised by the topic, not by page,
      one topic per entry, each of the type that fits it (a policy, a
      process, a system, a term…), every fact once, and under each entry's
      **Sources** the pages it comes from;
-  7. saves the entries into the knowledge base you name (made when new)
+  8. saves the entries into the knowledge base you name (made when new)
      and indexes it. The app checks every entry against its template
      first: what it refuses goes back to the AI with what to fix, for up
      to three rounds, and the run stops for you to check the entries.
+     If you edit them there, your version is checked and saved; if you
+     approve entries the app still refuses, none is saved and the report
+     says what to fix.
 
   The report lists the places where pages disagree and the open
   questions to ask the owners. The entries are drafts until you set them

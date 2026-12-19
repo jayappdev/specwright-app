@@ -2555,6 +2555,10 @@ export const BUILTINS = [
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "as_text": {
+          "description": "Web pages: give each HTML answer as its readable text (body), with its title and its links (links: [{text, url}], absolute)",
+          "type": "boolean"
+        },
         "auth_scheme": {
           "description": "Bearer (default), Basic, Token or header:X-Api-Key",
           "type": "string"

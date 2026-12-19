@@ -6,7 +6,7 @@
     "version": 1,
     "id": "confluence-write",
     "name": "Confluence: write a knowledge page",
-    "description": "Turns a document from the project into a Confluence Cloud page in the knowledge skill's format (page properties, an index of its sections, business or technical sections), then creates the page or updates the one it made before.",
+    "description": "Turns a document from the project into a Confluence (Cloud, Data Center or Server) page in the knowledge skill's format (page properties, an index of its sections, business or technical sections), then creates the page or updates the one it made before.",
     "group": "Knowledge",
     "tags": [
       "confluence",
@@ -18,7 +18,18 @@
         "label": "Confluence site",
         "type": "text",
         "required": true,
-        "description": "Your Atlassian site, e.g. yourcompany.atlassian.net"
+        "description": "Your Confluence's address. Cloud: yourcompany.atlassian.net. Data Center or Server: its address with any path before /rest, e.g. confluence.yourcompany.com or yourcompany.com/confluence"
+      },
+      {
+        "name": "auth",
+        "label": "How you sign in",
+        "type": "choice",
+        "default": "Email and API token (Confluence Cloud)",
+        "options": [
+          "Email and API token (Confluence Cloud)",
+          "Personal access token (Data Center or Server)"
+        ],
+        "description": "Cloud: your email and an API token. Data Center or Server: a personal access token from your profile in Confluence"
       },
       {
         "name": "space",
@@ -66,7 +77,7 @@
         "type": "text",
         "required": true,
         "default": "CONFLUENCE_AUTH",
-        "description": "The secret's name, not the token: keep CONFLUENCE_AUTH and put your-email:your-api-token in a secret of that name under Settings › Secrets"
+        "description": "The secret's name, not the token: keep CONFLUENCE_AUTH and, under Settings › Secrets, give it your-email:your-api-token (Cloud) or the personal access token alone (Data Center or Server)"
       }
     ],
     "context": {},
@@ -83,6 +94,16 @@
         "title": "Inputs",
         "x": 40,
         "y": 200
+      },
+      {
+        "id": "site",
+        "type": "transform",
+        "title": "Where Confluence is",
+        "x": 40,
+        "y": 440,
+        "note": "Works out the address of the site's REST API (Cloud adds /wiki) and how to sign in, from the site and How you sign in.",
+        "op": "jsonata",
+        "expr": "(\n  $address := $replace($replace($replace($trim($string($inputs.site)), /^https?:\\/\\//, \"\"), /[\\s\"\\\\]/, \"\"), /\\/+$/, \"\");\n  $host := $substringBefore($address, \"/\");\n  {\n    \"base\": \"https://\" \u0026 $address \u0026 (($address = $host and $contains($host, \".atlassian.net\")) ? \"/wiki\" : \"\"),\n    \"host\": $host,\n    \"scheme\": $contains($string($inputs.auth), \"Personal access token\") ? \"Bearer\" : \"Basic\"\n  }\n)"
       },
       {
         "id": "read",
@@ -154,12 +175,12 @@
         "retryDelay": 5,
         "tool": "builtin:http_request",
         "args": {
-          "auth_scheme": "Basic",
+          "auth_scheme": "{{site.buffer_output.json.scheme}}",
           "auth_secret": "{{inputs.secret}}",
           "format": "json",
           "method": "GET",
           "query": "{{lookup.buffer_output}}",
-          "url": "https://{{inputs.site}}/wiki/rest/api/content"
+          "url": "{{site.buffer_output.json.base}}/rest/api/content"
         }
       },
       {
@@ -169,8 +190,8 @@
         "x": 880,
         "y": 200,
         "op": "jsonata",
-        "expr": "(\n  $found := existing.json.results[0];\n  $managed := \"kb-managed\" in $found.metadata.labels.results.name;\n  $type := $lowercase($replace(page.type, /[^A-Za-z0-9]+/, \"-\"));\n  $labels := [\n    {\"prefix\": \"global\", \"name\": \"kb-managed\"},\n    {\"prefix\": \"global\", \"name\": \"kb-kind-\" \u0026 page.kind},\n    {\"prefix\": \"global\", \"name\": \"kb-type-\" \u0026 $type}\n  ];\n  $not(existing.ok) ? $error(\"Confluence answered \" \u0026 $string(existing.status) \u0026 \" when looking for the page: check the site, the space key and the secret\") :\n  ($found and $not($managed)) ? $error(\"A page named \\\"\" \u0026 $inputs.title \u0026 \"\\\" is already in \" \u0026 $inputs.space \u0026 \" and was not made by this flow (it has no kb-managed label): give another title, or add the label kb-managed to that page to let the flow update it\") :\n  {\n    \"method\": $found ? \"PUT\" : \"POST\",\n    \"url\": \"https://\" \u0026 $inputs.site \u0026 \"/wiki/rest/api/content\" \u0026 ($found ? \"/\" \u0026 $found.id : \"\"),\n    \"body\": $merge([\n      {\n        \"type\": \"page\",\n        \"title\": $inputs.title,\n        \"space\": {\"key\": $inputs.space},\n        \"body\": {\"storage\": {\"value\": page.storage, \"representation\": \"storage\"}},\n        \"metadata\": {\"labels\": $labels}\n      },\n      $found ? {\"version\": {\"number\": $found.version.number + 1, \"message\": \"Updated by the Confluence knowledge flow\"}} : {},\n      ($inputs.parent_id and $not($found)) ? {\"ancestors\": [{\"id\": $inputs.parent_id}]} : {}\n    ])\n  }\n)",
-        "source": "{\"page\": {{page.buffer_output}}, \"existing\": {{existing.buffer_output}}}"
+        "expr": "(\n  $found := existing.json.results[0];\n  $managed := \"kb-managed\" in $found.metadata.labels.results.name;\n  $type := $lowercase($replace(page.type, /[^A-Za-z0-9]+/, \"-\"));\n  $labels := [\n    {\"prefix\": \"global\", \"name\": \"kb-managed\"},\n    {\"prefix\": \"global\", \"name\": \"kb-kind-\" \u0026 page.kind},\n    {\"prefix\": \"global\", \"name\": \"kb-type-\" \u0026 $type}\n  ];\n  $not(existing.ok) ? $error(\"Confluence answered \" \u0026 $string(existing.status) \u0026 \" when looking for the page: check the site, the space key and the secret\") :\n  ($found and $not($managed)) ? $error(\"A page named \\\"\" \u0026 $inputs.title \u0026 \"\\\" is already in \" \u0026 $inputs.space \u0026 \" and was not made by this flow (it has no kb-managed label): give another title, or add the label kb-managed to that page to let the flow update it\") :\n  {\n    \"method\": $found ? \"PUT\" : \"POST\",\n    \"url\": site.base \u0026 \"/rest/api/content\" \u0026 ($found ? \"/\" \u0026 $found.id : \"\"),\n    \"body\": $merge([\n      {\n        \"type\": \"page\",\n        \"title\": $inputs.title,\n        \"space\": {\"key\": $inputs.space},\n        \"body\": {\"storage\": {\"value\": page.storage, \"representation\": \"storage\"}},\n        \"metadata\": {\"labels\": $labels}\n      },\n      $found ? {\"version\": {\"number\": $found.version.number + 1, \"message\": \"Updated by the Confluence knowledge flow\"}} : {},\n      ($inputs.parent_id and $not($found)) ? {\"ancestors\": [{\"id\": $inputs.parent_id}]} : {}\n    ])\n  }\n)",
+        "source": "{\"page\": {{page.buffer_output}}, \"existing\": {{existing.buffer_output}}, \"site\": {{site.buffer_output}}}"
       },
       {
         "id": "send",
@@ -180,7 +201,7 @@
         "y": 200,
         "tool": "builtin:http_request",
         "args": {
-          "auth_scheme": "Basic",
+          "auth_scheme": "{{site.buffer_output.json.scheme}}",
           "auth_secret": "{{inputs.secret}}",
           "format": "json",
           "json": "{{request.buffer_output.json.body}}",
@@ -196,7 +217,8 @@
         "x": 1440,
         "y": 200,
         "op": "jsonata",
-        "expr": "ok ? {\"link\": \"https://\" \u0026 $inputs.site \u0026 \"/wiki\" \u0026 json._links.webui, \"version\": json.version.number} : $error(\"Confluence did not save the page (\" \u0026 $string(status) \u0026 \"): \" \u0026 $substring($string(json ? json : body), 0, 400))"
+        "expr": "r.ok ? {\"link\": site.base \u0026 r.json._links.webui, \"version\": r.json.version.number} : $error(\"Confluence did not save the page (\" \u0026 $string(r.status) \u0026 \"): \" \u0026 $substring($string(r.json ? r.json : r.body), 0, 400))",
+        "source": "{\"r\": {{send.buffer_output}}, \"site\": {{site.buffer_output}}}"
       },
       {
         "id": "report",
@@ -224,6 +246,10 @@
       },
       {
         "from": "start",
+        "to": "site"
+      },
+      {
+        "from": "site",
         "to": "lookup"
       },
       {
