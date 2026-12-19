@@ -14,12 +14,17 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"workflowstudio/internal/htmlsel"
 	"workflowstudio/internal/texttpl"
+	"workflowstudio/internal/textutil"
+
+	"golang.org/x/net/html"
 )
 
 const (
@@ -29,17 +34,25 @@ const (
 
 // BatchItem is one request's outcome.
 type BatchItem struct {
-	Index    int    `json:"index"`
-	ID       any    `json:"id,omitempty"`
-	Method   string `json:"method"`
-	URL      string `json:"url"`
-	Status   int    `json:"status,omitempty"`
-	OK       bool   `json:"ok"`
-	JSON     any    `json:"json,omitempty"`
-	Body     string `json:"body,omitempty"`
-	Error    string `json:"error,omitempty"`
-	Attempts int    `json:"attempts"`
-	MS       int64  `json:"ms"`
+	Index    int         `json:"index"`
+	ID       any         `json:"id,omitempty"`
+	Method   string      `json:"method"`
+	URL      string      `json:"url"`
+	Status   int         `json:"status,omitempty"`
+	OK       bool        `json:"ok"`
+	JSON     any         `json:"json,omitempty"`
+	Body     string      `json:"body,omitempty"`
+	Title    string      `json:"title,omitempty"` // with as_text, of an HTML answer
+	Links    []BatchLink `json:"links,omitempty"` // with as_text: the page's links, absolute
+	Error    string      `json:"error,omitempty"`
+	Attempts int         `json:"attempts"`
+	MS       int64       `json:"ms"`
+}
+
+// BatchLink is a link on a page http_batch read as text.
+type BatchLink struct {
+	Text string `json:"text,omitempty"`
+	URL  string `json:"url"`
 }
 
 // BatchResult is what http_batch did.
@@ -273,6 +286,7 @@ func httpBatch(ctx context.Context, b *Box, a args) (string, error) {
 	total := time.Duration(a.num("total_timeout_seconds", 600, 10, 3600)) * time.Second
 	perItem := a.num("max_chars", 4000, 200, 200000)
 	fields := a.strs("fields")
+	asText := a.flag("as_text")
 	lim := &limiter{}
 	if rate, ok := a["rate"].(float64); ok && rate > 0 {
 		lim.gap = time.Duration(float64(time.Second) / min(rate, 100))
@@ -299,7 +313,7 @@ func httpBatch(ctx context.Context, b *Box, a args) (string, error) {
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
-				res.Results[i] = b.batchOne(ctx, reqs[i], i, lim, retries, timeout, perItem, fields, budget)
+				res.Results[i] = b.batchOne(ctx, reqs[i], i, lim, retries, timeout, perItem, fields, asText, budget)
 			}
 		}()
 	}
@@ -364,7 +378,7 @@ func retryable(method string, status int, err error) bool {
 	return err != nil || status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout
 }
 
-func (b *Box) batchOne(ctx context.Context, r args, i int, lim *limiter, retries int, timeout time.Duration, perItem int, fields []string, budget func(int) bool) BatchItem {
+func (b *Box) batchOne(ctx context.Context, r args, i int, lim *limiter, retries int, timeout time.Duration, perItem int, fields []string, asText bool, budget func(int) bool) BatchItem {
 	item := BatchItem{Index: i, ID: r["id"], Method: methodOf(r), URL: r.str("url")}
 	start := time.Now()
 	defer func() { item.MS = time.Since(start).Milliseconds() }()
@@ -407,6 +421,12 @@ func (b *Box) batchOne(ctx context.Context, r args, i int, lim *limiter, retries
 			}
 		} else {
 			text := string(data)
+			if asText && looksHTML(data) {
+				// A web page as its readable text, its title and its links,
+				// for a flow that reads sites rather than calling an API.
+				item.Title, text = htmlToText(text)
+				item.Links = pageLinks(data, item.URL, batchMaxLinks)
+			}
 			if isBinary(data) {
 				text = fmt.Sprintf("(%s of binary content)", human(int64(len(data))))
 			}
@@ -487,4 +507,50 @@ func batchText(r BatchResult) string {
 		s.WriteString("Note: " + r.Note + ".\n")
 	}
 	return strings.TrimRight(s.String(), "\n")
+}
+
+// batchMaxLinks: the most links as_text gives for one page.
+const batchMaxLinks = 300
+
+// looksHTML: whether an answer is an HTML page.
+func looksHTML(data []byte) bool {
+	head := strings.ToLower(string(data[:min(len(data), 1024)]))
+	return strings.Contains(head, "<html") || strings.Contains(head, "<!doctype html") || strings.Contains(head, "<body") || strings.Contains(head, "<head")
+}
+
+// pageLinks gives a page's http(s) links, made absolute against its
+// address, each once, at most max, with their text.
+func pageLinks(data []byte, base string, max int) []BatchLink {
+	doc, err := html.Parse(strings.NewReader(string(data)))
+	if err != nil {
+		return nil
+	}
+	from, err := url.Parse(base)
+	if err != nil {
+		return nil
+	}
+	var out []BatchLink
+	seen := map[string]bool{}
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if len(out) >= max {
+			return
+		}
+		if n.Type == html.ElementNode && n.Data == "a" {
+			if href, ok := htmlsel.Attr(n, "href"); ok {
+				if u, err := from.Parse(strings.TrimSpace(href)); err == nil && (u.Scheme == "http" || u.Scheme == "https") {
+					u.Fragment = ""
+					if k := u.String(); !seen[k] {
+						seen[k] = true
+						out = append(out, BatchLink{Text: textutil.Clip(strings.Join(strings.Fields(htmlsel.Text(n)), " "), 120), URL: k})
+					}
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	return out
 }

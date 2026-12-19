@@ -175,7 +175,7 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	none := `{"count": 0, "results": []}`
 	deeper := `{"results": [{"id": "page 77", "ok": true, "status": 200, "json": ` + page("77", "Limits", "<p>Max 2000 EUR.</p>") + `}]}`
 	under := `{"results": [{"id": "under the pages found", "ok": true, "status": 200, "json": {"results": [` + page("12", "Refunds in shops", "<p>Cash only.</p>") + `, ` + page("9", "Refund approval", "") + `]}}]}`
-	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "fetch": fetched, "follow1": followed, "follow2": deeper, "follow3": none, "under": under}})
+	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "fetch": fetched, "follow1": followed, "follow2": deeper, "follow3": none, "under": under, "web": none, "webmore": none}})
 	all := parse(out)
 	ps, _ := all["pages"].([]any)
 	if errText != "" || all["searched"] != 2.0 || all["linked"] != 2.0 || all["under"] != 1.0 || len(ps) != 5 {
@@ -194,6 +194,58 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	}
 	if out, _ = preview(read, "block", flow.Data{Inputs: in, Steps: map[string]string{"extract": `{"relevant": false, "about": "card fees", "notes": ""}`}, Item: item}); !strings.HasPrefix(out, "=== NOT ABOUT IT: Refund approval") {
 		t.Fatal(out)
+	}
+
+	// other websites: the addresses you gave (a bare one gets https, a
+	// comment line is skipped), their pages about the topic on the same
+	// sites, and each page as a source with the date it was read
+	in["websites"] = "docs.supplier.com/refunds\n# a note\n https://regulator.example.org/rules \nftp://nope\ndocs.supplier.com/refunds"
+	out, errText = preview(read, "sites", flow.Data{Inputs: in})
+	if sr := mustJSON(parse(out)["requests"]); errText != "" || sr != `[{"id":"https://docs.supplier.com/refunds","url":"https://docs.supplier.com/refunds"},{"id":"https://regulator.example.org/rules","url":"https://regulator.example.org/rules"}]` {
+		t.Fatal(out, errText)
+	}
+	in["websites"] = ""
+	if out, _ = preview(read, "sites", flow.Data{Inputs: in}); !strings.Contains(out, `"requests": []`) {
+		t.Fatal(out)
+	}
+	web := `{"results": [{"id": "https://docs.supplier.com/refunds", "url": "https://docs.supplier.com/refunds", "ok": true, "status": 200, "title": "Supplier refunds", "body": "Refunds take 10 days.", "links": [
+		{"text": "Refund window explained", "url": "https://docs.supplier.com/window"},
+		{"text": "Pricing", "url": "https://docs.supplier.com/pricing"},
+		{"text": "More", "url": "https://docs.supplier.com/refunds-faq"},
+		{"text": "Refunds elsewhere", "url": "https://other.example.com/refunds"},
+		{"text": "Back", "url": "https://docs.supplier.com/refunds"}]},
+		{"id": "https://down.example.com", "url": "https://down.example.com", "ok": false, "status": 503}]}`
+	in["web_links"] = "5"
+	out, errText = preview(read, "weblinks", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "web": web}})
+	if wl := mustJSON(parse(out)["requests"]); errText != "" || !strings.Contains(wl, "/window") || !strings.Contains(wl, "/refunds-faq") ||
+		strings.Contains(wl, "pricing") || strings.Contains(wl, "other.example.com") || strings.Contains(wl, `"https://docs.supplier.com/refunds"`) {
+		t.Fatal(out, errText)
+	}
+	in["web_links"] = "0"
+	if out, _ = preview(read, "weblinks", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "web": web}}); !strings.Contains(out, `"requests": []`) {
+		t.Fatal(out)
+	}
+	more := `{"results": [{"id": "https://docs.supplier.com/window", "url": "https://docs.supplier.com/window", "ok": true, "status": 200, "body": "Thirty days."}]}`
+	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "fetch": fetched, "follow1": none, "follow2": none, "follow3": none, "under": none, "web": web, "webmore": more}})
+	all = parse(out)
+	ps, _ = all["pages"].([]any)
+	if errText != "" || all["web"] != 2.0 || len(ps) != 4 {
+		t.Fatal(out, errText)
+	}
+	if w := ps[2].(map[string]any); w["title"] != "Supplier refunds" || w["link"] != "https://docs.supplier.com/refunds" || w["via"] != "a website you named" || w["space"] != "docs.supplier.com" || w["body"] != "Refunds take 10 days." {
+		t.Fatal(w)
+	}
+	if w := ps[3].(map[string]any); w["title"] != "https://docs.supplier.com/window" || w["via"] != "a link on a website you named" {
+		t.Fatal(w)
+	}
+	out, errText = preview(read, "block", flow.Data{Inputs: in, Steps: map[string]string{"extract": `{"relevant": true, "about": "window", "notes": "## Window"}`}, Item: mustJSON(ps[2])})
+	if errText != "" || !strings.HasPrefix(out, "=== SOURCE: Supplier refunds | https://docs.supplier.com/refunds | web page, read 20") || !strings.Contains(out, "| found by a website you named") {
+		t.Fatalf("%q %s", out, errText)
+	}
+	for _, step := range []string{"web", "webmore"} {
+		if a := read.Flow.Node(step).Args; a["auth_secret"] != "" || a["as_text"] != "true" {
+			t.Errorf("%s: no secret goes to other websites, and pages are read as text: %v", step, a)
+		}
 	}
 
 	// writing: a new page, an update of one it made, and a page it did not make

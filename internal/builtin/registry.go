@@ -570,6 +570,7 @@ var registry = []Tool{
 			"rate":            p("number", "At most this many requests a second"),
 			"retries":         p("integer", "Tries again after a network error or a busy server (default 2)"),
 			"fields":          arr(p("string", "path"), "Keep only these parts of each JSON answer, e.g. id, status, data.price"),
+			"as_text":         p("boolean", "Web pages: give each HTML answer as its readable text (body), with its title and its links (links: [{text, url}], absolute)"),
 			"max_chars":       p("integer", "Per answer (default 4000)"),
 			"timeout_seconds": p("integer", "Per request (default 30)"),
 			"format":          map[string]any{"type": "string", "enum": []string{"json", "text"}, "description": "json (default): {count, ok, failed, results: [{index, id, url, status, ok, json or body, error, attempts}]}; text: a line each"},

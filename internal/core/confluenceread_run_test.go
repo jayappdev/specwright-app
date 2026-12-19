@@ -38,7 +38,7 @@ func (a *pageAI) Run(_ context.Context, r agent.Request, _ func(agent.Event)) (a
 	if strings.Contains(r.Prompt, "List the searches to run") {
 		return agent.Result{Text: a.terms}, nil
 	}
-	if strings.Contains(r.Prompt, "The input is one Confluence page") {
+	if strings.Contains(r.Prompt, "The input is one page, ") {
 		for title, reply := range a.extract {
 			if strings.Contains(r.Prompt, `page, "`+title+`"`) {
 				return agent.Result{Text: reply}, nil
@@ -77,10 +77,29 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var asked []string
+	leaked := false
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		asked = append(asked, r.URL.Path+"?"+r.URL.RawQuery)
 		mu.Unlock()
+		// Another website, under /site: public pages, which must never get
+		// the Confluence secret.
+		if strings.HasPrefix(r.URL.Path, "/site/") {
+			if r.Header.Get("Authorization") != "" {
+				leaked = true
+			}
+			w.Header().Set("Content-Type", "text/html")
+			switch r.URL.Path {
+			case "/site/refunds":
+				_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><title>Supplier refunds</title></head><body><p>Suppliers refund within 10 days.</p>
+<a href="refund-window">The refund window</a> <a href="/site/pricing">Pricing</a></body></html>`))
+			case "/site/refund-window":
+				_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><title>Supplier refund window</title></head><body><p>Claims after 60 days are refused.</p></body></html>`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+			return
+		}
 		// Cloud answers under /wiki and takes email:token as Basic; Data
 		// Center answers under its own path and takes a personal access
 		// token as Bearer.
@@ -153,10 +172,12 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	ai := &pageAI{
 		terms: `{"terms": ["refund window"], "labels": []}`,
 		extract: map[string]string{
-			"Refunds":          part("Refund window", "Within 30 days."),
-			"Refund approval":  part("Approval", "Over 500 EUR needs a manager."),
-			"Limits":           part("Limits", "At most 2000 EUR."),
-			"Refunds in shops": part("In shops", "Cash refunds only in shops."),
+			"Refunds":                part("Refund window", "Within 30 days."),
+			"Refund approval":        part("Approval", "Over 500 EUR needs a manager."),
+			"Limits":                 part("Limits", "At most 2000 EUR."),
+			"Refunds in shops":       part("In shops", "Cash refunds only in shops."),
+			"Supplier refunds":       part("Suppliers", "Suppliers refund within 10 days."),
+			"Supplier refund window": part("Supplier window", "Claims after 60 days are refused."),
 		},
 		rest: []string{string(collated), twoEntries, `{"done": true, "reason": "Saved."}`},
 	}
@@ -166,7 +187,7 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	h.mu.Unlock()
 
 	// You approve the steps that call Confluence once, as in the app.
-	if _, err := h.ApproveFlowCommands(st.Flow.ID, []string{"search", "fetch", "follow1", "follow2", "follow3", "under"}); err != nil {
+	if _, err := h.ApproveFlowCommands(st.Flow.ID, []string{"search", "fetch", "follow1", "follow2", "follow3", "under", "web", "webmore"}); err != nil {
 		t.Fatal(err)
 	}
 	run := func(more map[string]string) FlowRunState {
@@ -185,7 +206,7 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 		}
 		return res
 	}
-	res := run(nil)
+	res := run(map[string]string{"websites": "https://" + host + "/site/refunds"})
 
 	// what was asked of Confluence: the searches, the pages, a link from a
 	// found page, a link from that one, and the pages under the found ones;
@@ -218,15 +239,23 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 	var collate string
 	extracts := 0
 	for _, p := range prompts {
-		if strings.Contains(p, "The input is one Confluence page") {
+		if strings.Contains(p, "The input is one page, ") {
 			extracts++
 		}
-		if strings.Contains(p, "Collate what the Confluence pages say") {
+		if strings.Contains(p, "Collate what the pages (Confluence, and any other websites) say") {
 			collate = p
 		}
 	}
-	if extracts != 5 {
-		t.Errorf("%d pages had their part taken out, want 5", extracts)
+	if extracts != 7 {
+		t.Errorf("%d pages had their part taken out, want 7 (5 from Confluence, 2 from the website)", extracts)
+	}
+	mu.Lock()
+	if leaked {
+		t.Error("the Confluence secret went to another website")
+	}
+	mu.Unlock()
+	if !strings.Contains(all, "/site/refund-window?") || strings.Contains(all, "/site/pricing") {
+		t.Errorf("the website's page about the topic is read, not its others:\n%s", all)
 	}
 	for _, want := range []string{
 		"=== SOURCE: Refunds | https://" + host + "/wiki/spaces/KB/pages/1 | version 4 of 2026-12-01 | found by the search",
@@ -235,6 +264,10 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 		"=== SOURCE: Refunds in shops | https://" + host + "/wiki/spaces/KB/pages/12 | version 4 of 2026-12-01 | found by being under a page the search found",
 		"=== NOT ABOUT IT: Returns FAQ",
 		"At most 2000 EUR.",
+		"=== SOURCE: Supplier refunds | https://" + host + "/site/refunds | web page, read 20",
+		"| found by a website you named\n\n## Suppliers\nSuppliers refund within 10 days.",
+		"=== SOURCE: Supplier refund window | https://" + host + "/site/refund-window | web page, read 20",
+		"| found by a link on a website you named",
 	} {
 		if !strings.Contains(collate, want) {
 			t.Errorf("the collate step's input lacks %q:\n%.4000s", want, collate)
@@ -247,7 +280,7 @@ func TestConfluenceReadFlowRunsAgainstConfluence(t *testing.T) {
 		t.Fatalf("%+v", entries)
 	}
 	report := res.Outputs[len(res.Outputs)-1].Content
-	for _, want := range []string{"Pages that matched: 2", "read the best 2, 2 more that they link to (up to 2 steps away), and 1 under them", "Refund knowledge", "Who approves late refunds"} {
+	for _, want := range []string{"Pages that matched: 2", "read the best 2, 2 more that they link to (up to 2 steps away), and 1 under them", "Other websites: read 2 pages", "Refund knowledge", "Who approves late refunds"} {
 		if !strings.Contains(report, want) {
 			t.Errorf("the report lacks %q:\n%s", want, report)
 		}

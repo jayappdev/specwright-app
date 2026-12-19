@@ -336,14 +336,21 @@ Data Center's address with any path before `/rest`
   4. reads the pages under the ones the search found: their child pages,
      and pages further down that mention the topic (at most **Pages under
      them**; 0 for none);
-  5. takes the parts about the topic out of each page, with its source and
+  5. reads any **Other websites to research** you give (addresses of
+     pages, one per line: a supplier's documentation, a regulator's
+     page), and the pages of the same sites they link to about the topic
+     (at most **Pages from the websites' links**). It reads them as text,
+     sends them no secret, and treats what they say as a source like any
+     Confluence page: where a website and Confluence disagree, the report
+     lists it;
+  6. takes the parts about the topic out of each page, with its source and
      how it was found;
-  6. collates them into knowledge entries that follow the template packs
+  7. collates them into knowledge entries that follow the template packs
      (see Knowledge entries above): organised by the topic, not by page,
      one topic per entry, each of the type that fits it (a policy, a
      process, a system, a term…), every fact once, and under each entry's
      **Sources** the pages it comes from;
-  7. saves the entries into the knowledge base you name (made when new)
+  8. saves the entries into the knowledge base you name (made when new)
      and indexes it. The app checks every entry against its template
      first: what it refuses goes back to the AI with what to fix, for up
      to three rounds, and the run stops for you to check the entries.

@@ -45,6 +45,12 @@ func TestHTTPBatch(t *testing.T) {
 		case "/text":
 			_, _ = w.Write([]byte("plain words"))
 			return
+		case "/docs/page":
+			_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><title>Refund rules</title><script>var x = 1;</script></head><body>
+<h1>Refunds</h1><p>Within 30 days.</p>
+<a href="limits#top">The <b>limits</b></a> <a href="/docs/page">again</a> <a href="https://other.example.com/x">elsewhere</a> <a href="mailto:a@b.c">mail</a> <a href="limits">dup</a>
+</body></html>`))
+			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"path": "` + r.URL.Path + `", "auth": "` + r.Header.Get("Authorization") + `", "body": ` + firstStr(string(body), "null") + `, "data": {"price": 4, "skip": "x"}}`))
@@ -92,6 +98,21 @@ func TestHTTPBatch(t *testing.T) {
 	out := call(t, b, "http_batch", map[string]any{"requests": []any{srv.URL + "/a", srv.URL + "/down"}, "retries": 0, "format": "text"})
 	if !strings.HasPrefix(out, "2 requests: 1 ok, 1 failed.\n1. GET "+srv.URL+"/a → 200 OK\n2. GET "+srv.URL+"/down → answered 503") {
 		t.Fatalf("text:\n%s", out)
+	}
+
+	// web pages as text: readable text, the title, and the links made
+	// absolute, each once, without mail links or the page's scripts
+	var pg BatchResult
+	if err := json.Unmarshal([]byte(call(t, b, "http_batch", map[string]any{"requests": []any{srv.URL + "/docs/page", srv.URL + "/text"}, "as_text": true})), &pg); err != nil {
+		t.Fatal(err)
+	}
+	p := pg.Results[0]
+	if p.Title != "Refund rules" || !strings.Contains(p.Body, "Within 30 days.") || strings.Contains(p.Body, "var x") ||
+		len(p.Links) != 3 || p.Links[0] != (BatchLink{Text: "The limits", URL: srv.URL + "/docs/limits"}) || p.Links[1].URL != srv.URL+"/docs/page" || p.Links[2].URL != "https://other.example.com/x" {
+		t.Fatalf("%+v", p)
+	}
+	if q := pg.Results[1]; q.Body != "plain words" || q.Links != nil || q.Title != "" {
+		t.Fatalf("not a page: %+v", q)
 	}
 
 	// an empty list, as a flow step gives when it has nothing to ask, sends
