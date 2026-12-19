@@ -52,6 +52,7 @@ func loadKBBuild(root, id string) kbbuild.Workspace {
 	}
 	ws.KB = id
 	ws.Settings = ws.Settings.Fixed()
+	ws.Publish = ws.Publish.Fixed()
 	if !slices.Contains(kbbuild.Steps, ws.Step) {
 		ws.Step = "sources"
 	}
@@ -152,6 +153,11 @@ func (h *Hub) kbBuildState(root, id string, ws kbbuild.Workspace) (KBBuildState,
 	docs, err := h.kbBuildDocs(id, kbDocSource(kb, h.kbIndexDir(root, id)))
 	if err != nil {
 		return st, err
+	}
+	// the drafts Publish saved into this knowledge base are what the
+	// builder made, not something to build from again
+	if ws.Published.KB == id && len(ws.Published.Files) > 0 {
+		docs = slices.DeleteFunc(docs, func(d kbbuild.Doc) bool { return slices.Contains(ws.Published.Files, d.Name) })
 	}
 	g := kbbuild.Gather(ws, st.Sources, docs)
 	st.Gathered = &g

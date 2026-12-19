@@ -7943,6 +7943,187 @@ export function createMockBackend(methods) {
       persist();
       return api.KnowledgeBuild(id);
     },
+    // Publish (core kbpublish.go): the preview's Confluence is a list of
+    // pages by title (db.confPages); files are not written, only listed
+    async SaveKnowledgePublish(id, settings) {
+      await api.KnowledgeBuild(id);
+      db.kbBuild[id].publish = structuredClone(settings || {});
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async ChooseKnowledgePublishPath(name, kind) {
+      const base = "/Users/you/Documents/" + (slug(name) || "knowledge");
+      return kind === "folder" ? base : base + ".zip";
+    },
+    async PublishKnowledge(id, settings, dry, overwrite) {
+      const set = structuredClone(settings || {});
+      set.confluence ||= {};
+      set.connector ||= {};
+      if (!set.drafts && !set.path && !set.confluence.on && !set.connector.on)
+        throw new Error("choose where to publish");
+      await api.SaveKnowledgePublish(id, set);
+      const st = await api.KnowledgeBuild(id);
+      const kb = db.kbs.find((k) => k.id === id);
+      const at = new Date().toISOString();
+      const rep = { dry: !!dry, at, outcomes: [], counts: {}, left: [] };
+      const add = (o) => (rep.outcomes.push(o), (rep.counts[o.action] = (rep.counts[o.action] || 0) + 1));
+      const es = [];
+      for (const e of st.structure?.entries || []) {
+        if (!e.markdown)
+          rep.left.push({ entry: e.id, title: e.title, action: "skip", note: "not written yet" });
+        else if (e.block)
+          rep.left.push({
+            entry: e.id,
+            title: e.title,
+            action: "skip",
+            note: "a problem stops it being saved: fix it in Structure",
+          });
+        else es.push(e);
+      }
+      if (!es.length)
+        throw new Error("no entries are ready: write them in Structure, and fix what stops saving");
+      const ws = db.kbBuild[id];
+      const pub = structuredClone(ws.published || {});
+      if (set.drafts) {
+        let into = set.into === "new" ? "" : set.into || id;
+        const name = set.into === "new" ? set.intoName || kb.name + " entries" : "";
+        const target = into ? db.kbs.find((k) => k.id === into) : null;
+        if (into && !target)
+          add({ target: "drafts", title: into, action: "fail", note: "there is no knowledge base " + into });
+        else if (dry)
+          es.forEach((e) =>
+            add({
+              target: "drafts",
+              entry: e.id,
+              title: e.title,
+              action: "save",
+              note:
+                "as a draft in " +
+                (target
+                  ? target.id === id
+                    ? "this knowledge base"
+                    : target.name
+                  : "a new knowledge base, " + name),
+            }),
+          );
+        else {
+          const r = await api.SaveKnowledgeEntries({
+            kb: into,
+            name,
+            files: pub.kb && pub.kb === into ? pub.files : [],
+            source: kb.name,
+            markdown: es.map((e) => e.markdown.trim()).join("\n\n"),
+          });
+          pub.kb = r.kb.id;
+          pub.files = r.files;
+          es.forEach((e, i) =>
+            add({
+              target: "drafts",
+              entry: e.id,
+              title: e.title,
+              action: "save",
+              note: "as a draft in " + r.kb.name,
+              link: r.files[i] || "",
+            }),
+          );
+        }
+      }
+      if (set.path) {
+        const zip = /\.zip$/i.test(set.path);
+        es.forEach((e) =>
+          add({
+            target: "files",
+            entry: e.id,
+            title: e.title,
+            action: "write",
+            link: `${e.pack || "other"}/${e.type}/${String(e.num).padStart(3, "0")}-${slug(e.title) || "entry"}.md`,
+            note: zip ? "in " + set.path.split("/").pop() : "",
+          }),
+        );
+      }
+      if (set.confluence.on) {
+        const c = set.confluence;
+        let host = "";
+        try {
+          host = new URL(c.link).origin;
+        } catch {
+          add({
+            target: "confluence",
+            title: "Confluence",
+            action: "fail",
+            note: "paste a link to a Confluence space or page, starting with https://",
+          });
+        }
+        if (host && !c.secret)
+          add({
+            target: "confluence",
+            title: "Confluence",
+            action: "fail",
+            note: "name the secret that holds your Confluence token (Settings › Secrets)",
+          });
+        else if (host) {
+          const pages = (db.confPages ||= {});
+          const mode = c.exists || "update";
+          const put = (entry, title) => {
+            const old = pages[title];
+            const o = { target: "confluence", entry, title, action: "create" };
+            if (old) {
+              o.page = old.id;
+              o.link = host + "/wiki/spaces/X/pages/" + old.id;
+              o.action =
+                mode === "skip"
+                  ? "skip"
+                  : old.made
+                    ? "update"
+                    : mode === "overwrite"
+                      ? "overwrite"
+                      : mode === "append"
+                        ? "append"
+                        : "skip";
+              if (o.action === "skip")
+                o.note =
+                  mode === "update"
+                    ? "a page of this title is there, not made by this: left as it is"
+                    : "a page of this title is there: left as it is";
+              if (o.action === "overwrite" && !dry && !(overwrite || []).includes(old.id))
+                Object.assign(o, { action: "skip", note: "not replaced: you did not confirm this page" });
+            }
+            if (!dry && o.action !== "skip") {
+              const pg = old || { id: String(1000 + Object.keys(pages).length) };
+              if (o.action !== "append") pg.made = true;
+              pages[title] = pg;
+              o.page = pg.id;
+              o.link = host + "/wiki/spaces/X/pages/" + pg.id;
+            }
+            add(o);
+          };
+          put("", kb.name + ": knowledge");
+          es.forEach((e) => put(e.id, e.title));
+        }
+      }
+      if (set.connector.on) {
+        const t = extensions().find((x) => x.name === set.connector.tool);
+        if (!t)
+          add({
+            target: "connector",
+            title: set.connector.tool || "Connector",
+            action: "fail",
+            note: `no tool "${set.connector.tool || ""}"`,
+          });
+        else
+          es.forEach((e) =>
+            add({ target: "connector", entry: e.id, title: e.title, action: "write", note: t.name }),
+          );
+      }
+      if (!dry) {
+        pub.last = rep;
+        ws.published = pub;
+        // a new knowledge base, once made, is where the drafts go next time
+        if (ws.publish?.into === "new" && pub.kb) Object.assign(ws.publish, { into: pub.kb, intoName: "" });
+      }
+      persist();
+      return rep;
+    },
     async FixKnowledgeEntry(id, entry, note) {
       const st = await api.KnowledgeBuild(id);
       const e = st.structure.entries.find((x) => x.id === entry);

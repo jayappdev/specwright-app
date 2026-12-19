@@ -1,7 +1,7 @@
 // The Knowledge Builder, a knowledge base's Build tab (core kbbuild.go):
-// five steps over its indexed passages. Sources, Gather, Shape
-// (KnowledgeShape.jsx) and Structure (KnowledgeStructure.jsx) work now;
-// Publish comes next (docs/design/2026-12-19-knowledge-builder.md).
+// five steps over its indexed passages: Sources, Gather, Shape
+// (KnowledgeShape.jsx), Structure (KnowledgeStructure.jsx) and Publish
+// (KnowledgePublish.jsx) (docs/design/2026-12-19-knowledge-builder.md).
 //   BuildPanel   the steps (the segmented tabs the Documents tab uses) and
 //                the step open, in the Settings tab's cards
 //   loadBuild    reads the builder again (after indexing, say)
@@ -14,6 +14,7 @@ import { kindLabel, KINDS } from "./kbview.js";
 import { SourceList } from "./KnowledgeSources.jsx";
 import { ShapeStep } from "./KnowledgeShape.jsx";
 import { StructureStep } from "./KnowledgeStructure.jsx";
+import { PublishStep } from "./KnowledgePublish.jsx";
 import { ago } from "../lib/time.js";
 
 const knowledge = () => import("./Knowledge.jsx");
@@ -27,9 +28,9 @@ export const BUILD_STEPS = [
   ["gather", "Gather", "Which passages fit what the AI can read."],
   ["shape", "Shape", "Edit and correct the passages, put them in order and settle what disagrees."],
   ["structure", "Structure", "Sort them into the template packs and write them as entries, checked."],
-  ["publish", "Publish", "Save them, or upload them to Confluence: coming next."],
+  ["publish", "Publish", "Save them as drafts, in a folder or zip, to Confluence or through a connector."],
 ];
-const READY = new Set(["sources", "gather", "shape", "structure"]);
+const READY = new Set(["sources", "gather", "shape", "structure", "publish"]);
 
 // Why an item was kept or left out (kbbuild/ctxfit reasons), as filters
 export const REASONS = [
@@ -152,6 +153,8 @@ export function BuildPanel({ kb }) {
           />
         ) : step === "structure" ? (
           <StructureStep kb={kb} b={b} setSt={(st) => ((b.st = st), update())} />
+        ) : step === "publish" ? (
+          <PublishStep kb={kb} b={b} setSt={(st) => ((b.st = st), update())} />
         ) : (
           <Sources kb={kb} b={b} />
         )}
@@ -178,6 +181,11 @@ function Sources({ kb, b }) {
             return sum ? ` · Gather: ${plural(sum.items, "passage")}, ${fmtTokens(sum.tokens)} tokens` : "";
           }}
           extra={(x, i) => isExcel(x) && <ExcelChoice kb={kb} at={i} />}
+          hide={
+            b.st.workspace.published?.kb === kb.id
+              ? new Set((b.st.workspace.published.files || []).map((f) => "file:" + f))
+              : null
+          }
         />
         <div className="kbv-set-acts">
           <button

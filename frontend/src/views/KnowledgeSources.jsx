@@ -50,7 +50,9 @@ function readText(r) {
 
 // note(x) adds to a source's line (what Gather took from it); extra(x, i)
 // goes under it (the Excel sheet choice)
-export function SourceList({ kb, labels, note, extra }) {
+// hide: the source keys not listed (the drafts Publish saved here), said
+// in one line under the list instead
+export function SourceList({ kb, labels, note, extra, hide }) {
   const [open, setOpen] = useState(-1); // the source being changed
   const [adding, setAdding] = useState(""); // the kind being added
   const reads = Object.fromEntries((kb.stats?.sources || []).map((r) => [r.key, r]));
@@ -68,6 +70,7 @@ export function SourceList({ kb, labels, note, extra }) {
     <>
       <ul className="kbv-srcs kbb-srclist">
         {kb.sources.map((x, i) => {
+          if (hide?.has(x.kind + ":" + x.value)) return null;
           const r = reads[x.kind + ":" + x.value];
           return (
             <li key={x.kind + ":" + x.value}>
@@ -104,6 +107,12 @@ export function SourceList({ kb, labels, note, extra }) {
           );
         })}
       </ul>
+      {hide?.size > 0 && (
+        <p className="muted">
+          And the {hide.size} draft entr{hide.size === 1 ? "y" : "ies"} Publish saved here: searchable, not
+          built from.
+        </p>
+      )}
       <div className="kbv-set-acts" role="group" aria-label="Add a source">
         <span className="muted">Add:</span>
         {[

@@ -196,6 +196,60 @@ describe("the mock Knowledge Builder", () => {
     await expect(api.KnowledgeFromChat({ kb: r.kb.id, file: "README.md", turns })).rejects.toThrow();
   });
 
+  it("publishes the written entries: a dry run, drafts, files and Confluence", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Publish test",
+      sources: [
+        { kind: "url", value: "https://example.com/a" },
+        { kind: "url", value: "https://example.com/b" },
+      ],
+    });
+    await api.IndexKnowledgeBase(kb.id);
+    let st = await api.KnowledgeBuild(kb.id);
+    await api.SetKnowledgeTypes(
+      kb.id,
+      st.structure.items.map((x) => x.key),
+      "term",
+    );
+    await api.PlanKnowledgeEntries(kb.id);
+    await expect(api.PublishKnowledge(kb.id, {}, true, [])).rejects.toThrow(/where/);
+    await expect(api.PublishKnowledge(kb.id, { drafts: true }, true, [])).rejects.toThrow(/no entries/);
+    st = await api.WriteKnowledgeEntries(kb.id, []);
+    const title = st.structure.entries[0].title;
+    const n = st.structure.entries.filter((e) => e.markdown && !e.block).length;
+    expect(n).toBeGreaterThan(0);
+    const set = {
+      drafts: true,
+      into: "new",
+      intoName: "Published",
+      path: await api.ChooseKnowledgePublishPath("Publish test", "zip"),
+      confluence: {
+        on: true,
+        link: "https://acme.atlassian.net/wiki/spaces/FEES",
+        secret: "CONF",
+        exists: "overwrite",
+      },
+    };
+    // someone else's page of the same title
+    let rep = await api.PublishKnowledge(kb.id, set, true, []);
+    expect(rep.dry).toBe(true);
+    expect([rep.counts.save, rep.counts.write]).toEqual([n, n]);
+    expect((await api.KnowledgeBases()).some((k) => k.name === "Published")).toBe(false);
+    rep = await api.PublishKnowledge(kb.id, set, false, []);
+    expect(rep.counts.create).toBe(n + 1);
+    st = await api.KnowledgeBuild(kb.id);
+    expect(st.workspace.published.files.length).toBe(n);
+    // again, with the settings kept: the pages it made are updated, and
+    // the drafts replaced in the knowledge base made the first time
+    st = await api.KnowledgeBuild(kb.id);
+    expect(st.workspace.publish.into).toBe(st.workspace.published.kb);
+    rep = await api.PublishKnowledge(kb.id, st.workspace.publish, false, []);
+    expect(rep.counts.update).toBe(n + 1);
+    expect((await api.KnowledgeBases()).filter((k) => k.name === "Published").length).toBe(1);
+    expect(title).toBeTruthy();
+  });
+
   it("structures passages: types, a plan, entries written and fixed", async () => {
     const api = createMockBackend(METHODS);
     const kb = await api.SaveKnowledgeBase({

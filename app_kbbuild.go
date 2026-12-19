@@ -1,6 +1,8 @@
 package main
 
 import (
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
 	"workflowstudio/internal/core"
 	"workflowstudio/internal/features"
 	"workflowstudio/internal/kbbuild"
@@ -196,4 +198,35 @@ func (a *App) KnowledgeFromChat(c core.KBFromChat) (core.KBChatResult, error) {
 		return core.KBChatResult{}, err
 	}
 	return ok(a.hub.KnowledgeFromChat(c))
+}
+
+// SaveKnowledgePublish keeps Publish's targets without publishing.
+func (a *App) SaveKnowledgePublish(id string, settings kbbuild.PublishSettings) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.SaveKnowledgePublish(id, settings))
+}
+
+// PublishKnowledge publishes the written entries to the targets chosen,
+// or with dry says what it would do. overwrite: the Confluence pages, not
+// made by this, you confirmed may be replaced.
+func (a *App) PublishKnowledge(id string, settings kbbuild.PublishSettings, dry bool, overwrite []string) (kbbuild.Report, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return kbbuild.Report{}, err
+	}
+	return ok(a.hub.PublishKnowledge(id, settings, dry, overwrite))
+}
+
+// ChooseKnowledgePublishPath asks where Publish writes the entries: a
+// folder (kind "folder") or a zip ("zip"). "" when you cancel.
+func (a *App) ChooseKnowledgePublishPath(name, kind string) (string, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return "", err
+	}
+	if kind == "folder" {
+		return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a folder for the entries", CanCreateDirectories: true})
+	}
+	return runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{DefaultFilename: name + ".zip", Title: "Save the entries as a zip",
+		Filters: []runtime.FileFilter{{DisplayName: "Zip archive (*.zip)", Pattern: "*.zip"}}})
 }
