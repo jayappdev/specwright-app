@@ -7,7 +7,8 @@ package kbbuild
 //
 // An item's type is the person's, else the AI's (SortKnowledgeItems),
 // else a guess from the index's own marker. The plan of entries is made
-// here without AI (PlanEntries): the items of one document and one type
+// here without AI (PlanEntries): the items of one document (or, with
+// GroupType, of any document) and one type
 // that follow each other go together up to about TargetWords; an item
 // over MaxWords is split into parts that link to each other. The person,
 // or the AI with a note, can change it.
@@ -57,7 +58,31 @@ type Plan struct {
 	Stamp    string    `json:"stamp,omitempty"` // of its items' words when written
 	By       string    `json:"by,omitempty"`    // ai | you
 	Written  time.Time `json:"written,omitzero"`
+	// Versions: its earlier Markdown, oldest first (Version.Text), so a
+	// rewrite by the AI or by you can be taken back
+	Versions []Version `json:"versions,omitempty"`
 }
+
+// Rewrite gives a written entry new Markdown. The Markdown it had becomes
+// a version, the newest MaxVersions kept; the same words change nothing
+// but who wrote them and when.
+func (p *Plan) Rewrite(md, stamp, by string, now time.Time) {
+	if p.Markdown != "" && strings.TrimSpace(p.Markdown) != strings.TrimSpace(md) {
+		p.Versions = append(p.Versions, Version{Text: p.Markdown, By: p.By, At: p.Written})
+		if len(p.Versions) > MaxVersions {
+			p.Versions = p.Versions[len(p.Versions)-MaxVersions:]
+		}
+	}
+	p.Markdown, p.Stamp, p.By, p.Written = md, stamp, by, now
+}
+
+// How the plan groups passages into entries: the passages of one
+// document together (the default), or every passage of one type
+// together, whatever document it came from.
+const (
+	GroupDocument = ""
+	GroupType     = "type"
+)
 
 // guessTypes: the index's own types (kbskill.Types: the section markers
 // condensing writes) as the entry type nearest to each.
@@ -111,6 +136,19 @@ func Words(s string) int { return len(strings.Fields(s)) }
 
 // PlanEntries partitions the kept items, in their order, into entries.
 func PlanEntries(ws Workspace, kept []Item, text func(key string) string) []Plan {
+	across := ws.Group == GroupType
+	if across { // each type's passages together, types in the order first seen
+		first := map[string]int{}
+		for i, it := range kept {
+			if _, ok := first[ws.ClassOf(it).Type]; !ok {
+				first[ws.ClassOf(it).Type] = i
+			}
+		}
+		kept = slices.Clone(kept)
+		slices.SortStableFunc(kept, func(a, b Item) int {
+			return first[ws.ClassOf(a).Type] - first[ws.ClassOf(b).Type]
+		})
+	}
 	var out []Plan
 	var cur *Plan
 	curWords := 0
@@ -135,7 +173,7 @@ func PlanEntries(ws Workspace, kept []Item, text func(key string) string) []Plan
 			}
 			continue
 		}
-		if cur != nil && cur.Type == c.Type && docOf[cur.Items[0]] == it.Doc && curWords+n <= TargetWords {
+		if cur != nil && cur.Type == c.Type && (across || docOf[cur.Items[0]] == it.Doc) && curWords+n <= TargetWords {
 			cur.Items = append(cur.Items, it.Key)
 			curWords += n
 			continue

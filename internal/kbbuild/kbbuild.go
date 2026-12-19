@@ -77,6 +77,8 @@ type Workspace struct {
 	// Structure: the items' types (by key) and the entries planned
 	Classes map[string]Class `json:"classes,omitempty"`
 	Entries []Plan           `json:"entries,omitempty"`
+	// Group: how the plan groups passages (GroupDocument, GroupType)
+	Group string `json:"group,omitempty"`
 	// From: the conversation the builder was last started from, so Shape
 	// can say where its passages came from and offer the way back to the
 	// sources

@@ -74,7 +74,7 @@ func TestKnowledgeStructure(t *testing.T) {
 	if st, err = h.SetKnowledgeTypes(kb.ID, keys, "term"); err != nil {
 		t.Fatal(err)
 	}
-	if st, err = h.PlanKnowledgeEntries(kb.ID); err != nil || len(st.Structure.Entries) == 0 || len(st.Structure.Unplaced) != 0 {
+	if st, err = h.PlanKnowledgeEntries(kb.ID, ""); err != nil || len(st.Structure.Entries) == 0 || len(st.Structure.Unplaced) != 0 {
 		t.Fatalf("%+v %v", st.Structure, err)
 	}
 
@@ -132,6 +132,7 @@ func TestKnowledgeStructure(t *testing.T) {
 	if got := st.Structure.Entries[0]; got.By != "you" || !got.Block {
 		t.Fatalf("a missing heading blocks: %+v", got.Problems)
 	}
+	broken = st.Structure.Entries[0].Markdown // as it was kept
 	answer = func(string) string { return e.Markdown }
 	fix, err := h.FixKnowledgeEntry(kb.ID, e.ID, "")
 	if err != nil || len(fix.Problems) != 0 || !strings.Contains(fix.After, "## Sources") {
@@ -142,6 +143,19 @@ func TestKnowledgeStructure(t *testing.T) {
 	}
 	if st, err = h.SaveKnowledgeEntry(kb.ID, e.ID, fix.After, "ai"); err != nil || st.Structure.Entries[0].Block {
 		t.Fatalf("%v", err)
+	}
+	// the words it had before each save are kept; a restore brings them back
+	if vs := st.Structure.Entries[0].Versions; len(vs) != 2 || vs[1].Text != broken || vs[1].By != "you" {
+		t.Fatalf("versions: %+v", vs)
+	}
+	if st, err = h.RestoreKnowledgeEntry(kb.ID, e.ID, 1); err != nil || st.Structure.Entries[0].Markdown != broken || len(st.Structure.Entries[0].Versions) != 3 {
+		t.Fatalf("restore: %v", err)
+	}
+	if _, err = h.RestoreKnowledgeEntry(kb.ID, e.ID, 9); err == nil {
+		t.Fatal("no such version")
+	}
+	if st, err = h.SaveKnowledgeEntry(kb.ID, e.ID, fix.After, "ai"); err != nil {
+		t.Fatal(err)
 	}
 	// edited in Shape: the entry's passages changed, so it is stale
 	x, _ := h.KnowledgeItem(kb.ID, st.Structure.Entries[0].Items[0])

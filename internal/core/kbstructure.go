@@ -163,9 +163,13 @@ func (h *Hub) SetKnowledgeTypes(id string, keys []string, typ string) (KBBuildSt
 }
 
 // PlanKnowledgeEntries partitions the kept passages into entries again,
-// without AI. An entry with the same passages and type keeps what was
-// written for it.
-func (h *Hub) PlanKnowledgeEntries(id string) (KBBuildState, error) {
+// without AI, grouped by group (kbbuild.GroupDocument or GroupType, which
+// is kept for the next plan). An entry with the same passages and type
+// keeps what was written for it.
+func (h *Hub) PlanKnowledgeEntries(id, group string) (KBBuildState, error) {
+	if group != kbbuild.GroupType {
+		group = kbbuild.GroupDocument
+	}
 	s, err := h.kbShapeLoad(id)
 	if err != nil {
 		return KBBuildState{}, err
@@ -174,9 +178,38 @@ func (h *Hub) PlanKnowledgeEntries(id string) (KBBuildState, error) {
 	if len(kept) == 0 {
 		return KBBuildState{}, errors.New("nothing is kept: keep passages in Gather first")
 	}
+	s.ws.Group = group
 	plan := kbbuild.PlanEntries(s.ws, kept, s.text)
 	return h.kbShapeSave(id, func(ws *kbbuild.Workspace) error {
+		ws.Group = group
 		ws.Entries = kbCarry(plan, ws.Entries)
+		return nil
+	})
+}
+
+// RestoreKnowledgeEntry gives a written entry one of its earlier versions
+// (from 0, the oldest) back. The words it has become a version in turn,
+// so a restore can be taken back too.
+func (h *Hub) RestoreKnowledgeEntry(id, entry string, version int) (KBBuildState, error) {
+	s, err := h.kbShapeLoad(id)
+	if err != nil {
+		return KBBuildState{}, err
+	}
+	return h.kbShapeSave(id, func(ws *kbbuild.Workspace) error {
+		i := slices.IndexFunc(ws.Entries, func(p kbbuild.Plan) bool { return p.ID == entry })
+		if i < 0 {
+			return errors.New("that entry is no longer planned: open Structure again")
+		}
+		p := &ws.Entries[i]
+		if version < 0 || version >= len(p.Versions) {
+			return errors.New("no such version: open the entry again")
+		}
+		v := p.Versions[version]
+		md := v.Text
+		if p.Title != "" {
+			md = kbRetitle(md, p.Title) // the plan's title, if it changed since
+		}
+		p.Rewrite(md, kbbuild.Stamp(kbbuild.PlanText(*p, s.text)), "you", time.Now())
 		return nil
 	})
 }
@@ -195,6 +228,7 @@ func kbCarry(plan, before []kbbuild.Plan) []kbbuild.Plan {
 			continue
 		}
 		plan[i].Markdown, plan[i].Stamp, plan[i].By, plan[i].Written = o.Markdown, o.Stamp, o.By, o.Written
+		plan[i].Versions = o.Versions
 		if plan[i].Title != o.Title {
 			plan[i].Markdown = kbRetitle(plan[i].Markdown, plan[i].Title)
 		}
@@ -437,7 +471,7 @@ func (h *Hub) WriteKnowledgeEntries(id string, ids []string) (KBBuildState, erro
 			got.Set("id", kbbuild.EntryID(e.Plan))
 			got.Set("type", e.Type)
 			p := byID[e.ID]
-			p.Markdown, p.Stamp, p.By, p.Written = kbskill.Source(*got), kbbuild.Stamp(kbbuild.PlanText(p, s.text)), "ai", time.Now()
+			p.Rewrite(kbskill.Source(*got), kbbuild.Stamp(kbbuild.PlanText(p, s.text)), "ai", time.Now())
 			done[e.ID] = p
 		}
 	}
@@ -487,7 +521,7 @@ func (h *Hub) SaveKnowledgeEntry(id, entry, markdown, by string) (KBBuildState, 
 		if t := e.Title(); t != "" {
 			p.Title = textutil.ClipLine(t, 70)
 		}
-		p.Markdown, p.Stamp, p.By, p.Written = kbskill.Source(e), kbbuild.Stamp(kbbuild.PlanText(*p, s.text)), by, time.Now()
+		p.Rewrite(kbskill.Source(e), kbbuild.Stamp(kbbuild.PlanText(*p, s.text)), by, time.Now())
 		return nil
 	})
 }

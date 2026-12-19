@@ -142,12 +142,21 @@ func (a *App) SetKnowledgeTypes(id string, keys []string, typ string) (core.KBBu
 	return ok(a.hub.SetKnowledgeTypes(id, keys, typ))
 }
 
-// PlanKnowledgeEntries partitions the kept passages into entries, without AI.
-func (a *App) PlanKnowledgeEntries(id string) (core.KBBuildState, error) {
+// PlanKnowledgeEntries partitions the kept passages into entries, without
+// AI: by document ("") or by type across documents ("type").
+func (a *App) PlanKnowledgeEntries(id, group string) (core.KBBuildState, error) {
 	if err := gate(features.Knowledge); err != nil {
 		return core.KBBuildState{}, err
 	}
-	return ok(a.hub.PlanKnowledgeEntries(id))
+	return ok(a.hub.PlanKnowledgeEntries(id, group))
+}
+
+// RestoreKnowledgeEntry gives a written entry an earlier version back.
+func (a *App) RestoreKnowledgeEntry(id, entry string, version int) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.RestoreKnowledgeEntry(id, entry, version))
 }
 
 // RepartitionKnowledge has the AI propose a partition, as the note asks.

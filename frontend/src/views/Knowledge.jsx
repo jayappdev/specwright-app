@@ -201,6 +201,11 @@ async function dropNew(files) {
 // has them too)
 function kbMenu(kb, busy) {
   return [
+    [
+      "Build",
+      () => openKBView(kb.id, { tab: "build" }),
+      { title: "Gather, shape, structure and publish what it holds" },
+    ],
     kb.indexed && [
       "Index again",
       () => index(kb.id),

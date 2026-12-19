@@ -413,3 +413,16 @@ textarea.kbb-md {
   margin-left: 8px;
   white-space: nowrap;
 }
+
+/* Structure: how passages are grouped, beside Plan again */
+.kbb-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+/* A way from the older screens to the builder's step */
+.kbb-hint {
+  margin: 0 0 10px;
+}

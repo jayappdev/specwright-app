@@ -26,7 +26,7 @@ import { openLibraryExport } from "../components/LibraryZip.jsx";
 // Ask AI, at a run's conversation (loaded on use)
 const openConversation = (id) => import("./Playground.jsx").then((m) => m.openConversation(id));
 import { ConfluencePanel, loadConfluence } from "./KnowledgeConfluence.jsx";
-import { BuildPanel } from "./KnowledgeBuild.jsx";
+import { BuildPanel, BuildHint } from "./KnowledgeBuild.jsx";
 
 const kv = () =>
   (S.knView ||= { id: "", docs: null, doc: null, open: "", q: "", filter: "", hits: null, err: "" });
@@ -315,11 +315,23 @@ export function KBView({ back = "Knowledge" } = {}) {
 
         <TabPanel idBase="kbv" value={tab} className="kbv-panel">
           {tab === "review" && S.knReview?.id === v.id ? (
-            <CondenseReview embedded />
+            <>
+              <BuildHint kb={kb} step="structure" onOpen={() => showTab("build")}>
+                To pick passages from every source, edit them and write them in a template's entries, use the
+                builder.
+              </BuildHint>
+              <CondenseReview embedded />
+            </>
           ) : tab === "build" && kb ? (
             <BuildPanel kb={kb} />
           ) : tab === "confluence" && kb ? (
-            <ConfluencePanel kb={kb} />
+            <>
+              <BuildHint kb={kb} step="publish" onOpen={() => showTab("build")}>
+                To publish straight to your Confluence site, update pages there, or add to them, use the
+                builder.
+              </BuildHint>
+              <ConfluencePanel kb={kb} />
+            </>
           ) : tab === "settings" ? (
             <KBSettings kb={kb} id={v.id} />
           ) : v.err ? (
@@ -797,6 +809,10 @@ function KBSettings({ kb, id }) {
               The AI rewrites the documents into knowledge entries, one page per topic, keeping every number,
               name and link. Condensing again asks before replacing a copy you edited.
             </p>
+            <BuildHint kb={kb} step="structure" onOpen={() => showTab("build")}>
+              To choose what goes in, correct it first, and write it in a template's entries with earlier
+              versions kept, use the builder.
+            </BuildHint>
           </>
         )}
       </section>

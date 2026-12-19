@@ -12,6 +12,7 @@ import { update, toast, errMsg } from "../store.js";
 import { Spinner, EmptyState, Chip } from "../ui.jsx";
 import { Badge } from "../ui/parts.jsx";
 import { askText, confirmDialog } from "../Dialog.jsx";
+import { ago } from "../lib/time.js";
 
 const UNSURE = 60;
 const where = (it) =>
@@ -82,6 +83,19 @@ export function StructureStep({ kb, b, setSt }) {
     }));
   const savePlan = (ps) => run("plan", () => backend.SaveKnowledgePlan(kb.id, ps));
   const open = str.entries.find((e) => e.id === s.open) || str.entries[0];
+  const group = b.st.workspace.group || "";
+  // plan without AI, grouped as chosen; written entries are asked about
+  const replan = async (by) => {
+    if (
+      str.written &&
+      !(await confirmDialog(
+        "Plan the entries again? Entries whose passages and type stay the same keep what was written.",
+        { ok: "Plan again" },
+      ))
+    )
+      return;
+    run("plan", () => backend.PlanKnowledgeEntries(kb.id, by));
+  };
   return (
     <div className="kbv-settings">
       <Kinds kb={kb} str={str} s={s} at={at} packLabel={packLabel} run={run} busy={busy} />
@@ -100,20 +114,22 @@ export function StructureStep({ kb, b, setSt }) {
           saving run here.
         </p>
         <div className="kbv-set-acts">
+          <label className="kbb-group">
+            Group passages
+            <select
+              value={group}
+              disabled={!!busy}
+              onChange={(ev) => replan(ev.target.value)}
+              title="Within each document, or every passage of one type together, whatever document it came from"
+            >
+              <option value="">Within each document</option>
+              <option value="type">Across documents</option>
+            </select>
+          </label>
           <button
             className={"btn btn-sm " + (str.entries.length ? "secondary" : "primary")}
             disabled={!!busy}
-            onClick={async () => {
-              if (
-                str.written &&
-                !(await confirmDialog(
-                  "Plan the entries again? Entries whose passages and type stay the same keep what was written.",
-                  { ok: "Plan again" },
-                ))
-              )
-                return;
-              run("plan", () => backend.PlanKnowledgeEntries(kb.id));
-            }}
+            onClick={() => replan(group)}
           >
             {busy === "plan" ? <Spinner /> : null} {str.entries.length ? "Plan again" : "Plan entries"}
           </button>
@@ -602,9 +618,42 @@ function Entry({ kb, e, str, s, at, plan, savePlan, run, busy }) {
           </div>
           {s.fix?.entry === e.id && <Fix kb={kb} s={s} run={run} busy={busy} />}
           <pre className="kbb-text kbb-md">{e.markdown}</pre>
+          <Versions kb={kb} e={e} run={run} busy={busy} />
         </>
       )}
     </article>
+  );
+}
+
+// Versions: the words an entry had before each rewrite (by the AI or by
+// you), newest first; using one keeps the words it has as a version too
+function Versions({ kb, e, run, busy }) {
+  const vs = e.versions || [];
+  if (!vs.length) return null;
+  return (
+    <details className="kconf-what">
+      <summary>Earlier versions · {vs.length}</summary>
+      <ul className="kbb-versions">
+        {[...vs].reverse().map((v, j) => {
+          const i = vs.length - 1 - j;
+          return (
+            <li key={i}>
+              <span className="muted">
+                {v.by === "you" ? "Edited by you" : "Written with AI"} · {ago(v.at)}
+              </span>
+              <pre className="kbb-text kbb-md">{v.text}</pre>
+              <button
+                className="btn secondary btn-sm"
+                disabled={!!busy}
+                onClick={() => run("save", () => backend.RestoreKnowledgeEntry(kb.id, e.id, i))}
+              >
+                Use this version
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
