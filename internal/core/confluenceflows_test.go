@@ -83,6 +83,22 @@ func TestConfluenceExampleFlows(t *testing.T) {
 		t.Fatal(cql)
 	}
 	queries := out
+	if site := q["site"].(map[string]any); site["base"] != "https://acme.atlassian.net/wiki" || site["host"] != "acme.atlassian.net" || site["scheme"] != "Basic" {
+		t.Fatal(site)
+	}
+	// Data Center or Server: the address as given, with its path (no
+	// /wiki), and a personal access token sent as Bearer
+	dc := map[string]string{"site": " https://wiki.acme.com/confluence/ ", "topic": "Refunds", "auth": "Personal access token (Data Center or Server)"}
+	out, _ = preview(read, "queries", flow.Data{Inputs: dc, Input: terms, Steps: map[string]string{"terms": terms}})
+	if site := parse(out)["site"].(map[string]any); site["base"] != "https://wiki.acme.com/confluence" || site["host"] != "wiki.acme.com" || site["scheme"] != "Bearer" ||
+		!strings.Contains(out, `"url": "https://wiki.acme.com/confluence/rest/api/content/search"`) {
+		t.Fatal(out)
+	}
+	for _, step := range []string{"search", "fetch", "follow1", "follow2", "follow3", "under"} {
+		if a := read.Flow.Node(step).Args["auth_scheme"]; a != "{{queries.buffer_output.json.site.scheme}}" {
+			t.Errorf("%s signs in with %q", step, a)
+		}
+	}
 	rank := func(search string) (string, string) {
 		return preview(read, "ranked", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "search": search}})
 	}
@@ -112,7 +128,7 @@ func TestConfluenceExampleFlows(t *testing.T) {
 		{"id": "2", "ok": true, "status": 200, "json": ` + page("2", "Returns FAQ", `<p><ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link> <ac:link><ri:page ri:content-title=\"Refund approval\" /></ac:link></p>`) + `}]}`
 	level := func(step, prev, b string) map[string]any {
 		t.Helper()
-		out, errText := preview(read, step, flow.Data{Inputs: in, Steps: map[string]string{"ranked": ranked, "fetch": fetched, "links1": prev, "links2": prev, "follow1": b, "follow2": b}})
+		out, errText := preview(read, step, flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "ranked": ranked, "fetch": fetched, "links1": prev, "links2": prev, "follow1": b, "follow2": b}})
 		if errText != "" {
 			t.Fatal(step, errText)
 		}
@@ -135,9 +151,9 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	// leaving out what was read or asked for already
 	in["links"], in["depth"] = "5", "2"
 	l1 = level("links1", "", "")
-	followed := `{"results": [{"id": "Refund approval", "ok": true, "status": 200, "json": {"results": [` + page("9", "Refund approval", `<p>Over 500 EUR needs a manager: <a href=\"https://acme.atlassian.net/wiki/spaces/OPS/pages/77/Limits\">limits</a>, <a href=\"/wiki/spaces/KB/pages/1/Refunds\">back</a>, <a href=\"https://other.atlassian.net/wiki/spaces/X/pages/55/X\">elsewhere</a>, <ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link></p>`) + `, ` + page("2", "Returns FAQ", "") + `]}}]}`
+	followed := `{"results": [{"id": "Refund approval", "ok": true, "status": 200, "json": {"results": [` + page("9", "Refund approval", `<p>Over 500 EUR needs a manager: <a href=\"https://acme.atlassian.net/wiki/spaces/OPS/pages/77/Limits\">limits</a>, <a href=\"/wiki/spaces/KB/pages/1/Refunds\">back</a>, <a href=\"https://other.atlassian.net/wiki/spaces/X/pages/55/X\">elsewhere</a>, <a href=\"/pages/viewpage.action?spaceKey=KB&amp;pageId=78\">more</a>, <ac:link><ri:page ri:content-title=\"Card &amp; cash\" /></ac:link></p>`) + `, ` + page("2", "Returns FAQ", "") + `]}}]}`
 	l2 := level("links2", mustJSON(l1), followed)
-	if reqs := mustJSON(l2["requests"]); l2["level"] != 2.0 || !strings.Contains(reqs, `"url":"https://acme.atlassian.net/wiki/rest/api/content/77"`) || strings.Contains(reqs, "/55") || strings.Contains(reqs, "content/1\"") || strings.Contains(reqs, "Card") {
+	if reqs := mustJSON(l2["requests"]); l2["level"] != 2.0 || !strings.Contains(reqs, `"url":"https://acme.atlassian.net/wiki/rest/api/content/77"`) || !strings.Contains(reqs, `/content/78"`) || strings.Contains(reqs, "/55") || strings.Contains(reqs, "content/1\"") || strings.Contains(reqs, "Card") {
 		t.Fatal(l2)
 	}
 	in["depth"] = "1"
@@ -149,7 +165,7 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	in["children"] = "4"
 	out, errText = preview(read, "children", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "ranked": ranked, "links3": mustJSON(l2)}})
 	if errText != "" || !strings.Contains(out, `type = page AND ancestor in (\"1\",\"2\") AND (parent in (\"1\",\"2\") OR text ~ \"Refunds\" OR text ~ \"refund window\"`) ||
-		!strings.Contains(out, `AND id not in (\"1\",\"2\",\"9\",\"77\")`) || !strings.Contains(out, `"limit": "4"`) {
+		!strings.Contains(out, `AND id not in (\"1\",\"2\",\"9\",\"77\",\"78\")`) || !strings.Contains(out, `"limit": "4"`) {
 		t.Fatal(out, errText)
 	}
 	in["children"] = "0"
@@ -159,7 +175,7 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	none := `{"count": 0, "results": []}`
 	deeper := `{"results": [{"id": "page 77", "ok": true, "status": 200, "json": ` + page("77", "Limits", "<p>Max 2000 EUR.</p>") + `}]}`
 	under := `{"results": [{"id": "under the pages found", "ok": true, "status": 200, "json": {"results": [` + page("12", "Refunds in shops", "<p>Cash only.</p>") + `, ` + page("9", "Refund approval", "") + `]}}]}`
-	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"fetch": fetched, "follow1": followed, "follow2": deeper, "follow3": none, "under": under}})
+	out, errText = preview(read, "pages", flow.Data{Inputs: in, Steps: map[string]string{"queries": queries, "fetch": fetched, "follow1": followed, "follow2": deeper, "follow3": none, "under": under}})
 	all := parse(out)
 	ps, _ := all["pages"].([]any)
 	if errText != "" || all["searched"] != 2.0 || all["linked"] != 2.0 || all["under"] != 1.0 || len(ps) != 5 {
@@ -183,9 +199,17 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	// writing: a new page, an update of one it made, and a page it did not make
 	in = map[string]string{"site": "acme.atlassian.net", "space": "KB", "title": "Refunds", "parent_id": "99", "secret": "CONFLUENCE_AUTH"}
 	draft := `{"kind": "business", "type": "Sub capability", "summary": "Refunds.", "storage": "<p>Refunds within 30 days.</p>"}`
+	where, errText := preview(flows["write"], "site", flow.Data{Inputs: in})
+	if w := parse(where); errText != "" || w["base"] != "https://acme.atlassian.net/wiki" || w["scheme"] != "Basic" {
+		t.Fatal(where, errText)
+	}
+	if a := flows["write"].Flow.Node("existing").Args; a["url"] != "{{site.buffer_output.json.base}}/rest/api/content" || a["auth_scheme"] != "{{site.buffer_output.json.scheme}}" ||
+		flows["write"].Flow.Node("send").Args["auth_scheme"] != a["auth_scheme"] {
+		t.Fatal(a)
+	}
 	write := func(existing string) (map[string]any, string) {
 		t.Helper()
-		out, errText := preview(flows["write"], "request", flow.Data{Inputs: in, Steps: map[string]string{"page": draft, "existing": existing}})
+		out, errText := preview(flows["write"], "request", flow.Data{Inputs: in, Steps: map[string]string{"site": where, "page": draft, "existing": existing}})
 		if errText != "" {
 			return nil, errText
 		}
@@ -209,9 +233,24 @@ func TestConfluenceExampleFlows(t *testing.T) {
 	if _, errText = write(`{"status": 403, "ok": false, "json": {}}`); !strings.Contains(errText, "403") {
 		t.Fatal(errText)
 	}
-	out, errText = preview(flows["write"], "result", flow.Data{Inputs: in, Input: `{"status": 200, "ok": true, "json": {"version": {"number": 5}, "_links": {"webui": "/spaces/KB/pages/123/Refunds"}}}`})
+	saved := `{"status": 200, "ok": true, "json": {"version": {"number": 5}, "_links": {"webui": "/spaces/KB/pages/123/Refunds"}}}`
+	out, errText = preview(flows["write"], "result", flow.Data{Inputs: in, Steps: map[string]string{"site": where, "send": saved}})
 	if r := parse(out); errText != "" || r["link"] != "https://acme.atlassian.net/wiki/spaces/KB/pages/123/Refunds" || r["version"] != 5.0 {
 		t.Fatal(out, errText)
+	}
+	// Data Center or Server, with a personal access token: its own address
+	in["site"], in["auth"] = "wiki.acme.com/confluence", "Personal access token (Data Center or Server)"
+	where, _ = preview(flows["write"], "site", flow.Data{Inputs: in})
+	if w := parse(where); w["base"] != "https://wiki.acme.com/confluence" || w["scheme"] != "Bearer" {
+		t.Fatal(where)
+	}
+	if r, errText = write(`{"status": 200, "ok": true, "json": {"results": [], "size": 0}}`); errText != "" || r["url"] != "https://wiki.acme.com/confluence/rest/api/content" {
+		t.Fatal(r, errText)
+	}
+	// the read and write flows find the site in the same way
+	if q := read.Flow.Node("queries").Expr; !strings.Contains(q, `$address := $replace($replace($replace($trim($string($inputs.site))`) ||
+		!strings.Contains(flows["write"].Flow.Node("site").Expr, `$address := $replace($replace($replace($trim($string($inputs.site))`) {
+		t.Fatal("the read and write flows must work out the site's address alike")
 	}
 }
 
