@@ -259,23 +259,17 @@ Each phase ends usable, with its tests, guide pages and a check at 900 px in a l
 5. **Publish:** knowledge base drafts, folder or zip, Confluence upload with overwrite, append or skip, connectors; the report.
 6. **Fold in:** Build on every knowledge base; condense, review, Prepare for Confluence and the read flow reuse the Builder's parts; the guide.
 
-## Decisions to make
+## Decisions (2026-12-19)
 
-1. **SharePoint and OneDrive online.**
-   - (a) **Synced folders**, which work today: sync the library with OneDrive and add it as a folder.
-   - (b) **Signed-in browser**, reading SharePoint pages and lists as you through single sign-on. It reads pages, not files.
-   - (c) **Microsoft Graph** with a sign-in through Entra. It needs an app registration by your IT.
-   - (d) **A Microsoft MCP server** as a connector.
+1. **SharePoint and OneDrive online:**
+   - a library synced with OneDrive is added as a folder;
+   - SharePoint pages are read through the signed-in browser (Entra single sign-on).
 
-   Recommended: (a) now, and (b) for SharePoint pages, with (c) or (d) later if IT agrees.
-2. **Where it lives:** a Build mode inside a knowledge base (recommended), or a separate Knowledge Builder screen.
-3. **Metadata knowledge:** what goes in it. For example:
-   - owners and systems of record;
-   - data classification and retention;
-   - lineage (where data comes from and goes);
-   - glossary links;
-   - or the knowledge base's own metadata (sources, freshness).
-
-   This decides its entry types and templates.
-4. **Confluence append:** under the page's content with a dated section (as proposed), or at the top, or as a child page.
-5. **Order of work:** as in the phases, or the publish targets (zip, Confluence upload with overwrite or append) first, since they are the smallest and most asked for.
+   Microsoft Graph and an MCP connector can come later, if IT agrees.
+2. **Where it lives:** a **Build** mode inside each knowledge base.
+3. **Metadata knowledge** is a new pack, *metadata*, with three entry types:
+   - **data ownership:** owners, stewards and the system of record of a data set or field;
+   - **data classification:** sensitivity, handling and retention;
+   - **data lineage:** where data comes from, what changes it, and where it goes.
+4. **Confluence append:** the new content goes under the page's current content, in a section headed with the date.
+5. **Order of work:** the phases as planned.
