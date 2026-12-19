@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 	"time"
@@ -46,6 +47,9 @@ func flowRunFrom(ctx context.Context) (string, string) { return flowrun.StepFrom
 
 // RunFlow starts a flow run and returns its first state.
 func (h *Hub) RunFlow(id string, o FlowRunOptions) (FlowRunState, error) {
+	// The run keeps its own copy: the caller may change its map while the
+	// run is still going (or recording itself when it ends).
+	o.Inputs = maps.Clone(o.Inputs)
 	root, err := h.need()
 	if err != nil {
 		return FlowRunState{}, err
