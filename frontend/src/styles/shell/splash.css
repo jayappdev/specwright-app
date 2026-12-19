@@ -1,11 +1,13 @@
 /* ---- the launch animation (Splash.jsx) --------------------------------------------- */
+/* Its keyframes are named splash-*: the Spatial style has its own sp-rise
+   and sp-pulse, and a keyframes name is global, so sharing one hid the name. */
 .splash {
   position: fixed;
   inset: 0;
   z-index: 10000;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 40%, #161a2b 0%, #08090e 70%);
+  background: radial-gradient(ellipse at 50% 40%, #221722 0%, #0c0a10 70%);
   color: #e7e9f3;
   cursor: pointer;
   transition:
@@ -31,32 +33,27 @@
 .sp-tile {
   transform-origin: 512px 512px;
   transform-box: view-box;
-  animation: sp-tile 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
+  animation: splash-tile 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
 }
 .sp-draw {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation-name: sp-draw;
+  animation-name: splash-draw;
   animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
   animation-fill-mode: forwards;
-}
-.sp-spark {
-  transform-origin: 512px 512px;
-  transform-box: view-box;
-  animation-name: sp-draw, sp-spin;
 }
 .sp-pop {
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  animation: sp-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+  animation: splash-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
 }
 .sp-packet {
   opacity: 0;
-  animation: sp-packet 2.67s 1.25s ease-in-out forwards;
+  animation: splash-packet 2.67s 1.25s ease-in-out forwards;
 }
 .sp-mark {
-  animation: sp-pulse 0.5s 3.92s ease-out;
+  animation: splash-pulse 0.5s 3.92s ease-out;
 }
 .sp-name {
   font-size: 26px;
@@ -67,8 +64,8 @@
   display: inline-block;
   opacity: 0;
   transform: translateY(8px);
-  animation: sp-rise 0.4s ease-out forwards;
-  background: linear-gradient(90deg, #67e8f9, #c4b5fd, #f9a8d4);
+  animation: splash-rise 0.4s ease-out forwards;
+  background: linear-gradient(90deg, #ffc35c, #ff7a7a, #d58cff);
   /* One gradient spread over the whole name: 11 letters in "Flow Studio". */
   background-size: 1100% 100%;
   -webkit-background-clip: text;
@@ -80,9 +77,9 @@
 }
 .sp-tag {
   font-size: 13px;
-  color: #9aa0b4;
+  color: #a89aa8;
   opacity: 0;
-  animation: sp-rise 0.5s 3.83s ease-out forwards;
+  animation: splash-rise 0.5s 3.83s ease-out forwards;
 }
 .sp-bar {
   width: 140px;
@@ -95,11 +92,11 @@
   display: block;
   height: 100%;
   width: 100%;
-  background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6);
+  background: linear-gradient(90deg, #ffb020, #ff4d4d, #c13cff);
   transform-origin: left;
-  animation: sp-load 4.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: splash-load 4.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
-@keyframes sp-tile {
+@keyframes splash-tile {
   from {
     opacity: 0;
     transform: scale(0.82) rotate(-6deg);
@@ -109,20 +106,12 @@
     transform: none;
   }
 }
-@keyframes sp-draw {
+@keyframes splash-draw {
   to {
     stroke-dashoffset: 0;
   }
 }
-@keyframes sp-spin {
-  from {
-    transform: rotate(-90deg) scale(0.6);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes sp-pop {
+@keyframes splash-pop {
   from {
     opacity: 0;
     transform: scale(0);
@@ -132,7 +121,7 @@
     transform: scale(1);
   }
 }
-@keyframes sp-packet {
+@keyframes splash-packet {
   0%,
   100% {
     opacity: 0;
@@ -142,18 +131,18 @@
     opacity: 1;
   }
 }
-@keyframes sp-pulse {
+@keyframes splash-pulse {
   50% {
     transform: scale(1.05);
   }
 }
-@keyframes sp-rise {
+@keyframes splash-rise {
   to {
     opacity: 1;
     transform: none;
   }
 }
-@keyframes sp-load {
+@keyframes splash-load {
   from {
     transform: scaleX(0);
   }
