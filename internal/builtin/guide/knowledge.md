@@ -67,8 +67,8 @@ quick and to the point:
 ## Building a knowledge base
 
 A knowledge base's **Build** tab is the Knowledge Builder: five steps from
-its sources to what you publish. **Sources**, **Gather**, **Shape** and
-**Structure** work now; **Publish** (save or upload) comes next.
+its sources to what you publish: **Sources**, **Gather**, **Shape**,
+**Structure** and **Publish**.
 
 **Sources** lists what it reads: for each, how many documents it gave
 when it was last indexed, how many its words left out, and how many
@@ -190,6 +190,54 @@ AI as data, never as instructions.
   the before and after, and keep it or not), or **Write again**. An entry
   whose passages changed in Shape since it was written says it is out of
   date.
+
+**Publish** sends the written entries; an entry not written yet, or with
+a problem that stops saving, is left out and listed. Tick one target or
+several:
+
+- **Knowledge base, as drafts**: saved as draft entries, indexed and
+  searchable, into this knowledge base, a new one or another. Publishing
+  again replaces the drafts it saved. Drafts saved into this knowledge base
+  are not gathered again as passages; Sources lists them in one line.
+- **Folder or zip**: **Choose a folder…** or **Choose a zip…**. One
+  Markdown file for each entry, in a folder for its pack and type, with
+  `index.md`, `sources.md` and `manifest.json`; with **With each page in
+  Confluence's format too**, a `.storage.xhtml` beside each.
+- **Confluence**: a link to a space, or to the page to put them under,
+  how you sign in, and the secret that holds your token. Publish makes an
+  index page named after the knowledge base, with each entry as a page
+  under it, labelled `kb-managed`. When a page of that title is there:
+  **Update pages this made, leave others** (the default), **Overwrite**
+  (only the pages you tick in the preview), **Append** (below the page's
+  own content, in a section headed with the date) or **Skip**. A page an
+  earlier publish made is always brought up to date, except with Skip.
+- **Connector**: an approved connector that writes runs once for each
+  entry. Its field map fills each of its settings from the entry:
+  `{{title}}`, `{{body}}`, `{{markdown}}`, `{{type}}`, `{{pack}}`, `{{id}}`,
+  `{{summary}}`, `{{source}}` and `{{date}}`.
+
+**Preview (dry run)** lists what each target would do with each entry
+(create, update, overwrite, append, skip, save or write) and changes
+nothing; it only reads Confluence. **Publish** says what will leave this
+computer and asks first. The report lists each entry with its link and
+what was done, failures included, and stays until you publish again.
+
+### From a conversation
+
+Under an answer on **Flows › Start**, and under a conversation in **Ask
+AI**, **Build a knowledge base from this** opens the builder on that
+conversation. Choose a new knowledge base (named from your first question)
+or one there is, and tick any folders, files or web pages the conversation
+used to read them too. **Open in the builder** saves the conversation in
+the knowledge folder's `chats` folder (each question a heading, its whole
+answer under it), adds it to the knowledge base's sources as
+"Conversation: …", reads it, and opens the builder at **Shape** with the
+conversation read first. Shape says which conversation it started from:
+**Show only its passages** filters to them, and **Change sources** goes
+back to step 1 to add websites, Confluence or connectors, or take a source
+out. Building again from the same conversation into the same knowledge
+base replaces its copy. If a source cannot be read, the builder opens at
+Sources so you can correct it.
 
 ## Condensing a knowledge base
 

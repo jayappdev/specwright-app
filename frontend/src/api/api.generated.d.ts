@@ -1179,6 +1179,18 @@ export interface CoreKBChanges {
   runs?: (string)[];
 }
 
+export interface CoreKBChatResult {
+  kb: CoreKnowledgeBase;
+  file: string;
+  error?: string;
+}
+
+export interface CoreKBChatTurn {
+  run?: string;
+  q: string;
+  answer?: string;
+}
+
 export interface CoreKBDoc {
   name: string;
   title: string;
@@ -1201,6 +1213,16 @@ export interface CoreKBEntryFix {
   after: string;
   problems: (KbskillProblem)[];
   run?: string;
+}
+
+export interface CoreKBFromChat {
+  kb: string;
+  name: string;
+  desc?: string;
+  title: string;
+  file?: string;
+  turns: (CoreKBChatTurn)[];
+  sources?: (CoreKBSource)[];
 }
 
 export interface CoreKBHit {
@@ -3763,6 +3785,20 @@ export interface KbbuildConflict {
   found: string;
 }
 
+export interface KbbuildConfluenceTarget {
+  on: boolean;
+  link?: string;
+  secret?: string;
+  auth?: string;
+  exists?: string;
+}
+
+export interface KbbuildConnectorTarget {
+  on: boolean;
+  tool?: string;
+  map?: Record<string, string>;
+}
+
 export interface KbbuildCounts {
   kept: number;
   keptByYou: number;
@@ -3856,6 +3892,24 @@ export interface KbbuildLost {
   text: string;
 }
 
+export interface KbbuildOrigin {
+  title: string;
+  source: string;
+  file: string;
+  turns: number;
+  at: string;
+}
+
+export interface KbbuildOutcome {
+  target: string;
+  entry?: string;
+  title: string;
+  action: string;
+  link?: string;
+  page?: string;
+  note?: string;
+}
+
 export interface KbbuildPlan {
   id: string;
   num: number;
@@ -3868,6 +3922,30 @@ export interface KbbuildPlan {
   stamp?: string;
   by?: string;
   written?: string;
+}
+
+export interface KbbuildPublishSettings {
+  drafts: boolean;
+  into?: string;
+  intoName?: string;
+  path?: string;
+  storage?: boolean;
+  confluence: KbbuildConfluenceTarget;
+  connector: KbbuildConnectorTarget;
+}
+
+export interface KbbuildPublished {
+  kb?: string;
+  files?: (string)[];
+  last?: KbbuildReport | null;
+}
+
+export interface KbbuildReport {
+  dry: boolean;
+  at: string;
+  outcomes: (KbbuildOutcome)[];
+  counts: Record<string, number>;
+  left?: (KbbuildOutcome)[];
 }
 
 export interface KbbuildSettings {
@@ -3934,6 +4012,9 @@ export interface KbbuildWorkspace {
   conflicts?: (KbbuildConflict)[];
   classes?: Record<string, KbbuildClass>;
   entries?: (KbbuildPlan)[];
+  from?: KbbuildOrigin | null;
+  publish: KbbuildPublishSettings;
+  published: KbbuildPublished;
   updated?: string;
 }
 
@@ -4432,6 +4513,7 @@ export interface Backend {
   CheckKnowledgeEntries(a1: CoreKnowledgeEntries): Promise<(KbskillProblem)[]>;
   CheckRegistries(): Promise<(ExtensionRegistryCheck)[]>;
   ChooseFolder(): Promise<string>;
+  ChooseKnowledgePublishPath(a1: string, a2: string): Promise<string>;
   CleanUpNow(): Promise<CoreHousekeepingSettings>;
   ClearChatMemory(a1: string): Promise<number>;
   ClearToken(): Promise<void>;
@@ -4565,6 +4647,7 @@ export interface Backend {
   KnowledgeDocument(a1: string, a2: string): Promise<CoreKBDoc>;
   KnowledgeDocuments(a1: string): Promise<(ChatEntry)[]>;
   KnowledgeEntriesPrompt(a1: string): Promise<string>;
+  KnowledgeFromChat(a1: CoreKBFromChat): Promise<CoreKBChatResult>;
   KnowledgeItem(a1: string, a2: string): Promise<CoreKBItemText>;
   LastCrash(): Promise<CrashlogReport | null>;
   Libraries(): Promise<(WorkflowLibrary)[]>;
@@ -4634,6 +4717,7 @@ export interface Backend {
   ProposeFeedback(a1: CoreFeedbackRequest): Promise<CoreFeedbackProposals>;
   ProtectSecretKey(a1: string): Promise<CoreSecretKeyStatus>;
   PublishFlowSkill(a1: string): Promise<CoreFlowSkillResult>;
+  PublishKnowledge(a1: string, a2: KbbuildPublishSettings, a3: boolean, a4: (string)[]): Promise<KbbuildReport>;
   QueueItemAction(a1: string, a2: string, a3: string, a4: string): Promise<CoreStepQueueView>;
   ReadFile(a1: string): Promise<string>;
   ReadLinkPage(a1: string): Promise<CoreLinkPage>;
@@ -4707,6 +4791,7 @@ export interface Backend {
   SaveKnowledgeItem(a1: string, a2: string, a3: string, a4: string): Promise<CoreKBBuildState>;
   SaveKnowledgeOrder(a1: string, a2: (string)[]): Promise<CoreKBBuildState>;
   SaveKnowledgePlan(a1: string, a2: (KbbuildPlan)[]): Promise<CoreKBBuildState>;
+  SaveKnowledgePublish(a1: string, a2: KbbuildPublishSettings): Promise<CoreKBBuildState>;
   SaveListLayout(a1: CoreListLayout): Promise<CoreListLayout>;
   SaveManagedLibrary(a1: string, a2: string, a3: string): Promise<(WorkflowLibrary)[]>;
   SaveManagedLibraryFile(a1: string, a2: string, a3: string, a4: string): Promise<(WorkflowLibrary)[]>;

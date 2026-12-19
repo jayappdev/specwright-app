@@ -28,6 +28,7 @@ import { Activity, AssistantMark, Choices } from "../../components/Activity.jsx"
 import { FlowWizard, wz } from "./FlowWizard.jsx";
 import { Automate, openAuto as openAutoOf } from "../../components/AutomateWizard.jsx";
 import { SaveKnowledge } from "./SaveKnowledge.jsx";
+import { BuildFromChat } from "./BuildFromChat.jsx";
 import { FeedbackButtons, FeedbackPanel } from "../../components/AnswerFeedback.jsx";
 import { NeedWorkspace } from "../Wizard.jsx";
 import { remember, usePromptHistory } from "../../lib/promptHistory.js";
@@ -247,7 +248,10 @@ export function FlowIntro() {
         />
       )}
       {x.stage === "answer" && x.turns.length > 0 && featureOn("knowledge") && (
-        <SaveKnowledge x={x} busy={busy} />
+        <>
+          <SaveKnowledge x={x} busy={busy} />
+          <BuildFromChat x={x} busy={busy} />
+        </>
       )}
     </section>
   );

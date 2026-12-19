@@ -4435,7 +4435,7 @@ export function createMockBackend(methods) {
         const lines = d.text.trim().split("\n");
         return {
           ...d,
-          title: d.name,
+          title: x.args?.chat ? "Conversation: " + x.args.chat : d.name,
           kind: table ? "table" : "text",
           bytes: d.text.length,
           ...(table
@@ -7520,7 +7520,7 @@ export function createMockBackend(methods) {
       const sources = (kb.sources || []).map((x) => ({
         key: x.kind + ":" + x.value,
         label:
-          (x.args?.from || x.value) +
+          (x.args?.chat ? "Conversation: " + x.args.chat : x.args?.from || x.value) +
           (x.args?.sheets || x.args?.cells
             ? " (" + [x.args.sheets, x.args.cells].filter(Boolean).join(", ") + ")"
             : ""),
@@ -7533,6 +7533,54 @@ export function createMockBackend(methods) {
         out.structure = kbStructure(ws, out.gathered, (k) => ws.edits?.[k]?.text || texts[k]?.original || "");
       }
       return out;
+    },
+    // a conversation into the builder (core kbchat.go): saved as a file,
+    // added as a source with any of its own the person ticked, indexed, and
+    // the builder at Shape with it first. The preview has no recorded runs,
+    // so the answers are the screen's.
+    async KnowledgeFromChat(c) {
+      const turns = (c.turns || []).filter((t) => String(t.answer || "").trim());
+      if (!turns.length) throw new Error("the conversation has no answers yet");
+      let kb = c.kb
+        ? (db.kbs || []).find((k) => k.id === c.kb)
+        : { name: (c.name || "").trim(), desc: c.desc || "", sources: [] };
+      if (!kb) throw new Error("no knowledge base " + c.kb);
+      if (!kb.name) throw new Error("name the knowledge base");
+      const firstQ = ((c.turns || []).find((t) => (t.q || "").trim())?.q || "").trim();
+      const title = ((c.title || "").trim() || firstQ.replace(/\s+/g, " ") || "Conversation").slice(0, 80);
+      let file = c.file || "";
+      if (file && !/^\.codegen\/knowledge\/chats\/[^/]+\.md$/.test(file))
+        throw new Error(file + " is not a saved file of this kind");
+      if (!file) {
+        const base = slug(title) || "notes";
+        file = `.codegen/knowledge/chats/${base}.md`;
+        for (let i = 2; db.files[file] != null; i++) file = `.codegen/knowledge/chats/${base}-${i}.md`;
+      }
+      // each question a heading, the answer's own headings a level down
+      db.files[file] = turns
+        .map(
+          (t) =>
+            `# ${(t.q || "Answer").replace(/\s+/g, " ").slice(0, 90)}\n\n${t.answer.replace(/^(#{1,5})(\s)/gm, "#$1$2").trim()}\n`,
+        )
+        .join("\n");
+      const sources = [...(kb.sources || [])];
+      const add = (x) => !sources.some((y) => y.kind === x.kind && y.value === x.value) && sources.push(x);
+      add({ kind: "file", value: file, args: { chat: title } });
+      for (const x of c.sources || [])
+        if (["folder", "file", "url"].includes(x.kind) && x.value) add({ kind: x.kind, value: x.value });
+      kb = await api.SaveKnowledgeBase({ ...kb, sources });
+      await api.KnowledgeBuild(kb.id);
+      const ws = db.kbBuild[kb.id],
+        key = "file:" + file;
+      ws.step = "shape";
+      ws.from = { title, source: key, file, turns: turns.length, at: new Date().toISOString() };
+      ws.settings = kbBuildFixed({
+        ...ws.settings,
+        goal: ws.settings.goal || firstQ.slice(0, 200),
+        priority: { ...(ws.settings.priority || {}), [key]: "high" },
+      });
+      persist();
+      return { kb: await api.IndexKnowledgeBase(kb.id), file };
     },
     async SaveKnowledgeBuild(id, step, settings) {
       await api.KnowledgeBuild(id);
@@ -7894,6 +7942,187 @@ export function createMockBackend(methods) {
       });
       persist();
       return api.KnowledgeBuild(id);
+    },
+    // Publish (core kbpublish.go): the preview's Confluence is a list of
+    // pages by title (db.confPages); files are not written, only listed
+    async SaveKnowledgePublish(id, settings) {
+      await api.KnowledgeBuild(id);
+      db.kbBuild[id].publish = structuredClone(settings || {});
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async ChooseKnowledgePublishPath(name, kind) {
+      const base = "/Users/you/Documents/" + (slug(name) || "knowledge");
+      return kind === "folder" ? base : base + ".zip";
+    },
+    async PublishKnowledge(id, settings, dry, overwrite) {
+      const set = structuredClone(settings || {});
+      set.confluence ||= {};
+      set.connector ||= {};
+      if (!set.drafts && !set.path && !set.confluence.on && !set.connector.on)
+        throw new Error("choose where to publish");
+      await api.SaveKnowledgePublish(id, set);
+      const st = await api.KnowledgeBuild(id);
+      const kb = db.kbs.find((k) => k.id === id);
+      const at = new Date().toISOString();
+      const rep = { dry: !!dry, at, outcomes: [], counts: {}, left: [] };
+      const add = (o) => (rep.outcomes.push(o), (rep.counts[o.action] = (rep.counts[o.action] || 0) + 1));
+      const es = [];
+      for (const e of st.structure?.entries || []) {
+        if (!e.markdown)
+          rep.left.push({ entry: e.id, title: e.title, action: "skip", note: "not written yet" });
+        else if (e.block)
+          rep.left.push({
+            entry: e.id,
+            title: e.title,
+            action: "skip",
+            note: "a problem stops it being saved: fix it in Structure",
+          });
+        else es.push(e);
+      }
+      if (!es.length)
+        throw new Error("no entries are ready: write them in Structure, and fix what stops saving");
+      const ws = db.kbBuild[id];
+      const pub = structuredClone(ws.published || {});
+      if (set.drafts) {
+        let into = set.into === "new" ? "" : set.into || id;
+        const name = set.into === "new" ? set.intoName || kb.name + " entries" : "";
+        const target = into ? db.kbs.find((k) => k.id === into) : null;
+        if (into && !target)
+          add({ target: "drafts", title: into, action: "fail", note: "there is no knowledge base " + into });
+        else if (dry)
+          es.forEach((e) =>
+            add({
+              target: "drafts",
+              entry: e.id,
+              title: e.title,
+              action: "save",
+              note:
+                "as a draft in " +
+                (target
+                  ? target.id === id
+                    ? "this knowledge base"
+                    : target.name
+                  : "a new knowledge base, " + name),
+            }),
+          );
+        else {
+          const r = await api.SaveKnowledgeEntries({
+            kb: into,
+            name,
+            files: pub.kb && pub.kb === into ? pub.files : [],
+            source: kb.name,
+            markdown: es.map((e) => e.markdown.trim()).join("\n\n"),
+          });
+          pub.kb = r.kb.id;
+          pub.files = r.files;
+          es.forEach((e, i) =>
+            add({
+              target: "drafts",
+              entry: e.id,
+              title: e.title,
+              action: "save",
+              note: "as a draft in " + r.kb.name,
+              link: r.files[i] || "",
+            }),
+          );
+        }
+      }
+      if (set.path) {
+        const zip = /\.zip$/i.test(set.path);
+        es.forEach((e) =>
+          add({
+            target: "files",
+            entry: e.id,
+            title: e.title,
+            action: "write",
+            link: `${e.pack || "other"}/${e.type}/${String(e.num).padStart(3, "0")}-${slug(e.title) || "entry"}.md`,
+            note: zip ? "in " + set.path.split("/").pop() : "",
+          }),
+        );
+      }
+      if (set.confluence.on) {
+        const c = set.confluence;
+        let host = "";
+        try {
+          host = new URL(c.link).origin;
+        } catch {
+          add({
+            target: "confluence",
+            title: "Confluence",
+            action: "fail",
+            note: "paste a link to a Confluence space or page, starting with https://",
+          });
+        }
+        if (host && !c.secret)
+          add({
+            target: "confluence",
+            title: "Confluence",
+            action: "fail",
+            note: "name the secret that holds your Confluence token (Settings › Secrets)",
+          });
+        else if (host) {
+          const pages = (db.confPages ||= {});
+          const mode = c.exists || "update";
+          const put = (entry, title) => {
+            const old = pages[title];
+            const o = { target: "confluence", entry, title, action: "create" };
+            if (old) {
+              o.page = old.id;
+              o.link = host + "/wiki/spaces/X/pages/" + old.id;
+              o.action =
+                mode === "skip"
+                  ? "skip"
+                  : old.made
+                    ? "update"
+                    : mode === "overwrite"
+                      ? "overwrite"
+                      : mode === "append"
+                        ? "append"
+                        : "skip";
+              if (o.action === "skip")
+                o.note =
+                  mode === "update"
+                    ? "a page of this title is there, not made by this: left as it is"
+                    : "a page of this title is there: left as it is";
+              if (o.action === "overwrite" && !dry && !(overwrite || []).includes(old.id))
+                Object.assign(o, { action: "skip", note: "not replaced: you did not confirm this page" });
+            }
+            if (!dry && o.action !== "skip") {
+              const pg = old || { id: String(1000 + Object.keys(pages).length) };
+              if (o.action !== "append") pg.made = true;
+              pages[title] = pg;
+              o.page = pg.id;
+              o.link = host + "/wiki/spaces/X/pages/" + pg.id;
+            }
+            add(o);
+          };
+          put("", kb.name + ": knowledge");
+          es.forEach((e) => put(e.id, e.title));
+        }
+      }
+      if (set.connector.on) {
+        const t = extensions().find((x) => x.name === set.connector.tool);
+        if (!t)
+          add({
+            target: "connector",
+            title: set.connector.tool || "Connector",
+            action: "fail",
+            note: `no tool "${set.connector.tool || ""}"`,
+          });
+        else
+          es.forEach((e) =>
+            add({ target: "connector", entry: e.id, title: e.title, action: "write", note: t.name }),
+          );
+      }
+      if (!dry) {
+        pub.last = rep;
+        ws.published = pub;
+        // a new knowledge base, once made, is where the drafts go next time
+        if (ws.publish?.into === "new" && pub.kb) Object.assign(ws.publish, { into: pub.kb, intoName: "" });
+      }
+      persist();
+      return rep;
     },
     async FixKnowledgeEntry(id, entry, note) {
       const st = await api.KnowledgeBuild(id);

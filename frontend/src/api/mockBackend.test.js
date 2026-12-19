@@ -160,6 +160,96 @@ describe("the mock Knowledge Builder", () => {
     st = await api.FindKnowledgeConflicts(kb.id);
     expect(Array.isArray(st.gathered.conflicts)).toBe(true);
   });
+  it("builds from a conversation: saved as a source, the builder at Shape", async () => {
+    const api = createMockBackend(METHODS);
+    const turns = [
+      {
+        run: "r1",
+        q: "When are fees waived?",
+        answer: "Fees are waived for 30 days.\n\n# Details\n\nAsk the fees team.",
+      },
+      { run: "r2", q: "Still going", answer: "" },
+    ];
+    await expect(api.KnowledgeFromChat({ name: "X", turns: [{ q: "Hi" }] })).rejects.toThrow(/no answers/);
+    await expect(api.KnowledgeFromChat({ turns })).rejects.toThrow(/name/);
+    const r = await api.KnowledgeFromChat({
+      name: "Chat fees",
+      turns,
+      sources: [
+        { kind: "url", value: "https://example.com/fees" },
+        { kind: "kb", value: "other" },
+      ],
+    });
+    expect(r.file).toBe(".codegen/knowledge/chats/when-are-fees-waived.md");
+    expect(r.kb.sources.map((x) => x.kind)).toEqual(["file", "url"]);
+    const st = await api.KnowledgeBuild(r.kb.id);
+    expect(st.workspace.step).toBe("shape");
+    expect(st.workspace.from).toMatchObject({
+      title: "When are fees waived?",
+      turns: 1,
+      source: "file:" + r.file,
+    });
+    expect(st.sources[0].label).toBe("Conversation: When are fees waived?");
+    expect(st.workspace.settings.priority["file:" + r.file]).toBe("high");
+    const again = await api.KnowledgeFromChat({ kb: r.kb.id, file: r.file, turns });
+    expect([again.file, again.kb.sources.length]).toEqual([r.file, 2]);
+    await expect(api.KnowledgeFromChat({ kb: r.kb.id, file: "README.md", turns })).rejects.toThrow();
+  });
+
+  it("publishes the written entries: a dry run, drafts, files and Confluence", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Publish test",
+      sources: [
+        { kind: "url", value: "https://example.com/a" },
+        { kind: "url", value: "https://example.com/b" },
+      ],
+    });
+    await api.IndexKnowledgeBase(kb.id);
+    let st = await api.KnowledgeBuild(kb.id);
+    await api.SetKnowledgeTypes(
+      kb.id,
+      st.structure.items.map((x) => x.key),
+      "term",
+    );
+    await api.PlanKnowledgeEntries(kb.id);
+    await expect(api.PublishKnowledge(kb.id, {}, true, [])).rejects.toThrow(/where/);
+    await expect(api.PublishKnowledge(kb.id, { drafts: true }, true, [])).rejects.toThrow(/no entries/);
+    st = await api.WriteKnowledgeEntries(kb.id, []);
+    const title = st.structure.entries[0].title;
+    const n = st.structure.entries.filter((e) => e.markdown && !e.block).length;
+    expect(n).toBeGreaterThan(0);
+    const set = {
+      drafts: true,
+      into: "new",
+      intoName: "Published",
+      path: await api.ChooseKnowledgePublishPath("Publish test", "zip"),
+      confluence: {
+        on: true,
+        link: "https://acme.atlassian.net/wiki/spaces/FEES",
+        secret: "CONF",
+        exists: "overwrite",
+      },
+    };
+    // someone else's page of the same title
+    let rep = await api.PublishKnowledge(kb.id, set, true, []);
+    expect(rep.dry).toBe(true);
+    expect([rep.counts.save, rep.counts.write]).toEqual([n, n]);
+    expect((await api.KnowledgeBases()).some((k) => k.name === "Published")).toBe(false);
+    rep = await api.PublishKnowledge(kb.id, set, false, []);
+    expect(rep.counts.create).toBe(n + 1);
+    st = await api.KnowledgeBuild(kb.id);
+    expect(st.workspace.published.files.length).toBe(n);
+    // again, with the settings kept: the pages it made are updated, and
+    // the drafts replaced in the knowledge base made the first time
+    st = await api.KnowledgeBuild(kb.id);
+    expect(st.workspace.publish.into).toBe(st.workspace.published.kb);
+    rep = await api.PublishKnowledge(kb.id, st.workspace.publish, false, []);
+    expect(rep.counts.update).toBe(n + 1);
+    expect((await api.KnowledgeBases()).filter((k) => k.name === "Published").length).toBe(1);
+    expect(title).toBeTruthy();
+  });
+
   it("structures passages: types, a plan, entries written and fixed", async () => {
     const api = createMockBackend(METHODS);
     const kb = await api.SaveKnowledgeBase({

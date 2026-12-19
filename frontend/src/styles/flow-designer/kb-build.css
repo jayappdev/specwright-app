@@ -317,3 +317,99 @@
 textarea.kbb-md {
   max-height: none;
 }
+
+/* Shape: the conversation the builder was started from (BuildFromChat.jsx) */
+.kbb-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.kbb-from .kbv-set-acts {
+  margin: 0;
+}
+
+/* Publish (KnowledgePublish.jsx): a card for each target, and the report */
+.kbb-pub-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.kbb-pub > p {
+  margin: 4px 0 0;
+}
+.kbb-pub-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.kbb-pub-body > label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kbb-pub-body > label:has(> input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+}
+.kbb-path {
+  overflow-wrap: anywhere;
+}
+.kbb-exists {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.kbb-exists legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.kbb-map {
+  display: grid;
+  grid-template-columns: minmax(90px, max-content) 1fr;
+  gap: 6px 10px;
+  align-items: center;
+}
+.kbb-map label {
+  display: contents;
+}
+.kbb-map small {
+  grid-column: 1 / -1;
+}
+.kbb-report {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kbb-report p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.kbb-outcomes {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 360px;
+  overflow: auto;
+}
+.kbb-outcomes li {
+  overflow-wrap: anywhere;
+}
+.kbb-replace {
+  margin-left: 8px;
+  white-space: nowrap;
+}

@@ -77,7 +77,23 @@ type Workspace struct {
 	// Structure: the items' types (by key) and the entries planned
 	Classes map[string]Class `json:"classes,omitempty"`
 	Entries []Plan           `json:"entries,omitempty"`
-	Updated time.Time        `json:"updated,omitzero"`
+	// From: the conversation the builder was last started from, so Shape
+	// can say where its passages came from and offer the way back to the
+	// sources
+	From *Origin `json:"from,omitempty"`
+	// Publish: the targets chosen, and what the last publish made
+	Publish   PublishSettings `json:"publish"`
+	Published Published       `json:"published"`
+	Updated   time.Time       `json:"updated,omitzero"`
+}
+
+// Origin is a conversation saved as a source (Flows › Start, Ask AI).
+type Origin struct {
+	Title  string    `json:"title"`
+	Source string    `json:"source"` // its source key (SourceKey)
+	File   string    `json:"file"`   // the project path the conversation was saved to
+	Turns  int       `json:"turns"`
+	At     time.Time `json:"at"`
 }
 
 // Steps are the builder's steps, in order.

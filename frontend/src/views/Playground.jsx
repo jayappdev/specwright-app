@@ -30,6 +30,7 @@ import {
   fmtMs,
   fmtCredits,
   putFlowRun,
+  featureOn,
 } from "../store.js";
 import { Icon, Pill, Crumbs } from "../ui.jsx";
 import { mdRender } from "../lib/markdown.js";
@@ -65,6 +66,7 @@ import {
   hasDashboard,
 } from "./flows/intro.js";
 import { Automate } from "../components/AutomateWizard.jsx";
+import { BuildFromChat } from "./flows/BuildFromChat.jsx";
 import { FlowWizard, wz } from "./flows/FlowWizard.jsx";
 import { Pager, FilterChips, countBy, pageGroups } from "../Pager.jsx";
 import { Activity, AssistantMark, Choices } from "../components/Activity.jsx";
@@ -1646,6 +1648,7 @@ function AskAutomate({ turns, last, busy }) {
   return (
     <div className="ask-automate">
       <Automate x={x} busy={busy} onOnce={(req) => reply(last.id, "Do it now, here: " + req)} />
+      {featureOn("knowledge") && <BuildFromChat x={x} busy={busy} />}
     </div>
   );
 }
