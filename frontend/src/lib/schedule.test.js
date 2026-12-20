@@ -54,5 +54,16 @@ describe("schedule", () => {
         files: { paths: ["docs/**/*.md"], ops: ["modified"], ignore: ["draft-*"] },
       }),
     ).toBe("when docs/**/*.md is modified (not draft-*)");
+    expect(
+      describeTrigger({ kind: "knowledge", knowledge: { kb: "k1" } }, (id) =>
+        id === "kb:k1" ? "Terms" : id,
+      ),
+    ).toBe("when Terms is published");
+    expect(
+      describeTrigger({ kind: "knowledge", knowledge: { kb: "k1", on: ["indexed", "published"] } }),
+    ).toBe("when kb:k1 is indexed or published");
+    expect(describeTrigger({ kind: "knowledge", knowledge: { kb: "" } })).toBe(
+      "when a knowledge base changes (none chosen yet)",
+    );
   });
 });

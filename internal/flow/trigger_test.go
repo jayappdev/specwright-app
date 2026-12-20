@@ -140,3 +140,33 @@ func TestFlowAndFilesTriggerChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestKnowledgeTriggerChecks(t *testing.T) {
+	f := New("a", "A")
+	f.Triggers = []Trigger{
+		{ID: "none", Kind: "knowledge", Enabled: true},
+		{ID: "bad-on", Kind: "knowledge", Enabled: true, Knowledge: &OnKnowledge{KB: "kb1", On: []string{"deleted"}}},
+		{ID: "var", Kind: "knowledge", Enabled: true, Knowledge: &OnKnowledge{KB: "kb1"}, Inputs: map[string]string{"x": "{{trigger.kbname}} {{trigger.key}}"}},
+	}
+	var msgs []string
+	for _, is := range Validate(f, nil) {
+		msgs = append(msgs, is.Level+": "+is.Message)
+	}
+	all := strings.Join(msgs, "\n")
+	for _, want := range []string{"choose the knowledge base", `"deleted"`, "{{trigger.key}}"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing %q in:\n%s", want, all)
+		}
+	}
+	if strings.Contains(all, "trigger.kbname") {
+		t.Errorf("kbname is a knowledge trigger's value:\n%s", all)
+	}
+	k := OnKnowledge{KB: "kb1"}
+	if !k.Matches("kb1", "published") || k.Matches("kb1", "indexed") || k.Matches("kb2", "published") {
+		t.Error("published by default, on that knowledge base only")
+	}
+	both := Trigger{Kind: "knowledge", Knowledge: &OnKnowledge{KB: "kb1", On: []string{"indexed", "published"}}}
+	if got := both.Describe(func(id string) string { return map[string]string{"kb:kb1": "Terms"}[id] }); got != "when Terms is published or indexed" && got != "when Terms is indexed or published" {
+		t.Errorf("%q", got)
+	}
+}

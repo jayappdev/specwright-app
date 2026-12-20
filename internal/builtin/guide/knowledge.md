@@ -285,6 +285,42 @@ out. Building again from the same conversation into the same knowledge
 base replaces its copy. If a source cannot be read, the builder opens at
 Sources so you can correct it.
 
+### In a flow
+
+Three tools do the builder's steps from a flow's Tool or AI step. Each
+names the knowledge base (`kb`, its id or name), does one `action`, and
+answers in JSON that later steps can read by field
+(`{{steps.gather.json.used}}`).
+
+- **`knowledge_gather`**: `status` says what fits the budget, by source;
+  `index` reads the sources again first; `settings` sets the goal, the
+  budget, the AI calls and the sources' priority; `pin` keeps or leaves
+  out passages by key. `items: true` lists every passage.
+- **`knowledge_structure`**: `sort` sorts passages into types with AI,
+  `plan` plans the entries (`group`: `document` or `type`), `write`
+  writes the entries not written or out of date (or those you name;
+  `all: true` writes every one), `fix` proposes a fix to one entry and
+  keeps it only with `apply: true` and no problem that stops saving.
+- **`knowledge_publish`**: publishes to the targets you chose in the
+  builder's Publish step. `preview: true` only says what would happen;
+  `only` narrows the targets for this run; `all_ready: true` publishes
+  nothing unless every entry is ready.
+
+What you chose stays: a passage you kept or left out, a type you set and
+an entry you wrote are not changed unless the call names them, and a
+Confluence page this did not make is never replaced from a flow. The AI
+calls count in Metrics like the builder's.
+
+**When a knowledge base changes** (a flow's Inputs step › Triggers)
+starts a flow when a knowledge base is published (Publish ran for real,
+by you or by a flow) or indexed (its sources were read again). The run
+gets `{{trigger.kbname}}`, `{{trigger.kb}}`, `{{trigger.event}}`,
+`{{trigger.entries}}` (how many entries went out, or documents read) and
+`{{trigger.report}}` (the publish report as JSON). While a run it
+started is still going, the same knowledge base changing again does not
+start it again, so a flow that publishes the knowledge base it watches
+does not loop.
+
 ## Condensing a knowledge base
 
 **Condense…** on a knowledge base's card has the AI rewrite each of its

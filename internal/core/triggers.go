@@ -319,6 +319,12 @@ func (h *Hub) triggerView(root string, f *flow.Flow, t flow.Trigger, st TriggerS
 	sort.Strings(v.SecretsSaved)
 	v.State.Secrets = nil // names only leave the backend
 	v.Describe = t.Describe(func(id string) string {
+		if kb, ok := strings.CutPrefix(id, "kb:"); ok {
+			if i := slicesIndex(h.loadKBs(root), kb); i >= 0 {
+				return h.loadKBs(root)[i].Name
+			}
+			return kb
+		}
 		if g, err := flow.Load(root, id); err == nil {
 			return g.Name
 		}

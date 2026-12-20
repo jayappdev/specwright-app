@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"workflowstudio/internal/chat"
+	"workflowstudio/internal/flow"
 	"workflowstudio/internal/kbskill"
 )
 
@@ -554,3 +555,93 @@ func kbName(x *chat.Index, n string) string {
 	}
 	return n
 }
+
+// knowledgeBuild runs one of the Knowledge Builder's tools in the app:
+// the builder's state lives there, not in the tool box.
+func knowledgeBuild(name string) func(ctx context.Context, b *Box, a args) (string, error) {
+	return func(ctx context.Context, b *Box, a args) (string, error) {
+		if b.knowledgeBuild == nil {
+			return "", errors.New("the Knowledge Builder is not available here")
+		}
+		return b.knowledgeBuild(ctx, name, a)
+	}
+}
+
+// byAction gives one shape whatever action a call names: the tools always
+// answer with the same JSON, so a flow's later steps can read it by field.
+func byAction(arg string, s *flow.Schema, values ...string) map[string]map[string]*flow.Schema {
+	m := map[string]*flow.Schema{"": s}
+	for _, v := range values {
+		m[v] = s
+	}
+	return map[string]map[string]*flow.Schema{arg: m}
+}
+
+func kbStr(name, desc string) flow.Prop {
+	return flow.Prop{Name: name, Schema: &flow.Schema{Type: "string", Description: desc}}
+}
+
+func kbInt(name, desc string) flow.Prop {
+	return flow.Prop{Name: name, Schema: &flow.Schema{Type: "integer", Description: desc}}
+}
+
+func kbBool(name, desc string) flow.Prop {
+	return flow.Prop{Name: name, Schema: &flow.Schema{Type: "boolean", Description: desc}}
+}
+
+func kbList(name, desc string, item *flow.Schema) flow.Prop {
+	return flow.Prop{Name: name, Schema: &flow.Schema{Type: "array", Description: desc, Items: item}}
+}
+
+// KnowledgeGatherShape is knowledge_gather's answer.
+var KnowledgeGatherShape = &flow.Schema{Type: "object", Required: []string{"kb", "total", "used", "cap", "counts", "sources"}, Properties: flow.Props{
+	kbStr("kb", "the knowledge base's id"),
+	kbBool("indexed", "its sources have been read"),
+	{Name: "settings", Schema: &flow.Schema{Type: "object", Description: "goal, budget, batches, priority"}},
+	kbInt("total", "tokens of every passage"),
+	kbInt("used", "tokens kept"),
+	kbInt("cap", "tokens the AI can take: budget × AI calls"),
+	{Name: "counts", Schema: &flow.Schema{Type: "object", Description: "passages kept, kept by you, repeats, off the goal, over the budget, left out by you, edited, open conflicts", Properties: flow.Props{
+		kbInt("kept", ""), kbInt("keptByYou", ""), kbInt("repeat", ""), kbInt("offTopic", ""), kbInt("overBudget", ""), kbInt("leftByYou", ""), kbInt("edited", ""), kbInt("conflicts", ""),
+	}}},
+	kbList("sources", "each source", &flow.Schema{Type: "object", Properties: flow.Props{
+		kbStr("key", ""), kbStr("label", ""), kbStr("priority", "high, normal or low"), kbInt("items", "passages"), kbInt("kept", "passages kept"), kbInt("tokens", "tokens kept"),
+	}}),
+	kbInt("openConflicts", "conflicts a person still has to settle in Shape"),
+	kbList("items", "every passage, with items: true", &flow.Schema{Type: "object", Properties: flow.Props{
+		kbStr("key", ""), kbStr("title", ""), kbStr("heading", ""), kbStr("source", ""), kbInt("tokens", ""), kbBool("kept", ""), kbStr("reason", "why it is kept or left out"), kbStr("pin", "keep or drop, when pinned"),
+	}}),
+	kbList("skipped", "what indexing could not read", &flow.Schema{Type: "string"}),
+	kbStr("changed", "what this call did"),
+}}
+
+// KnowledgeStructureShape is knowledge_structure's answer.
+var KnowledgeStructureShape = &flow.Schema{Type: "object", Required: []string{"kb", "planned", "written", "entries"}, Properties: flow.Props{
+	kbStr("kb", "the knowledge base's id"),
+	kbStr("group", "document or type"),
+	kbInt("planned", "entries planned"),
+	kbInt("written", "entries written"),
+	kbInt("blocked", "entries with a problem that stops saving"),
+	kbInt("stale", "entries out of date"),
+	kbInt("unsure", "passages whose type the AI was not sure of"),
+	kbInt("unplaced", "kept passages in no entry"),
+	kbList("entries", "each entry", &flow.Schema{Type: "object", Properties: flow.Props{
+		kbStr("id", ""), kbStr("title", ""), kbStr("type", ""), kbStr("pack", ""), kbInt("words", ""), kbBool("written", ""), kbStr("by", "ai or you"), kbBool("stale", ""), kbBool("blocked", ""),
+		kbList("problems", "", &flow.Schema{Type: "string"}), kbStr("markdown", "with markdown: true"),
+	}}),
+	{Name: "fix", Schema: &flow.Schema{Type: "object", Description: "with action fix", Properties: flow.Props{
+		kbStr("entry", ""), kbStr("after", "the entry as fixed"), kbList("problems", "left after the fix", &flow.Schema{Type: "string"}), kbBool("applied", "the fix was kept"),
+	}}},
+	kbStr("changed", "what this call did"),
+}}
+
+// KnowledgePublishShape is knowledge_publish's answer: the report.
+var KnowledgePublishShape = &flow.Schema{Type: "object", Required: []string{"dry", "outcomes", "counts"}, Properties: flow.Props{
+	kbBool("dry", "a preview: nothing was changed"),
+	kbStr("at", "when"),
+	kbList("outcomes", "each target and entry", &flow.Schema{Type: "object", Properties: flow.Props{
+		kbStr("target", "drafts, files, confluence or connector"), kbStr("entry", ""), kbStr("title", ""), kbStr("action", "create, update, overwrite, append, skip, save, write or fail"), kbStr("link", ""), kbStr("note", ""),
+	}}),
+	{Name: "counts", Schema: &flow.Schema{Type: "object", Description: "outcomes by action"}},
+	kbList("left", "entries not published, and why", &flow.Schema{Type: "object", Properties: flow.Props{kbStr("title", ""), kbStr("note", "")}}),
+}}

@@ -3363,6 +3363,11 @@ export interface FlowNode {
   actions?: (FlowAction)[];
 }
 
+export interface FlowOnKnowledge {
+  kb: string;
+  on?: (string)[];
+}
+
 export interface FlowProp {
   Name: string;
   Schema: FlowSchema | null;
@@ -3455,6 +3460,7 @@ export interface FlowTrigger {
   after?: FlowAfterFlow | null;
   files?: FlowFileWatch | null;
   watch?: FlowWatch | null;
+  knowledge?: FlowOnKnowledge | null;
   inputs?: Record<string, string>;
   catchUp?: boolean;
   ifBusy?: string;

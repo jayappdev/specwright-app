@@ -3336,9 +3336,13 @@ export function createMockBackend(methods) {
       ...(o.trigger
         ? {
             trigger:
-              { schedule: "scheduled", flow: "after flow", files: "file change", watch: "watch" }[
-                o.trigger.kind
-              ] || o.trigger.kind,
+              {
+                schedule: "scheduled",
+                flow: "after flow",
+                files: "file change",
+                watch: "watch",
+                knowledge: "knowledge",
+              }[o.trigger.kind] || o.trigger.kind,
             triggerName: o.trigger.name,
           }
         : {}),
@@ -4295,7 +4299,7 @@ export function createMockBackend(methods) {
     const run = startFlowRun(f, {
       inputs,
       review: "none",
-      trigger: { kind: t.kind, id: t.id, name: t.name || t.id, chain },
+      trigger: { kind: t.kind, id: t.id, name: t.name || t.id, chain, ...(vars.kb ? { kb: vars.kb } : {}) },
     });
     Object.assign(st, {
       runs: (st.runs || 0) + 1,
@@ -4342,6 +4346,31 @@ export function createMockBackend(methods) {
           { flow: f.id, run: run.id, status, output, error: run.error || "" },
           chain,
         );
+      }
+  };
+  // a knowledge base was indexed or published (core/kbtrigger.go): the flows
+  // whose knowledge triggers watch it; a run one started that is still going
+  // does not start it again
+  const onKnowledge = (kb, event, extra) => {
+    const name = (db.kbs || []).find((k) => k.id === kb)?.name || kb;
+    for (const g of Object.values(db.flows || {}))
+      for (const t of g.triggers || []) {
+        if (t.kind !== "knowledge" || !t.enabled || t.knowledge?.kb !== kb || db.notHere?.[g.id]) continue;
+        if (!(t.knowledge.on?.length ? t.knowledge.on : ["published"]).includes(event)) continue;
+        const st = ((db.trig ||= {})[g.id + "/" + t.id] ||= { runs: 0, missed: 0, since: now() });
+        const live = [...flowLive.values()].some(
+          ({ st: r }) =>
+            r.flowId === g.id &&
+            r.status === "running" &&
+            r.options?.trigger?.kind === "knowledge" &&
+            r.options?.trigger?.kb === kb,
+        );
+        if (live) {
+          st.lastError = "skipped: a run it started is still going, and starting again would loop";
+          persist();
+          continue;
+        }
+        fireTrigger(g, t, `${name} ${event}`, { kb, kbname: name, event, ...extra }, []);
       }
   };
   const blobs = new Map(); // attachments, kept in memory for previews
@@ -7503,6 +7532,7 @@ export function createMockBackend(methods) {
       kb.indexed = now();
       delete kb.changed;
       persist();
+      onKnowledge(id, "indexed", { entries: String(kb.stats?.documents ?? "") });
       return clone(kb);
     },
     // Save as knowledge: the browser preview checks entries roughly (the
@@ -8322,6 +8352,14 @@ export function createMockBackend(methods) {
         if (ws.publish?.into === "new" && pub.kb) Object.assign(ws.publish, { into: pub.kb, intoName: "" });
       }
       persist();
+      if (!dry) {
+        const n = new Set(
+          rep.outcomes
+            .filter((o) => o.entry && o.action !== "fail" && o.action !== "skip")
+            .map((o) => o.entry),
+        ).size;
+        onKnowledge(id, "published", { entries: String(n), report: JSON.stringify(rep).slice(0, 20000) });
+      }
       return rep;
     },
     async FixKnowledgeEntry(id, entry, note) {
@@ -11202,7 +11240,11 @@ export function createMockBackend(methods) {
                 ? ok
                   ? describeSchedule(s)
                   : ""
-                : describeTrigger(t, (id) => db.flows[id]?.name || id),
+                : describeTrigger(t, (id) =>
+                    id.startsWith("kb:")
+                      ? db.kbs?.find((k) => k.id === id.slice(3))?.name || id.slice(3)
+                      : db.flows[id]?.name || id,
+                  ),
             upcoming: up.map((d) => d.toISOString()),
             secretsNeeded: (f.inputs || []).filter((i) => i.type === "secret").map((i) => i.name),
             secretsSaved: Object.keys(st.secrets || {}),

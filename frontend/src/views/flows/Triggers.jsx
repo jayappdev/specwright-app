@@ -5,7 +5,9 @@
 //   - when files change: files matching patterns are created, modified or
 //     deleted (one run per burst of changes);
 //   - a watch: every few minutes a read-only tool is asked, and the flow
-//     starts on new items in its answer or when a value in it changes.
+//     starts on new items in its answer or when a value in it changes;
+//   - when a knowledge base changes: it is indexed again, or the Knowledge
+//     Builder publishes it.
 // Each gives the values of the flow's inputs, which can use what started
 // the run ({{trigger.files}}, {{trigger.output}}, …). Secret values are saved encrypted on this computer (never
 // in the flow file). The trigger's state (next and last run) comes from the
@@ -70,7 +72,13 @@ export function TriggersEditor() {
   const list = (flow.triggers ||= []);
   const add = (kind) => {
     const ids = new Set(list.map((t) => t.id));
-    const base = { schedule: "schedule", flow: "after-flow", files: "files", watch: "watch" }[kind];
+    const base = {
+      schedule: "schedule",
+      flow: "after-flow",
+      files: "files",
+      watch: "watch",
+      knowledge: "knowledge",
+    }[kind];
     let n = 1;
     while (ids.has(base + "-" + n)) n++;
     const t = { id: base + "-" + n, kind, enabled: true, inputs: {} };
@@ -81,6 +89,8 @@ export function TriggersEditor() {
       Object.assign(t, { name: "When files change", files: { paths: ["src/**"], ops: [], wait: 5 } });
     if (kind === "watch")
       Object.assign(t, { name: "Watch " + n, watch: { tool: "", every: 15, mode: "items", key: "id" } });
+    if (kind === "knowledge")
+      Object.assign(t, { name: "When a knowledge base changes", knowledge: { kb: "", on: ["published"] } });
     list.push(t);
     changed();
   };
@@ -92,9 +102,9 @@ export function TriggersEditor() {
       {!list.length && !alerts.length && (
         <p className="muted fl-help">
           None: the flow runs when you press Run. A trigger runs it by itself: at a time or every so often,
-          after another flow, when files change, or when a tool you choose shows something new. Triggers work
-          while this project is open in Flow Studio; schedules pick up again after the app was closed or the
-          computer asleep.
+          after another flow, when files change, when a tool you choose shows something new, or when a
+          knowledge base is indexed or published. Triggers work while this project is open in Flow Studio;
+          schedules pick up again after the app was closed or the computer asleep.
         </p>
       )}
       {views.some((v) => v.notHere) && <NotHereBanner flowId={flow.id} reload={load} />}
@@ -141,6 +151,11 @@ export function TriggersEditor() {
         <button className="btn secondary" onClick={() => add("watch")}>
           <Icon.plus /> Watch for something new
         </button>
+        {featureOn("knowledge") && (
+          <button className="btn secondary" onClick={() => add("knowledge")}>
+            <Icon.plus /> When a knowledge base changes
+          </button>
+        )}
       </div>
     </div>
   );
@@ -192,8 +207,9 @@ function TriggerCard({ t, v, remove, reload }) {
   const st = v?.state || {};
   const what = KIND_WORD[t.kind] || "trigger";
   const KindIcon =
-    { schedule: Icon.history, flow: Icon.flow, files: Icon.files, watch: Icon.search }[t.kind] ||
-    Icon.history;
+    { schedule: Icon.history, flow: Icon.flow, files: Icon.files, watch: Icon.search, knowledge: Icon.book }[
+      t.kind
+    ] || Icon.history;
   return (
     <div className={"fl-trigger" + (t.enabled ? "" : " off")}>
       <div className="fl-trigger-head">
@@ -231,6 +247,7 @@ function TriggerCard({ t, v, remove, reload }) {
       {t.kind === "flow" && <AfterFields t={t} />}
       {t.kind === "files" && <FilesFields t={t} />}
       {t.kind === "watch" && <WatchFields t={t} />}
+      {t.kind === "knowledge" && <KnowledgeFields t={t} />}
       <BusyFields t={t} />
       {inputs.length > 0 && (
         <details open={inputs.some((i) => i.required && !i.default && !(t.inputs || {})[i.name])}>
@@ -686,6 +703,76 @@ function AfterFields({ t }) {
   );
 }
 
+const KB_EVENTS = [
+  ["published", "is published"],
+  ["indexed", "is indexed"],
+];
+
+// when a knowledge base changes: which one, and what happens to it
+function KnowledgeFields({ t }) {
+  const k = (t.knowledge ||= { kb: "", on: ["published"] });
+  const [kbs, setKbs] = useState([]);
+  useEffect(() => {
+    backend
+      .KnowledgeBases()
+      .then((l) => setKbs(l || []))
+      .catch(() => {});
+  }, []);
+  const on = k.on?.length ? k.on : ["published"];
+  return (
+    <>
+      <label className="field">
+        <span className="muted">Knowledge base</span>
+        <select
+          value={k.kb || ""}
+          aria-label="The knowledge base it watches"
+          onChange={(e) => {
+            k.kb = e.target.value;
+            changed();
+          }}
+        >
+          <option value="">Choose a knowledge base…</option>
+          {kbs.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+          {k.kb && !kbs.some((x) => x.id === k.kb) && <option value={k.kb}>{k.kb} (not found)</option>}
+        </select>
+      </label>
+      <div className="field">
+        <span className="muted">When it</span>
+        <div className="chips" role="group" aria-label="What happens to the knowledge base">
+          {KB_EVENTS.map(([e, l]) => {
+            const pressed = on.includes(e);
+            return (
+              <button
+                key={e}
+                type="button"
+                className="chip"
+                aria-pressed={pressed}
+                onClick={() => {
+                  const next = pressed ? on.filter((x) => x !== e) : [...on, e];
+                  k.on = next.length ? next : ["published"];
+                  changed();
+                }}
+              >
+                {l}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <p className="muted fl-help">
+        Published: the Knowledge Builder&apos;s Publish ran for real, by you or by a flow (not a preview).
+        Indexed: its sources were read again. The run gets the knowledge base&apos;s name, how many entries
+        went out and the publish report. A run this started does not start the flow again while it is still
+        going.
+      </p>
+    </>
+  );
+}
+
 const OPS = [
   ["created", "created"],
   ["modified", "modified"],
@@ -920,7 +1007,13 @@ function WatchFields({ t }) {
   );
 }
 
-const KIND_WORD = { schedule: "schedule", flow: "after-flow trigger", files: "file trigger", watch: "watch" };
+const KIND_WORD = {
+  schedule: "schedule",
+  flow: "after-flow trigger",
+  files: "file trigger",
+  watch: "watch",
+  knowledge: "knowledge trigger",
+};
 
 // the {{trigger.x}} values each kind gives its runs (flow/trigger.go TriggerVars)
 const TRIGGER_VARS = {
@@ -928,6 +1021,7 @@ const TRIGGER_VARS = {
   flow: ["flow", "run", "status", "output", "error", "name"],
   files: ["files", "file", "name"],
   watch: ["item", "key", "items", "count", "value", "previous", "name"],
+  knowledge: ["kbname", "kb", "event", "entries", "report", "name"],
 };
 
 // TAG: the tag of a run a trigger started (Run flows, Run History)
@@ -936,6 +1030,7 @@ export const TAG = {
   flow: "after flow",
   files: "file change",
   watch: "watch",
+  knowledge: "knowledge",
   agent: "by an agent",
 };
 

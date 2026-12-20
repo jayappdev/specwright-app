@@ -52,8 +52,7 @@ func (h *Hub) SaveKnowledgePublish(id string, set kbbuild.PublishSettings) (KBBu
 // with dry says what it would do. overwrite: the ids of the Confluence
 // pages, not made by this, the person confirmed may be replaced.
 func (h *Hub) PublishKnowledge(id string, set kbbuild.PublishSettings, dry bool, overwrite []string) (kbbuild.Report, error) {
-	root, err := h.need()
-	if err != nil {
+	if _, err := h.need(); err != nil {
 		return kbbuild.Report{}, err
 	}
 	set = set.Fixed()
@@ -61,6 +60,16 @@ func (h *Hub) PublishKnowledge(id string, set kbbuild.PublishSettings, dry bool,
 		return kbbuild.Report{}, errors.New("choose where to publish")
 	}
 	if _, err := h.SaveKnowledgePublish(id, set); err != nil {
+		return kbbuild.Report{}, err
+	}
+	return h.publishKnowledge(id, set, dry, overwrite)
+}
+
+// publishKnowledge publishes to set's targets without keeping them as the
+// builder's choice (knowledge_publish narrows them for one run).
+func (h *Hub) publishKnowledge(id string, set kbbuild.PublishSettings, dry bool, overwrite []string) (kbbuild.Report, error) {
+	root, err := h.need()
+	if err != nil {
 		return kbbuild.Report{}, err
 	}
 	st, err := h.KnowledgeBuild(id)
@@ -99,6 +108,9 @@ func (h *Hub) PublishKnowledge(id string, set kbbuild.PublishSettings, dry bool,
 		return nil
 	}); err != nil {
 		return rep, err
+	}
+	if !dry {
+		h.onKnowledgeEvent(root, id, "published", kbPublishedVars(rep)) // kbtrigger.go
 	}
 	return rep, nil
 }

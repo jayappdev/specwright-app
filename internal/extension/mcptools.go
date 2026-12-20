@@ -116,7 +116,7 @@ func (c *bridgeClient) toolsList() []any {
 // arguments. names are the project's tools, then Flow Studio's others.
 func indexManagedDesc(tools []ToolInfo, err error, later []string) (string, []string) {
 	var b strings.Builder
-	b.WriteString("Run a tool by name with its arguments (an object): one of the project's approved tools or of Flow Studio's tools not listed here (charts, reports, git, tests, HTTP, web pages, data, flows…). find_tools with names gives its arguments; with a query, it finds one for a job.")
+	b.WriteString("Run a tool by name with its arguments (an object): a project's approved tool or a Flow Studio tool not listed here (charts, reports, git, tests, HTTP, web pages, data, flows…). find_tools with names gives its arguments; with a query, finds one for a job.")
 	var names []string
 	if err != nil {
 		b.WriteString(" (The project's tools are unavailable: " + err.Error() + ")")

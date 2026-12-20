@@ -492,7 +492,13 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 		return kb, fmt.Errorf("knowledge base %q was deleted while it was indexed", id)
 	}
 	list[i].Indexed, list[i].Stats, list[i].IndexVersion = kb.Indexed, kb.Stats, kb.IndexVersion
-	return list[i], h.saveKBs(root, list)
+	if err := h.saveKBs(root, list); err != nil {
+		return list[i], err
+	}
+	// flows that follow this knowledge base (kbtrigger.go); their runs
+	// start on their own, so whoever indexed it carries on at once
+	h.onKnowledgeEvent(root, id, "indexed", map[string]string{"entries": fmt.Sprint(kb.Stats.Documents)})
+	return list[i], nil
 }
 
 // kbSink takes what indexing reads: unchanged says a file (by its name in

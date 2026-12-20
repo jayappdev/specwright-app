@@ -113,5 +113,10 @@ export function describeTrigger(t, flowName = (id) => id) {
     const what = (w.mode === "value" ? "a change" : "new items") + (w.path ? " in " + w.path : "");
     return `when ${w.tool.replace(/^builtin:/, "")} shows ${what} (checked ${every})`;
   }
+  if (t.kind === "knowledge") {
+    if (!t.knowledge?.kb) return "when a knowledge base changes (none chosen yet)";
+    const on = t.knowledge.on?.length ? t.knowledge.on : ["published"];
+    return `when ${flowName("kb:" + t.knowledge.kb)} is ${on.join(" or ")}`;
+  }
   return t.kind || "";
 }

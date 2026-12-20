@@ -160,6 +160,31 @@ describe("the mock Knowledge Builder", () => {
     st = await api.FindKnowledgeConflicts(kb.id);
     expect(Array.isArray(st.gathered.conflicts)).toBe(true);
   });
+  it("starts a flow when its knowledge base is indexed", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Trigger test",
+      sources: [{ kind: "url", value: "https://example.com/a" }],
+    });
+    const f = (await api.Flows())[0];
+    const full = await api.LoadFlow(f.id);
+    full.triggers = [
+      {
+        id: "knowledge-1",
+        kind: "knowledge",
+        name: "When it changes",
+        enabled: true,
+        knowledge: { kb: kb.id, on: ["indexed"] },
+        inputs: {},
+      },
+    ];
+    await api.SaveFlow(full);
+    let v = await api.FlowTriggers(f.id);
+    expect(v[0].describe).toBe("when Trigger test is indexed");
+    await api.IndexKnowledgeBase(kb.id);
+    v = await api.FlowTriggers(f.id);
+    expect(v[0].state.runs).toBe(1);
+  }, 20000);
   it("reads a picture into words, asks, and reads it as a source", async () => {
     const api = createMockBackend(METHODS);
     const kb = await api.SaveKnowledgeBase({
