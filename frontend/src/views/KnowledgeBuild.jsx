@@ -14,6 +14,7 @@ import { Spinner, EmptyState, Tabs, TabPanel, Chip } from "../ui.jsx";
 import { Badge } from "../ui/parts.jsx";
 import { kindLabel, KINDS } from "./kbview.js";
 import { SourceList } from "./KnowledgeSources.jsx";
+import { DiagramsCard } from "./KnowledgeDiagrams.jsx";
 import { ShapeStep } from "./KnowledgeShape.jsx";
 import { StructureStep } from "./KnowledgeStructure.jsx";
 import { PublishStep } from "./KnowledgePublish.jsx";
@@ -243,6 +244,7 @@ function Sources({ kb, b }) {
           For an Excel workbook, choose its sheets and cells, then index it again.
         </p>
       </section>
+      <DiagramsCard kb={kb} b={b} />
       <section className="kbv-set">
         <h3>Next: Gather</h3>
         {g ? (

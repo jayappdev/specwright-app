@@ -236,6 +236,38 @@ nothing; it only reads Confluence. **Publish** says what will leave this
 computer and asks first. The report lists each entry with its link and
 what was done, failures included, and stays until you publish again.
 
+### Diagrams and pictures
+
+In **Sources**, **Diagrams and pictures** takes a sequence diagram, an
+activity diagram or flowchart, a business process, an architecture
+drawing, a data model or a photo of a whiteboard: **Add a picture…**, or
+drop or paste one on the card (PNG, JPEG, GIF or WebP, up to 20 MB; export
+a Visio, draw.io or PDF page as a picture first). The AI looks at it and
+writes:
+
+- what kind of diagram it is and a title;
+- what it shows, step by step: the participants and each message in
+  order, or the lanes, steps and each decision with its branches, or the
+  parts and how they connect, with every label as written;
+- a Mermaid version where one fits, drawn on the card;
+- **What the AI could not tell**: questions about what the picture leaves
+  open (an arrow with no label, an abbreviation, a word cut off).
+
+Answer the questions you can and **Save the answers**: they go into the
+knowledge base under **Clarified**, and the ones left open under **Open
+questions**. **Read again…** reads it once more with your answers and a
+note ("the lanes are teams"); questions you answered are not asked again.
+**Edit** changes the title, the kind and the words by hand; **Earlier
+versions** keeps what each reading or edit replaced. **Take out** removes
+the picture and its words.
+
+The words, not the picture, are what the knowledge base reads: each
+diagram is a source named "Diagram: …", so its passages go through Gather,
+Shape and Structure like any document's. Publish to a folder or zip puts
+the pictures in `images/`, shown in `sources.md`. Reading needs an agent
+that can look at pictures, as Claude Code can; with one that cannot,
+**Describe it yourself** writes the words by hand.
+
 ### From a conversation
 
 Under an answer on **Flows › Start**, and under a conversation in **Ask
@@ -252,6 +284,42 @@ back to step 1 to add websites, Confluence or connectors, or take a source
 out. Building again from the same conversation into the same knowledge
 base replaces its copy. If a source cannot be read, the builder opens at
 Sources so you can correct it.
+
+### In a flow
+
+Three tools do the builder's steps from a flow's Tool or AI step. Each
+names the knowledge base (`kb`, its id or name), does one `action`, and
+answers in JSON that later steps can read by field
+(`{{steps.gather.json.used}}`).
+
+- **`knowledge_gather`**: `status` says what fits the budget, by source;
+  `index` reads the sources again first; `settings` sets the goal, the
+  budget, the AI calls and the sources' priority; `pin` keeps or leaves
+  out passages by key. `items: true` lists every passage.
+- **`knowledge_structure`**: `sort` sorts passages into types with AI,
+  `plan` plans the entries (`group`: `document` or `type`), `write`
+  writes the entries not written or out of date (or those you name;
+  `all: true` writes every one), `fix` proposes a fix to one entry and
+  keeps it only with `apply: true` and no problem that stops saving.
+- **`knowledge_publish`**: publishes to the targets you chose in the
+  builder's Publish step. `preview: true` only says what would happen;
+  `only` narrows the targets for this run; `all_ready: true` publishes
+  nothing unless every entry is ready.
+
+What you chose stays: a passage you kept or left out, a type you set and
+an entry you wrote are not changed unless the call names them, and a
+Confluence page this did not make is never replaced from a flow. The AI
+calls count in Metrics like the builder's.
+
+**When a knowledge base changes** (a flow's Inputs step › Triggers)
+starts a flow when a knowledge base is published (Publish ran for real,
+by you or by a flow) or indexed (its sources were read again). The run
+gets `{{trigger.kbname}}`, `{{trigger.kb}}`, `{{trigger.event}}`,
+`{{trigger.entries}}` (how many entries went out, or documents read) and
+`{{trigger.report}}` (the publish report as JSON). While a run it
+started is still going, the same knowledge base changing again does not
+start it again, so a flow that publishes the knowledge base it watches
+does not loop.
 
 ## Condensing a knowledge base
 

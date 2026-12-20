@@ -160,6 +160,67 @@ describe("the mock Knowledge Builder", () => {
     st = await api.FindKnowledgeConflicts(kb.id);
     expect(Array.isArray(st.gathered.conflicts)).toBe(true);
   });
+  it("starts a flow when its knowledge base is indexed", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Trigger test",
+      sources: [{ kind: "url", value: "https://example.com/a" }],
+    });
+    const f = (await api.Flows())[0];
+    const full = await api.LoadFlow(f.id);
+    full.triggers = [
+      {
+        id: "knowledge-1",
+        kind: "knowledge",
+        name: "When it changes",
+        enabled: true,
+        knowledge: { kb: kb.id, on: ["indexed"] },
+        inputs: {},
+      },
+    ];
+    await api.SaveFlow(full);
+    let v = await api.FlowTriggers(f.id);
+    expect(v[0].describe).toBe("when Trigger test is indexed");
+    await api.IndexKnowledgeBase(kb.id);
+    v = await api.FlowTriggers(f.id);
+    expect(v[0].state.runs).toBe(1);
+  }, 20000);
+  it("reads a picture into words, asks, and reads it as a source", async () => {
+    const api = createMockBackend(METHODS);
+    const kb = await api.SaveKnowledgeBase({
+      name: "Diagrams test",
+      sources: [{ kind: "url", value: "https://example.com/a" }],
+    });
+    await expect(api.AddKnowledgeDiagram(kb.id, "a.txt", "data:text/plain;base64,aGk=")).rejects.toThrow(
+      /PNG/,
+    );
+    let st = await api.AddKnowledgeDiagram(kb.id, "payment_sequence.png", "data:image/png;base64,iVBORw0K");
+    let d = st.workspace.diagrams[0];
+    expect([d.title, d.text]).toEqual(["Payment sequence", undefined]);
+    st = await api.AnalyzeKnowledgeDiagram(kb.id, d.id, "");
+    d = st.workspace.diagrams[0];
+    expect(d.kind).toBe("sequence");
+    expect(d.text).toMatch(/```mermaid/);
+    expect(d.questions.length).toBe(2);
+    expect(st.sources.some((x) => x.label === "Diagram: Payment sequence")).toBe(true);
+    const qs = d.questions.map((q, i) => (i === 1 ? { ...q, a: "The payment service provider" } : q));
+    st = await api.SaveKnowledgeDiagram(kb.id, d.id, {
+      title: d.title,
+      kind: d.kind,
+      text: d.text,
+      questions: qs,
+    });
+    st = await api.AnalyzeKnowledgeDiagram(kb.id, d.id, "");
+    d = st.workspace.diagrams[0];
+    expect(d.questions.filter((q) => q.a).length).toBe(1);
+    expect(d.text).toMatch(/payment service provider/);
+    expect(d.versions.length).toBe(1);
+    st = await api.RestoreKnowledgeDiagram(kb.id, d.id, 0);
+    expect(st.workspace.diagrams[0].text).not.toMatch(/payment service provider/);
+    st = await api.RemoveKnowledgeDiagram(kb.id, d.id);
+    expect(st.workspace.diagrams).toEqual([]);
+    expect(st.sources.some((x) => x.label.startsWith("Diagram:"))).toBe(false);
+  }, 20000);
   it("builds from a conversation: saved as a source, the builder at Shape", async () => {
     const api = createMockBackend(METHODS);
     const turns = [

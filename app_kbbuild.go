@@ -239,3 +239,45 @@ func (a *App) ChooseKnowledgePublishPath(name, kind string) (string, error) {
 	return runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{DefaultFilename: name + ".zip", Title: "Save the entries as a zip",
 		Filters: []runtime.FileFilter{{DisplayName: "Zip archive (*.zip)", Pattern: "*.zip"}}})
 }
+
+// AddKnowledgeDiagram adds a picture (base64) to a knowledge base, to be
+// read by the AI.
+func (a *App) AddKnowledgeDiagram(id, name, data string) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.AddKnowledgeDiagram(id, name, data))
+}
+
+// AnalyzeKnowledgeDiagram has the AI read a picture, or read it again with
+// your answers and a note.
+func (a *App) AnalyzeKnowledgeDiagram(id, diagram, note string) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.AnalyzeKnowledgeDiagram(id, diagram, note))
+}
+
+// SaveKnowledgeDiagram keeps your title, kind, words and answers.
+func (a *App) SaveKnowledgeDiagram(id, diagram string, e core.KBDiagramEdit) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.SaveKnowledgeDiagram(id, diagram, e))
+}
+
+// RestoreKnowledgeDiagram gives a picture's words an earlier version back.
+func (a *App) RestoreKnowledgeDiagram(id, diagram string, version int) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.RestoreKnowledgeDiagram(id, diagram, version))
+}
+
+// RemoveKnowledgeDiagram takes a picture and its words out.
+func (a *App) RemoveKnowledgeDiagram(id, diagram string) (core.KBBuildState, error) {
+	if err := gate(features.Knowledge); err != nil {
+		return core.KBBuildState{}, err
+	}
+	return ok(a.hub.RemoveKnowledgeDiagram(id, diagram))
+}

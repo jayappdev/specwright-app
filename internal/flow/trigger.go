@@ -21,26 +21,55 @@ import (
 //
 //   - schedule: at a time, or every so often (Schedule);
 //   - flow: when another flow's run finishes (After), to chain flows;
-//   - files: when files in the project change (Files).
+//   - files: when files in the project change (Files);
+//   - knowledge: when a knowledge base is indexed or published (OnKnowledge).
 //
 // A trigger's input values can use what started the run:
 // {{trigger.flow}}, {{trigger.run}}, {{trigger.status}}, {{trigger.output}}
 // and {{trigger.error}} (flow), {{trigger.files}} and {{trigger.file}}
-// (files), and {{trigger.name}} and {{trigger.kind}} (any).
+// (files), {{trigger.kb}}, {{trigger.kbname}}, {{trigger.event}},
+// {{trigger.entries}} and {{trigger.report}} (knowledge), and
+// {{trigger.name}} and {{trigger.kind}} (any).
 //
 // Secret values are not in the flow file: they are kept encrypted on the
 // computer that runs the trigger (core/triggers.go), as is the trigger's
 // state (next run, last run, how many runs).
 
 // TriggerKinds are the kinds of trigger.
-var TriggerKinds = []string{"schedule", "flow", "files", "watch"}
+var TriggerKinds = []string{"schedule", "flow", "files", "watch", "knowledge"}
 
 // TriggerVars are the {{trigger.*}} values each kind gives its runs.
 var TriggerVars = map[string][]string{
-	"schedule": {"name", "kind"},
-	"flow":     {"name", "kind", "flow", "run", "status", "output", "error"},
-	"files":    {"name", "kind", "files", "file"},
-	"watch":    {"name", "kind", "item", "key", "items", "count", "value", "previous"},
+	"schedule":  {"name", "kind"},
+	"flow":      {"name", "kind", "flow", "run", "status", "output", "error"},
+	"files":     {"name", "kind", "files", "file"},
+	"watch":     {"name", "kind", "item", "key", "items", "count", "value", "previous"},
+	"knowledge": {"name", "kind", "kb", "kbname", "event", "entries", "report"},
+}
+
+// OnKnowledge: a "knowledge" trigger starts when a knowledge base (KB, its
+// id) is indexed or published, as On says. Indexing happens when its
+// sources are read again (by you, a flow or the builder); publishing when
+// the Knowledge Builder's Publish runs for real (not a preview).
+type OnKnowledge struct {
+	KB string   `json:"kb"`
+	On []string `json:"on,omitempty"` // indexed | published (default published)
+}
+
+// KnowledgeEvents are what can happen to a knowledge base, for OnKnowledge.On.
+var KnowledgeEvents = []string{"indexed", "published"}
+
+// Events: what it starts on (default: published).
+func (k OnKnowledge) Events() []string {
+	if len(k.On) == 0 {
+		return []string{"published"}
+	}
+	return k.On
+}
+
+// Matches says whether event, on knowledge base kb, starts it.
+func (k OnKnowledge) Matches(kb, event string) bool {
+	return k.KB == kb && slices.Contains(k.Events(), event)
 }
 
 // AfterFlow: a "flow" trigger starts when a run of Flow ends as On says.
@@ -231,15 +260,17 @@ func globRE(pattern string) (*regexp.Regexp, error) {
 
 // Trigger is one way a flow starts by itself.
 type Trigger struct {
-	ID       string            `json:"id"`
-	Kind     string            `json:"kind"` // TriggerKinds
-	Name     string            `json:"name,omitempty"`
-	Enabled  bool              `json:"enabled"`
-	Schedule *Schedule         `json:"schedule,omitempty"` // kind schedule
-	After    *AfterFlow        `json:"after,omitempty"`    // kind flow
-	Files    *FileWatch        `json:"files,omitempty"`    // kind files
-	Watch    *Watch            `json:"watch,omitempty"`    // kind watch (watch.go)
-	Inputs   map[string]string `json:"inputs,omitempty"`   // values for the flow's (non-secret) inputs
+	ID       string     `json:"id"`
+	Kind     string     `json:"kind"` // TriggerKinds
+	Name     string     `json:"name,omitempty"`
+	Enabled  bool       `json:"enabled"`
+	Schedule *Schedule  `json:"schedule,omitempty"` // kind schedule
+	After    *AfterFlow `json:"after,omitempty"`    // kind flow
+	Files    *FileWatch `json:"files,omitempty"`    // kind files
+	Watch    *Watch     `json:"watch,omitempty"`    // kind watch (watch.go)
+	// Knowledge: kind knowledge
+	Knowledge *OnKnowledge      `json:"knowledge,omitempty"`
+	Inputs    map[string]string `json:"inputs,omitempty"` // values for the flow's (non-secret) inputs
 	// CatchUp: a run missed while the app was closed or the computer
 	// asleep runs once when it is back (otherwise the trigger waits for
 	// its next time)
@@ -532,6 +563,17 @@ func (f *Flow) checkTriggers(add func(node, level, format string, a ...any)) {
 		if t.Kind == "watch" {
 			t.Watch.check(name, add)
 		}
+		if t.Kind == "knowledge" {
+			if t.Knowledge == nil || strings.TrimSpace(t.Knowledge.KB) == "" {
+				add("start", "error", "Trigger %s: choose the knowledge base.", name)
+			} else {
+				for _, o := range t.Knowledge.On {
+					if !slices.Contains(KnowledgeEvents, o) {
+						add("start", "error", "Trigger %s: %q is not something that happens to a knowledge base (indexed, published).", name, o)
+					}
+				}
+			}
+		}
 		if t.Kind == "files" {
 			if t.Files == nil || len(t.Files.Paths) == 0 {
 				add("start", "error", "Trigger %s: say which files to watch (e.g. src/**/*.java).", name)
@@ -612,7 +654,8 @@ func FillTriggerVars(s string, vars map[string]string) string {
 }
 
 // Describe says a trigger in words; flowName names a flow id (for
-// "after" triggers).
+// "after" triggers), and a knowledge base's id given as "kb:<id>" (for
+// knowledge triggers).
 func (t Trigger) Describe(flowName func(id string) string) string {
 	switch t.Kind {
 	case "schedule":
@@ -637,6 +680,15 @@ func (t Trigger) Describe(flowName func(id string) string) string {
 		}
 	case "watch":
 		return t.Watch.Describe()
+	case "knowledge":
+		if t.Knowledge == nil || strings.TrimSpace(t.Knowledge.KB) == "" {
+			return "when a knowledge base changes (none chosen yet)"
+		}
+		n := t.Knowledge.KB
+		if flowName != nil {
+			n = flowName("kb:" + n)
+		}
+		return fmt.Sprintf("when %s is %s", n, strings.Join(t.Knowledge.Events(), " or "))
 	case "files":
 		if t.Files != nil {
 			s := "when " + strings.Join(t.Files.Paths, ", ")

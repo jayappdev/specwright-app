@@ -1191,6 +1191,13 @@ export interface CoreKBChatTurn {
   answer?: string;
 }
 
+export interface CoreKBDiagramEdit {
+  title: string;
+  kind: string;
+  text: string;
+  questions: (KbbuildQuestion)[];
+}
+
 export interface CoreKBDoc {
   name: string;
   title: string;
@@ -3356,6 +3363,11 @@ export interface FlowNode {
   actions?: (FlowAction)[];
 }
 
+export interface FlowOnKnowledge {
+  kb: string;
+  on?: (string)[];
+}
+
 export interface FlowProp {
   Name: string;
   Schema: FlowSchema | null;
@@ -3448,6 +3460,7 @@ export interface FlowTrigger {
   after?: FlowAfterFlow | null;
   files?: FlowFileWatch | null;
   watch?: FlowWatch | null;
+  knowledge?: FlowOnKnowledge | null;
   inputs?: Record<string, string>;
   catchUp?: boolean;
   ifBusy?: string;
@@ -3810,6 +3823,22 @@ export interface KbbuildCounts {
   conflicts: number;
 }
 
+export interface KbbuildDiagram {
+  id: string;
+  title: string;
+  kind?: string;
+  image: string;
+  file: string;
+  name: string;
+  text?: string;
+  questions?: (KbbuildQuestion)[];
+  by?: string;
+  at?: string;
+  run?: string;
+  added: string;
+  versions?: (KbbuildVersion)[];
+}
+
 export interface KbbuildEdit {
   text: string;
   by: string;
@@ -3942,6 +3971,11 @@ export interface KbbuildPublished {
   last?: KbbuildReport | null;
 }
 
+export interface KbbuildQuestion {
+  q: string;
+  a?: string;
+}
+
 export interface KbbuildReport {
   dry: boolean;
   at: string;
@@ -4016,6 +4050,7 @@ export interface KbbuildWorkspace {
   entries?: (KbbuildPlan)[];
   group?: string;
   from?: KbbuildOrigin | null;
+  diagrams?: (KbbuildDiagram)[];
   publish: KbbuildPublishSettings;
   published: KbbuildPublished;
   updated?: string;
@@ -4462,11 +4497,13 @@ export interface Backend {
   AddDashboardNote(a1: string, a2: DashboardNote): Promise<DashboardNote>;
   AddFlowLesson(a1: string, a2: string, a3: string): Promise<StoreLesson>;
   AddKBAddon(a1: string): Promise<void>;
+  AddKnowledgeDiagram(a1: string, a2: string, a3: string): Promise<CoreKBBuildState>;
   AdminPolicySnippet(): Promise<string>;
   AdminStatus(): Promise<CoreAdminStatus>;
   AgentTools(): Promise<(CoreAgentTool)[]>;
   AllRuns(a1: number): Promise<(StoreRun)[]>;
   AllowFlowTriggers(a1: string): Promise<void>;
+  AnalyzeKnowledgeDiagram(a1: string, a2: string, a3: string): Promise<CoreKBBuildState>;
   AnswerOpenQuestions(a1: string, a2: (CoreQuestionAnswer)[]): Promise<string>;
   AnswerPermission(a1: string, a2: string, a3: string): Promise<void>;
   AnswerQuestions(a1: string, a2: (BuiltinAnswer)[], a3: boolean): Promise<void>;
@@ -4733,6 +4770,7 @@ export interface Backend {
   RemoveDashboardNote(a1: string, a2: string): Promise<void>;
   RemoveFlowSkill(a1: string): Promise<CoreFlowSkillResult>;
   RemoveKBSection(a1: string, a2: string, a3: number, a4: string): Promise<(CoreKBSection)[]>;
+  RemoveKnowledgeDiagram(a1: string, a2: string): Promise<CoreKBBuildState>;
   RemoveMCPServer(a1: string): Promise<(string)[]>;
   RemoveProjectPermission(a1: string, a2: string): Promise<void>;
   RemoveSecretFromKeychain(a1: string): Promise<void>;
@@ -4750,6 +4788,7 @@ export interface Backend {
   ResolveKnowledgeConflict(a1: string, a2: string, a3: string, a4: string, a5: string): Promise<CoreKBBuildState>;
   RestoreDashboardVersion(a1: string, a2: string): Promise<DashboardDashboard | null>;
   RestoreKBPage(a1: string, a2: string, a3: string): Promise<(CoreKBSection)[]>;
+  RestoreKnowledgeDiagram(a1: string, a2: string, a3: number): Promise<CoreKBBuildState>;
   RestoreKnowledgeEntry(a1: string, a2: string, a3: number): Promise<CoreKBBuildState>;
   RestoreKnowledgeItem(a1: string, a2: string, a3: number): Promise<CoreKBBuildState>;
   RevealPath(a1: string): Promise<void>;
@@ -4790,6 +4829,7 @@ export interface Backend {
   SaveKBSection(a1: CoreKBSectionEdit): Promise<(CoreKBSection)[]>;
   SaveKnowledgeBase(a1: CoreKnowledgeBase): Promise<CoreKnowledgeBase>;
   SaveKnowledgeBuild(a1: string, a2: string, a3: KbbuildSettings): Promise<CoreKBBuildState>;
+  SaveKnowledgeDiagram(a1: string, a2: string, a3: CoreKBDiagramEdit): Promise<CoreKBBuildState>;
   SaveKnowledgeEntries(a1: CoreKnowledgeEntries): Promise<CoreSavedEntries>;
   SaveKnowledgeEntry(a1: string, a2: string, a3: string, a4: string): Promise<CoreKBBuildState>;
   SaveKnowledgeItem(a1: string, a2: string, a3: string, a4: string): Promise<CoreKBBuildState>;

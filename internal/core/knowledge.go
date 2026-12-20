@@ -492,7 +492,13 @@ func (h *Hub) IndexKnowledgeBase(id string) (KnowledgeBase, error) {
 		return kb, fmt.Errorf("knowledge base %q was deleted while it was indexed", id)
 	}
 	list[i].Indexed, list[i].Stats, list[i].IndexVersion = kb.Indexed, kb.Stats, kb.IndexVersion
-	return list[i], h.saveKBs(root, list)
+	if err := h.saveKBs(root, list); err != nil {
+		return list[i], err
+	}
+	// flows that follow this knowledge base (kbtrigger.go); their runs
+	// start on their own, so whoever indexed it carries on at once
+	h.onKnowledgeEvent(root, id, "indexed", map[string]string{"entries": fmt.Sprint(kb.Stats.Documents)})
+	return list[i], nil
 }
 
 // kbSink takes what indexing reads: unchanged says a file (by its name in
@@ -581,12 +587,15 @@ func (h *Hub) kbReadKind(root string, s KBSource, add kbSink, st *KBStats) {
 			}
 			return "outside/" + base
 		}
-		from := s.Args["from"]      // a copy: titled with where the original was
-		chatTitle := s.Args["chat"] // a conversation saved as a source (kbchat.go)
+		from := s.Args["from"]       // a copy: titled with where the original was
+		chatTitle := s.Args["chat"]  // a conversation saved as a source (kbchat.go)
+		diagram := s.Args["diagram"] // a picture read into words (kbdiagram.go)
 		title := func(p string) string {
 			switch {
 			case chatTitle != "":
 				return "Conversation: " + chatTitle
+			case diagram != "":
+				return "Diagram: " + diagram
 			case outside:
 				return p
 			case from != "":

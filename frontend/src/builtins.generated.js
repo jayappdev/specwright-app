@@ -542,16 +542,16 @@ export const BUILTINS = [
     "name": "search_knowledge",
     "title": "Search knowledge bases",
     "group": "read",
-    "description": "Search the project's knowledge bases. `query`: the best passages; `kind`: business or technical only; `sql` (with `kb`): one read-only SELECT over its tables; no arguments: lists them. `contents`/`read` (with `kb`): its documents and sections, then read only those needed. Nothing useful: search again with other words before saying they do not cover it.",
+    "description": "Search the project's knowledge bases. `query`: the best passages; `kind`: business or technical only; `sql` (with `kb`): one read-only SELECT over its tables; no arguments: lists them. `contents`/`read` (with `kb`): its documents and sections, then read only those needed. Nothing useful: try other words before saying they do not cover it.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "around": {
-          "description": "Also the passages around each (0-2)",
+          "description": "Passages around each too (0-2)",
           "type": "integer"
         },
         "contents": {
-          "description": "Its documents, sections, headings",
+          "description": "Its documents and sections",
           "type": "boolean"
         },
         "from": {
@@ -563,7 +563,7 @@ export const BUILTINS = [
           "type": "string"
         },
         "kbs": {
-          "description": "Several knowledge bases to search together",
+          "description": "Several to search together",
           "items": {
             "description": "id or name",
             "type": "string"
@@ -579,7 +579,7 @@ export const BUILTINS = [
           "type": "integer"
         },
         "max_rows": {
-          "description": "Rows for sql, default 200, at most 1000",
+          "description": "sql rows: default 200, at most 1000",
           "type": "integer"
         },
         "query": {
@@ -656,6 +656,1850 @@ export const BUILTINS = [
     },
     "readOnly": false,
     "enabled": true
+  },
+  {
+    "name": "knowledge_gather",
+    "title": "Knowledge Builder: Gather",
+    "group": "edit",
+    "description": "Knowledge Builder's Gather: what fits the AI's budget. For one knowledge base, by source. `action`: status (default; changes nothing), index (read its sources again first), settings (`goal`, `budget` tokens per AI call, `batches` most AI calls, `priority` of sources: high, normal or low, by source key or label) or pin (`keys` of passages, `pin` keep, drop or \"\" to let Gather choose). `items: true` adds every passage (key, title, source, tokens, kept, why). Answers in JSON: the settings, tokens used of the cap, counts, each source, open conflicts a person must settle in Shape. Passages a person kept or left out stay as they chose unless you pin them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "status (default), index, settings or pin",
+          "enum": [
+            "status",
+            "index",
+            "settings",
+            "pin"
+          ],
+          "type": "string"
+        },
+        "batches": {
+          "description": "settings: AI calls at most",
+          "type": "integer"
+        },
+        "budget": {
+          "description": "settings: tokens for one AI call",
+          "type": "integer"
+        },
+        "goal": {
+          "description": "settings: what the knowledge base is for; passages that say nothing about it are left out first",
+          "type": "string"
+        },
+        "items": {
+          "description": "Add every passage to the answer",
+          "type": "boolean"
+        },
+        "kb": {
+          "description": "The knowledge base: its id or name",
+          "type": "string"
+        },
+        "keys": {
+          "description": "pin: the passages",
+          "items": {
+            "description": "a passage's key",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pin": {
+          "description": "pin: keep, drop, or empty to let Gather choose",
+          "enum": [
+            "keep",
+            "drop",
+            ""
+          ],
+          "type": "string"
+        },
+        "priority": {
+          "additionalProperties": {
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "type": "string"
+          },
+          "description": "settings: source key or label → high, normal or low",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kb"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true,
+    "outputBy": {
+      "action": {
+        "": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "indexed": {
+              "type": "boolean",
+              "description": "its sources have been read"
+            },
+            "settings": {
+              "type": "object",
+              "description": "goal, budget, batches, priority"
+            },
+            "total": {
+              "type": "integer",
+              "description": "tokens of every passage"
+            },
+            "used": {
+              "type": "integer",
+              "description": "tokens kept"
+            },
+            "cap": {
+              "type": "integer",
+              "description": "tokens the AI can take: budget × AI calls"
+            },
+            "counts": {
+              "type": "object",
+              "description": "passages kept, kept by you, repeats, off the goal, over the budget, left out by you, edited, open conflicts",
+              "properties": {
+                "kept": {
+                  "type": "integer"
+                },
+                "keptByYou": {
+                  "type": "integer"
+                },
+                "repeat": {
+                  "type": "integer"
+                },
+                "offTopic": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": "integer"
+                },
+                "leftByYou": {
+                  "type": "integer"
+                },
+                "edited": {
+                  "type": "integer"
+                },
+                "conflicts": {
+                  "type": "integer"
+                }
+              }
+            },
+            "sources": {
+              "type": "array",
+              "description": "each source",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "description": "high, normal or low"
+                  },
+                  "items": {
+                    "type": "integer",
+                    "description": "passages"
+                  },
+                  "kept": {
+                    "type": "integer",
+                    "description": "passages kept"
+                  },
+                  "tokens": {
+                    "type": "integer",
+                    "description": "tokens kept"
+                  }
+                }
+              }
+            },
+            "openConflicts": {
+              "type": "integer",
+              "description": "conflicts a person still has to settle in Shape"
+            },
+            "items": {
+              "type": "array",
+              "description": "every passage, with items: true",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "tokens": {
+                    "type": "integer"
+                  },
+                  "kept": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "why it is kept or left out"
+                  },
+                  "pin": {
+                    "type": "string",
+                    "description": "keep or drop, when pinned"
+                  }
+                }
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "description": "what indexing could not read",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "total",
+            "used",
+            "cap",
+            "counts",
+            "sources"
+          ]
+        },
+        "index": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "indexed": {
+              "type": "boolean",
+              "description": "its sources have been read"
+            },
+            "settings": {
+              "type": "object",
+              "description": "goal, budget, batches, priority"
+            },
+            "total": {
+              "type": "integer",
+              "description": "tokens of every passage"
+            },
+            "used": {
+              "type": "integer",
+              "description": "tokens kept"
+            },
+            "cap": {
+              "type": "integer",
+              "description": "tokens the AI can take: budget × AI calls"
+            },
+            "counts": {
+              "type": "object",
+              "description": "passages kept, kept by you, repeats, off the goal, over the budget, left out by you, edited, open conflicts",
+              "properties": {
+                "kept": {
+                  "type": "integer"
+                },
+                "keptByYou": {
+                  "type": "integer"
+                },
+                "repeat": {
+                  "type": "integer"
+                },
+                "offTopic": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": "integer"
+                },
+                "leftByYou": {
+                  "type": "integer"
+                },
+                "edited": {
+                  "type": "integer"
+                },
+                "conflicts": {
+                  "type": "integer"
+                }
+              }
+            },
+            "sources": {
+              "type": "array",
+              "description": "each source",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "description": "high, normal or low"
+                  },
+                  "items": {
+                    "type": "integer",
+                    "description": "passages"
+                  },
+                  "kept": {
+                    "type": "integer",
+                    "description": "passages kept"
+                  },
+                  "tokens": {
+                    "type": "integer",
+                    "description": "tokens kept"
+                  }
+                }
+              }
+            },
+            "openConflicts": {
+              "type": "integer",
+              "description": "conflicts a person still has to settle in Shape"
+            },
+            "items": {
+              "type": "array",
+              "description": "every passage, with items: true",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "tokens": {
+                    "type": "integer"
+                  },
+                  "kept": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "why it is kept or left out"
+                  },
+                  "pin": {
+                    "type": "string",
+                    "description": "keep or drop, when pinned"
+                  }
+                }
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "description": "what indexing could not read",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "total",
+            "used",
+            "cap",
+            "counts",
+            "sources"
+          ]
+        },
+        "pin": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "indexed": {
+              "type": "boolean",
+              "description": "its sources have been read"
+            },
+            "settings": {
+              "type": "object",
+              "description": "goal, budget, batches, priority"
+            },
+            "total": {
+              "type": "integer",
+              "description": "tokens of every passage"
+            },
+            "used": {
+              "type": "integer",
+              "description": "tokens kept"
+            },
+            "cap": {
+              "type": "integer",
+              "description": "tokens the AI can take: budget × AI calls"
+            },
+            "counts": {
+              "type": "object",
+              "description": "passages kept, kept by you, repeats, off the goal, over the budget, left out by you, edited, open conflicts",
+              "properties": {
+                "kept": {
+                  "type": "integer"
+                },
+                "keptByYou": {
+                  "type": "integer"
+                },
+                "repeat": {
+                  "type": "integer"
+                },
+                "offTopic": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": "integer"
+                },
+                "leftByYou": {
+                  "type": "integer"
+                },
+                "edited": {
+                  "type": "integer"
+                },
+                "conflicts": {
+                  "type": "integer"
+                }
+              }
+            },
+            "sources": {
+              "type": "array",
+              "description": "each source",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "description": "high, normal or low"
+                  },
+                  "items": {
+                    "type": "integer",
+                    "description": "passages"
+                  },
+                  "kept": {
+                    "type": "integer",
+                    "description": "passages kept"
+                  },
+                  "tokens": {
+                    "type": "integer",
+                    "description": "tokens kept"
+                  }
+                }
+              }
+            },
+            "openConflicts": {
+              "type": "integer",
+              "description": "conflicts a person still has to settle in Shape"
+            },
+            "items": {
+              "type": "array",
+              "description": "every passage, with items: true",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "tokens": {
+                    "type": "integer"
+                  },
+                  "kept": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "why it is kept or left out"
+                  },
+                  "pin": {
+                    "type": "string",
+                    "description": "keep or drop, when pinned"
+                  }
+                }
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "description": "what indexing could not read",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "total",
+            "used",
+            "cap",
+            "counts",
+            "sources"
+          ]
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "indexed": {
+              "type": "boolean",
+              "description": "its sources have been read"
+            },
+            "settings": {
+              "type": "object",
+              "description": "goal, budget, batches, priority"
+            },
+            "total": {
+              "type": "integer",
+              "description": "tokens of every passage"
+            },
+            "used": {
+              "type": "integer",
+              "description": "tokens kept"
+            },
+            "cap": {
+              "type": "integer",
+              "description": "tokens the AI can take: budget × AI calls"
+            },
+            "counts": {
+              "type": "object",
+              "description": "passages kept, kept by you, repeats, off the goal, over the budget, left out by you, edited, open conflicts",
+              "properties": {
+                "kept": {
+                  "type": "integer"
+                },
+                "keptByYou": {
+                  "type": "integer"
+                },
+                "repeat": {
+                  "type": "integer"
+                },
+                "offTopic": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": "integer"
+                },
+                "leftByYou": {
+                  "type": "integer"
+                },
+                "edited": {
+                  "type": "integer"
+                },
+                "conflicts": {
+                  "type": "integer"
+                }
+              }
+            },
+            "sources": {
+              "type": "array",
+              "description": "each source",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "description": "high, normal or low"
+                  },
+                  "items": {
+                    "type": "integer",
+                    "description": "passages"
+                  },
+                  "kept": {
+                    "type": "integer",
+                    "description": "passages kept"
+                  },
+                  "tokens": {
+                    "type": "integer",
+                    "description": "tokens kept"
+                  }
+                }
+              }
+            },
+            "openConflicts": {
+              "type": "integer",
+              "description": "conflicts a person still has to settle in Shape"
+            },
+            "items": {
+              "type": "array",
+              "description": "every passage, with items: true",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "tokens": {
+                    "type": "integer"
+                  },
+                  "kept": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "why it is kept or left out"
+                  },
+                  "pin": {
+                    "type": "string",
+                    "description": "keep or drop, when pinned"
+                  }
+                }
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "description": "what indexing could not read",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "total",
+            "used",
+            "cap",
+            "counts",
+            "sources"
+          ]
+        },
+        "status": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "indexed": {
+              "type": "boolean",
+              "description": "its sources have been read"
+            },
+            "settings": {
+              "type": "object",
+              "description": "goal, budget, batches, priority"
+            },
+            "total": {
+              "type": "integer",
+              "description": "tokens of every passage"
+            },
+            "used": {
+              "type": "integer",
+              "description": "tokens kept"
+            },
+            "cap": {
+              "type": "integer",
+              "description": "tokens the AI can take: budget × AI calls"
+            },
+            "counts": {
+              "type": "object",
+              "description": "passages kept, kept by you, repeats, off the goal, over the budget, left out by you, edited, open conflicts",
+              "properties": {
+                "kept": {
+                  "type": "integer"
+                },
+                "keptByYou": {
+                  "type": "integer"
+                },
+                "repeat": {
+                  "type": "integer"
+                },
+                "offTopic": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": "integer"
+                },
+                "leftByYou": {
+                  "type": "integer"
+                },
+                "edited": {
+                  "type": "integer"
+                },
+                "conflicts": {
+                  "type": "integer"
+                }
+              }
+            },
+            "sources": {
+              "type": "array",
+              "description": "each source",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "description": "high, normal or low"
+                  },
+                  "items": {
+                    "type": "integer",
+                    "description": "passages"
+                  },
+                  "kept": {
+                    "type": "integer",
+                    "description": "passages kept"
+                  },
+                  "tokens": {
+                    "type": "integer",
+                    "description": "tokens kept"
+                  }
+                }
+              }
+            },
+            "openConflicts": {
+              "type": "integer",
+              "description": "conflicts a person still has to settle in Shape"
+            },
+            "items": {
+              "type": "array",
+              "description": "every passage, with items: true",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "tokens": {
+                    "type": "integer"
+                  },
+                  "kept": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "why it is kept or left out"
+                  },
+                  "pin": {
+                    "type": "string",
+                    "description": "keep or drop, when pinned"
+                  }
+                }
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "description": "what indexing could not read",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "total",
+            "used",
+            "cap",
+            "counts",
+            "sources"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "knowledge_structure",
+    "title": "Knowledge Builder: Structure",
+    "group": "edit",
+    "description": "Knowledge Builder's Structure: sort, plan, write entries. A knowledge base's kept passages sorted into entry types, planned into entries and written in their templates, checked as save_knowledge checks them. `action`: status (default; changes nothing), sort (the AI sorts passages into types; types a person chose stay), plan (`group`: document, the passages of one document together, or type, across documents), write (the AI writes `entries` by id, or every entry not written or out of date; `all: true` writes every one again) or fix (the AI fixes `entry`, with a `note` if you like; it is kept only with `apply: true` and no problem that stops saving). Entries a person wrote are not written again unless named. `markdown: true` adds each entry's words. Answers in JSON: counts and each entry (type, pack, written, by, out of date, blocked, problems).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "status (default), sort, plan, write or fix",
+          "enum": [
+            "status",
+            "sort",
+            "plan",
+            "write",
+            "fix"
+          ],
+          "type": "string"
+        },
+        "all": {
+          "description": "write: every entry, written or not",
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "fix: keep the fix (only when nothing in it stops saving)",
+          "type": "boolean"
+        },
+        "entries": {
+          "description": "write: the entries (default: those not written or out of date)",
+          "items": {
+            "description": "an entry's id",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "entry": {
+          "description": "fix: the entry's id",
+          "type": "string"
+        },
+        "group": {
+          "description": "plan: within each document, or by type across documents (default: as planned last)",
+          "enum": [
+            "document",
+            "type"
+          ],
+          "type": "string"
+        },
+        "kb": {
+          "description": "The knowledge base: its id or name",
+          "type": "string"
+        },
+        "markdown": {
+          "description": "Add each entry's words to the answer",
+          "type": "boolean"
+        },
+        "note": {
+          "description": "fix: what should change",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kb"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true,
+    "outputBy": {
+      "action": {
+        "": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "group": {
+              "type": "string",
+              "description": "document or type"
+            },
+            "planned": {
+              "type": "integer",
+              "description": "entries planned"
+            },
+            "written": {
+              "type": "integer",
+              "description": "entries written"
+            },
+            "blocked": {
+              "type": "integer",
+              "description": "entries with a problem that stops saving"
+            },
+            "stale": {
+              "type": "integer",
+              "description": "entries out of date"
+            },
+            "unsure": {
+              "type": "integer",
+              "description": "passages whose type the AI was not sure of"
+            },
+            "unplaced": {
+              "type": "integer",
+              "description": "kept passages in no entry"
+            },
+            "entries": {
+              "type": "array",
+              "description": "each entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "pack": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": "integer"
+                  },
+                  "written": {
+                    "type": "boolean"
+                  },
+                  "by": {
+                    "type": "string",
+                    "description": "ai or you"
+                  },
+                  "stale": {
+                    "type": "boolean"
+                  },
+                  "blocked": {
+                    "type": "boolean"
+                  },
+                  "problems": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "markdown": {
+                    "type": "string",
+                    "description": "with markdown: true"
+                  }
+                }
+              }
+            },
+            "fix": {
+              "type": "object",
+              "description": "with action fix",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string",
+                  "description": "the entry as fixed"
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "left after the fix",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "applied": {
+                  "type": "boolean",
+                  "description": "the fix was kept"
+                }
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "planned",
+            "written",
+            "entries"
+          ]
+        },
+        "fix": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "group": {
+              "type": "string",
+              "description": "document or type"
+            },
+            "planned": {
+              "type": "integer",
+              "description": "entries planned"
+            },
+            "written": {
+              "type": "integer",
+              "description": "entries written"
+            },
+            "blocked": {
+              "type": "integer",
+              "description": "entries with a problem that stops saving"
+            },
+            "stale": {
+              "type": "integer",
+              "description": "entries out of date"
+            },
+            "unsure": {
+              "type": "integer",
+              "description": "passages whose type the AI was not sure of"
+            },
+            "unplaced": {
+              "type": "integer",
+              "description": "kept passages in no entry"
+            },
+            "entries": {
+              "type": "array",
+              "description": "each entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "pack": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": "integer"
+                  },
+                  "written": {
+                    "type": "boolean"
+                  },
+                  "by": {
+                    "type": "string",
+                    "description": "ai or you"
+                  },
+                  "stale": {
+                    "type": "boolean"
+                  },
+                  "blocked": {
+                    "type": "boolean"
+                  },
+                  "problems": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "markdown": {
+                    "type": "string",
+                    "description": "with markdown: true"
+                  }
+                }
+              }
+            },
+            "fix": {
+              "type": "object",
+              "description": "with action fix",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string",
+                  "description": "the entry as fixed"
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "left after the fix",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "applied": {
+                  "type": "boolean",
+                  "description": "the fix was kept"
+                }
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "planned",
+            "written",
+            "entries"
+          ]
+        },
+        "plan": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "group": {
+              "type": "string",
+              "description": "document or type"
+            },
+            "planned": {
+              "type": "integer",
+              "description": "entries planned"
+            },
+            "written": {
+              "type": "integer",
+              "description": "entries written"
+            },
+            "blocked": {
+              "type": "integer",
+              "description": "entries with a problem that stops saving"
+            },
+            "stale": {
+              "type": "integer",
+              "description": "entries out of date"
+            },
+            "unsure": {
+              "type": "integer",
+              "description": "passages whose type the AI was not sure of"
+            },
+            "unplaced": {
+              "type": "integer",
+              "description": "kept passages in no entry"
+            },
+            "entries": {
+              "type": "array",
+              "description": "each entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "pack": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": "integer"
+                  },
+                  "written": {
+                    "type": "boolean"
+                  },
+                  "by": {
+                    "type": "string",
+                    "description": "ai or you"
+                  },
+                  "stale": {
+                    "type": "boolean"
+                  },
+                  "blocked": {
+                    "type": "boolean"
+                  },
+                  "problems": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "markdown": {
+                    "type": "string",
+                    "description": "with markdown: true"
+                  }
+                }
+              }
+            },
+            "fix": {
+              "type": "object",
+              "description": "with action fix",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string",
+                  "description": "the entry as fixed"
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "left after the fix",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "applied": {
+                  "type": "boolean",
+                  "description": "the fix was kept"
+                }
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "planned",
+            "written",
+            "entries"
+          ]
+        },
+        "sort": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "group": {
+              "type": "string",
+              "description": "document or type"
+            },
+            "planned": {
+              "type": "integer",
+              "description": "entries planned"
+            },
+            "written": {
+              "type": "integer",
+              "description": "entries written"
+            },
+            "blocked": {
+              "type": "integer",
+              "description": "entries with a problem that stops saving"
+            },
+            "stale": {
+              "type": "integer",
+              "description": "entries out of date"
+            },
+            "unsure": {
+              "type": "integer",
+              "description": "passages whose type the AI was not sure of"
+            },
+            "unplaced": {
+              "type": "integer",
+              "description": "kept passages in no entry"
+            },
+            "entries": {
+              "type": "array",
+              "description": "each entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "pack": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": "integer"
+                  },
+                  "written": {
+                    "type": "boolean"
+                  },
+                  "by": {
+                    "type": "string",
+                    "description": "ai or you"
+                  },
+                  "stale": {
+                    "type": "boolean"
+                  },
+                  "blocked": {
+                    "type": "boolean"
+                  },
+                  "problems": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "markdown": {
+                    "type": "string",
+                    "description": "with markdown: true"
+                  }
+                }
+              }
+            },
+            "fix": {
+              "type": "object",
+              "description": "with action fix",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string",
+                  "description": "the entry as fixed"
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "left after the fix",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "applied": {
+                  "type": "boolean",
+                  "description": "the fix was kept"
+                }
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "planned",
+            "written",
+            "entries"
+          ]
+        },
+        "status": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "group": {
+              "type": "string",
+              "description": "document or type"
+            },
+            "planned": {
+              "type": "integer",
+              "description": "entries planned"
+            },
+            "written": {
+              "type": "integer",
+              "description": "entries written"
+            },
+            "blocked": {
+              "type": "integer",
+              "description": "entries with a problem that stops saving"
+            },
+            "stale": {
+              "type": "integer",
+              "description": "entries out of date"
+            },
+            "unsure": {
+              "type": "integer",
+              "description": "passages whose type the AI was not sure of"
+            },
+            "unplaced": {
+              "type": "integer",
+              "description": "kept passages in no entry"
+            },
+            "entries": {
+              "type": "array",
+              "description": "each entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "pack": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": "integer"
+                  },
+                  "written": {
+                    "type": "boolean"
+                  },
+                  "by": {
+                    "type": "string",
+                    "description": "ai or you"
+                  },
+                  "stale": {
+                    "type": "boolean"
+                  },
+                  "blocked": {
+                    "type": "boolean"
+                  },
+                  "problems": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "markdown": {
+                    "type": "string",
+                    "description": "with markdown: true"
+                  }
+                }
+              }
+            },
+            "fix": {
+              "type": "object",
+              "description": "with action fix",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string",
+                  "description": "the entry as fixed"
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "left after the fix",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "applied": {
+                  "type": "boolean",
+                  "description": "the fix was kept"
+                }
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "planned",
+            "written",
+            "entries"
+          ]
+        },
+        "write": {
+          "type": "object",
+          "properties": {
+            "kb": {
+              "type": "string",
+              "description": "the knowledge base's id"
+            },
+            "group": {
+              "type": "string",
+              "description": "document or type"
+            },
+            "planned": {
+              "type": "integer",
+              "description": "entries planned"
+            },
+            "written": {
+              "type": "integer",
+              "description": "entries written"
+            },
+            "blocked": {
+              "type": "integer",
+              "description": "entries with a problem that stops saving"
+            },
+            "stale": {
+              "type": "integer",
+              "description": "entries out of date"
+            },
+            "unsure": {
+              "type": "integer",
+              "description": "passages whose type the AI was not sure of"
+            },
+            "unplaced": {
+              "type": "integer",
+              "description": "kept passages in no entry"
+            },
+            "entries": {
+              "type": "array",
+              "description": "each entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "pack": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": "integer"
+                  },
+                  "written": {
+                    "type": "boolean"
+                  },
+                  "by": {
+                    "type": "string",
+                    "description": "ai or you"
+                  },
+                  "stale": {
+                    "type": "boolean"
+                  },
+                  "blocked": {
+                    "type": "boolean"
+                  },
+                  "problems": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "markdown": {
+                    "type": "string",
+                    "description": "with markdown: true"
+                  }
+                }
+              }
+            },
+            "fix": {
+              "type": "object",
+              "description": "with action fix",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string",
+                  "description": "the entry as fixed"
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "left after the fix",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "applied": {
+                  "type": "boolean",
+                  "description": "the fix was kept"
+                }
+              }
+            },
+            "changed": {
+              "type": "string",
+              "description": "what this call did"
+            }
+          },
+          "required": [
+            "kb",
+            "planned",
+            "written",
+            "entries"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "knowledge_publish",
+    "title": "Knowledge Builder: Publish",
+    "group": "edit",
+    "description": "Knowledge Builder's Publish: send the entries out. A knowledge base's written entries go to the targets chosen in the builder (drafts in a knowledge base, a folder or zip, Confluence, a connector). `preview: true` says what would happen and changes nothing. `only` narrows the targets for this run (drafts, files, confluence, connector). `all_ready: true` publishes nothing while any entry is not written, out of date, or has a problem that stops saving. Entries not ready are left out and listed. A Confluence page this did not make is never replaced from here. Answers with the report in JSON: each target and entry, what was done (create, update, append, skip, save, write, fail) and its link.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "all_ready": {
+          "description": "Publish nothing unless every entry is ready",
+          "type": "boolean"
+        },
+        "kb": {
+          "description": "The knowledge base: its id or name",
+          "type": "string"
+        },
+        "only": {
+          "description": "Publish only to these of the targets chosen",
+          "items": {
+            "enum": [
+              "drafts",
+              "files",
+              "confluence",
+              "connector"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "preview": {
+          "description": "Only say what would happen",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kb"
+      ],
+      "type": "object"
+    },
+    "readOnly": false,
+    "enabled": true,
+    "outputBy": {
+      "preview": {
+        "": {
+          "type": "object",
+          "properties": {
+            "dry": {
+              "type": "boolean",
+              "description": "a preview: nothing was changed"
+            },
+            "at": {
+              "type": "string",
+              "description": "when"
+            },
+            "outcomes": {
+              "type": "array",
+              "description": "each target and entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "description": "drafts, files, confluence or connector"
+                  },
+                  "entry": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "create, update, overwrite, append, skip, save, write or fail"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "counts": {
+              "type": "object",
+              "description": "outcomes by action"
+            },
+            "left": {
+              "type": "array",
+              "description": "entries not published, and why",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "dry",
+            "outcomes",
+            "counts"
+          ]
+        },
+        "false": {
+          "type": "object",
+          "properties": {
+            "dry": {
+              "type": "boolean",
+              "description": "a preview: nothing was changed"
+            },
+            "at": {
+              "type": "string",
+              "description": "when"
+            },
+            "outcomes": {
+              "type": "array",
+              "description": "each target and entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "description": "drafts, files, confluence or connector"
+                  },
+                  "entry": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "create, update, overwrite, append, skip, save, write or fail"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "counts": {
+              "type": "object",
+              "description": "outcomes by action"
+            },
+            "left": {
+              "type": "array",
+              "description": "entries not published, and why",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "dry",
+            "outcomes",
+            "counts"
+          ]
+        },
+        "true": {
+          "type": "object",
+          "properties": {
+            "dry": {
+              "type": "boolean",
+              "description": "a preview: nothing was changed"
+            },
+            "at": {
+              "type": "string",
+              "description": "when"
+            },
+            "outcomes": {
+              "type": "array",
+              "description": "each target and entry",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "description": "drafts, files, confluence or connector"
+                  },
+                  "entry": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "create, update, overwrite, append, skip, save, write or fail"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "counts": {
+              "type": "object",
+              "description": "outcomes by action"
+            },
+            "left": {
+              "type": "array",
+              "description": "entries not published, and why",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "dry",
+            "outcomes",
+            "counts"
+          ]
+        }
+      }
+    }
   },
   {
     "name": "file_search",

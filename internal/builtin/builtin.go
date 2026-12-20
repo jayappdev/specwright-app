@@ -64,6 +64,8 @@ type Box struct {
 	knowledge func() []KnowledgeInfo
 	// saveKnowledge: save_knowledge
 	saveKnowledge func(ctx context.Context, a SaveKnowledgeArgs) (string, error)
+	// knowledgeBuild: the builder's tools
+	knowledgeBuild func(ctx context.Context, tool string, a map[string]any) (string, error)
 	// connectors and useConnector: use_connector
 	connectors   func() []ConnectorInfo
 	useConnector func(ctx context.Context, id string, values map[string]string) (string, error)
@@ -115,6 +117,10 @@ type Config struct {
 	// SaveKnowledge saves notes and project files into a knowledge base
 	// (made when new) and indexes it: save_knowledge.
 	SaveKnowledge func(ctx context.Context, a SaveKnowledgeArgs) (string, error)
+	// KnowledgeBuild runs one of the Knowledge Builder's tools
+	// (knowledge_gather, knowledge_structure, knowledge_publish) with its
+	// arguments as they came; it answers in JSON.
+	KnowledgeBuild func(ctx context.Context, tool string, a map[string]any) (string, error)
 	// Connectors lists the project's connectors; UseConnector runs one
 	// with the values of its per-call parameters (use_connector).
 	Connectors   func() []ConnectorInfo
@@ -159,7 +165,7 @@ type Config struct {
 
 // New returns a Box.
 func New(c Config) *Box {
-	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, shot: c.Shot, deckStyles: c.DeckStyles, snapshot: c.Snapshot, data: c.DashboardData, design: c.DashboardDesign, edit: c.DashboardEdit, procs: map[string]*proc{}, todos: map[string][]Todo{}}
+	return &Box{env: c.Env, trash: c.Trash, problems: c.Problems, cwd: c.DefaultCwd, secret: c.Secret, notify: c.Notify, ask: c.Ask, guides: c.Guides, knowledge: c.Knowledge, saveKnowledge: c.SaveKnowledge, knowledgeBuild: c.KnowledgeBuild, connectors: c.Connectors, useConnector: c.UseConnector, specIndex: c.SpecIndex, specReport: c.SpecReport, specPropose: c.SpecPropose, work: c.Work, catalogFn: c.Catalog, browse: c.Browse, shot: c.Shot, deckStyles: c.DeckStyles, snapshot: c.Snapshot, data: c.DashboardData, design: c.DashboardDesign, edit: c.DashboardEdit, procs: map[string]*proc{}, todos: map[string][]Todo{}}
 }
 
 // SetRoot points the tools at a workspace.

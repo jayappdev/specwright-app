@@ -3336,9 +3336,13 @@ export function createMockBackend(methods) {
       ...(o.trigger
         ? {
             trigger:
-              { schedule: "scheduled", flow: "after flow", files: "file change", watch: "watch" }[
-                o.trigger.kind
-              ] || o.trigger.kind,
+              {
+                schedule: "scheduled",
+                flow: "after flow",
+                files: "file change",
+                watch: "watch",
+                knowledge: "knowledge",
+              }[o.trigger.kind] || o.trigger.kind,
             triggerName: o.trigger.name,
           }
         : {}),
@@ -4295,7 +4299,7 @@ export function createMockBackend(methods) {
     const run = startFlowRun(f, {
       inputs,
       review: "none",
-      trigger: { kind: t.kind, id: t.id, name: t.name || t.id, chain },
+      trigger: { kind: t.kind, id: t.id, name: t.name || t.id, chain, ...(vars.kb ? { kb: vars.kb } : {}) },
     });
     Object.assign(st, {
       runs: (st.runs || 0) + 1,
@@ -4342,6 +4346,31 @@ export function createMockBackend(methods) {
           { flow: f.id, run: run.id, status, output, error: run.error || "" },
           chain,
         );
+      }
+  };
+  // a knowledge base was indexed or published (core/kbtrigger.go): the flows
+  // whose knowledge triggers watch it; a run one started that is still going
+  // does not start it again
+  const onKnowledge = (kb, event, extra) => {
+    const name = (db.kbs || []).find((k) => k.id === kb)?.name || kb;
+    for (const g of Object.values(db.flows || {}))
+      for (const t of g.triggers || []) {
+        if (t.kind !== "knowledge" || !t.enabled || t.knowledge?.kb !== kb || db.notHere?.[g.id]) continue;
+        if (!(t.knowledge.on?.length ? t.knowledge.on : ["published"]).includes(event)) continue;
+        const st = ((db.trig ||= {})[g.id + "/" + t.id] ||= { runs: 0, missed: 0, since: now() });
+        const live = [...flowLive.values()].some(
+          ({ st: r }) =>
+            r.flowId === g.id &&
+            r.status === "running" &&
+            r.options?.trigger?.kind === "knowledge" &&
+            r.options?.trigger?.kb === kb,
+        );
+        if (live) {
+          st.lastError = "skipped: a run it started is still going, and starting again would loop";
+          persist();
+          continue;
+        }
+        fireTrigger(g, t, `${name} ${event}`, { kb, kbname: name, event, ...extra }, []);
       }
   };
   const blobs = new Map(); // attachments, kept in memory for previews
@@ -4435,7 +4464,11 @@ export function createMockBackend(methods) {
         const lines = d.text.trim().split("\n");
         return {
           ...d,
-          title: x.args?.chat ? "Conversation: " + x.args.chat : d.name,
+          title: x.args?.chat
+            ? "Conversation: " + x.args.chat
+            : x.args?.diagram
+              ? "Diagram: " + x.args.diagram
+              : d.name,
           kind: table ? "table" : "text",
           bytes: d.text.length,
           ...(table
@@ -4713,6 +4746,37 @@ export function createMockBackend(methods) {
     }
     for (const p of plan) if (!p.num) p.num = ++next;
     return plan;
+  };
+  // kbDiagramWrite: a diagram's document beside its picture, read as a
+  // source of the knowledge base (core kbDiagramWrite)
+  const DIAGRAM_KIND = {
+    sequence: "Sequence diagram",
+    activity: "Activity diagram or flowchart",
+    process: "Business process",
+    architecture: "Architecture or components",
+    data: "Data model",
+    state: "State diagram",
+    org: "Organisation or roles",
+    screen: "Screen or form",
+    other: "Another picture",
+  };
+  const kbDiagramWrite = async (id, d) => {
+    const done = (d.questions || []).filter((q) => q.a);
+    const open = (d.questions || []).filter((q) => !q.a);
+    db.files[d.file] =
+      `# ${d.title}\n\n![${d.title}](${d.image.split("/").pop()})\n\n` +
+      (DIAGRAM_KIND[d.kind] ? `Kind: ${DIAGRAM_KIND[d.kind]}\n\n` : "") +
+      d.text.replace(/^(#{1,5})(\s)/gm, "#$1$2") +
+      "\n" +
+      (done.length ? "\n## Clarified\n\n" + done.map((q) => `- **${q.q}** ${q.a}\n`).join("") : "") +
+      (open.length ? "\n## Open questions\n\n" + open.map((q) => `- ${q.q}\n`).join("") : "");
+    const kb = (db.kbs || []).find((k) => k.id === id);
+    const sources = (kb.sources || []).filter((x) => x.value !== d.file);
+    sources.push({ kind: "file", value: d.file, args: { diagram: d.title } });
+    await api.SaveKnowledgeBase({ ...kb, sources });
+    persist();
+    await api.IndexKnowledgeBase(id);
+    return api.KnowledgeBuild(id);
   };
   // the words an entry had become a version (core kbbuild.Plan.Rewrite)
   const kbRewrite = (p, markdown, stamp, by) => {
@@ -7468,6 +7532,7 @@ export function createMockBackend(methods) {
       kb.indexed = now();
       delete kb.changed;
       persist();
+      onKnowledge(id, "indexed", { entries: String(kb.stats?.documents ?? "") });
       return clone(kb);
     },
     // Save as knowledge: the browser preview checks entries roughly (the
@@ -7534,7 +7599,11 @@ export function createMockBackend(methods) {
       const sources = (kb.sources || []).map((x) => ({
         key: x.kind + ":" + x.value,
         label:
-          (x.args?.chat ? "Conversation: " + x.args.chat : x.args?.from || x.value) +
+          (x.args?.chat
+            ? "Conversation: " + x.args.chat
+            : x.args?.diagram
+              ? "Diagram: " + x.args.diagram
+              : x.args?.from || x.value) +
           (x.args?.sheets || x.args?.cells
             ? " (" + [x.args.sheets, x.args.cells].filter(Boolean).join(", ") + ")"
             : ""),
@@ -7595,6 +7664,147 @@ export function createMockBackend(methods) {
       });
       persist();
       return { kb: await api.IndexKnowledgeBase(kb.id), file };
+    },
+    // Diagrams (core kbdiagram.go): the preview's AI reads a picture by its
+    // file name; the picture itself is kept in memory (blobs), as
+    // attachments are
+    async AddKnowledgeDiagram(id, name, data) {
+      const mime = (String(data).match(/^data:([^;,]+)/) || [])[1] || "";
+      const ext = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp" }[
+        mime
+      ];
+      if (!ext)
+        throw new Error(
+          "choose a PNG, JPEG, GIF or WebP picture (export a drawing or a PDF page as one first)",
+        );
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      ws.diagrams ||= [];
+      const raw = String(name || "")
+        .replace(/\.[^.]+$/, "")
+        .replace(/[-_]+/g, " ")
+        .trim();
+      const title =
+        !raw || /^(pasted|image)/i.test(raw) ? "Diagram" : raw[0].toUpperCase() + raw.slice(1, 80);
+      const dir = `.codegen/knowledge/diagrams/${id}/`;
+      let base = slug(title) || "diagram";
+      for (let i = 2; ws.diagrams.some((d) => d.file === dir + base + ".md"); i++)
+        base = `${slug(title)}-${i}`;
+      const image = dir + base + ext;
+      const b64 = String(data).replace(/^data:[^,]*,/, "");
+      blobs.set(image, { rel: image, b64, mime, size: Math.floor((b64.length * 3) / 4) });
+      ws.diagrams.push({
+        id: "d" + Math.random().toString(36).slice(2, 10),
+        title,
+        name: String(name || ""),
+        image,
+        file: dir + base + ".md",
+        added: now(),
+      });
+      persist();
+      return api.KnowledgeBuild(id);
+    },
+    async AnalyzeKnowledgeDiagram(id, diagram, note) {
+      await api.KnowledgeBuild(id);
+      const d = (db.kbBuild[id].diagrams || []).find((x) => x.id === diagram);
+      if (!d) throw new Error("that picture is no longer in this knowledge base");
+      await wait(900);
+      const n = (d.name + " " + d.title + " " + (note || "")).toLowerCase();
+      const kind = /seq/.test(n)
+        ? "sequence"
+        : /activ|flow/.test(n)
+          ? "activity"
+          : /process|bpmn|business/.test(n)
+            ? "process"
+            : /arch|component/.test(n)
+              ? "architecture"
+              : "other";
+      const answered = (d.questions || []).filter((q) => q.a?.trim());
+      const text =
+        kind === "sequence"
+          ? "It shows how a card payment is approved.\n\n## Participants\n\nShop, Payment service, Bank.\n\n## Messages\n\n1. Shop sends the payment to the Payment service.\n2. The Payment service asks the Bank to approve it.\n3. The Bank answers approved or declined.\n4. The Payment service tells the Shop.\n\n```mermaid\nsequenceDiagram\n  Shop->>Payment service: pay\n  Payment service->>Bank: approve?\n  Bank-->>Payment service: approved / declined\n  Payment service-->>Shop: result\n```"
+          : "It shows how a refund is handled.\n\n## Steps\n\n1. The customer asks for a refund.\n2. Support checks the order.\n3. Over 500 EUR? Yes: a manager approves it. No: go on.\n4. Finance pays it back.\n\n```mermaid\nflowchart TD\n  A[Customer asks] --> B[Support checks]\n  B --> C{Over 500 EUR?}\n  C -- yes --> D[Manager approves]\n  C -- no --> E[Finance pays]\n  D --> E\n```";
+      const asks =
+        kind === "sequence"
+          ? ["What does the dashed arrow back to the Shop mean?", 'Who is "PSP" in the note at the bottom?']
+          : [
+              "Who is the manager who approves: a team lead or Finance?",
+              "What happens when a refund is declined?",
+            ];
+      const read = answered.length
+        ? text + "\n\n" + answered.map((q) => `- ${q.q.replace(/\?$/, "")}: ${q.a}`).join("\n")
+        : text;
+      if (d.text && d.text !== read)
+        d.versions = [...(d.versions || []), { text: d.text, by: d.by, at: d.at }].slice(-10);
+      Object.assign(d, {
+        kind: d.kind || kind,
+        text: read,
+        by: "ai",
+        at: now(),
+        run: "preview",
+        questions: [...answered, ...asks.filter((q) => !answered.some((a) => a.q === q)).map((q) => ({ q }))],
+      });
+      return kbDiagramWrite(id, d);
+    },
+    async SaveKnowledgeDiagram(id, diagram, e) {
+      const kinds = [
+        "sequence",
+        "activity",
+        "process",
+        "architecture",
+        "data",
+        "state",
+        "org",
+        "screen",
+        "other",
+      ];
+      if (e.kind && !kinds.includes(e.kind)) throw new Error(`"${e.kind}" is not a kind of diagram`);
+      await api.KnowledgeBuild(id);
+      const d = (db.kbBuild[id].diagrams || []).find((x) => x.id === diagram);
+      if (!d) throw new Error("that picture is no longer in this knowledge base");
+      if ((e.title || "").trim()) d.title = e.title.trim().slice(0, 80);
+      d.kind = e.kind || "";
+      const text = (e.text || "").trim();
+      if (text !== (d.text || "")) {
+        if (d.text) d.versions = [...(d.versions || []), { text: d.text, by: d.by, at: d.at }].slice(-10);
+        Object.assign(d, { text, by: "you", at: now() });
+      }
+      d.questions = (e.questions || [])
+        .filter((q) => (q.q || "").trim())
+        .map((q) => ({ q: q.q.trim(), ...(q.a?.trim() ? { a: q.a.trim() } : {}) }));
+      if (!d.text) {
+        persist();
+        return api.KnowledgeBuild(id);
+      }
+      return kbDiagramWrite(id, d);
+    },
+    async RestoreKnowledgeDiagram(id, diagram, version) {
+      await api.KnowledgeBuild(id);
+      const d = (db.kbBuild[id].diagrams || []).find((x) => x.id === diagram);
+      const v = d?.versions?.[version];
+      if (!v) throw new Error("no such version: open the picture again");
+      d.versions = [...d.versions, { text: d.text, by: d.by, at: d.at }].slice(-10);
+      Object.assign(d, { text: v.text, by: "you", at: now() });
+      return kbDiagramWrite(id, d);
+    },
+    async RemoveKnowledgeDiagram(id, diagram) {
+      await api.KnowledgeBuild(id);
+      const ws = db.kbBuild[id];
+      const d = (ws.diagrams || []).find((x) => x.id === diagram);
+      if (!d) throw new Error("that picture is no longer in this knowledge base");
+      const only = (db.kbs || []).find((k) => k.id === id)?.sources || [];
+      if (only.length === 1 && only[0].value === d.file)
+        throw new Error("it is all this knowledge base reads: add another source first");
+      ws.diagrams = ws.diagrams.filter((x) => x !== d);
+      blobs.delete(d.image);
+      delete db.files[d.file];
+      const kb = (db.kbs || []).find((k) => k.id === id);
+      if (kb?.sources.some((x) => x.value === d.file)) {
+        await api.SaveKnowledgeBase({ ...kb, sources: kb.sources.filter((x) => x.value !== d.file) });
+        await api.IndexKnowledgeBase(id);
+      }
+      persist();
+      return api.KnowledgeBuild(id);
     },
     async SaveKnowledgeBuild(id, step, settings) {
       await api.KnowledgeBuild(id);
@@ -8142,6 +8352,14 @@ export function createMockBackend(methods) {
         if (ws.publish?.into === "new" && pub.kb) Object.assign(ws.publish, { into: pub.kb, intoName: "" });
       }
       persist();
+      if (!dry) {
+        const n = new Set(
+          rep.outcomes
+            .filter((o) => o.entry && o.action !== "fail" && o.action !== "skip")
+            .map((o) => o.entry),
+        ).size;
+        onKnowledge(id, "published", { entries: String(n), report: JSON.stringify(rep).slice(0, 20000) });
+      }
       return rep;
     },
     async FixKnowledgeEntry(id, entry, note) {
@@ -11022,7 +11240,11 @@ export function createMockBackend(methods) {
                 ? ok
                   ? describeSchedule(s)
                   : ""
-                : describeTrigger(t, (id) => db.flows[id]?.name || id),
+                : describeTrigger(t, (id) =>
+                    id.startsWith("kb:")
+                      ? db.kbs?.find((k) => k.id === id.slice(3))?.name || id.slice(3)
+                      : db.flows[id]?.name || id,
+                  ),
             upcoming: up.map((d) => d.toISOString()),
             secretsNeeded: (f.inputs || []).filter((i) => i.type === "secret").map((i) => i.name),
             secretsSaved: Object.keys(st.secrets || {}),

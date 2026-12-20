@@ -48,12 +48,13 @@ func (h *Hub) newToolbox() *builtin.Box {
 		},
 		Secret:          h.secretByName, // http_request, notify (desktop.go)
 		Notify:          h.desktopNotify,
-		Ask:             h.askQuestions,         // ask_user (questions.go)
-		Guides:          h.toolGuidePages,       // app_guide's page about the project's tools (appguide.go)
-		Catalog:         h.toolCatalog,          // find_tools (findtools.go)
-		Knowledge:       h.knowledgeForTools,    // search_knowledge (knowledge.go)
-		SaveKnowledge:   h.saveKnowledgeForTool, // save_knowledge (knowledgesave.go)
-		Connectors:      h.connectorsForTools,   // use_connector (connectors.go)
+		Ask:             h.askQuestions,          // ask_user (questions.go)
+		Guides:          h.toolGuidePages,        // app_guide's page about the project's tools (appguide.go)
+		Catalog:         h.toolCatalog,           // find_tools (findtools.go)
+		Knowledge:       h.knowledgeForTools,     // search_knowledge (knowledge.go)
+		SaveKnowledge:   h.saveKnowledgeForTool,  // save_knowledge (knowledgesave.go)
+		KnowledgeBuild:  h.knowledgeBuildForTool, // knowledge_gather, _structure, _publish (kbtools.go)
+		Connectors:      h.connectorsForTools,    // use_connector (connectors.go)
 		UseConnector:    h.UseConnector,
 		SpecIndex:       h.SpecIndex,           // spec_index (specindex.go)
 		SpecReport:      h.SpecReport,          // spec_report (queue.go)
@@ -92,7 +93,7 @@ func policyKeepEnv() []string {
 // (internal/features): an agent gets none of a feature this build has not.
 var editionTools = map[string][]string{
 	features.Dashboards: {"dashboard_snapshot", "dashboard_data", "dashboard_design", "dashboard_edit"},
-	features.Knowledge:  {"save_knowledge"},
+	features.Knowledge:  {"save_knowledge", "knowledge_gather", "knowledge_structure", "knowledge_publish"},
 }
 
 // editionOff: the built-in tool is not in this build, and why.

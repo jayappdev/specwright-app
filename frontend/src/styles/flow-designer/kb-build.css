@@ -426,3 +426,97 @@ textarea.kbb-md {
 .kbb-hint {
   margin: 0 0 10px;
 }
+
+/* Diagrams and pictures (KnowledgeDiagrams.jsx): each picture beside
+   its words and the questions the AI asked */
+.kbdg.kbdg-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+.kbdg-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kbdg-item {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.kbdg-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160px;
+  height: 120px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.kbdg-pic img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.kbdg-gone {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  padding: 8px;
+}
+.kbdg-body h4 {
+  margin: 0 0 2px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.kbdg-qs {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px 10px;
+  margin: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kbdg-qs legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.kbdg-qs label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kbdg-text {
+  max-height: 420px;
+  overflow: auto;
+}
+@media (max-width: 720px) {
+  .kbdg-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.kbdg-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.kbdg-form input,
+.kbdg-form select {
+  max-width: 420px;
+}
+.kbdg-text h1,
+.kbdg-text h2,
+.kbdg-text h3 {
+  font-size: 14px;
+  margin: 12px 0 4px;
+}

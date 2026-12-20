@@ -89,3 +89,19 @@ func TestItemKeyIgnoresSpacingAndCase(t *testing.T) {
 		t.Fatal("keys")
 	}
 }
+
+func TestParseReading(t *testing.T) {
+	r, err := ParseReading("KIND: activity\nTITLE: \"Refunds\"\n===\nSteps.\n===\nQUESTIONS:\n1. Who approves?\n- Who approves?\nnone\n")
+	if err != nil || r.Kind != "activity" || r.Title != "Refunds" || r.Text != "Steps." || len(r.Questions) != 1 || r.Questions[0] != "Who approves?" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if r, _ = ParseReading("KIND: poem\nTITLE: x\n===\nWords.\n===\nQUESTIONS:\nnone"); r.Kind != "" || len(r.Questions) != 0 {
+		t.Fatalf("%+v", r)
+	}
+	if r, err = ParseReading("Just words."); err != nil || r.Text != "Just words." {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if _, err = ParseReading("KIND: data\n===\n\n===\nnone"); err == nil {
+		t.Fatal("no text")
+	}
+}
