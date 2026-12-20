@@ -83,6 +83,9 @@ type Workspace struct {
 	// can say where its passages came from and offer the way back to the
 	// sources
 	From *Origin `json:"from,omitempty"`
+	// Diagrams: the pictures brought in, each read into words that the
+	// knowledge base reads as a source (diagram.go)
+	Diagrams []Diagram `json:"diagrams,omitempty"`
 	// Publish: the targets chosen, and what the last publish made
 	Publish   PublishSettings `json:"publish"`
 	Published Published       `json:"published"`

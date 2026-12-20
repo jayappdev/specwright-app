@@ -50,3 +50,26 @@ func looksCSVText(t string) bool {
 	}
 	return true
 }
+
+var headingRe = regexp.MustCompile(`^(#{1,6})(\s)`)
+
+// DemoteHeadings moves a Markdown text's headings one level down ("#"
+// becomes "##", "######" stays), outside code fences, so the text can sit
+// under a heading of its own.
+func DemoteHeadings(s string) string {
+	lines := strings.Split(s, "\n")
+	fence := false
+	for i, l := range lines {
+		if t := strings.TrimSpace(l); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			fence = !fence
+			continue
+		}
+		if fence {
+			continue
+		}
+		if m := headingRe.FindStringSubmatch(l); m != nil {
+			lines[i] = strings.Repeat("#", min(len(m[1])+1, 6)) + l[len(m[1]):]
+		}
+	}
+	return strings.Join(lines, "\n")
+}

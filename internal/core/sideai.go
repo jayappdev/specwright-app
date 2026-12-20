@@ -48,7 +48,16 @@ type sideCall struct {
 	// Ledger and LedgerStep: what Metrics counts it as (else Ask AI); Job:
 	// the job it is part of, one entry in History
 	Ledger, LedgerStep, Job string
+	// Files: pictures (absolute paths) the AI is to look at. Each is copied
+	// into the call's own empty folder, and the prompt names them, so the
+	// agent opens them with its own file reader (read-only, as every side
+	// call is) and nothing else of the project.
+	Files []string
 }
+
+// filesNote opens a side prompt that comes with pictures: like bareNote,
+// but the agent is to open the files named, which it can see.
+const filesNote = "Everything you need is in this message and in the files named below, which are in your working folder. Open each of them with your own file-reading tool (it shows pictures) and look at it closely. Do not use any other tool: do not search or write files, and do not run commands. Reply with the text asked for below, and nothing else.\n\nFiles: %s\n\n"
 
 func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, runID string, u store.Usage, err error) {
 	// an empty folder of its own to work in: nothing of the project to
@@ -63,9 +72,25 @@ func (h *Hub) sideAI(ctx context.Context, prompt string, c sideCall) (answer, ru
 		}
 	}
 	defer os.RemoveAll(dir)
+	note := bareNote
+	if len(c.Files) > 0 {
+		var names []string
+		for i, f := range c.Files {
+			data, err := os.ReadFile(f)
+			if err != nil {
+				return "", "", u, err
+			}
+			name := fmt.Sprintf("picture-%d%s", i+1, strings.ToLower(filepath.Ext(f)))
+			if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+				return "", "", u, err
+			}
+			names = append(names, name)
+		}
+		note = fmt.Sprintf(filesNote, strings.Join(names, ", "))
+	}
 	h.mu.RLock()
 	rn := h.side
-	so := workflow.StartOptions{Agent: h.agentName, Model: textutil.FirstNonEmpty(c.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: bareNote + prompt, NoTools: true, Bare: true, Dir: dir,
+	so := workflow.StartOptions{Agent: h.agentName, Model: textutil.FirstNonEmpty(c.Model, h.model, h.wf.Model), Budget: h.wf.Budget, Prompt: note + prompt, NoTools: true, Bare: true, Dir: dir,
 		Parallel: true, // beside the job's other calls
 		Title:    c.Title, Ask: textutil.FirstNonEmpty(c.Ask, c.Title), Ledger: c.Ledger, LedgerStep: c.LedgerStep, Job: c.Job}
 	h.mu.RUnlock()

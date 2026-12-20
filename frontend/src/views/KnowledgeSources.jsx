@@ -71,6 +71,7 @@ export function SourceList({ kb, labels, note, extra, hide }) {
       <ul className="kbv-srcs kbb-srclist">
         {kb.sources.map((x, i) => {
           if (hide?.has(x.kind + ":" + x.value)) return null;
+          if (x.args?.diagram) return null; // in Diagrams and pictures, with its picture
           const r = reads[x.kind + ":" + x.value];
           return (
             <li key={x.kind + ":" + x.value}>
@@ -107,6 +108,12 @@ export function SourceList({ kb, labels, note, extra, hide }) {
           );
         })}
       </ul>
+      {kb.sources.some((x) => x.args?.diagram) && (
+        <p className="muted">
+          And {kb.sources.filter((x) => x.args?.diagram).length} read from pictures: see Diagrams and
+          pictures.
+        </p>
+      )}
       {hide?.size > 0 && (
         <p className="muted">
           And the {hide.size} draft entr{hide.size === 1 ? "y" : "ies"} Publish saved here: searchable, not

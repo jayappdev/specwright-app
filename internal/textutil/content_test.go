@@ -26,3 +26,11 @@ func TestContentExtSharedCases(t *testing.T) {
 		}
 	}
 }
+
+func TestDemoteHeadings(t *testing.T) {
+	in := "# A\n## B\n###### F\n#nope\n```\n# code\n```\ntext"
+	want := "## A\n### B\n###### F\n#nope\n```\n# code\n```\ntext"
+	if got := DemoteHeadings(in); got != want {
+		t.Fatalf("%q", got)
+	}
+}

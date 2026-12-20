@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path"
@@ -77,7 +78,7 @@ func (h *Hub) PublishKnowledge(id string, set kbbuild.PublishSettings, dry bool,
 		h.kbPubDrafts(id, kb, set, es, dry, &rep, &pub)
 	}
 	if set.Path != "" {
-		kbPubFiles(kb, set, es, dry, &rep)
+		kbPubFiles(kb, set, es, kbDiagramFiles(root, st.Workspace), dry, &rep)
 	}
 	if set.Confluence.On {
 		h.kbPubConfluence(kb, set.Confluence, es, dry, overwrite, &rep)
@@ -193,8 +194,9 @@ func (h *Hub) kbPubDrafts(id string, kb KnowledgeBase, set kbbuild.PublishSettin
 
 // kbPubFiles writes each entry as its page (by pack and type), an index,
 // the sources and a manifest, in a folder or a zip; with storage, each
-// page in Confluence's storage format beside it.
-func kbPubFiles(kb KnowledgeBase, set kbbuild.PublishSettings, es []kbPubEntry, dry bool, rep *kbbuild.Report) {
+// page in Confluence's storage format beside it. images are the diagrams'
+// pictures (kbDiagramFiles), which sources.md shows.
+func kbPubFiles(kb KnowledgeBase, set kbbuild.PublishSettings, es []kbPubEntry, images map[string][]byte, dry bool, rep *kbbuild.Report) {
 	p := set.Path
 	if !filepath.IsAbs(p) {
 		rep.Add(kbbuild.Outcome{Target: "files", Title: p, Action: "fail", Note: "choose the folder or zip again"})
@@ -228,6 +230,14 @@ func kbPubFiles(kb KnowledgeBase, set kbbuild.PublishSettings, es []kbPubEntry, 
 	srcs.WriteString("# Sources\n\n")
 	for _, s := range kbBuildSources(kb) {
 		srcs.WriteString("- " + s.Label + "\n")
+	}
+	if len(images) > 0 {
+		srcs.WriteString("\n## Diagrams\n\n")
+		names := slices.Sorted(maps.Keys(images))
+		for _, n := range names {
+			files[n] = images[n]
+			fmt.Fprintf(&srcs, "![%s](%s)\n\n", strings.TrimSuffix(path.Base(n), path.Ext(n)), n)
+		}
 	}
 	files["sources.md"] = []byte(srcs.String())
 	mj, _ := json.MarshalIndent(map[string]any{"knowledgeBase": kb.Name, "published": rep.At, "entries": manifest}, "", "  ")

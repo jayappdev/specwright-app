@@ -236,6 +236,38 @@ nothing; it only reads Confluence. **Publish** says what will leave this
 computer and asks first. The report lists each entry with its link and
 what was done, failures included, and stays until you publish again.
 
+### Diagrams and pictures
+
+In **Sources**, **Diagrams and pictures** takes a sequence diagram, an
+activity diagram or flowchart, a business process, an architecture
+drawing, a data model or a photo of a whiteboard: **Add a picture…**, or
+drop or paste one on the card (PNG, JPEG, GIF or WebP, up to 20 MB; export
+a Visio, draw.io or PDF page as a picture first). The AI looks at it and
+writes:
+
+- what kind of diagram it is and a title;
+- what it shows, step by step: the participants and each message in
+  order, or the lanes, steps and each decision with its branches, or the
+  parts and how they connect, with every label as written;
+- a Mermaid version where one fits, drawn on the card;
+- **What the AI could not tell**: questions about what the picture leaves
+  open (an arrow with no label, an abbreviation, a word cut off).
+
+Answer the questions you can and **Save the answers**: they go into the
+knowledge base under **Clarified**, and the ones left open under **Open
+questions**. **Read again…** reads it once more with your answers and a
+note ("the lanes are teams"); questions you answered are not asked again.
+**Edit** changes the title, the kind and the words by hand; **Earlier
+versions** keeps what each reading or edit replaced. **Take out** removes
+the picture and its words.
+
+The words, not the picture, are what the knowledge base reads: each
+diagram is a source named "Diagram: …", so its passages go through Gather,
+Shape and Structure like any document's. Publish to a folder or zip puts
+the pictures in `images/`, shown in `sources.md`. Reading needs an agent
+that can look at pictures, as Claude Code can; with one that cannot,
+**Describe it yourself** writes the words by hand.
+
 ### From a conversation
 
 Under an answer on **Flows › Start**, and under a conversation in **Ask

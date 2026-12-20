@@ -12,7 +12,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -195,7 +194,7 @@ func (h *Hub) kbChatMarkdown(c KBFromChat) (string, int) {
 		if q != "" && q != head {
 			b.WriteString("> " + strings.ReplaceAll(q, "\n", "\n> ") + "\n\n")
 		}
-		b.WriteString(kbDemote(ans) + "\n")
+		b.WriteString(textutil.DemoteHeadings(ans) + "\n")
 	}
 	return b.String(), n
 }
@@ -217,27 +216,4 @@ func (h *Hub) kbRunAnswer(run string) string {
 		}
 	}
 	return strings.Join(parts, "\n\n")
-}
-
-var kbHeadingRe = regexp.MustCompile(`^(#{1,6})(\s)`)
-
-// kbDemote moves an answer's headings one level down, outside code
-// blocks, so each answer stays under its question.
-func kbDemote(s string) string {
-	lines := strings.Split(s, "\n")
-	fence := false
-	for i, l := range lines {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			fence = !fence
-			continue
-		}
-		if fence {
-			continue
-		}
-		if m := kbHeadingRe.FindStringSubmatch(l); m != nil {
-			lvl := min(len(m[1])+1, 6)
-			lines[i] = strings.Repeat("#", lvl) + l[len(m[1]):]
-		}
-	}
-	return strings.Join(lines, "\n")
 }
